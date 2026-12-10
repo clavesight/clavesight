@@ -253,7 +253,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 		case tlsscan.PreferenceServer:
 			note(text, "The server enforces its own order: this is its preference.")
 		case tlsscan.PreferenceClient:
-			note(text, "The server follows the client's order: this is the order this tool offered them in, not the server's preference.")
+			note(text, "The server follows the client's order. This tool offers the best first, as a careful client would, so this is what such a client is given, not the server's own preference.")
 		}
 		rows = [][]string{{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", "CLASSIFICATION"}}
 		for _, suite := range listing.Suites {
@@ -768,7 +768,7 @@ func orderNote(text *document, preference string, thing string) {
 	case tlsscan.PreferenceServer:
 		note(text, "The server enforces its own order: the "+thing+" are listed in its order of preference.")
 	case tlsscan.PreferenceClient:
-		note(text, "The server follows the client's order, so a client gets the first of its own choices that the server accepts (a client that puts a post-quantum group first gets it). The "+thing+" are listed in this tool's usual order.")
+		note(text, "The server follows the client's order. This tool offers the best first (post-quantum, then the sound classical "+thing+"), as a careful client would, so this is what such a client is given, not the server's own preference.")
 	}
 }
 

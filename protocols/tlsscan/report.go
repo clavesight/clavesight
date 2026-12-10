@@ -125,8 +125,9 @@ type CipherSuiteListing struct {
 	//
 	//	"server"  the server enforces its own order, so Suites is its
 	//	          preference
-	//	"client"  the server follows the client's order, so Suites is only
-	//	          the order the scanner offered them in
+	//	"client"  the server follows the client's order, so Suites is the
+	//	          order the scanner offered them in: best first, as a careful
+	//	          client would, which is what such a client is given
 	//	""        not known: fewer than two suites, or the check got no answer
 	Preference string `json:"preference,omitempty"`
 }

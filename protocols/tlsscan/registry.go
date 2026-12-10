@@ -13,6 +13,7 @@ package tlsscan
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -83,8 +84,57 @@ type cipherSuiteInfo struct {
 	Authentication string
 }
 
+// offerRank says how early a careful client would offer a TLS 1.0 to 1.2
+// suite: the lower the number, the earlier. In order of importance:
+//
+//  1. suites that are weak whatever the key exchange (RC4, 3DES, DES, export,
+//     NULL, anonymous, MD5) come last;
+//  2. authenticated encryption (GCM, ChaCha20, CCM), then CBC with SHA-2, then
+//     CBC with SHA-1;
+//  3. forward secrecy: ECDHE, then DHE, then the rest (key transport);
+//  4. AES-256 and ChaCha20 before AES-128 (the built-in policy prefers them).
+//
+// Suites that rank the same keep the order they have in the list below.
+func offerRank(suite cipherSuiteInfo) int {
+	name := suite.Name
+	weak := 0
+	for _, word := range []string{"NULL", "anon", "EXPORT", "RC4", "RC2", "3DES", "_DES_", "IDEA", "MD5"} {
+		if strings.Contains(name, word) {
+			weak = 1
+		}
+	}
+	cipher := 2 // CBC with SHA-1
+	switch {
+	case strings.Contains(name, "GCM") || strings.Contains(name, "CHACHA20") || strings.Contains(name, "CCM"):
+		cipher = 0
+	case strings.Contains(name, "CBC_SHA256") || strings.Contains(name, "CBC_SHA384"):
+		cipher = 1
+	}
+	smaller := 0
+	if strings.Contains(name, "128") {
+		smaller = 1
+	}
+	exchange := 2
+	switch suite.KeyExchange {
+	case "ECDHE":
+		exchange = 0
+	case "DHE":
+		exchange = 1
+	}
+	return weak*1000 + cipher*100 + exchange*10 + smaller
+}
+
+// The suites are offered best first (see offerRank), so that a server that
+// follows the client's order shows what a careful client is given.
+func init() {
+	sort.SliceStable(legacyCipherSuites, func(i, j int) bool {
+		return offerRank(legacyCipherSuites[i]) < offerRank(legacyCipherSuites[j])
+	})
+}
+
 // legacyCipherSuites are the TLS 1.0 to 1.2 suites we test for. The list
 // includes old and weak suites on purpose: finding them is part of the job.
+// They are offered best first (see offerRank).
 var legacyCipherSuites = []cipherSuiteInfo{
 	// Ephemeral elliptic-curve Diffie-Hellman, ECDSA certificate.
 	{0xC02B, "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", "ECDHE", "ECDSA"},
@@ -276,9 +326,9 @@ const (
 
 // tls13CipherSuites are the five TLS 1.3 suites.
 var tls13CipherSuites = []cipherSuiteInfo{
-	{0x1301, "TLS_AES_128_GCM_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
 	{0x1302, "TLS_AES_256_GCM_SHA384", tls13KeyExchangeLabel, tls13AuthenticationLabel},
 	{0x1303, "TLS_CHACHA20_POLY1305_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
+	{0x1301, "TLS_AES_128_GCM_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
 	{0x1304, "TLS_AES_128_CCM_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
 	{0x1305, "TLS_AES_128_CCM_8_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
 }
@@ -328,12 +378,14 @@ const (
 	groupObsoleteDraftPQ = "obsolete draft post-quantum hybrid"
 )
 
-// tls13Groups are the groups we test for TLS 1.3.
+// tls13Groups are the groups we test for TLS 1.3. They are offered in this
+// order, best first, as a careful client would: post-quantum, then the sound
+// classical groups, then the weak or obsolete ones. A server that follows the
+// client's order therefore shows what such a client is given.
 var tls13Groups = []groupInfo{
 	{0x11EC, "X25519MLKEM768", groupHybridPQ, []string{"X25519", "ML-KEM-768"}},
 	{0x11EB, "SecP256r1MLKEM768", groupHybridPQ, []string{"P-256", "ML-KEM-768"}},
 	{0x11ED, "SecP384r1MLKEM1024", groupHybridPQ, []string{"P-384", "ML-KEM-1024"}},
-	{0x6399, "X25519Kyber768Draft00", groupObsoleteDraftPQ, []string{"X25519", "Kyber-draft"}},
 	{0x0200, "MLKEM512", groupPostQuantum, []string{"ML-KEM-512"}},
 	{0x0201, "MLKEM768", groupPostQuantum, []string{"ML-KEM-768"}},
 	{0x0202, "MLKEM1024", groupPostQuantum, []string{"ML-KEM-1024"}},
@@ -345,6 +397,9 @@ var tls13Groups = []groupInfo{
 	{0x001F, "brainpoolP256r1tls13", groupEllipticCurve, []string{"brainpoolP256r1"}},
 	{0x0020, "brainpoolP384r1tls13", groupEllipticCurve, []string{"brainpoolP384r1"}},
 	{0x0021, "brainpoolP512r1tls13", groupEllipticCurve, []string{"brainpoolP512r1"}},
+	// The obsolete draft is offered after the sound classical groups: a careful
+	// client would not put it first.
+	{0x6399, "X25519Kyber768Draft00", groupObsoleteDraftPQ, []string{"X25519", "Kyber-draft"}},
 	{0x0100, "ffdhe2048", groupFiniteField, []string{"FFDH-2048"}},
 	{0x0101, "ffdhe3072", groupFiniteField, []string{"FFDH-3072"}},
 	{0x0102, "ffdhe4096", groupFiniteField, []string{"FFDH-4096"}},

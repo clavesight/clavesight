@@ -160,9 +160,12 @@ certificates, and anything that went wrong during the scan.
 The cipher suites of each version are listed in the order the server picked
 them when all were offered together. Under each version the report says
 whether the server **enforces its own order** (then the list is its
-preference) or **follows the client's order** (then the list is only the
-order clavesight offered them in, and says nothing about the server's
-preference). To tell, clavesight offers the suites once more in the reverse
+preference) or **follows the client's order**. In that case the list is the order
+clavesight offered them in, which is best first, as a careful client would
+(strong authenticated encryption before CBC and weak suites, forward secrecy
+before key transport, AES-256 and ChaCha20 before AES-128), so it shows
+what such a client is given and says nothing about the server's own
+preference. To tell, clavesight offers the suites once more in the reverse
 order, which costs one more connection per version. With fewer than two
 suites there is nothing to say.
 
@@ -172,7 +175,8 @@ classical group such as x25519 above a post-quantum one it also accepts, the
 summary says so: a client that offers both is likely to be given the classical
 group, so the post-quantum group protects nothing. If the server follows the
 client's order, a client that puts the post-quantum group first gets it, and
-the groups are shown in clavesight's usual order. The
+the groups are shown in the order clavesight offers them: post-quantum first,
+then the sound classical groups, then the weak and obsolete ones. The
 **non-compliant findings** at the top are the summary to read first.
 
 ### Useful options when scanning
