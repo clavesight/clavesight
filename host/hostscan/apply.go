@@ -11,6 +11,7 @@ package hostscan
 // they are classified exactly alike.
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,6 +24,7 @@ import (
 type findings struct {
 	nonCompliant []string
 	notCovered   []string
+	quantum      bool // a verdict gave policy.QuantumReason
 }
 
 // note records one verdict in the summary lists if it needs attention.
@@ -30,6 +32,9 @@ func (f *findings) note(what string, verdict policy.Verdict) {
 	line := what
 	if verdict.Reason != "" {
 		line += " (" + verdict.Reason + ")"
+	}
+	if strings.Contains(verdict.Reason, policy.QuantumReason) {
+		f.quantum = true
 	}
 	switch verdict.Classification {
 	case policy.NonCompliant:
@@ -280,6 +285,9 @@ func classify(report *Report, p *policy.Policy) {
 	classifyCertificates(report, p, f)
 
 	report.NonCompliant = append(report.NonCompliant, f.nonCompliant...)
+	if f.quantum && !slices.Contains(report.Notes, policy.QuantumNote) {
+		report.Notes = append(report.Notes, policy.QuantumNote)
+	}
 	report.NotCoveredByPolicy = append(report.NotCoveredByPolicy, f.notCovered...)
 }
 

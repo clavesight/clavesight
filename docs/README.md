@@ -133,9 +133,9 @@ Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (classical public-key cryptography: broken by quantum computers (Shor's algorithm))
-  * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE, ECDSA: classical public-key cryptography: broken by quantum computers (Shor's algorithm); HMAC-SHA-1: SHA-1 is deprecated)
-  * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA, P-256: classical public-key cryptography: broken by quantum computers (Shor's algorithm))
+  * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (quantum-vulnerable)
+  * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE, ECDSA: quantum-vulnerable; HMAC-SHA-1: SHA-1 is deprecated)
+  * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA, P-256: quantum-vulnerable)
 
 PROTOCOL VERSIONS
 -----------------
@@ -148,8 +148,8 @@ KEY EXCHANGE
 ------------
   TLS 1.3 groups
     X25519MLKEM768     hybrid post-quantum (ML-KEM + elliptic curve)  0x11EC  recommended
-    x25519             elliptic curve                                 0x001D  non-compliant (X25519: classical public-key cryptography: broken by quantum computers (Shor's algorithm))
-    secp256r1 (P-256)  elliptic curve                                 0x0017  non-compliant (P-256: classical public-key cryptography: broken by quantum computers (Shor's algorithm))
+    x25519             elliptic curve                                 0x001D  non-compliant (X25519: quantum-vulnerable)
+    secp256r1 (P-256)  elliptic curve                                 0x0017  non-compliant (P-256: quantum-vulnerable)
     ...
 ```
 
@@ -306,11 +306,11 @@ a quantum computer?" as well as "is this still considered sound?". So:
   RSA, ECDSA, Ed25519 and Ed448, elliptic-curve and finite-field
   Diffie-Hellman (X25519, P-256, P-384, ECDHE, DHE and so on). A quantum
   computer running Shor's algorithm breaks them all, and a bigger key does
-  not help. The reason is the same wherever it appears, whether it is a key
-  exchange, a curve, a key size or a signature: "classical public-key
-  cryptography: broken by quantum computers (Shor's algorithm)". The fix is
-  ML-KEM (or another post-quantum key exchange) for key exchange, and ML-DSA or
-  SLH-DSA for signatures and certificates.
+  not help. The reason is the same, and short, wherever it appears
+  (whether a key exchange, a curve, a key size or a signature):
+  "quantum-vulnerable". A report that uses it explains the word in its notes:
+  broken by a quantum computer (Shor's algorithm); replace key exchange with
+  ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA.
 - **A hybrid key exchange passes.** X25519MLKEM768 and the other groups that
   pair a classical exchange with ML-KEM (and SSH's `sntrup761x25519-sha512`
   and `mlkem768x25519-sha256`) stay safe if either half holds, so the

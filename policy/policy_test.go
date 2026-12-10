@@ -816,7 +816,7 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 		t.Errorf("each group keeps its own verdict: %+v", groups)
 	}
 	all := strings.Join(report.NonCompliant, "\n")
-	want := "TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (classical public-key cryptography"
+	want := "TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (quantum-vulnerable)"
 	if !strings.Contains(all, want) {
 		t.Errorf("no grouped line %q in:\n%s", want, all)
 	}
@@ -839,12 +839,12 @@ func TestQuantumReasonsAreAlike(t *testing.T) {
 	p := Default()
 	for name := range quantumPrimitives {
 		rule, found := p.Primitives[name]
-		if !found || rule.Classification != NonCompliant || rule.Reason != quantumReason {
+		if !found || rule.Classification != NonCompliant || rule.Reason != QuantumReason {
 			t.Errorf("%s = %+v, want non-compliant with the standard reason", name, rule)
 		}
 	}
 	got := p.Classify(ProtocolTLS, "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", []string{"ECDHE", "RSA", "AES-128", "GCM", "SHA-256"})
-	want := "ECDHE, RSA: " + quantumReason
+	want := "ECDHE, RSA: " + QuantumReason
 	if got.Classification != NonCompliant || got.Reason != want {
 		t.Errorf("cipher suite = %+v, want reason %q", got, want)
 	}
