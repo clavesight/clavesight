@@ -101,6 +101,26 @@ func (f *findings) nonCompliantLines() []string {
 	return lines
 }
 
+// notePreferredClassicalGroup records a finding if the server enforces its
+// own order of groups and puts a classical group above a post-quantum one it
+// also accepts: a client that offers both is then likely to be given the
+// classical group, so the post-quantum one protects nothing. (If the server
+// follows the client's order, the client's own first choice wins, so there is
+// nothing to say.) The groups are listed in the server's order in that case.
+func (f *findings) notePreferredClassicalGroup(name string, kex tlsscan.KeyExchangeReport) {
+	groups := kex.TLS13Groups
+	if kex.TLS13GroupsPreference != tlsscan.PreferenceServer || len(groups) < 2 || groups[0].IsPostQuantum() {
+		return
+	}
+	for _, group := range groups[1:] {
+		if group.IsPostQuantum() {
+			line := fmt.Sprintf("%s 1.3 key exchange preference: %s is preferred to %s (the server enforces its own order, so a post-quantum client is likely to be given the classical group)", name, groups[0].Name, group.Name)
+			f.nonCompliant = append(f.nonCompliant, finding{category: name + " 1.3 key exchange preference", name: groups[0].Name, line: line})
+			return
+		}
+	}
+}
+
 // addNotes adds the explanation of "quantum-vulnerable" to a report's notes,
 // if the report uses it.
 func (f *findings) addNotes(notes []string) []string {
@@ -155,6 +175,7 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 		verdict := classify(UseKeyExchange, name+" 1.3 key exchange group", g.Name, g.Primitives)
 		g.Classification, g.Reason = verdict.Classification, verdict.Reason
 	}
+	f.notePreferredClassicalGroup(name, report.KeyExchange)
 	for i := range report.KeyExchange.LegacyECDHECurves {
 		g := &report.KeyExchange.LegacyECDHECurves[i]
 		verdict := classify(UseKeyExchange, name+" 1.2 ECDHE curve", g.Name, g.Primitives)

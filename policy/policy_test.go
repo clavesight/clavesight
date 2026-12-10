@@ -861,3 +861,29 @@ func TestQuantumReasonsAreAlike(t *testing.T) {
 		t.Errorf("cipher suite = %+v, want reason %q", got, want)
 	}
 }
+
+// TestClassicalGroupPreferredToPostQuantum: a server that enforces its own
+// order and ranks a classical group above a post-quantum one it also accepts
+// gets a finding; one that ranks the post-quantum group first, one that
+// follows the client's order, and one with no post-quantum group do not.
+func TestClassicalGroupPreferredToPostQuantum(t *testing.T) {
+	classical := tlsscan.GroupReport{Name: "x25519", Type: "elliptic curve", Primitives: []string{"X25519"}}
+	hybrid := tlsscan.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
+	finding := func(preference string, groups ...tlsscan.GroupReport) bool {
+		report := &tlsscan.Report{KeyExchange: tlsscan.KeyExchangeReport{TLS13Groups: groups, TLS13GroupsPreference: preference}}
+		Default().ApplyTLS(report)
+		return strings.Contains(strings.Join(report.NonCompliant, "\n"), "key exchange preference: x25519 is preferred to X25519MLKEM768")
+	}
+	if !finding(tlsscan.PreferenceServer, classical, hybrid) {
+		t.Error("a server that prefers x25519 to the hybrid group got no finding")
+	}
+	if finding(tlsscan.PreferenceServer, hybrid, classical) {
+		t.Error("a server that prefers the hybrid group got a finding")
+	}
+	if finding(tlsscan.PreferenceClient, classical, hybrid) {
+		t.Error("a server that follows the client's order got a finding")
+	}
+	if finding(tlsscan.PreferenceServer, classical, tlsscan.GroupReport{Name: "x448", Primitives: []string{"X448"}}) {
+		t.Error("a server with no post-quantum group got a finding")
+	}
+}

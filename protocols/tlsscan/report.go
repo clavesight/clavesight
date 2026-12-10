@@ -42,9 +42,19 @@ type KeyExchangeReport struct {
 	// post-quantum ones.
 	TLS13Groups []GroupReport `json:"tls13_groups"`
 
+	// TLS13GroupsPreference says whose order TLS13Groups is in, with the
+	// same values as CipherSuiteListing.Preference: "server" (the list is
+	// the server's order of preference), "client" (the server follows the
+	// client's order, and the list is in the scanner's usual order) or ""
+	// (not known).
+	TLS13GroupsPreference string `json:"tls13_groups_preference,omitempty"`
+
 	// LegacyECDHECurves are the curves accepted for ECDHE in TLS 1.2 or
 	// older (tested with the newest of those the server supports).
 	LegacyECDHECurves []GroupReport `json:"legacy_ecdhe_curves"`
+
+	// LegacyECDHECurvesPreference is the same for LegacyECDHECurves.
+	LegacyECDHECurvesPreference string `json:"legacy_ecdhe_curves_preference,omitempty"`
 
 	// LegacyDHEGroups are the finite-field DH groups (by prime size) the
 	// server used for DHE suites in TLS 1.2 or older.
@@ -75,6 +85,12 @@ type GroupReport struct {
 	Primitives     []string `json:"primitives,omitempty"`
 	Classification string   `json:"classification,omitempty"`
 	Reason         string   `json:"reason,omitempty"`
+}
+
+// IsPostQuantum reports whether the group is a post-quantum one: ML-KEM on
+// its own or in a hybrid with a classical group.
+func (g GroupReport) IsPostQuantum() bool {
+	return g.Type == groupHybridPQ || g.Type == groupPostQuantum
 }
 
 // SignatureReport lists the schemes the server will sign handshakes with.

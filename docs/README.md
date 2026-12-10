@@ -164,7 +164,15 @@ preference) or **follows the client's order** (then the list is only the
 order clavesight offered them in, and says nothing about the server's
 preference). To tell, clavesight offers the suites once more in the reverse
 order, which costs one more connection per version. With fewer than two
-suites there is nothing to say. The
+suites there is nothing to say.
+
+The key exchange groups (and TLS 1.2's curves) get the same check. If the server
+enforces its own order, the groups are listed in that order, and if it ranks a
+classical group such as x25519 above a post-quantum one it also accepts, the
+summary says so: a client that offers both is likely to be given the classical
+group, so the post-quantum group protects nothing. If the server follows the
+client's order, a client that puts the post-quantum group first gets it, and
+the groups are shown in clavesight's usual order. The
 **non-compliant findings** at the top are the summary to read first.
 
 ### Useful options when scanning

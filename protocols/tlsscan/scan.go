@@ -181,11 +181,11 @@ func (s *Scanner) Scan() *Report {
 
 	// Step 3: key exchange groups.
 	if supported[versionTLS13] {
-		report.KeyExchange.TLS13Groups = s.scanTLS13Groups()
+		report.KeyExchange.TLS13Groups, report.KeyExchange.TLS13GroupsPreference = s.scanTLS13Groups()
 	}
 	newestLegacy := newestLegacyVersion(supported)
 	if newestLegacy != 0 {
-		report.KeyExchange.LegacyECDHECurves = s.scanLegacyCurves(newestLegacy)
+		report.KeyExchange.LegacyECDHECurves, report.KeyExchange.LegacyECDHECurvesPreference = s.scanLegacyCurves(newestLegacy)
 	}
 
 	// Step 4: signature schemes.
@@ -522,9 +522,16 @@ func (s *Scanner) suiteIDsWhere(keyExchanges ...string) []uint16 {
 // asking for a key for the group it picked. That is all we need to know,
 // and it saves us from having to create keys for every kind of group,
 // including the large post-quantum ones.
-func (s *Scanner) scanTLS13Groups() []GroupReport {
+//
+// It also offers the groups once more in the reverse order, to find out
+// whose order the server goes by (see CipherSuiteListing.Preference). If it
+// is the server's own, the groups are listed in that order (its preference);
+// if not, in our usual one. The second result is that answer.
+func (s *Scanner) scanTLS13Groups() ([]GroupReport, string) {
 	supported := map[uint16]bool{}
-	remaining := groupIDs(tls13Groups)
+	all := groupIDs(tls13Groups)
+	remaining := all
+	picked := []uint16{} // in the order the server picked them
 
 	for len(remaining) > 0 {
 		options := s.tls13Options()
@@ -541,14 +548,53 @@ func (s *Scanner) scanTLS13Groups() []GroupReport {
 			break
 		}
 		supported[chosen] = true
+		picked = append(picked, chosen)
 		remaining = removeID(remaining, chosen)
 	}
 
-	// List them in our usual order, so reports are easy to compare.
+	preference := ""
+	if len(picked) >= 2 {
+		options := s.tls13Options()
+		options.Groups = reversedIDs(all)
+		options.KeyShares = []keyShare{}
+		response, err := s.probe(options)
+		if err == nil && response.Hello.Version == versionTLS13 {
+			preference = preferenceFrom(response.Hello.KeyShareGroup == picked[0])
+		}
+	}
+	return listGroups(tls13Groups, supported, picked, preference), preference
+}
+
+// preferenceFrom turns "the server picked the same first group or suite when
+// the offer was reversed" into the value of a Preference field.
+func preferenceFrom(sameFirstPick bool) string {
+	if sameFirstPick {
+		return PreferenceServer
+	}
+	return PreferenceClient
+}
+
+// listGroups makes the list of accepted groups for the report: in the order
+// the server picked them if that is the server's own preference, otherwise in
+// our usual order, so that reports are easy to compare.
+func listGroups(known []groupInfo, supported map[uint16]bool, picked []uint16, preference string) []GroupReport {
 	accepted := []GroupReport{}
-	for _, group := range tls13Groups {
+	add := func(group groupInfo) {
+		accepted = append(accepted, GroupReport{ID: hexID(group.ID), Name: group.Name, Type: group.Type, Primitives: group.Primitives})
+	}
+	if preference == PreferenceServer {
+		for _, id := range picked {
+			for _, group := range known {
+				if group.ID == id {
+					add(group)
+				}
+			}
+		}
+		return accepted
+	}
+	for _, group := range known {
 		if supported[group.ID] {
-			accepted = append(accepted, GroupReport{ID: hexID(group.ID), Name: group.Name, Type: group.Type, Primitives: group.Primitives})
+			add(group)
 		}
 	}
 	return accepted
@@ -563,9 +609,14 @@ func (s *Scanner) scanTLS13Groups() []GroupReport {
 // the server which certificate curves we can check, so an OpenSSL server with
 // an ECDSA certificate refuses an offer of only x25519. (Go's server does not
 // apply that rule, so the tests cannot catch the mistake.)
-func (s *Scanner) scanLegacyCurves(version uint16) []GroupReport {
+//
+// As for the TLS 1.3 groups, the curves are offered once more in reverse to
+// find whose order the server goes by (the second result).
+func (s *Scanner) scanLegacyCurves(version uint16) ([]GroupReport, string) {
 	supported := map[uint16]bool{}
-	remaining := groupIDs(legacyCurves)
+	all := groupIDs(legacyCurves)
+	remaining := all
+	picked := []uint16{} // in the order the server picked them
 	// The pre-shared key suites with ECDHE name their curve too.
 	ecdheSuites := s.suiteIDsWhere("ECDHE", "ECDHE_PSK")
 
@@ -607,16 +658,24 @@ func (s *Scanner) scanLegacyCurves(version uint16) []GroupReport {
 			break
 		}
 		supported[details.Curve] = true
+		picked = append(picked, details.Curve)
 		remaining = removeID(remaining, details.Curve)
 	}
 
-	accepted := []GroupReport{}
-	for _, curve := range legacyCurves {
-		if supported[curve.ID] {
-			accepted = append(accepted, GroupReport{ID: hexID(curve.ID), Name: curve.Name, Type: curve.Type, Primitives: curve.Primitives})
+	preference := ""
+	if len(picked) >= 2 {
+		options := s.legacyOptions(version, ecdheSuites)
+		options.Groups = reversedIDs(all)
+		response, err := s.probe(options)
+		if err == nil && response.Hello.Version == version && response.ServerKeyExchange != nil {
+			if suite, known := findLegacyCipherSuite(response.Hello.CipherSuite); known {
+				if details, err := parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, version); err == nil {
+					preference = preferenceFrom(details.Curve == picked[0])
+				}
+			}
 		}
 	}
-	return accepted
+	return listGroups(legacyCurves, supported, picked, preference), preference
 }
 
 // certificateCurve gives the curve of the server's certificate if it holds an

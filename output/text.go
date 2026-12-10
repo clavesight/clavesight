@@ -205,6 +205,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	heading(text, "KEY EXCHANGE")
 	if !dtls || len(report.KeyExchange.TLS13Groups) > 0 {
 		subheading(text, name+" 1.3 groups")
+		orderNote(text, report.KeyExchange.TLS13GroupsPreference, "groups")
 		rows = [][]string{}
 		for _, group := range report.KeyExchange.TLS13Groups {
 			rows = append(rows, []string{group.Name, group.Type, group.ID, classText(group.Classification, group.Reason)})
@@ -213,6 +214,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	}
 
 	subheading(text, older+": ECDHE curves")
+	orderNote(text, report.KeyExchange.LegacyECDHECurvesPreference, "curves")
 	rows = [][]string{}
 	for _, curve := range report.KeyExchange.LegacyECDHECurves {
 		rows = append(rows, []string{curve.Name, curve.ID, classText(curve.Classification, curve.Reason)})
@@ -759,6 +761,17 @@ func title(text *document, words string) {
 
 // note writes a short line of explanation under a heading, such as
 // "(none found)".
+// orderNote says whose order a list of groups or curves is in (see
+// tlsscan.CipherSuiteListing.Preference). thing is "groups" or "curves".
+func orderNote(text *document, preference string, thing string) {
+	switch preference {
+	case tlsscan.PreferenceServer:
+		note(text, "The server enforces its own order: the "+thing+" are listed in its order of preference.")
+	case tlsscan.PreferenceClient:
+		note(text, "The server follows the client's order, so a client gets the first of its own choices that the server accepts (a client that puts a post-quantum group first gets it). The "+thing+" are listed in this tool's usual order.")
+	}
+}
+
 func note(text *document, line string) {
 	if text.html {
 		htmlParagraph(text, "note", line)
