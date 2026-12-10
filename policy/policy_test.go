@@ -775,6 +775,18 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		t.Errorf("X25519 + ML-KEM-768 as an end-entity key = %q, want non-compliant", got)
 	}
 
+	// TLS 1.2 and DTLS 1.2 cannot carry ML-KEM, so they fail; 1.3 passes.
+	for _, version := range []string{"TLS-1.2", "DTLS-1.2"} {
+		if got := p.Classify(ProtocolTLS, version, []string{version}); got.Classification != NonCompliant {
+			t.Errorf("%s = %q, want non-compliant", version, got.Classification)
+		}
+	}
+	for _, version := range []string{"TLS-1.3", "DTLS-1.3"} {
+		if got := p.Classify(ProtocolTLS, version, []string{version}); got.Classification != Recommended {
+			t.Errorf("%s = %q, want recommended", version, got.Classification)
+		}
+	}
+
 	// Post-quantum algorithms pass.
 	for _, primitives := range [][]string{{"ML-KEM-768"}, {"ML-DSA-65"}} {
 		if got := classify(UseEndEntity, primitives...); got == NonCompliant {

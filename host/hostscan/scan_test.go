@@ -136,7 +136,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 		}
 		return strings.Join(parts, ", ")
 	}
-	if got := names(c.TLSVersions); got != "TLS 1.2=acceptable, TLS 1.3=recommended" {
+	if got := names(c.TLSVersions); got != "TLS 1.2=non-compliant, TLS 1.3=recommended" {
 		t.Errorf("versions: %s", got)
 	}
 	if len(c.TLSGroups) != 0 || !strings.Contains(c.TLSGroupsNote, "OpenSSL's own default") {

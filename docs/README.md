@@ -133,6 +133,7 @@ Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
+  * Protocol version: TLS 1.2 (TLS-1.2: cannot use a post-quantum key exchange: TLS 1.3 is needed for ML-KEM)
   * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (quantum-vulnerable)
   * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE, ECDSA: quantum-vulnerable; HMAC-SHA-1: SHA-1 is deprecated)
   * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA, P-256: quantum-vulnerable)
@@ -141,7 +142,7 @@ PROTOCOL VERSIONS
 -----------------
   TLS 1.0  no
   TLS 1.1  no
-  TLS 1.2  yes  acceptable (TLS-1.2: TLS 1.3 is preferred)
+  TLS 1.2  yes  non-compliant (TLS-1.2: cannot use a post-quantum key exchange: TLS 1.3 is needed for ML-KEM)
   TLS 1.3  yes  recommended
 
 KEY EXCHANGE
@@ -323,6 +324,10 @@ a quantum computer?" as well as "is this still considered sound?". So:
   public trust stores have no post-quantum roots yet, and replacing a root is
   the certificate authority's job, not yours. Server certificates and
   intermediate certificates are not excused.
+- **TLS 1.2 and DTLS 1.2 are non-compliant**: they cannot carry ML-KEM, so a
+  server that only does TLS 1.2 can never be post-quantum. Only TLS 1.3 (DTLS
+  1.3) can. A server that offers both is still marked, because the older
+  version stays open to clients (and attackers) that choose it.
 - **Post-quantum algorithms** (ML-KEM, ML-DSA, SLH-DSA) are recommended.
 - **Symmetric cryptography** keeps its ordinary rating, except that AES-128 is
   *acceptable* instead of recommended: Grover's algorithm halves the strength
