@@ -445,9 +445,10 @@ var curveOnlyInTLS13 = map[uint16]bool{0x0403: true, 0x0503: true, 0x0603: true}
 // keyCurve: the curve of the key that signed ("P-384"), or "" for a list
 // a client offered, where any curve may be used.
 //
-// The names are, for example, "ecdsa_secp256r1_sha256 (TLS 1.2, P-384
-// key)" and "ecdsa_secp256r1_sha256 (TLS 1.2, any curve)". A policy rule
-// for one of these schemes must use the name as shown.
+// The names say what the scheme means in TLS 1.2, for example
+// "ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, using the server's
+// P-384 key)" and "ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, on any
+// curve)". A policy rule for one of these schemes must use the name as shown.
 func describeTLS12Scheme(scheme signatureSchemeInfo, keyCurve string) SchemeReport {
 	report := SchemeReport{ID: hexID(scheme.ID), Name: scheme.Name, Primitives: scheme.Primitives}
 	if !curveOnlyInTLS13[scheme.ID] {
@@ -461,10 +462,11 @@ func describeTLS12Scheme(scheme signatureSchemeInfo, keyCurve string) SchemeRepo
 			primitives = append(primitives, primitive)
 		}
 	}
+	hash := primitives[len(primitives)-1] // the scheme's last primitive: "SHA-384"
 	if keyCurve == "" {
-		report.Name = scheme.Name + " (TLS 1.2, any curve)"
+		report.Name = scheme.Name + " (TLS 1.2: ECDSA with " + hash + ", on any curve)"
 	} else {
-		report.Name = scheme.Name + " (TLS 1.2, " + keyCurve + " key)"
+		report.Name = scheme.Name + " (TLS 1.2: ECDSA with " + hash + ", using the server's " + keyCurve + " key)"
 		// Put the key's curve where the scheme's curve was: after "ECDSA".
 		primitives = append([]string{primitives[0], keyCurve}, primitives[1:]...)
 	}

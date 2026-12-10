@@ -129,7 +129,7 @@ func TestScanFindsCapabilities(t *testing.T) {
 	// In TLS 1.2 the curve comes from the key (P-256 here), not from the
 	// scheme's name, so Go's server signs with all three ECDSA schemes.
 	checkNames(t, "TLS 1.2 signature schemes", schemeNames(report.SignatureSchemes.TLS12),
-		[]string{"ecdsa_secp256r1_sha256 (TLS 1.2, P-256 key)", "ecdsa_secp384r1_sha384 (TLS 1.2, P-256 key)", "rsa_pss_rsae_sha256", "rsa_pkcs1_sha256"},
+		[]string{"ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, using the server's P-256 key)", "ecdsa_secp384r1_sha384 (TLS 1.2: ECDSA with SHA-384, using the server's P-256 key)", "rsa_pss_rsae_sha256", "rsa_pkcs1_sha256"},
 		[]string{"ecdsa_secp256r1_sha256", "ed25519", "dsa_sha256 (legacy)"})
 
 	// Cipher suites: TLS 1.2 (ECDHE suites) and TLS 1.3 should be listed.
@@ -227,7 +227,7 @@ func TestTLS12SchemeCurveComesFromKey(t *testing.T) {
 			continue
 		}
 		found = true
-		if scheme.Name != "ecdsa_secp256r1_sha256 (TLS 1.2, P-384 key)" {
+		if scheme.Name != "ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, using the server's P-384 key)" {
 			t.Errorf("name = %q", scheme.Name)
 		}
 		if got := strings.Join(scheme.Primitives, ", "); got != "ECDSA, P-384, SHA-256" {

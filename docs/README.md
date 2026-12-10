@@ -357,9 +357,11 @@ signature schemes named after a curve (`ecdsa_secp256r1_sha256`,
 with this hash", and the curve is that of the certificate's key; only
 TLS 1.3 ties them to the curve. So in the TLS 1.2 list they are shown
 with the key that actually signed, such as
-`ecdsa_secp256r1_sha256 (TLS 1.2, P-384 key)` (primitives ECDSA, P-384,
-SHA-256). A client in listening mode that does not offer TLS 1.3 gets
-`ecdsa_secp256r1_sha256 (TLS 1.2, any curve)`, with no curve. A policy
+`ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, using the server's P-384 key)`
+(primitives ECDSA, P-384, SHA-256): the name is the protocol's, and the
+brackets say what it means here. A client in listening mode that does not offer
+TLS 1.3 gets `ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, on any curve)`,
+with no curve. A policy
 `algorithms` rule for one of these must use the name as shown.
 
 The built-in policy follows current RFCs, NIST's post-quantum standards and

@@ -158,7 +158,7 @@ func TestScanClientOldClient(t *testing.T) {
 
 	// Without TLS 1.3, "ecdsa_secp256r1_sha256" means ECDSA with SHA-256
 	// on any curve, so P-256 must not be among its primitives.
-	if len(report.SignatureSchemes) != 2 || report.SignatureSchemes[0].Name != "ecdsa_secp256r1_sha256 (TLS 1.2, any curve)" ||
+	if len(report.SignatureSchemes) != 2 || report.SignatureSchemes[0].Name != "ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, on any curve)" ||
 		strings.Join(report.SignatureSchemes[0].Primitives, ", ") != "ECDSA, SHA-256" || report.SignatureSchemes[1].Name != "rsa_pss_rsae_sha256" {
 		t.Errorf("signature schemes = %+v", report.SignatureSchemes)
 	}
