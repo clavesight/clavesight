@@ -764,7 +764,7 @@ func orderNote(text *document, preference string) {
 	case tlsscan.PreferenceServer:
 		note(text, "The server enforces its own order: this is its preference.")
 	case tlsscan.PreferenceClient:
-		note(text, "The server follows the client's order: best first, as a careful client would offer them.")
+		note(text, "The server follows the client's order: this app offered best to worst.")
 	}
 }
 
