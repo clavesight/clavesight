@@ -48,7 +48,7 @@ func TestDescribeAndClassifySChannel(t *testing.T) {
 	classify(report, policy.Default())
 	s := report.SChannel
 
-	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || g.Classification != policy.Recommended {
+	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || g.Classification != policy.NonCompliant {
 		t.Errorf("group = %+v", g)
 	}
 	if sig := s.SignatureSchemes[1]; sig.Name != "rsa_pkcs1_sha1 (legacy)" || sig.Classification != policy.NonCompliant {

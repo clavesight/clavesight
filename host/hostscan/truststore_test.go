@@ -85,7 +85,12 @@ func TestTrustStoresRHEL(t *testing.T) {
 	write(t, filepath.Join(root, "etc/pki/ca-trust/source/anchors/pending.pem"), pending.pem())
 	write(t, filepath.Join(root, "etc/pki/ca-trust/source/blocklist/old.pem"), expired.pem())
 
-	noP256CA, err := policy.Load("../../policies/no-p256-ca.json")
+	// A policy that also refuses P-256 roots (the built-in one accepts every
+	// root of a sound size).
+	policyFile := filepath.Join(t.TempDir(), "no-p256-roots.json")
+	write(t, policyFile, `{"name": "no P-256 roots", "extends_default": true, "uses": {"certificate-authority-root": {
+		"P-256": {"classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out"}}}}`)
+	noP256CA, err := policy.Load(policyFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,9 +113,9 @@ func TestTrustStoresRHEL(t *testing.T) {
 	for _, r := range store.Roots {
 		got = append(got, r.Subject+"|"+r.PublicKey.Classification+"|"+r.Source+"|"+r.AddedFrom)
 	}
-	want := "CN=Public Ed25519 Root|recommended|distribution|" +
+	want := "CN=Public Ed25519 Root|acceptable|distribution|" +
 		",CN=Public P-256 Root|non-compliant|distribution|" +
-		",CN=Corporate Root|recommended|added locally|/etc/pki/ca-trust/source/anchors/corporate.pem"
+		",CN=Corporate Root|acceptable|added locally|/etc/pki/ca-trust/source/anchors/corporate.pem"
 	if strings.Join(got, ",") != want {
 		t.Errorf("roots:\n got %v\nwant %v", strings.Join(got, ","), want)
 	}

@@ -305,7 +305,7 @@ func (p *Policy) ApplyIKEClient(report *ikescan.ClientReport) {
 			{"", "Encryption", proposal.Encryption},
 			{"", "PRF", proposal.PRF},
 			{"", "Integrity", proposal.Integrity},
-			{UseKeyExchange, "Key exchange", proposal.KeyExchange},
+			{keyExchangeUse(hasPostQuantum(proposal.AdditionalKeyExchanges)), "Key exchange", proposal.KeyExchange},
 		} {
 			for j := range list.algorithms {
 				classify(list.use, list.category, &list.algorithms[j])
@@ -348,7 +348,7 @@ func (p *Policy) ApplyIKE(report *ikescan.Report) {
 		category   string
 		algorithms []ikescan.AlgorithmReport
 	}{
-		{UseKeyExchange, "Key exchange", report.KeyExchange},
+		{keyExchangeUse(len(report.PostQuantumKeyExchange) > 0), "Key exchange", report.KeyExchange},
 		{UseKeyExchange, "Post-quantum key exchange", report.PostQuantumKeyExchange},
 		{"", "Encryption", report.Encryption},
 		{"", "PRF", report.PRF},
@@ -616,4 +616,30 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 		return "with SHA-256 " + fingerprint[:16] + "..."
 	}
 	return "(no name)"
+}
+
+// keyExchangeUse gives the use for the classical key exchange of an IKE
+// proposal or server. If an additional, post-quantum exchange goes with it
+// (RFC 9370) the two together are a hybrid, so the classical one is judged as
+// the classical half of a hybrid (see UseHybridClassical).
+func keyExchangeUse(hasPostQuantum bool) string {
+	if hasPostQuantum {
+		return UseHybridClassical
+	}
+	return UseKeyExchange
+}
+
+// hasPostQuantum reports whether any of the proposal's additional key
+// exchange rounds uses a post-quantum KEM.
+func hasPostQuantum(rounds []ikescan.AdditionalKeyExchange) bool {
+	for _, round := range rounds {
+		for _, algorithm := range round.Algorithms {
+			for _, primitive := range algorithm.Primitives {
+				if postQuantumKEMs[primitive] {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }

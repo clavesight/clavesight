@@ -34,7 +34,7 @@ func TestUnusedRules(t *testing.T) {
 
 	// A use rule that applies is used, and the general rule then is not.
 	p.TrackUse()
-	p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"P-256"})
+	p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityIntermediate, "intermediate", []string{"P-256"})
 	for _, line := range p.UnusedRules() {
 		if line == "primitive P-256, for use certificate-authority" {
 			t.Errorf("the use rule applied but is listed: %v", p.UnusedRules())

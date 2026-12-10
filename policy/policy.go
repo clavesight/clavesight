@@ -109,7 +109,23 @@ const (
 	// key and the signature on it. A cross-signed root sent in a chain
 	// (signed by another root) is an intermediate there.
 	UseCertificateAuthorityIntermediate = "certificate-authority-intermediate"
+	// UseHybridClassical: the classical half (X25519, P-256 and so on) of a
+	// hybrid key exchange such as X25519MLKEM768. It is judged separately
+	// because the hybrid is meant to stay safe if either half is broken:
+	// a quantum computer breaks the classical half, but the post-quantum
+	// half still protects the traffic, so the hybrid must not fail for it.
+	// It applies only when the key exchange also contains a post-quantum
+	// KEM (see postQuantumKEMs); the general rules for such a primitive
+	// are in force everywhere else, so a plain X25519 still fails.
+	UseHybridClassical = "hybrid-classical"
 )
+
+// postQuantumKEMs lists the primitives that make a key exchange a hybrid
+// when they appear next to a classical one. Kyber-draft is not here: it is
+// the obsolete pre-standard version and is non-compliant by itself.
+var postQuantumKEMs = map[string]bool{
+	"ML-KEM-512": true, "ML-KEM-768": true, "ML-KEM-1024": true, "sntrup761": true,
+}
 
 // Each certificate is classified by the role it plays in the chain, and
 // so is the signature on it: the server's own certificate (key and
@@ -122,7 +138,7 @@ const (
 // policyUses lists the use names allowed in the "uses" part of a policy
 // file.
 var policyUses = []string{UseKeyExchange, UseEndEntity, UseCertificateAuthority,
-	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate}
+	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate, UseHybridClassical}
 
 // useParent gives the more general use whose rules apply when a specific
 // use has no rule for a primitive.
@@ -483,11 +499,26 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 
 	// Otherwise: the worst of the primitives. Unknown primitives are
 	// collected separately.
+	// In a hybrid key exchange, the classical primitives are judged as the
+	// classical half of a hybrid (see UseHybridClassical).
+	hybrid := false
+	if use == UseKeyExchange {
+		for _, primitive := range primitives {
+			if postQuantumKEMs[primitive] {
+				hybrid = true
+			}
+		}
+	}
+
 	worst := ""
 	reasons := []string{}
 	unknown := []string{}
 	for _, primitive := range primitives {
-		rule, found := p.ruleFor(use, primitive)
+		primitiveUse := use
+		if hybrid && !postQuantumKEMs[primitive] {
+			primitiveUse = UseHybridClassical
+		}
+		rule, found := p.ruleFor(primitiveUse, primitive)
 		if !found {
 			unknown = append(unknown, primitive)
 			continue

@@ -124,11 +124,13 @@ CLAVESIGHT REPORT
 Target:     example.com port 443 (IP address 192.0.2.10)
 Service:    HTTPS (TLS)
 Scanned:    2026-12-06 16:24:19 UTC, took 2.2 seconds
-Policy:     clavesight built-in policy, version 2026-12-08 (built-in)
+Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (HMAC-SHA-1: SHA-1 is deprecated)
+  * TLS 1.3 key exchange group: x25519 (X25519: broken by quantum computers (Shor's algorithm): use ML-KEM)
+  * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE: broken by quantum computers (Shor's algorithm): use ML-KEM; ECDSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; HMAC-SHA-1: SHA-1 is deprecated)
+  * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; P-256: every elliptic curve is broken by Shor's algorithm)
 
 PROTOCOL VERSIONS
 -----------------
@@ -141,7 +143,8 @@ KEY EXCHANGE
 ------------
   TLS 1.3 groups
     X25519MLKEM768     hybrid post-quantum (ML-KEM + elliptic curve)  0x11EC  recommended
-    x25519             elliptic curve                                 0x001D  recommended
+    x25519             elliptic curve                                 0x001D  non-compliant (X25519: broken by quantum computers (Shor's algorithm): use ML-KEM)
+    secp256r1 (P-256)  elliptic curve                                 0x0017  non-compliant (P-256: every elliptic curve is broken by Shor's algorithm)
     ...
 ```
 
@@ -291,6 +294,40 @@ listening mode for QUIC and DTLS clients).
 
 ## Security policies
 
+The built-in policy is a **post-quantum policy**: it asks "will this survive
+a quantum computer?" as well as "is this still considered sound?". So:
+
+- **Classical public-key cryptography is non-compliant**, whatever its size:
+  RSA, ECDSA, Ed25519 and Ed448, elliptic-curve and finite-field
+  Diffie-Hellman (X25519, P-256, P-384, ECDHE, DHE and so on). A quantum
+  computer running Shor's algorithm breaks them all, and a bigger key does
+  not help. The reason shown says so.
+- **A hybrid key exchange passes.** X25519MLKEM768 and the other groups that
+  pair a classical exchange with ML-KEM (and SSH's `sntrup761x25519-sha512`
+  and `mlkem768x25519-sha256`) stay safe if either half holds, so the
+  classical half does not count against them. A weak classical half
+  (P-224, say) still does, and so does a plain X25519 with nothing beside it.
+  For IKE, a server or client that accepts a post-quantum exchange is
+  treated as a hybrid, even if that exchange is optional.
+- **The keys of root certificate authorities are acceptable**, as long as they
+  are of a sound size (RSA of 2048 bits or more, or an ordinary curve): the
+  public trust stores have no post-quantum roots yet, and replacing a root is
+  the certificate authority's job, not yours. Server certificates and
+  intermediate certificates are not excused.
+- **Post-quantum algorithms** (ML-KEM, ML-DSA, SLH-DSA) are recommended.
+- **Symmetric cryptography** keeps its ordinary rating, except that AES-128 is
+  *acceptable* instead of recommended: Grover's algorithm halves the strength
+  of a symmetric key, so AES-256 is preferred. TLS 1.3 requires AES-128 suites,
+  so that is not worse than acceptable.
+- Everything deprecated or weak (SHA-1, 3DES, TLS 1.0, RSA key transport,
+  RSA of 1024 bits...) is non-compliant, as before.
+
+Almost every server on the internet today therefore has non-compliant
+findings, and that is the point: they are the places that will need to change.
+Whether a system could move at all is the separate readiness answer (see
+[Post-quantum readiness report](#post-quantum-readiness-report)). If you need
+to accept classical cryptography for now, change the policy (below).
+
 Every algorithm is broken down into its building blocks ("primitives"),
 for example `ecdsa_secp256r1_sha256` into ECDSA, P-256 and SHA-256. The
 policy classifies each primitive, and an algorithm gets the **worst**
@@ -307,9 +344,8 @@ SHA-256). A client in listening mode that does not offer TLS 1.3 gets
 `ecdsa_secp256r1_sha256 (TLS 1.2, any curve)`, with no curve. A policy
 `algorithms` rule for one of these must use the name as shown.
 
-The built-in policy follows current
-RFCs and common guidance; review it against your organisation's own
-standard.
+The built-in policy follows current RFCs, NIST's post-quantum standards and
+common guidance; review it against your organisation's own standard.
 
 To see the built-in policy, which is also a starting point for your own:
 
@@ -324,17 +360,20 @@ clavesight -policy my-policy.json example.com 443
 ```
 
 A policy file does not have to repeat the whole built-in policy. With
-`"extends_default": true` it lists only the changes. This one (included
-as `policies/no-p256.json`) makes the P-256 curve non-compliant
-everywhere:
+`"extends_default": true` it lists only the changes. This one allows
+elliptic-curve key exchange for now, for an organisation that has not started
+its migration, while certificates (which use ECDSA or RSA) stay non-compliant:
 
 ```json
 {
-  "name": "Built-in policy without P-256",
-  "version": "2026-12-08",
+  "name": "Built-in policy, allowing elliptic-curve key exchange for now",
+  "version": "2026-12-10",
   "extends_default": true,
   "primitives": {
-    "P-256": { "classification": "non-compliant", "reason": "moving away from P-256" }
+    "X25519": { "classification": "acceptable", "reason": "allowed until our migration" },
+    "P-256":  { "classification": "acceptable", "reason": "allowed until our migration" },
+    "P-384":  { "classification": "acceptable", "reason": "allowed until our migration" },
+    "ECDHE":  { "classification": "acceptable", "reason": "allowed until our migration" }
   }
 }
 ```
@@ -365,17 +404,17 @@ these uses:
 | `certificate-authority` | all certificate authorities: what the two below cover, and the schemes a client accepts in certificates |
 | `certificate-authority-root` | the key in a root certificate (self-signed, whether the server sent it or it came from the trust store), and OpenSSH certificate authority keys |
 | `certificate-authority-intermediate` | the key in an intermediate certificate and the signature on it (a cross-signed root that a server sends in its chain counts as an intermediate there) |
+| `hybrid-classical` | the classical half (X25519, P-256 and so on) of a hybrid key exchange such as X25519MLKEM768, which the built-in policy accepts (see above). Used only when the key exchange also contains ML-KEM or sntrup761 |
 
 The most specific rule wins: a rule under `certificate-authority-root`
 applies to roots, then one under `certificate-authority`, then the
 general rule. So roots and intermediates can be treated differently,
-for example to let existing RSA-2048 roots run out while requiring new
-intermediates to use larger keys:
+for example to accept the roots of the trust store (the built-in policy
+does) but hold roots you operate yourself to a larger key:
 
 ```json
   "uses": {
-    "certificate-authority":      { "RSA-2048": { "classification": "non-compliant", "reason": "CA keys of 3072 bits or more" } },
-    "certificate-authority-root": { "RSA-2048": { "classification": "acceptable", "reason": "existing roots may run out" } }
+    "certificate-authority-root": { "RSA-2048": { "classification": "non-compliant", "reason": "root keys of 3072 bits or more" } }
   }
 ```
 
@@ -387,18 +426,16 @@ while an intermediate it signed with SHA-1 is, and one it signed with
 SHA-256 is not.
 
 Cipher suites, protocol versions and libraries have no use, so only the
-general rules apply to them. This policy (included as
-`policies/no-p256-ca.json`) phases out P-256 for certificate authorities
-only, while P-256 key exchange and P-256 server certificates stay
-acceptable:
+general rules apply to them. This policy also refuses P-256 root certificates,
+which the built-in policy accepts:
 
 ```json
 {
-  "name": "Built-in policy without P-256 certificate authorities",
+  "name": "Built-in policy, also refusing P-256 roots",
   "extends_default": true,
   "uses": {
-    "certificate-authority": {
-      "P-256": { "classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out" }
+    "certificate-authority-root": {
+      "P-256": { "classification": "non-compliant", "reason": "P-256 root keys are being phased out" }
     }
   }
 }
@@ -409,8 +446,8 @@ say which curve signed it. clavesight therefore finds the certificate
 that did (by checking the signature), and shows the signature with its
 key, for example `ECDSA-SHA256 by ECDSA P-256`. The signing key itself
 is classified once, on its own certificate under its own role, not again
-in every signature it made: under this policy a P-256 intermediate is
-flagged, but not the server certificate it signed.
+in every signature it made: a flagged intermediate is reported once, on its
+own certificate, and not again on each server certificate it signed.
 
 Servers rarely send their root certificate. While checking the chain,
 clavesight finds the root in the scanning machine's trust store and
@@ -1306,7 +1343,7 @@ are not counted.
   expired certificates, and ones that are not self-signed, are left out
   and counted. Each root's **key** is classified with the policy's
   `certificate-authority-root` rules (see [Rules for one use](#rules-for-one-use)),
-  so for example `policies/no-p256-ca.json` flags every P-256 root; a
+  so a policy can refuse P-256 roots, as in the example above; a
   root's signature on itself never is. Post-quantum ML-DSA keys are
   recognised (`ML-DSA-44`, `-65`, `-87`), here and in server
   certificates. The text report lists only the

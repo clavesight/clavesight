@@ -236,11 +236,13 @@ tested direct-TLS case. Scan them with the default settings, or with
 - **Classifications:** every result (TLS, SSH, IKE, Oracle Net and PPTP,
   and the clients in listening mode) is labelled `recommended`, `acceptable` or `non-compliant`, using a
   security policy.
-  The built-in policy is a general-purpose starting point (RFC 8996, RFC
-  8247, RFC 9395 and common guidance); check it against your organisation's
-  crypto standard. To change it without rebuilding, write a policy file
+  The built-in policy follows RFC 8996, RFC 8247, RFC 9395, NIST's
+  post-quantum standards and common guidance; check it against your
+  organisation's crypto standard. To change it without rebuilding, write a policy file
   (`clavesight -write-policy` prints the built-in one) and use `-policy`.
-  `policies/no-p256.json` is an example that disallows P-256.
+  The built-in policy is a post-quantum one: classical public-key
+  cryptography (RSA, ECDSA, elliptic curves, Diffie-Hellman) is non-compliant,
+  hybrids with ML-KEM are not, and root CA keys are acceptable.
 - **HTTPS redirects:** after scanning a plain TLS server on a usual web port
   (443, 444, 4433, 4443, 8443, 9443 or 10443; `-redirect-check on` makes it on
   any port, `off` never), clavesight

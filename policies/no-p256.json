@@ -1,9 +1,0 @@
-{
-  "name": "Built-in policy without P-256",
-  "version": "2026-12-05",
-  "description": "The built-in policy, except that the NIST P-256 curve is no longer allowed anywhere: key exchange, signatures, certificates and SSH host keys. Hybrid post-quantum groups that pair P-256 with ML-KEM are also non-compliant under this policy; to allow them, add them under \"algorithms\".",
-  "extends_default": true,
-  "primitives": {
-    "P-256": { "classification": "non-compliant", "reason": "moving away from P-256" }
-  }
-}

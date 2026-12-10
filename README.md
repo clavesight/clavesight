@@ -22,7 +22,9 @@ clavesight is a single program that reports the asymmetric cryptography of:
 
 Every finding is classified as **recommended**, **acceptable** or
 **non-compliant** against a security policy that you can change without
-rebuilding the program.
+rebuilding the program. The built-in policy is a post-quantum one: RSA, ECDSA
+and elliptic-curve or finite-field Diffie-Hellman are non-compliant, because a
+quantum computer breaks them, and hybrids with ML-KEM are not.
 
 ## What a report looks like
 
@@ -31,11 +33,14 @@ CLAVESIGHT REPORT
 =================
 Target:     127.0.0.1 port 14443 (IP address 127.0.0.1)
 Service:    TLS
-Policy:     clavesight built-in policy, version 2026-12-08 (built-in)
+Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * TLS 1.2 cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; HMAC-SHA-1: SHA-1 is deprecated)
+  * TLS 1.3 key exchange group: x25519 (X25519: broken by quantum computers (Shor's algorithm): use ML-KEM)
+  * TLS 1.3 key exchange group: secp256r1 (P-256) (P-256: every elliptic curve is broken by Shor's algorithm)
+  * TLS 1.2 cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; RSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; HMAC-SHA-1: SHA-1 is deprecated)
+  * Certificate key: RSA 2048 bits in certificate CN=localhost (RSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; RSA-2048: a bigger key does not help against Shor's algorithm)
 
 PROTOCOL VERSIONS
 -----------------
@@ -48,8 +53,8 @@ KEY EXCHANGE
 ------------
   TLS 1.3 groups
     X25519MLKEM768     hybrid post-quantum (ML-KEM + elliptic curve)  0x11EC  recommended
-    x25519             elliptic curve                                 0x001D  recommended
-    secp256r1 (P-256)  elliptic curve                                 0x0017  recommended
+    x25519             elliptic curve                                 0x001D  non-compliant (X25519: broken by quantum computers (Shor's algorithm): use ML-KEM)
+    secp256r1 (P-256)  elliptic curve                                 0x0017  non-compliant (P-256: every elliptic curve is broken by Shor's algorithm)
 ```
 
 (Shortened; a full report also lists signature schemes, cipher suites and
@@ -83,8 +88,9 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
   can misbehave when probed, such as printers, are left out for you to review). Keep the
   results in one history file, label networks with `-site`, and produce the
   readiness report as text, Markdown, HTML or CSV.
-- **Your own policy:** print the built-in policy with `-write-policy`, edit it,
-  and classify with `-policy`. Examples are in [policies/](policies/).
+- **Your own policy:** the built-in policy fails classical public-key
+  cryptography (RSA, ECDSA, elliptic curves) and passes hybrids with ML-KEM.
+  Print it with `-write-policy`, edit it, and classify with `-policy`.
 - **One file, nothing to install:** a single program of about 19 MB with no
   database and no runtime files. It runs from a USB stick or a file share, on
   Linux, Windows and FreeBSD.

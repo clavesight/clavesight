@@ -142,10 +142,10 @@ func TestScanSampleRHEL8(t *testing.T) {
 	if len(c.TLSGroups) != 0 || !strings.Contains(c.TLSGroupsNote, "OpenSSL's own default") {
 		t.Errorf("groups: %v %q", c.TLSGroups, c.TLSGroupsNote)
 	}
-	if got := names(c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=recommended, ed25519=recommended, rsa_pkcs1_sha1 (legacy)=non-compliant" {
+	if got := names(c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=non-compliant, ed25519=non-compliant, rsa_pkcs1_sha1 (legacy)=non-compliant" {
 		t.Errorf("signatures: %s", got)
 	}
-	if got := names(c.SSHServerKeyExchange); got != "curve25519-sha256=recommended, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
+	if got := names(c.SSHServerKeyExchange); got != "curve25519-sha256=non-compliant, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
 		t.Errorf("SSH key exchange: %s", got)
 	}
 

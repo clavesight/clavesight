@@ -82,45 +82,55 @@ func TestAlgorithmRuleWinsOverPrimitives(t *testing.T) {
 	}
 }
 
-// TestNoP256Policy loads the example policy file and checks P-256 is now
-// non-compliant everywhere, while everything else is as before.
-func TestNoP256Policy(t *testing.T) {
-	p, err := Load(filepath.Join("..", "policies", "no-p256.json"))
+// classicalDefault is the built-in policy as it would be if classical
+// public-key cryptography were allowed (RSA, ECDSA, elliptic curves and
+// Diffie-Hellman are fine, and root CAs have no rules of their own). The
+// tests of how rules, uses and certificates are handled use it, so that they
+// do not depend on which algorithms the built-in policy has chosen to fail.
+func classicalDefault() *Policy {
+	p := Default()
+	p.Uses = map[string]map[string]Rule{}
+	for name, class := range map[string]string{
+		"X25519": Recommended, "X448": Recommended, "P-256": Recommended, "P-384": Recommended,
+		"P-521": Recommended, "ECDHE": Recommended, "RSA": Recommended, "RSA-2048": Acceptable,
+		"RSA-3072": Recommended, "RSA-4096": Recommended, "ECDSA": Recommended,
+		"Ed25519": Recommended, "Ed448": Recommended, "FFDH-2048": Acceptable,
+		"FFDH-3072": Acceptable, "DHE": Acceptable, "AES-128": Recommended,
+	} {
+		p.Primitives[name] = Rule{Classification: class}
+	}
+	return p
+}
+
+// classicalPolicy reads a policy file's text as if it had "extends_default"
+// and the default were classicalDefault.
+func classicalPolicy(t *testing.T, text string) *Policy {
+	t.Helper()
+	changes, err := parse([]byte(text))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(p.Source, "extending the built-in policy") {
-		t.Errorf("source = %q", p.Source)
-	}
-
-	nonCompliant := [][]string{
-		{"P-256"},                     // TLS group / IKE group 19
-		{"ECDSA", "P-256", "SHA-256"}, // TLS signature scheme, SSH host key algorithm
-		{"P-256", "ML-KEM-768"},       // hybrid TLS group
-		{"ECDSA", "P-256"},            // certificate or host key
-		{"P-256", "SHA-256"},          // SSH key exchange
-	}
-	for _, primitives := range nonCompliant {
-		if got := p.Classify(ProtocolTLS, "x", primitives); got.Classification != NonCompliant || !strings.Contains(got.Reason, "moving away from P-256") {
-			t.Errorf("%v: got %+v, want non-compliant", primitives, got)
-		}
-	}
-	if got := p.Classify(ProtocolTLS, "x", []string{"X25519"}); got.Classification != Recommended {
-		t.Errorf("X25519 = %q, want still recommended", got.Classification)
-	}
-	if got := p.Classify(ProtocolTLS, "x", []string{"3DES"}); got.Classification != NonCompliant {
-		t.Errorf("3DES = %q, want still non-compliant (inherited from the built-in policy)", got.Classification)
-	}
+	p := classicalDefault().with(changes)
+	p.Source = "test, extending the classical default"
+	return p
 }
+
+// noP256CAPolicy phases out P-256 for certificate authorities only.
+const noP256CAPolicy = `{
+  "name": "Policy without P-256 certificate authorities",
+  "extends_default": true,
+  "uses": {
+    "certificate-authority": {
+      "P-256": { "classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out" }
+    }
+  }
+}`
 
 // TestNoP256CAPolicy checks the "uses" section: P-256 is non-compliant
 // only for certificate authorities, and stays acceptable for key exchange
 // and a server's own key and signatures.
 func TestNoP256CAPolicy(t *testing.T) {
-	p, err := Load(filepath.Join("..", "policies", "no-p256-ca.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := classicalPolicy(t, noP256CAPolicy)
 	ecdsaP256 := []string{"ECDSA", "P-256"}
 	if got := p.ClassifyAs(ProtocolTLS, UseCertificateAuthority, "x", ecdsaP256); got.Classification != NonCompliant ||
 		!strings.Contains(got.Reason, "P-256: P-256 certificate authority keys") {
@@ -191,18 +201,11 @@ func TestNoP256CAPolicy(t *testing.T) {
 // authority uses: a rule for one applies to that kind of CA only, a rule
 // for "certificate-authority" to both, and the more specific rule wins.
 func TestRootAndIntermediateUses(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "policy.json")
 	content := `{"name": "split", "extends_default": true, "uses": {
 		"certificate-authority":              {"RSA-2048": {"classification": "non-compliant", "reason": "CA keys of 3072 bits or more"}},
 		"certificate-authority-root":         {"RSA-2048": {"classification": "acceptable", "reason": "existing roots may run out"}},
 		"certificate-authority-intermediate": {"P-256": {"classification": "non-compliant", "reason": "new intermediates must be P-384"}}}}`
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	p, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := classicalPolicy(t, content)
 
 	rsa2048 := KeyPrimitives("RSA", 2048, "")
 	p256 := KeyPrimitives("ECDSA", 256, "P-256")
@@ -247,7 +250,7 @@ func TestSHA1RootAndIntermediates(t *testing.T) {
 		{Subject: "CN=b.test", Issuer: "CN=New", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsscan.ChainCertReport{intermediate("New", "SHA256-RSA"), root}},
 	}}
-	Default().ApplyTLS(report)
+	classicalDefault().ApplyTLS(report)
 
 	if got := report.Certificates[0].Chain[0].SignatureClass; got != NonCompliant {
 		t.Errorf("intermediate signed with SHA-1 = %q, want non-compliant", got)
@@ -266,10 +269,7 @@ func TestSHA1RootAndIntermediates(t *testing.T) {
 // TestSSHCertificateAuthorityKey checks that the key that signed an
 // OpenSSH host certificate is classified as a certificate authority key.
 func TestSSHCertificateAuthorityKey(t *testing.T) {
-	p, err := Load(filepath.Join("..", "policies", "no-p256-ca.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := classicalPolicy(t, noP256CAPolicy)
 	report := &sshscan.Report{HostKeys: []sshscan.HostKeyReport{{
 		Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
 		Certificate: &sshscan.CertificateReport{SigningKeyAlgorithm: "ECDSA", SigningKeyBits: 256, SigningKeyCurve: "P-256", SigningKeySHA256: "SHA256:ca"},
@@ -289,7 +289,7 @@ func TestSelfSignedServerCertificate(t *testing.T) {
 		PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 		SignatureAlgorithm: "SHA1-RSA",
 	}}}
-	Default().ApplyTLS(report)
+	classicalDefault().ApplyTLS(report)
 	if report.Certificates[0].SignatureClass != "" || len(report.NonCompliant) != 0 {
 		t.Errorf("signature = %q, non-compliant = %v; want neither", report.Certificates[0].SignatureClass, report.NonCompliant)
 	}
@@ -358,7 +358,7 @@ func TestApplyTLSCertificates(t *testing.T) {
 			}},
 		}},
 	}
-	Default().ApplyTLS(report)
+	classicalDefault().ApplyTLS(report)
 
 	c := report.Certificates[0]
 	if c.PublicKey.Classification != NonCompliant || c.SignatureClass != NonCompliant {
@@ -432,7 +432,7 @@ func TestApplyTLSClient(t *testing.T) {
 		SignatureSchemes:            []tlsscan.SchemeReport{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
 		CertificateSignatureSchemes: []tlsscan.SchemeReport{{Name: "rsa_pkcs1_sha1 (legacy)", Primitives: []string{"RSA", "PKCS1-v1.5", "SHA-1"}}},
 	}
-	Default().ApplyTLSClient(report)
+	classicalDefault().ApplyTLSClient(report)
 
 	if report.ProtocolVersions[0].Classification != Recommended || report.ProtocolVersions[1].Classification != NonCompliant {
 		t.Errorf("versions = %+v", report.ProtocolVersions)
@@ -459,7 +459,7 @@ func TestApplySSHClient(t *testing.T) {
 		KeyExchange:       []sshscan.AlgorithmReport{{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}},
 		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
 	}
-	Default().ApplySSHClient(report)
+	classicalDefault().ApplySSHClient(report)
 	if report.KeyExchange[0].Classification != NonCompliant || report.HostKeyAlgorithms[0].Classification != Recommended {
 		t.Errorf("classifications = %+v / %+v", report.KeyExchange, report.HostKeyAlgorithms)
 	}
@@ -580,11 +580,8 @@ func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
 		t.Errorf("a correct name was warned about:\n%s", all)
 	}
 
-	// The example policies shipped with the program must load cleanly.
+	// Any example policies shipped with the program must load cleanly.
 	examples, _ := filepath.Glob(filepath.Join("..", "policies", "*.json"))
-	if len(examples) == 0 {
-		t.Fatal("no example policies found")
-	}
 	for _, example := range examples {
 		p, err := Load(example)
 		if err != nil {
@@ -731,5 +728,69 @@ func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 		if len(report.NonCompliant) != 1 || !strings.HasPrefix(report.NonCompliant[0], tc.want) {
 			t.Errorf("%s: %v", tc.version, report.NonCompliant)
 		}
+	}
+}
+
+// TestDefaultPolicyIsPostQuantum checks what the built-in policy is for:
+// finding what a quantum computer will break. Classical public-key
+// cryptography is non-compliant, a hybrid with ML-KEM is not, and the key
+// of a root CA is allowed because users cannot replace it.
+func TestDefaultPolicyIsPostQuantum(t *testing.T) {
+	p := Default()
+	classify := func(use string, primitives ...string) string {
+		return p.ClassifyAs(ProtocolTLS, use, "x", primitives).Classification
+	}
+
+	// Classical algorithms fail, whatever their size.
+	for _, primitives := range [][]string{
+		{"X25519"}, {"P-256"}, {"ECDHE"}, {"FFDH-3072"},
+		{"ECDSA", "P-256", "SHA-256"}, {"RSA", "RSA-4096"}, {"Ed25519"},
+	} {
+		if got := classify(UseKeyExchange, primitives...); got != NonCompliant {
+			t.Errorf("%v as key exchange = %q, want non-compliant", primitives, got)
+		}
+		if got := classify(UseEndEntity, primitives...); got != NonCompliant {
+			t.Errorf("%v as an end-entity key = %q, want non-compliant", primitives, got)
+		}
+	}
+
+	// A hybrid passes: the classical half does not count against it.
+	for _, primitives := range [][]string{
+		{"X25519", "ML-KEM-768"}, {"P-256", "ML-KEM-768"}, {"P-384", "ML-KEM-1024"},
+		{"X25519", "sntrup761"},
+	} {
+		if got := classify(UseKeyExchange, primitives...); got != Recommended && got != Acceptable {
+			t.Errorf("hybrid %v = %q, want it to pass", primitives, got)
+		}
+	}
+	// ... but a weak classical half still counts, and so does the
+	// obsolete Kyber draft, and a hybrid outside key exchange is not excused.
+	if got := classify(UseKeyExchange, "P-224", "ML-KEM-768"); got != NonCompliant {
+		t.Errorf("P-224 hybrid = %q, want non-compliant", got)
+	}
+	if got := classify(UseKeyExchange, "X25519", "Kyber-draft"); got != NonCompliant {
+		t.Errorf("Kyber-draft hybrid = %q, want non-compliant", got)
+	}
+	if got := classify(UseEndEntity, "X25519", "ML-KEM-768"); got != NonCompliant {
+		t.Errorf("X25519 + ML-KEM-768 as an end-entity key = %q, want non-compliant", got)
+	}
+
+	// Post-quantum algorithms pass.
+	for _, primitives := range [][]string{{"ML-KEM-768"}, {"ML-DSA-65"}} {
+		if got := classify(UseEndEntity, primitives...); got == NonCompliant {
+			t.Errorf("%v = %q, want it to pass", primitives, got)
+		}
+	}
+
+	// A root CA's key is acceptable; an intermediate's and a server's are not.
+	if got := classify(UseCertificateAuthorityRoot, "ECDSA", "P-384"); got != Acceptable {
+		t.Errorf("root CA key = %q, want acceptable", got)
+	}
+	if got := classify(UseCertificateAuthorityIntermediate, "ECDSA", "P-384"); got != NonCompliant {
+		t.Errorf("intermediate CA key = %q, want non-compliant", got)
+	}
+	// ... unless it is too small to be trusted at all.
+	if got := classify(UseCertificateAuthorityRoot, "RSA", "RSA-1024"); got != NonCompliant {
+		t.Errorf("1024-bit root CA key = %q, want non-compliant", got)
 	}
 }
