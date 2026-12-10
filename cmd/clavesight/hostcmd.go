@@ -4,12 +4,13 @@ package main
 // on (see package hostscan).
 //
 //	clavesight host                          text report
+//	clavesight host -markdown                Markdown
 //	clavesight host -json                    JSON
 //	clavesight host -cbom                    CycloneDX CBOM
 //	clavesight host -output results.jsonl    also add it to a results file
 //	clavesight host -skip-path /srv/share    leave a folder out of the search
 //
-// The flags it shares with the network scan (-json, -cbom, -compact,
+// The flags it shares with the network scan (-json, -cbom, -markdown, -compact,
 // -policy, -output, -site, -machine) mean the same in both.
 
 import (
@@ -34,6 +35,7 @@ func hostCommand(args []string) int {
 	flags := flag.NewFlagSet("clavesight host", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the report as JSON instead of text")
 	asCBOM := flags.Bool("cbom", false, "print the report as a CycloneDX 1.6 CBOM (Cryptography Bill of Materials) instead of text")
+	asMarkdown := flags.Bool("markdown", false, "print the report as Markdown, for a ticket or a wiki, instead of text")
 	compact := flags.Bool("compact", false, "with -json or -cbom: print the JSON on one line instead of indented")
 	policyFile := flags.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
 	outputFile := flags.String("output", "", "also add the report to the end of this results file (JSON Lines); build an environment-wide CBOM from it with \"clavesight -from file -cbom\"")
@@ -66,8 +68,14 @@ func hostCommand(args []string) int {
 	}
 	searchPaths := pathList(*searchPath)
 	skipPaths := pathList(*skipPath)
-	if *asJSON && *asCBOM {
-		fmt.Fprintln(os.Stderr, "error: choose either -json or -cbom, not both")
+	chosen := 0
+	for _, on := range []bool{*asJSON, *asCBOM, *asMarkdown} {
+		if on {
+			chosen++
+		}
+	}
+	if chosen > 1 {
+		fmt.Fprintln(os.Stderr, "error: choose one of -json, -cbom and -markdown, not several")
 		return 2
 	}
 	if err := checkFlagUse(flagUse{given: flagsGiven(flags), json: *asJSON, cbom: *asCBOM}); err != nil {
@@ -112,6 +120,8 @@ func hostCommand(args []string) int {
 		err = printJSON(report, *compact)
 	case *asCBOM:
 		err = printJSON(cbom.BuildHost(report), *compact)
+	case *asMarkdown:
+		err = output.WriteHostMarkdown(os.Stdout, report)
 	default:
 		err = output.WriteHostText(os.Stdout, report)
 	}

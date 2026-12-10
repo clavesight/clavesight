@@ -16,11 +16,20 @@ import (
 
 // WriteHostText writes one host report as plain text.
 func WriteHostText(w io.Writer, report *hostscan.Report) error {
-	var text document
+	return writeHost(w, report, false)
+}
+
+// WriteHostMarkdown writes one host report as Markdown.
+func WriteHostMarkdown(w io.Writer, report *hostscan.Report) error {
+	return writeHost(w, report, true)
+}
+
+// writeHost writes one host report, as text or as Markdown.
+func writeHost(w io.Writer, report *hostscan.Report, markdown bool) error {
+	text := document{markdown: markdown}
 	m := report.Machine
 
-	fmt.Fprintln(&text, "CLAVESIGHT HOST REPORT")
-	fmt.Fprintln(&text, strings.Repeat("=", 22))
+	title(&text, "CLAVESIGHT HOST REPORT")
 	operatingSystem := m.OSName
 	if m.OSID != "" {
 		operatingSystem += " (" + m.OSID + ")"
@@ -100,7 +109,7 @@ func WriteHostText(w io.Writer, report *hostscan.Report) error {
 func writeHostLibraries(text *document, libraries []hostscan.Library) {
 	heading(text, "CRYPTOGRAPHIC LIBRARIES")
 	if len(libraries) == 0 {
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 		return
 	}
 	rows := [][]string{}
@@ -129,7 +138,7 @@ func writeHostLibraries(text *document, libraries []hostscan.Library) {
 			details = append(details, "can do: "+strings.Join(library.Capabilities, ", "))
 		}
 		if len(details) > 0 {
-			fmt.Fprintf(text, "  %s (%s): %s\n", library.Name, library.Path, strings.Join(details, "; "))
+			line(text, 2, fmt.Sprintf("%s (%s): %s", library.Name, library.Path, strings.Join(details, "; ")))
 		}
 	}
 }
@@ -162,7 +171,7 @@ func writeDotNet(text *document, d *hostscan.DotNetFramework) {
 	if d.Version35 {
 		versions = append(versions, "3.5")
 	}
-	fmt.Fprintf(text, "  Installed: %s\n", strings.Join(versions, ", "))
+	line(text, 2, "Installed: "+strings.Join(versions, ", "))
 	shown := func(value string) string {
 		if value == "" {
 			return "not set"
@@ -173,13 +182,13 @@ func writeDotNet(text *document, d *hostscan.DotNetFramework) {
 	for _, s := range d.Settings {
 		rows = append(rows, []string{s.Runtime, s.Programs, shown(s.SystemDefaultTLSVersions), shown(s.SchUseStrongCrypto)})
 	}
-	table(text, 2, rows)
+	headedTable(text, 2, rows)
 }
 
 // writeSChannel shows what Windows' own TLS allows, classified.
 func writeSChannel(text *document, s *hostscan.SChannel) {
 	heading(text, "SCHANNEL (WINDOWS' OWN TLS)")
-	fmt.Fprintf(text, "  Defaults for Windows build %d; read from the registry: %s\n", s.WindowsBuild, strings.Join(s.RegistryKeys, ", "))
+	line(text, 2, fmt.Sprintf("Defaults for Windows build %d; read from the registry: %s", s.WindowsBuild, strings.Join(s.RegistryKeys, ", ")))
 
 	subheading(text, "Protocol versions (server / client)")
 	// One row per version: both sides side by side.
@@ -196,7 +205,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 	table(text, 4, rows)
 	for _, p := range s.Protocols {
 		if !strings.HasPrefix(p.Setting, "Windows default") {
-			fmt.Fprintf(text, "    %s (%s): %s\n", p.Name, p.Side, p.Setting)
+			line(text, 4, fmt.Sprintf("%s (%s): %s", p.Name, p.Side, p.Setting))
 		}
 	}
 
@@ -246,7 +255,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 	if len(s.OtherSettings) > 0 {
 		subheading(text, "Other SChannel settings (shown, not applied above)")
 		for _, setting := range s.OtherSettings {
-			fmt.Fprintf(text, "    %s\n", setting)
+			line(text, 4, setting)
 		}
 	}
 }
@@ -276,7 +285,7 @@ func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
 	}
 	table(text, 4, rows)
 	if len(w.Capabilities) > 0 {
-		fmt.Fprintf(text, "    Post-quantum: %s (in CNG; SChannel uses them only if its groups list names them)\n", strings.Join(w.Capabilities, ", "))
+		line(text, 4, fmt.Sprintf("Post-quantum: %s (in CNG; SChannel uses them only if its groups list names them)", strings.Join(w.Capabilities, ", ")))
 	}
 }
 
@@ -284,7 +293,7 @@ func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
 // algorithm it allows, classified.
 func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 	heading(text, "CRYPTO POLICY: "+policy.Name)
-	fmt.Fprintf(text, "  Set with update-crypto-policies; read from %s\n", orNone(strings.Join(policy.Files, ", ")))
+	line(text, 2, "Set with update-crypto-policies; read from "+orNone(strings.Join(policy.Files, ", ")))
 
 	sections := []struct {
 		title      string
@@ -310,7 +319,7 @@ func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 		}
 		subheading(text, section.title)
 		if section.note != "" {
-			fmt.Fprintf(text, "    (%s)\n", section.note)
+			line(text, 4, "("+section.note+")")
 			continue
 		}
 		rows := [][]string{}
@@ -381,11 +390,11 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
 		}
 		if len(rows) > 0 {
-			fmt.Fprintln(text, "  Host keys:")
+			label(text, 2, "Host keys:")
 			table(text, 4, rows)
 		}
 		if server.HostKeysUnreadable != "" {
-			fmt.Fprintf(text, "  (host keys may be incomplete: could not read %s)\n", server.HostKeysUnreadable)
+			line(text, 2, "(host keys may be incomplete: could not read "+server.HostKeysUnreadable+")")
 		}
 
 		writeAuthorityKeys(text, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys)
@@ -393,14 +402,14 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 		// The host certificates (HostCertificate lines).
 		for _, cert := range server.HostCertificates {
 			if cert.Note != "" {
-				fmt.Fprintf(text, "  Host certificate %s: %s\n", cert.Path, cert.Note)
+				line(text, 2, fmt.Sprintf("Host certificate %s: %s", cert.Path, cert.Note))
 				continue
 			}
 			valid := cert.ValidAfter + " to " + cert.ValidBefore
 			if cert.Expired {
 				valid += " (expired)"
 			}
-			fmt.Fprintf(text, "  Host certificate: %s\n", cert.Path)
+			label(text, 2, "Host certificate: "+cert.Path)
 			table(text, 4, [][]string{
 				{"Key:", keyDescription(cert.KeyKind, cert.Bits) + " " + classText(cert.Key.Classification, cert.Key.Reason)},
 				{"Certificate ID:", cert.KeyID},
@@ -443,10 +452,10 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 		}
 		writeAuthorityKeys(text, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities)
 		if len(client.UserIncludes) > 0 {
-			fmt.Fprintln(text, "  Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
+			line(text, 2, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
 		}
 		if len(client.Overrides) > 0 {
-			fmt.Fprintln(text, "  Only for some hosts:")
+			label(text, 2, "Only for some hosts:")
 			rows = [][]string{}
 			for _, o := range client.Overrides {
 				ready := "no post-quantum key exchange named"
@@ -510,7 +519,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 	}
 	heading(text, "TRUST STORES (ROOT CERTIFICATE AUTHORITIES TRUSTED)")
 	if len(stores) == 0 {
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 	}
 	for _, store := range stores {
 		subheading(text, store.Path+" ("+store.Kind+")")
@@ -565,13 +574,13 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 			}
 		}
 		if len(attention) > 0 {
-			fmt.Fprintln(text, "    Roots needing attention (their key's classification; a root's own signature is not relied on):")
+			label(text, 4, "Roots needing attention (their key's classification; a root's own signature is not relied on):")
 			table(text, 6, attention)
 		} else {
-			fmt.Fprintln(text, "    Roots needing attention: none (the JSON report lists every root)")
+			line(text, 4, "Roots needing attention: none (the JSON report lists every root)")
 		}
 		if len(local) > 0 {
-			fmt.Fprintln(text, "    Roots added locally (or by group policy or Active Directory):")
+			label(text, 4, "Roots added locally (or by group policy or Active Directory):")
 			table(text, 6, local)
 		}
 	}
@@ -591,7 +600,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 func writeJava(text *document, installations []hostscan.Java) {
 	if len(installations) == 0 {
 		heading(text, "JAVA")
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 		return
 	}
 	for _, j := range installations {
@@ -648,9 +657,9 @@ func writeJava(text *document, installations []hostscan.Java) {
 		table(text, 4, rows)
 
 		subheading(text, "Refused in TLS (jdk.tls.disabledAlgorithms)")
-		fmt.Fprintf(text, "    %s\n", orNone(strings.Join(j.TLSDisabledAlgorithms, ", ")))
+		line(text, 4, orNone(strings.Join(j.TLSDisabledAlgorithms, ", ")))
 		subheading(text, "Refused in certificate chains (jdk.certpath.disabledAlgorithms)")
-		fmt.Fprintf(text, "    %s\n", orNone(strings.Join(j.CertPathDisabledAlgorithms, ", ")))
+		line(text, 4, orNone(strings.Join(j.CertPathDisabledAlgorithms, ", ")))
 	}
 }
 
@@ -659,7 +668,7 @@ func writeJava(text *document, installations []hostscan.Java) {
 func writeGoPrograms(text *document, programs []hostscan.GoProgram) {
 	heading(text, "GO PROGRAMS")
 	if len(programs) == 0 {
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 		return
 	}
 	for _, g := range programs {
@@ -718,7 +727,7 @@ func writeDotNetPrograms(text *document, programs []hostscan.DotNetProgram) {
 func writeJavaLibraries(text *document, libraries []hostscan.JavaLibrary) {
 	heading(text, "LIBRARIES INSIDE JAVA ARCHIVES")
 	if len(libraries) == 0 {
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 		return
 	}
 	rows := [][]string{}
@@ -814,12 +823,13 @@ func writePQReadiness(text *document, r *hostscan.PQReadiness, running *hostscan
 		table(text, 2, [][]string{{"Certificates (keys, signatures and chains):", r.Certificates}})
 	}
 	if len(r.Images) > 0 {
-		fmt.Fprintln(text, "\nContainer images, each on its own:")
+		fmt.Fprintln(text)
+		label(text, 0, "Container images, each on its own:")
 		rows := [][]string{{"TLS", "SSH", "Image"}}
 		for _, image := range r.Images {
 			rows = append(rows, []string{image.TLS, image.SSH, image.Name})
 		}
-		table(text, 2, rows)
+		headedTable(text, 2, rows)
 	}
 	if len(r.Parts) == 0 {
 		return
@@ -843,7 +853,8 @@ func writePQReadiness(text *document, r *hostscan.PQReadiness, running *hostscan
 	}
 
 	// Which of those were in use when the scan was made.
-	fmt.Fprintf(text, "\nIn use during the scan (%d running programs seen, %d not readable):\n", running.Seen, running.Hidden)
+	fmt.Fprintln(text)
+	label(text, 0, fmt.Sprintf("In use during the scan (%d running programs seen, %d not readable):", running.Seen, running.Hidden))
 	used := [][]string{}
 	for _, part := range groups {
 		if part.UsedBy != "" {
@@ -851,21 +862,22 @@ func writePQReadiness(text *document, r *hostscan.PQReadiness, running *hostscan
 		}
 	}
 	if len(used) == 0 {
-		fmt.Fprintln(text, "  none of them")
+		line(text, 2, "none of them")
 	} else {
 		table(text, 2, used)
 	}
 	switch {
 	case running.Complete:
-		fmt.Fprintln(text, "Where something is in use for TLS or SSH, finds not in use do not count in that answer.")
+		line(text, 0, "Where something is in use for TLS or SSH, finds not in use do not count in that answer.")
 	default:
-		fmt.Fprintln(text, "Not every program could be seen (run as root or administrator), so every find counts.")
+		line(text, 0, "Not every program could be seen (run as root or administrator), so every find counts.")
 	}
 	if running.Containers > 0 {
-		fmt.Fprintf(text, "%d program(s) in containers or sandboxes were not looked into.\n", running.Containers)
+		line(text, 0, fmt.Sprintf("%d program(s) in containers or sandboxes were not looked into.", running.Containers))
 	}
 	if len(running.Replaced) > 0 {
-		fmt.Fprintln(text, "\nUpdated on disk but still running the old copy (restart these):")
+		fmt.Fprintln(text)
+		label(text, 0, "Updated on disk but still running the old copy (restart these):")
 		rows := [][]string{}
 		for _, library := range running.Replaced {
 			rows = append(rows, []string{library.Path, strings.Join(library.Programs, ", ")})
@@ -894,38 +906,38 @@ func writeDiskEncryption(text *document, d *hostscan.DiskEncryption) {
 	}
 	heading(text, "DISK ENCRYPTION")
 	if d.NotChecked != "" {
-		fmt.Fprintf(text, "  Not checked: %s\n", d.NotChecked)
+		line(text, 2, "Not checked: "+d.NotChecked)
 		return
 	}
 	if len(d.Volumes) == 0 {
-		fmt.Fprintln(text, "  (no encrypted volumes found)")
+		note(text, "(no encrypted volumes found)")
 	}
 	for _, v := range d.Volumes {
 		name := v.Device + " (" + v.Format
 		if v.MappedAs != "" {
 			name += ", open as " + v.MappedAs
 		}
-		fmt.Fprintf(text, "  %s)\n", name)
+		label(text, 2, name+")")
 		if v.Unprotected {
-			fmt.Fprintln(text, "    PROTECTION IS OFF: the key is stored on the disk.")
+			line(text, 4, "PROTECTION IS OFF: the key is stored on the disk.")
 		}
 		if v.Unread != "" {
-			fmt.Fprintf(text, "    Not read: %s\n", v.Unread)
+			line(text, 4, "Not read: "+v.Unread)
 			continue
 		}
 		verdict := v.Classification
 		if v.Reason != "" {
 			verdict += " (" + v.Reason + ")"
 		}
-		fmt.Fprintf(text, "    Cipher: %s (%s, %d-bit key): %s\n", v.Algorithm, v.Cipher, v.KeyBits, verdict)
+		line(text, 4, fmt.Sprintf("Cipher: %s (%s, %d-bit key): %s", v.Algorithm, v.Cipher, v.KeyBits, verdict))
 		rows := [][]string{{"  Unlocked by", "Public-key?", "Detail"}}
 		for _, m := range v.Unlock {
 			rows = append(rows, []string{"  " + m.Type, m.PublicKey, m.Detail})
 		}
-		table(text, 2, rows)
+		headedTable(text, 2, rows)
 	}
 	if d.DisksNotReadable > 0 {
-		fmt.Fprintf(text, "  %d disk(s) could not be read: run as root to look at them.\n", d.DisksNotReadable)
+		line(text, 2, fmt.Sprintf("%d disk(s) could not be read: run as root to look at them.", d.DisksNotReadable))
 	}
 }
 
@@ -1020,7 +1032,7 @@ func writeAuthorityKeys(text *document, heading string, keys []hostscan.SSHAutho
 	if len(keys) == 0 {
 		return
 	}
-	fmt.Fprintln(text, "  "+heading)
+	label(text, 2, heading)
 	rows := [][]string{}
 	for _, key := range keys {
 		if key.Note != "" {

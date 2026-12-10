@@ -52,7 +52,16 @@ type document struct {
 // writeOut writes a finished report, with any control characters left in
 // it replaced (see printable).
 func writeOut(w io.Writer, text *document) error {
-	_, err := io.WriteString(w, printable(text.String()))
+	out := text.String()
+	if text.markdown {
+		// The layout helpers each start and end with a blank line, so a
+		// few places have two or three in a row. Markdown ignores the
+		// extras, but the file reads better without them.
+		for strings.Contains(out, "\n\n\n") {
+			out = strings.ReplaceAll(out, "\n\n\n", "\n\n")
+		}
+	}
+	_, err := io.WriteString(w, printable(out))
 	return err
 }
 
@@ -273,7 +282,7 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 	})
 
 	if len(certificate.Chain) > 0 {
-		label(text, "Rest of the chain (certificate authorities):")
+		label(text, 4, "Rest of the chain (certificate authorities):")
 		rows := [][]string{}
 		for _, link := range certificate.Chain {
 			subject := link.Subject
@@ -715,13 +724,24 @@ func note(text *document, line string) {
 	fmt.Fprintln(text, "  "+line)
 }
 
-// label writes a line that introduces the table below it.
-func label(text *document, line string) {
+// label writes a line that introduces the table or list below it, indented
+// by the given number of spaces in plain text.
+func label(text *document, indent int, line string) {
 	if text.markdown {
 		fmt.Fprintf(text, "\n**%s**\n", mdtext.Escape(line))
 		return
 	}
-	fmt.Fprintln(text, "    "+line)
+	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)
+}
+
+// line writes one line of ordinary text, indented by the given number of
+// spaces in plain text. In Markdown each line is a paragraph of its own.
+func line(text *document, indent int, words string) {
+	if text.markdown {
+		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(words))
+		return
+	}
+	fmt.Fprintln(text, strings.Repeat(" ", indent)+words)
 }
 
 // bullet writes one bullet point of a list.

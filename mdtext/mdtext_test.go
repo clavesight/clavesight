@@ -16,3 +16,25 @@ func TestEscape(t *testing.T) {
 		}
 	}
 }
+
+// TestEscapeLineStart: text that starts a line must not become a bullet, a
+// rule, a numbered item or a code block.
+func TestEscapeLineStart(t *testing.T) {
+	for text, want := range map[string]string{
+		"- item":         `\- item`,
+		"+ item":         `\+ item`,
+		"---":            `\---`,
+		"===":            `\===`,
+		"1. one":         `1\. one`,
+		"12) twelve":     `12\) twelve`,
+		"    code":       "code",
+		"-1 is a number": `\-1 is a number`,
+		"10.0.0.1":       "10.0.0.1", // an address is not a numbered item
+		"3.5.10 is ok":   "3.5.10 is ok",
+		"a - b":          "a - b",
+	} {
+		if got := Escape(text); got != want {
+			t.Errorf("Escape(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

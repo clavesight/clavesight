@@ -5,11 +5,14 @@ package output
 // scanned can change the layout or add a link, an image or raw HTML.
 
 import (
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/clavesight/host/hostscan"
+	"github.com/clavesight/listener"
 	"github.com/clavesight/protocols/sshscan"
 	"github.com/clavesight/protocols/tlsscan"
 	"github.com/clavesight/scanner"
@@ -36,11 +39,6 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 		}
 	}
 	for _, line := range strings.Split(markdown, "\n") {
-		ours := line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "- ") ||
-			strings.HasPrefix(line, "|") || strings.HasPrefix(line, "**") || strings.HasPrefix(line, "(")
-		if !ours {
-			t.Errorf("a line that clavesight did not write: %q", line)
-		}
 		// A heading must be one of ours: a hash, a space, and no more than
 		// three hashes. Hostile text has its hashes escaped.
 		if strings.HasPrefix(line, "#") && !regexp.MustCompile(`^#{1,3} `).MatchString(line) {
@@ -160,6 +158,128 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 	markdown := out.String()
 	if !strings.Contains(markdown, "## HOST KEYS\n") {
 		t.Errorf("the SSH sections are missing:\n%s", markdown)
+	}
+	checkMarkdownIsSafe(t, markdown)
+}
+
+// fillText sets every text field in value to text, and gives every list two
+// entries and every pointer something to point at, so that a report built
+// from it has every section and every field in use. depth stops a type that
+// contains itself (a redirect's report holds another report).
+func fillText(value reflect.Value, text string, depth int) {
+	if depth > 12 {
+		return
+	}
+	switch value.Kind() {
+	case reflect.String:
+		value.SetString(text)
+	case reflect.Bool:
+		value.SetBool(true)
+	case reflect.Ptr:
+		value.Set(reflect.New(value.Type().Elem()))
+		fillText(value.Elem(), text, depth+1)
+	case reflect.Struct:
+		for i := 0; i < value.NumField(); i++ {
+			if value.Type().Field(i).IsExported() {
+				fillText(value.Field(i), text, depth+1)
+			}
+		}
+	case reflect.Slice:
+		value.Set(reflect.MakeSlice(value.Type(), 2, 2))
+		for i := 0; i < 2; i++ {
+			fillText(value.Index(i), text, depth+1)
+		}
+	}
+}
+
+// filledReports returns the Markdown writers for a scan report, a host
+// report and a client report, each filled with text by fillText.
+func filledReports(text string) map[string]func(*strings.Builder) error {
+	hostReport := &hostscan.Report{}
+	fillText(reflect.ValueOf(hostReport).Elem(), text, 0)
+	scanReport := &scanner.Report{}
+	fillText(reflect.ValueOf(scanReport).Elem(), text, 0)
+	clientReport := &listener.Report{}
+	fillText(reflect.ValueOf(clientReport).Elem(), text, 0)
+	return map[string]func(*strings.Builder) error{
+		"host report":   func(out *strings.Builder) error { return WriteHostMarkdown(out, hostReport) },
+		"scan report":   func(out *strings.Builder) error { return WriteMarkdown(out, scanReport) },
+		"client report": func(out *strings.Builder) error { return WriteClientMarkdown(out, clientReport) },
+	}
+}
+
+// TestMarkdownOfEverythingIsSafe fills every text field of each kind of
+// report with hostile text and checks the Markdown.
+func TestMarkdownOfEverythingIsSafe(t *testing.T) {
+	for name, write := range filledReports(hostile) {
+		var out strings.Builder
+		if err := write(&out); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if strings.Count(out.String(), "evil") < 20 {
+			t.Errorf("%s: the hostile text reached only %d places: is the report filled in?", name, strings.Count(out.String(), "evil"))
+		}
+		t.Run(name, func(t *testing.T) { checkMarkdownIsSafe(t, out.String()) })
+	}
+}
+
+// TestMarkdownLineStarts: scanned text that begins with a bullet, a number,
+// a rule or four spaces must not become one in the Markdown.
+func TestMarkdownLineStarts(t *testing.T) {
+	// A starter matters only at the start of a line, after any markup that
+	// clavesight itself puts there (a bullet, a table cell, a label).
+	live := regexp.MustCompile(`^(- |\| |#{1,3} |- \*\*[^*]*\*\* |\*\*)?([-+]|\d+[.)]|-{3,}|={3,}) MARK`)
+	for _, start := range []string{"- ", "+ ", "1. ", "2) ", "--- ", "=== ", "    "} {
+		for name, write := range filledReports(start + "MARK") {
+			var out strings.Builder
+			if err := write(&out); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			for _, line := range strings.Split(out.String(), "\n") {
+				if (start != "    " && live.MatchString(line)) || strings.HasPrefix(line, "    ") {
+					t.Errorf("%s, text starting %q: a line the text can control starts live: %q", name, start, line)
+				}
+			}
+		}
+	}
+}
+
+// TestWriteHostMarkdown: the host report has the same facts as the text.
+func TestWriteHostMarkdown(t *testing.T) {
+	report := &hostscan.Report{Mode: "host",
+		Machine: hostscan.Machine{HostName: "web01", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSID: "rhel",
+			Addresses: []string{"10.0.0.5"}, Administrator: "no"},
+		Libraries: []hostscan.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
+			Package:        &hostscan.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
+			Classification: "recommended"}},
+		NonCompliant: []string{"Library: OpenSSL 1.0.2"}, Notes: []string{"a note"},
+		FIPSMode: "off", PackageManager: "rpm",
+		CryptoPolicy: &hostscan.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
+			TLSVersions:   []hostscan.Algorithm{{Name: "TLS 1.2", Classification: "acceptable", Reason: "TLS-1.2: TLS 1.3 is preferred"}},
+			TLSGroupsNote: "not set by the policy"},
+	}
+	var out strings.Builder
+	if err := WriteHostMarkdown(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	markdown := out.String()
+	for _, want := range []string{
+		"# Clavesight host report\n",
+		"- **Machine:** web01\n",
+		"- **System:** Red Hat Enterprise Linux 9.9 (Plow) (rhel)\n",
+		"## NON-COMPLIANT FINDINGS\n\n- Library: OpenSSL 1.0.2\n",
+		"## CRYPTOGRAPHIC LIBRARIES\n",
+		"| OpenSSL | 3.5.9 | /usr/lib64/libcrypto.so.3 | recommended |\n",
+		"OpenSSL (/usr/lib64/libcrypto.so.3): package openssl-libs 3.5.9-1.el9\\_9\n",
+		"## CRYPTO POLICY: DEFAULT:PQ\n",
+		"### TLS versions (OpenSSL)\n",
+		"| TLS 1.2 | acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",
+		"(not set by the policy)\n",
+		"## NOTES\n\n- a note\n",
+	} {
+		if !strings.Contains(markdown, want) {
+			t.Errorf("the Markdown is missing %q\n--- output ---\n%s", want, markdown)
+		}
 	}
 	checkMarkdownIsSafe(t, markdown)
 }

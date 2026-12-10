@@ -24,6 +24,12 @@ var escaper = strings.NewReplacer(
 // Escape makes text safe to put on one line of a Markdown file. Control
 // characters, including line breaks, become spaces first: the text cannot
 // start a line of its own (a heading, say) or pass codes to a terminal.
+//
+// A few things matter only at the start of a line, and the text may end up
+// there (a paragraph, or a table cell's first word): a bullet ("- ", "+ "),
+// a rule or heading underline ("---", "==="), a numbered item ("1. ") and
+// an indented code block (four spaces). Leading spaces are removed and the
+// first character is escaped where it would count.
 func Escape(text string) string {
 	flat := strings.Map(func(r rune) rune {
 		if r < ' ' || (r >= 0x7f && r < 0xa0) {
@@ -31,5 +37,18 @@ func Escape(text string) string {
 		}
 		return r
 	}, text)
-	return escaper.Replace(flat)
+	flat = escaper.Replace(strings.TrimLeft(flat, " "))
+
+	if flat != "" && strings.ContainsRune("-+=", rune(flat[0])) {
+		return `\` + flat
+	}
+	digits := 0
+	for digits < len(flat) && flat[digits] >= '0' && flat[digits] <= '9' {
+		digits++
+	}
+	if digits > 0 && digits < len(flat) && (flat[digits] == '.' || flat[digits] == ')') &&
+		(digits+1 == len(flat) || flat[digits+1] == ' ') {
+		return flat[:digits] + `\` + flat[digits:]
+	}
+	return flat
 }

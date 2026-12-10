@@ -201,10 +201,6 @@ func netCommand(args []string) {
 
 	// Listening mode: report on clients instead of scanning a server.
 	if *listenAddress != "" {
-		if *asMarkdown {
-			fmt.Fprintln(os.Stderr, "error: -markdown does not work with -listen yet")
-			os.Exit(2)
-		}
 		if len(flag.Args()) > 0 || *serverName != "" || *followRedirects || *redirectCheck != "auto" || *targetsFile != "" {
 			fmt.Fprintln(os.Stderr, "error: with -listen, give no host or port to scan, and no -sni, -follow-redirects, -redirect-check or -targets")
 			os.Exit(2)
@@ -228,7 +224,7 @@ func netCommand(args []string) {
 			Count:    *count,
 			Timeout:  *timeout,
 			Policy:   securityPolicy,
-		}, *asJSON, *asCBOM, *compact, *outputFile, origin, *site)
+		}, *asJSON, *asCBOM, *asMarkdown, *compact, *outputFile, origin, *site)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
@@ -396,7 +392,7 @@ func printFromResults(path, site, format string, compact bool) error {
 // -json or -cbom each client gets its own JSON document; with -compact
 // that is one line per client (JSON Lines). The protocol and count have
 // already been checked by netCommand.
-func listen(address string, options listener.Options, asJSON, asCBOM, compact bool, outputFile string, origin results.Origin, site string) error {
+func listen(address string, options listener.Options, asJSON, asCBOM, asMarkdown, compact bool, outputFile string, origin results.Origin, site string) error {
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
@@ -418,6 +414,9 @@ func listen(address string, options listener.Options, asJSON, asCBOM, compact bo
 		}
 		if printed > 1 {
 			fmt.Println() // a blank line between text reports
+		}
+		if asMarkdown {
+			return output.WriteClientMarkdown(os.Stdout, report)
 		}
 		return output.WriteClientText(os.Stdout, report)
 	}

@@ -17,10 +17,19 @@ import (
 
 // WriteClientText writes one client report as plain text.
 func WriteClientText(w io.Writer, report *listener.Report) error {
-	var text document
+	return writeClient(w, report, false)
+}
 
-	fmt.Fprintln(&text, "CLAVESIGHT CLIENT REPORT")
-	fmt.Fprintln(&text, strings.Repeat("=", 24))
+// WriteClientMarkdown writes one client report as Markdown.
+func WriteClientMarkdown(w io.Writer, report *listener.Report) error {
+	return writeClient(w, report, true)
+}
+
+// writeClient writes one client report, as text or as Markdown.
+func writeClient(w io.Writer, report *listener.Report, markdown bool) error {
+	text := document{markdown: markdown}
+
+	title(&text, "CLAVESIGHT CLIENT REPORT")
 	table(&text, 0, [][]string{
 		{"Client:", fmt.Sprintf("%s port %s", report.Client.IPAddress, report.Client.Port)},
 		{"Listening on:", report.ListeningOn},
@@ -33,8 +42,8 @@ func WriteClientText(w io.Writer, report *listener.Report) error {
 	// For STARTTLS clients, what was said before TLS started.
 	if len(report.StartTLSTranscript) > 0 {
 		heading(&text, "CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")")
-		for _, line := range report.StartTLSTranscript {
-			fmt.Fprintf(&text, "  %s\n", line)
+		for _, said := range report.StartTLSTranscript {
+			line(&text, 2, said)
 		}
 	}
 
@@ -122,7 +131,7 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport) {
 	table(text, 2, rows)
 
 	heading(text, "EXTENSIONS SENT (in order)")
-	fmt.Fprintf(text, "  %s\n", noneIfEmpty(strings.Join(report.Extensions, ", ")))
+	line(text, 2, noneIfEmpty(strings.Join(report.Extensions, ", ")))
 
 	writeList(text, "NOTES", report.Notes)
 	writeList(text, "PROBLEMS", report.Problems)
@@ -207,7 +216,7 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	if len(report.IKEv1Transforms) > 0 {
 		heading(text, "IKEv1 TRANSFORMS (encryption, hash, authentication, group)")
 		for _, transform := range report.IKEv1Transforms {
-			fmt.Fprintf(text, "  %s\n", transform)
+			line(text, 2, transform)
 		}
 	}
 

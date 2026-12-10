@@ -24,16 +24,7 @@ import (
 func WriteMarkdown(w io.Writer, report *scanner.Report) error {
 	text := document{markdown: true}
 	writeReport(&text, report)
-	// The layout helpers each start and end with a blank line, so a few
-	// places have two or three in a row. Markdown ignores the extras, but
-	// the file reads better without them.
-	tidy := text.String()
-	for strings.Contains(tidy, "\n\n\n") {
-		tidy = strings.ReplaceAll(tidy, "\n\n\n", "\n\n")
-	}
-	tidied := document{markdown: true}
-	tidied.WriteString(tidy)
-	return writeOut(w, &tidied)
+	return writeOut(w, &text)
 }
 
 // mdHeading writes a heading of the given level (1 is the largest). The
