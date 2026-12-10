@@ -413,9 +413,9 @@ func TestSignatureNote(t *testing.T) {
 		schemes []tlsscan.SchemeReport
 		want    string
 	}{
-		{[]tlsscan.SchemeReport{classical}, "need a post-quantum certificate"},
-		{[]tlsscan.SchemeReport{post}, "signs with a post-quantum certificate"},
-		{[]tlsscan.SchemeReport{post, classical}, "also accepts classical"},
+		{[]tlsscan.SchemeReport{classical}, "No post-quantum certificate presented"},
+		{[]tlsscan.SchemeReport{post}, "Post-quantum certificate presented."},
+		{[]tlsscan.SchemeReport{post, classical}, "also accepted"},
 	}
 	for _, c := range cases {
 		if got := signatureNote(c.schemes); !strings.Contains(got, c.want) {

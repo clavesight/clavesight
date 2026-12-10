@@ -160,8 +160,9 @@ certificates, and anything that went wrong during the scan.
 A server can only sign with the key in its own certificate, so the signature
 schemes it accepts depend on that certificate. A post-quantum signature
 (ML-DSA) needs a post-quantum certificate. A sentence under the **Signature
-schemes** heading says which case applies: the server has no post-quantum
-certificate, has one, or has one and also accepts classical signatures.
+schemes** heading says whether one was presented. A classical certificate
+does not affect harvest now, decrypt later (HNDL): only the key exchange
+does, so the readiness answer ignores certificates.
 
 The cipher suites of each version are listed in the order the server picked
 them when all were offered together. Under each version the report says

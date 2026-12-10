@@ -355,7 +355,8 @@ func keyIdentifiers(subject, authority string) string {
 // signatureNote says in one sentence what the signature schemes mean. A
 // server can only sign with the key in its own certificate, so a
 // post-quantum signature needs a post-quantum (ML-DSA or SLH-DSA)
-// certificate. The TLS 1.3 list is used because only TLS 1.3 can offer one.
+// certificate. A classical certificate does not matter for harvest now,
+// decrypt later (HNDL): only the key exchange does. The TLS 1.3 list is used because only TLS 1.3 can offer one.
 func signatureNote(tls13 []tlsscan.SchemeReport) string {
 	post, classical := false, false
 	for _, scheme := range tls13 {
@@ -373,11 +374,11 @@ func signatureNote(tls13 []tlsscan.SchemeReport) string {
 	}
 	switch {
 	case post && classical:
-		return "This server has a post-quantum certificate and also accepts classical signatures."
+		return "Post-quantum certificate presented; classical signatures are also accepted."
 	case post:
-		return "This server signs with a post-quantum certificate."
+		return "Post-quantum certificate presented."
 	}
-	return "Post-quantum signatures need a post-quantum certificate (ML-DSA); this server has none."
+	return "No post-quantum certificate presented, but this does not affect HNDL."
 }
 
 func schemeRows(schemes []tlsscan.SchemeReport) [][]string {
