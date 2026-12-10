@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
@@ -82,6 +83,29 @@ func TestSummariseSSH(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := summariseSSH(&sshscan.Report{KeyExchange: c.kex, HostKeyAlgorithms: []sshscan.AlgorithmReport{hostKey}})
+		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
+		}
+	}
+}
+
+// TestSummariseIKE checks the summary lines of an IKE report. A post-quantum
+// exchange is never called "protected", because the scan cannot tell whether
+// the server requires it.
+func TestSummariseIKE(t *testing.T) {
+	pq := ikescan.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
+	cases := []struct {
+		name            string
+		report          *ikescan.Report
+		harvest, status string
+	}{
+		{"post-quantum accepted", &ikescan.Report{IKEv2Supported: true, PostQuantumKeyExchange: []ikescan.AlgorithmReport{pq}}, "partly protected", "not assessed"},
+		{"IKEv2 without it", &ikescan.Report{IKEv2Supported: true}, "exposed", "not yet (no post-quantum"},
+		{"IKEv1 only", &ikescan.Report{IKEv1Detected: true}, "exposed", "not yet (no post-quantum"},
+		{"no answer", &ikescan.Report{}, "unknown", "unknown"},
+	}
+	for _, c := range cases {
+		got := summariseIKE(c.report)
 		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
 			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
 		}

@@ -13,6 +13,7 @@ package output
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
@@ -126,4 +127,31 @@ func summariseSSH(report *sshscan.Report) overview {
 		}
 	}
 	return decide(names, classicalAccepted, post, classicalSig, "host key")
+}
+
+// summariseIKE works out the two summary lines for an IKE report. In IKEv2 a
+// post-quantum key exchange is an additional exchange, run after the
+// classical one, and the scan cannot yet tell whether a server insists on it
+// or merely accepts it. So the first line never goes beyond "partly
+// protected". The scan does not look at what the server authenticates with
+// either, so the second line says it was not assessed.
+func summariseIKE(report *ikescan.Report) overview {
+	names := []string{}
+	for _, algorithm := range report.PostQuantumKeyExchange {
+		if isPostQuantumKEM(algorithm.Primitives) {
+			names = append(names, algorithm.Name)
+		}
+	}
+	switch {
+	case len(names) > 0:
+		return overview{
+			"partly protected (" + strings.Join(names, ", ") + "; the scan does not check whether it is required)",
+			"not assessed (the authentication key is not checked)",
+		}
+	case report.IKEv2Supported:
+		return overview{"exposed (IKEv2 accepts no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
+	case report.IKEv1Detected:
+		return overview{"exposed (IKEv1 has no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
+	}
+	return overview{"unknown (no IKE answer)", "unknown"}
 }

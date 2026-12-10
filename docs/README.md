@@ -154,7 +154,7 @@ KEY EXCHANGE
     ...
 ```
 
-Two lines at the top of a TLS or SSH report give the answer at a glance:
+Two lines at the top of a TLS, SSH or IKE report give the answer at a glance:
 
 - **Harvest now, decrypt later** is about key exchange only. An attacker can
   record traffic today and decrypt it once a quantum computer exists, unless
@@ -171,6 +171,12 @@ Two lines at the top of a TLS or SSH report give the answer at a glance:
   only holds this line back. Until post-quantum (ML-DSA) certificates are
   common, most servers will show *not yet*. For SSH the host key takes the
   place of the certificate, and no SSH server has a post-quantum host key yet.
+
+For IKE the harvest line never goes beyond *partly protected*: IKEv2 adds a
+post-quantum exchange to a classical one, and the scan cannot yet tell
+whether a server insists on it or only accepts it. The status line says
+*not assessed*, as the scan does not look at the key the server
+authenticates with.
 
 In SSH the client's own list decides which key exchange is used, so the order
 the server lists its algorithms in does not change the outcome, and the report

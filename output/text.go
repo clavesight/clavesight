@@ -491,6 +491,15 @@ func writeSSH(text *document, report *sshscan.Report) {
 
 // writeIKE writes every section of an IKE report.
 func writeIKE(text *document, report *ikescan.Report) {
+	// The two summary lines, then the findings that matter most.
+	sum := summariseIKE(report)
+	fmt.Fprintln(text)
+	table(text, 0, [][]string{
+		{"Harvest now, decrypt later:", sum.harvest},
+		{"Post-quantum status:", sum.status},
+	})
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+
 	heading(text, "IKE VERSIONS")
 	ikev2 := yesNo(report.IKEv2Supported)
 	if report.IKEv2Refused {
@@ -501,11 +510,10 @@ func writeIKE(text *document, report *ikescan.Report) {
 		{"IKEv1:", report.IKEv1 + withClass(report.IKEv1Class, report.IKEv1Reason)},
 	})
 
-	// The findings that matter most go first.
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
-
-	algorithmSection(text, "KEY EXCHANGE (Diffie-Hellman groups)", report.KeyExchange)
+	// The post-quantum exchange is listed first, as the best comes first
+	// in the other reports.
 	algorithmSection(text, "POST-QUANTUM KEY EXCHANGE (additional key exchange)", report.PostQuantumKeyExchange)
+	algorithmSection(text, "KEY EXCHANGE (Diffie-Hellman groups)", report.KeyExchange)
 	algorithmSection(text, "ENCRYPTION", report.Encryption)
 	algorithmSection(text, "PRF (key derivation)", report.PRF)
 	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity)
