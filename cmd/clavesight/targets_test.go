@@ -1,8 +1,14 @@
 package main
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/protocols/openvpn"
+	"github.com/clavesight/scanner"
 )
 
 func TestParseTargets(t *testing.T) {
@@ -65,5 +71,119 @@ func TestReadTargetsList(t *testing.T) {
 	_, err = readTargetsFrom(strings.NewReader("\n\nexample.com\n"), "list.txt")
 	if err == nil || !strings.Contains(err.Error(), "line 3") {
 		t.Errorf("error %v, want one about line 3", err)
+	}
+}
+
+// writeKeyFile writes an "OpenVPN Static key V1" file whose bytes are all
+// the given value, and returns its path.
+func writeKeyFile(t *testing.T, dir, name string, value byte) string {
+	t.Helper()
+	body := strings.Repeat(fmt.Sprintf("%02x", value), 16) // 16 bytes a line
+	text := "-----BEGIN OpenVPN Static key V1-----\n" + strings.Repeat(body+"\n", 16) + "-----END OpenVPN Static key V1-----\n"
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestParseOpenVPNKeySetting(t *testing.T) {
+	list := `# keys
+vpn1.example.com 1194 openvpn-key=/etc/keys/one.key   # a comment
+vpn2.example.com 1194 openvpn-key="C:\Program Files\OpenVPN\ta.key" site=london
+vpn3.example.com 1194 protocol=openvpn openvpn-key="/keys/with # hash.key"
+www.example.com 443
+`
+	targets, err := parseTargets(strings.NewReader(list), "list.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/etc/keys/one.key", `C:\Program Files\OpenVPN\ta.key`, "/keys/with # hash.key", ""}
+	if len(targets) != 4 {
+		t.Fatalf("%d targets, want 4", len(targets))
+	}
+	for i, target := range targets {
+		if target.OpenVPNKeyFile != want[i] {
+			t.Errorf("line %d: key file %q, want %q", target.Line, target.OpenVPNKeyFile, want[i])
+		}
+	}
+	if targets[1].Site != "london" || targets[2].Protocol != "openvpn" {
+		t.Errorf("the other settings were lost: %+v %+v", targets[1], targets[2])
+	}
+}
+
+func TestParseOpenVPNKeyMistakes(t *testing.T) {
+	tests := map[string]string{
+		"vpn.example.com 1194 openvpn-key=":                      "needs the path of a key file",
+		`vpn.example.com 1194 openvpn-key="/keys/unfinished.key`: "a double quote is not closed",
+		"vpn.example.com 1194 protocol=tls openvpn-key=/k":       "openvpn-key= is for OpenVPN servers, but protocol=tls is set",
+		"vpn.example.com 1194 openvpn-keyfile=/k":                "unknown setting \"openvpn-keyfile\" (use protocol=, sni=, site= or openvpn-key=)",
+	}
+	for file, want := range tests {
+		_, err := parseTargets(strings.NewReader(file), "list.txt")
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got error %v, want one containing %q", file, err, want)
+		}
+	}
+}
+
+// TestLoadTargetKeys: each key file is read once however many lines use it,
+// each line gets its own key, and a wrong path is reported with its line.
+func TestLoadTargetKeys(t *testing.T) {
+	dir := t.TempDir()
+	one, two := writeKeyFile(t, dir, "one.key", 0x11), writeKeyFile(t, dir, "two.key", 0x22)
+	list := "a.example.com 1194 openvpn-key=" + one + "\nb.example.com 1194 openvpn-key=" + two +
+		"\nc.example.com 1194 openvpn-key=" + one + "\nd.example.com 443\n"
+	targets, err := parseTargets(strings.NewReader(list), "list.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loadTargetKeys(targets, "list.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if targets[0].OpenVPNKey == nil || targets[1].OpenVPNKey == nil || targets[3].OpenVPNKey != nil {
+		t.Fatalf("keys: %v %v %v", targets[0].OpenVPNKey, targets[1].OpenVPNKey, targets[3].OpenVPNKey)
+	}
+	if targets[0].OpenVPNKey != targets[2].OpenVPNKey {
+		t.Error("the same file was read twice")
+	}
+	if targets[0].OpenVPNKey[0] != 0x11 || targets[1].OpenVPNKey[0] != 0x22 {
+		t.Error("a line got the wrong key")
+	}
+
+	// A line's own key is used, and the command-line key for the others.
+	global := &openvpn.Key{}
+	global[0] = 0x99
+	template := scanner.Options{OpenVPNKey: global, Protocol: "auto"}
+	if got := targetOptions(template, targets[1]).OpenVPNKey; got != targets[1].OpenVPNKey {
+		t.Error("the line's own key was not used")
+	}
+	if got := targetOptions(template, targets[3]).OpenVPNKey; got != global {
+		t.Error("the command-line key was not used for a line without one")
+	}
+	if options := targetOptions(template, targets[0]); options.Host != "a.example.com" || options.Port != "1194" {
+		t.Errorf("host and port: %s %s", options.Host, options.Port)
+	}
+}
+
+func TestLoadTargetKeysMistakes(t *testing.T) {
+	dir := t.TempDir()
+	damaged := filepath.Join(dir, "bad.key")
+	os.WriteFile(damaged, []byte("-----BEGIN OpenVPN Static key V1-----\nSECRETWORDS\n-----END OpenVPN Static key V1-----\n"), 0o600)
+	for list, want := range map[string]string{
+		"a.example.com 1194\nb.example.com 1194 openvpn-key=" + filepath.Join(dir, "missing.key") + "\n": "list.txt line 2: openvpn-key=",
+		"a.example.com 1194 openvpn-key=" + damaged + "\n":                                               "the key in the file is damaged",
+	} {
+		targets, err := parseTargets(strings.NewReader(list), "list.txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = loadTargetKeys(targets, "list.txt")
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("got error %v, want one containing %q", err, want)
+		}
+		if err != nil && strings.Contains(err.Error(), "SECRETWORDS") {
+			t.Error("the error shows the contents of a key file")
+		}
 	}
 }

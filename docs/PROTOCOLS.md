@@ -76,7 +76,8 @@ data channel:
 Some products called "SSL VPN" are OpenVPN underneath: OpenVPN Access
 Server, Sophos Firewall's SSL VPN, WatchGuard Mobile VPN with SSL, and the
 OpenVPN servers built into pfSense and OPNsense. The OpenVPN scan should
-cover them, with `-openvpn-key` where they use `tls-auth` or `tls-crypt`
+cover them, with `-openvpn-key` (or `openvpn-key=` on a line of a targets list)
+where they use `tls-auth` or `tls-crypt`
 (several do by default); only OPNsense has been tried.
 
 **OPNsense 26.7** (tested):

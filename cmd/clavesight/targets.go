@@ -12,9 +12,16 @@ package main
 //	192.0.2.10 443 sni=www.example.com
 //	[2001:db8::1]:22
 //	10.0.0.5 443 site=london
+//	vpn.example.com 1194 openvpn-key=/etc/keys/vpn.key
+//	vpn2.example.com 1194 openvpn-key="C:\Keys\Head Office\ta.key"
 //
-// A setting given on the line (protocol=, sni=, site=) overrides the
-// command-line flag (-protocol, -sni, -site) for that target only. site=
+// A setting given on the line (protocol=, sni=, site=, openvpn-key=)
+// overrides the command-line flag (-protocol, -sni, -site, -openvpn-key) for
+// that target only. A value with spaces in it is put in double quotes.
+// openvpn-key= is for OpenVPN servers that use tls-auth or tls-crypt, each of
+// which has its own key file; a relative path is from the folder clavesight
+// is run in. Each key file is read once, before any scanning starts, so a
+// wrong path is reported at once, with its line number. site=
 // names the network the target is in, so that reused private addresses
 // (10.0.0.5 in London and 10.0.0.5 in Leeds) are kept apart in the results
 // file; see the results package.
@@ -32,6 +39,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/clavesight/protocols/openvpn"
 	"github.com/clavesight/scanner"
 )
 
@@ -43,19 +51,59 @@ type target struct {
 	Protocol   string // "" means: use the -protocol flag
 	ServerName string // "" means: use the -sni flag
 	Site       string // "" means: use the -site flag
+
+	// OpenVPNKeyFile is the path from openvpn-key= and OpenVPNKey the key
+	// read from it (loadTargetKeys). "" and nil mean: use the -openvpn-key flag.
+	OpenVPNKeyFile string
+	OpenVPNKey     *openvpn.Key
 }
 
 // readTargets reads a targets file, or standard input if path is "-".
 func readTargets(path string) ([]target, error) {
+	name := path
+	var input io.Reader
 	if path == "-" {
-		return readTargetsFrom(os.Stdin, "standard input")
+		name, input = "standard input", os.Stdin
+	} else {
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		input = file
 	}
-	file, err := os.Open(path)
+	targets, err := readTargetsFrom(input, name)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
-	return readTargetsFrom(file, path)
+	if err := loadTargetKeys(targets, name); err != nil {
+		return nil, err
+	}
+	return targets, nil
+}
+
+// loadTargetKeys reads the key file named by each target's openvpn-key=,
+// once for each distinct path however many lines use it, so that a wrong
+// path or a damaged file is found before any scanning starts. name is the
+// list's name, for error messages. The key itself is never shown.
+func loadTargetKeys(targets []target, name string) error {
+	loaded := map[string]*openvpn.Key{}
+	for i, t := range targets {
+		if t.OpenVPNKeyFile == "" {
+			continue
+		}
+		key, done := loaded[t.OpenVPNKeyFile]
+		if !done {
+			var err error
+			key, err = openvpn.LoadKey(t.OpenVPNKeyFile)
+			if err != nil {
+				return fmt.Errorf("%s line %d: openvpn-key=%s: %v", name, t.Line, t.OpenVPNKeyFile, err)
+			}
+			loaded[t.OpenVPNKeyFile] = key
+		}
+		targets[i].OpenVPNKey = key
+	}
+	return nil
 }
 
 // readTargetsFrom reads the list described at the top of this file. Input
@@ -87,18 +135,20 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 	targets := []target{}
 	lines := bufio.NewScanner(reader)
 	for number := 1; lines.Scan(); number++ {
-		line := strings.TrimSpace(strings.TrimPrefix(lines.Text(), byteOrderMark))
-		if comment := strings.Index(line, "#"); comment >= 0 {
-			line = strings.TrimSpace(line[:comment])
+		// Split the line into fields. A # that is not in quotes starts a
+		// comment, so a blank or comment-only line has no fields.
+		fields, err := splitFields(strings.TrimPrefix(lines.Text(), byteOrderMark))
+		if err != nil {
+			return nil, fmt.Errorf("%s line %d: %v", name, number, err)
 		}
-		if line == "" {
+		if len(fields) == 0 {
 			continue
 		}
 
-		// Split the line into the address part and the settings.
+		// The fields are the address part and the settings.
 		address := []string{}
 		t := target{Line: number}
-		for _, field := range strings.Fields(line) {
+		for _, field := range fields {
 			setting, value, isSetting := strings.Cut(field, "=")
 			switch {
 			case !isSetting:
@@ -109,9 +159,18 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 				t.ServerName = value
 			case setting == "site":
 				t.Site = value
+			case setting == "openvpn-key":
+				if value == "" {
+					return nil, fmt.Errorf("%s line %d: openvpn-key= needs the path of a key file", name, number)
+				}
+				t.OpenVPNKeyFile = value
 			default:
-				return nil, fmt.Errorf("%s line %d: unknown setting %q (use protocol=, sni= or site=)", name, number, setting)
+				return nil, fmt.Errorf("%s line %d: unknown setting %q (use protocol=, sni=, site= or openvpn-key=)", name, number, setting)
 			}
+		}
+		// A key does nothing for any other protocol: say so, as a typo.
+		if t.OpenVPNKeyFile != "" && t.Protocol != "" && t.Protocol != scanner.ProtocolOpenVPN {
+			return nil, fmt.Errorf("%s line %d: openvpn-key= is for OpenVPN servers, but protocol=%s is set", name, number, t.Protocol)
 		}
 		host, port, err := hostAndPort(address)
 		if err != nil {
@@ -129,6 +188,58 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 	return targets, nil
 }
 
+// targetOptions returns the options for scanning one target: the settings
+// from the command line, with any the target's own line gives on top.
+func targetOptions(template scanner.Options, t target) scanner.Options {
+	options := template
+	options.Host, options.Port = t.Host, t.Port
+	if t.Protocol != "" {
+		options.Protocol = t.Protocol
+	}
+	if t.ServerName != "" {
+		options.ServerName = t.ServerName
+	}
+	if t.OpenVPNKey != nil {
+		options.OpenVPNKey = t.OpenVPNKey
+	}
+	return options
+}
+
+// splitFields splits a line at spaces and tabs, except that text in double
+// quotes stays together and loses its quotes, so a value can hold spaces:
+// openvpn-key="C:\Program Files\OpenVPN\ta.key" is one field. A # outside
+// quotes starts a comment, which is dropped.
+func splitFields(line string) ([]string, error) {
+	fields := []string{}
+	field := strings.Builder{}
+	inField, inQuotes := false, false
+scan:
+	for _, r := range line {
+		switch {
+		case r == '#' && !inQuotes:
+			break scan
+		case r == '"':
+			inQuotes, inField = !inQuotes, true
+		case (r == ' ' || r == '\t') && !inQuotes:
+			if inField {
+				fields = append(fields, field.String())
+				field.Reset()
+				inField = false
+			}
+		default:
+			field.WriteRune(r)
+			inField = true
+		}
+	}
+	if inQuotes {
+		return nil, fmt.Errorf("a double quote is not closed")
+	}
+	if inField {
+		fields = append(fields, field.String())
+	}
+	return fields, nil
+}
+
 // scanTargets scans every target, at most parallel at a time. template
 // holds the settings from the command line; each target's own settings
 // override them. Each result is passed to done as soon as it is ready
@@ -144,15 +255,7 @@ func scanTargets(targets []target, template scanner.Options, parallel int, done 
 		go func() {
 			defer finished.Done()
 			for t := range work {
-				options := template
-				options.Host, options.Port = t.Host, t.Port
-				if t.Protocol != "" {
-					options.Protocol = t.Protocol
-				}
-				if t.ServerName != "" {
-					options.ServerName = t.ServerName
-				}
-				report, err := scanner.Scan(options)
+				report, err := scanner.Scan(targetOptions(template, t))
 
 				oneAtATime.Lock()
 				done(t, report, err)

@@ -143,7 +143,7 @@ func TestConvertNmap(t *testing.T) {
 	want := `# Targets for clavesight, made from nmap's output (scan.xml) on 2026-12-10.
 # Nothing has been scanned yet. Read this list, edit it, then scan it with
 #   clavesight -targets <this file>
-# Settings can follow the port on a line: protocol=, sni= and site=.
+# Settings can follow the port on a line: protocol=, sni=, site= and openvpn-key=.
 #
 # 4 line(s) below are commented out and marked LEFT OUT: their port or service
 # can misbehave when probed (printers, industrial and medical equipment).

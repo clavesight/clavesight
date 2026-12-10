@@ -279,6 +279,8 @@ Some notes:
   `-openvpn-key ta.key`; which of the two it is, the digest and the key
   direction are worked out by trying them. The key is only used to talk to
   the server and is never put in a report. `tls-crypt-v2` is not supported.
+  In a list of targets, each OpenVPN server can have its own key file with
+  `openvpn-key=` on its line (see [From a list](#from-a-list)).
 
 [PROTOCOLS.md](PROTOCOLS.md) says which protocols have been tested
 against which real products, and what is not supported (WireGuard,
@@ -550,10 +552,20 @@ mail.example.com:587 protocol=smtp
 192.0.2.10 443 sni=www.example.com
 [2001:db8::1]:22
 10.0.0.5 443 site=london
+vpn.example.com 1194 openvpn-key=/etc/keys/vpn.key
+vpn2.example.com 1194 openvpn-key="C:\Keys\Head Office\ta.key"
 ```
 
-The settings `protocol=`, `sni=` and `site=` apply to that line only, and
-override the command-line options. Then:
+The settings `protocol=`, `sni=`, `site=` and `openvpn-key=` apply to that
+line only, and override the command-line options. A value that contains
+spaces goes in double quotes, as in the last line.
+
+`openvpn-key=` is for OpenVPN servers that use `tls-auth` or `tls-crypt`,
+each of which has its own key file, so one `-openvpn-key` for the whole run
+cannot fit them all. A relative path is from the folder clavesight is run in.
+Every key file is read once, before any scanning starts, so a wrong path or a
+damaged file is reported at once with its line number (the key itself is never
+shown). The setting is an error on a line that sets another `protocol=`. Then:
 
 ```sh
 clavesight -targets servers.txt
@@ -1559,7 +1571,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-markdown` | Print the report as Markdown: a scan report, a client report (`-listen`), a host report (`clavesight host`), or with `-from` the readiness report. |
 | `-html` | Print the report as one web page: a scan report, a client report (`-listen`, with `-count 1`), a host report (`clavesight host`), or with `-from` the readiness report. One report per page: not with several targets. |
 | `-csv` | With `-from`: the readiness report as CSV, for a spreadsheet (`-json` gives it as JSON). |
-| `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. |
+| `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. In a list of targets, `openvpn-key=file` on a line gives that server its own. |
 | `-site name` | With `-output`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
 | `-machine name` | With `-output`: save this name as the machine, instead of the detected one. |
 | `-listen address` | Listening mode: wait for clients on this address, for example `:8443`. |
