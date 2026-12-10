@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
 	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/version"
 )
 
 // Build makes a CycloneDX CBOM from a scan report.
@@ -124,6 +125,7 @@ func newBuilder(timestamp time.Time, subject *Component) *builder {
 				Tools: Tools{Components: []Component{{
 					Type:        "application",
 					Name:        "clavesight",
+					Version:     version.String(),
 					Description: "scans a server, or reads what a client offers, and reports the cryptographic capabilities",
 				}}},
 				Component: subject,

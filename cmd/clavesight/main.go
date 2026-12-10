@@ -12,6 +12,7 @@
 //	clavesight nmap-to-list file.xml
 //	                      turn nmap's output into a list of targets for
 //	                      -targets (nmapcmd.go); scans nothing
+//	clavesight -version   print the version (the version package) and stop
 //
 // "net" is the default: "clavesight example.com 443" is the same as
 // "clavesight net example.com 443". (To scan a server that is really
@@ -41,6 +42,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/openvpn"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/version"
 )
 
 // main picks the kind of scan from the first word on the command line,
@@ -49,6 +51,10 @@ func main() {
 	args := os.Args[1:]
 	if len(args) > 0 {
 		switch args[0] {
+		case "-version", "--version", "version":
+			// Only when it is the first word, as "clavesight -version".
+			fmt.Println(version.Full())
+			return
 		case "host":
 			os.Exit(hostCommand(args[1:]))
 		case "nmap-to-list":
@@ -518,6 +524,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -cbom for one CBOM)")
 	fmt.Fprintln(os.Stderr, "       clavesight host [flags]                       (scan this machine; clavesight host -h for its flags)")
 	fmt.Fprintln(os.Stderr, "       clavesight nmap-to-list file.xml > targets.txt   (nmap's output into a list for -targets; scans nothing)")
+	fmt.Fprintln(os.Stderr, "       clavesight -version                           (which version this is)")
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Flags for the network scan (\"net\" may be left out):")
 	flag.PrintDefaults()

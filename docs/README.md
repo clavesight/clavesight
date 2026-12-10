@@ -78,6 +78,11 @@ CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -o clavesight-linux ./cmd/clave
 
 Each build is one file of about 19 MB that runs on its own.
 
+`clavesight -version` says which release you have, for example
+`clavesight v0.1.0 (go1.27.4 linux/amd64)`. A copy you built yourself says
+`dev`, with the git commit if there is one. A CBOM records the version in its
+tool entry.
+
 On Windows, type `clavesight.exe` where the examples below say
 `clavesight`. On Linux and Mac, use `./clavesight` when running it from
 the current folder.
@@ -1611,6 +1616,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-compact` | With `-json` or `-cbom`: one line instead of indented. |
 | `-policy file` | Classify with this policy file instead of the built-in one. |
 | `-write-policy` | Print the built-in policy and stop. |
+| `-version` | Print the version and stop (it must be the only argument). |
 | `-check-policy file` | With `-policy`: list the rules of the policy file that decided nothing for the results in this file (written with `-output`). |
 | `-redirect-check` | TLS only: make the web request that finds HTTPS redirects: `auto` (the default: only on usual web ports such as 443 and 8443), `on` (every port) or `off` (never). In a list of targets, `redirect-check=on` on a line gives that server its own. |
 | `-follow-redirects` | TLS only: also scan where the server redirects HTTPS visitors, within the same domain (up to 3 redirects). |

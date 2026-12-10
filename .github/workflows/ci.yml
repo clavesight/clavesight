@@ -64,7 +64,14 @@ jobs:
           CGO_ENABLED: "0"
           GOOS: ${{ matrix.os }}
           GOARCH: ${{ matrix.arch }}
-        run: go build -trimpath -o "${{ matrix.file }}" ./cmd/clavesight
+        run: |
+          # A tag such as v0.1.0 is stamped into the program ("clavesight -version");
+          # any other build says "dev" and the commit.
+          version=""
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME}"; fi
+          go build -trimpath \
+            -ldflags "-X github.com/clavesight/clavesight/version.Version=${version}" \
+            -o "${{ matrix.file }}" ./cmd/clavesight
       # Keep the build only when someone will use it: a reviewer of a pull
       # request, or the release job below. A plain push to main still builds
       # (to show that it compiles) but saves nothing, so that the builds do
