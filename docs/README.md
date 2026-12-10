@@ -568,29 +568,61 @@ many failed goes to standard error.
 ### From nmap
 
 clavesight does not search networks for servers itself; nmap does that
-well. clavesight reads nmap's XML output directly, either from a file or
-piped straight in with `-targets -` (the `-` means standard input):
+well. But "scan every port nmap found open" is more than most security
+teams want: it would probe printers (which may print what is sent) and
+industrial or medical equipment. So clavesight does **not** scan nmap's
+output directly. `clavesight nmap-to-list` turns nmap's XML output into a
+plain list of targets first. Nothing is scanned at that step. You read the
+list, change it if you wish, and scan that:
 
 ```sh
 nmap -p 22,443,993,3389 -oX scan.xml 10.0.0.0/24
-clavesight -targets scan.xml
-
-# or with no file in between:
-nmap -p 22,443,993,3389 -oX - 10.0.0.0/24 | clavesight -targets - -output results.jsonl
+clavesight nmap-to-list scan.xml > targets.txt     # nothing is scanned yet
+# read targets.txt; delete lines, or add settings such as site=london
+clavesight -targets targets.txt -output results.jsonl
 ```
 
-How nmap's output is used:
+The list is also a record of exactly what was scanned, which can go with a
+change request or an authorisation. To go without the pause for reading,
+the steps can be joined with a pipe (the list still leaves out the ports
+below): `nmap ... -oX - | clavesight nmap-to-list - | clavesight -targets -`.
 
-- **Which ports:** every open TCP port is scanned. QUIC on UDP port 443,
-  and IKE on UDP ports 500 and 4500, are scanned too; that needs an nmap UDP scan (`-sU`, as
+What goes into the list:
+
+- **Which ports:** every open TCP port. QUIC on UDP port 443 (written with
+  `protocol=quic`), and IKE on UDP ports 500 and 4500 and OpenVPN on UDP
+  1194, are included too; that needs an nmap UDP scan (`-sU`, as
   administrator).
-- **Which name:** if you gave nmap host names, those names are scanned,
-  so certificates match. Otherwise the IP addresses are.
-- **When scanning starts:** clavesight waits for nmap to finish before
-  scanning.
+- **Which name:** if you gave nmap host names, those names are used, so
+  certificates match. Otherwise the IP addresses are.
+- **What nmap thought it was:** with nmap's `-sV`, the service name nmap
+  guessed is added to the line as a comment, as a hint for the reader. It
+  is never used to choose the protocol: clavesight detects that itself.
 
-A plain list can be piped in the same way: `cat servers.txt | clavesight
--targets -`.
+**Ports and services that can misbehave when probed are commented out.**
+Open ports that printers, industrial control equipment and medical
+equipment use, and ports nmap named as one of those services (even on an
+unusual port number), are written like this:
+
+```text
+192.0.2.10 443
+# 192.0.2.7 9100   # LEFT OUT: printer port: may print what is sent
+```
+
+and a warning, with the counts, goes to standard error. Review them: search
+the list for `LEFT OUT`. To scan one, delete the `# ` at the start of its
+line. The ports are 9100, 9101, 9102 and 515 (printers); 102, 502, 2404,
+20000, 44818, 1911 and 4911 (industrial control: Siemens S7, Modbus, IEC
+104, DNP3, EtherNet/IP, Niagara Fox); and 104, 11112 and 2575 (medical:
+DICOM, HL7). The service names are jetdirect, printer, lpd, pdl-datastream,
+modbus, mbap, s7comm, iso-tsap, dnp, dnp3, iec-104, iec104, ethernetip, enip,
+fox, niagara-fox, bacnet, dicom and hl7.
+
+This is a safety net, not a guarantee: it knows only those ports and
+names. The real control is what nmap is asked to scan (its `-p` option,
+and the networks it is pointed at).
+
+A plain list can also be piped in: `cat servers.txt | clavesight -targets -`.
 
 ---
 
@@ -1520,7 +1552,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-check-policy file` | With `-policy`: list the rules of the policy file that decided nothing for the results in this file (written with `-output`). |
 | `-redirect-check` | TLS only: make the web request that finds HTTPS redirects: `auto` (the default: only on usual web ports such as 443 and 8443), `on` (every port) or `off` (never). |
 | `-follow-redirects` | TLS only: also scan where the server redirects HTTPS visitors, within the same domain (up to 3 redirects). |
-| `-targets file` | Scan every target in this file (a list, or nmap XML). `-` reads standard input. |
+| `-targets file` | Scan every target in this list. `-` reads standard input. For nmap's output, convert it first with `clavesight nmap-to-list`. |
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
 | `-output file` | Add each report to the end of this results file. |
 | `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-cbom` one CBOM of everything. |

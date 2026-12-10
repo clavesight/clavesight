@@ -19,9 +19,9 @@ package main
 // (10.0.0.5 in London and 10.0.0.5 in Leeds) are kept apart in the results
 // file; see the results package.
 //
-// The file can also be nmap's XML output (nmap -oX), which is recognised
-// by its start ("<"); see nmap.go. "-targets -" reads the list, in either
-// form, from standard input, so nmap's output can be piped straight in.
+// "-targets -" reads the list from standard input. The file cannot be
+// nmap's XML output: turn that into a list first with "clavesight
+// nmap-to-list", read it, and scan the list (see nmapcmd.go).
 
 import (
 	"bufio"
@@ -58,20 +58,21 @@ func readTargets(path string) ([]target, error) {
 	return readTargetsFrom(file, path)
 }
 
-// readTargetsFrom reads targets in either form: nmap's XML output, which
-// starts with "<" (after any spaces, or the invisible "byte order mark"
-// some Windows tools put at the start of a file), or the list described
-// at the top of this file.
+// readTargetsFrom reads the list described at the top of this file. Input
+// that starts with "<" (after any spaces, or the invisible "byte order mark"
+// some Windows tools put at the start of a file) is nmap's XML output, or
+// some other XML: it is refused, with a pointer to "clavesight nmap-to-list".
 func readTargetsFrom(input io.Reader, name string) ([]target, error) {
-	// Look at the start without taking it out of the reader, so whichever
-	// form it is gets read from the very beginning (and the line numbers
-	// in error messages stay right).
+	// Look at the start without taking it out of the reader, so the list
+	// is read from the very beginning (and the line numbers in error
+	// messages stay right).
 	reader := bufio.NewReaderSize(input, 64*1024)
 	start, _ := reader.Peek(64 * 1024) // less, if the input is shorter
 	start = bytes.TrimPrefix(start, []byte(byteOrderMark))
 	start = bytes.TrimLeft(start, " \t\r\n")
 	if bytes.HasPrefix(start, []byte("<")) {
-		return parseNmapXML(reader, name)
+		return nil, fmt.Errorf("%s looks like XML (nmap's output?), not a list of targets. clavesight no longer scans nmap's output directly: "+
+			"turn it into a list first with \"clavesight nmap-to-list %s > targets.txt\", read the list, then scan it with -targets", name, name)
 	}
 	return parseTargets(reader, name)
 }

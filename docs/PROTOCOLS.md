@@ -269,9 +269,11 @@ tested direct-TLS case. Scan them with the default settings, or with
   the tests with Go's HTTPS server.
 - **Many servers and an environment-wide CBOM:** `-targets file` scans a
   list (any of the protocols above; `protocol=`, `sni=` and `site=` can be
-  set per line) or nmap's XML output (`-oX`; open TCP ports and IKE on UDP
-  500/4500; `-targets -` reads stdin, so `nmap ... -oX - | clavesight
-  -targets -` works; tested with nmap 7.95), `-output results.jsonl` keeps every report from every run as one
+  set per line; `-targets -` reads stdin). nmap's XML output (`-oX`) is
+  turned into such a list by `clavesight nmap-to-list` (open TCP ports and
+  UDP 443, 500, 4500 and 1194; ports and services of printers and of
+  industrial and medical equipment are commented out for review; tested
+  with nmap 7.95), `-output results.jsonl` keeps every report from every run as one
   line each, and `-from results.jsonl -cbom` builds one CycloneDX CBOM of
   the newest result for each server and client. Tested with a list of
   three nginx servers, an OpenSSH server and an unreachable target, plus a

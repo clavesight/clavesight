@@ -3,12 +3,15 @@
 // ready for post-quantum cryptography. Output is text, JSON or a CycloneDX
 // CBOM.
 //
-// It has two kinds of scan:
+// It has two kinds of scan, and one helper:
 //
 //	clavesight net ...    scan a server over the network, wait for clients
 //	                      (-listen), scan a list (-targets), or report on a
 //	                      results file (-from)
 //	clavesight host ...   scan the machine clavesight runs on (hostcmd.go)
+//	clavesight nmap-to-list file.xml
+//	                      turn nmap's output into a list of targets for
+//	                      -targets (nmapcmd.go); scans nothing
 //
 // "net" is the default: "clavesight example.com 443" is the same as
 // "clavesight net example.com 443". (To scan a server that is really
@@ -48,6 +51,8 @@ func main() {
 		switch args[0] {
 		case "host":
 			os.Exit(hostCommand(args[1:]))
+		case "nmap-to-list":
+			os.Exit(nmapToListCommand(args[1:]))
 		case "net":
 			args = args[1:]
 		}
@@ -78,7 +83,7 @@ func netCommand(args []string) {
 	followRedirects := flag.Bool("follow-redirects", false, "TLS only: if the server redirects HTTPS visitors to another server in the same domain, scan that server too (up to 3 redirects)")
 	redirectCheck := flag.String("redirect-check", "auto", "TLS only: make the web request that finds HTTPS redirects: auto (on usual web ports such as 443 and 8443 only), on (every port) or off (never)")
 	count := flag.Int("count", 1, "with -listen: how many clients to report on before stopping (0: until stopped with Ctrl-C)")
-	targetsFile := flag.String("targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by protocol=..., sni=... and site=...), or every open port in nmap's XML output (nmap -oX); \"-\" reads standard input, for example: nmap -oX - ... | clavesight -targets -")
+	targetsFile := flag.String("targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by protocol=..., sni=... and site=...); \"-\" reads standard input. To scan what nmap found, first turn its XML output into a list with: clavesight nmap-to-list scan.xml")
 	parallel := flag.Int("parallel", 4, "with -targets: how many servers to scan at the same time")
 	outputFile := flag.String("output", "", "also add each report to the end of this results file (JSON Lines), keeping a history of every scan; report on it with -from")
 	fromFile := flag.String("from", "", "instead of scanning, read a results file written with -output and report on the newest result for each server, client and host: the post-quantum readiness report (text, or -html, -csv, -json), or with -cbom one environment-wide CBOM")
@@ -512,6 +517,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -listen [address]:port   (report on clients instead)")
 	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -cbom for one CBOM)")
 	fmt.Fprintln(os.Stderr, "       clavesight host [flags]                       (scan this machine; clavesight host -h for its flags)")
+	fmt.Fprintln(os.Stderr, "       clavesight nmap-to-list file.xml > targets.txt   (nmap's output into a list for -targets; scans nothing)")
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Flags for the network scan (\"net\" may be left out):")
 	flag.PrintDefaults()

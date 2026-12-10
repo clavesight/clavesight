@@ -79,7 +79,8 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
 - **Five kinds of output:** readable text, Markdown, a web page (HTML), JSON, or a
   [CycloneDX](https://cyclonedx.org/) 1.6 **CBOM** (Cryptography Bill of
   Materials), for one scan or for a whole environment.
-- **Scale:** scan a list of targets, or pipe in the output of `nmap`. Keep the
+- **Scale:** scan a list of targets, or turn the output of `nmap` into one (ports that
+  can misbehave when probed, such as printers, are left out for you to review). Keep the
   results in one history file, label networks with `-site`, and produce the
   readiness report as text, Markdown, HTML or CSV.
 - **Your own policy:** print the built-in policy with `-write-policy`, edit it,

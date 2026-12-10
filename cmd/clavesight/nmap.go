@@ -1,35 +1,28 @@
 package main
 
-// This file reads nmap's XML output as a targets list, so nmap can find
-// the servers and clavesight can scan them, with no conversion step:
-//
-//	nmap -p 22,443,993,3389 -oX scan.xml 10.0.0.0/24
-//	clavesight -targets scan.xml -output results.jsonl
-//
-// or, with no file in between ("-oX -" sends nmap's XML to its standard
-// output, and "-targets -" reads clavesight's standard input):
-//
-//	nmap -p 22,443,993,3389 -oX - 10.0.0.0/24 | clavesight -targets - -output results.jsonl
-//
-// clavesight reads the whole of nmap's output before it starts scanning,
-// so the scans begin when nmap has finished.
+// This file reads nmap's XML output (nmap -oX). It does not scan anything:
+// clavesight no longer scans from nmap's output directly. "clavesight
+// nmap-to-list" (nmapcmd.go) turns it into a plain list of targets, which
+// the person reviews and then scans with -targets. That puts a person
+// between "nmap found it open" and "clavesight probes it", and gives them
+// the exact scope of the scan to read, edit and keep.
 //
 // What is taken from nmap's output:
 //
 //   - Only open ports. Closed and filtered ports are skipped.
 //   - Every open TCP port. Of UDP ports, only 443 (QUIC, for HTTP/3), 1194
-//     (OpenVPN) and 500 and 4500 (IKE, for IPsec
-//     VPNs), which may be "open|filtered": an IKE server that ignores
-//     strangers looks the same as a filtered port, and clavesight can
-//     report on that itself. Other UDP services are not scanned by
-//     clavesight.
+//     (OpenVPN) and 500 and 4500 (IKE, for IPsec VPNs), which may be
+//     "open|filtered": an IKE server that ignores strangers looks the same
+//     as a filtered port, and clavesight can report on that itself. Other
+//     UDP services are not scanned by clavesight.
 //   - The host name given to nmap (for example vpn.example.com), if there
 //     was one, so the TLS server name and certificate checks match.
 //     Otherwise the IP address. The name nmap finds by reverse DNS is not
 //     used: it is often a hosting provider's generic name.
-//
-// nmap's service names (from -sV) are not used: clavesight detects the
-// protocol itself.
+//   - The service name nmap guessed (-sV), if any. It is a hint for the
+//     person reviewing the list, and a reason to leave a port out (see
+//     risky.go). It is never used to choose the protocol: clavesight
+//     detects the protocol itself.
 //
 // The rest of nmap's output is ignored. Only these parts matter:
 //
@@ -38,7 +31,9 @@ package main
 //	    <address addr="192.0.2.10" addrtype="ipv4"/>
 //	    <hostnames><hostname name="vpn.example.com" type="user"/></hostnames>
 //	    <ports>
-//	      <port protocol="tcp" portid="443"><state state="open"/></port>
+//	      <port protocol="tcp" portid="443">
+//	        <state state="open"/><service name="https"/>
+//	      </port>
 //	    </ports>
 //	  </host>
 //	</nmaprun>
@@ -48,9 +43,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-
-	"github.com/clavesight/scanner"
 )
+
+// nmapEntry is one open port found by nmap.
+type nmapEntry struct {
+	Host      string // the name given to nmap, else the IP address
+	Port      string
+	Transport string // "tcp" or "udp"
+	Service   string // nmap's guess at the service (-sV), or ""
+}
 
 // nmapHost is one <host> element of nmap's XML.
 type nmapHost struct {
@@ -68,14 +69,17 @@ type nmapHost struct {
 		State    struct {
 			State string `xml:"state,attr"` // open, closed, filtered, open|filtered...
 		} `xml:"state"`
+		Service struct {
+			Name string `xml:"name,attr"`
+		} `xml:"service"`
 	} `xml:"ports>port"`
 }
 
-// parseNmapXML reads nmap's XML output and returns a target for each open
-// port (see the top of this file). name is where it came from, for error
-// messages.
-func parseNmapXML(reader io.Reader, name string) ([]target, error) {
-	targets := []target{}
+// parseNmapXML reads nmap's XML output and returns an entry for each open
+// port worth scanning (see the top of this file). name is where it came
+// from, for error messages.
+func parseNmapXML(reader io.Reader, name string) ([]nmapEntry, error) {
+	entries := []nmapEntry{}
 	seen := map[string]bool{} // the same host and port can appear twice (TCP and UDP)
 	hosts := 0
 
@@ -107,12 +111,12 @@ func parseNmapXML(reader io.Reader, name string) ([]target, error) {
 				return nil, fmt.Errorf("%s: nmap's output ends early, after %d host(s) (was nmap stopped?): %v", name, hosts, err)
 			}
 			hosts++
-			for _, t := range nmapTargets(host) {
-				// (UDP 443 has a protocol of its own, so is not a repeat of TCP 443.)
-				key := t.Host + " " + t.Port + " " + t.Protocol
+			for _, entry := range nmapEntries(host) {
+				// (TCP 443 and UDP 443 are different: HTTPS and QUIC.)
+				key := entry.Host + " " + entry.Port + " " + entry.Transport
 				if !seen[key] {
 					seen[key] = true
-					targets = append(targets, t)
+					entries = append(entries, entry)
 				}
 			}
 		}
@@ -121,14 +125,15 @@ func parseNmapXML(reader io.Reader, name string) ([]target, error) {
 	if !sawNmap {
 		return nil, fmt.Errorf("%s: XML, but not nmap's output (no <nmaprun> element)", name)
 	}
-	if len(targets) == 0 {
+	if len(entries) == 0 {
 		return nil, fmt.Errorf("%s: nmap found no open ports to scan (%d host(s) in its output)", name, hosts)
 	}
-	return targets, nil
+	return entries, nil
 }
 
-// nmapTargets returns a target for each open port of one host.
-func nmapTargets(host nmapHost) []target {
+// nmapEntries returns an entry for each open port of one host that
+// clavesight can scan.
+func nmapEntries(host nmapHost) []nmapEntry {
 	// The name to scan: the host name given to nmap, else the IP address.
 	address := ""
 	for _, a := range host.Addresses {
@@ -147,7 +152,7 @@ func nmapTargets(host nmapHost) []target {
 		return nil
 	}
 
-	targets := []target{}
+	entries := []nmapEntry{}
 	for _, p := range host.Ports {
 		state := p.State.State
 		switch {
@@ -156,11 +161,7 @@ func nmapTargets(host nmapHost) []target {
 		default:
 			continue // closed, filtered, or a UDP service clavesight does not scan
 		}
-		t := target{Host: address, Port: p.Port}
-		if p.Protocol == "udp" && p.Port == "443" {
-			t.Protocol = scanner.ProtocolQUIC // HTTP/3
-		}
-		targets = append(targets, t)
+		entries = append(entries, nmapEntry{Host: address, Port: p.Port, Transport: p.Protocol, Service: p.Service.Name})
 	}
-	return targets
+	return entries
 }
