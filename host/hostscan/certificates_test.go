@@ -1,0 +1,115 @@
+package hostscan
+
+import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
+	"testing"
+	"time"
+
+	"github.com/clavesight/host/certificates"
+	"github.com/clavesight/policy"
+)
+
+// makeCert makes a certificate with the given key, signed by issuerKey
+// (itself, if issuer is nil).
+func makeCert(t *testing.T, name string, ca bool, publicKey, signerKey any, issuer *x509.Certificate) *x509.Certificate {
+	t.Helper()
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: name},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		IsCA: ca, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
+	}
+	parent := issuer
+	if parent == nil {
+		parent = template
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, parent, publicKey, signerKey.(crypto.Signer))
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	c, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return c
+}
+
+// A certificate's key, signature and chain are judged separately, and only
+// all post-quantum is "yes".
+func TestMachineCertificateAnswers(t *testing.T) {
+	pq, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Skip("ML-DSA is not available in this Go build:", err)
+	}
+	pq2, _ := mldsa.GenerateKey(mldsa.MLDSA65())
+	ec, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+
+	pqRoot := makeCert(t, "PQ Root", true, pq.Public(), pq, nil)
+	classicalRoot := makeCert(t, "Classic Root", true, ec.Public(), ec, nil)
+	pqLeaf := makeCert(t, "pq-leaf", false, pq2.Public(), pq, pqRoot)                 // ML-DSA key, ML-DSA signature
+	mixedLeaf := makeCert(t, "mixed-leaf", false, ec.Public(), pq, pqRoot)            // the lab's case: classical key, PQ signature
+	classicLeaf := makeCert(t, "classic-leaf", false, ec.Public(), ec, classicalRoot) // all classical
+	selfSigned := makeCert(t, "self", false, ec.Public(), ec, nil)
+	orphan := makeCert(t, "orphan", false, pq2.Public(), pq, pqRoot) // its issuer is not in the pool
+
+	own := func(c *x509.Certificate) certificates.Own {
+		return certificates.Own{Store: `HKLM\test`, Owner: "machine", Certificate: c, Key: certificates.KeySoftware}
+	}
+	read := &certificates.Result{
+		Pool:         []*x509.Certificate{pqRoot, classicalRoot},
+		Certificates: []certificates.Own{own(pqLeaf), own(mixedLeaf), own(classicLeaf), own(selfSigned)},
+	}
+	got := map[string]MachineCertificate{}
+	for _, c := range describeCertificates(read, time.Now()) {
+		got[shortName(c.Subject)] = c
+	}
+	for name, want := range map[string]string{
+		"pq-leaf": ReadyYes, "mixed-leaf": ReadyPartly, "classic-leaf": ReadyNo, "self": ReadyNo,
+	} {
+		if c := got[name]; c.PostQuantum != want {
+			t.Errorf("%s: %q, want %q (%s)", name, c.PostQuantum, want, c.Why)
+		}
+	}
+	if c := got["pq-leaf"]; !c.ChainComplete || len(c.Chain) != 1 || !c.Chain[0].Root {
+		t.Errorf("chain: %+v", c.Chain)
+	}
+	if !got["self"].SelfSigned {
+		t.Error("a self-signed certificate was not recognised")
+	}
+
+	// An issuer missing from the machine's stores: the chain is
+	// incomplete, so even an all-post-quantum certificate is not "yes".
+	read = &certificates.Result{Certificates: []certificates.Own{own(orphan)}}
+	c := describeCertificates(read, time.Now())[0]
+	if c.ChainComplete || c.PostQuantum != ReadyPartly {
+		t.Errorf("orphan: complete %v answer %q (%s)", c.ChainComplete, c.PostQuantum, c.Why)
+	}
+
+	// Classification: expired ones are not judged, and the findings
+	// name the certificate.
+	report := &Report{Certificates: describeCertificates(&certificates.Result{
+		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now())}
+	f := &findings{}
+	classifyCertificates(report, policy.Default(), f)
+	if report.Certificates[0].PublicKey.Classification == "" || report.Certificates[0].SignatureClass == "" {
+		t.Errorf("not classified: %+v", report.Certificates[0])
+	}
+	expired := &Report{Certificates: describeCertificates(&certificates.Result{
+		Certificates: []certificates.Own{own(classicLeaf)}}, time.Now().Add(48*time.Hour))}
+	classifyCertificates(expired, policy.Default(), &findings{})
+	if !expired.Certificates[0].Expired || expired.Certificates[0].PublicKey.Classification != "" {
+		t.Errorf("an expired certificate was judged: %+v", expired.Certificates[0])
+	}
+
+	// Readiness: its own answer, expired ones left out.
+	parts := certificateParts(append(report.Certificates, expired.Certificates...))
+	if len(parts) != 1 || parts[0].Protocol != "Certificate" {
+		t.Errorf("parts: %+v", parts)
+	}
+}

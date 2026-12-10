@@ -1,0 +1,941 @@
+package tlsscan
+
+// This file runs the scan. It is the place to start reading.
+//
+// The idea is simple: we connect many times, and each time we offer the
+// server a deliberately narrow choice ("only this group", "only this
+// signature scheme"). If the server goes ahead, it supports that thing. If
+// it refuses, it does not.
+//
+// The steps, in order (see Scan):
+//
+//  1. Which TLS versions does the server accept?
+//  2. For TLS 1.2 and older: which cipher suites does it accept? (This also
+//     collects certificates and DHE group sizes along the way.)
+//  3. Which key exchange groups does it accept, for TLS 1.3 and for older
+//     versions?
+//  4. Which signature schemes will it sign with, for TLS 1.3 and TLS 1.2?
+//  5. Collect and check its certificates.
+
+import (
+	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"net"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/clavesight/protocols/starttls"
+)
+
+// Scanner holds the settings for scanning one TLS server.
+type Scanner struct {
+	// Address is the "ip:port" to connect to. The caller looks the host
+	// up once, so that every probe talks to the same machine.
+	Address string
+
+	// Host is the host name (or IP address) the user asked for. It is
+	// used to check the certificate is issued for this name.
+	Host string
+
+	// ServerName is the name sent in the Server Name Indication
+	// extension. If empty, Host is used (unless Host is an IP address).
+	ServerName string
+
+	// Timeout is how long to wait for each connection and reply.
+	Timeout time.Duration
+
+	// Prepare, if set, is run on every new connection before TLS starts.
+	// It is used for STARTTLS: services that begin in plain text and
+	// switch to TLS on request (see the starttls package). It returns the
+	// connection to send TLS on: normally the same one, but SQL Server
+	// needs a wrapper (see protocols/starttls/mssql.go).
+	Prepare func(conn net.Conn) (net.Conn, error)
+
+	// Dial, if set, opens each connection instead of an ordinary TCP one
+	// (OpenVPN, see protocols/openvpn).
+	Dial func() (net.Conn, error)
+
+	// Datagram is set for DTLS (TLS over UDP, see dtls.go). The ordinary
+	// TLS client cannot be used to read a certificate then, and an
+	// application protocol name is not asked for.
+	Datagram bool
+
+	// alpn is set if the server insists on an application protocol name
+	// (see alpn.go).
+	alpn []string
+
+	// problems collects things that went wrong, for the report.
+	problems []string
+
+	// blocked is set when the server has blocked us (see connect); every
+	// later connection attempt then fails straight away with this error.
+	blocked error
+}
+
+// Scan scans the server and returns the report. Problems along the way are
+// listed in the report's "problems" field rather than stopping the scan.
+//
+// Keep the number of connections low: MySQL and MariaDB block a client after
+// 100 part-finished ones (max_connect_errors).
+func (s *Scanner) Scan() *Report {
+	if s.Timeout == 0 {
+		s.Timeout = 5 * time.Second
+	}
+	if s.ServerName == "" && net.ParseIP(s.Host) == nil {
+		s.ServerName = s.Host
+	}
+
+	report := &Report{
+		ServerNameSent:   s.ServerName,
+		ProtocolVersions: []VersionReport{},
+		KeyExchange: KeyExchangeReport{
+			TLS13Groups:       []GroupReport{},
+			LegacyECDHECurves: []GroupReport{},
+			LegacyDHEGroups:   []DHEGroupReport{},
+		},
+		SignatureSchemes: SignatureReport{
+			TLS13: []SchemeReport{},
+			TLS12: []SchemeReport{},
+		},
+		CipherSuites:       []CipherSuiteListing{},
+		Certificates:       []CertificateReport{},
+		NonCompliant:       []string{},
+		NotCoveredByPolicy: []string{},
+		Notes:              []string{},
+	}
+	certificates := newCertificateCollection()
+
+	// Step 1: protocol versions. Each check's answer is kept, because the
+	// cipher suite scan starts with exactly the same offer (see step 2).
+	supported, versionAnswers := s.scanVersions()
+	if len(supported) == 0 && s.blocked == nil && !s.Datagram {
+		// Perhaps the server needs an application protocol name.
+		problemsBefore := len(s.problems)
+		s.alpn = commonApplications
+		if again, answers := s.scanVersions(); len(again) > 0 {
+			supported, versionAnswers = again, answers
+			report.Notes = append(report.Notes, alpnNote)
+		} else {
+			s.alpn = nil
+			s.problems = s.problems[:problemsBefore] // do not list them twice
+		}
+	}
+	for _, version := range allVersions {
+		report.ProtocolVersions = append(report.ProtocolVersions, VersionReport{
+			Version:    versionName(version),
+			Supported:  supported[version],
+			Primitives: versionPrimitives(version),
+		})
+	}
+
+	if !supported[versionTLS10] && !supported[versionTLS11] && !supported[versionTLS12] && !supported[versionTLS13] && s.blocked == nil {
+		if s.Datagram {
+			s.addProblem("the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
+				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
+		} else if s.speaksPlainHTTP() {
+			s.addProblem("the server did not accept any TLS handshake: this port speaks plain HTTP, without encryption")
+		} else {
+			s.addProblem("the server did not accept any TLS handshake. If it is a service that starts in plain text " +
+				"(mail, LDAP, RDP and so on), choose the protocol with -protocol")
+		}
+	}
+
+	// Step 2: cipher suites for each supported version (TLS 1.3 last).
+	dhePrimeSizes := map[int]bool{}
+	for _, version := range []uint16{versionTLS10, versionTLS11, versionTLS12} {
+		if !supported[version] {
+			continue
+		}
+		listing := s.scanCipherSuites(version, versionAnswers[version], certificates, dhePrimeSizes)
+		report.CipherSuites = append(report.CipherSuites, listing)
+
+		for _, suite := range listing.Suites {
+			if suite.KeyExchange == "RSA" || suite.KeyExchange == "RSA_EXPORT" {
+				report.KeyExchange.LegacyRSAKeyTransport = true
+			}
+		}
+	}
+	if supported[versionTLS13] {
+		report.CipherSuites = append(report.CipherSuites, s.scanTLS13CipherSuites(versionAnswers[versionTLS13]))
+	}
+	sizes := []int{}
+	for size := range dhePrimeSizes {
+		sizes = append(sizes, size)
+	}
+	sort.Ints(sizes)
+	for _, size := range sizes {
+		report.KeyExchange.LegacyDHEGroups = append(report.KeyExchange.LegacyDHEGroups, DHEGroupReport{
+			Bits:       size,
+			Primitives: []string{ffdhPrimitive(size)},
+		})
+	}
+
+	// Step 3: key exchange groups.
+	if supported[versionTLS13] {
+		report.KeyExchange.TLS13Groups = s.scanTLS13Groups()
+	}
+	newestLegacy := newestLegacyVersion(supported)
+	if newestLegacy != 0 {
+		report.KeyExchange.LegacyECDHECurves = s.scanLegacyCurves(newestLegacy)
+	}
+
+	// Step 4: signature schemes.
+	if supported[versionTLS13] {
+		report.SignatureSchemes.TLS13 = s.scanTLS13SignatureSchemes()
+		if len(report.SignatureSchemes.TLS13) == 0 && s.blocked == nil {
+			s.addProblem("TLS 1.3 signature schemes could not be determined: the server would not complete a ServerHello " +
+				"using x25519, P-256, P-384 or P-521 key exchange")
+		}
+		report.Notes = append(report.Notes,
+			"TLS 1.3 signature schemes: the server agreed to proceed using the listed scheme(s). "+
+				"The signature itself is encrypted in TLS 1.3, so it was not verified directly.")
+	}
+	if supported[versionTLS12] {
+		report.SignatureSchemes.TLS12 = s.scanTLS12SignatureSchemes(certificates)
+	}
+
+	// Step 5: certificates. One ordinary connection catches the
+	// certificate of TLS 1.3-only servers.
+	var chain []*x509.Certificate
+	var version uint16
+	var err error
+	if s.Datagram {
+		// Certificates of DTLS 1.2 and older came with the cipher suite
+		// scan. DTLS 1.3's are encrypted, so they are not read.
+		if supported[versionTLS13] {
+			report.Notes = append(report.Notes, "DTLS 1.3 certificates are encrypted and were not read; "+
+				"the certificate shown, if any, came from DTLS 1.2 or older.")
+		}
+		err = errSkipped
+	} else {
+		chain, version, err = s.fetchCertificatesWithStandardTLS()
+	}
+	if err == nil {
+		certificates.add(chain, "standard connection ("+versionName(version)+")")
+	} else if supported[versionTLS13] && s.blocked == nil {
+		// Go's TLS client cannot get the certificate of a server that
+		// signs only with ML-DSA (see tls13fetch.go): try our own.
+		if own, ownErr := s.fetchCertificatesWithOwnTLS13(); ownErr == nil {
+			certificates.add(own, "TLS 1.3 handshake read by clavesight")
+			report.Notes = append(report.Notes, "The certificate was read with clavesight's own TLS 1.3 handshake, because "+
+				"Go's TLS client could not complete one with this server (its certificate chain may be signed with ML-DSA, "+
+				"which Go does not offer). The handshake stops after the Certificate message: the server's signature was not checked.")
+			err = nil
+		}
+	}
+	hostName := ""
+	if net.ParseIP(s.Host) == nil {
+		hostName = s.Host
+	}
+	report.Certificates = certificates.reports(hostName)
+	if err != nil && err != errSkipped && s.blocked == nil { // (a block has already been reported)
+		// The earlier handshakes may have collected a certificate anyway,
+		// for example when the server demands one from the client.
+		message := "standard TLS connection failed"
+		if len(report.Certificates) == 0 {
+			message += ", so no certificate is included"
+		}
+		s.addProblem(message + ": " + err.Error())
+	}
+
+	// General notes about what this tool can and cannot see.
+	report.Notes = append(report.Notes,
+		"Cipher suites are listed in the order the server picked them, which usually reflects its preference.",
+		"Only the cipher suites, groups and signature schemes this tool knows about are tested; anything else the server supports is not shown.",
+		"SSL 2.0 and SSL 3.0 are not tested.")
+
+	report.Problems = s.problems
+	if report.Problems == nil {
+		report.Problems = []string{}
+	}
+	return report
+}
+
+// ---------------------------------------------------------------------------
+// Step 1: protocol versions
+// ---------------------------------------------------------------------------
+
+// scanVersions tries each TLS version. It returns the versions accepted, and
+// the server's answer for each.
+func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
+	supported := map[uint16]bool{}
+	answers := map[uint16]*serverResponse{}
+	order := allVersions
+	if s.Datagram {
+		// Over UDP a server that refuses an offer stays silent, and the
+		// wait for it is short only once an answer has shown how far away
+		// the server is. DTLS 1.2 is the likeliest to be answered, so it
+		// goes first (see dtlsscan/conn.go).
+		order = []uint16{versionTLS12, versionTLS13, versionTLS11, versionTLS10}
+	}
+	for _, version := range order {
+		if ok, answer := s.supportsVersion(version); ok {
+			supported[version], answers[version] = true, answer
+		}
+	}
+	return supported, answers
+}
+
+// supportsVersion offers the server everything we know, but only the given
+// version, and checks whether it agrees. If it does, the server's answer is
+// returned too, so the cipher suite scan can reuse it.
+func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
+	var options clientHelloOptions
+	if version == versionTLS13 {
+		options = s.tls13Options()
+	} else {
+		options = s.legacyOptions(version, s.legacySuiteIDs())
+	}
+
+	response, err := s.probe(options)
+	if err != nil {
+		return false, nil
+	}
+	// The server may answer with an older version than we asked for.
+	// That means it does not support the one we asked for.
+	if response.Hello.Version != version {
+		return false, nil
+	}
+	return true, response
+}
+
+// newestLegacyVersion returns the newest supported version below TLS 1.3,
+// or 0 if there is none.
+func newestLegacyVersion(supported map[uint16]bool) uint16 {
+	for _, version := range []uint16{versionTLS12, versionTLS11, versionTLS10} {
+		if supported[version] {
+			return version
+		}
+	}
+	return 0
+}
+
+// ---------------------------------------------------------------------------
+// Step 2: cipher suites (TLS 1.0 to 1.2)
+// ---------------------------------------------------------------------------
+
+// scanCipherSuites finds every known cipher suite the server accepts for a
+// version. It offers all suites, notes which one the server picks, removes
+// it from the offer, and repeats until the server refuses.
+//
+// The first offer (every suite) is the one the version check already made,
+// so its answer (firstAnswer) is used instead of asking again. This saves a
+// connection, which matters for servers that block clients making many
+// (see the MySQL notes in docs/PROTOCOLS.md).
+//
+// Along the way it collects the certificates the server sends and the size
+// of any DHE primes it uses.
+func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, certificates *certificateCollection, dhePrimeSizes map[int]bool) CipherSuiteListing {
+	listing := CipherSuiteListing{Version: versionName(version), Suites: []CipherSuiteReport{}}
+	remaining := s.legacySuiteIDs()
+
+	for len(remaining) > 0 {
+		response, err := firstAnswer, error(nil)
+		firstAnswer = nil // only for the first round
+		if response == nil {
+			response, err = s.probe(s.legacyOptions(version, remaining))
+		}
+		if err != nil || response.Hello.Version != version {
+			break // the server accepts none of the remaining suites
+		}
+
+		chosen := response.Hello.CipherSuite
+		suite, known := findLegacyCipherSuite(chosen)
+		if !known || !containsID(remaining, chosen) {
+			// A well-behaved server only picks from what we
+			// offered. Stop rather than loop for ever.
+			s.addProblem(fmt.Sprintf("%s: server picked cipher suite %s, which was not offered", versionName(version), hexID(chosen)))
+			break
+		}
+		remaining = removeID(remaining, chosen)
+
+		listing.Suites = append(listing.Suites, CipherSuiteReport{
+			ID:             hexID(suite.ID),
+			Name:           suite.Name,
+			KeyExchange:    suite.KeyExchange,
+			Authentication: suite.Authentication,
+			Primitives:     cipherSuitePrimitives(suite),
+		})
+
+		// Keep the certificate the server sent with this suite.
+		if len(response.Certificates) > 0 {
+			when := fmt.Sprintf("%s handshake, %s authentication", versionName(version), suite.Authentication)
+			if err := certificates.addRaw(response.Certificates, when); err != nil {
+				s.addProblem("could not read a certificate: " + err.Error())
+			}
+		}
+
+		// Note the DH prime size for DHE suites.
+		if (suite.KeyExchange == "DHE" || suite.KeyExchange == "DHE_EXPORT" || suite.KeyExchange == "DHE_PSK") && response.ServerKeyExchange != nil {
+			details, err := parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, version)
+			if err != nil {
+				s.addProblem(err.Error())
+			} else {
+				dhePrimeSizes[details.DHPrimeBits] = true
+			}
+		}
+	}
+	return listing
+}
+
+// scanTLS13CipherSuites finds every TLS 1.3 cipher suite the server
+// accepts, the same way as scanCipherSuites: offer them all, note the one
+// picked, remove it, repeat.
+//
+// A HelloRetryRequest also names the suite the server picked, so it counts
+// as acceptance too. As for older versions, the first round reuses the
+// version check's answer (firstAnswer).
+func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuiteListing {
+	listing := CipherSuiteListing{Version: versionName(versionTLS13), Suites: []CipherSuiteReport{}}
+	remaining := tls13CipherSuiteIDs()
+
+	for len(remaining) > 0 {
+		response, err := firstAnswer, error(nil)
+		firstAnswer = nil // only for the first round
+		if response == nil {
+			options := s.tls13Options()
+			options.CipherSuites = remaining
+			response, err = s.probe(options)
+		}
+		if err != nil || response.Hello.Version != versionTLS13 {
+			break // the server accepts none of the remaining suites
+		}
+
+		chosen := response.Hello.CipherSuite
+		suite, known := findTLS13CipherSuite(chosen)
+		if !known || !containsID(remaining, chosen) {
+			s.addProblem(fmt.Sprintf("TLS 1.3: server picked cipher suite %s, which was not offered", hexID(chosen)))
+			break
+		}
+		remaining = removeID(remaining, chosen)
+
+		listing.Suites = append(listing.Suites, CipherSuiteReport{
+			ID:             hexID(suite.ID),
+			Name:           suite.Name,
+			KeyExchange:    suite.KeyExchange,
+			Authentication: suite.Authentication,
+			Primitives:     cipherSuitePrimitives(suite),
+		})
+	}
+	return listing
+}
+
+// legacySuiteIDs returns the numbers of every TLS 1.0-1.2 suite we offer:
+// all the certificate-based ones and, for DTLS only, the pre-shared key
+// suites too (see pskCipherSuites).
+func (s *Scanner) legacySuiteIDs() []uint16 {
+	ids := []uint16{}
+	for _, suite := range legacyCipherSuites {
+		ids = append(ids, suite.ID)
+	}
+	if s.Datagram {
+		for _, suite := range pskCipherSuites {
+			ids = append(ids, suite.ID)
+		}
+	}
+	return ids
+}
+
+// suiteIDsWhere returns the numbers of the suites we offer with the given key
+// exchange methods, leaving out anonymous suites. The pre-shared key suites
+// are among them for DTLS (see legacySuiteIDs).
+func (s *Scanner) suiteIDsWhere(keyExchanges ...string) []uint16 {
+	ids := []uint16{}
+	suites := legacyCipherSuites
+	if s.Datagram {
+		suites = append(append([]cipherSuiteInfo{}, legacyCipherSuites...), pskCipherSuites...)
+	}
+	for _, suite := range suites {
+		if suite.Authentication == "none" {
+			continue
+		}
+		for _, keyExchange := range keyExchanges {
+			if suite.KeyExchange == keyExchange {
+				ids = append(ids, suite.ID)
+			}
+		}
+	}
+	return ids
+}
+
+// ---------------------------------------------------------------------------
+// Step 3: key exchange groups
+// ---------------------------------------------------------------------------
+
+// scanTLS13Groups finds every TLS 1.3 group the server supports, the same
+// way as the cipher suites: offer them all, note the one picked, remove it,
+// repeat until the server refuses. That takes one connection per supported
+// group plus one, rather than one per group we know.
+//
+// We send no keys at all. The server then answers with a HelloRetryRequest
+// asking for a key for the group it picked. That is all we need to know,
+// and it saves us from having to create keys for every kind of group,
+// including the large post-quantum ones.
+func (s *Scanner) scanTLS13Groups() []GroupReport {
+	supported := map[uint16]bool{}
+	remaining := groupIDs(tls13Groups)
+
+	for len(remaining) > 0 {
+		options := s.tls13Options()
+		options.Groups = remaining
+		options.KeyShares = []keyShare{} // deliberately empty, see above
+
+		response, err := s.probe(options)
+		if err != nil || response.Hello.Version != versionTLS13 {
+			break // the server supports none of the remaining groups
+		}
+		chosen := response.Hello.KeyShareGroup
+		if !containsID(remaining, chosen) {
+			s.addProblem(fmt.Sprintf("TLS 1.3: server asked for group %s, which was not offered", hexID(chosen)))
+			break
+		}
+		supported[chosen] = true
+		remaining = removeID(remaining, chosen)
+	}
+
+	// List them in our usual order, so reports are easy to compare.
+	accepted := []GroupReport{}
+	for _, group := range tls13Groups {
+		if supported[group.ID] {
+			accepted = append(accepted, GroupReport{ID: hexID(group.ID), Name: group.Name, Type: group.Type, Primitives: group.Primitives})
+		}
+	}
+	return accepted
+}
+
+// scanLegacyCurves finds every elliptic curve the server supports for ECDHE
+// in TLS 1.2 or older: offer them all (with only ECDHE suites), note the one
+// used, remove it, repeat until the server refuses. The server's
+// ServerKeyExchange message names the curve it used.
+//
+// Do not change this to offer one curve at a time. The curve list also tells
+// the server which certificate curves we can check, so an OpenSSL server with
+// an ECDSA certificate refuses an offer of only x25519. (Go's server does not
+// apply that rule, so the tests cannot catch the mistake.)
+func (s *Scanner) scanLegacyCurves(version uint16) []GroupReport {
+	supported := map[uint16]bool{}
+	remaining := groupIDs(legacyCurves)
+	// The pre-shared key suites with ECDHE name their curve too.
+	ecdheSuites := s.suiteIDsWhere("ECDHE", "ECDHE_PSK")
+
+	// Many servers (OpenSSL's among them) refuse a client whose curve list
+	// leaves out the curve of their own ECDSA certificate: the client could
+	// not check it. So once that curve is known (from the first answer), it
+	// stays in every offer, last, even after it has been found. A server
+	// that prefers it will pick it again; that ends the scan, because the
+	// curves it ranks lower cannot be reached.
+	var needed uint16 // the certificate's curve, or 0
+
+	for len(remaining) > 0 {
+		options := s.legacyOptions(version, ecdheSuites)
+		options.Groups = remaining
+		if needed != 0 && !containsID(remaining, needed) {
+			options.Groups = append(append([]uint16{}, remaining...), needed)
+		}
+
+		response, err := s.probe(options)
+		if err != nil || response.Hello.Version != version || response.ServerKeyExchange == nil {
+			break // the server supports none of the remaining curves
+		}
+		if needed == 0 {
+			needed = certificateCurve(response.Certificates)
+		}
+		suite, known := findLegacyCipherSuite(response.Hello.CipherSuite)
+		if !known {
+			break
+		}
+		details, err := parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, version)
+		if err != nil {
+			s.addProblem(err.Error())
+			break
+		}
+		if !containsID(remaining, details.Curve) {
+			// Some servers fall back to a curve that was not
+			// offered rather than refusing; others pick the
+			// certificate's curve again. Either way, we are done.
+			break
+		}
+		supported[details.Curve] = true
+		remaining = removeID(remaining, details.Curve)
+	}
+
+	accepted := []GroupReport{}
+	for _, curve := range legacyCurves {
+		if supported[curve.ID] {
+			accepted = append(accepted, GroupReport{ID: hexID(curve.ID), Name: curve.Name, Type: curve.Type, Primitives: curve.Primitives})
+		}
+	}
+	return accepted
+}
+
+// certificateCurve gives the curve of the server's certificate if it holds an
+// ECDSA key on a curve we test, as the number the curve has in TLS (0 if it
+// does not).
+func certificateCurve(chain [][]byte) uint16 {
+	if len(chain) == 0 {
+		return 0
+	}
+	certificate, err := x509.ParseCertificate(chain[0])
+	if err != nil {
+		return 0
+	}
+	key, ok := certificate.PublicKey.(*ecdsa.PublicKey)
+	if !ok {
+		return 0
+	}
+	switch key.Curve.Params().Name {
+	case "P-256":
+		return 0x0017
+	case "P-384":
+		return 0x0018
+	case "P-521":
+		return 0x0019
+	}
+	return 0
+}
+
+// ---------------------------------------------------------------------------
+// Step 4: signature schemes
+// ---------------------------------------------------------------------------
+
+// scanTLS13SignatureSchemes finds the signature schemes the server accepts
+// for TLS 1.3. A server that cannot sign with any scheme offered has to
+// refuse the handshake, so a ServerHello means "supported".
+//
+// Unlike the other scans, we cannot offer everything and see which one the
+// server picked: in TLS 1.3 that choice is encrypted. Testing every scheme
+// on its own would take one connection each, so instead the schemes are
+// tested by family (all RSA-PSS schemes at once, all ECDSA schemes at once,
+// and so on). Only if the server accepts a family are its members tested
+// one by one. Most servers have one kind of key, so most families are ruled
+// out with a single connection.
+func (s *Scanner) scanTLS13SignatureSchemes() []SchemeReport {
+	// Group the schemes into families, keeping our usual order.
+	familyNames := []string{}
+	families := map[string][]uint16{}
+	for _, scheme := range signatureSchemes {
+		family := signatureSchemeFamily(scheme)
+		if families[family] == nil {
+			familyNames = append(familyNames, family)
+		}
+		families[family] = append(families[family], scheme.ID)
+	}
+
+	supported := map[uint16]bool{}
+	for _, family := range familyNames {
+		members := families[family]
+		if !s.tls13AcceptsSignatureSchemes(members) {
+			continue // the server can use none of this family
+		}
+		if len(members) == 1 {
+			supported[members[0]] = true // already tested on its own
+			continue
+		}
+		for _, id := range members {
+			if s.tls13AcceptsSignatureSchemes([]uint16{id}) {
+				supported[id] = true
+			}
+		}
+	}
+
+	accepted := []SchemeReport{}
+	for _, scheme := range signatureSchemes {
+		if supported[scheme.ID] {
+			accepted = append(accepted, SchemeReport{ID: hexID(scheme.ID), Name: scheme.Name, Primitives: scheme.Primitives})
+		}
+	}
+	return accepted
+}
+
+// tls13AcceptsSignatureSchemes offers only the given signature schemes in
+// TLS 1.3 and says whether the server went ahead.
+func (s *Scanner) tls13AcceptsSignatureSchemes(ids []uint16) bool {
+	options := s.tls13Options()
+	options.SignatureSchemes = ids
+
+	response, err := s.probe(options)
+	if err != nil {
+		return false
+	}
+	// A HelloRetryRequest would come before the server chooses its
+	// certificate, so it proves nothing here. Only a real ServerHello
+	// counts.
+	return response.Hello.Version == versionTLS13 && !response.Hello.IsHelloRetryRequest
+}
+
+// signatureSchemeFamily names the family of a signature scheme, by the kind
+// of key it needs: "RSA RSA-PSS", "RSA PKCS1-v1.5", "ECDSA", "Ed25519",
+// "Ed448", "ML-DSA" or "DSA".
+func signatureSchemeFamily(scheme signatureSchemeInfo) string {
+	first := scheme.Primitives[0]
+	switch {
+	case strings.HasPrefix(first, "ML-DSA"):
+		return "ML-DSA"
+	case first == "RSA" && len(scheme.Primitives) > 1:
+		return "RSA " + scheme.Primitives[1]
+	}
+	return first
+}
+
+// scanTLS12SignatureSchemes finds every signature scheme the server uses in
+// TLS 1.2: offer them all, note the one used, remove it, repeat until the
+// server refuses. We offer only suites where the server signs its key
+// exchange (DHE and ECDHE), so the ServerKeyExchange message names the
+// scheme the server used.
+//
+// In TLS 1.2 the ECDSA schemes named after a curve may be used with a key
+// on any curve (see describeTLS12Scheme), so the curve of the key that
+// signed is noted for each scheme.
+func (s *Scanner) scanTLS12SignatureSchemes(certificates *certificateCollection) []SchemeReport {
+	supported := map[uint16]bool{}
+	keyCurves := map[uint16]string{} // scheme -> curve of the signing key, if ECDSA
+	remaining := signatureSchemeIDs()
+	signedSuites := s.suiteIDsWhere("ECDHE", "DHE")
+
+	for len(remaining) > 0 {
+		options := s.legacyOptions(versionTLS12, signedSuites)
+		options.SignatureSchemes = remaining
+
+		response, err := s.probe(options)
+		if err != nil || response.Hello.Version != versionTLS12 || response.ServerKeyExchange == nil {
+			break // the server can use none of the remaining schemes
+		}
+		suite, known := findLegacyCipherSuite(response.Hello.CipherSuite)
+		if !known {
+			break
+		}
+		details, err := parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, versionTLS12)
+		if err != nil {
+			s.addProblem(err.Error())
+			break
+		}
+		if !containsID(remaining, details.SignatureScheme) {
+			// Some servers fall back to a scheme that was not
+			// offered rather than refusing; either way, we are done.
+			break
+		}
+		supported[details.SignatureScheme] = true
+		remaining = removeID(remaining, details.SignatureScheme)
+		keyCurves[details.SignatureScheme] = leafKeyCurve(response.Certificates)
+
+		// Different schemes may make the server use a different
+		// certificate, so keep this one too.
+		if len(response.Certificates) > 0 {
+			when := "TLS 1.2 handshake, " + suite.Authentication + " authentication"
+			if err := certificates.addRaw(response.Certificates, when); err != nil {
+				s.addProblem("could not read a certificate: " + err.Error())
+			}
+		}
+	}
+
+	accepted := []SchemeReport{}
+	for _, scheme := range signatureSchemes {
+		if supported[scheme.ID] {
+			accepted = append(accepted, describeTLS12Scheme(scheme, keyCurves[scheme.ID]))
+		}
+	}
+	return accepted
+}
+
+// leafKeyCurve gives the curve of the server certificate's key, as Go
+// names it ("P-256", "P-384"), when it is an ECDSA key; otherwise "".
+// rawChain is the certificate chain the server sent, leaf first.
+func leafKeyCurve(rawChain [][]byte) string {
+	if len(rawChain) == 0 {
+		return ""
+	}
+	leaf, err := x509.ParseCertificate(rawChain[0])
+	if err != nil {
+		return "" // reported as a problem when the certificate is collected
+	}
+	if key, isECDSA := leaf.PublicKey.(*ecdsa.PublicKey); isECDSA {
+		return key.Curve.Params().Name
+	}
+	return ""
+}
+
+// ---------------------------------------------------------------------------
+// Building offers and sending them
+// ---------------------------------------------------------------------------
+
+// legacyOptions returns a ClientHello offer for TLS 1.0, 1.1 or 1.2 with the
+// given suites and every group and signature scheme we know. Callers then
+// narrow down whatever they are testing.
+func (s *Scanner) legacyOptions(version uint16, suites []uint16) clientHelloOptions {
+	return clientHelloOptions{
+		Version:          version,
+		CipherSuites:     suites,
+		Groups:           groupIDs(legacyCurves),
+		SignatureSchemes: signatureSchemeIDs(),
+		ServerName:       s.ServerName,
+	}
+}
+
+// tls13Options returns a TLS 1.3 ClientHello offer for the scan to narrow
+// down.
+//
+// It sends real public keys for the four common elliptic curve groups and
+// offers only those groups. That way the server can answer straight away
+// with a real ServerHello. If we offered groups we had sent no key for, many
+// servers would ask us to try again (a HelloRetryRequest) with their
+// favourite, often a post-quantum group, and the signature scheme scan needs
+// a real ServerHello. The group scan replaces this list with its own.
+func (s *Scanner) tls13Options() clientHelloOptions {
+	shares := standardKeyShares()
+	groups := []uint16{}
+	for _, share := range shares {
+		groups = append(groups, share.Group)
+	}
+
+	return clientHelloOptions{
+		Version:          versionTLS13,
+		CipherSuites:     tls13CipherSuiteIDs(),
+		Groups:           groups,
+		KeyShares:        shares,
+		SignatureSchemes: signatureSchemeIDs(),
+		ServerName:       s.ServerName,
+	}
+}
+
+// standardKeyShares makes fresh public keys for x25519, P-256, P-384 and
+// P-521. We never use the private halves: we hang up long before they would
+// be needed.
+func standardKeyShares() []keyShare {
+	curves := []struct {
+		group uint16
+		curve ecdh.Curve
+	}{
+		{groupX25519, ecdh.X25519()},
+		{groupSecp256r1, ecdh.P256()},
+		{groupSecp384r1, ecdh.P384()},
+		{groupSecp521r1, ecdh.P521()},
+	}
+
+	shares := []keyShare{}
+	for _, c := range curves {
+		key, err := c.curve.GenerateKey(rand.Reader)
+		if err == nil {
+			shares = append(shares, keyShare{Group: c.group, PublicKey: key.PublicKey().Bytes()})
+		}
+	}
+	return shares
+}
+
+// probe opens a new connection, sends one ClientHello and reads the reply.
+// It returns an error if the server refused or did not reply properly; for
+// the scan, that means "not supported". Connection failures are also noted
+// as problems, because they may mean the results are incomplete.
+func (s *Scanner) probe(options clientHelloOptions) (*serverResponse, error) {
+	response, err := s.probeOnce(options)
+	if s.Datagram && isSilence(err) {
+		// Over UDP, silence is how many servers refuse an offer, but a
+		// lost packet looks the same. Asking once more makes a wrong "no"
+		// much less likely, at the cost of one more wait for each real
+		// refusal.
+		response, err = s.probeOnce(options)
+	}
+	return response, err
+}
+
+// isSilence says whether a probe failed because nothing came back in time.
+func isSilence(err error) bool {
+	var timeout net.Error
+	return errors.As(err, &timeout) && timeout.Timeout()
+}
+
+// probeOnce makes one connection, sends the offer and reads the answer.
+func (s *Scanner) probeOnce(options clientHelloOptions) (*serverResponse, error) {
+	options.ALPN = s.alpn
+	conn, err := s.connect()
+	if err != nil {
+		if s.blocked == nil { // a block has already been reported
+			s.addProblem("connection failed during scan (results may be incomplete): " + err.Error())
+		}
+		return nil, err
+	}
+	defer conn.Close()
+
+	if _, err := conn.Write(buildClientHello(options)); err != nil {
+		return nil, errRefused
+	}
+
+	response, err := readServerResponse(conn)
+	if err != nil {
+		return nil, err
+	}
+	if response.Hello == nil {
+		return nil, errRefused
+	}
+	return response, nil
+}
+
+// errSkipped stands for a step that was not made (see Datagram).
+var errSkipped = errors.New("not made")
+
+// busyRetryDelays are how long to wait before each new try when a STARTTLS
+// server says it is busy. Four tries in all, waiting 1+2+4 seconds at most.
+var busyRetryDelays = []time.Duration{1 * time.Second, 2 * time.Second, 4 * time.Second}
+
+// connect opens a new connection, ready for a TLS ClientHello. For STARTTLS
+// services it also does the plain-text part (see Prepare).
+//
+// If a STARTTLS server says it is busy (for example a mail server limiting
+// connections per client), connect waits a little and tries again.
+func (s *Scanner) connect() (net.Conn, error) {
+	// Once a server has blocked us, more attempts would only add to its
+	// count of failed connections, so make no more.
+	if s.blocked != nil {
+		return nil, s.blocked
+	}
+
+	for attempt := 0; ; attempt++ {
+		dial := s.Dial
+		if dial == nil {
+			dial = func() (net.Conn, error) { return net.DialTimeout("tcp", s.Address, s.Timeout) }
+		}
+		conn, err := dial()
+		if err != nil {
+			return nil, err
+		}
+
+		// Give up on this connection if the server takes too long.
+		if err := conn.SetDeadline(time.Now().Add(s.Timeout)); err != nil {
+			conn.Close()
+			return nil, err
+		}
+		if s.Prepare == nil {
+			return conn, nil
+		}
+
+		ready, err := s.Prepare(conn)
+		if err == nil {
+			return ready, nil
+		}
+		conn.Close()
+
+		if errors.Is(err, starttls.ErrHostBlocked) {
+			s.blocked = err
+			s.addProblem("SCAN STOPPED EARLY, SO THE RESULTS ARE INCOMPLETE: " + err.Error())
+			return nil, err
+		}
+		if !errors.Is(err, starttls.ErrServerBusy) || attempt >= len(busyRetryDelays) {
+			return nil, err
+		}
+		time.Sleep(busyRetryDelays[attempt])
+	}
+}
+
+// addProblem notes a problem for the report, once.
+func (s *Scanner) addProblem(problem string) {
+	for _, existing := range s.problems {
+		if existing == problem {
+			return
+		}
+	}
+	s.problems = append(s.problems, problem)
+}

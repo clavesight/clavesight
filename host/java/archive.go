@@ -1,0 +1,367 @@
+package java
+
+// This file looks inside Java archives (JAR, WAR and EAR files, which are
+// zip files) for cryptography libraries such as Bouncy Castle.
+//
+// Applications often carry their libraries inside themselves: a web
+// application (WAR) has them in WEB-INF/lib, a Spring Boot application
+// (JAR) in BOOT-INF/lib, an enterprise application (EAR) holds whole WARs.
+// So an archive inside an archive is opened too, up to maxArchiveDepth
+// levels, in memory (nothing is unpacked to disk).
+//
+// A library is recognised, in order, by:
+//   - META-INF/maven/<group>/<artifact>/pom.properties, which Maven
+//     builds include: the exact group, artifact and version;
+//   - its manifest (META-INF/MANIFEST.MF): Bouncy Castle has no
+//     pom.properties, but says "Bundle-SymbolicName: bcprov" and
+//     "Bundle-Version: 1.87";
+//   - its file name, such as bcprov-jdk18on-1.87.jar.
+//
+// Without any of those, its class files still show it, with its version
+// unknown: at the top of the archive (org/bouncycastle/…) it is the
+// library itself or a bundle that includes it ("class files"); moved
+// under another package (com/example/shaded/org/bouncycastle/…) it is a
+// "shaded" copy, renamed inside another program. Shaded copies are found
+// only if the original package path is kept inside the new one.
+//
+// What a library can do is read from the class files it contains, not
+// guessed from its version: a class name containing "MLKEM" means it has
+// ML-KEM.
+
+import (
+	"archive/zip"
+	"bufio"
+	"bytes"
+	"io"
+	"path"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// maxArchiveDepth is how many archives inside archives are opened: an EAR
+// holding a WAR holding a JAR is three.
+const maxArchiveDepth = 3
+
+// maxNestedSize is the largest archive inside an archive that is read
+// into memory.
+const maxNestedSize = 256 << 20
+
+// ArchiveLibrary is one cryptography library found in an archive.
+type ArchiveLibrary struct {
+	Name     string // "Bouncy Castle"
+	Artifact string // "bcprov", "bctls", "org.bouncycastle:bcprov-jdk18on"
+	Version  string // "" if unknown
+
+	// Group and MavenArtifact are set when pom.properties gave them, for
+	// the package identifier (purl) "pkg:maven/<group>/<artifact>@<version>".
+	Group         string
+	MavenArtifact string
+
+	// Archive is the outermost file on disk; Inside is the path within it,
+	// "" for the file itself, or "WEB-INF/lib/bcprov.jar" (with "!"
+	// between levels: "app.war!WEB-INF/lib/x.jar").
+	Archive string
+	Inside  string
+
+	IdentifiedBy string // "pom.properties", "manifest", "file name" or "class files (shaded)"
+	Capabilities []string
+}
+
+// javaLibrary is one entry of the table of libraries looked for.
+type javaLibrary struct {
+	name string
+
+	// groups are Maven group IDs ("org.bouncycastle"); artifacts, if
+	// given, are the starts of the artifact IDs that count within those
+	// groups (io.netty has many artifacts, only netty-tcnative counts).
+	// bundles are
+	// manifest Bundle-SymbolicName values, files are file name patterns,
+	// and classes is the package folder of its class files, for spotting
+	// shaded copies.
+	groups    []string
+	artifacts []string
+	bundles   []string
+	files     []string
+	classes   string
+
+	// capabilities are given when a class name contains the key.
+	capabilities map[string]string
+}
+
+// pqCapabilities are the post-quantum class name markers.
+var pqCapabilities = map[string]string{"mlkem": "ML-KEM", "mldsa": "ML-DSA", "slhdsa": "SLH-DSA"}
+
+// javaLibraries is the table, checked against the real jars from Maven
+// Central (December 2026) where marked.
+var javaLibraries = []javaLibrary{
+	// Bouncy Castle: bcprov (the provider), bctls (TLS), bcpkix, bcutil,
+	// bc-fips (the FIPS edition, "bcfips"). Checked: bcprov-jdk18on 1.87,
+	// bctls-jdk18on 1.87, bcprov-jdk15on 1.70, bc-fips 2.1.3.
+	{name: "Bouncy Castle", groups: []string{"org.bouncycastle"},
+		bundles: []string{"bcprov", "bctls", "bcpkix", "bcutil", "bcfips", "bctls-fips", "bcpkix-fips", "bcpg", "bcmail", "bcjmail"},
+		files: []string{"bcprov-*.jar", "bctls-*.jar", "bcpkix-*.jar", "bcutil-*.jar", "bc-fips-*.jar", "bctls-fips-*.jar", "bcpkix-fips-*.jar",
+			"bcmail-*.jar", "bcjmail-*.jar", "bcpg-*.jar"},
+		classes: "org/bouncycastle/", capabilities: pqCapabilities},
+	// Conscrypt: Google's provider, with BoringSSL built in.
+	{name: "Conscrypt (contains BoringSSL)", groups: []string{"org.conscrypt"}, files: []string{"conscrypt-*.jar"}, classes: "org/conscrypt/"},
+	// Netty tcnative: OpenSSL or BoringSSL built in, for Netty servers.
+	{name: "Netty tcnative (contains OpenSSL or BoringSSL)", groups: []string{"io.netty"}, artifacts: []string{"netty-tcnative"}, files: []string{"netty-tcnative*.jar"}, classes: "io/netty/internal/tcnative/"},
+	// Amazon Corretto Crypto Provider: AWS-LC built in.
+	{name: "Amazon Corretto Crypto Provider (contains AWS-LC)", groups: []string{"software.amazon.cryptools"}, files: []string{"AmazonCorrettoCryptoProvider-*.jar"}, classes: "com/amazon/corretto/crypto/provider/"},
+	// Tink: Google's cryptography library.
+	{name: "Tink", groups: []string{"com.google.crypto.tink"}, files: []string{"tink-*.jar"}, classes: "com/google/crypto/tink/", capabilities: pqCapabilities},
+}
+
+// IsArchive says whether a file name is a Java archive.
+func IsArchive(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".jar", ".war", ".ear":
+		return true
+	}
+	return false
+}
+
+// ScanArchive lists the cryptography libraries in a Java archive on disk
+// (path as reported; file is where to open it, which differs only in the
+// tests).
+func ScanArchive(reportPath, file string) ([]ArchiveLibrary, error) {
+	archive, err := zip.OpenReader(file)
+	if err != nil {
+		return nil, err
+	}
+	defer archive.Close()
+	found := scanZip(&archive.Reader, reportPath, "", path.Base(reportPath), 1)
+	sort.SliceStable(found, func(i, j int) bool { return found[i].Inside < found[j].Inside })
+	return found, nil
+}
+
+// archiveFacts is what one archive says about itself.
+type archiveFacts struct {
+	poms         []map[string]string // each pom.properties
+	manifest     map[string]string
+	classFolders map[string]bool // table entries whose class files are present
+	topLevel     map[string]bool // … at the top of the archive, not moved (shaded) under another package
+	capabilities map[string]bool // capability markers found in class names
+	nested       []*zip.File     // archives inside it
+}
+
+// scanZip looks at one archive (on disk or read from another one).
+func scanZip(r *zip.Reader, archivePath, inside, fileName string, depth int) []ArchiveLibrary {
+	facts := archiveFacts{manifest: map[string]string{}, classFolders: map[string]bool{}, topLevel: map[string]bool{}, capabilities: map[string]bool{}}
+	for _, f := range r.File {
+		name := f.Name
+		switch {
+		case strings.HasPrefix(name, "META-INF/maven/") && strings.HasSuffix(name, "/pom.properties"):
+			if values := readSmallEntry(f, propertiesValues); values != nil {
+				facts.poms = append(facts.poms, values)
+			}
+		case name == "META-INF/MANIFEST.MF":
+			if values := readSmallEntry(f, manifestValues); values != nil {
+				facts.manifest = values
+			}
+		case IsArchive(name) && depth < maxArchiveDepth:
+			facts.nested = append(facts.nested, f)
+		case strings.HasSuffix(name, ".class"):
+			for i, library := range javaLibraries {
+				if strings.Contains(name, library.classes) {
+					facts.classFolders[javaLibraries[i].name] = true
+					// Java 9 "multi-release" jars repeat classes under
+					// META-INF/versions/<n>/; those are still top level.
+					if strings.HasPrefix(stripVersions(name), library.classes) {
+						facts.topLevel[javaLibraries[i].name] = true
+					}
+					lower := strings.ToLower(name)
+					for marker := range library.capabilities {
+						if strings.Contains(lower, marker) {
+							facts.capabilities[marker] = true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	found := identify(facts, archivePath, inside, fileName)
+
+	// Archives inside this one.
+	for _, f := range facts.nested {
+		if f.UncompressedSize64 > maxNestedSize {
+			continue
+		}
+		reader, err := f.Open()
+		if err != nil {
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(reader, maxNestedSize))
+		reader.Close()
+		if err != nil {
+			continue
+		}
+		nested, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			continue
+		}
+		where := f.Name
+		if inside != "" {
+			where = inside + "!" + f.Name
+		}
+		found = append(found, scanZip(nested, archivePath, where, path.Base(f.Name), depth+1)...)
+	}
+	return found
+}
+
+// identify decides which table libraries one archive is.
+func identify(facts archiveFacts, archivePath, inside, fileName string) []ArchiveLibrary {
+	found := []ArchiveLibrary{}
+	for _, library := range javaLibraries {
+		result := ArchiveLibrary{Name: library.name, Archive: archivePath, Inside: inside}
+
+		switch {
+		case matchPom(facts.poms, library, &result):
+			result.IdentifiedBy = "pom.properties"
+		case contains(library.bundles, facts.manifest["Bundle-SymbolicName"]):
+			result.IdentifiedBy = "manifest"
+			result.Artifact = facts.manifest["Bundle-SymbolicName"]
+			result.Version = firstNonEmpty(facts.manifest["Bundle-Version"], facts.manifest["Implementation-Version"])
+		case matchesAnyName(fileName, library.files):
+			result.IdentifiedBy = "file name"
+			result.Artifact, result.Version = nameAndVersion(fileName)
+		case facts.topLevel[library.name]:
+			result.IdentifiedBy = "class files"
+		case facts.classFolders[library.name]:
+			// Its classes are here, moved under another package: a
+			// shaded copy inside another program.
+			result.IdentifiedBy = "class files (shaded)"
+		default:
+			continue
+		}
+
+		result.Capabilities = []string{}
+		for _, marker := range []string{"mlkem", "mldsa", "slhdsa"} {
+			if facts.capabilities[marker] && library.capabilities[marker] != "" {
+				result.Capabilities = append(result.Capabilities, library.capabilities[marker])
+			}
+		}
+		found = append(found, result)
+	}
+	return found
+}
+
+// stripVersions removes a multi-release jar's "META-INF/versions/17/".
+func stripVersions(name string) string {
+	rest, found := strings.CutPrefix(name, "META-INF/versions/")
+	if !found {
+		return name
+	}
+	if _, after, found := strings.Cut(rest, "/"); found {
+		return after
+	}
+	return name
+}
+
+// matchPom looks for a pom.properties of one of the library's groups.
+func matchPom(poms []map[string]string, library javaLibrary, result *ArchiveLibrary) bool {
+	for _, pom := range poms {
+		if contains(library.groups, pom["groupId"]) && startsWithAny(pom["artifactId"], library.artifacts) {
+			result.Group, result.MavenArtifact, result.Version = pom["groupId"], pom["artifactId"], pom["version"]
+			result.Artifact = pom["groupId"] + ":" + pom["artifactId"]
+			return true
+		}
+	}
+	return false
+}
+
+// versionInName finds the version at the end of a jar's name:
+// "bcprov-jdk18on-1.87.jar" gives "bcprov-jdk18on" and "1.87".
+var versionInName = regexp.MustCompile(`^(.+?)-(\d+(?:\.\d+)+[A-Za-z0-9.-]*)\.jar$`)
+
+func nameAndVersion(fileName string) (string, string) {
+	if match := versionInName.FindStringSubmatch(fileName); match != nil {
+		return match[1], match[2]
+	}
+	return strings.TrimSuffix(fileName, path.Ext(fileName)), ""
+}
+
+// readSmallEntry reads a small text entry (up to 64 KiB) with a parser.
+func readSmallEntry(f *zip.File, parse func(io.Reader) map[string]string) map[string]string {
+	reader, err := f.Open()
+	if err != nil {
+		return nil
+	}
+	defer reader.Close()
+	return parse(io.LimitReader(reader, 64*1024))
+}
+
+// propertiesValues reads key=value lines (pom.properties).
+func propertiesValues(r io.Reader) map[string]string {
+	values := map[string]string{}
+	lines := bufio.NewScanner(r)
+	for lines.Scan() {
+		line := strings.TrimSpace(lines.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if key, value, found := strings.Cut(line, "="); found {
+			values[strings.TrimSpace(key)] = strings.TrimSpace(value)
+		}
+	}
+	return values
+}
+
+// manifestValues reads a manifest's main section (see readManifest).
+func manifestValues(r io.Reader) map[string]string {
+	values := map[string]string{}
+	lines := bufio.NewScanner(r)
+	for lines.Scan() {
+		line := strings.TrimSpace(lines.Text())
+		if line == "" {
+			break
+		}
+		if key, value, found := strings.Cut(line, ":"); found {
+			values[strings.TrimSpace(key)] = strings.TrimSpace(value)
+		}
+	}
+	return values
+}
+
+func contains(list []string, value string) bool {
+	for _, item := range list {
+		if value != "" && strings.EqualFold(item, value) {
+			return true
+		}
+	}
+	return false
+}
+
+// startsWithAny is true if value starts with one of the prefixes, or if
+// there are none.
+func startsWithAny(value string, prefixes []string) bool {
+	if len(prefixes) == 0 {
+		return true
+	}
+	for _, prefix := range prefixes {
+		if strings.HasPrefix(value, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesAnyName(name string, patterns []string) bool {
+	for _, pattern := range patterns {
+		if matched, _ := path.Match(pattern, name); matched {
+			return true
+		}
+	}
+	return false
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}

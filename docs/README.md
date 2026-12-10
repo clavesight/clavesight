@@ -1,0 +1,1571 @@
+# clavesight
+
+clavesight connects to a server and reports every asymmetric (public-key)
+cryptographic algorithm it supports: protocol versions, key exchange
+groups (including post-quantum ML-KEM), signature schemes, cipher suites,
+certificates and host keys. Each finding is classified as **recommended**,
+**acceptable** or **non-compliant** against a security policy, which you
+can change without rebuilding the program.
+
+It can also work the other way round (**listening mode**). In this mode
+it waits for clients to connect and reports what they offer.
+
+A second kind of scan, `clavesight host`, reports on the machine
+clavesight runs on: its cryptographic libraries, system settings (Red
+Hat's crypto policy, Windows' SChannel), Java and the
+cryptography software brings with it. See
+[Scanning this machine](#scanning-this-machine-clavesight-host).
+
+Reports come as readable text, as JSON, or as a CycloneDX 1.6 **CBOM**
+(Cryptography Bill of Materials). Results from many servers, many runs
+and many machines can be kept in one history file and turned into a
+single CBOM for the whole environment.
+
+clavesight is a single program file with no database and nothing to
+install, so it can be carried on a USB stick or run from a file share.
+
+[PROTOCOLS.md](PROTOCOLS.md) lists which protocols and products have been
+tested, and known limits.
+
+---
+
+## Contents
+
+1. [Getting the program](#getting-the-program)
+2. [Scanning one server](#scanning-one-server)
+3. [Choosing the output: text, JSON or CBOM](#choosing-the-output-text-json-or-cbom)
+4. [Protocols](#protocols)
+5. [Security policies](#security-policies)
+6. [HTTPS redirects](#https-redirects)
+7. [Scanning many servers](#scanning-many-servers)
+8. [The results file and the environment CBOM](#the-results-file-and-the-environment-cbom)
+9. [Post-quantum readiness report](#post-quantum-readiness-report)
+10. [Listening mode: reporting on clients](#listening-mode-reporting-on-clients)
+11. [Scanning this machine (`clavesight host`)](#scanning-this-machine-clavesight-host)
+12. [All options](#all-options)
+13. [Things to know before scanning](#things-to-know-before-scanning)
+
+---
+
+## Getting the program
+
+clavesight is written in Go. To build it you need Go installed. Then, in
+the project folder:
+
+```sh
+CGO_ENABLED=0 go build -o clavesight ./cmd/clavesight
+```
+
+`CGO_ENABLED=0` makes the program entirely self-contained. Without it, a
+Linux build made on a machine with a C compiler depends on that system's
+C library (glibc). It may then refuse to start on an older distribution,
+or on one using a different C library, such as Alpine. The only
+difference in use is that host names are looked up with ordinary DNS
+and the hosts file. Names known only through LDAP/SSSD or mDNS (`.local`)
+are not found; scan those by IP address, with `-sni` for the name.
+
+On Windows, in PowerShell, set it first: `$env:CGO_ENABLED=0`, then
+`go build -o clavesight.exe ./cmd/clavesight`.
+
+To build for another system, for example to put Windows, Mac and Linux
+copies on one USB stick:
+
+```sh
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o clavesight.exe ./cmd/clavesight
+CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -o clavesight-mac ./cmd/clavesight
+CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -o clavesight-linux ./cmd/clavesight
+```
+
+Each build is one file of about 12 MB that runs on its own.
+
+On Windows, type `clavesight.exe` where the examples below say
+`clavesight`. On Linux and Mac, use `./clavesight` when running it from
+the current folder.
+
+**Saving output on Windows.** In Windows PowerShell 5.1 (the one built
+into Windows), `clavesight … > file.json` saves the file as UTF-16, not
+the UTF-8 clavesight writes, and some tools that read CBOMs and JSON
+refuse UTF-16. Use `cmd.exe`, PowerShell 7, or
+`clavesight … | Out-File -Encoding utf8 file.json` instead. The results
+file (`-output`) is written by clavesight itself and is always UTF-8.
+
+---
+
+## Scanning one server
+
+clavesight has two kinds of scan, chosen by the first word:
+
+- `clavesight net …` scans over the network: servers, lists of servers
+  and clients. It is the default, so the word `net` can be left out, as
+  in all the examples below.
+- `clavesight host` scans the machine it runs on (see
+  [Scanning this machine](#scanning-this-machine-clavesight-host)).
+
+To scan a server whose name is literally `host` or `net`, write the
+word: `clavesight net host 443`.
+
+Give a host name (or IP address) and a port:
+
+```sh
+clavesight example.com 443
+clavesight example.com:443          # the same
+clavesight [2001:db8::1]:22         # IPv6 addresses go in square brackets
+```
+
+clavesight works out the protocol by itself (TLS, SSH, a mail server
+using STARTTLS, and so on; see [Protocols](#protocols)). A scan usually
+takes a few seconds and makes 50 to 80 connections to the server.
+
+Part of a text report:
+
+```text
+CLAVESIGHT REPORT
+=================
+Target:     example.com port 443 (IP address 192.0.2.10)
+Service:    HTTPS (TLS)
+Scanned:    2026-12-06 16:24:19 UTC, took 2.2 seconds
+Policy:     clavesight built-in policy, version 2026-12-08 (built-in)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (HMAC-SHA-1: SHA-1 is deprecated)
+
+PROTOCOL VERSIONS
+-----------------
+  TLS 1.0  no
+  TLS 1.1  no
+  TLS 1.2  yes  acceptable (TLS-1.2: TLS 1.3 is preferred)
+  TLS 1.3  yes  recommended
+
+KEY EXCHANGE
+------------
+  TLS 1.3 groups
+    X25519MLKEM768     hybrid post-quantum (ML-KEM + elliptic curve)  0x11EC  recommended
+    x25519             elliptic curve                                 0x001D  recommended
+    ...
+```
+
+The report goes on to list signature schemes, cipher suites,
+certificates, and anything that went wrong during the scan. The
+**non-compliant findings** at the top are the summary to read first.
+
+### Useful options when scanning
+
+| Option | What it does |
+| --- | --- |
+| `-protocol tls` | Skip the automatic detection and use this protocol (see [Protocols](#protocols) for the names). |
+| `-sni www.example.com` | TLS only: the server name to ask for. Use it when scanning by IP address, so the server picks the right certificate. |
+| `-timeout 10s` | How long to wait for each connection and reply (default `5s`). Raise it for slow or distant servers. |
+
+---
+
+## Choosing the output: text, JSON or CBOM
+
+| Option | Output |
+| --- | --- |
+| (none) | A readable text report, as above. |
+| `-json` | The full report as JSON, for other programs to read. |
+| `-cbom` | A CycloneDX 1.6 CBOM: the standard format for an inventory of cryptography. |
+| `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
+
+```sh
+clavesight -json example.com 443 > example.json
+clavesight -cbom example.com 443 > example.cbom.json
+```
+
+Reports go to the screen (standard output). Progress messages and errors
+go to standard error, so they never end up in a saved report.
+
+---
+
+## Protocols
+
+Most protocols are detected automatically. Where detection relies only
+on the port number, or the server uses an unusual port, give
+`-protocol`.
+
+| What | `-protocol` | Detected automatically |
+| --- | --- | --- |
+| TLS (HTTPS, LDAPS, IMAPS, SSL VPN portals, and anything else that starts with TLS) | `tls` | yes (the default when nothing else matches) |
+| SSH | `ssh` | yes, from its greeting |
+| SMTP, IMAP, POP3, FTP with STARTTLS | `smtp`, `imap`, `pop3`, `ftp` | yes, from their greetings |
+| MySQL / MariaDB | `mysql` | yes, from its greeting |
+| LDAP StartTLS | `ldap` | on ports 389 and 3268 |
+| RDP (Remote Desktop) | `rdp` | on port 3389 |
+| PostgreSQL | `postgres` | on port 5432 |
+| SQL Server | `mssql` | on port 1433 |
+| XMPP (clients) | `xmpp` | on port 5222 |
+| XMPP (server to server) | `xmpp-server` | on port 5269 |
+| NNTP (news) with STARTTLS | `nntp` | yes, from its greeting |
+| ManageSieve (mail filters) with STARTTLS | `managesieve` | yes, from its greeting |
+| LMTP (mail delivery to mailboxes) with STARTTLS | `lmtp` | yes if the greeting says LMTP, and on port 24 |
+| IRC with STARTTLS | `irc` | yes, from its greeting (a NOTICE), and on port 6667 |
+| IKEv2 / IPsec VPN (UDP) | `ike` | on ports 500 and 4500 |
+| QUIC, such as HTTP/3 (UDP) | `quic` | no: give `-protocol quic` |
+| DTLS (TLS over UDP): CoAP, RADIUS, SNMP, some VPN data channels | `dtls` | on UDP ports 5684, 5683, 2083 and 10161, but only if nothing answers on that TCP port first |
+| Oracle Net (detection only) | `oracle` | on port 1521 |
+| PPTP VPN (detection only) | `pptp` | on port 1723 |
+| VNC remote desktop | `vnc` | yes; silent servers on ports 5900 to 5909 |
+| OpenVPN (UDP or TCP) | `openvpn` | on port 1194 |
+
+Some notes:
+
+- `dtls` finds the DTLS versions (1.0, 1.2 and 1.3) the server accepts, and
+  for DTLS 1.0 and 1.2 the cipher suites, curves, signature schemes and
+  certificate, as a TLS scan does. DTLS 1.3's certificate is encrypted and
+  is not read. Pre-shared-key (PSK) cipher suites are offered too (common with
+  CoAP). A server that accepts only plain PSK suites has no certificate and no
+  public-key cryptography, and the report says so in its notes; the secret
+  itself cannot be seen. The PSK suites with a Diffie-Hellman exchange
+  (`ECDHE_PSK`, `DHE_PSK`) are listed with their curves and prime sizes, as
+  for any other ECDHE or DHE suite, and a server that accepts one is not
+  reported as having no public-key cryptography.
+  Some VPN servers (ocserv, tried) answer their DTLS port only to a client
+  that has already logged in over TCP; the scan then finds nothing.
+  The report's headings say "DTLS", and sections with nothing to show for
+  DTLS 1.3 are left out. In a CBOM the protocol type is "other", because
+  CycloneDX has no DTLS type; each component is named "DTLS 1.2" and so on.
+  A server that answers a refused offer with silence, not an alert, makes the
+  scan slower: each such check waits about a second and a half on a nearby
+  server (more if it is far away, never more than `-timeout`), so a typical
+  scan takes 10 to 15 seconds (a probe that gets no answer is made twice
+  before it counts as refused, so that one lost packet does not hide a cipher
+  suite or version). On a network that loses a lot of packets a scan can still
+  miss some results.
+- `xmpp-server`, `nntp`, `managesieve`, `irc` and `lmtp` are for scanning
+  servers only; listening mode (`-listen`) does not understand their clients.
+  NNTP's STARTTLS is offered by the reader service (`nnrpd`), not by INN's
+  feed port.
+
+- **VNC** reports each security type the server offers, with the RSA key or
+  Diffie-Hellman size where the server reveals it. No password is sent. VNC
+  servers block addresses that connect repeatedly without logging in
+  (TigerVNC after 5 times), so TLS is not scanned in full: one handshake
+  shows the version, key exchange, cipher suite and certificate the server
+  chose. Anonymous TLS types are listed but not examined. A scan makes one
+  or two connections, so scanning a server several times in a row can get
+  you refused for a while.
+- **QUIC** (HTTP/3, DNS over QUIC, SMB over QUIC) is scanned only when asked
+  for: `clavesight -protocol quic example.com 443`. The HTTPS scan says
+  when a server advertises HTTP/3. The QUIC report shows the certificate and
+  which of these key exchange groups are accepted: X25519MLKEM768,
+  SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, P-256, P-384 and P-521. It
+  shows only the cipher suite the server picked, and no signature schemes.
+  The service is named after the protocols the server accepts; a port can
+  have several (IIS and SMB over QUIC on Windows).
+  If ML-KEM offers get no answer, readiness is "unknown": a server or
+  firewall may be mishandling their larger first message (for nginx, check
+  that `listen ... quic` has `reuseport`).
+- **IKEv1** is reported as enabled and non-compliant only if the server
+  accepts an IKEv1 offer; its algorithms are not listed. A server that
+  answers IKEv1 but accepts nothing is reported as such, without being
+  marked: IKEv1 may be switched off. IKEv2 is reported the same way when
+  every IKEv2 offer is refused, as by a server set up for IKEv1 only.
+- **SQL Server** is scanned in both of its TLS modes (the usual one and
+  strict TDS 8.0), each in its own section of the report.
+- **Oracle Net** on port 1521 and **PPTP** are only detected. Neither
+  offers modern public-key cryptography to list, so each is reported as
+  non-compliant as a whole.
+- **OpenVPN** gets a full TLS scan of its control channel, over UDP first
+  and else TCP; no login is needed. Over UDP a refused offer is met with
+  silence, so the scan takes about a minute (TCP: under a second). On other
+  ports give `-protocol openvpn`.
+- **OpenVPN with `tls-auth` or `tls-crypt`:** such a server ignores anyone
+  without its shared key ("no OpenVPN reply"). Give the key file with
+  `-openvpn-key ta.key`; which of the two it is, the digest and the key
+  direction are worked out by trying them. The key is only used to talk to
+  the server and is never put in a report. `tls-crypt-v2` is not supported.
+
+[PROTOCOLS.md](PROTOCOLS.md) says which protocols have been tested
+against which real products, and what is not supported (WireGuard,
+DTLS).
+
+---
+
+## Security policies
+
+Every algorithm is broken down into its building blocks ("primitives"),
+for example `ecdsa_secp256r1_sha256` into ECDSA, P-256 and SHA-256. The
+policy classifies each primitive, and an algorithm gets the **worst**
+classification of its primitives.
+
+Some names say more than the protocol means. In TLS 1.2 the three ECDSA
+signature schemes named after a curve (`ecdsa_secp256r1_sha256`,
+`ecdsa_secp384r1_sha384`, `ecdsa_secp521r1_sha512`) only mean "ECDSA
+with this hash", and the curve is that of the certificate's key; only
+TLS 1.3 ties them to the curve. So in the TLS 1.2 list they are shown
+with the key that actually signed, such as
+`ecdsa_secp256r1_sha256 (TLS 1.2, P-384 key)` (primitives ECDSA, P-384,
+SHA-256). A client in listening mode that does not offer TLS 1.3 gets
+`ecdsa_secp256r1_sha256 (TLS 1.2, any curve)`, with no curve. A policy
+`algorithms` rule for one of these must use the name as shown. The built-in policy follows current
+RFCs and common guidance; review it against your organisation's own
+standard.
+
+To see the built-in policy, which is also a starting point for your own:
+
+```sh
+clavesight -write-policy > my-policy.json
+```
+
+To scan with your own policy:
+
+```sh
+clavesight -policy my-policy.json example.com 443
+```
+
+A policy file does not have to repeat the whole built-in policy. With
+`"extends_default": true` it lists only the changes. This one (included
+as `policies/no-p256.json`) makes the P-256 curve non-compliant
+everywhere:
+
+```json
+{
+  "name": "Built-in policy without P-256",
+  "version": "2026-12-08",
+  "extends_default": true,
+  "primitives": {
+    "P-256": { "classification": "non-compliant", "reason": "moving away from P-256" }
+  }
+}
+```
+
+To make an exception for one algorithm, add an `algorithms` section. It
+is keyed by protocol (`tls`, `ssh`, `ike`, `oracle`, `pptp`, `vnc`, and `host`
+for libraries found by `clavesight host`), then by the algorithm's name
+as shown in the report:
+
+```json
+  "algorithms": {
+    "tls": {
+      "SecP256r1MLKEM768": { "classification": "acceptable", "reason": "hybrid, allowed during migration" }
+    }
+  }
+```
+
+### Rules for one use
+
+A `uses` section classifies a primitive differently for one way of using
+it, and leaves the general rule in force everywhere else. There are
+these uses:
+
+| Use | Covers |
+| --- | --- |
+| `key-exchange` | TLS groups and curves, DHE primes, SSH key exchange, IKE groups |
+| `end-entity` | the server's own certificate key, the signatures it makes in the handshake (TLS signature schemes), SSH host keys and host key algorithms |
+| `certificate-authority` | all certificate authorities: what the two below cover, and the schemes a client accepts in certificates |
+| `certificate-authority-root` | the key in a root certificate (self-signed, whether the server sent it or it came from the trust store), and OpenSSH certificate authority keys |
+| `certificate-authority-intermediate` | the key in an intermediate certificate and the signature on it (a cross-signed root that a server sends in its chain counts as an intermediate there) |
+
+The most specific rule wins: a rule under `certificate-authority-root`
+applies to roots, then one under `certificate-authority`, then the
+general rule. So roots and intermediates can be treated differently,
+for example to let existing RSA-2048 roots run out while requiring new
+intermediates to use larger keys:
+
+```json
+  "uses": {
+    "certificate-authority":      { "RSA-2048": { "classification": "non-compliant", "reason": "CA keys of 3072 bits or more" } },
+    "certificate-authority-root": { "RSA-2048": { "classification": "acceptable", "reason": "existing roots may run out" } }
+  }
+```
+
+Each certificate is classified, key and signature, by the role it plays
+in the chain: the server's own certificate as `end-entity`, the others
+as intermediate or root. A root's signature on itself is never
+classified (see below), so a root self-signed with SHA-1 is not flagged,
+while an intermediate it signed with SHA-1 is, and one it signed with
+SHA-256 is not.
+
+Cipher suites, protocol versions and libraries have no use, so only the
+general rules apply to them. This policy (included as
+`policies/no-p256-ca.json`) phases out P-256 for certificate authorities
+only, while P-256 key exchange and P-256 server certificates stay
+acceptable:
+
+```json
+{
+  "name": "Built-in policy without P-256 certificate authorities",
+  "extends_default": true,
+  "uses": {
+    "certificate-authority": {
+      "P-256": { "classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out" }
+    }
+  }
+}
+```
+
+A certificate's signature algorithm, such as `ECDSA-SHA256`, does not
+say which curve signed it. clavesight therefore finds the certificate
+that did (by checking the signature), and shows the signature with its
+key, for example `ECDSA-SHA256 by ECDSA P-256`. The signing key itself
+is classified once, on its own certificate under its own role, not again
+in every signature it made: under this policy a P-256 intermediate is
+flagged, but not the server certificate it signed.
+
+Servers rarely send their root certificate. While checking the chain,
+clavesight finds the root in the scanning machine's trust store and
+adds it to the chain, marked "root from this machine's trust store, not
+sent by the server", so its key is classified too. Another machine may
+trust a different root for the same chain.
+
+Each certificate also shows **Issuer found**: which certificate issued
+it, and how that was decided ("signature checked", or, for SHA-1
+signatures that Go will not check, "issuer name and key identifier"),
+or "no" when the issuer was neither sent nor in this machine's trust
+store. **Key identifiers** lists the certificate's subject key
+identifier and the authority key identifier naming its issuer's key. In
+the CBOM, each certificate has a `clavesight:issued-by` property and a
+`dependencies` entry pointing at its issuer.
+
+The signature on a **self-signed certificate** (a root, or a server
+certificate that signs itself) is not classified: it is trusted because
+it is in a trust store, not because of its signature, so for example a
+SHA-1 signature on a root does no harm. Its key is still classified.
+
+These rules catch mistakes:
+
+- A primitive the policy does not mention is reported as
+  **unclassified**, so gaps in a policy show up.
+- A misspelt setting in the file is an error rather than being silently
+  ignored.
+- Primitive names are matched loosely: capitals, hyphens, underscores,
+  dots and spaces do not matter, so `p256`, `P_256` and `P 256` all mean
+  `P-256`, and `sha_256` means `SHA-256`. Other common names for the same
+  thing work too: `secp256r1` and `prime256v1` for `P-256`, `ffdhe2048`,
+  `modp2048` and `dh2048` for `FFDH-2048`, `TDES` for `3DES`, `SHA2-256`,
+  `curve25519`, `TLSv1.2` and a few more (the list is in
+  `policy/aliases.go`). Reports always show the usual name. If one section
+  names the same primitive twice, under any two of its names (`P-256` and
+  `p256`, or `P-256` and `prime256v1`), the file is refused, because it is
+  not clear which rule is meant. `Kyber768` and `Dilithium3` are not
+  accepted for `ML-KEM-768` and `ML-DSA-65`: they are the pre-standard
+  versions, which differ from the final ones, so they give the warning below,
+  with a hint.
+- A primitive name that clavesight never reports, such as `P-257`, gives a
+  warning before the scan, because a rule for it could never apply:
+
+  ```text
+  warning: policy file my-policy.json: primitive "P-257" under "primitives" is not one clavesight reports, so that rule never applies
+  ```
+
+  The scan still goes ahead. `clavesight -write-policy` lists every name
+  clavesight reports.
+- Names under `"algorithms"` (a TLS cipher suite, an SSH key exchange, an
+  IKE transform...) are matched exactly against what the report shows, with
+  the same leniency about capitals, hyphens and underscores
+  (`tls_aes_128_gcm_sha256` works). A name that is not one clavesight knows
+  but is one or two characters from one that it does gets a warning with the
+  suggestion, because the rule would not apply:
+
+  ```text
+  warning: policy file my-policy.json: tls algorithm "TLS_AES_128_GCM_SHA25" under "algorithms" is not a name clavesight reports, so that rule applies only if a server uses exactly that name (did you mean "TLS_AES_128_GCM_SHA256"?)
+  ```
+
+  A name that is not close to any known one is left alone without a warning,
+  since a server can offer an algorithm clavesight has never seen and a
+  policy may name it on purpose. The `host` names (libraries and checks) are
+  not checked when the file is loaded; `-check-policy` (below) finds them.
+
+To find rules in your policy that do nothing, such as a misspelt name that
+the warnings above let through, check it against a results file (one written
+with `-output`):
+
+```sh
+clavesight -policy my-policy.json -check-policy results.jsonl
+```
+
+This classifies the newest saved result of every server, client and host
+again with your policy and lists the rules of your file (not the built-in
+ones it extends) that decided nothing: no result used that name, or a more
+specific rule always took its place. It is a prompt to look, not a list of
+mistakes: a rule for something these results do not show is listed too. Add
+`-site name` to use one site's results only.
+
+---
+
+## HTTPS redirects
+
+After a TLS scan, clavesight makes one ordinary web request to the
+server. If the page redirects visitors elsewhere, the report says where.
+This is common with VPN portals that send users on to a gateway. Three
+kinds of redirect are found:
+
+- an HTTP redirect;
+- a meta refresh tag in the page;
+- a simple JavaScript redirect in the page. The JavaScript is never run;
+  the page is only searched for it.
+
+By default (`-redirect-check auto`) the request is made only on the ports
+where web servers and VPN portals usually listen: 443, 444, 4433, 4443,
+8443, 9443 and 10443. A service of another kind on an unusual port, such
+as syslog, a message broker or a printer, may log or print a web request
+that it does not understand. On any other port the report says that the
+request was not made, so a missing redirect is not mistaken for "there is
+none". The request is also never made on ports that normally carry
+something else, such as mail, LDAPS, syslog (6514), MQTT (8883), AMQPS
+(5671), Redis (6379, 6380), MongoDB (27017) and SNMP (10161, 10162), and
+there the report says nothing.
+
+To choose yourself:
+
+```sh
+clavesight -redirect-check on vpn.example.com 7443    # a VPN portal on an unusual port
+clavesight -redirect-check off -targets servers.txt   # never make the request
+```
+
+`on` makes the request on every port, whatever it is. `off` never makes it.
+With a list of targets, the choice applies to every target.
+
+The server the user ends up on may support different cryptography from
+the first one. To scan it too:
+
+```sh
+clavesight -follow-redirects vpn.example.com 443
+```
+
+Only redirects within the same domain are followed (`vpn.example.com`
+may lead to `gw2.example.com`, but not to another company's server), at
+most three in a row. clavesight cannot tell names given out by shared
+hosting providers (`app.azurewebsites.net`), so there a redirect to
+another customer's name in the same domain would be followed. Each redirect target's report appears below the
+first one, and in the same CBOM.
+
+---
+
+## Scanning many servers
+
+### From a list
+
+Put one target per line in a text file:
+
+```text
+# Comments start with #; blank lines are ignored.
+www.example.com 443
+mail.example.com:587 protocol=smtp
+192.0.2.10 443 sni=www.example.com
+[2001:db8::1]:22
+10.0.0.5 443 site=london
+```
+
+The settings `protocol=`, `sni=` and `site=` apply to that line only, and
+override the command-line options. Then:
+
+```sh
+clavesight -targets servers.txt
+```
+
+`-parallel` sets how many servers are scanned at once (default 4). Keep
+it low: each scan makes 50 to 80 connections, and some servers block
+clients that make too many. A target that fails does not stop the
+others. At the end, a summary of how many targets were scanned and how
+many failed goes to standard error.
+
+### From nmap
+
+clavesight does not search networks for servers itself; nmap does that
+well. clavesight reads nmap's XML output directly, either from a file or
+piped straight in with `-targets -` (the `-` means standard input):
+
+```sh
+nmap -p 22,443,993,3389 -oX scan.xml 10.0.0.0/24
+clavesight -targets scan.xml
+
+# or with no file in between:
+nmap -p 22,443,993,3389 -oX - 10.0.0.0/24 | clavesight -targets - -output results.jsonl
+```
+
+How nmap's output is used:
+
+- **Which ports:** every open TCP port is scanned. QUIC on UDP port 443,
+  and IKE on UDP ports 500 and 4500, are scanned too; that needs an nmap UDP scan (`-sU`, as
+  administrator).
+- **Which name:** if you gave nmap host names, those names are scanned,
+  so certificates match. Otherwise the IP addresses are.
+- **When scanning starts:** clavesight waits for nmap to finish before
+  scanning.
+
+A plain list can be piped in the same way: `cat servers.txt | clavesight
+-targets -`.
+
+---
+
+## The results file and the environment CBOM
+
+### Keeping a history
+
+`-output` adds every report to the end of a results file. clavesight checks
+the file can be written before it starts scanning, and creates it readable
+by its owner only (permissions 0600), because it lists every server, its
+weaknesses and the software on each machine. To let others read it, change
+the permissions yourself; an existing file's are left alone.
+
+
+```sh
+clavesight -targets servers.txt -output results.jsonl
+clavesight -output results.jsonl db.example.com 5432
+```
+
+The file is "JSON Lines": one complete JSON record per line. Each run
+adds lines and nothing already in the file is ever changed, so the file
+keeps the whole history. Each record holds:
+
+- the full report;
+- when it was saved;
+- which machine made it;
+- the site, if one was given;
+- for targets that could not be scanned, the error.
+
+The format is chosen so that the file is safe to carry around:
+
+- **Damage is limited.** A crash, a full disk or a USB stick pulled out
+  mid-write can damage at most the last line. That line is skipped, with
+  a warning, when the file is read.
+- **One file collects everything.** Carry clavesight and one results
+  file from machine to machine; every machine adds to the same file.
+- **Other tools can read it.** Each line is ordinary JSON, so jq,
+  PowerShell's `ConvertFrom-Json` or a text editor can read the file
+  without clavesight.
+
+Avoid having several machines write to one file on a network share **at
+the same time**. Their lines can get mixed up, and a mixed-up line is
+skipped when the file is read. Scan from one machine at a time, or give
+each machine its own file.
+
+### One CBOM for the whole environment
+
+```sh
+clavesight -from results.jsonl -cbom > environment.cbom.json
+```
+
+This builds one CBOM from the **newest** result for each server and
+client in the file:
+
+- **Servers and clients:** each one becomes a component.
+- **Shared parts:** algorithms and certificates are listed once, however
+  many servers use them.
+- **Links:** a dependencies section links each server to the protocols
+  and algorithms it uses, and each certificate to the one that issued it.
+- **Chains completed by host scans:** when a server's chain stops
+  without a root (typically a private CA the scanning machine does not
+  trust), the CBOM looks for the issuer among the roots the host scans
+  in the file found, by issuer name and key identifier (the signature
+  cannot be checked from the results file, and the property says so).
+  A match links the certificate to that root, and each host to the
+  roots that scanned servers' chains lead to. This says which machines
+  would trust the server, not that they connect to it.
+- **Which machine each server runs on:** where a host scan shows it, the
+  server (or client) is linked to the host, so a server's weakness can be
+  followed to the machine's libraries. A `clavesight:runs-on` property
+  says how it was matched: by an IP address the machine has, or, for
+  `localhost`, by the machine it was scanned from. Both results need the
+  same `-site`, or none. When several machines have the address, the one
+  the scan was run from is chosen, as that is the one it reached;
+  otherwise none is, and the property says why. Addresses on networks
+  inside a machine (Docker's `172.17.0.1`, libvirt's, Hyper-V's internal
+  switches; the host report marks them) link only when the scan was run
+  from that machine. A server
+  behind a load balancer or address translation cannot be matched. The
+  metadata counts the servers linked, for example `2 of 5`.
+- **Post-quantum readiness of the hosts:** the metadata counts the hosts
+  by their answer, for example `3 host(s): 2 partly, 1 no` for TLS,
+  and each host carries its own answer and reasons.
+- **Failures:** targets whose latest scan failed are listed, so gaps are
+  visible.
+
+Older results of the same server stay in the file as history, but are
+not used.
+
+### How servers are told apart: machines and sites
+
+A server is normally identified by its name (or address) and port.
+Scanning `www.example.com 443` from two machines therefore gives one
+server, and the newer result wins. Two situations need more than that.
+
+**Local addresses depend on the machine.** `localhost`, `127.0.0.1` and
+`::1` always mean "the machine I'm running on", so `localhost:443`
+scanned on two machines is two different servers. Every record saves the
+machine's name and a machine ID, and for local addresses the machine is
+part of the server's identity. The same applies to every client in
+listening mode.
+
+The machine ID comes from the operating system: `/etc/machine-id` on
+Linux, the machine GUID on Windows, the hardware UUID on Mac, the host
+UUID (`kern.hostuuid`, kept in `/etc/hostid`) on FreeBSD. If none of
+those can be read, it comes from a network card's address. Only a short
+hash of it is saved, so a CBOM never reveals the real value. Cloned
+virtual machines can share an ID; give each one a name with
+`-machine lab-vm-3`.
+
+**Private addresses are reused between sites.** `10.0.0.5` in London and
+`10.0.0.5` in Leeds are different servers, even if the same laptop scans
+both. clavesight cannot tell which network it is on, so you name it with
+`-site` (or `site=` on a line of a targets file):
+
+```sh
+clavesight -site london -targets london.txt -output results.jsonl
+clavesight -site leeds  -targets leeds.txt  -output results.jsonl
+```
+
+A record with a site is kept apart from records with other sites, or with
+none. Upper and lower case are treated the same, but the spelling must
+match: `london` and `ldn` count as two sites. To build the CBOM of one
+site only:
+
+```sh
+clavesight -from results.jsonl -site london -cbom > london.cbom.json
+```
+
+---
+
+## Post-quantum readiness report
+
+To see which systems are not ready for post-quantum cryptography, report
+on a results file:
+
+```sh
+clavesight -from results.jsonl                          # text, worst first
+clavesight -from results.jsonl -html > readiness.html   # a web page
+clavesight -from results.jsonl -csv > readiness.csv     # for a spreadsheet
+clavesight -from results.jsonl -site london             # one site only
+```
+
+(`-json` also works.) The report uses the newest result for each server,
+machine and client, and lists them as **not ready**, **partly**,
+**unknown** or **ready**, with the reason:
+
+- **Servers**: ready if they accept a post-quantum key exchange (ML-KEM,
+  or for SSH also sntrup761). Oracle Net without TLS and PPTP never are.
+  SQL Server is "partly" if only one of its two modes is.
+- **Machines** (from `clavesight host`): the host scan's own answer for
+  its TLS and SSH software, naming each part that is not ready: what is
+  in use (listening first) before what is only on the disk.
+- **Clients** (from listening mode): ready if they offer one.
+- **Not scanned**: targets whose latest scan failed.
+
+Where it can be told which machine a server runs on, the two are shown
+together, so "not ready" can be followed to the old software behind it
+(the same matching as in the environment CBOM, below).
+
+"Ready" is about key exchange only, which protects traffic recorded today
+from being decrypted later. Certificates and signatures are not
+considered in the answers, and your security policy plays no part. For
+information, each machine also shows its own certificates (from the host
+scan) under it: the machine's certificates answer, and a line for each
+certificate with its key and chain answer and the service that uses it,
+running or not. These never change a machine's answer or its reasons. The
+text report lists the first five certificates; the other formats list them
+all (`certificates` and `certificate_lines` in CSV and JSON).
+
+The web page is a single file that opens in any browser without a server
+or internet connection. You can search it, filter by answer or site, and
+sort by clicking a column heading. In the text report a machine's Go
+programs are cut short after three; the other formats list them all.
+
+**These reports list your weak systems: treat them as sensitive.**
+
+## Listening mode: reporting on clients
+
+Listening mode turns the scan round. clavesight waits for clients to
+connect and reports what each one offers in its first message: TLS
+versions, groups, signature schemes and cipher suites, or SSH and IKE
+algorithms. The connection is then refused, so the client sees a failed
+connection. No data is exchanged and no login is ever accepted.
+
+Point the client (a browser, an SSH client, a mail program, a VPN
+client) at the machine running clavesight:
+
+```sh
+clavesight -listen :8443                       # one client on port 8443, then stop
+clavesight -listen :8443 -count 0              # every client, until Ctrl-C
+clavesight -listen 127.0.0.1:2222 -count 3     # three clients, on this machine only
+clavesight -listen :2525 -protocol smtp        # a mail client using STARTTLS on an unusual port
+sudo clavesight -listen :500                   # an IKE (IPsec VPN) client, over UDP
+```
+
+Detection of the client's protocol:
+
+- **Clients that speak first** are detected automatically: TLS, SSH,
+  LDAP, RDP, PostgreSQL, SQL Server, XMPP.
+- **Clients that wait for a greeting** (SMTP, IMAP, POP3, FTP, MySQL)
+  are recognised by the usual port (25 or 587, 143, 110, 21, 3306). On
+  any other port, give `-protocol`.
+- **IKE clients** are detected on ports 500 and 4500. Elsewhere, use
+  `-protocol ike`.
+
+Ports below 1024, such as 443, 22 and 500, need administrator (root)
+rights.
+
+Reports can be printed as text, JSON (`-json`, with `-compact` for one
+line per client) or a CBOM (`-cbom`). They can be added to the results
+file, labelled with a site:
+
+```sh
+clavesight -listen :8443 -count 0 -site london -output results.jsonl
+```
+
+Clients saved this way appear in the environment CBOM alongside the
+servers.
+
+---
+
+## Scanning this machine (`clavesight host`)
+
+`clavesight host` reports on the machine it runs on, with no network
+connections. Run it on each machine to cover, from the USB stick or a
+file share:
+
+```sh
+clavesight host                                   # text report
+clavesight host -json                             # JSON
+clavesight host -cbom                             # CBOM of this machine
+clavesight host -output results.jsonl -site london   # add it to the results file
+clavesight host -skip-path /srv/share,/data       # leave large data folders out of the search
+clavesight host -search-path /opt,/srv              # search only these folders
+```
+
+**Post-quantum readiness** comes first in the report: one answer for
+TLS (can this machine's TLS stacks negotiate ML-KEM?) and one for SSH
+(can its SSH use a post-quantum key exchange?), each *yes* (every stack
+found can), *partly* (some can), *no* (none can) or *none found*, then
+one line per stack saying why. For example, on RHEL 9 OpenSSL 3.5 and
+GnuTLS 3.8.10 have ML-KEM, but the DEFAULT crypto policy allows no
+ML-KEM group, so both say "no" for that reason. The answer takes into
+account:
+
+- each library's version, and for GnuTLS whether it was built with
+  ML-KEM;
+- the crypto policy, for the distribution's own OpenSSL, GnuTLS, NSS,
+  libssh and OpenSSH server;
+- FIPS mode: Red Hat's OpenSSL then uses its FIPS provider, which has
+  ML-KEM only from 3.5 (RHEL 9's is 3.0.7). GnuTLS and NSS do negotiate
+  ML-KEM in FIPS mode (checked on AlmaLinux 10); Red Hat's Java does not;
+- Java's version and settings, Go programs and bundled copies found by
+  the disk search, and on Windows SChannel's groups;
+- the OpenSSH server by its settings (see below).
+
+**What is in use.** The scan also looks at the programs running at the
+time: which of those libraries, Java installations and Go programs they
+have loaded, and which of them listen for connections (TCP). The report
+lists them, and:
+
+- **Run it as root or administrator** to see every program. Then, where
+  something is in use for TLS (or SSH), finds that are *not* running do
+  not count in that answer: an old library left on the disk does not turn
+  a ready machine into "partly". They are still listed.
+- Without those rights, or if nothing for that protocol is running, every
+  find counts.
+- A library updated on disk but still loaded in its old form is listed
+  with the programs to **restart** (Linux only). As administrator (root),
+  the old copy is read from the running program's memory map and judged by
+  what it contains, such as "old OpenSSL 3.2.2 still running: no ML-KEM".
+  Without those rights its abilities are not known, and it counts as
+  "unknown".
+- SSH server settings and .NET always count.
+
+It is a snapshot. What is running is certainly used; what is not running
+may still be, by a nightly job or a command typed now and then. Programs
+in containers are not looked into, and files in container images always
+count. Only program paths and port numbers are recorded, never command
+lines. This works on Linux, Windows and FreeBSD.
+
+**Containers.** Files the disk search finds inside **Docker** or **Podman**
+images and containers, or in **Incus** containers, are labelled, for example
+`[Docker image eclipse-temurin:8-jre]` (run as root; **containerd** images and containers, as used by Kubernetes, k3s
+and RKE2, are named from containerd's own database files, for example
+`[a layer of image docker.io/library/nginx:alpine]`; Docker's newer
+"containerd image store" uses the same files and is read the same way, but
+has not been tried). They count in
+the machine's answer, and **each image also gets an answer of its own**, in
+the host report and as "Container images" in the estate report. It is built
+from the files a container made from the image would see (a later layer's
+upgrade or deletion counts), not from the image's settings or from what runs
+in it. "none found" means no TLS or SSH software was recognised in it.
+
+**Incus containers** are treated like Docker's and Podman's: their files are
+searched from the host, each is labelled and gets its own line, and nothing
+is run in them or written to them. Running containers, and stopped ones on
+`dir` or `btrfs` pools, are seen where they are. A **stopped container on a
+ZFS pool** is mounted **read-only** (nothing in it can be run) in a private
+folder under `/run`, searched and unmounted; the report says which. This
+needs root and happens only on a whole-machine scan (not with
+`-search-path`). Stopped containers on LVM pools, and Incus virtual
+machines, are not seen. Some Incus installs (the snap, for example) mount
+running containers where the host cannot see them: those are listed under
+problems as not searched. Run clavesight inside a virtual machine, or inside a
+container you want judged as a full system (packages, settings, services).
+
+**Repeated copies.** In the readiness summary (here and in the estate
+report), copies of one file that give the same answer are shown once, with
+"and N more copies". The library list, JSON and CBOM name every one.
+
+**The machine's own certificates.** The certificates a machine presents to
+others (a web server's, Remote Desktop's, a client certificate). On Windows
+they are read from the registry's Personal, WebHosting (IIS) and Remote
+Desktop stores, for the machine and for every user whose profile is loaded.
+On Linux and FreeBSD they are read from the usual certificate files:
+`/etc/pki/tls/certs`, `/etc/ssl/certs`, `/usr/local/etc/ssl` and its
+`certs` folder, and Let's Encrypt's `live` folders (`/etc/letsencrypt` and
+`/usr/local/etc/letsencrypt`) and, on a Kubernetes node, the cluster's own
+folders (below). The configuration of common services is read
+too, for the certificate files it names, wherever they are: nginx,
+Apache (Debian, Red Hat, SUSE and FreeBSD layouts), Postfix, Dovecot,
+HAProxy, OpenVPN, PostgreSQL, MariaDB/MySQL, Exim, OpenLDAP (slapd),
+Prosody (also its `certs` folder), Cockpit, coturn (Jitsi Meet's TURN server;
+Jitsi's web server and XMPP server are nginx and Prosody), Mosquitto, vsftpd (when
+`ssl_enable` is on), ProFTPD, Samba, Squid, and MySQL 8's own certificate in
+its data folder. Each certificate found that way says which service
+names it, in which configuration file, and whether that service was running
+when the scan was made and on which ports it listens. On Windows, Remote
+Desktop (its `SSLCertificateSHA1Hash` setting, or, when none is chosen, the
+certificate in its own store) and HTTP.sys bindings (IIS, and WinRM over
+HTTPS or AD FS, which use the same) are matched to the machine's
+certificates by thumbprint, and run state comes from the port the service
+listens on. A service that is
+configured but stopped shows as "not running". A configuration file that
+names a certificate or key file that does not exist is reported as a
+problem. A line with a variable in it (`$host`) is skipped. CA certificates are not listed, since the trust stores cover them, and a
+file with more than 20 certificates is taken for a CA bundle and skipped. A
+certificate marked as a CA is still listed if its private key is kept next
+to it, because many self-signed server certificates are marked so.
+
+**Running containers (Linux).** On a whole-machine scan as root, the same is
+done inside each container that is running (Docker, Podman, Incus, Kubernetes
+pods and others: found as a group of processes with a file system of their own,
+by their oldest process), read as the container sees it: its own `/etc`, bind mounts and secrets, and a
+link that starts with `/` (`/etc/nginx/ssl/cert.pem -> /run/secrets/cert`)
+meaning the container's file. A service shows as running if its program runs
+in that container, and its ports are the container's network's. The
+certificate says which container it is in. Stopped containers and images are
+not read this way (their libraries and Java are still found by the disk
+search), and a container's own trust store is not read: the chain is followed
+through the host's certificates. A Docker container shows by its name and a
+Kubernetes container as "Kubernetes pod namespace/name (container id)", worked
+out from the pod's host name and DNS search list; other containers show by
+the runtime's ID.
+
+**Kubernetes nodes.** The folders where a node keeps the cluster's own
+certificates are read like the others: `/etc/kubernetes/pki` (kubeadm, with
+its `etcd` folder), `/var/lib/kubelet/pki`, k3s and RKE2's
+`/var/lib/rancher/.../server/tls` and `agent`, and MicroK8s's `certs`. They
+include the cluster CA (listed when its key is kept beside it, as on a
+control-plane node), the API server's and etcd's certificates and the
+kubelet's. A key in the same file as the certificate (the kubelet's
+`kubelet-client-current.pem`) counts as found. Certificates embedded in a
+kubeconfig file are not read.
+
+For each certificate the report gives its subject, issuer, validity and
+uses, the key's algorithm and size, the signature algorithm, and where the
+**private key** is. On Windows that is read from the key provider's name:
+none on this machine, the software key store, the TPM, a smart card, or
+another provider. On Linux and FreeBSD it is whether a key file sits next to
+the certificate under the usual names (`privkey.pem`, `<name>.key`,
+`<name>-key.pem`, or the same names in the `private` folder). clavesight
+never opens a private key file: it only checks that the file exists. (Where
+one file holds both, as HAProxy's bundles and Postfix's `chain_files` do, it
+is read for the certificates only; private key blocks are not decoded, kept
+or shown.)
+
+A certificate's key and its signature are judged separately, as in the
+network scan, because they can differ: the key of a certificate signed by a
+post-quantum CA (ML-DSA) can still be RSA. The issuers above it are found in
+the machine's own intermediate and root stores (on Linux and FreeBSD, the
+system trust store and the CA certificates in these same folders) and judged
+too. The **certificates** answer for each certificate is "yes" if its key,
+its signature and every issuer's key and signature (a root's signature on
+itself does not count) are post-quantum (ML-DSA or SLH-DSA), "partly" if
+some are, "no" if none are, and "unknown" if an algorithm is not
+recognised. If an issuer is not found the chain is marked incomplete, and
+the answer is at best "partly". An expired certificate is listed and not
+judged. The machine's answer sits beside the TLS, SSH and data at rest
+answers and changes none of them: certificates are classical almost
+everywhere today, so "no" says where things stand, not that something is
+wrong. Each certificate also names the services that use it (see above). In a
+CBOM they are certificate components with the issuers found above them (a
+certificate that a server sends and a machine holds is one component), and
+a `clavesight:machine-certificate` property of the host says where each is,
+where its private key is, which service uses it and whether it was running.
+
+**TPM.** On Linux, Windows and FreeBSD the report names the security chip: version,
+maker, vendor string (the nearest thing to a model) and firmware. It is for
+information and changes no answer; it is also in the readiness report
+(`tpm` in CSV and JSON). On Linux, a TPM 2.0's maker and firmware need root.
+FreeBSD needs root, and its `tpm` driver loaded (`kldload tpm`): without
+it no TPM line appears, even if the machine has a chip.
+clavesight only reads these properties; it does not list or use keys.
+
+**Disk encryption** (LUKS on Linux, BitLocker on Windows). The report lists each encrypted
+volume, its cipher and how it can be unlocked, and gives a separate
+**data at rest** answer: "no" if a volume can be opened using public-key
+cryptography, which someone holding a copy of the disk could one day
+break.
+
+| Unlocked by | Public-key cryptography? |
+| --- | --- |
+| passphrase, key file or recovery key | no |
+| FIDO2 token | no |
+| TPM 2.0 | no |
+| TPM 1.2 (BitLocker) | **yes**: it seals the key with RSA-2048 |
+| TPM 1.2 with a PIN or startup key, or TPM version unreadable | unknown |
+| network unlock (Clevis and a Tang server) | **yes** |
+| smart card (PKCS #11) | **yes** |
+| BitLocker certificate: smart card or data recovery agent | **yes** |
+| BitLocker Network Unlock | **yes** |
+| BitLocker Active Directory account or group | unknown |
+
+For a BitLocker certificate the report also gives the certificate's
+thumbprint and the key's algorithm and size (for example RSA-3072), where
+Windows says them.
+
+A TPM 1.2's private key stays in the chip, and its public half is not
+stored on the disk, so the risk is lower than for network unlock; it still
+relies on RSA.
+
+One such method is enough to expose a volume, even if it also has a
+passphrase. A BitLocker volume with protection switched off (suspended)
+is "no" too: its key is on the disk for anyone to read. If network unlock is combined with something else so that
+both are needed, it does not count. **Run as root or administrator**:
+without it Linux lists only open volumes, as "unknown", and Windows says it
+could not check. For BitLocker, clavesight runs Windows' own PowerShell to
+ask for each volume's cipher and kinds of unlock; where PowerShell is
+restricted the answer is "unknown". Only the cipher and the kinds of
+unlock are recorded: no keys, passwords, salts or server addresses. It does
+not change the TLS or SSH answers.
+
+**The .NET Framework** (Windows) uses SChannel, but its programs built
+for 4.6.2 or older choose the TLS version themselves and never use TLS
+1.3, where ML-KEM is, unless the registry value
+`SystemDefaultTlsVersions` is 1. The report shows that value and
+`SchUseStrongCrypto` for 64-bit and 32-bit programs. A value of 0, or an
+installed .NET Framework 3.5, counts as "no" in the readiness answer. A
+value not set gets a note only. The disk search (Windows) also reads each
+.NET Framework program outside the Windows folder, without running it: the
+version it was built for, and its `.config` file's
+`Switch.System.Net.DontEnableSystemDefaultTlsVersions` setting. A program built
+for 4.6.2 or older, on a machine where `SystemDefaultTlsVersions` is not 1
+for both 64-bit and 32-bit programs, or one whose `.config` turns the
+system's versions off, is listed as staying below TLS 1.3 (readiness "no").
+Programs that can use TLS 1.3 are not listed. A program can still fix its
+TLS version in its own code (`ServicePointManager.SecurityProtocol`), which
+is not looked at. Programs of .NET (formerly .NET Core), also self-contained
+ones, use SChannel on Windows and the system's OpenSSL on Linux and bring no
+TLS of their own, so they follow the machine's settings.
+
+**WinHTTP** (Windows) is the library that many installers, updaters,
+services and PowerShell scripts use for HTTPS. Normally Windows chooses its
+TLS versions, but the registry value `DefaultSecureProtocols` can limit
+them. If it is set (for 64-bit or 32-bit programs) and TLS 1.3 is not in
+the list, those programs never use ML-KEM: the report says so, in the notes
+and as "no" in the readiness answer. Not set, or a list with TLS 1.3, says
+nothing.
+
+**GnuTLS, NSS and libssh** use their own lists from the crypto policy
+(`gnutls.config`, `nss.config`, `libssh.config`) when it has them, not
+OpenSSL's: on AlmaLinux 10 FIPS libssh allows `mlkem768x25519-sha256` and
+the OpenSSH server does not. The lists, and the OpenSSH client's, are shown
+and classified with the rest of the policy.
+
+**The OpenSSH server** is judged by `KexAlgorithms` in `sshd_config`
+(also `/usr/local/etc/ssh/` on FreeBSD and `%ProgramData%\ssh` on
+Windows), read as sshd reads it: included files, the first value winning,
+`+`, `-` and `^` changes to the default list, and on RHEL 8 the crypto
+policy given on sshd's command line. When the default list matters, it is
+post-quantum from OpenSSH 9.0. The report shows the setting and the file it
+is in, and classifies the algorithms it names. RHEL lets only root read
+`sshd_config`; otherwise the answer falls back to the crypto policy or the
+package's version, and says "sshd_config not read". Options given to sshd
+when it is started (such as `SSHD_OPTS`) are not read. The version is read
+from the `sshd` program itself (without running it), so FreeBSD's base
+system server and Windows' OpenSSH are covered too. Microsoft's build is
+different: it has post-quantum key exchange only from 10.0, so the 9.5 in
+Windows Server 2025 has none.
+
+The report also lists the server's **host keys**: the keys named by `HostKey`
+lines, or sshd's default files, read from their public halves (`.pub`), so
+no special rights are needed. Each shows its type, size and fingerprint, and
+is classified by the policy. `HostKeyAlgorithms` is read the same way as
+`KexAlgorithms`; a key that none of the setting's algorithms can use (a FIPS
+system's sshd leaves out Ed25519) is marked "not offered". That covers a
+plain list with wildcards and a list that takes names out of the default
+(`-ssh-rsa*,rsa-sha2-*`), checked against `sshd -T`. A `HostCertificate` line
+names an OpenSSH certificate for a host key: it is shown with the key inside,
+its names, its dates (and "expired") and the certificate authority's key that
+signed it, which is classified as a root key, since clients that trust it
+accept the host on that key's strength. `TrustedUserCAKeys` names a file of
+authority keys whose user certificates sshd accepts: they are listed too,
+with their fingerprints, and classified as root keys, since whoever holds
+one can sign a certificate that lets someone in. Host keys, certificates
+and authority keys do not change the readiness answer, which comes from key exchange: no OpenSSH
+release has post-quantum host keys yet. In a CBOM each server is a protocol
+component pointing at the algorithms its `sshd_config` allows and its host
+keys.
+
+**The OpenSSH client** (the `ssh` program on Linux and the BSDs, and
+Microsoft's `ssh.exe` in `System32\OpenSSH` and Git for Windows' `ssh.exe` on
+Windows) is judged
+the same way from `ssh_config`, with the client's own rules: only settings
+that apply to every connection give the machine's answer (outside any block,
+under `Host *`, or under `Match all` / `Match final all`, which is how RHEL
+brings in the crypto policy; a `Match` whose conditions are all true for every
+connection, such as `Match host *`, counts too, but `Match exec` never does:
+the command is not run). `KexAlgorithms` in a block for particular
+hosts (`Host *.example.com`) apply to some connections only: they are listed
+separately as "Only for some hosts" with whether each names a post-quantum
+key exchange, and the readiness line says how many there are, but they do
+not change the answer. Users' own `~/.ssh/config` files are deliberately not
+read: they are not the administrator's to control and can change at any
+time, and an `Include ~/...` line is listed as not read. The client's default
+list is the
+server's (post-quantum from OpenSSH 9.0; from 10.0 for Microsoft's build),
+and on Windows the file is `%ProgramData%\ssh\ssh_config`. Git for Windows' is read from
+`Program Files\Git\etc\ssh\ssh_config` (installed for all users). Other
+copies of `ssh.exe`, such as one installed for a single user, are judged by
+their version alone.
+
+The machine's known hosts file (`/etc/ssh/ssh_known_hosts`, or
+`%ProgramData%\ssh\ssh_known_hosts`) is read for its `@cert-authority`
+lines: the authorities whose host certificates the client accepts, for the
+hosts each line names. They are listed and classified as root keys like the
+server's user authorities; plain host keys and `@revoked` lines are left out.
+Users' own `known_hosts` files are not read.
+
+It is worked out from facts only, so a policy file does not change it.
+Libgcrypt, Nettle and liboqs are building blocks, not TLS stacks, and
+are not counted.
+
+**What it reports:**
+
+- the machine's name and machine ID;
+- the operating system, version and processor type;
+- the machine's own IP addresses (not loopback or link-local ones);
+- whether it ran with administrator (root) rights;
+- **cryptographic libraries** (Linux, FreeBSD and Windows so far):
+  OpenSSL (every version installed, with its OpenSSL providers such as
+  the FIPS provider and their versions; the FIPS provider's can be older
+  than OpenSSL's own), LibreSSL, GnuTLS, NSS, Libgcrypt, Nettle, libssh and
+  liboqs, found in the system's library folders (including those listed
+  in `/etc/ld.so.conf`; on Windows `System32`, `SysWOW64` and the folders
+  on the `PATH`, which finds the LibreSSL Windows Server 2025 ships as
+  `System32\libcrypto.dll`). For each: its version, file, and what it can do
+  (TLS 1.3, ML-KEM and so on). Versions are read from the files
+  themselves (Linux's NSS and Nettle have none, so their package's version is
+  used, if the package is named after the library: the NSS inside
+  Firefox's package on Linux has no known version; Firefox's `nss3.dll` on
+  Windows holds its version as a lone string, which is trusted only if the
+  file's ML-KEM text agrees with it, otherwise the version is "not known");
+  no program found is ever run. The built-in policy judges
+  OpenSSL, GnuTLS, NSS, Libgcrypt and libssh by version (Mbed TLS and
+  Botan by whether their file holds ML-KEM or ML-DSA; wolfSSL by whether it was built
+  with ML-KEM, a build option), chiefly on
+  whether they have ML-KEM; GnuTLS 3.8.8 or later also needs to have
+  been built with ML-KEM (Red Hat's is, Debian 13's is not), which
+  clavesight reads from the library file;
+- **the package** each library and Java came from, asked of the system's
+  package manager, with its exact version: `rpm` on the Red Hat family
+  (RHEL, Rocky, Alma, Oracle Linux, CentOS Stream, Fedora), for example
+  `openssl-libs 1:3.5.9-1.el9_9`, `dpkg` on Debian and Ubuntu, for
+  example `libssl3t64 3.5.10-1~deb13u1`, `apk` on Alpine, for example
+  `libcrypto3 3.5.10-r0`, and `pkg` on FreeBSD for software from the
+  ports collection. FreeBSD's own OpenSSL and OpenSSH are part of its
+  base system, which is not made of packages, and a note says so. A library that belongs to no
+  package was installed by hand and is not updated with the system, and a
+  note says so. Other cryptography packages (crypto-policies, krb5-libs,
+  openssh-server and so on) are listed too. Old library packages kept
+  for older programs, such as Debian's `libssl1.1`, show up with their
+  own versions;
+- **FIPS mode** (on, off or unknown). Inside a container this is the
+  host machine's setting. On Windows it is the "System cryptography: Use
+  FIPS compliant algorithms" switch;
+- the **system-wide crypto policy** (`update-crypto-policies`, for
+  example `DEFAULT` or `DEFAULT:PQ`): which TLS versions, groups and
+  signature schemes OpenSSL is allowed, and which key exchanges and host
+  key algorithms the SSH server is allowed. Each is classified by the
+  security policy exactly as the network scan classifies a server, so a
+  policy that still allows SHA-1 appears under non-compliant findings;
+- each OpenSSL's **openssl.cnf**: whether it follows the crypto policy,
+  which providers it switches on, and any TLS settings of its own. In
+  FIPS mode, Red Hat's OpenSSL also loads the `fips` and `base`
+  providers by itself, whatever the file says; they are then shown as
+  "loaded automatically". Any other OpenSSL 3 (one built by hand, or
+  brought by other software) ignores FIPS mode, and a note says so
+  unless its `openssl.cnf` switches the `fips` provider on;
+- the **trust stores** (Linux, FreeBSD, Windows and Java): the lists of
+  root certificate authorities (CAs) the machine trusts. These are the system's own store
+  (`/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` on the Red Hat
+  family, `/etc/ssl/certs/ca-certificates.crt` on Debian, Ubuntu and
+  Alpine, `/var/lib/ca-certificates/ca-bundle.pem` on SUSE,
+  `/etc/ssl/cert.pem` and the `ca_root_nss` package's list on FreeBSD)
+  and each OpenSSL's default CA file and folder (`cert.pem` and `certs/`
+  in its OPENSSLDIR). On Windows they are the machine's registry stores:
+  `ROOT` (Windows' own roots and any added), `AuthRoot` (Microsoft's root
+  program: Windows fetches each root the first time it is needed, so it
+  holds only those used so far), and the roots set by group policy or
+  Active Directory; a root in `ROOT` that is not in Microsoft's root
+  program list is marked "added locally". For Windows roots the report
+  also gives the uses Windows trusts each for (for example only code
+  signing) and Microsoft's limits on it (for example "not trusted for
+  server authentication in certificates issued after 2021-02-01"). Each
+  user's own stores are not read. The disk search also finds the **CA
+  bundles that programs carry**, files named `cacert.pem`, `ca-bundle.crt`,
+  `ca-bundle.pem`, `ca-certificates.crt`, `tls-ca-bundle.pem`, `cabundle.pem`,
+  `cert.pem`, `roots.pem` (gRPC's) or `curl-ca-bundle.crt` with at least three
+  certificates, such as Python's `certifi`. The list **built into each Node.js
+  program** is read out of the program file too (it is compiled in as text,
+  and is what `tls.rootCertificates` returns); Node.js uses it instead of the
+  system's list unless started with `--use-system-ca` or `--use-openssl-ca`,
+  and `NODE_EXTRA_CA_CERTS` adds to it. More lists are read the same way:
+  the list built into **Chromium and the programs made from it** (Chrome,
+  Edge, Electron applications such as VS Code: about 110 roots and some
+  intermediate CAs; used for HTTPS by default, in some versions together with the
+  system's list); the fallback list built into a **Go program** that imports
+  `golang.org/x/crypto/x509roots/fallback` (Go uses it only when the machine
+  has no roots of its own), and the certificates in **RubyGems'**
+  `rubygems/ssl_certs` folders (its own servers' roots, trusted by `gem` and
+  `bundler` besides the system's list). Each is its own store ("application CA bundle"), unless it is
+  exactly the system's list, which then shows it as another name; a note
+  says when a bundle trusts roots the system's list does not (a company's
+  own root added to `certifi`, for example). Bundles inside containers are
+  not read. Each **Java** installation's own list
+  is read too (`lib/security/cacerts`, or `jssecacerts`, which Java uses
+  instead when it exists), in either of Java's formats: JKS, or PKCS #12
+  without a password as Java 18 and later ship it; a keystore whose
+  certificates are protected by a password is reported as not read (no
+  password is guessed). Red Hat's Java uses the system's list, and shows
+  as the same store; Temurin and other builds ship their own, and
+  Debian's Java installations share `/etc/ssl/certs/java/cacerts`. A note
+  says when a Java list trusts roots the system's does not, and when a
+  locally added CA is missing from a Java's list, so Java programs there
+  do not trust it; each Java's entry names the list it uses ("Trusted
+  CAs"). A list found under several names is shown once,
+  with the other names under "Same list at". Only roots are counted:
+  expired certificates, and ones that are not self-signed, are left out
+  and counted. Each root's **key** is classified with the policy's
+  `certificate-authority-root` rules (see [Rules for one use](#rules-for-one-use)),
+  so for example `policies/no-p256-ca.json` flags every P-256 root; a
+  root's signature on itself never is. Post-quantum ML-DSA keys are
+  recognised (`ML-DSA-44`, `-65`, `-87`), here and in server
+  certificates. The text report lists only the
+  roots that need attention (non-compliant, not covered by the policy,
+  or a self-signed certificate that is not a CA, such as Debian's
+  "snakeoil" server certificate, which OpenSSL's CA folder trusts) and
+  the roots **added locally** (private CAs, from
+  `/etc/pki/ca-trust/source/anchors`, `/usr/local/share/ca-certificates`,
+  `/etc/pki/trust/anchors` or, on FreeBSD, `/usr/local/share/certs`; or,
+  on Windows, set by group policy or Active Directory);
+  the JSON report lists every root. A note says when a CA was added
+  locally but `update-ca-trust` / `update-ca-certificates` / `certctl
+  rehash` has not been run since, so it is not trusted yet, and when an
+  OpenSSL has no default CAs at all. CAs refused on purpose (Red Hat's
+  blocklist, Debian's `!` lines in `/etc/ca-certificates.conf`,
+  FreeBSD's untrusted folders, Windows' `Disallowed` stores and
+  Microsoft's list of distrusted certificates) are counted. In the CBOM, the roots
+  listed in the text become certificate components, and each store is
+  summarised in a `clavesight:trust-store` property of the host;
+- **Java** (every system): each installation found through `JAVA_HOME`,
+  the usual Java folders (`/usr/lib/jvm`, `/opt`, `/usr/java`,
+  `/Library/Java/JavaVirtualMachines`, `C:\Program Files` and so on) and,
+  on Windows, the registry. For each: its version and vendor, the
+  package it came from, what it can do (TLS 1.3; ML-KEM and ML-DSA as
+  programming interfaces from Java 24; ML-KEM in TLS, the hybrid group
+  X25519MLKEM768, offered by default from Java 27), its security providers, and whether it **follows the crypto
+  policy** (Red Hat's Java does, unless switched off). In FIPS mode, Red
+  Hat's Java does all its cryptography in the NSS FIPS module through
+  its SunPKCS11 provider, which gives it no EdDSA, X25519, ML-KEM or
+  ML-DSA (NSS's own TLS does have ML-KEM in FIPS mode; Java just cannot
+  reach it), so these are left out of what it can do, with a note, and even Java 27 and later are rated no better
+  than acceptable there. If `jdk.tls.disabledAlgorithms` refuses
+  X25519MLKEM768, Java 27 offers no ML-KEM in TLS, which is reported the
+  same way. A program can also choose its own groups with
+  `-Djdk.tls.namedGroups=…`, but that is set when the program starts, not
+  in a file, so clavesight cannot see it (a note says so). Java is never run:
+  everything is read from its files, including every settings file
+  `java.security` brings in, so the settings shown are those in force.
+
+  Java only lists what it *refuses* (`jdk.tls.disabledAlgorithms`,
+  `jdk.certpath.disabledAlgorithms`), so clavesight checks those lists
+  for twelve known weaknesses (SSL 3.0, TLS 1.0 and 1.1, RSA key
+  exchange, SHA-1 signatures, small RSA, Diffie-Hellman and EC keys, and
+  others) and reports each as *disabled*, *partly disabled* or
+  *allowed*. Whatever is not fully disabled is classified by the
+  security policy. Settings a program changes when it starts
+  (`-Djava.security.properties=…`, `-Dredhat.crypto-policies=false`)
+  cannot be seen from the files.
+- on Windows, **SChannel**, Windows' own TLS, which every program using
+  the system's TLS gets (IIS, Remote Desktop, SQL Server, Exchange,
+  LDAPS, .NET, PowerShell, curl.exe and many more). Read from the
+  registry:
+  - which TLS versions (SSL 2.0 to TLS 1.3, and DTLS) are on, for
+    programs acting as a server and as a client. A version with no
+    setting has Windows' default for that Windows build, and the report
+    says so ("Windows default (build 26100)"). Windows Server 2025 and
+    Windows 11 24H2 and 26H2 still have TLS 1.0 and 1.1 on by default;
+    the Windows Server 2028 preview (build 29706) has them off, and
+    clavesight assumes that for any build from 29706 up;
+  - the cipher suites, groups and signature schemes, in Windows' order,
+    from group policy if it sets them, otherwise from Windows' own list.
+    They are named as the network scan names them, with Windows' name
+    alongside (`x25519 [curve25519]`). The older `SCHANNEL\Ciphers` and
+    `KeyExchangeAlgorithms` switches (as set by IIS Crypto and hardening
+    guides) are applied: a suite they switch off shows as disabled. Of the
+    `Hashes` switches, `MD5`, `SHA`, `SHA256` and `SHA384` switch off
+    the suites whose names end in that hash (`_SHA` is HMAC-SHA-1), as
+    tested on Windows Server 2025; they do not change the signature
+    schemes. `SHA512` is shown but not applied. In FIPS mode curve25519 shows as disabled, because Windows
+    then leaves it out. NULL and PSK suites are marked "only if an
+    application asks for it", as Windows uses them only then;
+  - the smallest Diffie-Hellman and RSA keys accepted, assessed only when
+    suites using them are on.
+
+  Each is classified exactly as a network scan of a server would be. A
+  program can still ask for less than SChannel allows, so a network scan
+  of a Windows service (Remote Desktop on port 3389, IIS on 443) remains
+  the proof of what it offers; on Windows Server 2025 the two agree;
+- on Windows, **Windows' cryptography**: the versions of its
+  cryptography files (CNG's `bcrypt.dll`, `bcryptprimitives.dll` and
+  `cng.sys`, `ncrypt.dll`, SChannel's `schannel.dll` and
+  `ncryptsslp.dll`, CryptoAPI's `rsaenh.dll` and `dssenh.dll`, and
+  `crypt32.dll`), which follow Windows' own updates, and the public-key
+  algorithms CNG offers, asked from CNG itself. This shows whether this
+  Windows has **ML-KEM and ML-DSA** (recent Windows Server 2025 and
+  Windows 11 24H2 updates do), even though SChannel uses them only once
+  its groups list names them;
+- on Windows, the **installed programs that bring cryptography of their
+  own** (OpenSSL, Java, Python, Node.js, Git, PuTTY, OpenVPN, browsers and
+  the like), from the registry's list of installed programs, with version
+  and publisher. That includes programs installed for one user only (such
+  as Visual Studio Code's or Chrome's per-user installs) for every user
+  whose profile is loaded, meaning logged on or with a program running; a
+  user who is not logged on is not looked at. Windows has no package
+  manager, so libraries have no package there.
+
+The built-in policy classifies OpenSSL by version: 1.1 and older are
+non-compliant (1.1 is no longer supported upstream, although Red Hat
+still fixes it in RHEL 8), 3.0 to 3.4 acceptable (no built-in ML-KEM or
+ML-DSA), 3.5 and later recommended. Java is classified the same way:
+7 and older non-compliant, 8 acceptable (no post-quantum algorithms;
+TLS 1.3 only from 8u261), 9 to 23 acceptable (no ML-KEM or ML-DSA), 24
+to 26 acceptable (ML-KEM and ML-DSA only as programming interfaces, not
+in TLS), 27 and later recommended. A Go program that uses TLS is recommended if it
+offers ML-KEM by default and acceptable if it offers nothing
+post-quantum; one offering the pre-standard Kyber draft (Go 1.23) is
+non-compliant, as Kyber draft is in a network scan. GnuTLS, NSS,
+Libgcrypt and libssh are classified by version too (see above); Nettle
+and liboqs are listed but not assessed. A policy file can change this (the `host` section of
+`algorithms`, or the `OpenSSL-…` and `Java-…` primitives).
+
+**The disk search** is part of every host scan. It walks every local disk
+for what software brings with it, outside the system's own folders:
+
+- **bundled libraries**: wolfSSL and Mbed TLS linked into a program (found
+  by their cipher suite names, without a version; wolfSSL's ML-KEM by its
+  group names), BoringSSL in programs other than Chromium (found by its source
+  paths, for example Python's grpcio), OpenSSL, LibreSSL and GnuTLS copies inside
+  applications, under any name the system uses (`libcrypto.so.3`,
+  `libcrypto-3-x64.dll`, `libeay32.dll`, `libcrypto.3.dylib`), and OpenSSL
+  provider modules in any `ossl-modules` folder, including the altered
+  names Python packages use (`psycopg2_binary.libs/libcrypto-fb8d5b21.so.3`);
+- **OpenSSL built into a program**, where no library file shows it:
+  Node.js (also the copies shipped inside other software, such as the
+  VS Code server) and Python's `cryptography` package as installed by
+  pip. An old Node.js has no ML-KEM, whatever the system's OpenSSL has,
+  so it counts in the post-quantum readiness answer. The `cryptography`
+  package's copy is listed and classified but not counted there, because
+  Python's own TLS uses the system's OpenSSL;
+- **OpenSSL compiled into any other program**, recognised by OpenSSL's own
+  build and version text (a build without it is missed; WinSCP is handled
+  by name). A program with only OpenSSL's cryptography, not TLS, is listed
+  but not counted in the readiness answer;
+- **SSH clients with their own cryptography**: PuTTY and its tools,
+  TortoisePlink, WinSCP, KiTTY, FileZilla (its `libfzssh` library, or `fzsftp` in older versions), MobaXterm, and on Windows the OpenSSH `ssh.exe` (Windows'
+  own, and the one in Git for Windows), with whether they have a
+  post-quantum key exchange. For OpenSSH this comes from the version, not
+  the program's text: Windows' own 9.5 mentions a post-quantum key
+  exchange yet never offers it, and Microsoft's builds have one only from
+  10.0. An old one makes the SSH answer "partly" or "no", like an old
+  server. KiTTY's main program is usually packed, which hides what is
+  inside it, so only its unpacked tools and builds are reported;
+- **TLS compiled into programs**: **rustls** (Rust programs), with its
+  version and whether its provider has ML-KEM (aws-lc-rs does, ring does
+  not; with both, "unknown"); and **BoringSSL** in Chromium, Chrome, Edge
+  and Electron applications (VS Code keeps Chromium's resource files in a
+  folder one level below `Code.exe`, which is allowed for). This reads every program and library of 1 MB
+  or more, which makes the scan slower (on one Windows server, from 19 to
+  33 seconds, more the first time). Rust programs built without source
+  paths are not found;
+- **Java installations** bundled inside applications;
+- **cryptography libraries inside Java archives** (JAR, WAR and EAR
+  files, including archives inside archives, such as a web application's
+  `WEB-INF/lib`): Bouncy Castle, Conscrypt, Netty tcnative, Amazon
+  Corretto Crypto Provider and Tink, with their version and, from their
+  class files, whether they have ML-KEM, ML-DSA or SLH-DSA. A copy renamed
+  inside another program ("shaded") is found when its original package
+  path is kept;
+- **Go programs**, which carry their own TLS rather than the system's.
+  For each: the Go version, whether it uses TLS at all, Go's FIPS module
+  if built in, and the TLS defaults recorded in the program. A program
+  built with a new Go can still keep old defaults: Docker built with Go
+  1.24 has post-quantum key exchange switched off, and TLS 1.0 for
+  servers, RSA key exchange, 3DES and RSA keys under 1024 bits switched
+  back on. Each such default is checked and classified. A program can
+  still change these when it runs; the report gives its defaults.
+
+**Leaving folders out.** The search can take minutes on a large machine.
+`-skip-path` names folders not to search, such as a file server's storage
+area or a database's data, separated by commas:
+`-skip-path /srv/share,/var/lib/mysql`, or on Windows
+`-skip-path "D:\Shares,E:\Data"`. Each is a whole folder with everything
+in it (no wildcards). The report lists what was left out, and notes a
+folder that does not exist on that machine, so a mistyped one is noticed.
+Anything in a folder left out is not seen, so the readiness answer does not
+cover it. `-search-path` does the opposite: only the folders named are
+searched. Using both, the search covers the `-search-path` folders less
+anything `-skip-path` names: skipping always wins, also for a folder
+holding a search folder. Neither changes the checks of the system's own folders.
+
+The search also leaves out `/proc`, `/sys`, `/dev`, in-memory and network file
+systems (NFS, SMB and others, on Linux recognised from the mount table;
+on macOS `/Volumes` is left out), running containers' views of their
+images (overlay mounts: the images' layers are searched where they are
+stored, under `/var/lib/docker`, `/var/lib/containers` or
+`/var/lib/containerd`, so nothing is reported twice; findings are named by
+the layer's folder, not yet by the image), and on Windows network and removable
+drives, the `WinSxS` store and `Windows.old`. On 64-bit Windows use the 64-bit
+`clavesight.exe` for the disk search: Windows shows the 32-bit one
+`SysWOW64` in place of `System32`, and the report says so. Symbolic links are not followed. It reads
+only files whose names or type matter, never runs anything, and reports
+what it covered: folders and files, time taken, what was left out and
+anything it could not read. As a guide, a Windows Server system disk
+(107,000 files) took 15 seconds, and `/usr` and `/opt` of a Linux
+desktop (219,000 files) 9 seconds.
+
+A Windows machine that was upgraded in place keeps the old system in
+`C:\Windows.old` for about ten days. Nothing in it runs, so the search
+leaves it out and the report lists it with the other folders left out. (On
+one Windows 11 test machine it held about 150,000 files, and searching it
+made the scan take 108 to 209 seconds instead of 30 to 38, and added two old
+libraries that nothing uses.) To search it anyway, for example before a
+rollback, name it: `-search-path C:\Windows.old`.
+
+Packages are read with `rpm`, `dpkg-query`, `apk` or FreeBSD's `pkg`, and
+on Windows from the registry; on other systems the versions come from the
+library files alone, and a note says so. macOS libraries and packages are
+not read yet.
+
+**Run it as administrator (root).** Without those rights some files
+cannot be read, and the report says so.
+
+Its options are `-json`, `-cbom`, `-compact`, `-policy`, `-output`,
+`-site` and `-machine`, with the same meaning as for the network scan,
+plus `-search-path` and `-skip-path` (comma-separated folders).
+`clavesight host -h` lists them.
+
+A saved host goes into the environment CBOM (`clavesight -from
+results.jsonl -cbom`) as a component of type `operating-system`, next
+to the servers and clients. Each machine is kept once, by its machine
+ID (and site), so scanning it again replaces the older result. Its
+libraries are components of type `library` (with the package's `purl`,
+so the same package on several machines is one component), and the
+crypto policy appears as TLS and SSH protocol components that point at
+the same algorithm components a network scan uses, so what a machine
+allows can be compared with what its servers offer. Each Java
+installation is a `framework` component of its machine, with its
+settings and checks as properties. Go programs are
+`application` components and libraries inside Java archives `library`
+components (with a Maven purl when known). On Windows, SChannel's TLS
+versions are protocol components of the machine, like the crypto
+policy's, listing its usable cipher suites and pointing at the shared
+algorithm components; Windows' cryptography files are `library`
+components (CNG's algorithm list is a property of
+`bcryptprimitives.dll`), and installed programs with their own
+cryptography `application` components.
+
+The post-quantum readiness summary is in `clavesight:` properties of the
+machine (`clavesight:pq-readiness-tls`, `clavesight:pq-readiness-ssh`,
+and one `clavesight:pq-readiness-part` per stack). CycloneDX has no
+field for this, so other tools show these as plain name/value pairs, or
+ignore them. For tools that read CBOMs, each library, Java and Go
+program that implements a post-quantum key exchange also has the
+standard CycloneDX `provides` link to that algorithm (X25519MLKEM768, or
+for libssh mlkem768x25519-sha256 and sntrup761x25519-sha512), whose
+`nistQuantumSecurityLevel` such a tool can read. `provides` says what a
+library can do; only the readiness properties can say that FIPS mode or
+the crypto policy stops it.
+
+---
+
+## All options
+
+These are the options of the network scan (`clavesight net`, or just
+`clavesight`). `clavesight host` has its own short list; see
+[Scanning this machine](#scanning-this-machine-clavesight-host).
+
+| Option | Meaning |
+| --- | --- |
+| `-protocol name` | The protocol to scan (default `auto`). See [Protocols](#protocols). |
+| `-sni name` | TLS only: the server name to send, and the domain for XMPP (default: the host given, unless it is an IP address). |
+| `-timeout 5s` | How long to wait for each connection and reply. |
+| `-json` | Print the report as JSON. |
+| `-cbom` | Print the report as a CycloneDX 1.6 CBOM. |
+| `-compact` | With `-json` or `-cbom`: one line instead of indented. |
+| `-policy file` | Classify with this policy file instead of the built-in one. |
+| `-write-policy` | Print the built-in policy and stop. |
+| `-check-policy file` | With `-policy`: list the rules of the policy file that decided nothing for the results in this file (written with `-output`). |
+| `-redirect-check` | TLS only: make the web request that finds HTTPS redirects: `auto` (the default: only on usual web ports such as 443 and 8443), `on` (every port) or `off` (never). |
+| `-follow-redirects` | TLS only: also scan where the server redirects HTTPS visitors, within the same domain (up to 3 redirects). |
+| `-targets file` | Scan every target in this file (a list, or nmap XML). `-` reads standard input. |
+| `-parallel 4` | With `-targets`: how many servers to scan at once. |
+| `-output file` | Add each report to the end of this results file. |
+| `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-cbom` one CBOM of everything. |
+| `-html`, `-csv` | With `-from`: the readiness report as a web page, or as CSV (`-json` gives it as JSON). |
+| `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. |
+| `-site name` | With `-output`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
+| `-machine name` | With `-output`: save this name as the machine, instead of the detected one. |
+| `-listen address` | Listening mode: wait for clients on this address, for example `:8443`. |
+| `-count 1` | With `-listen`: how many clients to report on (`0` = until Ctrl-C). |
+
+`clavesight -h` prints the same list.
+
+A flag that would do nothing is treated as a mistake, not ignored:
+`-compact` without `-json` or `-cbom`, `-count` without `-listen`, and
+`-parallel` without `-targets` stop with exit code 2. `-output` (and
+`host -output`) also stops with exit code 2, before any scanning, if the
+results file cannot be written.
+
+**Exit codes:**
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Everything was scanned. |
+| `1` | At least one target could not be scanned, or a report could not be printed or saved. |
+| `2` | A mistake in the command line, the policy file or the targets file. |
+
+The exit code says whether the scan *ran*, not whether the server
+passed; read the report's non-compliant findings for that.
+
+---
+
+## Things to know before scanning
+
+- **Get permission.** A scan makes 50 to 80 connections to each server,
+  many of them deliberately incomplete. That can appear in the server's
+  logs, or trigger an intrusion detection system. Scan only servers you
+  are allowed to scan.
+- **Some servers block busy clients.** MySQL and MariaDB block a client
+  after 100 unfinished connections by default. clavesight keeps under
+  that, and stops early (saying so in the report) if a server reports
+  that it has blocked it. Mail servers may also limit connections;
+  clavesight waits and retries when told the server is busy.
+- **TLS 1.3 signature schemes are inferred.** In TLS 1.3 the server's
+  signature is encrypted. clavesight therefore works out which schemes
+  are accepted from whether the server agrees to continue, and the
+  report notes that the signature was not verified directly.
+- **Certificates are checked against the operating system's trusted
+  certificate authorities.** Results can differ between machines with
+  different trust stores, and so can the root certificate added to the
+  chain. If the scanning machine does not trust the chain, no root is
+  added, and a CA key found only in the root is not classified (a host
+  scan of a machine that trusts it fills the gap in the environment
+  CBOM, but does not classify the server's chain again).
+- **A silent UDP port proves nothing.** An IKE server that ignores
+  strangers looks the same as a closed port. The report says "no IKEv2
+  answer" rather than guessing which it is.

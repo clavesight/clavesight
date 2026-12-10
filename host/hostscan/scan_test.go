@@ -1,0 +1,295 @@
+package hostscan
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/policy"
+)
+
+func TestParseOSRelease(t *testing.T) {
+	// The start of the os-release file in Red Hat's UBI 9 image.
+	rhel := `NAME="Red Hat Enterprise Linux"
+VERSION="9.9 (Plow)"
+ID="rhel"
+ID_LIKE="fedora"
+VERSION_ID="9.9"
+PLATFORM_ID="platform:el9"
+PRETTY_NAME="Red Hat Enterprise Linux 9.9 (Plow)"
+# a comment
+`
+	if got := parseOSRelease(rhel); got != (osInfo{name: "Red Hat Enterprise Linux 9.9 (Plow)", id: "rhel", version: "9.9"}) {
+		t.Errorf("RHEL: %+v", got)
+	}
+
+	// FreeBSD's has no PRETTY_NAME in some versions, and single quotes are allowed.
+	freebsd := "NAME=FreeBSD\nVERSION='14.2-RELEASE'\nVERSION_ID=14.2\nID=freebsd\n"
+	if got := parseOSRelease(freebsd); got != (osInfo{name: "FreeBSD 14.2-RELEASE", id: "freebsd", version: "14.2"}) {
+		t.Errorf("FreeBSD: %+v", got)
+	}
+}
+
+// TestScanThisMachine scans the machine the tests run on, so it only
+// checks what is true anywhere.
+func TestScanThisMachine(t *testing.T) {
+	// An empty folder for the disk search, so the test does not walk the
+	// whole machine it runs on.
+	report := Scan(Options{MachineName: "test-box", MachineID: "0123456789abcdef", MachineIDSource: "option",
+		SearchPaths: []string{t.TempDir()}})
+
+	m := report.Machine
+	if report.Mode != "host" || m.HostName != "test-box" || m.MachineID != "0123456789abcdef" ||
+		m.OS != runtime.GOOS || m.Architecture != runtime.GOARCH || m.OSName == "" {
+		t.Errorf("machine: %+v", m)
+	}
+	if m.Administrator != "yes" && m.Administrator != "no" && m.Administrator != "unknown" {
+		t.Errorf("administrator: %q", m.Administrator)
+	}
+	for _, address := range m.Addresses {
+		if strings.HasPrefix(address, "127.") || address == "::1" || strings.HasPrefix(address, "fe80:") {
+			t.Errorf("loopback or link-local address listed: %s", address)
+		}
+	}
+	if report.Policy == nil || report.Policy.Name == "" {
+		t.Error("no policy recorded")
+	}
+
+	// Lists show as [] in the JSON, never null.
+	data, _ := json.Marshal(report)
+	for _, field := range []string{"libraries", "packages", "openssl_configs", "trust_stores", "refused_cas", "java", "non_compliant", "not_covered_by_policy", "notes", "problems"} {
+		if strings.Contains(string(data), `"`+field+`":null`) {
+			t.Errorf("JSON has %s: null", field)
+		}
+	}
+}
+
+// fakeLibrary writes a small file that starts like an ELF library and
+// contains the given text.
+func fakeLibrary(t *testing.T, path, text string) {
+	t.Helper()
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	if err := os.WriteFile(path, []byte("\x7fELF padding "+text+" padding"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// write writes a sample text file.
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestScanSampleRHEL8 scans a folder laid out like RHEL 8: OpenSSL 1.1.1,
+// and a DEFAULT crypto policy that still allows SHA-1 signatures and sets
+// no groups. (Packages are not read: the sample has no rpm database.)
+func TestScanSampleRHEL8(t *testing.T) {
+	if !readsLibraryFolders() {
+		t.Skip("library folders are not searched on " + runtime.GOOS)
+	}
+	root := t.TempDir()
+	fakeLibrary(t, filepath.Join(root, "usr/lib64/libcrypto.so.1.1.1k"), `OpenSSL 1.1.1k  FIPS 25 Mar 2021 OPENSSLDIR: "/etc/pki/tls"`)
+	fakeLibrary(t, filepath.Join(root, "usr/lib64/libgnutls.so.30.28.2"), "GnuTLS 3.6.16")
+	write(t, filepath.Join(root, "etc/pki/tls/openssl.cnf"), "[ crypto_policy ]\n.include /etc/crypto-policies/back-ends/opensslcnf.config\n")
+	write(t, filepath.Join(root, "etc/crypto-policies/state/current"), "DEFAULT\n")
+	write(t, filepath.Join(root, "etc/crypto-policies/back-ends/opensslcnf.config"),
+		"TLS.MinProtocol = TLSv1.2\nTLS.MaxProtocol = TLSv1.3\nSignatureAlgorithms = ECDSA+SHA256:ed25519:RSA+SHA1\n")
+	write(t, filepath.Join(root, "etc/crypto-policies/back-ends/opensshserver.config"),
+		"KexAlgorithms curve25519-sha256,diffie-hellman-group14-sha1,made-up-kex\nHostKeyAlgorithms ssh-ed25519,ssh-rsa\n")
+
+	// Red Hat's Java 17, which loads the crypto policy's java.config.
+	jvm := "usr/lib/jvm/java-17-openjdk-17.0.21.1.2-2.1.el8.x86_64"
+	write(t, filepath.Join(root, jvm, "bin/java"), "")
+	write(t, filepath.Join(root, jvm, "release"), "IMPLEMENTOR=\"Red Hat, Inc.\"\nJAVA_VERSION=\"17.0.21.1\"\n")
+	write(t, filepath.Join(root, jvm, "conf/security/java.security"),
+		"security.provider.1=SUN\nsecurity.useSystemPropertiesFile=true\njdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, TLS_RSA_*\n")
+	write(t, filepath.Join(root, "etc/crypto-policies/back-ends/java.config"),
+		"jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, anon, ECDH, DH keySize < 2048, SHA1\njdk.certpath.disabledAlgorithms=SHA1, MD5, RSA keySize < 2048, EC keySize < 256\n")
+
+	report := Scan(Options{root: root, Policy: policy.Default()})
+
+	libraries := []string{}
+	for _, l := range report.Libraries {
+		libraries = append(libraries, l.Name+" "+l.UpstreamVersion+" "+l.Classification+" "+l.Description)
+	}
+	if got := strings.Join(libraries, "; "); got != "GnuTLS 3.6.16 acceptable ; OpenSSL 1.1.1k non-compliant FIPS build" {
+		t.Errorf("libraries: %s", got)
+	}
+
+	c := report.CryptoPolicy
+	if c == nil {
+		t.Fatal("no crypto policy")
+	}
+	names := func(list []Algorithm) string {
+		parts := []string{}
+		for _, a := range list {
+			parts = append(parts, a.Name+"="+a.Classification)
+		}
+		return strings.Join(parts, ", ")
+	}
+	if got := names(c.TLSVersions); got != "TLS 1.2=acceptable, TLS 1.3=recommended" {
+		t.Errorf("versions: %s", got)
+	}
+	if len(c.TLSGroups) != 0 || !strings.Contains(c.TLSGroupsNote, "OpenSSL's own default") {
+		t.Errorf("groups: %v %q", c.TLSGroups, c.TLSGroupsNote)
+	}
+	if got := names(c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=recommended, ed25519=recommended, rsa_pkcs1_sha1 (legacy)=non-compliant" {
+		t.Errorf("signatures: %s", got)
+	}
+	if got := names(c.SSHServerKeyExchange); got != "curve25519-sha256=recommended, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
+		t.Errorf("SSH key exchange: %s", got)
+	}
+
+	all := strings.Join(report.NonCompliant, "\n")
+	for _, want := range []string{"Library: OpenSSL 1.1.1k", "Crypto policy allows TLS signature scheme: rsa_pkcs1_sha1 (legacy)",
+		"Crypto policy allows SSH server key exchange: diffie-hellman-group14-sha1", "Crypto policy allows SSH server host key algorithm: ssh-rsa"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("non-compliant list lacks %q:\n%s", want, all)
+		}
+	}
+	if len(report.NotCoveredByPolicy) != 1 || !strings.Contains(report.NotCoveredByPolicy[0], "made-up-kex") {
+		t.Errorf("not covered: %v", report.NotCoveredByPolicy)
+	}
+
+	if len(report.Java) != 1 {
+		t.Fatalf("Java: %+v", report.Java)
+	}
+	j := report.Java[0]
+	if j.Version != "17.0.21.1" || j.Classification != "acceptable" || j.FollowsCryptoPolicy != "yes" {
+		t.Errorf("Java: %+v", j)
+	}
+	// java.config replaces the TLS list, which no longer refuses TLS_RSA_*.
+	if !strings.Contains(all, "Java 17.0.21.1 (/"+jvm+") allows RSA key exchange (TLS_RSA_* cipher suites)") {
+		t.Errorf("no TLS_RSA finding:\n%s", all)
+	}
+	for _, check := range j.Checks {
+		if check.Status == "disabled" && check.Classification != "" {
+			t.Errorf("a disabled check was classified: %+v", check)
+		}
+	}
+
+	if len(report.OpenSSLConfigs) != 1 || !report.OpenSSLConfigs[0].UsesCryptoPolicy ||
+		report.OpenSSLConfigs[0].Path != "/etc/pki/tls/openssl.cnf" || len(report.OpenSSLConfigs[0].Libraries) != 1 {
+		t.Errorf("openssl.cnf: %+v", report.OpenSSLConfigs)
+	}
+}
+
+// TestScanSampleRHELFIPS: Red Hat's OpenSSL 3 in FIPS mode loads the fips
+// and base providers itself, though openssl.cnf switches on only default
+// (as on AlmaLinux 10). Another OpenSSL, without Red Hat's patch, does not.
+func TestScanSampleRHELFIPS(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("FIPS mode is read from /proc on Linux")
+	}
+	root := t.TempDir()
+	fakeLibrary(t, filepath.Join(root, "usr/lib64/libcrypto.so.3.5.9"),
+		`OpenSSL 3.5.9 1 Jul 2026 OPENSSLDIR: "/etc/pki/tls" MODULESDIR: "/usr/lib64/ossl-modules" /proc/sys/crypto/fips_enabled`)
+	fakeLibrary(t, filepath.Join(root, "usr/local/lib64/libcrypto.so.3"),
+		`OpenSSL 3.6.0 1 Oct 2026 OPENSSLDIR: "/usr/local/ssl" MODULESDIR: "/usr/local/lib64/ossl-modules"`)
+	cnf := "openssl_conf = openssl_init\n[openssl_init]\nproviders = provider_sect\n[provider_sect]\ndefault = default_sect\n[default_sect]\nactivate = 1\n"
+	write(t, filepath.Join(root, "etc/pki/tls/openssl.cnf"), cnf)
+	write(t, filepath.Join(root, "usr/local/ssl/openssl.cnf"), cnf)
+	write(t, filepath.Join(root, "proc/sys/crypto/fips_enabled"), "1\n")
+
+	report := Scan(Options{root: root, Policy: policy.Default()})
+	if report.FIPSMode != sysconfig.FIPSOn || len(report.OpenSSLConfigs) != 2 {
+		t.Fatalf("FIPS %s, configs %+v", report.FIPSMode, report.OpenSSLConfigs)
+	}
+	for _, config := range report.OpenSSLConfigs {
+		got := strings.Join(config.Providers, ",") + " + " + strings.Join(config.AutomaticProviders, ",")
+		want := "default + base,fips"
+		if config.Path == "/usr/local/ssl/openssl.cnf" {
+			want = "default + "
+		}
+		if got != want {
+			t.Errorf("%s: providers %q, want %q", config.Path, got, want)
+		}
+	}
+	// The OpenSSL without Red Hat's patch gets a note: it ignores FIPS mode.
+	notes := strings.Join(report.Notes, "\n")
+	if !strings.Contains(notes, "/usr/local/lib64/libcrypto.so.3 does not follow the system's FIPS mode") ||
+		strings.Contains(notes, "/usr/lib64/libcrypto.so.3.5.9 does not follow") {
+		t.Errorf("notes:\n%s", notes)
+	}
+
+	// Out of FIPS mode, nothing is loaded automatically.
+	write(t, filepath.Join(root, "proc/sys/crypto/fips_enabled"), "0\n")
+	report = Scan(Options{root: root, Policy: policy.Default()})
+	for _, config := range report.OpenSSLConfigs {
+		if len(config.AutomaticProviders) != 0 {
+			t.Errorf("not in FIPS mode: %+v", config)
+		}
+	}
+}
+
+// TestScanSampleDiskSearch runs the disk search over a sample folder holding
+// copies bundled with an application in /opt.
+func TestScanSampleDiskSearch(t *testing.T) {
+	if !readsLibraryFolders() {
+		t.Skip("the sample layout is a Linux one")
+	}
+	root := t.TempDir()
+	fakeLibrary(t, filepath.Join(root, "usr/lib64/libcrypto.so.3.5.9"), "OpenSSL 3.5.9 1 Jul 2026")
+	fakeLibrary(t, filepath.Join(root, "opt/vendor/lib/libcrypto.so.1.1"), "OpenSSL 1.1.1w  11 Sep 2023")
+	write(t, filepath.Join(root, "opt/vendor/app/runtime/jre/bin/java"), "")
+	write(t, filepath.Join(root, "opt/vendor/app/runtime/jre/release"), "JAVA_VERSION=\"17.0.2\"\n")
+	write(t, filepath.Join(root, "opt/vendor/app/runtime/jre/conf/security/java.security"), "jdk.tls.disabledAlgorithms=SSLv3\n")
+
+	var jar bytes.Buffer
+	w := zip.NewWriter(&jar)
+	f, _ := w.Create("META-INF/MANIFEST.MF")
+	f.Write([]byte("Bundle-SymbolicName: bcprov\nBundle-Version: 1.78.1\n\n"))
+	w.Close()
+	write(t, filepath.Join(root, "opt/vendor/lib/bcprov-jdk18on-1.78.1.jar"), jar.String())
+
+	// The test program is a Go program that uses crypto/tls.
+	self, err := os.Executable()
+	if err != nil {
+		t.Skip(err)
+	}
+	program, _ := os.ReadFile(self)
+	os.WriteFile(filepath.Join(root, "opt/vendor/bin-tool"), program, 0o755)
+
+	report := Scan(Options{root: root, Policy: policy.Default()})
+
+	if report.DiskSearch == nil || report.DiskSearch.Files < 6 {
+		t.Fatalf("disk search: %+v", report.DiskSearch)
+	}
+	libraries := []string{}
+	for _, l := range report.Libraries {
+		// This test program holds other tests' made-up OpenSSL texts, so it
+		// looks as if it had OpenSSL built in.
+		if l.Path != "/opt/vendor/bin-tool" {
+			libraries = append(libraries, l.UpstreamVersion+" "+l.FoundBy)
+		}
+	}
+	// The system's OpenSSL once (from the library folders), the bundled one from the disk search.
+	if got := strings.Join(libraries, "; "); got != "3.5.9 library folder; 1.1.1w disk search" {
+		t.Errorf("libraries: %s", got)
+	}
+	if len(report.Java) != 1 || report.Java[0].FoundBy != "disk search" || report.Java[0].Version != "17.0.2" {
+		t.Errorf("Java: %+v", report.Java)
+	}
+	if len(report.JavaLibraries) != 1 || report.JavaLibraries[0].Version != "1.78.1" || report.JavaLibraries[0].Archive != "/opt/vendor/lib/bcprov-jdk18on-1.78.1.jar" {
+		t.Errorf("Java libraries: %+v", report.JavaLibraries)
+	}
+	if len(report.GoPrograms) != 1 {
+		t.Fatalf("Go programs: %+v", report.GoPrograms)
+	}
+	g := report.GoPrograms[0]
+	if g.Path != "/opt/vendor/bin-tool" || !g.UsesTLS || g.Classification == "" || len(g.Checks) == 0 {
+		t.Errorf("Go program: %+v", g)
+	}
+	if !strings.Contains(strings.Join(report.NonCompliant, "\n"), "Library: OpenSSL 1.1.1w") {
+		t.Errorf("bundled OpenSSL 1.1 not flagged:\n%s", strings.Join(report.NonCompliant, "\n"))
+	}
+}

@@ -1,0 +1,96 @@
+package hostscan
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/policy"
+)
+
+// sampleSChannel is SChannel as Windows Server 2025 (build 26100) has it
+// with nothing changed (shortened lists), as package sysconfig gives it.
+func sampleSChannel() *sysconfig.SChannel {
+	defaultSetting := "Windows default (build 26100)"
+	s := &sysconfig.SChannel{
+		Build:                26100,
+		CipherSuitesFrom:     "Windows' own list",
+		GroupsFrom:           "Windows' own list",
+		SignatureSchemesFrom: "Windows' own list",
+		Protocols: []sysconfig.SChannelSetting{
+			{Name: "SSL 3.0", Side: "server", Status: sysconfig.StatusDisabled, Setting: defaultSetting, Primitives: []string{"SSL-3.0"}},
+			{Name: "SSL 3.0", Side: "client", Status: sysconfig.StatusDisabled, Setting: defaultSetting, Primitives: []string{"SSL-3.0"}},
+			{Name: "TLS 1.0", Side: "server", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.0"}},
+			{Name: "TLS 1.0", Side: "client", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.0"}},
+			{Name: "TLS 1.3", Side: "server", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.3"}},
+			{Name: "TLS 1.3", Side: "client", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.3"}},
+		},
+		CipherSuites: []sysconfig.SChannelSetting{
+			{Name: "TLS_AES_256_GCM_SHA384", Status: sysconfig.StatusEnabled},
+			{Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", Status: sysconfig.StatusEnabled},
+			{Name: "TLS_RSA_WITH_AES_256_GCM_SHA384", Status: sysconfig.StatusEnabled},
+			{Name: "TLS_RSA_WITH_NULL_SHA256", Status: sysconfig.StatusOnRequest},
+		},
+		Groups:           []sysconfig.SChannelSetting{{Name: "curve25519", Status: sysconfig.StatusEnabled}, {Name: "NistP256", Status: sysconfig.StatusEnabled}},
+		SignatureSchemes: []sysconfig.SChannelSetting{{Name: "RSAE-PSS/SHA256", Status: sysconfig.StatusEnabled}, {Name: "RSA/SHA1", Status: sysconfig.StatusEnabled}},
+		KeySizes: []sysconfig.SChannelKeySize{
+			{Name: "Diffie-Hellman, as a client", Bits: 1024, Setting: "Windows default"},
+			{Name: "RSA key exchange, as a client", Bits: 1024, Setting: "Windows default"},
+		},
+		OtherSettings: []string{},
+		Keys:          []string{`SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL`},
+	}
+	return s
+}
+
+func TestDescribeAndClassifySChannel(t *testing.T) {
+	report := &Report{SChannel: describeSChannel(sampleSChannel())}
+	classify(report, policy.Default())
+	s := report.SChannel
+
+	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || g.Classification != policy.Recommended {
+		t.Errorf("group = %+v", g)
+	}
+	if sig := s.SignatureSchemes[1]; sig.Name != "rsa_pkcs1_sha1 (legacy)" || sig.Classification != policy.NonCompliant {
+		t.Errorf("signature = %+v", sig)
+	}
+	if p := s.Protocols[0]; p.Classification != "" {
+		t.Errorf("a disabled version was classified: %+v", p)
+	}
+	if p := s.Protocols[2]; p.Classification != policy.NonCompliant {
+		t.Errorf("TLS 1.0 = %+v", p)
+	}
+	// RSA key exchange is on, so its smallest key is assessed; no
+	// Diffie-Hellman suite is on, so that one is not.
+	if k := s.KeySizes[1]; k.Classification != policy.NonCompliant {
+		t.Errorf("RSA size = %+v", k)
+	}
+	if k := s.KeySizes[0]; k.Classification != "" || len(k.Primitives) != 0 {
+		t.Errorf("DH size assessed with no DHE suites: %+v", k)
+	}
+
+	findings := strings.Join(report.NonCompliant, "\n")
+	for _, want := range []string{
+		"SChannel (server) allows TLS 1.0 (Windows default (build 26100)) (TLS-1.0:",
+		"SChannel (client) allows TLS 1.0 (Windows default (build 26100))",
+		"SChannel allows cipher suite TLS_RSA_WITH_AES_256_GCM_SHA384 (RSA-key-transport:",
+		"SChannel allows cipher suite TLS_RSA_WITH_NULL_SHA256 (only if an application asks for it)",
+		"SChannel allows signature scheme rsa_pkcs1_sha1 (legacy)",
+		"SChannel accepts keys down to 1024 bits for RSA key exchange, as a client (Windows default)",
+	} {
+		if !strings.Contains(findings, want) {
+			t.Errorf("findings lack %q:\n%s", want, findings)
+		}
+	}
+	if len(report.NotCoveredByPolicy) != 0 {
+		t.Errorf("not covered: %v", report.NotCoveredByPolicy)
+	}
+}
+
+func TestWindowsBuild(t *testing.T) {
+	for version, want := range map[string]int{"26100.33650": 26100, "20348": 20348, "": 0, "x": 0} {
+		if got := windowsBuild(version); got != want {
+			t.Errorf("%q = %d, want %d", version, got, want)
+		}
+	}
+}

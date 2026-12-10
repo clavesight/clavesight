@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-quantum readiness</title>
+<style>
+  :root { --bg: #fff; --text: #1c1e21; --muted: #62666d; --line: #d8dbe0; --head: #f3f4f6;
+          --no: #b42318; --partly: #a15c00; --unknown: #5b616b; --yes: #1a7a3c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181c; --text: #e7e8ea; --muted: #a0a4ab; --line: #353941; --head: #20232a;
+            --no: #ff8b7e; --partly: #f0b054; --unknown: #b4b9c2; --yes: #6fd08f; }
+  }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; margin: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 8px; }
+  .muted { color: var(--muted); }
+  .totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+  .total { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
+  .total b { display: block; margin-bottom: 4px; }
+  .total span { margin-right: 12px; white-space: nowrap; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; }
+  input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--head); }
+  th button { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  th[aria-sort=ascending] button::after { content: " ▲"; }
+  th[aria-sort=descending] button::after { content: " ▼"; }
+  td ul { margin: 0; padding: 0; list-style: none; }
+  .answer { font-weight: 600; white-space: nowrap; }
+  .no { color: var(--no); } .partly { color: var(--partly); } .unknown, .none { color: var(--unknown); } .yes { color: var(--yes); }
+  summary { cursor: pointer; }
+  .date { white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Post-quantum readiness</h1>
+<div class="muted">From {{.Report.Source}}, made {{.Made}}.
+Ready means post-quantum key exchange can be used; certificates and signatures are not considered.
+This page lists weak systems: share it with care.</div>
+
+<div class="totals">
+{{- range .Sections}}
+  <div class="total"><b>{{.Title}}: {{.Count.Total}}</b>
+    <span class="no">{{.Count.No}} not ready</span>
+    <span class="partly">{{.Count.Partly}} partly</span>
+    <span class="unknown">{{.Count.Unknown}} unknown</span>
+    <span class="yes">{{.Count.Yes}} ready</span>
+    {{- if .Count.None}} <span class="none">{{.Count.None}} no TLS/SSH</span>{{end}}
+  </div>
+{{- end}}
+</div>
+
+<div class="filters">
+  <input id="search" type="search" placeholder="Search" aria-label="Search">
+  <select id="answer" aria-label="Answer">
+    <option value="">All answers</option>
+    <option value="no">Not ready</option>
+    <option value="partly">Partly</option>
+    <option value="unknown">Unknown</option>
+    <option value="yes">Ready</option>
+  </select>
+  {{- if .Sites}}
+  <select id="site" aria-label="Site">
+    <option value="">All sites</option>
+    {{- range .Sites}}<option>{{.}}</option>{{end}}
+  </select>
+  {{- end}}
+</div>
+
+{{range .Sections}}
+<h2>{{.Title}}</h2>
+{{- if .Items}}
+<div class="scroll"><table>
+<thead><tr>
+  <th><button type="button">Answer</button></th>
+  <th><button type="button">{{.NameHeading}}</button></th>
+  <th><button type="button">Site</button></th>
+  <th><button type="button">{{.ServiceHeading}}</button></th>
+  <th><button type="button">Why</button></th>
+  <th><button type="button">{{if eq .Title "Machines"}}Serves{{else}}Runs on{{end}}</button></th>
+  <th><button type="button">Checked</button></th>
+</tr></thead>
+<tbody>
+{{- $title := .Title}}
+{{- range .Items}}
+<tr data-answer="{{.Answer}}" data-site="{{.Site}}">
+  <td class="answer {{class .Answer}}" data-sort="{{if eq .Answer "no"}}0{{else if eq .Answer "partly"}}1{{else if eq .Answer "unknown"}}2{{else if eq .Answer "yes"}}3{{else}}4{{end}}">{{word .Answer}}</td>
+  <td>{{.Name}}</td>
+  <td>{{.Site}}</td>
+  <td>{{.Service}}</td>
+  <td>
+    {{- if .TLS}}<div>TLS: <span class="{{class .TLS}}">{{.TLS}}</span>, SSH: <span class="{{class .SSH}}">{{.SSH}}</span>{{if .DataAtRest}}, data at rest: <span class="{{class .DataAtRest}}">{{.DataAtRest}}</span>{{end}}</div>{{end}}
+    {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
+    {{- if .Certificates}}<details><summary>Certificates (information only): <span class="{{class .Certificates}}">{{.Certificates}}</span></summary><ul>{{range .CertificateLines}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+    {{- if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary><ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul></details>
+    {{- else}}<ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  </td>
+  <td>
+    {{- if eq $title "Machines"}}<ul>{{range .Serves}}<li>{{.}}</li>{{end}}</ul>
+    {{- else if .RunsOn}}{{.RunsOn}} <span class="{{class .RunsOnAnswer}}">({{word .RunsOnAnswer}})</span>
+    {{- else if .NotLinked}}<span class="muted">not known: {{.NotLinked}}</span>{{end}}
+  </td>
+  <td class="date">{{.Checked.Format "2006-01-02"}}</td>
+</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- else}}
+<p class="muted">{{.Empty}}</p>
+{{- end}}
+{{end}}
+
+{{- if .Report.NotScanned}}
+<h2>Not scanned (the latest attempt failed)</h2>
+<ul>{{range .Report.NotScanned}}<li>{{.}}</li>{{end}}</ul>
+{{- end}}
+
+<script>
+  // Filtering: hide the rows that do not match the search box and menus.
+  function filter() {
+    var text = document.getElementById("search").value.toLowerCase();
+    var answer = document.getElementById("answer").value;
+    var siteMenu = document.getElementById("site");
+    var site = siteMenu ? siteMenu.value : "";
+    document.querySelectorAll("tbody tr").forEach(function (row) {
+      row.hidden = !row.textContent.toLowerCase().includes(text) ||
+        (answer !== "" && row.dataset.answer !== answer) ||
+        (site !== "" && row.dataset.site !== site);
+    });
+  }
+  document.querySelectorAll("input, select").forEach(function (box) {
+    box.addEventListener("input", filter);
+  });
+
+  // Sorting: click a column heading; click again to reverse.
+  document.querySelectorAll("th button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var heading = button.parentNode;
+      var table = heading.closest("table");
+      var column = heading.cellIndex;
+      var down = heading.getAttribute("aria-sort") === "ascending";
+      table.querySelectorAll("th").forEach(function (th) { th.removeAttribute("aria-sort"); });
+      heading.setAttribute("aria-sort", down ? "descending" : "ascending");
+      var body = table.tBodies[0];
+      var value = function (row) {
+        var cell = row.cells[column];
+        return cell.dataset.sort || cell.textContent.trim();
+      };
+      Array.from(body.rows)
+        .sort(function (a, b) { return value(a).localeCompare(value(b), undefined, { numeric: true }) * (down ? -1 : 1); })
+        .forEach(function (row) { body.appendChild(row); });
+    });
+  });
+</script>
+</body>
+</html>

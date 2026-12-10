@@ -1,0 +1,191 @@
+package truststore
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// newRoot makes a self-signed P-256 root certificate (DER).
+func newRoot(t *testing.T, name string) []byte {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: name},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der
+}
+
+// asPEM writes certificates as PEM blocks of the given type.
+func asPEM(blockType string, ders ...[]byte) string {
+	text := ""
+	for _, der := range ders {
+		text += string(pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: der}))
+	}
+	return text
+}
+
+// put writes a sample file under root.
+func put(t *testing.T, root, path, text string) {
+	t.Helper()
+	full := filepath.Join(root, path)
+	os.MkdirAll(filepath.Dir(full), 0o755)
+	if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestParseCertificates(t *testing.T) {
+	a, b := newRoot(t, "A"), newRoot(t, "B")
+
+	// Red Hat's "TRUSTED CERTIFICATE": the certificate followed by its
+	// trust settings (here a made-up SEQUENCE), which must be ignored.
+	trusted := append(append([]byte{}, b...), 0x30, 0x03, 0x06, 0x01, 0x00)
+	text := "comment\n" + asPEM("CERTIFICATE", a) + asPEM("TRUSTED CERTIFICATE", trusted) +
+		asPEM("CERTIFICATE", []byte{0x30, 0x00}) + asPEM("PRIVATE KEY", []byte{1})
+	certificates, bad := parseCertificates([]byte(text))
+	if len(certificates) != 2 || bad != 1 || certificates[0].Subject.CommonName != "A" || certificates[1].Subject.CommonName != "B" {
+		t.Fatalf("got %d certificates, %d bad", len(certificates), bad)
+	}
+
+	// A DER file holds one certificate; other files hold none.
+	if certificates, _ := parseCertificates(a); len(certificates) != 1 {
+		t.Error("DER certificate not read")
+	}
+	if certificates, _ := parseCertificates([]byte("# just a comment\n")); len(certificates) != 0 {
+		t.Error("text read as a certificate")
+	}
+}
+
+func TestRead(t *testing.T) {
+	root := t.TempDir()
+	a, b, local, pending, refused := newRoot(t, "A"), newRoot(t, "B"), newRoot(t, "Local"), newRoot(t, "Pending"), newRoot(t, "Refused")
+
+	// Debian's layout: the bundle, and OPENSSLDIR /usr/lib/ssl whose
+	// cert.pem is the bundle and whose certs/ folder holds the same
+	// certificates under hash names (plus other files OpenSSL ignores).
+	bundle := asPEM("CERTIFICATE", a, b, local, a) // a repeat is read once
+	put(t, root, "etc/ssl/certs/ca-certificates.crt", bundle)
+	put(t, root, "usr/lib/ssl/cert.pem", bundle)
+	put(t, root, "usr/lib/ssl/certs/0a1b2c3d.0", asPEM("CERTIFICATE", a))
+	put(t, root, "usr/lib/ssl/certs/0a1b2c3d.1", asPEM("CERTIFICATE", b))
+	put(t, root, "usr/lib/ssl/certs/12345678.0", asPEM("CERTIFICATE", local))
+	put(t, root, "usr/lib/ssl/certs/extra.pem", asPEM("CERTIFICATE", pending))
+
+	// A vendor's OpenSSL with its own, different list.
+	put(t, root, "opt/vendor/ssl/cert.pem", asPEM("CERTIFICATE", a))
+
+	// Locally added CAs (one not yet in the bundle), and refused ones.
+	put(t, root, "usr/local/share/ca-certificates/corp/local.crt", asPEM("CERTIFICATE", local))
+	put(t, root, "usr/local/share/ca-certificates/pending.crt", string(pending)) // DER
+	put(t, root, "etc/ca-certificates.conf", "mozilla/A.crt\n!mozilla/Old.crt\n!mozilla/Older.crt\n")
+	put(t, root, "etc/pki/ca-trust/source/blocklist/bad.pem", asPEM("CERTIFICATE", refused))
+
+	result := Read(root, []string{"/usr/lib/ssl", "/opt/vendor/ssl"})
+	if len(result.Problems) != 0 {
+		t.Errorf("problems: %v", result.Problems)
+	}
+	if len(result.Stores) != 2 {
+		t.Fatalf("want 2 stores, got %+v", result.Stores)
+	}
+	system := result.Stores[0]
+	if system.Kind != KindSystem || system.Path != "/etc/ssl/certs/ca-certificates.crt" || len(system.Certificates) != 3 ||
+		strings.Join(system.AlsoAt, ",") != "/usr/lib/ssl/cert.pem,/usr/lib/ssl/certs" ||
+		strings.Join(system.OpenSSLDirs, ",") != "/usr/lib/ssl" {
+		t.Errorf("system store: %s %s %d %v %v", system.Kind, system.Path, len(system.Certificates), system.AlsoAt, system.OpenSSLDirs)
+	}
+	vendor := result.Stores[1]
+	if vendor.Kind != KindOpenSSLFile || vendor.Path != "/opt/vendor/ssl/cert.pem" || len(vendor.Certificates) != 1 {
+		t.Errorf("vendor store: %+v", vendor)
+	}
+
+	if len(result.AddedLocally) != 2 {
+		t.Errorf("added locally: %v", result.AddedLocally)
+	}
+	for _, file := range result.AddedLocally {
+		if file != "/usr/local/share/ca-certificates/corp/local.crt" && file != "/usr/local/share/ca-certificates/pending.crt" {
+			t.Errorf("added from %s", file)
+		}
+	}
+	got := []string{}
+	for _, r := range result.Refused {
+		got = append(got, r.Path+"="+string(rune('0'+r.Count)))
+	}
+	if strings.Join(got, ",") != "/etc/pki/ca-trust/source/blocklist=1,/etc/ca-certificates.conf=2" {
+		t.Errorf("refused: %v", got)
+	}
+}
+
+func TestReadNothing(t *testing.T) {
+	result := Read(t.TempDir(), []string{"/usr/lib/ssl"})
+	if len(result.Stores) != 0 || len(result.AddedLocally) != 0 || len(result.Refused) != 0 || len(result.Problems) != 0 {
+		t.Errorf("got %+v", result)
+	}
+}
+
+// TestGoRootList: the DER certificates one after another inside a program
+// file (with a little padding between, as in Chromium's list) are found; a
+// lone certificate, and bytes that only look like the start of one, are not.
+func TestGoRootList(t *testing.T) {
+	var program []byte
+	program = append(program, []byte("program code \x30\x82\x01\x00 not a certificate ")...)
+	program = append(program, newRoot(t, "alone")...) // one only: not a list
+	program = append(program, []byte("more code, well over sixteen bytes of it")...)
+	for _, name := range []string{"a", "b", "c", "d"} {
+		program = append(program, newRoot(t, name)...)
+		program = append(program, []byte("\x00\x00\x00\x00\x00\x00\x00")...) // padding
+	}
+	program = append(program, []byte("end \x30\x82")...)
+
+	root := t.TempDir()
+	put(t, root, "/usr/local/bin/tool", string(program))
+	var read Result
+	read.AddGoLists(root, []string{"/usr/local/bin/tool"})
+	if len(read.Stores) != 1 || len(read.Stores[0].Certificates) != 4 {
+		t.Fatalf("want one store of four certificates, got %+v", read.Stores)
+	}
+}
+
+// TestRubyGemsCertificates: the single files of RubyGems' ssl_certs folder
+// become one store, however many host folders there are.
+func TestRubyGemsCertificates(t *testing.T) {
+	folder := "/usr/lib/ruby/3.3.0/rubygems/ssl_certs"
+	root := t.TempDir()
+	paths := []string{folder + "/rubygems.org/A.pem", folder + "/rubygems.org/B.pem", folder + "/index.rubygems.org/C.pem"}
+	for i, path := range paths {
+		put(t, root, path, asPEM("CERTIFICATE", newRoot(t, string(rune('a'+i)))))
+		if !IsRubyGemsCertificate(path) {
+			t.Errorf("%s is not seen as RubyGems' certificate", path)
+		}
+	}
+	if IsRubyGemsCertificate("/etc/ssl/certs/a.pem") || IsRubyGemsCertificate(folder+"/readme.txt") {
+		t.Error("another file is taken for RubyGems'")
+	}
+	var read Result
+	read.AddRubyGems(root, paths)
+	if len(read.Stores) != 1 || len(read.Stores[0].Certificates) != 3 || read.Stores[0].Path != folder {
+		t.Fatalf("want one store of three certificates at %s, got %+v", folder, read.Stores)
+	}
+}

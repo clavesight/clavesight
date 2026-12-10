@@ -1,0 +1,593 @@
+package ikescan
+
+// This file runs the IKE scan. It is the place to start reading.
+//
+// IKE is how IPsec VPNs (including Windows Always On VPN and RRAS) set up
+// their keys. It runs over UDP: port 500 normally, or port 4500 when NAT
+// traversal is in use.
+//
+// THE TRICK
+//
+// Like the TLS scanner, we make many attempts, each offering a narrow
+// choice. To see whether the server accepts an offer, we propose it with
+// one key exchange group, but deliberately send our key for a DIFFERENT
+// group. The rules (RFC 7296 section 1.2) then make the server answer:
+//
+//	INVALID_KE_PAYLOAD  "your offer is fine, but send a key for my group"
+//	                    = the offer is ACCEPTED
+//	NO_PROPOSAL_CHOSEN  = the offer is NOT accepted
+//
+// This means we never need to create real keys for each group (including
+// the large post-quantum ones), and the server never sets up any state.
+//
+// The steps, in order (see Scan):
+//
+//  1. Is anyone answering in IKEv2?
+//  2. Which key exchange groups are accepted?
+//  3. Which encryption, PRF and integrity algorithms are accepted? (Each is
+//     tested alongside a group found in step 2.)
+//  4. Which post-quantum additional key exchanges (ML-KEM) are accepted?
+//  5. One real offer of everything, to see what the server picks and which
+//     signature hashes and features it announces.
+//  6. Does the server still speak the deprecated IKEv1?
+
+import (
+	"bytes"
+	"crypto/ecdh"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"net"
+	"time"
+)
+
+// Scanner holds the settings for scanning one IKE server.
+type Scanner struct {
+	// Address is the "ip:port" to send to.
+	Address string
+
+	// Timeout is how long to wait for each answer, in total, including
+	// re-sends (UDP messages can be lost).
+	Timeout time.Duration
+
+	// NATTraversal must be true for port 4500. Messages on that port start
+	// with four zero bytes (the "non-ESP marker", RFC 3948).
+	NATTraversal bool
+
+	// problems collects things that went wrong, for the report.
+	problems []string
+}
+
+// errNoAnswer means the server did not answer at all.
+var errNoAnswer = errors.New("no answer")
+
+// Scan scans the server and returns the report. Problems along the way are
+// listed in the report's "problems" field rather than stopping the scan.
+func (s *Scanner) Scan() *Report {
+	if s.Timeout == 0 {
+		s.Timeout = 5 * time.Second
+	}
+	report := &Report{
+		IKEv1:                  "not detected",
+		NonCompliant:           []string{},
+		NotCoveredByPolicy:     []string{},
+		KeyExchange:            []AlgorithmReport{},
+		PostQuantumKeyExchange: []AlgorithmReport{},
+		Encryption:             []AlgorithmReport{},
+		PRF:                    []AlgorithmReport{},
+		Integrity:              []AlgorithmReport{},
+		SignatureHashes:        []AlgorithmReport{},
+		Features:               []string{},
+		Notes: []string{
+			"The authentication method (certificate or pre-shared key) and the server's certificate are sent encrypted, so this tool does not see them.",
+		},
+	}
+
+	s.scanIKEv2(report)
+
+	// Step 6: IKEv1.
+	if description, enabled := s.checkIKEv1(); description != "" {
+		report.IKEv1 = description
+		report.IKEv1Detected = enabled
+	}
+
+	report.Problems = s.problems
+	if report.Problems == nil {
+		report.Problems = []string{}
+	}
+	return report
+}
+
+// scanIKEv2 runs steps 1 to 5.
+func (s *Scanner) scanIKEv2(report *Report) {
+	// Step 1: is anyone answering in IKEv2? Offer everything we know.
+	response, err := s.send(allProposals(allGroupIDs(), nil), groupForKey(nil))
+	if err != nil {
+		s.addProblem("no IKEv2 answer: the port may be closed or filtered, or the server may ignore unknown peers (" + err.Error() + ")")
+		return
+	}
+	if response.MajorVersion != 2 {
+		s.addProblem("the server answered the IKEv2 request in IKE version 1, so it does not support IKEv2")
+		return
+	}
+	report.IKEv2Supported = true
+
+	// Step 2: key exchange groups, one at a time.
+	supportedGroups := []uint16{}
+	for _, group := range keyExchangeGroups {
+		if s.accepts(allProposals([]uint16{group.ID}, nil), []uint16{group.ID}) {
+			report.KeyExchange = append(report.KeyExchange, describe(group))
+			supportedGroups = append(supportedGroups, group.ID)
+		}
+	}
+	if len(supportedGroups) == 0 {
+		// If the offer of everything in step 1 was refused as well, the
+		// server cannot be counted as supporting IKEv2.
+		if _, refused := response.findNotify(notifyNoProposalChosen); refused {
+			report.IKEv2Supported = false
+			report.IKEv2Refused = true
+			s.addProblem("the server answered in IKEv2 but accepted nothing offered, so no IKEv2 algorithms are listed")
+			return
+		}
+		s.addProblem("the server accepted none of the key exchange groups tested, so its other algorithms could not be tested")
+		return
+	}
+
+	// For the remaining tests, offer ALL the accepted groups. A server may
+	// allow an algorithm with some groups only (for example AES-GCM with
+	// ECP-384, and AES-CBC with MODP-2048), so offering just one group would
+	// miss algorithms.
+
+	// Step 3: encryption, PRF and integrity, one at a time. AEAD
+	// encryption (GCM, CCM, ChaCha20) must go in a proposal without an
+	// integrity algorithm; the others need one.
+	for _, e := range encryptionAlgorithms {
+		p := proposal{Transforms: []transform{{Type: transformEncryption, ID: e.ID, KeyBits: e.KeyBits}}}
+		p.Transforms = append(p.Transforms, transformsOf(transformPRF, prfAlgorithms)...)
+		if !e.AEAD {
+			p.Transforms = append(p.Transforms, transformsOf(transformIntegrity, integrityAlgorithms)...)
+		}
+		p.Transforms = append(p.Transforms, transformsOf(transformKeyExchange, groupsByID(supportedGroups))...)
+		if s.accepts([]proposal{p}, supportedGroups) {
+			report.Encryption = append(report.Encryption, describe(e))
+		}
+	}
+	for _, prf := range prfAlgorithms {
+		if s.accepts(proposalsWith(supportedGroups, []algorithm{prf}, integrityAlgorithms, nil), supportedGroups) {
+			report.PRF = append(report.PRF, describe(prf))
+		}
+	}
+	for _, integrity := range integrityAlgorithms {
+		// Integrity only applies to non-AEAD encryption, so offer only
+		// the non-AEAD proposal.
+		p := proposalsWith(supportedGroups, prfAlgorithms, []algorithm{integrity}, nil)[1]
+		if s.accepts([]proposal{p}, supportedGroups) {
+			report.Integrity = append(report.Integrity, describe(integrity))
+		}
+	}
+
+	// Step 4: post-quantum additional key exchanges, one at a time.
+	for _, pq := range postQuantumKeyExchanges {
+		extra := []transform{{Type: transformAdditional1, ID: pq.ID}}
+		if s.accepts(proposalsWith(supportedGroups, prfAlgorithms, integrityAlgorithms, extra), supportedGroups) {
+			report.PostQuantumKeyExchange = append(report.PostQuantumKeyExchange, describe(pq))
+		}
+	}
+	// Some servers (Windows is one) ignore the post-quantum part of an
+	// offer and accept it whatever it says. So offer an exchange that does
+	// not exist: if that is accepted too, the results above mean nothing.
+	if len(report.PostQuantumKeyExchange) > 0 {
+		madeUp := []transform{{Type: transformAdditional1, ID: madeUpExchange}}
+		if s.accepts(proposalsWith(supportedGroups, prfAlgorithms, integrityAlgorithms, madeUp), supportedGroups) {
+			report.PostQuantumKeyExchange = []AlgorithmReport{}
+			report.Notes = append(report.Notes, "The server ignores the post-quantum part of an offer (it also accepted a key exchange that does not exist), so no post-quantum support is counted.")
+		}
+	}
+	if len(report.PostQuantumKeyExchange) == 0 {
+		report.Notes = append(report.Notes, "No post-quantum (ML-KEM) key exchange is offered.")
+	}
+
+	// Step 5: one real offer, to see the server's own choice and the
+	// features it announces.
+	s.realOffer(report, supportedGroups)
+}
+
+// realOffer sends a genuine offer of everything, with a real public key for
+// a group the server accepts, and records what comes back.
+func (s *Scanner) realOffer(report *Report, supportedGroups []uint16) {
+	group, keyData := realKeyExchange(supportedGroups)
+	if keyData == nil {
+		s.addProblem("could not make a key for any accepted group, so the server's own choice and announced features were not checked")
+		return
+	}
+
+	proposals := allProposals([]uint16{group}, nil)
+	response, err := s.send(proposals, keyExchangeChoice{group, keyData})
+	if err == nil && response.Chosen == nil {
+		// The server may insist on a post-quantum key exchange as well.
+		response, err = s.send(withPostQuantum(proposals), keyExchangeChoice{group, keyData})
+	}
+	if err != nil {
+		s.addProblem("the full offer got no answer: " + err.Error())
+		return
+	}
+	if response.Chosen == nil {
+		s.addProblem("the server did not accept the full offer, so its own choice and announced features were not checked")
+		return
+	}
+
+	// What did the server pick?
+	choice := &ServerChoiceReport{}
+	for _, t := range response.Chosen.Transforms {
+		switch t.Type {
+		case transformEncryption:
+			choice.Encryption = nameOf(encryptionAlgorithms, t)
+		case transformPRF:
+			choice.PRF = nameOf(prfAlgorithms, t)
+		case transformIntegrity:
+			choice.Integrity = nameOf(integrityAlgorithms, t)
+		case transformKeyExchange:
+			choice.KeyExchange = nameOf(keyExchangeGroups, t)
+		}
+	}
+	report.ServerChoice = choice
+
+	// Signature hashes (RFC 7427): a list of 2-byte numbers.
+	if hashes, found := response.findNotify(notifySignatureHashAlgorithms); found {
+		report.Features = append(report.Features, "signature authentication with negotiated hash algorithms (RFC 7427)")
+		for i := 0; i+1 < len(hashes.Data); i += 2 {
+			id := uint16(hashes.Data[i])<<8 | uint16(hashes.Data[i+1])
+			if h, known := findAlgorithm(signatureHashes, id, 0); known {
+				report.SignatureHashes = append(report.SignatureHashes, describe(h))
+			} else {
+				report.SignatureHashes = append(report.SignatureHashes, AlgorithmReport{Name: fmt.Sprintf("unknown hash %d", id), ID: int(id)})
+			}
+		}
+	}
+
+	report.CertificateRequested = response.CertificateRequests > 0
+	report.CertificateAuthoritiesRequested = response.CertificateAuthorities
+	if report.CertificateRequested && len(report.SignatureHashes) == 0 {
+		report.Notes = append(report.Notes,
+			"The server asks for certificates but did not list signature hash algorithms; it may only support legacy RSA signatures, which use SHA-1.")
+	}
+
+	// Other features.
+	if _, found := response.findNotify(notifyFragmentationSupported); found {
+		report.Features = append(report.Features, "IKE fragmentation (RFC 7383)")
+	}
+	if _, found := response.findNotify(notifyIntermediateExchangeAllow); found {
+		report.Features = append(report.Features, "intermediate exchange (RFC 9242, needed for post-quantum key exchange)")
+	}
+	if _, found := response.findNotify(notifyUsePPK); found {
+		report.Features = append(report.Features, "post-quantum preshared keys (RFC 8784)")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Building offers
+// ---------------------------------------------------------------------------
+
+// keyExchangeChoice is the key exchange value we send: a group, and the
+// public value for it.
+type keyExchangeChoice struct {
+	Group uint16
+	Data  []byte
+}
+
+// proposalsWith builds our usual pair of proposals, using the given
+// groups, PRFs and integrity algorithms, every encryption algorithm, and
+// any extra transforms (used for post-quantum key exchange):
+//
+//	proposal 1: AEAD encryption, PRFs, groups          (no integrity)
+//	proposal 2: other encryption, PRFs, integrity, groups
+func proposalsWith(groups []uint16, prfs []algorithm, integrity []algorithm, extra []transform) []proposal {
+	first := proposal{}
+	first.Transforms = append(first.Transforms, transformsOf(transformEncryption, aeadOnly(encryptionAlgorithms))...)
+	first.Transforms = append(first.Transforms, transformsOf(transformPRF, prfs)...)
+	first.Transforms = append(first.Transforms, transformsOf(transformKeyExchange, groupsByID(groups))...)
+	first.Transforms = append(first.Transforms, extra...)
+
+	second := proposal{}
+	second.Transforms = append(second.Transforms, transformsOf(transformEncryption, nonAEADOnly(encryptionAlgorithms))...)
+	second.Transforms = append(second.Transforms, transformsOf(transformPRF, prfs)...)
+	second.Transforms = append(second.Transforms, transformsOf(transformIntegrity, integrity)...)
+	second.Transforms = append(second.Transforms, transformsOf(transformKeyExchange, groupsByID(groups))...)
+	second.Transforms = append(second.Transforms, extra...)
+
+	return []proposal{first, second}
+}
+
+// allProposals offers every algorithm we know, with the given groups.
+func allProposals(groups []uint16, extra []transform) []proposal {
+	return proposalsWith(groups, prfAlgorithms, integrityAlgorithms, extra)
+}
+
+// allGroupIDs returns the number of every group we know.
+func allGroupIDs() []uint16 {
+	ids := []uint16{}
+	for _, g := range keyExchangeGroups {
+		ids = append(ids, g.ID)
+	}
+	return ids
+}
+
+// groupsByID turns group numbers back into algorithm entries.
+func groupsByID(ids []uint16) []algorithm {
+	result := []algorithm{}
+	for _, id := range ids {
+		if g, found := findAlgorithm(keyExchangeGroups, id, 0); found {
+			result = append(result, g)
+		}
+	}
+	return result
+}
+
+// groupForKey picks the group for our deliberately mismatched key: one that
+// is NOT among the groups being offered. MODP-2048 is used where possible,
+// then ECP-256, then any other group we know. The public value is random
+// bytes of the right size; the server rejects the mismatch before looking at
+// them.
+func groupForKey(offered []uint16) keyExchangeChoice {
+	candidates := append([]uint16{14, 19}, allGroupIDs()...)
+	for _, candidate := range candidates {
+		if !containsID(offered, candidate) {
+			data := make([]byte, keyExchangeSize(candidate))
+			_, _ = rand.Read(data)
+			data[0] &= 0x7f // keep a MODP value below the prime
+			return keyExchangeChoice{candidate, data}
+		}
+	}
+	// The server accepts every group we know, so name one from the numbers
+	// set aside for private use, which cannot be among those offered.
+	return keyExchangeChoice{privateUseGroup, make([]byte, 256)}
+}
+
+// madeUpExchange is a key exchange number from the range set aside for
+// private use, which no real server will recognise.
+const madeUpExchange = 60000
+
+// privateUseGroup is a group number reserved for private use (RFC 7296).
+const privateUseGroup = 1024
+
+// realKeyExchange makes a genuine public value for the first group in the
+// list we can make one for. It returns a nil value if there is none.
+func realKeyExchange(groups []uint16) (uint16, []byte) {
+	for _, group := range groups {
+		switch group {
+		case 31: // Curve25519
+			if key, err := ecdh.X25519().GenerateKey(rand.Reader); err == nil {
+				return group, key.PublicKey().Bytes()
+			}
+		case 19, 20, 21: // NIST curves: IKE sends x and y without the leading 0x04
+			curves := map[uint16]ecdh.Curve{19: ecdh.P256(), 20: ecdh.P384(), 21: ecdh.P521()}
+			if key, err := curves[group].GenerateKey(rand.Reader); err == nil {
+				return group, key.PublicKey().Bytes()[1:]
+			}
+		case 2, 5, 14, 15, 16, 17, 18:
+			// For these MODP groups any value between 1 and the prime
+			// is a valid public value, and the primes start with 64 one
+			// bits, so a random value with the top bit cleared will do.
+			data := make([]byte, keyExchangeSize(group))
+			_, _ = rand.Read(data)
+			data[0] &= 0x7f
+			return group, data
+		}
+	}
+	return 0, nil
+}
+
+// ---------------------------------------------------------------------------
+// Sending and receiving
+// ---------------------------------------------------------------------------
+
+// accepts reports whether the server accepts the proposals, using the
+// mismatched-key trick described at the top of this file. offeredGroups
+// are the groups in the proposals, so the key can avoid them.
+//
+// A server may insist on a post-quantum additional key exchange, and then
+// refuses any offer without one. So a refused offer is tried once more with
+// ML-KEM included. (Putting both in one message would make it too large to
+// cross some networks in one piece.)
+func (s *Scanner) accepts(proposals []proposal, offeredGroups []uint16) bool {
+	if s.acceptsAsGiven(proposals, offeredGroups) {
+		return true
+	}
+	if hasPostQuantum(proposals) {
+		return false
+	}
+	return s.acceptsAsGiven(withPostQuantum(proposals), offeredGroups)
+}
+
+// hasPostQuantum reports whether the proposals already offer a post-quantum
+// additional key exchange.
+func hasPostQuantum(proposals []proposal) bool {
+	for _, p := range proposals {
+		for _, t := range p.Transforms {
+			if t.Type == transformAdditional1 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withPostQuantum returns copies of the proposals with every post-quantum
+// additional key exchange added.
+func withPostQuantum(proposals []proposal) []proposal {
+	result := []proposal{}
+	for _, p := range proposals {
+		copied := proposal{Transforms: append([]transform{}, p.Transforms...)}
+		copied.Transforms = append(copied.Transforms, transformsOf(transformAdditional1, postQuantumKeyExchanges)...)
+		result = append(result, copied)
+	}
+	return result
+}
+
+// acceptsAsGiven sends exactly these proposals and reads the answer.
+func (s *Scanner) acceptsAsGiven(proposals []proposal, offeredGroups []uint16) bool {
+	response, err := s.send(proposals, groupForKey(offeredGroups))
+	if err != nil {
+		s.addProblem("some IKEv2 offers got no answer, so results may be incomplete")
+		return false
+	}
+	if _, found := response.findNotify(notifyInvalidKEPayload); found {
+		return true
+	}
+	if _, found := response.findNotify(notifyNoProposalChosen); found {
+		return false
+	}
+	if response.Chosen != nil {
+		return true // accepted outright
+	}
+	for _, n := range response.Notifies {
+		if n.Type < 16384 { // numbers below 16384 are errors
+			s.addProblem(fmt.Sprintf("the server answered some offers with IKEv2 error %d", n.Type))
+		}
+	}
+	return false
+}
+
+// send sends one IKE_SA_INIT request and returns the parsed answer. If the
+// server asks for a cookie, it sends the request again with the cookie.
+func (s *Scanner) send(proposals []proposal, key keyExchangeChoice) (*ikeResponse, error) {
+	request := ikeRequest{
+		InitiatorSPI:     newSPI(),
+		Proposals:        proposals,
+		KeyExchangeGroup: key.Group,
+		KeyExchangeData:  key.Data,
+	}
+
+	for attempt := 0; attempt < 2; attempt++ {
+		reply, err := s.exchange(buildIKEv2Request(request), request.InitiatorSPI)
+		if err != nil {
+			return nil, err
+		}
+		response, err := parseIKEv2Message(reply)
+		if err != nil {
+			return nil, err
+		}
+
+		cookie, found := response.findNotify(notifyCookie)
+		if !found || request.Cookie != nil {
+			return response, nil
+		}
+		request.Cookie = cookie.Data // try again with the cookie
+	}
+	return nil, errors.New("the server kept asking for a cookie")
+}
+
+// checkIKEv1 sends the IKEv1 probes and describes the answer. The
+// description is "" if there was no IKEv1 answer; enabled is true only if
+// the server accepted a proposal.
+func (s *Scanner) checkIKEv1() (description string, enabled bool) {
+	for _, offer := range ikev1Offers {
+		cookie := newSPI()
+		reply, err := s.exchange(buildIKEv1Probe(cookie, offer), cookie)
+		if err != nil {
+			break // silence: do not wait again for each further offer
+		}
+		answer, accepted := describeIKEv1Reply(reply)
+		if accepted {
+			return answer, true
+		}
+		if answer == "" {
+			break
+		}
+		description = answer
+	}
+	return description, false
+}
+
+// exchange sends a message and waits for the reply that belongs to it
+// (identified by our SPI in its first 8 bytes). UDP messages can be lost,
+// so it sends up to three times within the timeout.
+func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
+	conn, err := net.DialTimeout("udp", s.Address, s.Timeout)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	if s.NATTraversal {
+		message = append([]byte{0, 0, 0, 0}, message...)
+	}
+
+	wait := s.Timeout / 3
+	buffer := make([]byte, 65536)
+	for attempt := 0; attempt < 3; attempt++ {
+		if _, err := conn.Write(message); err != nil {
+			return nil, err
+		}
+		if err := conn.SetReadDeadline(time.Now().Add(wait)); err != nil {
+			return nil, err
+		}
+
+		// Read until our reply arrives or the wait runs out. Anything
+		// else (for example a late reply to an earlier attempt) is
+		// ignored.
+		for {
+			n, err := conn.Read(buffer)
+			if err != nil {
+				var netErr net.Error
+				if errors.As(err, &netErr) && netErr.Timeout() {
+					break // wait over: send again
+				}
+				return nil, err // for example "connection refused": port closed
+			}
+			reply := buffer[:n]
+			if s.NATTraversal {
+				if len(reply) < 4 || !bytes.Equal(reply[:4], []byte{0, 0, 0, 0}) {
+					continue
+				}
+				reply = reply[4:]
+			}
+			if len(reply) >= 8 && bytes.Equal(reply[:8], spi) {
+				return append([]byte{}, reply...), nil
+			}
+		}
+	}
+	return nil, errNoAnswer
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+// describe turns an algorithm into its report entry.
+func describe(a algorithm) AlgorithmReport {
+	return AlgorithmReport{
+		Name:       a.Name,
+		ID:         int(a.ID),
+		KeyBits:    int(a.KeyBits),
+		Primitives: a.Primitives,
+	}
+}
+
+// nameOf names a transform the server chose.
+func nameOf(list []algorithm, t transform) string {
+	if a, found := findAlgorithm(list, t.ID, t.KeyBits); found {
+		return a.Name
+	}
+	return fmt.Sprintf("unknown algorithm %d", t.ID)
+}
+
+// containsID reports whether a list of numbers contains the given number.
+func containsID(list []uint16, id uint16) bool {
+	for _, item := range list {
+		if item == id {
+			return true
+		}
+	}
+	return false
+}
+
+// addProblem notes a problem for the report, once.
+func (s *Scanner) addProblem(problem string) {
+	for _, existing := range s.problems {
+		if existing == problem {
+			return
+		}
+	}
+	s.problems = append(s.problems, problem)
+}

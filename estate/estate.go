@@ -1,0 +1,348 @@
+// Package estate builds the post-quantum readiness report of a whole
+// environment from a results file: which servers, clients and machines are
+// not ready, why, and which server runs on which machine.
+//
+// It judges one thing only: can post-quantum key exchange (ML-KEM, or
+// sntrup761 for SSH) be used? That is what protects traffic recorded today
+// from being decrypted later. It is worked out from the facts in the
+// reports; the security policy plays no part. Certificates and signatures
+// are not considered in the answer: a machine's own certificates are shown
+// beside it (Item.Certificates), for information only.
+//
+// Build collects everything once; text.go, csv.go and html.go only lay it
+// out, so the three always agree.
+package estate
+
+import (
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/clavesight/host/hostscan"
+	"github.com/clavesight/results"
+	"github.com/clavesight/scanner"
+)
+
+// The answers. They are the host scan's, so the words match everywhere.
+const (
+	Yes     = hostscan.ReadyYes
+	Partly  = hostscan.ReadyPartly
+	No      = hostscan.ReadyNo
+	Unknown = hostscan.ReadyUnknown
+	None    = hostscan.ReadyNone // a machine with no TLS or SSH software found
+)
+
+// Report is the whole readiness report.
+type Report struct {
+	Source   string    `json:"source"` // the results file (and site)
+	Made     time.Time `json:"made"`
+	Servers  []Item    `json:"servers"`
+	Machines []Item    `json:"machines"`
+	Clients  []Item    `json:"clients"`
+
+	// Images are the container images found on machines, each judged alone.
+	Images []Item `json:"images"`
+
+	// NotScanned lists targets whose latest scan failed.
+	NotScanned []string `json:"not_scanned"`
+}
+
+// Item is one server, machine or client.
+type Item struct {
+	Name    string `json:"name"`
+	Site    string `json:"site,omitempty"`
+	Service string `json:"service"` // for a machine, its operating system
+	Answer  string `json:"answer"`  // Yes, Partly, No, Unknown or None
+
+	// TLS and SSH are a machine's two answers. DataAtRest (encrypted disks)
+	// is shown beside them but does not change Answer.
+	TLS        string `json:"tls,omitempty"`
+	SSH        string `json:"ssh,omitempty"`
+	DataAtRest string `json:"data_at_rest,omitempty"`
+
+	// Reasons say why. For a machine they are the parts that are not
+	// ready (or all of them, if it is ready).
+	Reasons []string `json:"reasons"`
+
+	// RunsOn names the machine a server or client is on, with that
+	// machine's answer; NotLinked says why it could not be told.
+	RunsOn       string `json:"runs_on,omitempty"`
+	RunsOnAnswer string `json:"runs_on_answer,omitempty"`
+	NotLinked    string `json:"not_linked,omitempty"`
+
+	// Certificates is the host scan's answer for the machine's own
+	// certificates, and CertificateLines one line for each, with the
+	// service that uses it. For information only: they never change Answer
+	// (a certificate's signature matters when a quantum computer can break
+	// it, not for traffic recorded today).
+	Certificates     string   `json:"certificates,omitempty"`
+	CertificateLines []string `json:"certificate_lines,omitempty"`
+
+	// TPM is a machine's security chip, for information only.
+	TPM string `json:"tpm,omitempty"`
+
+	// Serves lists the servers found to run on a machine.
+	Serves []string `json:"serves,omitempty"`
+
+	Checked time.Time `json:"checked"` // when it was scanned
+}
+
+// Count is how many items gave each answer.
+type Count struct {
+	No, Partly, Unknown, Yes, None, Total int
+}
+
+// CountItems counts a list's answers.
+func CountItems(items []Item) Count {
+	count := Count{Total: len(items)}
+	for _, item := range items {
+		switch item.Answer {
+		case No:
+			count.No++
+		case Partly:
+			count.Partly++
+		case Yes:
+			count.Yes++
+		case None:
+			count.None++
+		default:
+			count.Unknown++
+		}
+	}
+	return count
+}
+
+// Build makes the report from the newest records (results.Latest).
+func Build(servers, clients, hosts []results.Record, failed []string, source string) *Report {
+	report := &Report{
+		Source:     source,
+		Made:       time.Now().UTC(),
+		Servers:    []Item{},
+		Machines:   []Item{},
+		Clients:    []Item{},
+		Images:     []Item{},
+		NotScanned: append([]string{}, failed...),
+	}
+
+	// The machines first, so servers can be linked to them.
+	machines := map[string]*Item{} // by results.HostKey
+	for _, record := range hosts {
+		item := machineItem(record)
+		machines[results.HostKey(record)] = &item
+	}
+
+	// link fills in which machine a server or client is on.
+	link := func(item *Item, record results.Record, address string, local, isServer bool) {
+		match := results.MatchHost(record, address, local, hosts)
+		item.NotLinked = match.Why
+		if match.Host == nil {
+			return
+		}
+		machine := machines[results.HostKey(*match.Host)]
+		item.RunsOn, item.RunsOnAnswer = machine.Name, machine.Answer
+		if isServer {
+			machine.Serves = append(machine.Serves, item.Name)
+		}
+	}
+
+	for _, record := range servers {
+		// A server that redirected to another (-follow-redirects) has the
+		// other's scan inside its report: each gets its own line.
+		name := results.ServerLabel(record)
+		for server := record.Server; server != nil; server = server.RedirectScan {
+			item := serverItem(server)
+			item.Name, item.Site, item.Checked = name, record.Site, record.SavedAt
+			target := server.Target
+			local := results.IsLocal(target.Host) || results.IsLocal(target.IPAddress)
+			link(&item, record, target.IPAddress, local, true)
+			report.Servers = append(report.Servers, item)
+			if next := server.RedirectScan; next != nil {
+				name = next.Target.Host + ":" + next.Target.Port + " (redirected from " + results.ServerLabel(record) + ")"
+			}
+		}
+	}
+
+	for _, record := range clients {
+		item := clientItem(record.Client)
+		item.Name, item.Site, item.Checked = results.ClientLabel(record), record.Site, record.SavedAt
+		address := record.Client.Client.IPAddress
+		link(&item, record, address, results.IsLocal(address), false)
+		report.Clients = append(report.Clients, item)
+	}
+
+	for _, record := range hosts {
+		report.Machines = append(report.Machines, *machines[results.HostKey(record)])
+	}
+
+	for _, record := range hosts {
+		report.Images = append(report.Images, imageItems(record)...)
+	}
+
+	worstFirst(report.Images)
+	worstFirst(report.Servers)
+	worstFirst(report.Machines)
+	worstFirst(report.Clients)
+	return report
+}
+
+// worstFirst sorts: not ready, partly, unknown, ready; then by name.
+func worstFirst(items []Item) {
+	rank := map[string]int{No: 0, Partly: 1, Unknown: 2, Yes: 3, None: 4}
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if rank[a.Answer] != rank[b.Answer] {
+			return rank[a.Answer] < rank[b.Answer]
+		}
+		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
+	})
+}
+
+// serverItem answers for one server scan.
+func serverItem(server *scanner.Report) Item {
+	item := Item{Service: server.Service}
+	var reason string
+	switch {
+	case server.VNC != nil:
+		item.Answer, reason = vncAnswer(server.VNC, server.TLS)
+	case server.TLS != nil && server.TLSStrict != nil:
+		// SQL Server answers in two ways, which can differ.
+		first, firstWhy := tlsAnswer(server.TLS)
+		second, secondWhy := tlsAnswer(server.TLSStrict)
+		item.Answer = first
+		if first != second {
+			item.Answer = Partly
+			if first != Yes && second != Yes {
+				item.Answer = No
+			}
+		}
+		item.Reasons = []string{"TDS 7 mode: " + firstWhy, "TDS 8 strict mode: " + secondWhy}
+		return item
+	case server.TLS != nil:
+		item.Answer, reason = tlsAnswer(server.TLS)
+	case server.TLSStrict != nil:
+		item.Answer, reason = tlsAnswer(server.TLSStrict)
+	case server.SSH != nil:
+		item.Answer, reason = sshAnswer(server.SSH.KeyExchange)
+	case server.IKE != nil:
+		item.Answer, reason = ikeAnswer(server.IKE)
+	case server.Oracle != nil:
+		item.Answer, reason = No, "Oracle Net without TLS has no post-quantum key exchange"
+	case server.PPTP != nil:
+		item.Answer, reason = No, "PPTP has no post-quantum key exchange"
+	default:
+		item.Answer, reason = Unknown, "the report has no results"
+	}
+	item.Reasons = []string{reason}
+	return item
+}
+
+// machineItem turns a host scan's own readiness summary into an item.
+// imageItems are the container images found on one machine.
+func imageItems(record results.Record) []Item {
+	items := []Item{}
+	if record.Host.PQReadiness == nil {
+		return items
+	}
+	for _, image := range record.Host.PQReadiness.Images {
+		item := Item{Name: image.Name, Site: record.Site, Service: "on " + results.HostLabel(record),
+			TLS: image.TLS, SSH: image.SSH, Answer: combine(image.TLS, image.SSH),
+			Reasons: []string{}, Checked: record.SavedAt}
+		for _, part := range hostscan.GroupParts(image.Parts) {
+			if item.Answer == Yes || part.PostQuantum != Yes {
+				item.Reasons = append(item.Reasons, part.Protocol+": "+part.What+": "+part.Why+" ("+part.Path+")"+part.Copies())
+			}
+		}
+		items = append(items, item)
+	}
+	return items
+}
+
+func machineItem(record results.Record) Item {
+	machine := record.Host.Machine
+	item := Item{
+		Name:    results.HostLabel(record),
+		Site:    record.Site,
+		Service: machine.OSName,
+		Checked: record.SavedAt,
+		Reasons: []string{},
+	}
+	if chip := record.Host.TPM; chip != nil {
+		item.TPM = chip.String()
+	}
+	readiness := record.Host.PQReadiness
+	if readiness == nil {
+		item.Answer = Unknown
+		item.Reasons = []string{"scanned by an older version of clavesight: run \"clavesight host\" there again"}
+		return item
+	}
+	item.TLS, item.SSH, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.DataAtRest
+	item.Answer = combine(readiness.TLS, readiness.SSH)
+
+	// What is in use first, listening before the rest; unused finds last.
+	rank := map[string]int{hostscan.UseListening: 0, hostscan.UseRunning: 1, "": 2, hostscan.UseNotSeen: 3}
+	parts := slices.Clone(readiness.Parts)
+	sort.SliceStable(parts, func(i, j int) bool { return rank[parts[i].Use] < rank[parts[j].Use] })
+
+	item.Certificates = readiness.Certificates
+	for _, part := range parts {
+		if part.Protocol == "Certificate" {
+			item.CertificateLines = append(item.CertificateLines, certificateLine(part))
+		}
+	}
+	for _, part := range hostscan.GroupParts(parts) {
+		if part.Protocol == "Certificate" {
+			continue // listed on their own, for information
+		}
+		if (item.Answer == Yes && part.Protocol != "Disk") || part.PostQuantum != Yes {
+			reason := part.Protocol + ": " + part.What + ": " + part.Why
+			if part.Path != "" {
+				reason += " (" + part.Path + ")" + part.Copies()
+			}
+			if part.In != "" {
+				reason += " in " + part.In
+			}
+			switch part.Use {
+			case hostscan.UseListening, hostscan.UseRunning:
+				reason += " [in use: " + part.UsedBy + "]"
+			case hostscan.UseNotSeen:
+				reason += " [on disk, not running]"
+			}
+			item.Reasons = append(item.Reasons, reason)
+		}
+	}
+	return item
+}
+
+// certificateLine is one machine certificate as a line: what it is, the
+// answer for its key and chain, and the service using it.
+func certificateLine(part hostscan.PQPart) string {
+	line := part.What + ": " + part.PostQuantum + " (" + part.Why + ")"
+	switch part.Use {
+	case hostscan.UseListening, hostscan.UseRunning:
+		line += " [used by " + part.UsedBy + ", running]"
+	case hostscan.UseNotSeen:
+		line += " [named by " + part.UsedBy + ", not running]"
+	default:
+		if part.UsedBy != "" {
+			line += " [named by " + part.UsedBy + "]"
+		}
+	}
+	return line
+}
+
+// combine makes one answer from a machine's TLS and SSH answers.
+func combine(tls, ssh string) string {
+	has := func(answer string) bool { return tls == answer || ssh == answer }
+	switch {
+	case has(Partly) || (has(Yes) && has(No)):
+		return Partly
+	case has(No):
+		return No
+	case has(Unknown):
+		return Unknown
+	case has(Yes):
+		return Yes
+	}
+	return None
+}

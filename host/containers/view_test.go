@@ -1,0 +1,54 @@
+package containers
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// Links and absolute paths inside a container must stay inside it.
+func TestViewStaysInContainer(t *testing.T) {
+	root := t.TempDir()
+	base, upper := "/var/lib/docker/overlay2/base/diff", "/var/lib/docker/overlay2/upper/diff"
+	write := func(path, text string) {
+		full := filepath.Join(root, path)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(path, target string) {
+		full := filepath.Join(root, path)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.Symlink(target, full); err != nil {
+			t.Skip("no symbolic links here:", err)
+		}
+	}
+	write("/etc/settings", "host")
+	write("/etc/only-on-host", "host")
+	write(base+"/etc/settings", "container")
+	link(upper+"/opt/app/absolute", "/etc/settings")
+	link(upper+"/opt/app/climbing", "../../../../../../../../etc/settings")
+	link(upper+"/opt/app/escape", "/etc/only-on-host")
+	link(upper+"/opt/app/loop", "loop")
+
+	names := &Names{Images: []Image{{Name: "image", Layers: []string{base, upper}}}}
+	view := names.View(root, upper+"/opt/app/absolute")
+	read := func(path string) string {
+		data, _ := os.ReadFile(view.Locate(path))
+		return string(data)
+	}
+	for _, path := range []string{upper + "/opt/app/absolute", upper + "/opt/app/climbing", "/etc/settings"} {
+		if got := read(path); got != "container" {
+			t.Errorf("%s: read %q, want the container's file", path, got)
+		}
+	}
+	for _, path := range []string{upper + "/opt/app/escape", upper + "/opt/app/loop", "/etc/only-on-host"} {
+		if got := read(path); got != "" {
+			t.Errorf("%s: read %q, want nothing", path, got)
+		}
+	}
+	if names.View(root, "/etc/settings") != nil {
+		t.Error("a host file was taken to be in a container")
+	}
+}

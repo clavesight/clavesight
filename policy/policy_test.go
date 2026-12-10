@@ -1,0 +1,735 @@
+package policy
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/host/diskcrypt"
+	"github.com/clavesight/host/dotnetprog"
+	"github.com/clavesight/host/goprog"
+	"github.com/clavesight/host/java"
+	"github.com/clavesight/host/libfiles"
+	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/protocols/ikescan"
+	"github.com/clavesight/protocols/oraclescan"
+	"github.com/clavesight/protocols/pptpscan"
+	"github.com/clavesight/protocols/sshscan"
+	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/protocols/vncscan"
+)
+
+// TestDefaultPolicyCoversEverything checks that every building block any
+// scanner can report is classified by the built-in policy, and that the
+// built-in policy has no entries nothing uses.
+func TestDefaultPolicyCoversEverything(t *testing.T) {
+	p := Default()
+
+	used := map[string]bool{}
+	for _, list := range [][]string{tlsscan.AllPrimitives(), sshscan.AllPrimitives(), ikescan.AllPrimitives(), oraclescan.AllPrimitives(), pptpscan.AllPrimitives(), vncscan.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
+		for _, primitive := range list {
+			used[primitive] = true
+			if _, found := p.Primitives[primitive]; !found {
+				t.Errorf("built-in policy does not classify primitive %q", primitive)
+			}
+		}
+	}
+	for _, primitive := range p.PrimitiveNames() {
+		if !used[primitive] {
+			t.Errorf("built-in policy classifies %q, but no scanner uses it", primitive)
+		}
+	}
+}
+
+func TestClassifyTakesTheWorst(t *testing.T) {
+	p := Default()
+	tests := []struct {
+		primitives []string
+		want       string
+		wantReason string
+	}{
+		{[]string{"AES-256", "GCM"}, Recommended, ""},
+		{[]string{"AES-256", "CBC"}, Acceptable, "CBC: "},
+		{[]string{"ECDHE", "RSA", "3DES", "CBC", "HMAC-SHA-1"}, NonCompliant, "3DES: 64-bit block size; deprecated; HMAC-SHA-1: SHA-1 is deprecated"},
+		// Unknown primitives make the result unclassified...
+		{[]string{"AES-256", "Mystery-Cipher"}, Unclassified, "not covered by the policy: Mystery-Cipher"},
+		// ...unless something known is already non-compliant.
+		{[]string{"3DES", "Mystery-Cipher"}, NonCompliant, "3DES:"},
+		{nil, Unclassified, "not covered by the policy"},
+	}
+	for _, test := range tests {
+		got := p.Classify(ProtocolTLS, "some algorithm", test.primitives)
+		if got.Classification != test.want || !strings.Contains(got.Reason, test.wantReason) {
+			t.Errorf("Classify(%v) = %q (%q), want %q with reason containing %q",
+				test.primitives, got.Classification, got.Reason, test.want, test.wantReason)
+		}
+	}
+}
+
+func TestAlgorithmRuleWinsOverPrimitives(t *testing.T) {
+	p := Default()
+	p.Algorithms = map[string]map[string]Rule{
+		ProtocolTLS: {"TLS_RSA_WITH_3DES_EDE_CBC_SHA": {Classification: Acceptable, Reason: "temporary exception"}},
+	}
+	got := p.Classify(ProtocolTLS, "TLS_RSA_WITH_3DES_EDE_CBC_SHA", []string{"3DES"})
+	if got.Classification != Acceptable || got.Reason != "temporary exception" {
+		t.Errorf("got %+v, want the algorithm rule", got)
+	}
+	// The rule is for TLS only.
+	if got := p.Classify(ProtocolSSH, "TLS_RSA_WITH_3DES_EDE_CBC_SHA", []string{"3DES"}); got.Classification != NonCompliant {
+		t.Errorf("SSH classification = %q, want non-compliant", got.Classification)
+	}
+}
+
+// TestNoP256Policy loads the example policy file and checks P-256 is now
+// non-compliant everywhere, while everything else is as before.
+func TestNoP256Policy(t *testing.T) {
+	p, err := Load(filepath.Join("..", "policies", "no-p256.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p.Source, "extending the built-in policy") {
+		t.Errorf("source = %q", p.Source)
+	}
+
+	nonCompliant := [][]string{
+		{"P-256"},                     // TLS group / IKE group 19
+		{"ECDSA", "P-256", "SHA-256"}, // TLS signature scheme, SSH host key algorithm
+		{"P-256", "ML-KEM-768"},       // hybrid TLS group
+		{"ECDSA", "P-256"},            // certificate or host key
+		{"P-256", "SHA-256"},          // SSH key exchange
+	}
+	for _, primitives := range nonCompliant {
+		if got := p.Classify(ProtocolTLS, "x", primitives); got.Classification != NonCompliant || !strings.Contains(got.Reason, "moving away from P-256") {
+			t.Errorf("%v: got %+v, want non-compliant", primitives, got)
+		}
+	}
+	if got := p.Classify(ProtocolTLS, "x", []string{"X25519"}); got.Classification != Recommended {
+		t.Errorf("X25519 = %q, want still recommended", got.Classification)
+	}
+	if got := p.Classify(ProtocolTLS, "x", []string{"3DES"}); got.Classification != NonCompliant {
+		t.Errorf("3DES = %q, want still non-compliant (inherited from the built-in policy)", got.Classification)
+	}
+}
+
+// TestNoP256CAPolicy checks the "uses" section: P-256 is non-compliant
+// only for certificate authorities, and stays acceptable for key exchange
+// and a server's own key and signatures.
+func TestNoP256CAPolicy(t *testing.T) {
+	p, err := Load(filepath.Join("..", "policies", "no-p256-ca.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ecdsaP256 := []string{"ECDSA", "P-256"}
+	if got := p.ClassifyAs(ProtocolTLS, UseCertificateAuthority, "x", ecdsaP256); got.Classification != NonCompliant ||
+		!strings.Contains(got.Reason, "P-256: P-256 certificate authority keys") {
+		t.Errorf("CA key: got %+v, want non-compliant", got)
+	}
+	for _, use := range []string{UseEndEntity, UseKeyExchange, ""} {
+		if got := p.ClassifyAs(ProtocolTLS, use, "x", ecdsaP256); got.Classification == NonCompliant {
+			t.Errorf("use %q: got %+v, want P-256 still allowed", use, got)
+		}
+	}
+
+	// The same TLS report, classified with this policy: a server with a
+	// P-256 key and P-256 key exchange, whose intermediate CA has a
+	// P-256 key, under a root (from the trust store) with a P-384 key
+	// and a SHA-1 signature on itself.
+	report := &tlsscan.Report{
+		KeyExchange: tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}}}},
+		Certificates: []tlsscan.CertificateReport{{
+			Subject: "CN=www.test", Issuer: "CN=Intermediate",
+			PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+			SignatureAlgorithm: "ECDSA-SHA256",
+			IssuerKey:          &tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+			Chain: []tlsscan.ChainCertReport{
+				{
+					Subject: "CN=Intermediate", Issuer: "CN=Root",
+					PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+					SignatureAlgorithm: "ECDSA-SHA384",
+					IssuerKey:          &tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
+				},
+				{
+					Subject: "CN=Root", Issuer: "CN=Root", FromTrustStore: true,
+					PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
+					SignatureAlgorithm: "SHA1-RSA",
+				},
+			},
+		}},
+	}
+	p.ApplyTLS(report)
+
+	c := report.Certificates[0]
+	if report.KeyExchange.TLS13Groups[0].Classification == NonCompliant || c.PublicKey.Classification == NonCompliant {
+		t.Errorf("P-256 key exchange / server key = %q / %q, want allowed",
+			report.KeyExchange.TLS13Groups[0].Classification, c.PublicKey.Classification)
+	}
+	// The signature on the server certificate is classified as part of
+	// the server certificate; the P-256 key that made it is flagged on
+	// the intermediate's own certificate instead.
+	if c.SignatureClass == NonCompliant {
+		t.Errorf("server certificate's signature = %q, want allowed", c.SignatureClass)
+	}
+	intermediate, root := c.Chain[0], c.Chain[1]
+	if intermediate.PublicKey.Classification != NonCompliant {
+		t.Errorf("intermediate CA key = %q, want non-compliant", intermediate.PublicKey.Classification)
+	}
+	if intermediate.SignatureClass == NonCompliant || root.PublicKey.Classification == NonCompliant {
+		t.Errorf("P-384 signature / root key = %q / %q, want allowed", intermediate.SignatureClass, root.PublicKey.Classification)
+	}
+	if root.SignatureClass != "" {
+		t.Errorf("root's SHA-1 signature on itself = %q, want not classified", root.SignatureClass)
+	}
+	all := strings.Join(report.NonCompliant, "\n")
+	if !strings.Contains(all, "ECDSA P-256 in intermediate CA certificate CN=Intermediate") || len(report.NonCompliant) != 1 {
+		t.Errorf("non-compliant list:\n%s", all)
+	}
+}
+
+// TestRootAndIntermediateUses checks the two specific certificate
+// authority uses: a rule for one applies to that kind of CA only, a rule
+// for "certificate-authority" to both, and the more specific rule wins.
+func TestRootAndIntermediateUses(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	content := `{"name": "split", "extends_default": true, "uses": {
+		"certificate-authority":              {"RSA-2048": {"classification": "non-compliant", "reason": "CA keys of 3072 bits or more"}},
+		"certificate-authority-root":         {"RSA-2048": {"classification": "acceptable", "reason": "existing roots may run out"}},
+		"certificate-authority-intermediate": {"P-256": {"classification": "non-compliant", "reason": "new intermediates must be P-384"}}}}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rsa2048 := KeyPrimitives("RSA", 2048, "")
+	p256 := KeyPrimitives("ECDSA", 256, "P-256")
+	tests := []struct {
+		use        string
+		primitives []string
+		want       string
+	}{
+		{UseCertificateAuthorityRoot, rsa2048, Acceptable},           // its own rule wins
+		{UseCertificateAuthorityIntermediate, rsa2048, NonCompliant}, // the general CA rule
+		{UseCertificateAuthority, rsa2048, NonCompliant},             // the general CA rule
+		{UseEndEntity, rsa2048, Acceptable},                          // the built-in rule
+		{UseCertificateAuthorityIntermediate, p256, NonCompliant},    // its own rule
+		{UseCertificateAuthorityRoot, p256, Recommended},             // the built-in rule
+		{UseCertificateAuthority, p256, Recommended},                 // a specific rule does not apply upwards
+	}
+	for _, test := range tests {
+		if got := p.ClassifyAs(ProtocolTLS, test.use, "x", test.primitives); got.Classification != test.want {
+			t.Errorf("%s %v = %+v, want %s", test.use, test.primitives, got, test.want)
+		}
+	}
+}
+
+// TestSHA1RootAndIntermediates: a root's own SHA-1 signature is ignored,
+// an intermediate it signed with SHA-1 is flagged, and one it signed with
+// SHA-256 is not.
+func TestSHA1RootAndIntermediates(t *testing.T) {
+	root := tlsscan.ChainCertReport{
+		Subject: "CN=Root", Issuer: "CN=Root",
+		PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: "SHA1-RSA",
+	}
+	intermediate := func(name, signature string) tlsscan.ChainCertReport {
+		return tlsscan.ChainCertReport{
+			Subject: "CN=" + name, Issuer: "CN=Root",
+			PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: signature,
+			IssuerKey: &tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
+		}
+	}
+	report := &tlsscan.Report{Certificates: []tlsscan.CertificateReport{
+		{Subject: "CN=a.test", Issuer: "CN=Old", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
+			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsscan.ChainCertReport{intermediate("Old", "SHA1-RSA"), root}},
+		{Subject: "CN=b.test", Issuer: "CN=New", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
+			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsscan.ChainCertReport{intermediate("New", "SHA256-RSA"), root}},
+	}}
+	Default().ApplyTLS(report)
+
+	if got := report.Certificates[0].Chain[0].SignatureClass; got != NonCompliant {
+		t.Errorf("intermediate signed with SHA-1 = %q, want non-compliant", got)
+	}
+	if got := report.Certificates[1].Chain[0].SignatureClass; got == NonCompliant {
+		t.Errorf("intermediate signed with SHA-256 = %q, want allowed", got)
+	}
+	if got := report.Certificates[0].Chain[1].SignatureClass; got != "" {
+		t.Errorf("root's own SHA-1 signature = %q, want not classified", got)
+	}
+	if len(report.NonCompliant) != 1 || !strings.Contains(report.NonCompliant[0], "SHA1-RSA by RSA 4096 bits on intermediate CA certificate CN=Old") {
+		t.Errorf("non-compliant = %v", report.NonCompliant)
+	}
+}
+
+// TestSSHCertificateAuthorityKey checks that the key that signed an
+// OpenSSH host certificate is classified as a certificate authority key.
+func TestSSHCertificateAuthorityKey(t *testing.T) {
+	p, err := Load(filepath.Join("..", "policies", "no-p256-ca.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := &sshscan.Report{HostKeys: []sshscan.HostKeyReport{{
+		Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
+		Certificate: &sshscan.CertificateReport{SigningKeyAlgorithm: "ECDSA", SigningKeyBits: 256, SigningKeyCurve: "P-256", SigningKeySHA256: "SHA256:ca"},
+	}}}
+	p.ApplySSH(report)
+	key := report.HostKeys[0]
+	if key.Classification == NonCompliant || key.Certificate.SigningKeyClassification != NonCompliant {
+		t.Errorf("host key / CA key = %q / %q, want allowed / non-compliant", key.Classification, key.Certificate.SigningKeyClassification)
+	}
+}
+
+// TestSelfSignedServerCertificate checks that a self-signed server
+// certificate's signature on itself is not classified, as for a root.
+func TestSelfSignedServerCertificate(t *testing.T) {
+	report := &tlsscan.Report{Certificates: []tlsscan.CertificateReport{{
+		Subject: "CN=self.test", Issuer: "CN=self.test",
+		PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
+		SignatureAlgorithm: "SHA1-RSA",
+	}}}
+	Default().ApplyTLS(report)
+	if report.Certificates[0].SignatureClass != "" || len(report.NonCompliant) != 0 {
+		t.Errorf("signature = %q, non-compliant = %v; want neither", report.Certificates[0].SignatureClass, report.NonCompliant)
+	}
+}
+
+func TestLoadRejectsBadFiles(t *testing.T) {
+	tests := map[string]string{
+		"missing name":       `{"primitives": {}}`,
+		"bad classification": `{"name": "x", "primitives": {"P-256": {"classification": "forbidden"}}}`,
+		"misspelt field":     `{"name": "x", "primitivs": {}}`,
+		"unknown protocol":   `{"name": "x", "algorithms": {"smtp": {}}}`,
+		"unknown use":        `{"name": "x", "uses": {"ca": {"P-256": {"classification": "non-compliant"}}}}`,
+		"bad use rule":       `{"name": "x", "uses": {"key-exchange": {"P-256": {"classification": "no"}}}}`,
+		"not JSON":           `name = x`,
+	}
+	for name, content := range tests {
+		path := filepath.Join(t.TempDir(), "policy.json")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(path); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+func TestApplyIKE(t *testing.T) {
+	report := &ikescan.Report{
+		IKEv1:         "IKEv1 is enabled: the server answered in IKEv1",
+		IKEv1Detected: true,
+		Encryption: []ikescan.AlgorithmReport{
+			{Name: "AES-GCM-16 (256-bit key)", Primitives: []string{"AES-256", "GCM"}},
+			{Name: "3DES", Primitives: []string{"3DES"}},
+		},
+		KeyExchange:     []ikescan.AlgorithmReport{{Name: "MODP-1024", Primitives: []string{"FFDH-1024"}}},
+		SignatureHashes: []ikescan.AlgorithmReport{{Name: "unknown hash 99"}},
+	}
+	Default().ApplyIKE(report)
+
+	if report.Encryption[0].Classification != Recommended || report.Encryption[1].Classification != NonCompliant {
+		t.Errorf("encryption classifications = %q, %q", report.Encryption[0].Classification, report.Encryption[1].Classification)
+	}
+	all := strings.Join(report.NonCompliant, "\n")
+	for _, want := range []string{"IKE version: IKEv1", "Encryption: 3DES", "Key exchange: MODP-1024"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("non-compliant list is missing %q:\n%s", want, all)
+		}
+	}
+	if len(report.NotCoveredByPolicy) != 1 || !strings.Contains(report.NotCoveredByPolicy[0], "unknown hash 99") {
+		t.Errorf("not covered = %v, want the unknown hash", report.NotCoveredByPolicy)
+	}
+}
+
+func TestApplyTLSCertificates(t *testing.T) {
+	report := &tlsscan.Report{
+		Certificates: []tlsscan.CertificateReport{{
+			Subject:            "CN=old.test",
+			PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 1024},
+			SignatureAlgorithm: "SHA1-RSA",
+			Chain: []tlsscan.ChainCertReport{{
+				// A self-signed root using SHA-1: its own signature is
+				// not checked by clients, so it must not be flagged.
+				Subject: "CN=Root", Issuer: "CN=Root",
+				PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
+				SignatureAlgorithm: "SHA1-RSA",
+			}},
+		}},
+	}
+	Default().ApplyTLS(report)
+
+	c := report.Certificates[0]
+	if c.PublicKey.Classification != NonCompliant || c.SignatureClass != NonCompliant {
+		t.Errorf("leaf key/signature = %q/%q, want non-compliant", c.PublicKey.Classification, c.SignatureClass)
+	}
+	root := c.Chain[0]
+	if root.PublicKey.Classification != Recommended || root.SignatureClass != "" {
+		t.Errorf("root key/signature = %q/%q, want recommended / not classified", root.PublicKey.Classification, root.SignatureClass)
+	}
+	if len(report.NonCompliant) != 2 {
+		t.Errorf("non-compliant = %v, want 2 entries", report.NonCompliant)
+	}
+}
+
+// TestApplyOracle checks that a detected Oracle listener is classified
+// through its primitive, and that nothing is classified when none is found.
+func TestApplyOracle(t *testing.T) {
+	p := Default()
+
+	found := &oraclescan.Report{ListenerDetected: true, Encryption: "NNE or none", Primitives: oraclescan.AllPrimitives()}
+	p.ApplyOracle(found)
+	if found.Classification != NonCompliant || !strings.Contains(found.Reason, "not quantum-safe") {
+		t.Errorf("classification = %q (%q)", found.Classification, found.Reason)
+	}
+	if len(found.NonCompliant) != 1 || !strings.HasPrefix(found.NonCompliant[0], "Encryption: Oracle Net without TLS (Oracle-NNE: ") {
+		t.Errorf("non-compliant = %v", found.NonCompliant)
+	}
+
+	missing := &oraclescan.Report{Primitives: []string{}}
+	p.ApplyOracle(missing)
+	if missing.Classification != "" || len(missing.NonCompliant) != 0 {
+		t.Errorf("nothing found, but classified %q with findings %v", missing.Classification, missing.NonCompliant)
+	}
+}
+
+// TestApplyPPTP checks that a detected PPTP server is classified through
+// its primitive, and that nothing is classified when none is found.
+func TestApplyPPTP(t *testing.T) {
+	p := Default()
+
+	found := &pptpscan.Report{ServerDetected: true, Primitives: pptpscan.AllPrimitives()}
+	p.ApplyPPTP(found)
+	if found.Classification != NonCompliant || !strings.Contains(found.Reason, "RC4") {
+		t.Errorf("classification = %q (%q)", found.Classification, found.Reason)
+	}
+	if len(found.NonCompliant) != 1 || !strings.HasPrefix(found.NonCompliant[0], "VPN protocol: PPTP (PPTP: ") {
+		t.Errorf("non-compliant = %v", found.NonCompliant)
+	}
+
+	missing := &pptpscan.Report{Primitives: []string{}}
+	p.ApplyPPTP(missing)
+	if missing.Classification != "" || len(missing.NonCompliant) != 0 {
+		t.Errorf("nothing found, but classified %q with findings %v", missing.Classification, missing.NonCompliant)
+	}
+}
+
+// TestUnknownPolicyProtocol checks that a typo in a protocol name under
+// "algorithms" is caught.
+func TestUnknownPolicyProtocol(t *testing.T) {
+	_, err := parse([]byte(`{"name": "x", "primitives": {}, "algorithms": {"ppt": {}}}`))
+	if err == nil || !strings.Contains(err.Error(), "pptp") {
+		t.Errorf("error = %v, want one listing the allowed protocols", err)
+	}
+}
+
+func TestApplyTLSClient(t *testing.T) {
+	report := &tlsscan.ClientReport{
+		ProtocolVersions:            []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true, Primitives: []string{"TLS-1.3"}}, {Version: "SSL 3.0", Supported: true, Primitives: []string{"SSL-3.0"}}},
+		CipherSuites:                []tlsscan.CipherSuiteReport{{Name: "TLS_RSA_WITH_RC4_128_MD5", Primitives: []string{"RSA-key-transport", "RSA", "RC4", "HMAC-MD5"}}},
+		Groups:                      []tlsscan.GroupReport{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}, {Name: "unknown (0x9999)"}},
+		SignatureSchemes:            []tlsscan.SchemeReport{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
+		CertificateSignatureSchemes: []tlsscan.SchemeReport{{Name: "rsa_pkcs1_sha1 (legacy)", Primitives: []string{"RSA", "PKCS1-v1.5", "SHA-1"}}},
+	}
+	Default().ApplyTLSClient(report)
+
+	if report.ProtocolVersions[0].Classification != Recommended || report.ProtocolVersions[1].Classification != NonCompliant {
+		t.Errorf("versions = %+v", report.ProtocolVersions)
+	}
+	if report.Groups[0].Classification != Recommended || report.Groups[1].Classification != Unclassified {
+		t.Errorf("groups = %+v", report.Groups)
+	}
+	if report.SignatureSchemes[0].Classification != Recommended || report.CertificateSignatureSchemes[0].Classification != NonCompliant {
+		t.Errorf("schemes = %+v / %+v", report.SignatureSchemes, report.CertificateSignatureSchemes)
+	}
+	findings := strings.Join(report.NonCompliant, "\n")
+	for _, want := range []string{"Protocol version: SSL 3.0", "Cipher suite: TLS_RSA_WITH_RC4_128_MD5", "Certificate signature scheme: rsa_pkcs1_sha1"} {
+		if !strings.Contains(findings, want) {
+			t.Errorf("non-compliant findings lack %q: %v", want, report.NonCompliant)
+		}
+	}
+	if len(report.NotCoveredByPolicy) != 1 || !strings.Contains(report.NotCoveredByPolicy[0], "unknown (0x9999)") {
+		t.Errorf("not covered = %v", report.NotCoveredByPolicy)
+	}
+}
+
+func TestApplySSHClient(t *testing.T) {
+	report := &sshscan.ClientReport{
+		KeyExchange:       []sshscan.AlgorithmReport{{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}},
+		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
+	}
+	Default().ApplySSHClient(report)
+	if report.KeyExchange[0].Classification != NonCompliant || report.HostKeyAlgorithms[0].Classification != Recommended {
+		t.Errorf("classifications = %+v / %+v", report.KeyExchange, report.HostKeyAlgorithms)
+	}
+	if len(report.NonCompliant) != 1 || !strings.HasPrefix(report.NonCompliant[0], "Key exchange: diffie-hellman-group1-sha1") {
+		t.Errorf("non-compliant = %v", report.NonCompliant)
+	}
+}
+
+func TestApplyIKEClient(t *testing.T) {
+	report := &ikescan.ClientReport{
+		Version: "IKEv2",
+		Proposals: []ikescan.ClientProposal{{
+			Encryption:  []ikescan.AlgorithmReport{{Name: "3DES", Primitives: []string{"3DES"}}},
+			PRF:         []ikescan.AlgorithmReport{{Name: "HMAC-SHA2-256", Primitives: []string{"HMAC-SHA-256"}}},
+			KeyExchange: []ikescan.AlgorithmReport{{Name: "Curve25519", Primitives: []string{"X25519"}}},
+			AdditionalKeyExchanges: []ikescan.AdditionalKeyExchange{{Round: 1, Algorithms: []ikescan.AlgorithmReport{
+				{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}},
+			}}},
+		}},
+		SignatureHashes: []ikescan.AlgorithmReport{{Name: "SHA-1", Primitives: []string{"SHA-1"}}},
+	}
+	Default().ApplyIKEClient(report)
+	proposal := report.Proposals[0]
+	if proposal.Encryption[0].Classification != NonCompliant || proposal.KeyExchange[0].Classification != Recommended ||
+		proposal.AdditionalKeyExchanges[0].Algorithms[0].Classification == "" {
+		t.Errorf("proposal = %+v", proposal)
+	}
+	if !strings.Contains(strings.Join(report.NonCompliant, "\n"), "Encryption: 3DES") {
+		t.Errorf("non-compliant = %v", report.NonCompliant)
+	}
+
+	v1 := &ikescan.ClientReport{Version: "IKEv1", IKEv1Mode: "Aggressive Mode"}
+	Default().ApplyIKEClient(v1)
+	if v1.IKEv1Class != NonCompliant || len(v1.NonCompliant) != 1 || !strings.Contains(v1.NonCompliant[0], "IKEv1 (Aggressive Mode)") {
+		t.Errorf("IKEv1: %q, %v", v1.IKEv1Class, v1.NonCompliant)
+	}
+}
+
+// TestLooseNamesAreDistinct checks that no two primitives clavesight reports
+// have the same loose spelling, since policy files may spell names loosely
+// (see spellPrimitivesProperly) and two such names could not be told apart.
+func TestLooseNamesAreDistinct(t *testing.T) {
+	seen := map[string]string{}
+	for name := range Default().Primitives {
+		if other, clash := seen[looseName(name)]; clash {
+			t.Errorf("%q and %q are the same when spelt loosely", other, name)
+		}
+		seen[looseName(name)] = name
+	}
+}
+
+// TestLoadAcceptsLooseNames checks that loosely spelt primitives apply, and
+// that two spellings of one primitive are refused.
+func TestLoadAcceptsLooseNames(t *testing.T) {
+	write := func(content string) string {
+		path := filepath.Join(t.TempDir(), "policy.json")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	p, err := Load(write(`{"name": "loose", "extends_default": true,
+		"primitives": {"p256": {"classification": "non-compliant", "reason": "r"}},
+		"uses": {"certificate-authority": {"rsa_2048": {"classification": "non-compliant", "reason": "r"}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Warnings) != 0 {
+		t.Errorf("unexpected warnings: %v", p.Warnings)
+	}
+	if p.Primitives["P-256"].Classification != NonCompliant {
+		t.Errorf("P-256 is %q, want non-compliant", p.Primitives["P-256"].Classification)
+	}
+	if p.Uses["certificate-authority"]["RSA-2048"].Classification != NonCompliant {
+		t.Errorf("the RSA-2048 use rule was not applied: %v", p.Uses)
+	}
+
+	_, err = Load(write(`{"name": "twice", "primitives": {
+		"P-256": {"classification": "non-compliant"}, "p256": {"classification": "acceptable"}}}`))
+	if err == nil || !strings.Contains(err.Error(), `"P-256" and "p256"`) {
+		t.Errorf("want an error naming both spellings, got %v", err)
+	}
+}
+
+// TestLoadWarnsAboutUnknownPrimitives checks that a misspelt primitive in a
+// policy file is reported, with a suggestion when one is close, and that
+// correct names (including those in the example policies) give no warning.
+func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "policy.json")
+	content := `{"name": "typos", "extends_default": true,
+		"primitives": {
+			"P-257":   {"classification": "non-compliant", "reason": "typo"},
+			"SHA-256": {"classification": "acceptable", "reason": "correct"},
+			"Quantum-Magic": {"classification": "recommended", "reason": "no such thing"}},
+		"uses": {"certificate-authority": {"rsa_2049": {"classification": "non-compliant", "reason": "typo"}}}}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(p.Warnings, "\n")
+	if len(p.Warnings) != 3 {
+		t.Errorf("want 3 warnings, got %d:\n%s", len(p.Warnings), all)
+	}
+	for _, want := range []string{
+		`"P-257" under "primitives" is not one clavesight reports, so that rule never applies`,
+		`"Quantum-Magic" under "primitives" is not one clavesight reports, so that rule never applies`,
+		`"rsa_2049" under "uses", "certificate-authority" is not one clavesight reports, so that rule never applies`,
+		"policy file " + path + ": ",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("warnings do not contain %q:\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "SHA-256") {
+		t.Errorf("a correct name was warned about:\n%s", all)
+	}
+
+	// The example policies shipped with the program must load cleanly.
+	examples, _ := filepath.Glob(filepath.Join("..", "policies", "*.json"))
+	if len(examples) == 0 {
+		t.Fatal("no example policies found")
+	}
+	for _, example := range examples {
+		p, err := Load(example)
+		if err != nil {
+			t.Errorf("%s: %v", example, err)
+		} else if len(p.Warnings) > 0 {
+			t.Errorf("%s gives warnings: %v", example, p.Warnings)
+		}
+	}
+}
+
+// TestAliasesAreSound checks the table of other names: each points at a name
+// clavesight reports, and none is just another spelling of a reported name
+// (that needs no alias, and would hide a collision).
+func TestAliasesAreSound(t *testing.T) {
+	known := Default().Primitives
+	loose := map[string]bool{}
+	for name := range known {
+		loose[looseName(name)] = true
+	}
+	for alias, target := range primitiveAliases {
+		if _, found := known[target]; !found {
+			t.Errorf("alias %q points at %q, which clavesight does not report", alias, target)
+		}
+		if loose[alias] {
+			t.Errorf("alias %q is the loose form of a reported name", alias)
+		}
+		if alias != looseName(alias) {
+			t.Errorf("alias %q is not written in loose form (%q)", alias, looseName(alias))
+		}
+	}
+	for name, final := range preStandardNames {
+		if _, found := known[final]; !found || loose[name] {
+			t.Errorf("pre-standard name %q -> %q is wrong", name, final)
+		}
+	}
+}
+
+// TestLoadAcceptsAliases: other names for a primitive apply, two names for
+// one are refused, and a pre-standard name is warned about with a hint.
+func TestLoadAcceptsAliases(t *testing.T) {
+	write := func(content string) string {
+		path := filepath.Join(t.TempDir(), "policy.json")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	p, err := Load(write(`{"name": "aliases", "extends_default": true,
+		"primitives": {"secp256r1": {"classification": "non-compliant", "reason": "r"},
+			"FFDHE2048": {"classification": "non-compliant", "reason": "r"},
+			"TDES": {"classification": "non-compliant", "reason": "r"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Warnings) != 0 {
+		t.Errorf("unexpected warnings: %v", p.Warnings)
+	}
+	for _, name := range []string{"P-256", "FFDH-2048", "3DES"} {
+		if p.Primitives[name].Classification != NonCompliant {
+			t.Errorf("%s is %q, want non-compliant", name, p.Primitives[name].Classification)
+		}
+	}
+
+	_, err = Load(write(`{"name": "twice", "primitives": {
+		"P-256": {"classification": "non-compliant"}, "prime256v1": {"classification": "acceptable"}}}`))
+	if err == nil || !strings.Contains(err.Error(), `"P-256" and "prime256v1"`) {
+		t.Errorf("want an error naming both names, got %v", err)
+	}
+
+	p, err = Load(write(`{"name": "kyber", "extends_default": true,
+		"primitives": {"Kyber768": {"classification": "recommended", "reason": "r"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "use ML-KEM-768 for the standard") {
+		t.Errorf("want a hint about Kyber, got %v", p.Warnings)
+	}
+}
+
+// TestAlgorithmNamesAreDistinct: two names a protocol reports must not be the
+// same when spelt loosely, or a policy file's name could not be matched to
+// one of them (see spellAlgorithmsProperly).
+func TestAlgorithmNamesAreDistinct(t *testing.T) {
+	for _, protocol := range policyProtocols {
+		seen := map[string]string{}
+		for _, name := range knownAlgorithmNames(protocol) {
+			if other, clash := seen[looseName(name)]; clash && other != name {
+				t.Errorf("%s: %q and %q are the same when spelt loosely", protocol, other, name)
+			}
+			seen[looseName(name)] = name
+		}
+	}
+	if len(knownAlgorithmNames(ProtocolTLS)) < 100 || len(knownAlgorithmNames(ProtocolSSH)) < 20 {
+		t.Error("the lists of known names look too short")
+	}
+}
+
+// TestLoadChecksAlgorithmNames: a loosely spelt algorithm name is accepted, a
+// near miss gets a suggestion, an unknown name that is not close is left
+// alone (a policy may name an algorithm clavesight has never seen), and two
+// spellings of one algorithm are refused.
+func TestLoadChecksAlgorithmNames(t *testing.T) {
+	write := func(content string) string {
+		path := filepath.Join(t.TempDir(), "policy.json")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	p, err := Load(write(`{"name": "names", "extends_default": true, "algorithms": {
+		"tls": {
+			"tls_aes_128_gcm_sha256":       {"classification": "non-compliant", "reason": "loose"},
+			"TLS_AES_128_GCM_SHA25":        {"classification": "non-compliant", "reason": "typo"},
+			"A_Suite_Nobody_Has_Heard_Of":  {"classification": "non-compliant", "reason": "deliberate"}},
+		"ssh": {"mlkem768x25519-sha256": {"classification": "recommended", "reason": "exact"}},
+		"host": {"Whatever": {"classification": "acceptable", "reason": "not checked"}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Algorithms["tls"]["TLS_AES_128_GCM_SHA256"].Classification != NonCompliant {
+		t.Errorf("the loose name was not renamed: %v", p.Algorithms["tls"])
+	}
+	all := strings.Join(p.Warnings, "\n")
+	if len(p.Warnings) != 1 || !strings.Contains(all, `"TLS_AES_128_GCM_SHA25"`) || !strings.Contains(all, `did you mean "TLS_AES_128_GCM_SHA256"?`) {
+		t.Errorf("want one warning with a suggestion, got:\n%s", all)
+	}
+
+	_, err = Load(write(`{"name": "twice", "algorithms": {"tls": {
+		"TLS_AES_128_GCM_SHA256": {"classification": "non-compliant"}, "tls-aes-128-gcm-sha256": {"classification": "acceptable"}}}}`))
+	if err == nil || !strings.Contains(err.Error(), "same algorithm") {
+		t.Errorf("want an error for two spellings, got %v", err)
+	}
+}
+
+// Findings for a DTLS report say "DTLS", for a TLS report "TLS".
+func TestApplyTLSFindingsNameDTLS(t *testing.T) {
+	for _, tc := range []struct{ version, want string }{{"DTLS 1.2", "DTLS 1.2 signature scheme: "}, {"TLS 1.2", "TLS 1.2 signature scheme: "}} {
+		report := &tlsscan.Report{
+			ProtocolVersions: []tlsscan.VersionReport{{Version: tc.version, Supported: true}},
+			SignatureSchemes: tlsscan.SignatureReport{TLS12: []tlsscan.SchemeReport{
+				{ID: "0x0303", Name: "ecdsa_sha224 (legacy)", Primitives: []string{"ECDSA", "SHA-224"}}}},
+		}
+		Default().ApplyTLS(report)
+		if len(report.NonCompliant) != 1 || !strings.HasPrefix(report.NonCompliant[0], tc.want) {
+			t.Errorf("%s: %v", tc.version, report.NonCompliant)
+		}
+	}
+}

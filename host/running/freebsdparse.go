@@ -1,0 +1,77 @@
+package running
+
+// This file reads what FreeBSD's procstat and sockstat print. It builds
+// everywhere, so it can be tested anywhere.
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// parseFreeBSD combines the listings (after is "procstat -ab" run again). They look like this:
+//
+//	procstat -ab:  PID COMM OSREL PATH
+//	procstat -av:  PID START END PRT RES PRES REF SHD FLAG TP PATH
+//	sockstat:      USER COMMAND PID FD PROTO LOCAL FOREIGN
+func parseFreeBSD(programs, mappings, after, sockets string, self int) Result {
+	stillThere := map[string]bool{} // process numbers
+	for _, line := range strings.Split(after, "\n") {
+		if fields := strings.Fields(line); len(fields) > 0 {
+			stillThere[fields[0]] = true
+		}
+	}
+
+	files := map[int][]string{}
+	for _, line := range strings.Split(mappings, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 11 || !strings.Contains(fields[3], "x") || !strings.HasPrefix(fields[10], "/") {
+			continue
+		}
+		pid, err := strconv.Atoi(fields[0])
+		path := strings.Join(fields[10:], " ")
+		if err == nil && !slices.Contains(files[pid], path) {
+			files[pid] = append(files[pid], path)
+		}
+	}
+
+	ports := map[int][]int{}
+	for _, line := range strings.Split(sockets, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 {
+			continue
+		}
+		pid, err := strconv.Atoi(fields[2])
+		colon := strings.LastIndex(fields[5], ":")
+		if err != nil || colon < 0 {
+			continue
+		}
+		address := fields[5][:colon]
+		port, err := strconv.Atoi(fields[5][colon+1:])
+		if err != nil || address == "::1" || strings.HasPrefix(address, "127.") || slices.Contains(ports[pid], port) {
+			continue
+		}
+		ports[pid] = append(ports[pid], port)
+	}
+
+	result := Result{}
+	for _, line := range strings.Split(programs, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 || !strings.HasPrefix(fields[3], "/") { // the heading and kernel threads
+			continue
+		}
+		pid, err := strconv.Atoi(fields[0])
+		if err != nil || pid == self {
+			continue
+		}
+		if len(files[pid]) == 0 {
+			if stillThere[fields[0]] {
+				result.Hidden++
+			}
+			continue
+		}
+		result.Processes = append(result.Processes, Process{
+			Program: strings.Join(fields[3:], " "), Files: files[pid], Ports: ports[pid]})
+	}
+	return result
+}

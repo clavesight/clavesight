@@ -1,0 +1,109 @@
+package sshscan
+
+// These tests start a small SSH server on this computer, using the
+// golang.org/x/crypto/ssh library, and scan it. The server has three host
+// keys (Ed25519, ECDSA P-256 and RSA), so we can check all are found.
+
+import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"net"
+	"testing"
+	"time"
+
+	"golang.org/x/crypto/ssh"
+)
+
+// startTestServer starts an SSH server on a free local port and returns its
+// address. The server stops when the test ends.
+func startTestServer(t *testing.T) string {
+	t.Helper()
+
+	config := &ssh.ServerConfig{NoClientAuth: true}
+	_, ed25519Key, _ := ed25519.GenerateKey(rand.Reader)
+	ecdsaKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	rsaKey, _ := rsa.GenerateKey(rand.Reader, 2048)
+	for _, key := range []crypto.Signer{ed25519Key, ecdsaKey, rsaKey} {
+		signer, err := ssh.NewSignerFromSigner(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config.AddHostKey(signer)
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return // the listener was closed
+			}
+			go func() {
+				// Run the handshake, then hang up.
+				_, _, _, _ = ssh.NewServerConn(conn, config)
+				conn.Close()
+			}()
+		}
+	}()
+
+	return listener.Addr().String()
+}
+
+func TestScanFindsCapabilities(t *testing.T) {
+	address := startTestServer(t)
+
+	s := &Scanner{Address: address, Timeout: 2 * time.Second}
+	report := s.Scan()
+
+	if len(report.Problems) != 0 {
+		t.Errorf("unexpected problems: %v", report.Problems)
+	}
+	if report.ServerBanner == "" {
+		t.Error("server banner missing")
+	}
+
+	// Key exchange: the library offers post-quantum and classic methods.
+	kexNames := map[string]string{}
+	for _, kex := range report.KeyExchange {
+		kexNames[kex.Name] = kex.Type
+	}
+	if kexNames["mlkem768x25519-sha256"] != typeHybridPQ {
+		t.Errorf("mlkem768x25519-sha256 missing or wrongly typed: %v", kexNames)
+	}
+	if kexNames["curve25519-sha256"] != typeEllipticCurve {
+		t.Errorf("curve25519-sha256 missing or wrongly typed: %v", kexNames)
+	}
+
+	// Host keys: three distinct keys, with RSA serving several algorithms.
+	keys := map[string]HostKeyReport{}
+	for _, key := range report.HostKeys {
+		keys[key.Algorithm] = key
+	}
+	if len(report.HostKeys) != 3 {
+		t.Errorf("got %d host keys, want 3: %+v", len(report.HostKeys), report.HostKeys)
+	}
+	if keys["RSA"].Bits != 2048 || len(keys["RSA"].UsedFor) < 2 {
+		t.Errorf("RSA host key = %+v, want 2048 bits serving several algorithms", keys["RSA"])
+	}
+	if keys["ECDSA"].Curve != "P-256" {
+		t.Errorf("ECDSA host key = %+v, want curve P-256", keys["ECDSA"])
+	}
+	if _, found := keys["Ed25519"]; !found {
+		t.Error("Ed25519 host key missing")
+	}
+}
+
+func TestParseKexInitRejectsShortMessage(t *testing.T) {
+	if _, err := parseKexInit([]byte{messageKexInit, 1, 2}); err == nil {
+		t.Error("expected an error for a truncated KEXINIT")
+	}
+}

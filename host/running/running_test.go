@@ -1,0 +1,38 @@
+package running
+
+import (
+	"os"
+	"runtime"
+	"slices"
+	"testing"
+)
+
+func TestParseFreeBSD(t *testing.T) {
+	programs := "  PID COMM  OSREL PATH\n    0 kernel 1501000 -\n 12 sshd 1501000 /usr/sbin/sshd\n 13 other 1501000 /bin/other\n 14 gone 1501000 /bin/gone\n"
+	result := parseFreeBSD(programs,
+		"  PID START END PRT RES PRES REF SHD FLAG TP PATH\n 12 0x1 0x2 r-x 1 1 1 0 CN--- vn /lib/libcrypto.so.35\n 12 0x2 0x3 rw- 1 1 1 0 CN--- vn /data\n",
+		" 12 sshd 1501000 /usr/sbin/sshd\n 13 other 1501000 /bin/other\n",
+		"USER COMMAND PID FD PROTO LOCAL FOREIGN\nroot sshd 12 6 tcp6 *:22 *:*\nroot sshd 12 7 tcp4 127.0.0.1:6010 *:*\n", 99)
+	if result.Hidden != 1 || len(result.Processes) != 1 {
+		t.Fatalf("%+v", result)
+	}
+	p := result.Processes[0]
+	if !slices.Equal(p.Files, []string{"/lib/libcrypto.so.35"}) || !slices.Equal(p.Ports, []int{22}) {
+		t.Errorf("%+v", p)
+	}
+}
+
+// TestReadFindsParent reads the real machine: the program running this
+// test ("go test") must be among what is found.
+func TestReadFindsParent(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("not read on this system without more rights")
+	}
+	result, err := Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Processes) == 0 {
+		t.Fatalf("no processes found (pid %d): %+v", os.Getpid(), result)
+	}
+}

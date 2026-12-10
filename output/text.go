@@ -1,0 +1,727 @@
+// Package output turns a scan report into something to print.
+//
+// JSON output needs no code here: the report structures already describe
+// their JSON form (see the report.go file in each scanner package). This
+// package provides the human-readable text form, which is the default.
+//
+// The text is laid out as a series of sections, each with a heading and
+// then either a table (lined up in columns) or a list of "label: value"
+// lines. Everything in the report is shown; nothing is summarised away.
+package output
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/clavesight/protocols/httpcheck"
+	"github.com/clavesight/protocols/ikescan"
+	"github.com/clavesight/protocols/oraclescan"
+	"github.com/clavesight/protocols/pptpscan"
+	"github.com/clavesight/protocols/sshscan"
+	"github.com/clavesight/protocols/starttls"
+	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/protocols/vncscan"
+	"github.com/clavesight/scanner"
+)
+
+// WriteText writes the report as plain text.
+func WriteText(w io.Writer, report *scanner.Report) error {
+	// Build the whole text first, then write it in one go. This keeps the
+	// functions below simple: they never have to check for write errors.
+	var text bytes.Buffer
+	writeReport(&text, report)
+	return writeOut(w, &text)
+}
+
+// writeOut writes a finished report, with any control characters left in
+// it replaced (see printable).
+func writeOut(w io.Writer, text *bytes.Buffer) error {
+	_, err := io.WriteString(w, printable(text.String()))
+	return err
+}
+
+// writeReport writes one server's report. If an HTTPS redirect was
+// followed, the report on the server it points to follows, under a
+// banner (and so on, for a chain of redirects).
+func writeReport(text *bytes.Buffer, report *scanner.Report) {
+	writeSummary(text, report)
+	if report.StartTLS == starttls.MSSQL {
+		// SQL Server can have two TLS reports, one for each way of
+		// starting TLS, so each gets a banner saying which it is.
+		if report.TLS != nil {
+			banner(text, "SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)")
+			writeTLS(text, report.TLS)
+		}
+		if report.TLSStrict != nil {
+			banner(text, "SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)")
+			writeTLS(text, report.TLSStrict)
+		}
+	} else if report.TLS != nil && report.VNC == nil { // VNC writes its own below
+		writeTLS(text, report.TLS)
+	}
+	if report.SSH != nil {
+		writeSSH(text, report.SSH)
+	}
+	if report.IKE != nil {
+		writeIKE(text, report.IKE)
+	}
+	if report.VNC != nil {
+		writeVNC(text, report.VNC)
+		if report.TLS != nil {
+			writeTLS(text, report.TLS)
+		}
+	} else if report.Oracle != nil {
+		writeOracle(text, report.Oracle)
+	}
+	if report.PPTP != nil {
+		writePPTP(text, report.PPTP)
+	}
+	if report.HTTPS != nil {
+		writeHTTPS(text, report.HTTPS)
+	} else if report.HTTPSNote != "" {
+		heading(text, "HTTPS REQUEST (does the server send visitors elsewhere?)")
+		table(text, 2, [][]string{{"Not made:", report.HTTPSNote}})
+	}
+	if report.RedirectScan != nil {
+		next := report.RedirectScan.Target
+		banner(text, fmt.Sprintf("REDIRECT TARGET: %s PORT %s", strings.ToUpper(next.Host), next.Port))
+		writeReport(text, report.RedirectScan)
+	}
+}
+
+// writeHTTPS writes the result of the web request made after a TLS scan,
+// including where a redirect points and whether it was scanned.
+func writeHTTPS(text *bytes.Buffer, report *httpcheck.Report) {
+	heading(text, "HTTPS REQUEST (does the server send visitors elsewhere?)")
+	rows := [][]string{
+		{"Requested:", report.Requested},
+		{"Answer:", noneIfEmpty(report.Status)},
+	}
+	if report.Location != "" {
+		rows = append(rows, []string{"Redirects to:", report.Location})
+		rows = append(rows, []string{"Found in:", httpcheck.SourceText(report.LocationSource)})
+	}
+	if report.RedirectNote != "" {
+		rows = append(rows, []string{"Redirect:", report.RedirectNote})
+	}
+	if report.HTTP3 != "" {
+		rows = append(rows, []string{"HTTP/3:", "advertised (" + report.HTTP3 + "): scan it too with -protocol quic"})
+	}
+	if report.Problem != "" {
+		rows = append(rows, []string{"Problem:", report.Problem})
+	}
+	table(text, 2, rows)
+}
+
+// writeSummary writes the lines at the top: what was scanned, and when.
+func writeSummary(text *bytes.Buffer, report *scanner.Report) {
+	fmt.Fprintln(text, "CLAVESIGHT REPORT")
+	fmt.Fprintln(text, strings.Repeat("=", 17))
+	table(text, 0, [][]string{
+		{"Target:", fmt.Sprintf("%s port %s (IP address %s)", report.Target.Host, report.Target.Port, report.Target.IPAddress)},
+		{"Service:", report.Service},
+		{"Detection:", report.ProtocolDetection},
+		{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
+		{"Policy:", policyText(report.Policy)},
+	})
+}
+
+// ---------------------------------------------------------------------------
+// TLS
+// ---------------------------------------------------------------------------
+
+// isDTLS is true for a report made by the DTLS scanner, whose versions are
+// named "DTLS 1.2" and so on.
+func isDTLS(report *tlsscan.Report) bool {
+	for _, version := range report.ProtocolVersions {
+		if strings.HasPrefix(version.Version, "DTLS ") {
+			return true
+		}
+	}
+	return false
+}
+
+// writeTLS writes every section of a TLS report.
+func writeTLS(text *bytes.Buffer, report *tlsscan.Report) {
+	if report.ServerNameSent != "" {
+		fmt.Fprintln(text)
+		table(text, 0, [][]string{{"Server name sent:", report.ServerNameSent}})
+	}
+
+	// The findings that matter most go first.
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+
+	// Protocol versions. Only supported versions are classified.
+	heading(text, "PROTOCOL VERSIONS")
+	rows := [][]string{}
+	for _, version := range report.ProtocolVersions {
+		rows = append(rows, []string{version.Version, yesNo(version.Supported), classText(version.Classification, version.Reason)})
+	}
+	table(text, 2, rows)
+
+	// A DTLS report is a TLS one with the versions renamed, so its
+	// headings use the DTLS names too, and a DTLS 1.3 section the server
+	// has nothing for is left out (few servers offer DTLS 1.3).
+	name, older := "TLS", "TLS 1.2 and older"
+	dtls := isDTLS(report)
+	if dtls {
+		name, older = "DTLS", "DTLS 1.2 and older"
+	}
+
+	// Key exchange.
+	heading(text, "KEY EXCHANGE")
+	if !dtls || len(report.KeyExchange.TLS13Groups) > 0 {
+		subheading(text, name+" 1.3 groups")
+		rows = [][]string{}
+		for _, group := range report.KeyExchange.TLS13Groups {
+			rows = append(rows, []string{group.Name, group.Type, group.ID, classText(group.Classification, group.Reason)})
+		}
+		table(text, 4, rows)
+	}
+
+	subheading(text, older+": ECDHE curves")
+	rows = [][]string{}
+	for _, curve := range report.KeyExchange.LegacyECDHECurves {
+		rows = append(rows, []string{curve.Name, curve.ID, classText(curve.Classification, curve.Reason)})
+	}
+	table(text, 4, rows)
+
+	subheading(text, older+": DHE prime sizes")
+	rows = [][]string{}
+	for _, group := range report.KeyExchange.LegacyDHEGroups {
+		rows = append(rows, []string{fmt.Sprintf("%d bits", group.Bits), classText(group.Classification, group.Reason)})
+	}
+	table(text, 4, rows)
+
+	subheading(text, older+": other")
+	table(text, 4, [][]string{
+		{"RSA key transport (no forward secrecy):", yesNo(report.KeyExchange.LegacyRSAKeyTransport)},
+	})
+
+	// Signature schemes.
+	heading(text, "SIGNATURE SCHEMES")
+	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
+		subheading(text, name+" 1.3")
+		table(text, 4, schemeRows(report.SignatureSchemes.TLS13))
+	}
+	subheading(text, name+" 1.2")
+	table(text, 4, schemeRows(report.SignatureSchemes.TLS12))
+
+	// Cipher suites, one table per version.
+	heading(text, "CIPHER SUITES (in the order the server chose them)")
+	if len(report.CipherSuites) == 0 {
+		fmt.Fprintln(text, "  (none found)")
+	}
+	for _, listing := range report.CipherSuites {
+		subheading(text, listing.Version)
+		rows = [][]string{{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", "CLASSIFICATION"}}
+		for _, suite := range listing.Suites {
+			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})
+		}
+		table(text, 4, rows)
+	}
+
+	// Certificates.
+	heading(text, "CERTIFICATES")
+	if len(report.Certificates) == 0 {
+		fmt.Fprintln(text, "  (none found)")
+	}
+	for i, certificate := range report.Certificates {
+		writeCertificate(text, i+1, certificate)
+	}
+
+	writeList(text, "NOTES", report.Notes)
+	writeList(text, "PROBLEMS", report.Problems)
+}
+
+// writeCertificate writes the details of one certificate and its chain.
+func writeCertificate(text *bytes.Buffer, number int, certificate tlsscan.CertificateReport) {
+	subheading(text, fmt.Sprintf("Certificate %d", number))
+
+	trusted := "yes"
+	if !certificate.TrustedBySystem {
+		trusted = "no: " + certificate.VerificationError
+	}
+	table(text, 4, [][]string{
+		{"Subject:", certificate.Subject},
+		{"Issuer:", certificate.Issuer},
+		{"Host names:", noneIfEmpty(strings.Join(certificate.DNSNames, ", "))},
+		{"Valid:", formatDate(certificate.NotBefore) + " to " + formatDate(certificate.NotAfter)},
+		{"Public key:", describeKey(certificate.PublicKey) + withClass(certificate.PublicKey.Classification, certificate.PublicKey.Reason)},
+		{"Signed with:", signatureDescription(certificate.SignatureAlgorithm, certificate.IssuerKey, certificate.Subject == certificate.Issuer,
+			certificate.SignatureClass, certificate.SignatureReason)},
+		{"SHA-256:", certificate.SHA256Fingerprint},
+		{"Issuer found:", issuerFound(certificate.IssuerMatch, certificate.Subject == certificate.Issuer)},
+		{"Key identifiers:", keyIdentifiers(certificate.SubjectKeyID, certificate.AuthorityKeyID)},
+		{"Trusted:", trusted},
+		{"Seen during:", strings.Join(certificate.SeenDuring, "; ")},
+	})
+
+	if len(certificate.Chain) > 0 {
+		fmt.Fprintln(text, "    Rest of the chain (certificate authorities):")
+		rows := [][]string{}
+		for _, link := range certificate.Chain {
+			subject := link.Subject
+			if link.FromTrustStore {
+				subject += " [root from this machine's trust store, not sent by the server]"
+			}
+			if link.IssuerMatch == tlsscan.IssuerMatchName {
+				subject += " [issuer matched by " + tlsscan.IssuerMatchName + "]"
+			}
+			if link.Subject != link.Issuer && link.IssuerFingerprint == "" {
+				subject += " [issuer not known: not sent, and not in this machine's trust store]"
+			}
+			rows = append(rows, []string{
+				subject,
+				describeKey(link.PublicKey) + withClass(link.PublicKey.Classification, link.PublicKey.Reason),
+				"signed with " + signatureDescription(link.SignatureAlgorithm, link.IssuerKey, link.Subject == link.Issuer,
+					link.SignatureClass, link.SignatureReason),
+				"expires " + formatDate(link.NotAfter),
+			})
+		}
+		table(text, 6, rows)
+	}
+}
+
+// signatureDescription describes the signature on a certificate: the
+// algorithm, the key that made it if known, and its classification. A
+// self-signed certificate's signature on itself is not classified, and
+// says so.
+func signatureDescription(algorithm string, issuerKey *tlsscan.PublicKeyReport, selfSigned bool, classification, reason string) string {
+	if selfSigned {
+		return algorithm + " (self-signed: the signature is not relied on, so not classified)"
+	}
+	if issuerKey != nil && issuerKey.Algorithm != algorithm { // not "ML-DSA-65 by ML-DSA-65"
+		algorithm += " by " + keyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+	}
+	return algorithm + withClass(classification, reason)
+}
+
+// issuerFound says whether, and how, the certificate that signed this
+// one was found among those the server sent and this machine's roots.
+func issuerFound(match string, selfSigned bool) string {
+	switch {
+	case selfSigned:
+		return "(self-signed)"
+	case match == "":
+		return "no: not sent, and not in this machine's trust store"
+	}
+	return "yes, " + match
+}
+
+// keyIdentifiers shows a certificate's key identifiers (hex).
+func keyIdentifiers(subject, authority string) string {
+	return "subject " + noneIfEmpty(subject) + ", authority " + noneIfEmpty(authority)
+}
+
+// schemeRows turns a list of signature schemes into table rows.
+func schemeRows(schemes []tlsscan.SchemeReport) [][]string {
+	rows := [][]string{}
+	for _, scheme := range schemes {
+		rows = append(rows, []string{scheme.Name, scheme.ID, classText(scheme.Classification, scheme.Reason)})
+	}
+	return rows
+}
+
+// describeKey describes a certificate key in a few words, for example
+// "RSA 2048 bits" or "ECDSA P-256 (256 bits)".
+func describeKey(key tlsscan.PublicKeyReport) string {
+	return keyText(key.Algorithm, key.Bits, key.Curve)
+}
+
+// ---------------------------------------------------------------------------
+// SSH
+// ---------------------------------------------------------------------------
+
+// writeSSH writes every section of an SSH report.
+func writeSSH(text *bytes.Buffer, report *sshscan.Report) {
+	fmt.Fprintln(text)
+	table(text, 0, [][]string{{"Server banner:", noneIfEmpty(report.ServerBanner)}})
+
+	// The findings that matter most go first.
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+
+	heading(text, "KEY EXCHANGE (in the server's order of preference)")
+	rows := [][]string{}
+	for _, kex := range report.KeyExchange {
+		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
+	}
+	table(text, 2, rows)
+
+	heading(text, "HOST KEY ALGORITHMS (in the server's order of preference)")
+	rows = [][]string{}
+	for _, algorithm := range report.HostKeyAlgorithms {
+		rows = append(rows, []string{algorithm.Name, algorithm.Description, classText(algorithm.Classification, algorithm.Reason)})
+	}
+	table(text, 2, rows)
+
+	heading(text, "PROTOCOL FEATURES SIGNALLED")
+	rows = [][]string{}
+	for _, marker := range report.ExtensionMarkers {
+		rows = append(rows, []string{marker.Name, marker.Description})
+	}
+	table(text, 2, rows)
+
+	heading(text, "HOST KEYS")
+	if len(report.HostKeys) == 0 {
+		fmt.Fprintln(text, "  (none found)")
+	}
+	for i, key := range report.HostKeys {
+		subheading(text, fmt.Sprintf("Host key %d", i+1))
+		rows = [][]string{
+			{"Type:", key.KeyType},
+			{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withClass(key.Classification, key.Reason)},
+			{"Fingerprint:", key.SHA256Fingerprint},
+			{"Used for:", strings.Join(key.UsedFor, ", ")},
+		}
+		if key.Certificate != nil {
+			c := key.Certificate
+			rows = append(rows,
+				[]string{"Certificate ID:", c.KeyID},
+				[]string{"Certificate serial:", fmt.Sprint(c.Serial)},
+				[]string{"Valid for names:", noneIfEmpty(strings.Join(c.ValidPrincipals, ", "))},
+				[]string{"Valid:", c.ValidAfter + " to " + c.ValidBefore},
+				[]string{"Signed by key:", keyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve) + ", " + c.SigningKeySHA256 +
+					withClass(c.SigningKeyClassification, c.SigningKeyReason)},
+			)
+		}
+		table(text, 4, rows)
+	}
+
+	writeList(text, "NOTES", report.Notes)
+	writeList(text, "PROBLEMS", report.Problems)
+}
+
+// ---------------------------------------------------------------------------
+// IKE
+// ---------------------------------------------------------------------------
+
+// writeIKE writes every section of an IKE report.
+func writeIKE(text *bytes.Buffer, report *ikescan.Report) {
+	heading(text, "IKE VERSIONS")
+	ikev2 := yesNo(report.IKEv2Supported)
+	if report.IKEv2Refused {
+		ikev2 = "answered in IKEv2 but accepted nothing offered: IKEv2 may be switched off, or on with other algorithms"
+	}
+	table(text, 2, [][]string{
+		{"IKEv2:", ikev2},
+		{"IKEv1:", report.IKEv1 + withClass(report.IKEv1Class, report.IKEv1Reason)},
+	})
+
+	// The findings that matter most go first.
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+
+	algorithmSection(text, "KEY EXCHANGE (Diffie-Hellman groups)", report.KeyExchange)
+	algorithmSection(text, "POST-QUANTUM KEY EXCHANGE (additional key exchange)", report.PostQuantumKeyExchange)
+	algorithmSection(text, "ENCRYPTION", report.Encryption)
+	algorithmSection(text, "PRF (key derivation)", report.PRF)
+	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity)
+
+	heading(text, "AUTHENTICATION")
+	certificates := "no"
+	if report.CertificateRequested {
+		certificates = fmt.Sprintf("yes (%d certificate authorities named)", report.CertificateAuthoritiesRequested)
+	}
+	table(text, 2, [][]string{{"Server asks for certificates:", certificates}})
+	subheading(text, "Signature hash algorithms")
+	table(text, 4, algorithmRows(report.SignatureHashes))
+
+	heading(text, "SERVER'S CHOICE (when offered everything)")
+	if report.ServerChoice == nil {
+		fmt.Fprintln(text, "  (not determined)")
+	} else {
+		c := report.ServerChoice
+		table(text, 2, [][]string{
+			{"Encryption:", c.Encryption},
+			{"PRF:", c.PRF},
+			{"Integrity:", noneIfEmpty(c.Integrity)},
+			{"Key exchange:", c.KeyExchange},
+		})
+	}
+
+	heading(text, "FEATURES ANNOUNCED")
+	if len(report.Features) == 0 {
+		fmt.Fprintln(text, "  (none)")
+	}
+	for _, feature := range report.Features {
+		fmt.Fprintf(text, "  * %s\n", feature)
+	}
+
+	writeList(text, "NOTES", report.Notes)
+	writeList(text, "PROBLEMS", report.Problems)
+}
+
+// ---------------------------------------------------------------------------
+// VNC
+// ---------------------------------------------------------------------------
+
+// writeVNC writes a VNC server's security types. Any TLS results follow.
+func writeVNC(text *bytes.Buffer, report *vncscan.Report) {
+	writeList(text, "VNC: NON-COMPLIANT FINDINGS", report.NonCompliant)
+	heading(text, "VNC SECURITY TYPES (RFB "+report.ProtocolVersion+")")
+	rows := [][]string{}
+	for _, t := range report.SecurityTypes {
+		size := ""
+		if t.KeyBits > 0 {
+			size = fmt.Sprintf("%d bits", t.KeyBits)
+		}
+		// VeNCrypt and its certificate subtypes (260 to 262) are judged by
+		// the TLS scan; anything else without a verdict is not classified.
+		verdict := "not classified"
+		if (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262) {
+			verdict = "see the TLS results"
+		}
+		if t.Classification != "" {
+			verdict = t.Classification
+			if t.Reason != "" {
+				verdict += " (" + t.Reason + ")"
+			}
+		}
+		rows = append(rows, []string{t.Name, size, verdict})
+	}
+	table(text, 2, rows)
+	writeList(text, "VNC NOTES", report.Notes)
+	writeList(text, "VNC PROBLEMS", report.Problems)
+}
+
+// ---------------------------------------------------------------------------
+// Oracle Net
+// ---------------------------------------------------------------------------
+
+// writeOracle writes an Oracle Net (plain port) report.
+func writeOracle(text *bytes.Buffer, report *oraclescan.Report) {
+	heading(text, "ORACLE NET LISTENER")
+	rows := [][]string{
+		{"Listener found:", yesNo(report.ListenerDetected)},
+		{"Listener reply:", report.ListenerReply},
+	}
+	if report.ListenerVersion != "" {
+		rows = append(rows, []string{"Listener version:", report.ListenerVersion})
+	}
+	if report.ListenerDetected {
+		rows = append(rows, []string{"Encryption:", report.Encryption + withClass(report.Classification, report.Reason)})
+	}
+	table(text, 2, rows)
+
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeList(text, "NOTES", report.Notes)
+	writeList(text, "PROBLEMS", report.Problems)
+}
+
+// ---------------------------------------------------------------------------
+// PPTP
+// ---------------------------------------------------------------------------
+
+// writePPTP writes a PPTP report.
+func writePPTP(text *bytes.Buffer, report *pptpscan.Report) {
+	heading(text, "PPTP VPN SERVER")
+	rows := [][]string{
+		{"Server found:", yesNo(report.ServerDetected)},
+		{"Server reply:", report.ServerReply},
+	}
+	if report.ServerDetected {
+		rows = append(rows,
+			[]string{"Protocol version:", report.ProtocolVersion},
+			[]string{"Host name:", noneIfEmpty(report.HostName)},
+			[]string{"Vendor:", noneIfEmpty(report.Vendor)},
+			[]string{"Firmware revision:", noneIfEmpty(report.FirmwareRevision)},
+			[]string{"Security:", report.Security + withClass(report.Classification, report.Reason)})
+	}
+	table(text, 2, rows)
+
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeList(text, "NOTES", report.Notes)
+	writeList(text, "PROBLEMS", report.Problems)
+}
+
+// algorithmSection writes a heading and a table of classified algorithms.
+func algorithmSection(text *bytes.Buffer, title string, algorithms []ikescan.AlgorithmReport) {
+	heading(text, title)
+	table(text, 2, algorithmRows(algorithms))
+}
+
+// algorithmRows turns classified algorithms into table rows.
+func algorithmRows(algorithms []ikescan.AlgorithmReport) [][]string {
+	rows := [][]string{}
+	for _, a := range algorithms {
+		rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
+	}
+	return rows
+}
+
+// ---------------------------------------------------------------------------
+// Security policy
+// ---------------------------------------------------------------------------
+
+// policyText describes the policy used, for the summary at the top.
+func policyText(info *scanner.PolicyInfo) string {
+	if info == nil {
+		return "(none)"
+	}
+	text := info.Name
+	if info.Version != "" {
+		text += ", version " + info.Version
+	}
+	return text + " (" + info.Source + ")"
+}
+
+// writeFindings writes the policy findings: everything non-compliant, and
+// anything the policy does not cover. These go near the top of each report
+// because they are what most readers are looking for.
+//
+// If the scan had problems, "none" may only mean "none found so far", so
+// the reader is pointed at the problems.
+func writeFindings(text *bytes.Buffer, nonCompliant []string, notCovered []string, problems []string) {
+	heading(text, "NON-COMPLIANT FINDINGS")
+	switch {
+	case len(nonCompliant) == 0 && len(problems) > 0:
+		fmt.Fprintln(text, "  (none found, but the scan had problems: see PROBLEMS below)")
+	case len(nonCompliant) == 0:
+		fmt.Fprintln(text, "  (none)")
+	}
+	for _, finding := range nonCompliant {
+		fmt.Fprintf(text, "  * %s\n", finding)
+	}
+	// Gaps in the policy are only worth a section when there are some.
+	writeList(text, "NOT COVERED BY POLICY", notCovered)
+}
+
+// classText shows a classification with its reason, for example
+// "non-compliant (SHA-1: SHA-1 is deprecated)". Blank if not classified.
+func classText(classification string, reason string) string {
+	if reason == "" {
+		return classification
+	}
+	return classification + " (" + reason + ")"
+}
+
+// withClass is classText for adding to the end of a value, for example
+// "RSA 2048 bits [acceptable]". Blank if not classified.
+func withClass(classification string, reason string) string {
+	if classification == "" {
+		return ""
+	}
+	return " [" + classText(classification, reason) + "]"
+}
+
+// ---------------------------------------------------------------------------
+// Layout helpers
+// ---------------------------------------------------------------------------
+
+// banner writes a heading for a whole part of the report, above the
+// section headings. It is used for reports with more than one part (SQL
+// Server's two ways of starting TLS).
+func banner(text *bytes.Buffer, title string) {
+	fmt.Fprintln(text)
+	fmt.Fprintln(text, strings.Repeat("#", len(title)+4))
+	fmt.Fprintln(text, "# "+title+" #")
+	fmt.Fprintln(text, strings.Repeat("#", len(title)+4))
+}
+
+// heading starts a new section.
+func heading(text *bytes.Buffer, title string) {
+	fmt.Fprintln(text)
+	fmt.Fprintln(text, title)
+	fmt.Fprintln(text, strings.Repeat("-", len(title)))
+}
+
+// subheading starts a part of a section.
+func subheading(text *bytes.Buffer, title string) {
+	fmt.Fprintf(text, "  %s\n", title)
+}
+
+// table writes rows lined up in columns, each line indented by the given
+// number of spaces. An empty table is shown as "(none found)".
+func table(text *bytes.Buffer, indent int, rows [][]string) {
+	padding := strings.Repeat(" ", indent)
+	if len(rows) == 0 {
+		fmt.Fprintf(text, "%s(none found)\n", padding)
+		return
+	}
+
+	// tabwriter lines up columns separated by tab characters. The
+	// numbers say: no minimum width, tab width 0, at least 2 spaces
+	// between columns, pad with spaces.
+	columns := tabwriter.NewWriter(text, 0, 0, 2, ' ', 0)
+	for _, row := range rows {
+		cells := []string{}
+		for _, cell := range row {
+			cells = append(cells, oneLine(cell))
+		}
+		fmt.Fprintf(columns, "%s%s\n", padding, strings.Join(cells, "\t"))
+	}
+	columns.Flush()
+}
+
+// printable replaces control characters with spaces, keeping line breaks.
+// Names, banners and certificate fields come from the machines scanned
+// (in listening mode, from anyone who connects). Left in, control codes
+// could make the terminal change its title, clear the screen or write
+// over lines of the report.
+func printable(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && (r < ' ' || (r >= 0x7f && r < 0xa0)) {
+			return ' '
+		}
+		return r
+	}, text)
+}
+
+// oneLine is printable for one value in a table or list: line breaks are
+// replaced too, so a value can neither start a line of its own nor break
+// the columns.
+func oneLine(text string) string {
+	return printable(strings.ReplaceAll(text, "\n", " "))
+}
+
+// writeList writes a section of bullet points. Empty lists are left out,
+// except that "no problems" is worth saying.
+func writeList(text *bytes.Buffer, title string, items []string) {
+	if len(items) == 0 {
+		if title == "PROBLEMS" {
+			heading(text, title)
+			fmt.Fprintln(text, "  (none)")
+		}
+		return
+	}
+	heading(text, title)
+	for _, item := range items {
+		fmt.Fprintf(text, "  * %s\n", oneLine(item))
+	}
+}
+
+// keyText describes a public key in a few words.
+func keyText(algorithm string, bits int, curve string) string {
+	switch {
+	case curve != "" && bits > 0:
+		return fmt.Sprintf("%s %s (%d bits)", algorithm, curve, bits)
+	case bits > 0:
+		return fmt.Sprintf("%s %d bits", algorithm, bits)
+	}
+	return algorithm
+}
+
+// yesNo turns true/false into "yes"/"no".
+func yesNo(value bool) string {
+	if value {
+		return "yes"
+	}
+	return "no"
+}
+
+// noneIfEmpty shows "(none)" instead of a blank.
+func noneIfEmpty(value string) string {
+	if value == "" {
+		return "(none)"
+	}
+	return value
+}
+
+// formatDate shows a date as year-month-day.
+func formatDate(t time.Time) string {
+	return t.UTC().Format("2006-01-02")
+}

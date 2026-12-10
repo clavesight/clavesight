@@ -1,0 +1,315 @@
+package certificates
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestServices: certificates named in services' configuration are found
+// wherever they are, with the service that names them and its key.
+func TestServices(t *testing.T) {
+	root := t.TempDir()
+	cert := func(name string) []byte { return certPEM(t, name, false) }
+
+	// nginx: an include, a relative name, a name with a variable (skipped),
+	// and a key file that is not there.
+	write(t, root, "/etc/nginx/nginx.conf", []byte("http {\n  include /etc/nginx/sites/*.conf;\n}\n"))
+	write(t, root, "/etc/nginx/sites/a.conf", []byte("server {\n  ssl_certificate /srv/tls/a.pem;\n  ssl_certificate_key /srv/tls/a.key;  # the key\n"+
+		"  ssl_certificate certs/relative.pem;\n  ssl_certificate_key /srv/tls/missing.key;\n  ssl_certificate /srv/tls/$host.pem;\n  ssl_certificate_key $key;\n}\n"))
+	write(t, root, "/srv/tls/a.pem", cert("a.example.test"))
+	write(t, root, "/srv/tls/a.key", []byte("not read"))
+	write(t, root, "/etc/nginx/certs/relative.pem", cert("relative.example.test"))
+
+	// Apache: a chain file adds issuers only.
+	write(t, root, "/etc/apache2/apache2.conf", []byte("IncludeOptional sites-enabled/*.conf\n"))
+	write(t, root, "/etc/apache2/sites-enabled/ssl.conf", []byte("<VirtualHost *:443>\n SSLCertificateFile \"/srv/tls/apache.pem\"\n"+
+		" SSLCertificateKeyFile /srv/tls/apache.key\n SSLCertificateChainFile /srv/tls/chain.pem\n</VirtualHost>\n"))
+	write(t, root, "/srv/tls/apache.pem", cert("apache.example.test"))
+	write(t, root, "/srv/tls/apache.key", []byte("not read"))
+	write(t, root, "/srv/tls/chain.pem", certPEM(t, "Some Intermediate", true))
+
+	// Postfix: chain_files, a list of two files, one holding the key too.
+	write(t, root, "/etc/postfix/main.cf", []byte("smtpd_tls_chain_files = /srv/tls/mail.pem, /srv/tls/mail-ecdsa.pem\n"))
+	write(t, root, "/srv/tls/mail.pem", append(cert("mail.example.test"), []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n")...))
+	write(t, root, "/srv/tls/mail-ecdsa.pem", cert("mail-ecdsa.example.test"))
+
+	// Dovecot: "ssl_cert = <file".
+	write(t, root, "/etc/dovecot/dovecot.conf", []byte("!include conf.d/*.conf\n"))
+	write(t, root, "/etc/dovecot/conf.d/10-ssl.conf", []byte("ssl_cert = </srv/tls/imap.pem\nssl_key = </srv/tls/imap.key\n"))
+	write(t, root, "/srv/tls/imap.pem", cert("imap.example.test"))
+	write(t, root, "/srv/tls/imap.key", []byte("not read"))
+
+	// HAProxy: the file after "crt", on a bind line.
+	write(t, root, "/etc/haproxy/haproxy.cfg", []byte("frontend f\n  bind :443 ssl crt /srv/tls/proxy.pem alpn h2\n"))
+	write(t, root, "/srv/tls/proxy.pem", cert("proxy.example.test"))
+
+	result := ReadFiles(root, nil)
+	got := map[string]Own{}
+	for _, own := range result.Certificates {
+		got[own.Certificate.Subject.CommonName] = own
+	}
+	check := func(name, service, key string) {
+		t.Helper()
+		own, ok := got[name]
+		if !ok || len(own.Services) != 1 || own.Services[0].Service != service || own.Key != key {
+			t.Errorf("%s: %+v (want %s, key %q)", name, own, service, key)
+		}
+	}
+	check("a.example.test", "nginx", KeyFile)
+	check("relative.example.test", "nginx", KeyMissing) // names a key that is not there
+	check("apache.example.test", "Apache", KeyFile)
+	check("mail.example.test", "Postfix", KeyFile) // the key is in the file
+	check("mail-ecdsa.example.test", "Postfix", KeyNotNamed)
+	check("imap.example.test", "Dovecot", KeyFile)
+	check("proxy.example.test", "HAProxy", KeyNotNamed)
+	if got["a.example.test"].Services[0].Config != "/etc/nginx/sites/a.conf" {
+		t.Errorf("config: %+v", got["a.example.test"].Services)
+	}
+	if len(result.Certificates) != 7 {
+		t.Errorf("%d certificates, want 7", len(result.Certificates))
+	}
+	// The chain file's certificate is an issuer, not a certificate of the machine.
+	if _, listed := got["Some Intermediate"]; listed {
+		t.Error("the chain file's certificate was listed")
+	}
+	issuer := false
+	for _, c := range result.Pool {
+		issuer = issuer || c.Subject.CommonName == "Some Intermediate"
+	}
+	if !issuer {
+		t.Error("the chain file's certificate is not in the pool")
+	}
+
+	// A named file that is not there is a problem, said once.
+	write(t, root, "/etc/nginx/sites/b.conf", []byte("ssl_certificate /srv/tls/gone.pem;\n"))
+	problems := strings.Join(ReadFiles(root, nil).Problems, "\n")
+	if !strings.Contains(problems, "nginx (/etc/nginx/sites/b.conf) names the certificate file /srv/tls/gone.pem") {
+		t.Errorf("problems: %q", problems)
+	}
+}
+
+// TestServiceCertificateInUsualFolder: a certificate in a usual folder that
+// a service also names is listed once, with the service.
+func TestServiceCertificateInUsualFolder(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/pki/tls/certs/web.crt", certPEM(t, "web.example.test", false))
+	write(t, root, "/etc/httpd/conf/httpd.conf", []byte("SSLCertificateFile /etc/pki/tls/certs/web.crt\nSSLCertificateKeyFile /etc/pki/tls/private/web.key\n"))
+	write(t, root, "/etc/pki/tls/private/web.key", []byte("not read"))
+	result := ReadFiles(root, nil)
+	if len(result.Certificates) != 1 || len(result.Certificates[0].Services) != 1 || result.Certificates[0].Services[0].Service != "Apache" {
+		t.Errorf("%+v", result.Certificates)
+	}
+}
+
+// TestMoreServices: PostgreSQL (names under its data folder), MariaDB (only
+// the server's sections), Exim (macros), OpenLDAP (cn=config and
+// slapd.conf), Prosody (a Lua table) and Cockpit (the last file of a folder).
+func TestMoreServices(t *testing.T) {
+	root := t.TempDir()
+	cert := func(name string) []byte { return certPEM(t, name, false) }
+	key := []byte("not read")
+
+	// PostgreSQL: a relative name is under data_directory.
+	write(t, root, "/etc/postgresql/17/main/postgresql.conf", []byte(
+		"data_directory = '/var/lib/postgresql/17/main'\nssl = on\nssl_cert_file = 'server.crt'\nssl_key_file = 'server.key'  # key\n"))
+	write(t, root, "/var/lib/postgresql/17/main/server.crt", cert("pg.example.test"))
+	write(t, root, "/var/lib/postgresql/17/main/server.key", key)
+
+	// MariaDB: the same words under [client] name the client's certificate.
+	write(t, root, "/etc/mysql/my.cnf", []byte("!includedir /etc/mysql/conf.d/\n"))
+	write(t, root, "/etc/mysql/conf.d/ssl.cnf", []byte(
+		"[client]\nssl-cert = /srv/tls/client.pem\n[mariadb-10.6]\nssl-cert = /srv/tls/db.pem\nssl_key = /srv/tls/db.key\n"))
+	write(t, root, "/srv/tls/client.pem", cert("dbclient.example.test"))
+	write(t, root, "/srv/tls/db.pem", cert("db.example.test"))
+	write(t, root, "/srv/tls/db.key", key)
+
+	// Exim: Debian's macros; an undefined one is skipped.
+	write(t, root, "/var/lib/exim4/config.autogenerated", []byte(
+		"CONFDIR = /etc/exim4\ntls_certificate = MAIN_TLS_CERTKEY\nMAIN_TLS_CERTIFICATE = CONFDIR/exim.crt\n"+
+			"tls_certificate = MAIN_TLS_CERTIFICATE\nMAIN_TLS_PRIVATEKEY = CONFDIR/exim.key\ntls_privatekey = MAIN_TLS_PRIVATEKEY\n"))
+	write(t, root, "/etc/exim4/exim.crt", cert("exim.example.test"))
+	write(t, root, "/etc/exim4/exim.key", key)
+
+	// OpenLDAP: cn=config and slapd.conf.
+	write(t, root, "/etc/ldap/slapd.d/cn=config.ldif", []byte(
+		"dn: cn=config\nolcTLSCertificateFile: /srv/tls/ldap.pem\nolcTLSCertificateKeyFile: /srv/tls/ldap.key\n"))
+	write(t, root, "/srv/tls/ldap.pem", cert("ldap.example.test"))
+	write(t, root, "/srv/tls/ldap.key", key)
+	write(t, root, "/etc/openldap/slapd.conf", []byte("TLSCertificateFile /srv/tls/old-ldap.pem\nTLSCertificateKeyFile /srv/tls/ldap.key\n"))
+	write(t, root, "/srv/tls/old-ldap.pem", cert("oldldap.example.test"))
+
+	// Prosody: a Lua table, with a comma after each value.
+	write(t, root, "/etc/prosody/prosody.cfg.lua", []byte(
+		"ssl = {\n  key = \"/srv/tls/xmpp.key\";\n  certificate = \"/srv/tls/xmpp.pem\";\n}\nInclude \"conf.d/*.cfg.lua\"\n"))
+	write(t, root, "/srv/tls/xmpp.pem", cert("xmpp.example.test"))
+	write(t, root, "/srv/tls/xmpp.key", key)
+
+	// Cockpit: the last .cert in name order, its key beside it.
+	write(t, root, "/etc/cockpit/ws-certs.d/0-self-signed.cert", cert("cockpit-old.example.test"))
+	write(t, root, "/etc/cockpit/ws-certs.d/10-site.cert", cert("cockpit.example.test"))
+	write(t, root, "/etc/cockpit/ws-certs.d/10-site.key", key)
+
+	got := map[string]Own{}
+	for _, own := range ReadFiles(root, nil).Certificates {
+		got[own.Certificate.Subject.CommonName] = own
+	}
+	check := func(name, service, wantKey string) {
+		t.Helper()
+		own, ok := got[name]
+		if !ok || len(own.Services) != 1 || own.Services[0].Service != service || own.Key != wantKey {
+			t.Errorf("%s: %+v (want %s, key %q)", name, own, service, wantKey)
+		}
+	}
+	check("pg.example.test", "PostgreSQL", KeyFile)
+	check("db.example.test", "MariaDB/MySQL", KeyFile)
+	check("exim.example.test", "Exim", KeyFile)
+	check("ldap.example.test", "OpenLDAP (slapd)", KeyFile)
+	check("oldldap.example.test", "OpenLDAP (slapd)", KeyFile)
+	check("xmpp.example.test", "Prosody", KeyFile)
+	check("cockpit.example.test", "Cockpit", KeyFile)
+	if own := got["dbclient.example.test"]; len(own.Services) != 0 {
+		t.Errorf("the client's own certificate is not the server's: %+v", own.Services)
+	}
+	if own := got["cockpit-old.example.test"]; len(own.Services) != 0 {
+		t.Errorf("only the last Cockpit file is used: %+v", own.Services)
+	}
+	if got["xmpp.example.test"].Services[0].Port != 5222 {
+		t.Errorf("Prosody's port: %+v", got["xmpp.example.test"].Services)
+	}
+}
+
+// TestLastCertificateWins: PostgreSQL's postgresql.conf names a default
+// certificate, a file included from it another, and the later one is used.
+func TestLastCertificateWins(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/postgresql/17/main/postgresql.conf", []byte(
+		"ssl_cert_file = '/srv/tls/default.pem'\nssl_key_file = '/srv/tls/default.key'\ninclude_dir = 'conf.d'\n"))
+	write(t, root, "/etc/postgresql/17/main/conf.d/ssl.conf", []byte("ssl_cert_file = '/srv/tls/own.pem'\n"))
+	write(t, root, "/srv/tls/default.pem", certPEM(t, "default.example.test", false))
+	write(t, root, "/srv/tls/own.pem", certPEM(t, "own.example.test", false))
+	uses := ReadServices(root)
+	if len(uses) != 1 || uses[0].Certificate != "/srv/tls/own.pem" || uses[0].Key != "/srv/tls/default.key" {
+		t.Errorf("want only own.pem with the key named earlier, got %+v", uses)
+	}
+}
+
+// TestPostgreSQLDefaultCertificate: with "ssl = on" and no certificate named,
+// PostgreSQL uses server.crt in its data folder; with ssl off, nothing.
+func TestPostgreSQLDefaultCertificate(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/var/lib/pgsql/data/postgresql.conf", []byte("#ssl = off\nssl = on\n"))
+	write(t, root, "/var/lib/pgsql/data/server.crt", certPEM(t, "pgdefault.example.test", false))
+	write(t, root, "/var/lib/pgsql/data/server.key", []byte("not read"))
+	uses := ReadServices(root)
+	if len(uses) != 1 || uses[0].Certificate != "/var/lib/pgsql/data/server.crt" || uses[0].Key != "/var/lib/pgsql/data/server.key" {
+		t.Errorf("want the default files, got %+v", uses)
+	}
+	write(t, root, "/var/lib/pgsql/data/postgresql.conf", []byte("ssl = on\nssl = off\n"))
+	if uses := ReadServices(root); len(uses) != 0 {
+		t.Errorf("ssl off should give nothing, got %+v", uses)
+	}
+}
+
+// TestNetworkServices: Mosquitto, vsftpd, ProFTPD, Samba, Squid and MySQL 8's
+// own certificate.
+func TestNetworkServices(t *testing.T) {
+	root := t.TempDir()
+	cert := func(name string) []byte { return certPEM(t, name, false) }
+	key := []byte("not read")
+
+	write(t, root, "/etc/mosquitto/mosquitto.conf", []byte("include_dir /etc/mosquitto/conf.d\n"))
+	write(t, root, "/etc/mosquitto/conf.d/tls.conf", []byte("listener 8883\ncertfile /srv/tls/mqtt.pem\nkeyfile /srv/tls/mqtt.key\n"))
+	write(t, root, "/srv/tls/mqtt.pem", cert("mqtt.example.test"))
+	write(t, root, "/srv/tls/mqtt.key", key)
+
+	// vsftpd: used only with ssl_enable=YES.
+	write(t, root, "/etc/vsftpd.conf", []byte("ssl_enable=YES\nrsa_cert_file=/srv/tls/ftp.pem\nrsa_private_key_file=/srv/tls/ftp.key\n"))
+	write(t, root, "/srv/tls/ftp.pem", cert("ftp.example.test"))
+	write(t, root, "/srv/tls/ftp.key", key)
+
+	write(t, root, "/etc/proftpd/proftpd.conf", []byte("TLSRSACertificateFile /srv/tls/proftpd.pem\nTLSRSACertificateKeyFile /srv/tls/proftpd.key\n"))
+	write(t, root, "/srv/tls/proftpd.pem", cert("proftpd.example.test"))
+	write(t, root, "/srv/tls/proftpd.key", key)
+
+	write(t, root, "/etc/samba/smb.conf", []byte("[global]\n   tls certfile = /srv/tls/smb.pem\n   tls keyfile = /srv/tls/smb.key\n   tls cafile = /srv/tls/ca.pem\n"))
+	write(t, root, "/srv/tls/smb.pem", cert("smb.example.test"))
+	write(t, root, "/srv/tls/smb.key", key)
+
+	write(t, root, "/etc/squid/squid.conf", []byte("http_port 3128\nhttps_port 3129 tls-cert=/srv/tls/squid.pem tls-key=/srv/tls/squid.key\n"))
+	write(t, root, "/srv/tls/squid.pem", cert("squid.example.test"))
+	write(t, root, "/srv/tls/squid.key", key)
+
+	// MySQL 8: no certificate named, its own file in the data folder.
+	write(t, root, "/etc/mysql/my.cnf", []byte("[mysqld]\nbind-address = 0.0.0.0\n"))
+	write(t, root, "/var/lib/mysql/server-cert.pem", cert("mysql.example.test"))
+	write(t, root, "/var/lib/mysql/server-key.pem", key)
+
+	// FreeBSD: the data folder is elsewhere and there is no my.cnf, but
+	// Samba's file under a second root shows the same rule for no config.
+	other := t.TempDir()
+	write(t, other, "/var/db/mysql/server-cert.pem", cert("bsdmysql.example.test"))
+	write(t, other, "/var/db/mysql/server-key.pem", key)
+	if uses := ReadServices(other); len(uses) != 1 || uses[0].Service != "MariaDB/MySQL" || uses[0].Key == "" {
+		t.Errorf("MySQL without a my.cnf: %+v", uses)
+	}
+
+	// coturn, as Jitsi Meet installs it.
+	write(t, root, "/etc/turnserver.conf", []byte("listening-port=3478\n#cert=/usr/local/etc/old.pem\ncert=/srv/tls/turn.pem\npkey=/srv/tls/turn.key\n"))
+	write(t, root, "/srv/tls/turn.pem", cert("turn.example.test"))
+	write(t, root, "/srv/tls/turn.key", key)
+
+	// Prosody's certs folder, with both layouts.
+	write(t, root, "/etc/prosody/prosody.cfg.lua", []byte("VirtualHost \"a.example.test\"\n"))
+	write(t, root, "/etc/prosody/certs/a.example.test.crt", cert("a.example.test"))
+	write(t, root, "/etc/prosody/certs/a.example.test.key", key)
+	write(t, root, "/etc/prosody/certs/b.example.test/fullchain.pem", cert("b.example.test"))
+	write(t, root, "/etc/prosody/certs/b.example.test/privkey.pem", key)
+
+	got := map[string]Own{}
+	for _, own := range ReadFiles(root, nil).Certificates {
+		got[own.Certificate.Subject.CommonName] = own
+	}
+	for name, service := range map[string]string{
+		"a.example.test": "Prosody", "b.example.test": "Prosody", "mqtt.example.test": "Mosquitto", "turn.example.test": "coturn", "ftp.example.test": "vsftpd", "proftpd.example.test": "ProFTPD",
+		"smb.example.test": "Samba", "squid.example.test": "Squid", "mysql.example.test": "MariaDB/MySQL",
+	} {
+		own, ok := got[name]
+		if !ok || len(own.Services) != 1 || own.Services[0].Service != service || own.Key != KeyFile {
+			t.Errorf("%s: %+v (want %s with a key)", name, own, service)
+		}
+	}
+
+	// vsftpd with SSL off names a certificate but does not use it.
+	write(t, root, "/etc/vsftpd.conf", []byte("ssl_enable=NO\nrsa_cert_file=/srv/tls/ftp.pem\n"))
+	for _, use := range ReadServices(root) {
+		if use.Service == "vsftpd" {
+			t.Errorf("vsftpd with ssl_enable=NO: %+v", use)
+		}
+	}
+}
+
+// TestLinksInsideTheRoot: in a container's file system a link starting with
+// "/" means the container's own file (a Docker secret), not this machine's.
+func TestLinksInsideTheRoot(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/nginx/nginx.conf", []byte("ssl_certificate /etc/nginx/ssl/cert.pem;\nssl_certificate_key /etc/nginx/ssl/key.pem;\n"))
+	write(t, root, "/run/secrets/cert", certPEM(t, "secret.example.test", false))
+	write(t, root, "/run/secrets/key", []byte("not read"))
+	os.MkdirAll(filepath.Join(root, "etc/nginx/ssl"), 0o755)
+	for name, target := range map[string]string{"cert.pem": "/run/secrets/cert", "key.pem": "/run/secrets/key"} {
+		if err := os.Symlink(target, filepath.Join(root, "etc/nginx/ssl", name)); err != nil {
+			t.Skip("links cannot be made here:", err)
+		}
+	}
+	found := false
+	for _, own := range ReadFiles(root, nil).Certificates {
+		if own.Certificate.Subject.CommonName == "secret.example.test" {
+			found = len(own.Services) == 1 && own.Services[0].Service == "nginx" && own.Key == KeyFile
+		}
+	}
+	if !found {
+		t.Error("the certificate behind an absolute link inside the root was not found with its key and service")
+	}
+}

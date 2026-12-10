@@ -1,0 +1,167 @@
+package hostscan
+
+// This file reads the OpenSSH client's settings (ssh_config, package
+// sysconfig) and works out whether its key exchange list includes a
+// post-quantum one, in the same way as for the server (sshd.go). The
+// client's default list is the server's: sntrup761x25519 from OpenSSH 9.0
+// and mlkem768x25519 from 9.9 (first from 10.0).
+//
+// The OpenSSH that comes with the system is read here, and on Windows also
+// Git for Windows' ssh.exe. On Windows the system's is Microsoft's build in
+// System32\OpenSSH, with %ProgramData%\ssh\ssh_config; Git has its own
+// etc\ssh\ssh_config. Other copies of ssh.exe (found by the disk search)
+// have their own configuration and are judged by their version alone
+// (libfiles/sshclients.go).
+
+import (
+	"os"
+	"path"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+
+	"github.com/clavesight/host/libfiles"
+	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/protocols/sshscan"
+)
+
+// sshClientPlace is where one OpenSSH client keeps its settings, and where
+// its program is.
+type sshClientPlace struct {
+	config, program string
+}
+
+// sshClientPlaces are the places looked in. FreeBSD can have two clients:
+// the base system's and the openssh-portable port's.
+func sshClientPlaces() []sshClientPlace {
+	if runtime.GOOS == "windows" {
+		system := filepath.Join(os.Getenv("SystemRoot"), "System32")
+		if libfiles.Uses32BitView() {
+			system = filepath.Join(os.Getenv("SystemRoot"), "Sysnative")
+		}
+		places := []sshClientPlace{{filepath.Join(os.Getenv("ProgramData"), "ssh", "ssh_config"),
+			filepath.Join(system, "OpenSSH", "ssh.exe")}}
+		// Git for Windows, installed for all users: its own ssh.exe and
+		// ssh_config. (A copy installed for one user, under their profile,
+		// is left to the disk search, which judges it by its version.)
+		seen := map[string]bool{}
+		for _, variable := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"} {
+			folder := os.Getenv(variable)
+			if folder == "" || seen[strings.ToLower(folder)] {
+				continue
+			}
+			seen[strings.ToLower(folder)] = true
+			places = append(places, sshClientPlace{filepath.Join(folder, "Git", "etc", "ssh", "ssh_config"),
+				filepath.Join(folder, "Git", "usr", "bin", "ssh.exe")})
+		}
+		return places
+	}
+	return []sshClientPlace{
+		{"/etc/ssh/ssh_config", "/usr/bin/ssh"},
+		{"/usr/local/etc/ssh/ssh_config", "/usr/local/bin/ssh"},
+	}
+}
+
+// collectSSHClients finds each ssh program, and reads its version and
+// settings. Users' own ~/.ssh/config files are deliberately not read: the
+// report is about what the administrator sets, and a user can change theirs
+// at any time, or override it on the command line.
+func collectSSHClients(report *Report, root string) {
+	for _, place := range sshClientPlaces() {
+		version, windowsBuild, found := sysconfig.SSHDVersion(root, place.program)
+		if !found {
+			continue // not installed (a settings file can be left behind)
+		}
+		config := sysconfig.ReadSSHClientConfig(root, place.config)
+		if config == nil {
+			// No file: the client's defaults apply.
+			config = &sysconfig.SSHClientConfig{Path: place.config, Files: []string{}}
+		}
+		client := SSHClient{
+			Path: config.Path, Files: config.Files, Program: place.program, Version: version, WindowsBuild: windowsBuild,
+			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile, Unreadable: config.Unreadable,
+			KeyExchange: []Algorithm{}, Overrides: []SSHClientOverride{}, UserIncludes: config.UserIncludes,
+		}
+		// The names the file itself allows. Those from the crypto policy
+		// are already listed and classified there.
+		client.KeyExchange = allowedNames(client.KexSetting, client.KexSetIn, sshscan.KeyExchangePrimitives)
+		for _, other := range config.HostSettings {
+			client.Overrides = append(client.Overrides, SSHClientOverride{
+				File: other.File, Condition: other.Condition, Value: other.Value,
+				PostQuantum: namesPostQuantum(other.Value),
+			})
+		}
+		// The authorities the machine's known hosts file trusts to sign host
+		// certificates. (Users' own known_hosts files are not read, as
+		// with their ssh config.)
+		client.HostAuthorities = readAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), "ssh_known_hosts"), true)
+		if client.Unreadable != "" {
+			report.Notes = append(report.Notes, "Could not read "+client.Unreadable+
+				", so the SSH client's key exchange settings are not known; run as administrator (root).")
+		}
+		report.SSHClients = append(report.SSHClients, client)
+	}
+}
+
+// namesPostQuantum says whether a KexAlgorithms value names a post-quantum
+// key exchange.
+func namesPostQuantum(setting string) bool {
+	for _, name := range strings.Split(strings.TrimLeft(setting, "+^-"), ",") {
+		if isPQKex(strings.TrimSpace(name)) {
+			return true
+		}
+	}
+	return false
+}
+
+// sshClientParts gives the readiness of each OpenSSH client whose settings
+// were read.
+func sshClientParts(report *Report) []PQPart {
+	parts := []PQPart{}
+	for _, client := range report.SSHClients {
+		if client.Unreadable != "" {
+			continue
+		}
+		part := PQPart{Protocol: "SSH", What: versionText("OpenSSH client", client.Version), Path: client.Path}
+		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
+		if client.WindowsBuild {
+			part.What = versionText("Windows OpenSSH client", client.Version)
+			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)
+		}
+		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")
+		if client.KexSetIn != "" {
+			part.Why += " (set in " + client.KexSetIn + ")"
+		}
+		if n := len(client.Overrides); n > 0 {
+			part.Why += "; " + overrideText(client.Overrides)
+		}
+		parts = append(parts, part)
+	}
+	return parts
+}
+
+// overrideText says how many settings apply to some connections or users
+// only.
+func overrideText(overrides []SSHClientOverride) string {
+	if len(overrides) == 1 {
+		return "1 other setting applies only to some hosts"
+	}
+	return strconv.Itoa(len(overrides)) + " other settings apply only to some hosts"
+}
+
+// judgedByConfig says whether an ssh program is one whose settings were read
+// (the client's own part gives its answer), so the version-only answer for
+// the same file is left out. Windows file names are not case-sensitive, and
+// a 32-bit scan sees System32 as Sysnative.
+func judgedByConfig(report *Report, path string) bool {
+	same := func(p string) string {
+		return strings.ReplaceAll(strings.ToLower(strings.ReplaceAll(p, `\`, "/")), "/sysnative/", "/system32/")
+	}
+	for _, client := range report.SSHClients {
+		if client.Program != "" && same(client.Program) == same(path) {
+			return true
+		}
+	}
+	return false
+}

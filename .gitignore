@@ -1,0 +1,22 @@
+# Private notes and instructions: they live in a separate private repository
+# whose git folder is .git-private (see the working rules)
+/notes/
+/CLAUDE.md
+/.git-private/
+/.claude/
+
+# Builds
+/clavesight
+/clavesight.exe
+*.exe
+*.test
+*.out
+
+# Scan results and reports: they describe real systems
+*.jsonl
+*.cbom.json
+
+# Editor and operating system
+*.code-workspace
+/.vscode/
+.DS_Store

@@ -1,0 +1,52 @@
+//go:build freebsd
+
+package running
+
+// FreeBSD has no /proc by default, so the system's own tools are asked:
+// "procstat -ab" (each process's program), "procstat -av" (what it has
+// mapped) and "sockstat" (listening sockets). They are run from fixed
+// paths, never through a shell. Reading their output is in
+// freebsdparse.go.
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"time"
+)
+
+// Read lists the running programs.
+func Read() (Result, error) {
+	run := func(program string, args ...string) (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, program, args...)
+		command.Env = []string{"LC_ALL=C"}
+		output, err := command.Output()
+		// procstat ends with an error when some processes are refused,
+		// after listing the others.
+		if err != nil && len(output) > 0 {
+			err = nil
+		}
+		return string(output), err
+	}
+	programs, err := run("/usr/bin/procstat", "-ab")
+	if err != nil {
+		return Result{}, err
+	}
+	mappings, err := run("/usr/bin/procstat", "-av")
+	if err != nil {
+		return Result{}, err
+	}
+	// The programs again: one that has gone by now (such as the first
+	// procstat itself) was not hidden from us.
+	after, err := run("/usr/bin/procstat", "-ab")
+	if err != nil {
+		return Result{}, err
+	}
+	sockets, _ := run("/usr/bin/sockstat", "-46", "-l", "-P", "tcp") // without it, no ports
+	return parseFreeBSD(programs, mappings, after, sockets, os.Getpid()), nil
+}
+
+// ReadContainer is not supported on this system.
+func ReadContainer(init int) (Result, error) { return Result{}, ErrNotSupported }

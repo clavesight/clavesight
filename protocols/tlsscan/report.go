@@ -1,0 +1,191 @@
+package tlsscan
+
+// This file defines the shape of the scan results. The structures here are
+// turned straight into JSON: the `json:"..."` tags give each field its JSON
+// name. To change the output format later, this is the file to start from.
+
+import "time"
+
+// Report is the result of scanning one TLS server.
+type Report struct {
+	ServerNameSent   string               `json:"server_name_sent,omitempty"`
+	ProtocolVersions []VersionReport      `json:"protocol_versions"`
+	KeyExchange      KeyExchangeReport    `json:"key_exchange"`
+	SignatureSchemes SignatureReport      `json:"signature_schemes"`
+	CipherSuites     []CipherSuiteListing `json:"cipher_suites"`
+	Certificates     []CertificateReport  `json:"certificates"`
+
+	// NonCompliant summarises everything classified as non-compliant by
+	// the security policy; NotCoveredByPolicy lists anything the policy
+	// does not cover.
+	NonCompliant       []string `json:"non_compliant"`
+	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
+
+	Notes    []string `json:"notes"`
+	Problems []string `json:"problems"`
+}
+
+// VersionReport says whether one TLS version is supported.
+type VersionReport struct {
+	Version   string `json:"version"`
+	Supported bool   `json:"supported"`
+	// Primitives are the building blocks this is made of; Classification
+	// and Reason are filled in from the security policy.
+	Primitives     []string `json:"primitives,omitempty"`
+	Classification string   `json:"classification,omitempty"`
+	Reason         string   `json:"reason,omitempty"`
+}
+
+// KeyExchangeReport lists how the server can agree a shared secret.
+type KeyExchangeReport struct {
+	// TLS13Groups are the groups accepted for TLS 1.3, including any
+	// post-quantum ones.
+	TLS13Groups []GroupReport `json:"tls13_groups"`
+
+	// LegacyECDHECurves are the curves accepted for ECDHE in TLS 1.2 or
+	// older (tested with the newest of those the server supports).
+	LegacyECDHECurves []GroupReport `json:"legacy_ecdhe_curves"`
+
+	// LegacyDHEGroups are the finite-field DH groups (by prime size) the
+	// server used for DHE suites in TLS 1.2 or older.
+	LegacyDHEGroups []DHEGroupReport `json:"legacy_dhe_groups"`
+
+	// LegacyRSAKeyTransport is true if the server accepts suites where
+	// the client encrypts the secret with the server's RSA key. These give
+	// no forward secrecy.
+	LegacyRSAKeyTransport bool `json:"legacy_rsa_key_transport"`
+}
+
+// DHEGroupReport describes one finite-field Diffie-Hellman group the
+// server used, by the size of its prime.
+type DHEGroupReport struct {
+	Bits           int      `json:"bits"`
+	Primitives     []string `json:"primitives,omitempty"`
+	Classification string   `json:"classification,omitempty"`
+	Reason         string   `json:"reason,omitempty"`
+}
+
+// GroupReport describes one key exchange group.
+type GroupReport struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+	// Primitives are the building blocks this is made of; Classification
+	// and Reason are filled in from the security policy.
+	Primitives     []string `json:"primitives,omitempty"`
+	Classification string   `json:"classification,omitempty"`
+	Reason         string   `json:"reason,omitempty"`
+}
+
+// SignatureReport lists the schemes the server will sign handshakes with.
+type SignatureReport struct {
+	TLS13 []SchemeReport `json:"tls13"`
+	TLS12 []SchemeReport `json:"tls12"`
+}
+
+// SchemeReport describes one signature scheme.
+type SchemeReport struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Primitives are the building blocks this is made of; Classification
+	// and Reason are filled in from the security policy.
+	Primitives     []string `json:"primitives,omitempty"`
+	Classification string   `json:"classification,omitempty"`
+	Reason         string   `json:"reason,omitempty"`
+}
+
+// CipherSuiteListing lists the suites accepted for one TLS version, in the
+// order the server picked them.
+type CipherSuiteListing struct {
+	Version string              `json:"version"`
+	Suites  []CipherSuiteReport `json:"suites"`
+}
+
+// CipherSuiteReport describes one cipher suite, split into its asymmetric
+// parts. For TLS 1.3 suites, which have no asymmetric parts, KeyExchange
+// and Authentication say where in the report to look instead.
+type CipherSuiteReport struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	KeyExchange    string `json:"key_exchange"`
+	Authentication string `json:"authentication"`
+	// Primitives are the building blocks this is made of; Classification
+	// and Reason are filled in from the security policy.
+	Primitives     []string `json:"primitives,omitempty"`
+	Classification string   `json:"classification,omitempty"`
+	Reason         string   `json:"reason,omitempty"`
+}
+
+// CertificateReport describes one server certificate and its chain.
+type CertificateReport struct {
+	Subject            string          `json:"subject"`
+	Issuer             string          `json:"issuer"`
+	SerialNumber       string          `json:"serial_number"`
+	DNSNames           []string        `json:"dns_names"`
+	NotBefore          time.Time       `json:"not_before"`
+	NotAfter           time.Time       `json:"not_after"`
+	PublicKey          PublicKeyReport `json:"public_key"`
+	SignatureAlgorithm string          `json:"signature_algorithm"`
+	// IssuerKey is the key of the certificate authority that signed this
+	// certificate, when its certificate is known (sent by the server, or
+	// the root from the trust store); see findIssuer. The signature is
+	// only as strong as this key, and a signature algorithm name such as
+	// "ECDSA-SHA256" does not say which curve was used.
+	IssuerKey *PublicKeyReport `json:"issuer_key,omitempty"`
+	// IssuerFingerprint is that certificate's SHA-256 fingerprint, and
+	// IssuerMatch how it was found: "signature checked", or "issuer name
+	// and key identifier (signature not checked)" (Go does not check SHA-1
+	// signatures).
+	IssuerFingerprint string `json:"issuer_sha256_fingerprint,omitempty"`
+	IssuerMatch       string `json:"issuer_match,omitempty"`
+	// SubjectKeyID and AuthorityKeyID are the certificate's key
+	// identifiers in hex: its own key's, and its issuer's. The
+	// environment CBOM uses them to find the root of a chain the
+	// scanning machine did not trust among the roots host scans found.
+	SubjectKeyID      string            `json:"subject_key_id,omitempty"`
+	AuthorityKeyID    string            `json:"authority_key_id,omitempty"`
+	SignatureClass    string            `json:"signature_classification,omitempty"`
+	SignatureReason   string            `json:"signature_reason,omitempty"`
+	SHA256Fingerprint string            `json:"sha256_fingerprint"`
+	SeenDuring        []string          `json:"seen_during"`
+	TrustedBySystem   bool              `json:"trusted_by_system_roots"`
+	VerificationError string            `json:"verification_error,omitempty"`
+	Chain             []ChainCertReport `json:"chain"`
+}
+
+// ChainCertReport describes a certificate further up the chain (an
+// intermediate or root certificate the server sent, or the root the chain
+// leads to in the scanning machine's trust store).
+type ChainCertReport struct {
+	Subject            string          `json:"subject"`
+	Issuer             string          `json:"issuer"`
+	NotAfter           time.Time       `json:"not_after"`
+	PublicKey          PublicKeyReport `json:"public_key"`
+	SignatureAlgorithm string          `json:"signature_algorithm"`
+	// IssuerKey, IssuerFingerprint, IssuerMatch, SubjectKeyID and
+	// AuthorityKeyID: see CertificateReport. The issuer is empty for a
+	// self-signed root.
+	IssuerKey         *PublicKeyReport `json:"issuer_key,omitempty"`
+	IssuerFingerprint string           `json:"issuer_sha256_fingerprint,omitempty"`
+	IssuerMatch       string           `json:"issuer_match,omitempty"`
+	SubjectKeyID      string           `json:"subject_key_id,omitempty"`
+	AuthorityKeyID    string           `json:"authority_key_id,omitempty"`
+	// FromTrustStore is true for the root certificate found in the
+	// scanning machine's trust store while checking the chain; the
+	// server did not send it. Servers rarely send their root, so this is
+	// how the root's key is known. Another machine may trust a different
+	// root for the same chain.
+	FromTrustStore    bool   `json:"from_trust_store,omitempty"`
+	SignatureClass    string `json:"signature_classification,omitempty"`
+	SignatureReason   string `json:"signature_reason,omitempty"`
+	SHA256Fingerprint string `json:"sha256_fingerprint"`
+}
+
+// PublicKeyReport describes a certificate's public key.
+type PublicKeyReport struct {
+	Algorithm      string `json:"algorithm"`
+	Bits           int    `json:"bits,omitempty"`
+	Curve          string `json:"curve,omitempty"`
+	Classification string `json:"classification,omitempty"`
+	Reason         string `json:"reason,omitempty"`
+}

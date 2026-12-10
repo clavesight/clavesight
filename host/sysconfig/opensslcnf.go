@@ -1,0 +1,125 @@
+package sysconfig
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/clavesight/host/regularfile"
+)
+
+// OpenSSLConfig is what matters in OpenSSL's configuration file
+// (openssl.cnf) for cryptography.
+type OpenSSLConfig struct {
+	// Path is the file read, for example /etc/pki/tls/openssl.cnf.
+	Path string
+
+	// Includes lists the files and folders it includes (".include"
+	// lines), and UsesCryptoPolicy says whether one of them is the
+	// system crypto policy's OpenSSL settings, so that the policy applies.
+	Includes         []string
+	UsesCryptoPolicy bool
+
+	// Providers lists the OpenSSL 3 providers the file switches on
+	// ("default", "legacy", "fips", "oqsprovider"), in alphabetical order.
+	Providers []string
+
+	// Settings lists TLS settings made in the file itself, rather than
+	// through the crypto policy, as "name = value" (MinProtocol,
+	// CipherString, Groups and the like).
+	Settings []string
+}
+
+// tlsSettingNames are the openssl.cnf settings that change what TLS
+// allows.
+var tlsSettingNames = map[string]bool{
+	"MinProtocol": true, "MaxProtocol": true, "TLS.MinProtocol": true, "TLS.MaxProtocol": true,
+	"CipherString": true, "Ciphersuites": true, "Groups": true, "Curves": true,
+	"SignatureAlgorithms": true, "Options": true,
+}
+
+// ReadOpenSSLConfig reads openssl.cnf in the folder OpenSSL was built to
+// use (its OPENSSLDIR, for example /etc/pki/tls). It returns nil (and no
+// error) if the file does not exist.
+//
+// The file has [sections] of "name = value" lines. Providers are switched
+// on like this (RHEL 9):
+//
+//	[provider_sect]
+//	default = default_sect
+//	##legacy = legacy_sect      (commented out: not switched on)
+//	[default_sect]
+//	activate = 1
+//
+// Only the file itself is read, not the files it includes: the crypto
+// policy's settings are read separately (ReadCryptoPolicy).
+func ReadOpenSSLConfig(root, openSSLDir string) (*OpenSSLConfig, error) {
+	path := filepath.Join(openSSLDir, "openssl.cnf")
+	data, err := regularfile.Read(filepath.Join(root, path))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	config := &OpenSSLConfig{Path: path, Includes: []string{}, Providers: []string{}, Settings: []string{}}
+	section := ""
+	providerSections := map[string]string{} // section name -> provider name
+	providerListSections := map[string]bool{}
+	activated := map[string]bool{} // section names with "activate = 1"
+	sectionValues := map[string]map[string]string{}
+
+	for _, line := range strings.Split(string(data), "\n") {
+		if comment := strings.Index(line, "#"); comment >= 0 {
+			line = line[:comment]
+		}
+		line = strings.TrimSpace(line)
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]"):
+			section = strings.TrimSpace(line[1 : len(line)-1])
+		case strings.HasPrefix(line, ".include"):
+			// ".include /path" or ".include = /path"
+			included := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(line, ".include")), "="))
+			config.Includes = append(config.Includes, included)
+			if strings.Contains(included, "/crypto-policies/") {
+				config.UsesCryptoPolicy = true
+			}
+		default:
+			name, value, found := strings.Cut(line, "=")
+			if !found {
+				continue
+			}
+			name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+			if sectionValues[section] == nil {
+				sectionValues[section] = map[string]string{}
+			}
+			sectionValues[section][name] = value
+			if name == "providers" {
+				providerListSections[value] = true
+			}
+			if name == "activate" && (value == "1" || strings.EqualFold(value, "yes") || strings.EqualFold(value, "true")) {
+				activated[section] = true
+			}
+			if tlsSettingNames[name] {
+				config.Settings = append(config.Settings, name+" = "+value)
+			}
+		}
+	}
+
+	// The provider list section names each provider's own section.
+	for listSection := range providerListSections {
+		for provider, providerSection := range sectionValues[listSection] {
+			providerSections[providerSection] = provider
+		}
+	}
+	for providerSection, provider := range providerSections {
+		if activated[providerSection] {
+			config.Providers = append(config.Providers, provider)
+		}
+	}
+	sort.Strings(config.Providers)
+	return config, nil
+}

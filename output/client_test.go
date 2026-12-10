@@ -1,0 +1,156 @@
+package output
+
+// These tests check the text form of client reports (listening mode).
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/clavesight/listener"
+	"github.com/clavesight/protocols/ikescan"
+	"github.com/clavesight/protocols/sshscan"
+	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/scanner"
+)
+
+// baseClientReport is the part of a client report every test shares.
+func baseClientReport() *listener.Report {
+	return &listener.Report{
+		Mode:              "client",
+		ListeningOn:       "127.0.0.1:8443",
+		Client:            listener.Client{IPAddress: "192.0.2.7", Port: "50000"},
+		ProtocolDetection: "detected from the client's first message (a TLS handshake)",
+		ConnectedAt:       time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
+		Problems:          []string{},
+		Policy:            &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+	}
+}
+
+func TestWriteClientTextTLS(t *testing.T) {
+	report := baseClientReport()
+	report.Protocol = "tls"
+	report.TLS = &tlsscan.ClientReport{
+		ServerNameRequested: "www.example.test",
+		ALPNProtocols:       []string{"h2", "http/1.1"},
+		ProtocolVersions:    []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true, Classification: "recommended"}},
+		CipherSuites:        []tlsscan.CipherSuiteReport{{ID: "0x1301", Name: "TLS_AES_128_GCM_SHA256"}},
+		Groups:              []tlsscan.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}},
+		KeyShares:           []tlsscan.KeyShareReport{{ID: "0x11EC", Name: "X25519MLKEM768", KeyBytes: 1216}},
+		SignatureSchemes:    []tlsscan.SchemeReport{{ID: "0x0807", Name: "ed25519"}},
+		Signals:             []string{"GREASE: random placeholder values"},
+		Extensions:          []string{"server_name (0)", "key_share (51)"},
+		NonCompliant:        []string{"Cipher suite: TLS_RSA_WITH_RC4_128_MD5 (RC4: broken)"},
+		Notes:               []string{"Everything is listed in the client's order of preference."},
+		Problems:            []string{},
+	}
+
+	var text bytes.Buffer
+	if err := WriteClientText(&text, report); err != nil {
+		t.Fatal(err)
+	}
+	output := text.String()
+	for _, want := range []string{
+		"CLAVESIGHT CLIENT REPORT",
+		"192.0.2.7 port 50000",
+		"www.example.test",
+		"h2, http/1.1",
+		"TLS_RSA_WITH_RC4_128_MD5",
+		"X25519MLKEM768",
+		"1216 bytes",
+		"ed25519",
+		"GREASE",
+		"server_name (0), key_share (51)",
+		"client's order of preference",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output lacks %q:\n%s", want, output)
+		}
+	}
+	// The client sent no separate certificate list, so no such section.
+	if strings.Contains(output, "SIGNATURE SCHEMES FOR CERTIFICATES") {
+		t.Error("empty certificate signature scheme section shown")
+	}
+}
+
+func TestWriteClientTextSSHAndFailure(t *testing.T) {
+	report := baseClientReport()
+	report.Protocol = "ssh"
+	report.SSH = &sshscan.ClientReport{
+		ClientBanner:      "SSH-2.0-OpenSSH_10.0",
+		KeyExchange:       []sshscan.AlgorithmReport{{Name: "mlkem768x25519-sha256", Classification: "recommended"}},
+		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519"}},
+		ExtensionMarkers:  []sshscan.AlgorithmReport{{Name: "kex-strict-c-v00@openssh.com", Description: "strict kex"}},
+		Problems:          []string{},
+	}
+	var text bytes.Buffer
+	_ = WriteClientText(&text, report)
+	for _, want := range []string{"SSH-2.0-OpenSSH_10.0", "mlkem768x25519-sha256", "HOST KEY ALGORITHMS ACCEPTED", "kex-strict-c-v00@openssh.com"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("SSH output lacks %q", want)
+		}
+	}
+
+	// A STARTTLS client shows the conversation before TLS.
+	mail := baseClientReport()
+	mail.Protocol, mail.StartTLS = "tls", "smtp"
+	mail.StartTLSTranscript = []string{"server: 220 clavesight ESMTP ready", "client: EHLO laptop.test"}
+	mail.TLS = &tlsscan.ClientReport{}
+	text.Reset()
+	_ = WriteClientText(&text, mail)
+	for _, want := range []string{"TLS (after SMTP STARTTLS)", "CONVERSATION BEFORE TLS (SMTP)", "client: EHLO laptop.test"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("STARTTLS output lacks %q", want)
+		}
+	}
+
+	// A client that could not be read shows its problem.
+	failed := baseClientReport()
+	failed.Problems = []string{"the client sent something that is neither TLS nor SSH"}
+	text.Reset()
+	_ = WriteClientText(&text, failed)
+	if !strings.Contains(text.String(), "neither TLS nor SSH") || !strings.Contains(text.String(), "Protocol:      (none)") {
+		t.Errorf("failure output:\n%s", text.String())
+	}
+}
+
+func TestWriteClientTextIKE(t *testing.T) {
+	report := baseClientReport()
+	report.Protocol = "ike"
+	report.IKE = &ikescan.ClientReport{
+		Version: "IKEv2",
+		Proposals: []ikescan.ClientProposal{{
+			Number:      1,
+			Encryption:  []ikescan.AlgorithmReport{{Name: "AES-GCM-16 (256-bit key)", Classification: "recommended"}},
+			KeyExchange: []ikescan.AlgorithmReport{{Name: "Curve25519"}},
+			AdditionalKeyExchanges: []ikescan.AdditionalKeyExchange{{Round: 1, Optional: true,
+				Algorithms: []ikescan.AlgorithmReport{{Name: "ML-KEM-768"}}}},
+		}},
+		KeyExchangeSent:  &ikescan.AlgorithmReport{Name: "Curve25519"},
+		KeyExchangeBytes: 32,
+		Features:         []string{"IKE fragmentation (RFC 7383)"},
+		VendorIDs:        []string{"strongSwan (882fe56d6fd20dbc2251613b2ebe5beb)"},
+		Problems:         []string{},
+	}
+	var text bytes.Buffer
+	_ = WriteClientText(&text, report)
+	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSAL 1", "AES-GCM-16 (256-bit key)",
+		"Additional key exchange 1 (optional):", "ML-KEM-768", "IKE fragmentation", "strongSwan"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("IKE output lacks %q:\n%s", want, text.String())
+		}
+	}
+
+	v1 := baseClientReport()
+	v1.Protocol = "ike"
+	v1.IKE = &ikescan.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant",
+		IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}, Problems: []string{}}
+	text.Reset()
+	_ = WriteClientText(&text, v1)
+	for _, want := range []string{"Main Mode [non-compliant]", "IKEv1 TRANSFORMS", "pre-shared key, MODP-2048"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("IKEv1 output lacks %q:\n%s", want, text.String())
+		}
+	}
+}

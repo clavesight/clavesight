@@ -1,0 +1,392 @@
+package hostscan
+
+// Trust stores: the certificate authorities (CAs) the machine's TLS
+// libraries (or, on Windows, the system) trust. The files
+// are read by package truststore; this file turns them into the report's
+// entries.
+//
+// Decisions (agreed with the user):
+//
+//   - Only roots are reported: a store's intermediates and other
+//     certificates that are not self-signed are left out (and counted).
+//     Intermediates only matter when a server sends them, and the network
+//     scan reports those.
+//   - Expired roots are left out (and counted): no library accepts them.
+//   - A root's own signature is never classified: nothing relies on it.
+//     Its key is classified with the policy's "certificate-authority-root"
+//     rules, as a root in a server's chain is.
+//   - The JSON lists every root; the text report and the CBOM only those
+//     that need attention (or were added locally), as the full lists are
+//     long and mostly the same everywhere.
+
+import (
+	"encoding/hex"
+	"fmt"
+	"runtime"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/clavesight/host/containers"
+	"github.com/clavesight/host/libfiles"
+	"github.com/clavesight/host/truststore"
+	"github.com/clavesight/protocols/tlsscan"
+)
+
+// TrustStore is one list of trusted CAs.
+type TrustStore struct {
+	// Kind is "system" (the system's own store, or on Windows one of the
+	// registry stores), "OpenSSL CA file" (an OpenSSL's
+	// OPENSSLDIR/cert.pem), "OpenSSL CA folder" (its certs/ folder of
+	// hash-named files), "Java cacerts" or "Java jssecacerts" (a Java
+	// installation's own list, lib/security/cacerts, or jssecacerts,
+	// which Java uses instead when it exists), or "application CA bundle"
+	// (a list that a program or package carries, such as Python's certifi,
+	// found by the disk search).
+	Kind string `json:"kind"`
+	Path string `json:"path"`
+
+	// AlsoAt lists other files or folders holding exactly the same
+	// certificates (links, or an OpenSSL's cert.pem that is the system
+	// store), which are not listed again.
+	AlsoAt []string `json:"also_at"`
+
+	// UsedBy lists the OpenSSL libraries for which this is the default
+	// CA file or folder, and the Java installations whose trust store it
+	// is. (Other libraries, such as GnuTLS, are built to use the system
+	// store; see Note.)
+	UsedBy []string `json:"used_by"`
+
+	Note string `json:"note,omitempty"`
+
+	// Roots are the root CAs trusted, in the store's order.
+	Roots []TrustedRoot `json:"roots"`
+
+	// AddedLocally counts the roots an administrator added (see
+	// TrustedRoot.Source). ExpiredLeftOut and NotSelfSignedLeftOut count
+	// the certificates left out of Roots.
+	AddedLocally         int `json:"added_locally"`
+	ExpiredLeftOut       int `json:"expired_left_out"`
+	NotSelfSignedLeftOut int `json:"not_self_signed_left_out"`
+}
+
+// TrustedRoot is one root CA in a trust store.
+type TrustedRoot struct {
+	Subject           string    `json:"subject"`
+	SHA256Fingerprint string    `json:"sha256_fingerprint"`
+	SubjectKeyID      string    `json:"subject_key_id,omitempty"` // hex; links it to the certificates it issued
+	NotBefore         time.Time `json:"not_before"`
+	NotAfter          time.Time `json:"not_after"`
+
+	// SignatureAlgorithm is shown for information only: a root signs
+	// itself, and nothing relies on that signature.
+	SignatureAlgorithm string `json:"signature_algorithm"`
+
+	// PublicKey is the root's key, classified with the policy's
+	// "certificate-authority-root" rules.
+	PublicKey tlsscan.PublicKeyReport `json:"public_key"`
+
+	// NotACA is true for a self-signed certificate that is not a CA
+	// certificate, such as a server's own "snakeoil" certificate that
+	// Debian keeps in /etc/ssl/certs (and so in OpenSSL's CA folder). It
+	// is trusted only as itself.
+	NotACA bool `json:"not_a_ca,omitempty"`
+
+	// Source is "distribution" (from the system's, or Microsoft's, list
+	// of CAs), "added locally", or on Windows "group policy" or "Active
+	// Directory"; AddedFrom is the file (or registry store) it was added
+	// from.
+	Source    string `json:"source"`
+	AddedFrom string `json:"added_from,omitempty"`
+
+	// Windows only: the name Windows shows, the uses the root is trusted
+	// for (none listed: every use its certificate allows), and Microsoft's
+	// limits on trusting it, such as "not trusted for server
+	// authentication in certificates issued after 2021-02-01".
+	FriendlyName string   `json:"friendly_name,omitempty"`
+	TrustedFor   []string `json:"trusted_for,omitempty"`
+	Limits       []string `json:"limits,omitempty"`
+}
+
+// RefusedCAs is a list of CAs the administrator (or distribution) has
+// refused on purpose, and how many certificates it holds.
+type RefusedCAs struct {
+	Path  string `json:"path"`
+	Count int    `json:"count"`
+	Note  string `json:"note,omitempty"`
+}
+
+// Sources of a root (see truststore.SourceDistribution and the others).
+const (
+	SourceDistribution    = truststore.SourceDistribution
+	SourceAddedLocally    = truststore.SourceAddedLocally
+	SourceGroupPolicy     = truststore.SourceGroupPolicy
+	SourceActiveDirectory = truststore.SourceActiveDirectory
+)
+
+// collectTrustStores reads the trust stores: on Windows the registry's,
+// elsewhere the files of the system's store and of each OpenSSL. It returns
+// what it read, for finding the issuers of the machine's own certificates.
+func collectTrustStores(report *Report, root string, libraries []libfiles.Found, now time.Time) *truststore.Result {
+	var read *truststore.Result
+	var folders []string
+	var users map[string][]string
+	if runtime.GOOS == "windows" {
+		read = truststore.ReadSystemWindows()
+		report.Notes = append(report.Notes, "Only the machine's certificate stores are read, not each user's own (a user can add roots that only their programs trust).")
+	} else {
+		folders, users = openSSLFolders(libraries)
+		read = truststore.Read(root, folders)
+	}
+
+	// Each Java installation's own list (cacerts, or jssecacerts if
+	// there is one).
+	names := containers.Read(root) // for Java inside containers
+	for _, j := range report.Java {
+		read.AddJavaStore(root, j.Path, inContainer(names, root, j.Path))
+	}
+	read.AddBundles(root, report.caBundles) // found by the disk search
+	read.AddNodeLists(root, report.nodeLists)
+	read.AddGoLists(root, report.goRootLists)
+	read.AddChromiumLists(root, report.chromiumLists)
+	read.AddRubyGems(root, report.rubyCerts)
+	addTrustStores(report, read, folders, users, now)
+	return read
+}
+
+// onlyContainers says whether every Java using a store is inside a
+// container, whose list is not compared with this machine's.
+func onlyContainers(javaHomes []string) bool {
+	for _, home := range javaHomes {
+		if containers.Top(home) == "" {
+			return false
+		}
+	}
+	return len(javaHomes) > 0
+}
+
+// openSSLFolders lists the OPENSSLDIR folders of OpenSSL and LibreSSL,
+// and the libraries that use each.
+func openSSLFolders(libraries []libfiles.Found) (folders []string, users map[string][]string) {
+	folders, users = []string{}, map[string][]string{}
+	for _, library := range libraries {
+		if library.OpenSSLDir == "" { // OpenSSL and LibreSSL
+			continue
+		}
+		if users[library.OpenSSLDir] == nil {
+			folders = append(folders, library.OpenSSLDir)
+		}
+		users[library.OpenSSLDir] = append(users[library.OpenSSLDir], library.Path)
+	}
+	return folders, users
+}
+
+// addTrustStores adds what was read to the report. folders are the
+// OPENSSLDIR folders looked in, and users the libraries using each.
+func addTrustStores(report *Report, read *truststore.Result, folders []string, users map[string][]string, now time.Time) {
+	report.Notes = append(report.Notes, read.Notes...)
+	report.Problems = append(report.Problems, read.Problems...)
+	for _, refused := range read.Refused {
+		report.RefusedCAs = append(report.RefusedCAs, RefusedCAs{Path: refused.Path, Count: refused.Count, Note: refused.Note})
+	}
+
+	inSystemStore := map[string]bool{}
+	reported := map[string]bool{} // roots kept (self-signed, not expired), for the notes
+	haveSystemStore := false
+	for _, store := range read.Stores {
+		entry := TrustStore{
+			Kind: store.Kind, Path: store.Path, AlsoAt: orEmpty(store.AlsoAt), UsedBy: []string{},
+			Note: store.Note, Roots: []TrustedRoot{},
+		}
+		for _, dir := range store.OpenSSLDirs {
+			entry.UsedBy = append(entry.UsedBy, users[dir]...)
+		}
+		entry.UsedBy = append(entry.UsedBy, store.JavaHomes...)
+		for _, certificate := range store.Certificates {
+			fingerprint := truststore.Fingerprint(certificate)
+			if store.Kind == truststore.KindSystem {
+				haveSystemStore = true
+				inSystemStore[fingerprint] = true
+			}
+			if !truststore.IsSelfSigned(certificate) {
+				entry.NotSelfSignedLeftOut++
+				continue
+			}
+			if now.After(certificate.NotAfter) {
+				entry.ExpiredLeftOut++
+				continue
+			}
+			trusted := TrustedRoot{
+				Subject:            tlsscan.DistinguishedName(certificate.Subject),
+				SHA256Fingerprint:  fingerprint,
+				SubjectKeyID:       hex.EncodeToString(certificate.SubjectKeyId),
+				NotBefore:          certificate.NotBefore.UTC(),
+				NotAfter:           certificate.NotAfter.UTC(),
+				SignatureAlgorithm: certificate.SignatureAlgorithm.String(),
+				PublicKey:          tlsscan.DescribePublicKey(certificate),
+				// Only when the certificate says so: old version 1 roots
+				// have no basic constraints at all, and are CAs.
+				NotACA: certificate.BasicConstraintsValid && !certificate.IsCA,
+				Source: SourceDistribution,
+			}
+			if file, added := read.AddedLocally[fingerprint]; added {
+				trusted.Source, trusted.AddedFrom = SourceAddedLocally, file
+			}
+			// Windows says itself where each root came from.
+			if details, found := store.Windows[fingerprint]; found {
+				trusted.Source = details.Source
+				trusted.FriendlyName, trusted.TrustedFor, trusted.Limits = details.FriendlyName, details.TrustedFor, details.Limits
+				if trusted.Source != SourceAddedLocally {
+					trusted.AddedFrom = ""
+				}
+			}
+			if trusted.Source == SourceAddedLocally {
+				entry.AddedLocally++
+			}
+			entry.Roots = append(entry.Roots, trusted)
+			reported[fingerprint] = true
+		}
+		report.TrustStores = append(report.TrustStores, entry)
+
+		// Each Java says which list it uses.
+		for i := range report.Java {
+			if slices.Contains(store.JavaHomes, report.Java[i].Path) {
+				report.Java[i].TrustStore = store.Path
+			}
+		}
+	}
+
+	// An OpenSSL whose OPENSSLDIR has neither a CA file nor a CA folder
+	// trusts no CA unless the program names its own (FreeBSD's openssl
+	// package, for one).
+	covered := map[string]bool{}
+	for _, store := range read.Stores {
+		for _, dir := range store.OpenSSLDirs {
+			covered[dir] = true
+		}
+	}
+	for _, dir := range folders {
+		if !covered[dir] {
+			report.Notes = append(report.Notes, "OpenSSL at "+strings.Join(users[dir], ", ")+" has no default CA file ("+dir+
+				"/cert.pem) or CA folder ("+dir+"/certs) with certificates in it: programs using it trust no certificate authority unless they name their own list.")
+		}
+	}
+
+	// A Java list that trusts roots the system's does not: Java builds
+	// such as Temurin ship their own list, and a distribution's shared
+	// Java copy can keep roots since dropped from the system's (Debian's
+	// /etc/ssl/certs/java/cacerts). Not on Windows, whose AuthRoot holds
+	// only the roots fetched so far.
+	if haveSystemStore && runtime.GOOS != "windows" {
+		for _, store := range report.TrustStores {
+			isBundle := store.Kind == truststore.KindApplicationBundle
+			if !isBundle && store.Kind != truststore.KindJavaCACerts && store.Kind != truststore.KindJavaJSSECACerts || onlyContainers(store.UsedBy) {
+				continue
+			}
+			extra := []string{}
+			for _, root := range store.Roots {
+				if !inSystemStore[root.SHA256Fingerprint] {
+					extra = append(extra, rootName(root))
+				}
+			}
+			if len(extra) == 0 {
+				continue
+			}
+			examples := extra
+			if len(examples) > 3 {
+				examples = examples[:3]
+			}
+			if isBundle {
+				report.Notes = append(report.Notes, fmt.Sprintf(
+					"The CA bundle %s trusts %d roots that the system store does not, for example %s: programs using it trust a different list from the rest of the system.",
+					store.Path, len(extra), strings.Join(examples, "; ")))
+				continue
+			}
+			report.Notes = append(report.Notes, fmt.Sprintf(
+				"The Java trust store %s trusts %d roots that the system store does not, for example %s: Java programs there trust a different list from the rest of the system.",
+				store.Path, len(extra), strings.Join(examples, "; ")))
+		}
+	}
+
+	// A CA added locally is often missing from a Java installation's own
+	// list (Temurin and other builds ship their own cacerts), so Java
+	// programs there do not trust it.
+	subjects := map[string]string{} // fingerprint -> subject, for the notes
+	for _, store := range read.Stores {
+		for _, certificate := range store.Certificates {
+			subjects[truststore.Fingerprint(certificate)] = tlsscan.DistinguishedName(certificate.Subject)
+		}
+	}
+	for _, store := range read.Stores {
+		if len(store.JavaHomes) == 0 || store.Kind == truststore.KindSystem || onlyContainers(store.JavaHomes) {
+			continue // a Java using the system's list has the CA
+		}
+		has := map[string]bool{}
+		for _, certificate := range store.Certificates {
+			has[truststore.Fingerprint(certificate)] = true
+		}
+		missing := []string{}
+		for fingerprint, file := range read.AddedLocally {
+			if !has[fingerprint] && reported[fingerprint] { // not expired ones
+				name := subjects[fingerprint]
+				if name == "" {
+					name = "SHA-256 " + fingerprint
+				}
+				missing = append(missing, name+" (added in "+file+")")
+			}
+		}
+		sort.Strings(missing)
+		for _, ca := range missing {
+			report.Notes = append(report.Notes, "The locally added CA "+ca+" is not in the Java trust store "+store.Path+
+				" (used by "+strings.Join(store.JavaHomes, ", ")+"), so Java programs there do not trust it, unless it is imported with keytool or the program names another trust store"+
+				windowsJavaHint()+".")
+		}
+	}
+
+	// A CA added locally but missing from the system store has not been
+	// taken in yet: the store is only remade by update-ca-trust (Red Hat)
+	// or update-ca-certificates (Debian, Alpine, SUSE), or certctl
+	// rehash (FreeBSD).
+	if haveSystemStore {
+		files := []string{}
+		for fingerprint, file := range read.AddedLocally {
+			if !inSystemStore[fingerprint] {
+				files = append(files, file)
+			}
+		}
+		sort.Strings(files)
+		for _, file := range unique(files) {
+			report.Notes = append(report.Notes, "The CA in "+file+" was added locally but is not in the system trust store, so it is not trusted yet: "+
+				"the store is only remade by update-ca-trust (Red Hat family), update-ca-certificates (Debian, Ubuntu, Alpine, SUSE) or certctl rehash (FreeBSD).")
+		}
+	}
+}
+
+// rootName names a root in findings: its subject, or its fingerprint if
+// it has none.
+func rootName(r TrustedRoot) string {
+	if strings.TrimSpace(r.Subject) != "" {
+		return r.Subject
+	}
+	return "SHA-256 " + r.SHA256Fingerprint
+}
+
+// unique removes repeats from a sorted list.
+func unique(sorted []string) []string {
+	result := []string{}
+	for i, item := range sorted {
+		if i == 0 || item != sorted[i-1] {
+			result = append(result, item)
+		}
+	}
+	return result
+}
+
+// windowsJavaHint adds, on Windows, that Java can use Windows' own store.
+func windowsJavaHint() string {
+	if runtime.GOOS == "windows" {
+		return " (such as Windows' own, with -Djavax.net.ssl.trustStoreType=Windows-ROOT)"
+	}
+	return ""
+}

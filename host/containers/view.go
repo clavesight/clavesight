@@ -1,0 +1,158 @@
+package containers
+
+// This file reads files the way a program inside a container would.
+//
+// A container (or an image layer) is a folder on this machine holding its
+// own "/". A symbolic link in it such as
+// conf/security/java.security -> /etc/java/security/java.security means the
+// container's /etc, but opening it from outside would follow it to this
+// machine's /etc, and judge the container by the host's files. So every file
+// read for something inside a container goes through View.Locate.
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// tops recognise the folder that is a container's "/".
+var tops = []*regexp.Regexp{
+	regexp.MustCompile(`^.*?/overlay2/[^/]+/diff`),                                            // Docker
+	regexp.MustCompile(`^.*?/storage/overlay/[^/]+/diff`),                                     // Podman, CRI-O
+	regexp.MustCompile(`^.*?/storage-pools/[^/]+/containers(-snapshots/[^/]+)?/[^/]+/rootfs`), // Incus
+	regexp.MustCompile(`^.*?/snapshots/[0-9]+/fs`),                                            // containerd
+	regexp.MustCompile(`^/run/clavesight-mount-[^/]+(/[^/]+)*?/rootfs`),                       // mounted by us (zfs.go)
+}
+
+// Top gives the container folder a path is inside, or "" for the host's own
+// files.
+func Top(path string) string {
+	path = filepath.ToSlash(path)
+	for _, pattern := range tops {
+		top := pattern.FindString(path)
+		if top != "" && (len(path) == len(top) || path[len(top)] == '/') {
+			return top
+		}
+	}
+	return ""
+}
+
+// View is the file system a container sees.
+type View struct {
+	root   string   // "/" except in tests
+	layers []string // the top one first; the first is the one asked about
+}
+
+// View gives the view for a file found at path, or nil if it is not inside
+// a container. For an image layer, the layers below it are included.
+func (n *Names) View(root, path string) *View {
+	top := Top(path)
+	if top == "" {
+		return nil
+	}
+	view := &View{root: root, layers: []string{top}}
+	for _, image := range n.Images {
+		for i, layer := range image.Layers {
+			if layer == top {
+				for below := i - 1; below >= 0; below-- {
+					view.layers = append(view.layers, image.Layers[below])
+				}
+				return view
+			}
+		}
+	}
+	return view
+}
+
+// Locate gives where on this machine to read a file. path is either the
+// file's place on this machine (inside the container's folder) or a path as
+// the container sees it, such as /etc/java. Symbolic links are followed
+// without ever leaving the container. A file that is not there gives a path
+// that does not exist, so reading it fails in the usual way.
+func (v *View) Locate(path string) string {
+	inside := filepath.ToSlash(path)
+	for _, layer := range v.layers {
+		if inside == layer || strings.HasPrefix(inside, layer+"/") {
+			inside = strings.TrimPrefix(inside, layer)
+			break
+		}
+	}
+	missing := filepath.Join(v.root, v.layers[0], ".clavesight-not-found", inside)
+
+	todo := strings.Split(inside, "/")
+	done := []string{}   // the folders passed through, links resolved
+	found := v.layers[0] // the layer holding the last one
+	links := 0
+	for len(todo) > 0 {
+		name := todo[0]
+		todo = todo[1:]
+		switch name {
+		case "", ".":
+			continue
+		case "..": // never above the container's "/"
+			if len(done) > 0 {
+				done = done[:len(done)-1]
+			}
+			continue
+		}
+		layer, info := v.lookup(done, name)
+		if info == nil {
+			return missing
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			target, err := os.Readlink(filepath.Join(v.root, layer, filepath.Join(done...), name))
+			if links++; err != nil || links > 40 {
+				return missing
+			}
+			if strings.HasPrefix(target, "/") {
+				done = done[:0]
+			}
+			todo = append(strings.Split(filepath.ToSlash(target), "/"), todo...)
+			continue
+		}
+		done, found = append(done, name), layer
+	}
+	return filepath.Join(v.root, found, filepath.Join(done...))
+}
+
+// lookup finds name in the folder done, in the highest layer that has it.
+// info is nil if there is none, or a higher layer deleted it.
+func (v *View) lookup(done []string, name string) (string, fs.FileInfo) {
+layers:
+	for _, layer := range v.layers {
+		folder := filepath.Join(v.root, layer)
+		for _, part := range done {
+			folder = filepath.Join(folder, part)
+			info, err := os.Lstat(folder)
+			if os.IsNotExist(err) {
+				continue layers // this layer does not have the folder
+			}
+			if err != nil || !info.IsDir() {
+				return "", nil // replaced or deleted: hides lower layers
+			}
+		}
+		info, err := os.Lstat(filepath.Join(folder, name))
+		if os.IsNotExist(err) {
+			if _, err := os.Lstat(filepath.Join(folder, ".wh."+name)); err == nil {
+				return "", nil // deleted
+			}
+			continue
+		}
+		// A character device is how overlayfs marks a deleted file.
+		if err != nil || info.Mode()&fs.ModeCharDevice != 0 {
+			return "", nil
+		}
+		return layer, info
+	}
+	return "", nil
+}
+
+// Rooted gives the view of a folder that is a whole file system's "/": a
+// running container's /proc/<pid>/root, or a mounted disk image. A link
+// there that starts with "/" means that file system's own files, not this
+// machine's.
+func Rooted(folder string) *View {
+	return &View{layers: []string{filepath.ToSlash(folder)}}
+}

@@ -1,0 +1,474 @@
+// Command clavesight reports on the asymmetric (public key) cryptography of
+// servers, clients and machines, above all to find systems that will not be
+// ready for post-quantum cryptography. Output is text, JSON or a CycloneDX
+// CBOM.
+//
+// It has two kinds of scan:
+//
+//	clavesight net ...    scan a server over the network, wait for clients
+//	                      (-listen), scan a list (-targets), or report on a
+//	                      results file (-from)
+//	clavesight host ...   scan the machine clavesight runs on (hostcmd.go)
+//
+// "net" is the default: "clavesight example.com 443" is the same as
+// "clavesight net example.com 443". (To scan a server that is really
+// called "host" or "net", write "clavesight net host 443".)
+//
+// This file reads the network scan's command line (netCommand) and prints
+// its reports. The protocols are in protocols/, the scanning in scanner/,
+// listening mode in listener/, the saved history in results/ and the
+// readiness report in estate/. docs/README.md lists every option, with
+// examples.
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/clavesight/cbom"
+	"github.com/clavesight/estate"
+	"github.com/clavesight/listener"
+	"github.com/clavesight/output"
+	"github.com/clavesight/policy"
+	"github.com/clavesight/protocols/openvpn"
+	"github.com/clavesight/results"
+	"github.com/clavesight/scanner"
+)
+
+// main picks the kind of scan from the first word on the command line,
+// and hands the rest to it.
+func main() {
+	args := os.Args[1:]
+	if len(args) > 0 {
+		switch args[0] {
+		case "host":
+			os.Exit(hostCommand(args[1:]))
+		case "net":
+			args = args[1:]
+		}
+	}
+	netCommand(args)
+}
+
+// netCommand runs the network scan (clavesight net): servers, a list of
+// targets, listening mode, or a results file turned into a CBOM. args are
+// the command-line arguments after "net" (or all of them, if "net" was
+// left out).
+func netCommand(args []string) {
+	// Command line flags.
+	timeout := flag.Duration("timeout", 5*time.Second, "how long to wait for each connection and reply")
+	serverName := flag.String("sni", "", "TLS only: host name to send to the server, and the domain for XMPP (default: the host given, unless it is an IP address)")
+	protocol := flag.String("protocol", scanner.ProtocolAuto, "protocol to scan: "+strings.Join(scanner.AllProtocols(), ", ")+
+		"; with -listen: "+strings.Join(listener.AllProtocols(), ", "))
+	asJSON := flag.Bool("json", false, "print the report as JSON instead of text")
+	asCBOM := flag.Bool("cbom", false, "print the report as a CycloneDX 1.6 CBOM (Cryptography Bill of Materials) instead of text")
+	asHTML := flag.Bool("html", false, "with -from: print the post-quantum readiness report as a web page")
+	asCSV := flag.Bool("csv", false, "with -from: print the post-quantum readiness report as CSV, for a spreadsheet")
+	compact := flag.Bool("compact", false, "with -json or -cbom: print the JSON on one line instead of indented")
+	policyFile := flag.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
+	writePolicy := flag.Bool("write-policy", false, "print the built-in security policy, as a starting point for your own, and exit")
+	listenAddress := flag.String("listen", "", "listening mode: wait for clients (TLS, SSH, STARTTLS or IKE) on this address (for example :8443) and report what each offers, instead of scanning a server")
+	openVPNKeyFile := flag.String("openvpn-key", "", "OpenVPN only: the server's tls-auth or tls-crypt key file, without which such a server does not answer")
+	followRedirects := flag.Bool("follow-redirects", false, "TLS only: if the server redirects HTTPS visitors to another server in the same domain, scan that server too (up to 3 redirects)")
+	redirectCheck := flag.String("redirect-check", "auto", "TLS only: make the web request that finds HTTPS redirects: auto (on usual web ports such as 443 and 8443 only), on (every port) or off (never)")
+	count := flag.Int("count", 1, "with -listen: how many clients to report on before stopping (0: until stopped with Ctrl-C)")
+	targetsFile := flag.String("targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by protocol=..., sni=... and site=...), or every open port in nmap's XML output (nmap -oX); \"-\" reads standard input, for example: nmap -oX - ... | clavesight -targets -")
+	parallel := flag.Int("parallel", 4, "with -targets: how many servers to scan at the same time")
+	outputFile := flag.String("output", "", "also add each report to the end of this results file (JSON Lines), keeping a history of every scan; report on it with -from")
+	fromFile := flag.String("from", "", "instead of scanning, read a results file written with -output and report on the newest result for each server, client and host: the post-quantum readiness report (text, or -html, -csv, -json), or with -cbom one environment-wide CBOM")
+	checkPolicy := flag.String("check-policy", "", "with -policy: classify the results in this file (written with -output) again with the policy file and list the rules in it that decided nothing, such as misspelt names")
+	site := flag.String("site", "", "with -output: the name of the network being scanned, or for -listen the network its clients are in (for example london), saved with each result so the same private address at two sites counts as two servers or clients; with -from: report on this site only")
+	machine := flag.String("machine", "", "with -output: the name to save as the machine doing the scan, instead of its host name and detected machine ID (for cloned virtual machines, which can share an ID)")
+	flag.Usage = printUsage
+	flag.CommandLine.Parse(args) // on a mistake, this prints the usage and stops the program
+
+	// -write-policy needs no host: just print the built-in policy.
+	if *writePolicy {
+		os.Stdout.Write(policy.DefaultJSON())
+		return
+	}
+
+	// Load the security policy before scanning, so a mistake in the file
+	// is reported straight away.
+	var err error
+	securityPolicy := policy.Default()
+	if *policyFile != "" {
+		securityPolicy, err = policy.Load(*policyFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(2)
+		}
+		printPolicyWarnings(securityPolicy)
+	}
+
+	// -check-policy: no scanning, just see which rules of the file are used.
+	if *checkPolicy != "" {
+		if *policyFile == "" || flag.NArg() > 0 || *targetsFile != "" || *listenAddress != "" || *outputFile != "" ||
+			*fromFile != "" || *asJSON || *asCBOM || *asHTML || *asCSV {
+			fmt.Fprintln(os.Stderr, "error: -check-policy needs -policy (the file to check), may use -site, and nothing to scan")
+			os.Exit(2)
+		}
+		if err := checkPolicyUse(*checkPolicy, *site, securityPolicy); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	switch *redirectCheck {
+	case scanner.RedirectAuto, scanner.RedirectOn, scanner.RedirectOff:
+	default:
+		fmt.Fprintf(os.Stderr, "error: -redirect-check must be auto, on or off, not %q\n", *redirectCheck)
+		os.Exit(2)
+	}
+
+	if *asJSON && *asCBOM {
+		fmt.Fprintln(os.Stderr, "error: choose either -json or -cbom, not both")
+		os.Exit(2)
+	}
+	if err := checkFlagUse(flagUse{
+		given:  flagsGiven(flag.CommandLine),
+		json:   *asJSON,
+		cbom:   *asCBOM,
+		listen: *listenAddress != "",
+		target: *targetsFile != "",
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(2)
+	}
+
+	// -from: no scanning, just report on a results file: the readiness
+	// report (text, or -html, -csv, -json), or one CBOM (-cbom).
+	if (*asHTML || *asCSV) && *fromFile == "" {
+		fmt.Fprintln(os.Stderr, "error: -html and -csv are used with -from")
+		os.Exit(2)
+	}
+	if *fromFile != "" {
+		formats := 0
+		for _, chosen := range []bool{*asJSON, *asCBOM, *asHTML, *asCSV} {
+			if chosen {
+				formats++
+			}
+		}
+		if formats > 1 || flag.NArg() > 0 || *targetsFile != "" || *listenAddress != "" || *outputFile != "" {
+			fmt.Fprintln(os.Stderr, "error: use -from with at most one of -cbom, -html, -csv and -json, and nothing to scan")
+			os.Exit(2)
+		}
+		format := "text"
+		switch {
+		case *asCBOM:
+			format = "cbom"
+		case *asHTML:
+			format = "html"
+		case *asCSV:
+			format = "csv"
+		case *asJSON:
+			format = "json"
+		}
+		if err := printFromResults(*fromFile, *site, format, *compact); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	// Find a results file that cannot be written now, not after a scan.
+	if *outputFile != "" {
+		if err := results.CheckWritable(*outputFile); err != nil {
+			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", *outputFile, err)
+			os.Exit(2)
+		}
+	}
+
+	// Which machine is doing the scan, for the results file.
+	origin := results.ThisMachine(*machine)
+
+	// Listening mode: report on clients instead of scanning a server.
+	if *listenAddress != "" {
+		if len(flag.Args()) > 0 || *serverName != "" || *followRedirects || *redirectCheck != "auto" || *targetsFile != "" {
+			fmt.Fprintln(os.Stderr, "error: with -listen, give no host or port to scan, and no -sni, -follow-redirects, -redirect-check or -targets")
+			os.Exit(2)
+		}
+		// Check the protocol and count before taking the port, so a
+		// mistake is reported straight away.
+		known := false
+		for _, name := range listener.AllProtocols() {
+			known = known || name == *protocol
+		}
+		if !known {
+			fmt.Fprintf(os.Stderr, "error: with -listen, -protocol must be one of: %s\n", strings.Join(listener.AllProtocols(), ", "))
+			os.Exit(2)
+		}
+		if *count < 0 {
+			fmt.Fprintln(os.Stderr, "error: -count cannot be negative")
+			os.Exit(2)
+		}
+		err = listen(*listenAddress, listener.Options{
+			Protocol: *protocol,
+			Count:    *count,
+			Timeout:  *timeout,
+			Policy:   securityPolicy,
+		}, *asJSON, *asCBOM, *compact, *outputFile, origin, *site)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	// The settings shared by every scan.
+	var openVPNKey *openvpn.Key
+	if *openVPNKeyFile != "" {
+		openVPNKey, err = openvpn.LoadKey(*openVPNKeyFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error: -openvpn-key:", err)
+			os.Exit(2)
+		}
+	}
+	options := scanner.Options{
+		Protocol:   *protocol,
+		ServerName: *serverName,
+		Timeout:    *timeout,
+		Policy:     securityPolicy,
+
+		FollowRedirects: *followRedirects,
+		RedirectCheck:   *redirectCheck,
+		OpenVPNKey:      openVPNKey,
+	}
+
+	// The targets: a list from a file, or one from the command line.
+	var targets []target
+	if *targetsFile != "" {
+		if len(flag.Args()) > 0 {
+			fmt.Fprintln(os.Stderr, "error: give either -targets or a host and port, not both")
+			os.Exit(2)
+		}
+		if *parallel < 1 {
+			fmt.Fprintln(os.Stderr, "error: -parallel must be at least 1")
+			os.Exit(2)
+		}
+		targets, err = readTargets(*targetsFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(2)
+		}
+		fmt.Fprintf(os.Stderr, "Scanning %d target(s), %d at a time...\n", len(targets), *parallel)
+	} else {
+		host, port, err := hostAndPort(flag.Args())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			printUsage()
+			os.Exit(2)
+		}
+		targets = []target{{Host: host, Port: port}}
+		*parallel = 1
+	}
+
+	// Run the scans. Each report is printed (and saved, with -output) as
+	// soon as it is ready; a target that fails does not stop the others.
+	printed, failures := 0, 0
+	scanTargets(targets, options, *parallel, func(t target, report *scanner.Report, scanErr error) {
+		targetSite := *site
+		if t.Site != "" {
+			targetSite = t.Site
+		}
+		if scanErr != nil {
+			failures++
+			fmt.Fprintf(os.Stderr, "error: %s: %v\n", targetName(t), scanErr)
+			if err := save(*outputFile, results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
+				failures++
+			}
+			return
+		}
+		printed++
+		if printed > 1 && !*asJSON && !*asCBOM {
+			fmt.Println() // a blank line between text reports
+		}
+		if err := printServerReport(report, *asJSON, *asCBOM, *compact); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			failures++
+		}
+		if err := save(*outputFile, results.NewServerRecord(report, origin, targetSite)); err != nil {
+			failures++
+		}
+	})
+
+	if len(targets) > 1 {
+		fmt.Fprintf(os.Stderr, "Finished: %d scanned, %d failed.\n", printed, len(targets)-printed)
+	}
+	if failures > 0 {
+		os.Exit(1)
+	}
+}
+
+// printServerReport prints one server report: as text by default, or as
+// JSON or a CBOM if asked.
+func printServerReport(report *scanner.Report, asJSON, asCBOM, compact bool) error {
+	switch {
+	case asJSON:
+		return printJSON(report, compact)
+	case asCBOM:
+		return printJSON(cbom.Build(report), compact)
+	}
+	return output.WriteText(os.Stdout, report)
+}
+
+// save adds a record to the results file, if -output was given. A failure
+// is reported straight away, because results would otherwise be lost.
+func save(path string, record results.Record) error {
+	if path == "" {
+		return nil
+	}
+	err := results.Append(path, record)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: could not save to %s: %v\n", path, err)
+	}
+	return err
+}
+
+// printFromResults reports on the newest results in a results file: the
+// post-quantum readiness report (format text, html, csv or json), or one
+// environment-wide CBOM (format cbom). site, if given, keeps only the
+// results of that site.
+func printFromResults(path, site, format string, compact bool) error {
+	records, warnings, err := results.Read(path)
+	for _, warning := range warnings {
+		fmt.Fprintln(os.Stderr, "warning:", warning)
+	}
+	if err != nil {
+		return err
+	}
+	if site != "" {
+		records = results.BySite(records, site)
+		path += " (site " + site + ")"
+	}
+	servers, clients, hosts, failed := results.Latest(records)
+	if len(servers) == 0 && len(clients) == 0 && len(hosts) == 0 && len(failed) == 0 {
+		return fmt.Errorf("%s has no results in it", path)
+	}
+	fmt.Fprintf(os.Stderr, "%s: %d record(s); newest results for %d server(s), %d client(s) and %d host(s)",
+		path, len(records), len(servers), len(clients), len(hosts))
+	if len(failed) > 0 {
+		fmt.Fprintf(os.Stderr, "; %d target(s) whose latest scan failed", len(failed))
+	}
+	fmt.Fprintln(os.Stderr, ".")
+	if format == "cbom" {
+		return printJSON(cbom.BuildEnvironment(servers, clients, hosts, failed, path), compact)
+	}
+	report := estate.Build(servers, clients, hosts, failed, path)
+	switch format {
+	case "html":
+		return estate.WriteHTML(os.Stdout, report)
+	case "csv":
+		return estate.WriteCSV(os.Stdout, report)
+	case "json":
+		return printJSON(report, compact)
+	}
+	return estate.WriteText(os.Stdout, report)
+}
+
+// listen runs listening mode: it waits for clients on address and prints
+// a report on each one as soon as it is ready, in the chosen format. With
+// -json or -cbom each client gets its own JSON document; with -compact
+// that is one line per client (JSON Lines). The protocol and count have
+// already been checked by netCommand.
+func listen(address string, options listener.Options, asJSON, asCBOM, compact bool, outputFile string, origin results.Origin, site string) error {
+	// Say what is happening on stderr, so it stays out of the report.
+	waitingFor := "until stopped with Ctrl-C"
+	if options.Count > 0 {
+		waitingFor = fmt.Sprintf("for %d client(s)", options.Count)
+	}
+
+	// Each report is printed as soon as it is ready.
+	printed := 0
+	printReport := func(report *listener.Report) error {
+		printed++
+		if err := save(outputFile, results.NewClientRecord(report, origin, site)); err != nil {
+			return err
+		}
+		switch {
+		case asJSON:
+			return printJSON(report, compact)
+		case asCBOM:
+			return printJSON(cbom.BuildClient(report), compact)
+		}
+		if printed > 1 {
+			fmt.Println() // a blank line between text reports
+		}
+		return output.WriteClientText(os.Stdout, report)
+	}
+
+	// IKE (VPN) clients use UDP; everything else uses TCP.
+	_, port, _ := net.SplitHostPort(address)
+	if listener.UsesUDP(options.Protocol, port) {
+		socket, err := net.ListenPacket("udp", address)
+		if err != nil {
+			return err
+		}
+		defer socket.Close()
+		fmt.Fprintf(os.Stderr, "Listening for IKE (VPN) clients on UDP %s %s...\n", socket.LocalAddr(), waitingFor)
+		return listener.ServeIKE(socket, options, printReport)
+	}
+
+	socket, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
+	defer socket.Close()
+	fmt.Fprintf(os.Stderr, "Listening on %s %s...\n", socket.Addr(), waitingFor)
+	return listener.Serve(socket, options, printReport)
+}
+
+// printPolicyWarnings prints anything in the policy file that is probably
+// a mistake (such as a misspelt primitive), on standard error so it stays
+// out of the report. The scan goes ahead.
+func printPolicyWarnings(p *policy.Policy) {
+	for _, warning := range p.Warnings {
+		fmt.Fprintln(os.Stderr, "warning:", warning)
+	}
+}
+
+// printJSON prints the report (or CBOM) as JSON, indented unless compact
+// is true.
+func printJSON(report any, compact bool) error {
+	encoder := json.NewEncoder(os.Stdout)
+	if !compact {
+		encoder.SetIndent("", "  ")
+	}
+	return encoder.Encode(report)
+}
+
+// hostAndPort works out the host and port from the command line, which may
+// be given as "host port" or "host:port".
+func hostAndPort(args []string) (string, string, error) {
+	switch len(args) {
+	case 1:
+		host, port, err := net.SplitHostPort(args[0])
+		if err != nil {
+			return "", "", fmt.Errorf("could not read %q as host:port", args[0])
+		}
+		return host, port, nil
+	case 2:
+		return args[0], args[1], nil
+	}
+	return "", "", fmt.Errorf("please give a host and a port")
+}
+
+// printUsage explains how to run the network scan (and points to the
+// host scan).
+func printUsage() {
+	fmt.Fprintln(os.Stderr, "Usage: clavesight [net] [flags] host port")
+	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] host:port")
+	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -targets file        (many servers)")
+	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -listen [address]:port   (report on clients instead)")
+	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -cbom for one CBOM)")
+	fmt.Fprintln(os.Stderr, "       clavesight host [flags]                       (scan this machine; clavesight host -h for its flags)")
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Flags for the network scan (\"net\" may be left out):")
+	flag.PrintDefaults()
+}

@@ -1,0 +1,262 @@
+// Package sysconfig reads the system settings that decide how a machine
+// uses cryptography: Red Hat's system-wide crypto policy, FIPS mode and
+// OpenSSL's configuration file. Everything here is reading plain text
+// files; nothing is run and nothing is changed.
+//
+// Functions take root, the folder the system's files are under: "/" for
+// this machine, or a folder of sample files in the tests.
+package sysconfig
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/clavesight/host/regularfile"
+)
+
+// CryptoPolicy is Red Hat's system-wide crypto policy (RHEL 8 and later,
+// Fedora, and their relatives), as set with update-crypto-policies. One
+// policy controls OpenSSL, GnuTLS, NSS, OpenSSH, Kerberos, libssh and Java
+// at once; the files under /etc/crypto-policies/back-ends hold the exact
+// settings each of them is given.
+type CryptoPolicy struct {
+	// Name is the whole policy as set, for example "DEFAULT:PQ": a base
+	// policy (Base, "DEFAULT") and optional sub-policies (SubPolicies,
+	// "PQ") that change it.
+	Name        string
+	Base        string
+	SubPolicies []string
+
+	// What OpenSSL is given (opensslcnf.config), in OpenSSL's names:
+	// the lowest and highest TLS versions ("TLSv1.2"), the key exchange
+	// groups and the signature algorithms. A list is empty when the file
+	// does not set it (OpenSSL's own default then applies), which
+	// TLSGroupsSet and TLSSignaturesSet tell apart from an empty setting.
+	TLSMinProtocol      string
+	TLSMaxProtocol      string
+	TLSGroups           []string
+	TLSGroupsSet        bool
+	TLSSignatures       []string
+	TLSSignaturesSet    bool
+	OpenSSLSettingsFile string
+
+	// What the OpenSSH server is given (opensshserver.config): key
+	// exchange and host key algorithms, in OpenSSH's names.
+	SSHServerKeyExchange []string
+	SSHServerHostKeys    []string
+	SSHSettingsFile      string
+	// What the other libraries are given, each in its own names:
+	// GnuTLS's key exchange groups ("GROUP-X25519-MLKEM768", from
+	// gnutls.config); the groups NSS allows (from its allow= list, which
+	// also holds other algorithms); libssh's key exchanges and the OpenSSH
+	// client's (libssh.config, openssh.config). The Set flags tell a list
+	// that is not in the file (the library's own default applies) from an
+	// empty one.
+	GnuTLSGroups          []string
+	GnuTLSGroupsSet       bool
+	GnuTLSSettingsFile    string
+	NSSAllowed            []string
+	NSSAllowedSet         bool // an "allow list": disallow=ALL, then allow=...
+	NSSSettingsFile       string
+	LibsshKeyExchange     []string
+	LibsshKeyExchangeSet  bool
+	LibsshSettingsFile    string
+	SSHClientKeyExchange  []string
+	SSHClientKexSet       bool
+	SSHClientSettingsFile string
+
+	// SSHOnCommandLine: RHEL 8's form, which sshd is given on its command
+	// line rather than through sshd_config.
+	SSHOnCommandLine bool
+}
+
+// The crypto policy's files.
+const (
+	policyStateFile     = "/etc/crypto-policies/state/current"
+	opensslBackEndFile  = "/etc/crypto-policies/back-ends/opensslcnf.config"
+	opensshServerFile   = "/etc/crypto-policies/back-ends/opensshserver.config"
+	opensshServerFileV1 = "/etc/crypto-policies/back-ends/openssh-server.config" // an older name
+	gnutlsBackEndFile   = "/etc/crypto-policies/back-ends/gnutls.config"
+	nssBackEndFile      = "/etc/crypto-policies/back-ends/nss.config"
+	libsshBackEndFile   = "/etc/crypto-policies/back-ends/libssh.config"
+	opensshClientFile   = "/etc/crypto-policies/back-ends/openssh.config"
+)
+
+// ReadCryptoPolicy reads the crypto policy. It returns nil (and no error)
+// on a system without crypto policies. Back-end files that are missing
+// leave their settings empty.
+func ReadCryptoPolicy(root string) (*CryptoPolicy, error) {
+	state, err := regularfile.Read(filepath.Join(root, policyStateFile))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	policy := &CryptoPolicy{Name: strings.TrimSpace(string(state)), TLSGroups: []string{}, TLSSignatures: []string{},
+		SSHServerKeyExchange: []string{}, SSHServerHostKeys: []string{}}
+	parts := strings.Split(policy.Name, ":")
+	policy.Base, policy.SubPolicies = parts[0], parts[1:]
+
+	if data, err := regularfile.Read(filepath.Join(root, opensslBackEndFile)); err == nil {
+		policy.OpenSSLSettingsFile = opensslBackEndFile
+		settings := keyValues(string(data), "=")
+		policy.TLSMinProtocol = settings["TLS.MinProtocol"]
+		if policy.TLSMinProtocol == "" {
+			policy.TLSMinProtocol = settings["MinProtocol"] // older crypto-policies wrote it without "TLS."
+		}
+		policy.TLSMaxProtocol = settings["TLS.MaxProtocol"]
+		if policy.TLSMaxProtocol == "" {
+			policy.TLSMaxProtocol = settings["MaxProtocol"]
+		}
+		groups, groupsSet := settings["Groups"]
+		policy.TLSGroups, policy.TLSGroupsSet = OpenSSLList(groups), groupsSet
+		signatures, signaturesSet := settings["SignatureAlgorithms"]
+		policy.TLSSignatures, policy.TLSSignaturesSet = OpenSSLList(signatures), signaturesSet
+	}
+
+	for _, file := range []string{opensshServerFile, opensshServerFileV1} {
+		data, err := regularfile.Read(filepath.Join(root, file))
+		if err != nil {
+			continue
+		}
+		policy.SSHSettingsFile = file
+		policy.SSHOnCommandLine = strings.Contains(string(data), "CRYPTO_POLICY=")
+		settings := sshServerSettings(string(data))
+		policy.SSHServerKeyExchange = commaList(settings["KexAlgorithms"])
+		policy.SSHServerHostKeys = commaList(settings["HostKeyAlgorithms"])
+		break
+	}
+	readOtherBackEnds(root, policy)
+	return policy, nil
+}
+
+// readOtherBackEnds reads the files for GnuTLS, NSS, libssh and the OpenSSH
+// client. Files that are missing leave their settings empty.
+func readOtherBackEnds(root string, policy *CryptoPolicy) {
+	policy.GnuTLSGroups, policy.NSSAllowed, policy.LibsshKeyExchange, policy.SSHClientKeyExchange =
+		[]string{}, []string{}, []string{}, []string{}
+
+	// GnuTLS repeats a line for each value:
+	//   tls-enabled-group = GROUP-X25519-MLKEM768
+	if data, err := regularfile.Read(filepath.Join(root, gnutlsBackEndFile)); err == nil {
+		policy.GnuTLSSettingsFile = gnutlsBackEndFile
+		for _, line := range strings.Split(string(data), "\n") {
+			key, value, found := strings.Cut(strings.TrimSpace(line), "=")
+			if found && strings.TrimSpace(key) == "tls-enabled-group" {
+				policy.GnuTLSGroupsSet = true
+				policy.GnuTLSGroups = append(policy.GnuTLSGroups, strings.TrimSpace(value))
+			}
+		}
+	}
+
+	// NSS has one long line:
+	//   config="disallow=ALL allow=HMAC-SHA256:mlkem768x25519:SECP256R1:..."
+	// "disallow=ALL" first makes the allow list the whole answer.
+	if data, err := regularfile.Read(filepath.Join(root, nssBackEndFile)); err == nil {
+		policy.NSSSettingsFile = nssBackEndFile
+		for _, line := range strings.Split(string(data), "\n") {
+			_, config, found := strings.Cut(line, "config=")
+			if !found {
+				continue
+			}
+			words := strings.Fields(strings.Trim(strings.TrimSpace(config), `"'`))
+			policy.NSSAllowedSet = len(words) > 0 && words[0] == "disallow=ALL"
+			for _, word := range words {
+				if list, isAllow := strings.CutPrefix(word, "allow="); isAllow {
+					policy.NSSAllowed = append(policy.NSSAllowed, strings.Split(list, ":")...)
+				}
+			}
+		}
+	}
+
+	if data, err := regularfile.Read(filepath.Join(root, libsshBackEndFile)); err == nil {
+		policy.LibsshSettingsFile = libsshBackEndFile
+		kex, set := keyValues(string(data), " ")["KexAlgorithms"]
+		policy.LibsshKeyExchange, policy.LibsshKeyExchangeSet = commaList(kex), set
+	}
+	if data, err := regularfile.Read(filepath.Join(root, opensshClientFile)); err == nil {
+		policy.SSHClientSettingsFile = opensshClientFile
+		kex, set := keyValues(string(data), " ")["KexAlgorithms"]
+		policy.SSHClientKeyExchange, policy.SSHClientKexSet = commaList(kex), set
+	}
+}
+
+// sshServerSettings reads the OpenSSH server's file, which comes in two
+// forms. RHEL 9 and later write sshd configuration lines:
+//
+//	KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256
+//
+// RHEL 8 writes one line of sshd command-line options, which its sshd
+// service adds to the command line:
+//
+//	CRYPTO_POLICY='-oKexAlgorithms=curve25519-sha256,... -oHostKeyAlgorithms=...'
+func sshServerSettings(text string) map[string]string {
+	settings := keyValues(text, " ")
+	for _, line := range strings.Split(text, "\n") {
+		value, found := strings.CutPrefix(strings.TrimSpace(line), "CRYPTO_POLICY=")
+		if !found {
+			continue
+		}
+		for _, option := range strings.Fields(strings.Trim(value, "'\"")) {
+			key, value, found := strings.Cut(strings.TrimPrefix(option, "-o"), "=")
+			if found {
+				settings[key] = value
+			}
+		}
+	}
+	return settings
+}
+
+// OpenSSLList splits an OpenSSL list such as a Groups setting:
+//
+//	*?X25519MLKEM768:?x25519_mlkem768/*X25519:secp256r1
+//
+// Items are separated by ":" (and "/" between preference groups in
+// OpenSSL 3.5); "*" in front means "send a key for this group straight
+// away" and "?" means "ignore it if not supported", and both are removed
+// here. Repeats are left out.
+func OpenSSLList(value string) []string {
+	items := []string{}
+	seen := map[string]bool{}
+	for _, item := range strings.FieldsFunc(value, func(r rune) bool { return r == ':' || r == '/' }) {
+		item = strings.TrimLeft(strings.TrimSpace(item), "*?")
+		if item != "" && !seen[item] {
+			seen[item] = true
+			items = append(items, item)
+		}
+	}
+	return items
+}
+
+// keyValues reads "key = value" (separator "=") or "Key value" (separator
+// " ") lines. Comments (#) and blank lines are skipped. A key given twice
+// keeps its last value, as the programs reading these files do.
+func keyValues(text, separator string) map[string]string {
+	values := map[string]string{}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, found := strings.Cut(line, separator)
+		if !found {
+			continue
+		}
+		values[strings.TrimSpace(key)] = strings.TrimSpace(value)
+	}
+	return values
+}
+
+// commaList splits an OpenSSH list such as "curve25519-sha256,ecdh-sha2-nistp256".
+func commaList(value string) []string {
+	items := []string{}
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
+}

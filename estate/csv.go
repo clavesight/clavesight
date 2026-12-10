@@ -1,0 +1,49 @@
+package estate
+
+// This file lays the report out as CSV, one line per server, machine,
+// client or failed target, for a spreadsheet.
+
+import (
+	"encoding/csv"
+	"io"
+	"strings"
+)
+
+// WriteCSV writes the report as CSV.
+func WriteCSV(w io.Writer, report *Report) error {
+	out := csv.NewWriter(w)
+	write := func(cells ...string) {
+		for i := range cells {
+			cells[i] = safeCell(cells[i])
+		}
+		out.Write(cells) // any error is returned by out.Error below
+	}
+	write("kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines")
+	rows := func(kind string, items []Item) {
+		for _, item := range items {
+			write(kind, item.Answer, item.Name, item.Site, item.Service, item.TLS, item.SSH, item.DataAtRest,
+				strings.Join(item.Reasons, "; "), item.RunsOn, item.RunsOnAnswer,
+				strings.Join(item.Serves, "; "), item.Checked.Format("2006-01-02T15:04:05Z07:00"), item.TPM,
+				item.Certificates, strings.Join(item.CertificateLines, "; "))
+		}
+	}
+	rows("server", report.Servers)
+	rows("machine", report.Machines)
+	rows("client", report.Clients)
+	rows("image", report.Images)
+	for _, target := range report.NotScanned {
+		write("not scanned", Unknown, target, "", "", "", "", "", "", "", "", "", "", "", "", "")
+	}
+	out.Flush()
+	return out.Error()
+}
+
+// safeCell stops a spreadsheet treating a cell as a formula. Much of the
+// text comes from the machines scanned (banners, server names), and a cell
+// starting with = + - or @ would be run when the file is opened.
+func safeCell(text string) string {
+	if text != "" && strings.ContainsRune("=+-@\t\r", rune(text[0])) {
+		return "'" + text
+	}
+	return text
+}
