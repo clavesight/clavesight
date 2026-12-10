@@ -16,8 +16,8 @@ Hat's crypto policy, Windows' SChannel), Java and the
 cryptography software brings with it. See
 [Scanning this machine](#scanning-this-machine-clavesight-host).
 
-Reports come as readable text, as JSON, or as a CycloneDX 1.6 **CBOM**
-(Cryptography Bill of Materials). Results from many servers, many runs
+Reports come as readable text, Markdown, a web page (HTML), JSON, or a
+CycloneDX 1.6 **CBOM** (Cryptography Bill of Materials). Results from many servers, many runs
 and many machines can be kept in one history file and turned into a
 single CBOM for the whole environment.
 
@@ -33,7 +33,7 @@ tested, and known limits.
 
 1. [Getting the program](#getting-the-program)
 2. [Scanning one server](#scanning-one-server)
-3. [Choosing the output: text, JSON or CBOM](#choosing-the-output-text-json-or-cbom)
+3. [Choosing the output: text, Markdown, HTML, JSON or CBOM](#choosing-the-output-text-markdown-html-json-or-cbom)
 4. [Protocols](#protocols)
 5. [Security policies](#security-policies)
 6. [HTTPS redirects](#https-redirects)
@@ -76,7 +76,7 @@ CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -o clavesight-mac ./cmd/clavesi
 CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -o clavesight-linux ./cmd/clavesight
 ```
 
-Each build is one file of about 12 MB that runs on its own.
+Each build is one file of about 19 MB that runs on its own.
 
 On Windows, type `clavesight.exe` where the examples below say
 `clavesight`. On Linux and Mac, use `./clavesight` when running it from
@@ -272,7 +272,8 @@ Some notes:
   non-compliant as a whole.
 - **OpenVPN** gets a full TLS scan of its control channel, over UDP first
   and else TCP; no login is needed. Over UDP a refused offer is met with
-  silence, so the scan takes about a minute (TCP: under a second). On other
+  silence, so the scan takes about 25 seconds on a nearby server, more on a
+  distant one (TCP: under a second). On other
   ports give `-protocol openvpn`.
 - **OpenVPN with `tls-auth` or `tls-crypt`:** such a server ignores anyone
   without its shared key ("no OpenVPN reply"). Give the key file with
@@ -284,7 +285,7 @@ Some notes:
 
 [PROTOCOLS.md](PROTOCOLS.md) says which protocols have been tested
 against which real products, and what is not supported (WireGuard,
-DTLS).
+listening mode for QUIC and DTLS clients).
 
 ---
 
@@ -304,7 +305,9 @@ with the key that actually signed, such as
 `ecdsa_secp256r1_sha256 (TLS 1.2, P-384 key)` (primitives ECDSA, P-384,
 SHA-256). A client in listening mode that does not offer TLS 1.3 gets
 `ecdsa_secp256r1_sha256 (TLS 1.2, any curve)`, with no curve. A policy
-`algorithms` rule for one of these must use the name as shown. The built-in policy follows current
+`algorithms` rule for one of these must use the name as shown.
+
+The built-in policy follows current
 RFCs and common guidance; review it against your organisation's own
 standard.
 
@@ -521,7 +524,8 @@ clavesight -redirect-check off -targets servers.txt   # never make the request
 ```
 
 `on` makes the request on every port, whatever it is. `off` never makes it.
-With a list of targets, the choice applies to every target.
+With a list of targets, the choice applies to every target, unless a line
+has its own `redirect-check=` (see [From a list](#from-a-list)).
 
 The server the user ends up on may support different cryptography from
 the first one. To scan it too:
@@ -655,7 +659,6 @@ the file can be written before it starts scanning, and creates it readable
 by its owner only (permissions 0600), because it lists every server, its
 weaknesses and the software on each machine. To let others read it, change
 the permissions yourself; an existing file's are left alone.
-
 
 ```sh
 clavesight -targets servers.txt -output results.jsonl
@@ -821,6 +824,8 @@ machine's Go programs are cut short after three; the other formats list them all
 
 **These reports list your weak systems: treat them as sensitive.**
 
+---
+
 ## Listening mode: reporting on clients
 
 Listening mode turns the scan round. clavesight waits for clients to
@@ -937,7 +942,7 @@ and RKE2, are named from containerd's own database files, for example
 "containerd image store" uses the same files and is read the same way, but
 has not been tried). They count in
 the machine's answer, and **each image also gets an answer of its own**, in
-the host report and as "Container images" in the estate report. It is built
+the host report and as "Container images" in the readiness report. It is built
 from the files a container made from the image would see (a later layer's
 upgrade or deletion counts), not from the image's settings or from what runs
 in it. "none found" means no TLS or SSH software was recognised in it.
@@ -955,7 +960,7 @@ running containers where the host cannot see them: those are listed under
 problems as not searched. Run clavesight inside a virtual machine, or inside a
 container you want judged as a full system (packages, settings, services).
 
-**Repeated copies.** In the readiness summary (here and in the estate
+**Repeated copies.** In the readiness summary (here and in the readiness
 report), copies of one file that give the same answer are shown once, with
 "and N more copies". The library list, JSON and CBOM name every one.
 

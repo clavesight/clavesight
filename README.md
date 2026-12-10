@@ -85,7 +85,7 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
   readiness report as text, Markdown, HTML or CSV.
 - **Your own policy:** print the built-in policy with `-write-policy`, edit it,
   and classify with `-policy`. Examples are in [policies/](policies/).
-- **One file, nothing to install:** a single program of about 12 MB with no
+- **One file, nothing to install:** a single program of about 19 MB with no
   database and no runtime files. It runs from a USB stick or a file share, on
   Linux, Windows and FreeBSD.
 

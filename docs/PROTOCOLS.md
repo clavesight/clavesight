@@ -2,7 +2,7 @@
 
 Which protocols clavesight can scan, and how confident we are in each.
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-10.
 
 ## Tested against real servers
 
@@ -214,11 +214,11 @@ tested direct-TLS case. Scan them with the default settings, or with
 
 | Protocol | Why |
 | --- | --- |
-| DTLS 1.3 certificates | DTLS 1.3's certificate is encrypted, so it is not read (see DTLS below) |
+| DTLS 1.3 certificates | DTLS 1.3's certificate is encrypted, so it is not read (see the DTLS notes in the first table) |
 | Listening mode for NNTP, ManageSieve, IRC, LMTP and XMPP server-to-server clients | scanning servers only; a client of one of these is not understood in listening mode |
 | Kerberos / PKINIT | not TLS; probing it would need credentials |
 | SMB, ordinary SNMP (v1, v2c, v3) | no TLS or certificates to scan |
-| SNMP over DTLS (UDP 10161) | scanned as DTLS with `-protocol dtls` (not tried against Net-SNMP); SNMP over TLS (TCP) is scanned as TLS |
+| SNMP over DTLS (UDP 10161) | scanned as DTLS with `-protocol dtls` (tried against Net-SNMP, see the DTLS row above); SNMP over TLS (TCP) is scanned as TLS |
 | WireGuard | deliberately not scanned (see VPNs above) |
 | IKE authentication details (certificate or pre-shared key, the server's certificate) | sent encrypted after the first exchange; not visible to the scanner |
 | RDP with "RDP security layer" only, PostgreSQL or MySQL/MariaDB with TLS turned off | the server offers no TLS; the report says so clearly |
@@ -269,8 +269,8 @@ tested direct-TLS case. Scan them with the default settings, or with
   1.2, and a chain of a JavaScript redirect then a meta refresh) and in
   the tests with Go's HTTPS server.
 - **Many servers and an environment-wide CBOM:** `-targets file` scans a
-  list (any of the protocols above; `protocol=`, `sni=` and `site=` can be
-  set per line; `-targets -` reads stdin). nmap's XML output (`-oX`) is
+  list (any of the protocols above; `protocol=`, `sni=`, `site=`, `openvpn-key=`, `timeout=` and
+  `redirect-check=` can be set per line; `-targets -` reads stdin). nmap's XML output (`-oX`) is
   turned into such a list by `clavesight nmap-to-list` (open TCP ports and
   UDP 443, 500, 4500 and 1194; ports and services of printers and of
   industrial and medical equipment are commented out for review; tested
