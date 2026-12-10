@@ -159,16 +159,18 @@ certificates, and anything that went wrong during the scan. The
 
 ---
 
-## Choosing the output: text, JSON or CBOM
+## Choosing the output: text, Markdown, JSON or CBOM
 
 | Option | Output |
 | --- | --- |
 | (none) | A readable text report, as above. |
+| `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. |
 | `-json` | The full report as JSON, for other programs to read. |
 | `-cbom` | A CycloneDX 1.6 CBOM: the standard format for an inventory of cryptography. |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
 
 ```sh
+clavesight -markdown example.com 443 > example.md
 clavesight -json example.com 443 > example.json
 clavesight -cbom example.com 443 > example.cbom.json
 ```
@@ -1517,7 +1519,8 @@ These are the options of the network scan (`clavesight net`, or just
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
 | `-output file` | Add each report to the end of this results file. |
 | `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-cbom` one CBOM of everything. |
-| `-html`, `-csv`, `-markdown` | With `-from`: the readiness report as a web page, as CSV, or as Markdown (`-json` gives it as JSON). |
+| `-markdown` | The report as Markdown: for a scan, the scan report; with `-from`, the readiness report. Not yet available for `-listen` or `clavesight host`. |
+| `-html`, `-csv` | With `-from`: the readiness report as a web page, or as CSV (`-json` gives it as JSON). |
 | `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. |
 | `-site name` | With `-output`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
 | `-machine name` | With `-output`: save this name as the machine, instead of the detected one. |

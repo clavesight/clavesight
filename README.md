@@ -76,7 +76,7 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
   ManageSieve, IRC and LMTP. The protocol is detected automatically in most
   cases. See [docs/PROTOCOLS.md](docs/PROTOCOLS.md) for what has been tested
   and the known limits.
-- **Three kinds of output:** readable text, JSON, or a
+- **Four kinds of output:** readable text, Markdown, JSON, or a
   [CycloneDX](https://cyclonedx.org/) 1.6 **CBOM** (Cryptography Bill of
   Materials), for one scan or for a whole environment.
 - **Scale:** scan a list of targets, or pipe in the output of `nmap`. Keep the

@@ -5,7 +5,6 @@ package output
 // reports in text.go.
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"strings"
@@ -18,7 +17,7 @@ import (
 
 // WriteClientText writes one client report as plain text.
 func WriteClientText(w io.Writer, report *listener.Report) error {
-	var text bytes.Buffer
+	var text document
 
 	fmt.Fprintln(&text, "CLAVESIGHT CLIENT REPORT")
 	fmt.Fprintln(&text, strings.Repeat("=", 24))
@@ -67,7 +66,7 @@ func clientProtocolText(report *listener.Report) string {
 }
 
 // writeTLSClient writes every section of a TLS client report.
-func writeTLSClient(text *bytes.Buffer, report *tlsscan.ClientReport) {
+func writeTLSClient(text *document, report *tlsscan.ClientReport) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{
 		{"Server name requested:", noneIfEmpty(report.ServerNameRequested)},
@@ -130,7 +129,7 @@ func writeTLSClient(text *bytes.Buffer, report *tlsscan.ClientReport) {
 }
 
 // writeSSHClient writes every section of an SSH client report.
-func writeSSHClient(text *bytes.Buffer, report *sshscan.ClientReport) {
+func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Client banner:", noneIfEmpty(report.ClientBanner)}})
 
@@ -162,7 +161,7 @@ func writeSSHClient(text *bytes.Buffer, report *sshscan.ClientReport) {
 }
 
 // writeIKEClient writes every section of an IKE (VPN) client report.
-func writeIKEClient(text *bytes.Buffer, report *ikescan.ClientReport) {
+func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	fmt.Fprintln(text)
 	rows := [][]string{{"IKE version:", noneIfEmpty(report.Version)}}
 	if report.IKEv1Mode != "" {

@@ -6,32 +6,20 @@ package estate
 // report's cut-down lists of certificates and Go programs.
 //
 // Names and banners come from the machines scanned, so every piece of them
-// goes through mdEscape before it is written. Markdown can carry links,
-// images and raw HTML, and a hostile name must not be able to use them.
+// goes through mdEscape before it is written (see package mdtext).
 
 import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/clavesight/mdtext"
 )
 
-// mdEscaper puts a backslash before each character that Markdown could
-// otherwise act on: emphasis (* _ ~), code (`), links and images ([ ] !),
-// raw HTML and autolinks (< >), tables (|), headings (#) and entities (&).
-// The backslash itself is escaped first. Dots, dashes, colons and brackets
-// that do nothing in the middle of a line are left alone, so addresses such
-// as 10.0.0.1:443 stay readable in the raw file.
-var mdEscaper = strings.NewReplacer(
-	`\`, `\\`, "`", "\\`", "*", `\*`, "_", `\_`, "~", `\~`,
-	"[", `\[`, "]", `\]`, "!", `\!`, "<", `\<`, ">", `\>`,
-	"|", `\|`, "#", `\#`, "&", `\&`,
-)
-
-// mdEscape makes untrusted text safe to put in a Markdown line. printable
-// first turns control characters (including line breaks) into spaces, so
-// the text cannot start a new line of its own, for example a heading.
+// mdEscape makes untrusted text safe to put in a Markdown line; the rules
+// are in package mdtext, which the scan reports use too.
 func mdEscape(text string) string {
-	return mdEscaper.Replace(printable(text))
+	return mdtext.Escape(text)
 }
 
 // WriteMarkdown writes the report as Markdown.

@@ -69,7 +69,7 @@ func netCommand(args []string) {
 	asCBOM := flag.Bool("cbom", false, "print the report as a CycloneDX 1.6 CBOM (Cryptography Bill of Materials) instead of text")
 	asHTML := flag.Bool("html", false, "with -from: print the post-quantum readiness report as a web page")
 	asCSV := flag.Bool("csv", false, "with -from: print the post-quantum readiness report as CSV, for a spreadsheet")
-	asMarkdown := flag.Bool("markdown", false, "with -from: print the post-quantum readiness report as Markdown, for a ticket or a wiki")
+	asMarkdown := flag.Bool("markdown", false, "print the report as Markdown, for a ticket or a wiki: with -from the post-quantum readiness report, otherwise the scan report")
 	compact := flag.Bool("compact", false, "with -json or -cbom: print the JSON on one line instead of indented")
 	policyFile := flag.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
 	writePolicy := flag.Bool("write-policy", false, "print the built-in security policy, as a starting point for your own, and exit")
@@ -128,9 +128,17 @@ func netCommand(args []string) {
 		os.Exit(2)
 	}
 
-	if *asJSON && *asCBOM {
-		fmt.Fprintln(os.Stderr, "error: choose either -json or -cbom, not both")
-		os.Exit(2)
+	if *fromFile == "" {
+		chosen := 0
+		for _, on := range []bool{*asJSON, *asCBOM, *asMarkdown} {
+			if on {
+				chosen++
+			}
+		}
+		if chosen > 1 {
+			fmt.Fprintln(os.Stderr, "error: choose one of -json, -cbom and -markdown, not several")
+			os.Exit(2)
+		}
 	}
 	if err := checkFlagUse(flagUse{
 		given:  flagsGiven(flag.CommandLine),
@@ -145,8 +153,8 @@ func netCommand(args []string) {
 
 	// -from: no scanning, just report on a results file: the readiness
 	// report (text, or -html, -csv, -markdown, -json), or one CBOM (-cbom).
-	if (*asHTML || *asCSV || *asMarkdown) && *fromFile == "" {
-		fmt.Fprintln(os.Stderr, "error: -html, -csv and -markdown are used with -from")
+	if (*asHTML || *asCSV) && *fromFile == "" {
+		fmt.Fprintln(os.Stderr, "error: -html and -csv are used with -from")
 		os.Exit(2)
 	}
 	if *fromFile != "" {
@@ -193,6 +201,10 @@ func netCommand(args []string) {
 
 	// Listening mode: report on clients instead of scanning a server.
 	if *listenAddress != "" {
+		if *asMarkdown {
+			fmt.Fprintln(os.Stderr, "error: -markdown does not work with -listen yet")
+			os.Exit(2)
+		}
 		if len(flag.Args()) > 0 || *serverName != "" || *followRedirects || *redirectCheck != "auto" || *targetsFile != "" {
 			fmt.Fprintln(os.Stderr, "error: with -listen, give no host or port to scan, and no -sni, -follow-redirects, -redirect-check or -targets")
 			os.Exit(2)
@@ -292,7 +304,7 @@ func netCommand(args []string) {
 		if printed > 1 && !*asJSON && !*asCBOM {
 			fmt.Println() // a blank line between text reports
 		}
-		if err := printServerReport(report, *asJSON, *asCBOM, *compact); err != nil {
+		if err := printServerReport(report, *asJSON, *asCBOM, *asMarkdown, *compact); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			failures++
 		}
@@ -310,13 +322,15 @@ func netCommand(args []string) {
 }
 
 // printServerReport prints one server report: as text by default, or as
-// JSON or a CBOM if asked.
-func printServerReport(report *scanner.Report, asJSON, asCBOM, compact bool) error {
+// JSON, a CBOM or Markdown if asked.
+func printServerReport(report *scanner.Report, asJSON, asCBOM, asMarkdown, compact bool) error {
 	switch {
 	case asJSON:
 		return printJSON(report, compact)
 	case asCBOM:
 		return printJSON(cbom.Build(report), compact)
+	case asMarkdown:
+		return output.WriteMarkdown(os.Stdout, report)
 	}
 	return output.WriteText(os.Stdout, report)
 }

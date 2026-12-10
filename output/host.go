@@ -5,7 +5,6 @@ package output
 // as the server reports in text.go.
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"slices"
@@ -17,7 +16,7 @@ import (
 
 // WriteHostText writes one host report as plain text.
 func WriteHostText(w io.Writer, report *hostscan.Report) error {
-	var text bytes.Buffer
+	var text document
 	m := report.Machine
 
 	fmt.Fprintln(&text, "CLAVESIGHT HOST REPORT")
@@ -98,7 +97,7 @@ func WriteHostText(w io.Writer, report *hostscan.Report) error {
 // writeHostLibraries lists the libraries: one line each with name,
 // version, classification and file, then a line with its package and what
 // it can do.
-func writeHostLibraries(text *bytes.Buffer, libraries []hostscan.Library) {
+func writeHostLibraries(text *document, libraries []hostscan.Library) {
 	heading(text, "CRYPTOGRAPHIC LIBRARIES")
 	if len(libraries) == 0 {
 		fmt.Fprintln(text, "  (none found)")
@@ -137,7 +136,7 @@ func writeHostLibraries(text *bytes.Buffer, libraries []hostscan.Library) {
 
 // writeHostPackages lists the other cryptography packages installed (on
 // Windows, the installed programs with cryptography of their own).
-func writeHostPackages(text *bytes.Buffer, manager string, packages []hostscan.Package) {
+func writeHostPackages(text *document, manager string, packages []hostscan.Package) {
 	if len(packages) == 0 {
 		return
 	}
@@ -154,7 +153,7 @@ func writeHostPackages(text *bytes.Buffer, manager string, packages []hostscan.P
 }
 
 // writeDotNet shows the .NET Framework's TLS settings.
-func writeDotNet(text *bytes.Buffer, d *hostscan.DotNetFramework) {
+func writeDotNet(text *document, d *hostscan.DotNetFramework) {
 	heading(text, ".NET FRAMEWORK")
 	versions := []string{}
 	if d.Version != "" {
@@ -178,7 +177,7 @@ func writeDotNet(text *bytes.Buffer, d *hostscan.DotNetFramework) {
 }
 
 // writeSChannel shows what Windows' own TLS allows, classified.
-func writeSChannel(text *bytes.Buffer, s *hostscan.SChannel) {
+func writeSChannel(text *document, s *hostscan.SChannel) {
 	heading(text, "SCHANNEL (WINDOWS' OWN TLS)")
 	fmt.Fprintf(text, "  Defaults for Windows build %d; read from the registry: %s\n", s.WindowsBuild, strings.Join(s.RegistryKeys, ", "))
 
@@ -254,7 +253,7 @@ func writeSChannel(text *bytes.Buffer, s *hostscan.SChannel) {
 
 // writeWindowsCrypto lists Windows' cryptography files and the
 // public-key algorithms CNG offers.
-func writeWindowsCrypto(text *bytes.Buffer, w *hostscan.WindowsCrypto) {
+func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
 	heading(text, "WINDOWS CRYPTOGRAPHY")
 	subheading(text, "System files")
 	rows := [][]string{}
@@ -283,7 +282,7 @@ func writeWindowsCrypto(text *bytes.Buffer, w *hostscan.WindowsCrypto) {
 
 // writeCryptoPolicy shows the system-wide crypto policy and every
 // algorithm it allows, classified.
-func writeCryptoPolicy(text *bytes.Buffer, policy *hostscan.CryptoPolicy) {
+func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 	heading(text, "CRYPTO POLICY: "+policy.Name)
 	fmt.Fprintf(text, "  Set with update-crypto-policies; read from %s\n", orNone(strings.Join(policy.Files, ", ")))
 
@@ -323,7 +322,7 @@ func writeCryptoPolicy(text *bytes.Buffer, policy *hostscan.CryptoPolicy) {
 }
 
 // writeSSHServers shows each OpenSSH server's key exchange setting.
-func writeSSHServers(text *bytes.Buffer, servers []hostscan.SSHServer) {
+func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 	for _, server := range servers {
 		heading(text, "SSH SERVER SETTINGS: "+server.Path)
 		setting, setIn := server.KexSetting, server.KexSetIn
@@ -416,7 +415,7 @@ func writeSSHServers(text *bytes.Buffer, servers []hostscan.SSHServer) {
 
 // writeSSHClients shows each OpenSSH client's key exchange setting, and the
 // settings that apply only to some hosts.
-func writeSSHClients(text *bytes.Buffer, clients []hostscan.SSHClient) {
+func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 	for _, client := range clients {
 		heading(text, "SSH CLIENT SETTINGS: "+client.Path)
 		setting := client.KexSetting
@@ -470,7 +469,7 @@ func versionedProgram(server hostscan.SSHServer) string {
 }
 
 // writeOpenSSLConfigs describes each openssl.cnf.
-func writeOpenSSLConfigs(text *bytes.Buffer, configs []hostscan.OpenSSLConfig) {
+func writeOpenSSLConfigs(text *document, configs []hostscan.OpenSSLConfig) {
 	for _, config := range configs {
 		heading(text, "OPENSSL CONFIGURATION: "+config.Path)
 		usesPolicy := "no"
@@ -505,7 +504,7 @@ func trustStoreNote(store string) string {
 // only the roots that need attention (non-compliant, or not covered by
 // the policy) and those added locally: the full lists, in the JSON, are
 // long and mostly the same on every machine.
-func writeTrustStores(text *bytes.Buffer, stores []hostscan.TrustStore, refused []hostscan.RefusedCAs) {
+func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []hostscan.RefusedCAs) {
 	if len(stores) == 0 && len(refused) == 0 {
 		return
 	}
@@ -589,7 +588,7 @@ func writeTrustStores(text *bytes.Buffer, stores []hostscan.TrustStore, refused 
 // writeJava describes each Java installation: what it is, whether it
 // follows the crypto policy, its security providers, and which known
 // weaknesses its settings refuse.
-func writeJava(text *bytes.Buffer, installations []hostscan.Java) {
+func writeJava(text *document, installations []hostscan.Java) {
 	if len(installations) == 0 {
 		heading(text, "JAVA")
 		fmt.Fprintln(text, "  (none found)")
@@ -657,7 +656,7 @@ func writeJava(text *bytes.Buffer, installations []hostscan.Java) {
 
 // writeGoPrograms lists the Go programs found by the disk search: what
 // their TLS offers by default, and the older behaviours they still allow.
-func writeGoPrograms(text *bytes.Buffer, programs []hostscan.GoProgram) {
+func writeGoPrograms(text *document, programs []hostscan.GoProgram) {
 	heading(text, "GO PROGRAMS")
 	if len(programs) == 0 {
 		fmt.Fprintln(text, "  (none found)")
@@ -699,7 +698,7 @@ func writeGoPrograms(text *bytes.Buffer, programs []hostscan.GoProgram) {
 
 // writeDotNetPrograms lists the .NET Framework programs that will not use
 // TLS 1.3. Those that can are not listed.
-func writeDotNetPrograms(text *bytes.Buffer, programs []hostscan.DotNetProgram) {
+func writeDotNetPrograms(text *document, programs []hostscan.DotNetProgram) {
 	if len(programs) == 0 {
 		return // most machines: nothing to say
 	}
@@ -716,7 +715,7 @@ func writeDotNetPrograms(text *bytes.Buffer, programs []hostscan.DotNetProgram) 
 
 // writeJavaLibraries lists the cryptography libraries found inside Java
 // archives.
-func writeJavaLibraries(text *bytes.Buffer, libraries []hostscan.JavaLibrary) {
+func writeJavaLibraries(text *document, libraries []hostscan.JavaLibrary) {
 	heading(text, "LIBRARIES INSIDE JAVA ARCHIVES")
 	if len(libraries) == 0 {
 		fmt.Fprintln(text, "  (none found)")
@@ -744,7 +743,7 @@ func writeJavaLibraries(text *bytes.Buffer, libraries []hostscan.JavaLibrary) {
 }
 
 // writeDiskSearch says what the disk search covered.
-func writeDiskSearch(text *bytes.Buffer, d *hostscan.DiskSearch) {
+func writeDiskSearch(text *document, d *hostscan.DiskSearch) {
 	heading(text, "DISK SEARCH")
 	notRead := fmt.Sprintf("%d", d.FoldersNotRead)
 	if len(d.NotReadExamples) > 0 {
@@ -799,7 +798,7 @@ func placeText(part hostscan.PartGroup) string {
 	return text
 }
 
-func writePQReadiness(text *bytes.Buffer, r *hostscan.PQReadiness, running *hostscan.RunningPrograms) {
+func writePQReadiness(text *document, r *hostscan.PQReadiness, running *hostscan.RunningPrograms) {
 	if r == nil {
 		return
 	}
@@ -889,7 +888,7 @@ func addressText(m hostscan.Machine) string {
 }
 
 // writeDiskEncryption lists encrypted volumes and what unlocks each.
-func writeDiskEncryption(text *bytes.Buffer, d *hostscan.DiskEncryption) {
+func writeDiskEncryption(text *document, d *hostscan.DiskEncryption) {
 	if d == nil {
 		return
 	}
@@ -932,7 +931,7 @@ func writeDiskEncryption(text *bytes.Buffer, d *hostscan.DiskEncryption) {
 
 // writeCertificates lists the machine's own certificates: each with its
 // key, signature, where its private key is and whether it is post-quantum.
-func writeCertificates(text *bytes.Buffer, certificates []hostscan.MachineCertificate) {
+func writeCertificates(text *document, certificates []hostscan.MachineCertificate) {
 	if len(certificates) == 0 {
 		return
 	}
@@ -1017,7 +1016,7 @@ func keyDescription(kind string, bits int) string {
 
 // writeAuthorityKeys lists the certificate authority keys a server or client
 // trusts, each with its classification.
-func writeAuthorityKeys(text *bytes.Buffer, heading string, keys []hostscan.SSHAuthorityKey) {
+func writeAuthorityKeys(text *document, heading string, keys []hostscan.SSHAuthorityKey) {
 	if len(keys) == 0 {
 		return
 	}

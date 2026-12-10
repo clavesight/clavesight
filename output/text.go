@@ -17,6 +17,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/clavesight/mdtext"
 	"github.com/clavesight/protocols/httpcheck"
 	"github.com/clavesight/protocols/ikescan"
 	"github.com/clavesight/protocols/oraclescan"
@@ -32,14 +33,25 @@ import (
 func WriteText(w io.Writer, report *scanner.Report) error {
 	// Build the whole text first, then write it in one go. This keeps the
 	// functions below simple: they never have to check for write errors.
-	var text bytes.Buffer
+	var text document
 	writeReport(&text, report)
 	return writeOut(w, &text)
 }
 
+// document is a report being built. Every writeXxx function below adds to
+// one, and the layout helpers at the end of this file (heading, table and
+// so on) decide how it looks: as plain text, or, when markdown is set, as
+// Markdown (see markdown.go). Because it holds a bytes.Buffer, a document
+// can also be written to directly with fmt.Fprintln, which is how the plain
+// text lines that need no layout are added.
+type document struct {
+	bytes.Buffer
+	markdown bool
+}
+
 // writeOut writes a finished report, with any control characters left in
 // it replaced (see printable).
-func writeOut(w io.Writer, text *bytes.Buffer) error {
+func writeOut(w io.Writer, text *document) error {
 	_, err := io.WriteString(w, printable(text.String()))
 	return err
 }
@@ -47,7 +59,7 @@ func writeOut(w io.Writer, text *bytes.Buffer) error {
 // writeReport writes one server's report. If an HTTPS redirect was
 // followed, the report on the server it points to follows, under a
 // banner (and so on, for a chain of redirects).
-func writeReport(text *bytes.Buffer, report *scanner.Report) {
+func writeReport(text *document, report *scanner.Report) {
 	writeSummary(text, report)
 	if report.StartTLS == starttls.MSSQL {
 		// SQL Server can have two TLS reports, one for each way of
@@ -95,7 +107,7 @@ func writeReport(text *bytes.Buffer, report *scanner.Report) {
 
 // writeHTTPS writes the result of the web request made after a TLS scan,
 // including where a redirect points and whether it was scanned.
-func writeHTTPS(text *bytes.Buffer, report *httpcheck.Report) {
+func writeHTTPS(text *document, report *httpcheck.Report) {
 	heading(text, "HTTPS REQUEST (does the server send visitors elsewhere?)")
 	rows := [][]string{
 		{"Requested:", report.Requested},
@@ -118,9 +130,8 @@ func writeHTTPS(text *bytes.Buffer, report *httpcheck.Report) {
 }
 
 // writeSummary writes the lines at the top: what was scanned, and when.
-func writeSummary(text *bytes.Buffer, report *scanner.Report) {
-	fmt.Fprintln(text, "CLAVESIGHT REPORT")
-	fmt.Fprintln(text, strings.Repeat("=", 17))
+func writeSummary(text *document, report *scanner.Report) {
+	title(text, "CLAVESIGHT REPORT")
 	table(text, 0, [][]string{
 		{"Target:", fmt.Sprintf("%s port %s (IP address %s)", report.Target.Host, report.Target.Port, report.Target.IPAddress)},
 		{"Service:", report.Service},
@@ -146,7 +157,7 @@ func isDTLS(report *tlsscan.Report) bool {
 }
 
 // writeTLS writes every section of a TLS report.
-func writeTLS(text *bytes.Buffer, report *tlsscan.Report) {
+func writeTLS(text *document, report *tlsscan.Report) {
 	if report.ServerNameSent != "" {
 		fmt.Fprintln(text)
 		table(text, 0, [][]string{{"Server name sent:", report.ServerNameSent}})
@@ -214,7 +225,7 @@ func writeTLS(text *bytes.Buffer, report *tlsscan.Report) {
 	// Cipher suites, one table per version.
 	heading(text, "CIPHER SUITES (in the order the server chose them)")
 	if len(report.CipherSuites) == 0 {
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 	}
 	for _, listing := range report.CipherSuites {
 		subheading(text, listing.Version)
@@ -222,13 +233,13 @@ func writeTLS(text *bytes.Buffer, report *tlsscan.Report) {
 		for _, suite := range listing.Suites {
 			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})
 		}
-		table(text, 4, rows)
+		headedTable(text, 4, rows)
 	}
 
 	// Certificates.
 	heading(text, "CERTIFICATES")
 	if len(report.Certificates) == 0 {
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 	}
 	for i, certificate := range report.Certificates {
 		writeCertificate(text, i+1, certificate)
@@ -239,7 +250,7 @@ func writeTLS(text *bytes.Buffer, report *tlsscan.Report) {
 }
 
 // writeCertificate writes the details of one certificate and its chain.
-func writeCertificate(text *bytes.Buffer, number int, certificate tlsscan.CertificateReport) {
+func writeCertificate(text *document, number int, certificate tlsscan.CertificateReport) {
 	subheading(text, fmt.Sprintf("Certificate %d", number))
 
 	trusted := "yes"
@@ -262,7 +273,7 @@ func writeCertificate(text *bytes.Buffer, number int, certificate tlsscan.Certif
 	})
 
 	if len(certificate.Chain) > 0 {
-		fmt.Fprintln(text, "    Rest of the chain (certificate authorities):")
+		label(text, "Rest of the chain (certificate authorities):")
 		rows := [][]string{}
 		for _, link := range certificate.Chain {
 			subject := link.Subject
@@ -338,7 +349,7 @@ func describeKey(key tlsscan.PublicKeyReport) string {
 // ---------------------------------------------------------------------------
 
 // writeSSH writes every section of an SSH report.
-func writeSSH(text *bytes.Buffer, report *sshscan.Report) {
+func writeSSH(text *document, report *sshscan.Report) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Server banner:", noneIfEmpty(report.ServerBanner)}})
 
@@ -368,7 +379,7 @@ func writeSSH(text *bytes.Buffer, report *sshscan.Report) {
 
 	heading(text, "HOST KEYS")
 	if len(report.HostKeys) == 0 {
-		fmt.Fprintln(text, "  (none found)")
+		note(text, "(none found)")
 	}
 	for i, key := range report.HostKeys {
 		subheading(text, fmt.Sprintf("Host key %d", i+1))
@@ -401,7 +412,7 @@ func writeSSH(text *bytes.Buffer, report *sshscan.Report) {
 // ---------------------------------------------------------------------------
 
 // writeIKE writes every section of an IKE report.
-func writeIKE(text *bytes.Buffer, report *ikescan.Report) {
+func writeIKE(text *document, report *ikescan.Report) {
 	heading(text, "IKE VERSIONS")
 	ikev2 := yesNo(report.IKEv2Supported)
 	if report.IKEv2Refused {
@@ -432,7 +443,7 @@ func writeIKE(text *bytes.Buffer, report *ikescan.Report) {
 
 	heading(text, "SERVER'S CHOICE (when offered everything)")
 	if report.ServerChoice == nil {
-		fmt.Fprintln(text, "  (not determined)")
+		note(text, "(not determined)")
 	} else {
 		c := report.ServerChoice
 		table(text, 2, [][]string{
@@ -445,10 +456,10 @@ func writeIKE(text *bytes.Buffer, report *ikescan.Report) {
 
 	heading(text, "FEATURES ANNOUNCED")
 	if len(report.Features) == 0 {
-		fmt.Fprintln(text, "  (none)")
+		note(text, "(none)")
 	}
 	for _, feature := range report.Features {
-		fmt.Fprintf(text, "  * %s\n", feature)
+		bullet(text, feature)
 	}
 
 	writeList(text, "NOTES", report.Notes)
@@ -460,7 +471,7 @@ func writeIKE(text *bytes.Buffer, report *ikescan.Report) {
 // ---------------------------------------------------------------------------
 
 // writeVNC writes a VNC server's security types. Any TLS results follow.
-func writeVNC(text *bytes.Buffer, report *vncscan.Report) {
+func writeVNC(text *document, report *vncscan.Report) {
 	writeList(text, "VNC: NON-COMPLIANT FINDINGS", report.NonCompliant)
 	heading(text, "VNC SECURITY TYPES (RFB "+report.ProtocolVersion+")")
 	rows := [][]string{}
@@ -493,7 +504,7 @@ func writeVNC(text *bytes.Buffer, report *vncscan.Report) {
 // ---------------------------------------------------------------------------
 
 // writeOracle writes an Oracle Net (plain port) report.
-func writeOracle(text *bytes.Buffer, report *oraclescan.Report) {
+func writeOracle(text *document, report *oraclescan.Report) {
 	heading(text, "ORACLE NET LISTENER")
 	rows := [][]string{
 		{"Listener found:", yesNo(report.ListenerDetected)},
@@ -517,7 +528,7 @@ func writeOracle(text *bytes.Buffer, report *oraclescan.Report) {
 // ---------------------------------------------------------------------------
 
 // writePPTP writes a PPTP report.
-func writePPTP(text *bytes.Buffer, report *pptpscan.Report) {
+func writePPTP(text *document, report *pptpscan.Report) {
 	heading(text, "PPTP VPN SERVER")
 	rows := [][]string{
 		{"Server found:", yesNo(report.ServerDetected)},
@@ -539,7 +550,7 @@ func writePPTP(text *bytes.Buffer, report *pptpscan.Report) {
 }
 
 // algorithmSection writes a heading and a table of classified algorithms.
-func algorithmSection(text *bytes.Buffer, title string, algorithms []ikescan.AlgorithmReport) {
+func algorithmSection(text *document, title string, algorithms []ikescan.AlgorithmReport) {
 	heading(text, title)
 	table(text, 2, algorithmRows(algorithms))
 }
@@ -575,16 +586,16 @@ func policyText(info *scanner.PolicyInfo) string {
 //
 // If the scan had problems, "none" may only mean "none found so far", so
 // the reader is pointed at the problems.
-func writeFindings(text *bytes.Buffer, nonCompliant []string, notCovered []string, problems []string) {
+func writeFindings(text *document, nonCompliant []string, notCovered []string, problems []string) {
 	heading(text, "NON-COMPLIANT FINDINGS")
 	switch {
 	case len(nonCompliant) == 0 && len(problems) > 0:
-		fmt.Fprintln(text, "  (none found, but the scan had problems: see PROBLEMS below)")
+		note(text, "(none found, but the scan had problems: see PROBLEMS below)")
 	case len(nonCompliant) == 0:
-		fmt.Fprintln(text, "  (none)")
+		note(text, "(none)")
 	}
 	for _, finding := range nonCompliant {
-		fmt.Fprintf(text, "  * %s\n", finding)
+		bullet(text, finding)
 	}
 	// Gaps in the policy are only worth a section when there are some.
 	writeList(text, "NOT COVERED BY POLICY", notCovered)
@@ -615,7 +626,11 @@ func withClass(classification string, reason string) string {
 // banner writes a heading for a whole part of the report, above the
 // section headings. It is used for reports with more than one part (SQL
 // Server's two ways of starting TLS).
-func banner(text *bytes.Buffer, title string) {
+func banner(text *document, title string) {
+	if text.markdown {
+		mdHeading(text, 1, title)
+		return
+	}
 	fmt.Fprintln(text)
 	fmt.Fprintln(text, strings.Repeat("#", len(title)+4))
 	fmt.Fprintln(text, "# "+title+" #")
@@ -623,20 +638,32 @@ func banner(text *bytes.Buffer, title string) {
 }
 
 // heading starts a new section.
-func heading(text *bytes.Buffer, title string) {
+func heading(text *document, title string) {
+	if text.markdown {
+		mdHeading(text, 2, title)
+		return
+	}
 	fmt.Fprintln(text)
 	fmt.Fprintln(text, title)
 	fmt.Fprintln(text, strings.Repeat("-", len(title)))
 }
 
 // subheading starts a part of a section.
-func subheading(text *bytes.Buffer, title string) {
+func subheading(text *document, title string) {
+	if text.markdown {
+		mdHeading(text, 3, title)
+		return
+	}
 	fmt.Fprintf(text, "  %s\n", title)
 }
 
 // table writes rows lined up in columns, each line indented by the given
 // number of spaces. An empty table is shown as "(none found)".
-func table(text *bytes.Buffer, indent int, rows [][]string) {
+func table(text *document, indent int, rows [][]string) {
+	if text.markdown {
+		mdTable(text, rows, false)
+		return
+	}
 	padding := strings.Repeat(" ", indent)
 	if len(rows) == 0 {
 		fmt.Fprintf(text, "%s(none found)\n", padding)
@@ -655,6 +682,55 @@ func table(text *bytes.Buffer, indent int, rows [][]string) {
 		fmt.Fprintf(columns, "%s%s\n", padding, strings.Join(cells, "\t"))
 	}
 	columns.Flush()
+}
+
+// headedTable is table for rows whose first row is a heading line (the
+// column names). Plain text shows it like any other row; Markdown makes it
+// the heading row of the table.
+func headedTable(text *document, indent int, rows [][]string) {
+	if text.markdown {
+		mdTable(text, rows, true)
+		return
+	}
+	table(text, indent, rows)
+}
+
+// title writes the title at the top of a report.
+func title(text *document, words string) {
+	if text.markdown {
+		fmt.Fprintln(text, "# "+mdtext.Escape(strings.ToUpper(words[:1])+strings.ToLower(words[1:])))
+		return
+	}
+	fmt.Fprintln(text, words)
+	fmt.Fprintln(text, strings.Repeat("=", len(words)))
+}
+
+// note writes a short line of explanation under a heading, such as
+// "(none found)".
+func note(text *document, line string) {
+	if text.markdown {
+		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(line))
+		return
+	}
+	fmt.Fprintln(text, "  "+line)
+}
+
+// label writes a line that introduces the table below it.
+func label(text *document, line string) {
+	if text.markdown {
+		fmt.Fprintf(text, "\n**%s**\n", mdtext.Escape(line))
+		return
+	}
+	fmt.Fprintln(text, "    "+line)
+}
+
+// bullet writes one bullet point of a list.
+func bullet(text *document, line string) {
+	if text.markdown {
+		fmt.Fprintln(text, "- "+mdtext.Escape(line))
+		return
+	}
+	fmt.Fprintf(text, "  * %s\n", oneLine(line))
 }
 
 // printable replaces control characters with spaces, keeping line breaks.
@@ -680,17 +756,17 @@ func oneLine(text string) string {
 
 // writeList writes a section of bullet points. Empty lists are left out,
 // except that "no problems" is worth saying.
-func writeList(text *bytes.Buffer, title string, items []string) {
+func writeList(text *document, title string, items []string) {
 	if len(items) == 0 {
 		if title == "PROBLEMS" {
 			heading(text, title)
-			fmt.Fprintln(text, "  (none)")
+			note(text, "(none)")
 		}
 		return
 	}
 	heading(text, title)
 	for _, item := range items {
-		fmt.Fprintf(text, "  * %s\n", oneLine(item))
+		bullet(text, item)
 	}
 }
 
