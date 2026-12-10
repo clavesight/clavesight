@@ -5,7 +5,7 @@ package hostscan
 // them into report entries, follows each one's chain through the
 // machine's own stores, and works out whether it is post-quantum.
 //
-// Decisions (agreed with the user, see DESIGN-HOST.md):
+// Design decisions:
 //
 //   - A certificate's key and signature are judged separately: a
 //     certificate can have an RSA key and an ML-DSA signature.
