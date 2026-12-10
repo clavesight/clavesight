@@ -121,6 +121,17 @@ func (f *findings) notePreferredClassicalGroup(name string, kex tlsscan.KeyExcha
 	}
 }
 
+// withoutOwnName takes the primitive's name off the front of a reason when
+// the item is that primitive alone. A protocol version is one: "TLS 1.2"
+// has the single primitive "TLS-1.2", so "TLS 1.2 (TLS-1.2: no post-quantum
+// key exchange)" would say the same name twice.
+func withoutOwnName(verdict Verdict, primitives []string) Verdict {
+	if len(primitives) == 1 {
+		verdict.Reason = strings.TrimPrefix(verdict.Reason, primitives[0]+": ")
+	}
+	return verdict
+}
+
 // addNotes adds the explanation of "quantum-vulnerable" to a report's notes,
 // if the report uses it.
 func (f *findings) addNotes(notes []string) []string {
@@ -149,6 +160,9 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 	f := &findings{}
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
+		if category == "Protocol version" {
+			verdict = withoutOwnName(verdict, primitives)
+		}
 		f.note(category, name, verdict)
 		return verdict
 	}
@@ -318,6 +332,9 @@ func (p *Policy) ApplyTLSClient(report *tlsscan.ClientReport) {
 	f := &findings{}
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
+		if category == "Protocol version" {
+			verdict = withoutOwnName(verdict, primitives)
+		}
 		f.note(category, name, verdict)
 		return verdict
 	}

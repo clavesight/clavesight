@@ -37,7 +37,7 @@ Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * Protocol version: TLS 1.2 (TLS-1.2: no post-quantum key exchange)
+  * Protocol version: TLS 1.2 (no post-quantum key exchange)
   * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (quantum-vulnerable)
   * TLS 1.2 cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: SHA-1 is deprecated)
   * Certificate key: RSA 2048 bits in certificate CN=localhost (RSA, RSA-2048: quantum-vulnerable)
@@ -46,7 +46,7 @@ PROTOCOL VERSIONS
 -----------------
   TLS 1.0  no
   TLS 1.1  no
-  TLS 1.2  yes  non-compliant (TLS-1.2: no post-quantum key exchange)
+  TLS 1.2  yes  non-compliant (no post-quantum key exchange)
   TLS 1.3  yes  recommended
 
 KEY EXCHANGE

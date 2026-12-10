@@ -887,3 +887,20 @@ func TestClassicalGroupPreferredToPostQuantum(t *testing.T) {
 		t.Error("a server with no post-quantum group got a finding")
 	}
 }
+
+// TestVersionReasonDoesNotRepeatItsName checks that a protocol version's
+// reason does not start with the version's own name: "TLS 1.2 (TLS-1.2: ...)"
+// would say it twice.
+func TestVersionReasonDoesNotRepeatItsName(t *testing.T) {
+	report := &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{
+		{Version: "TLS 1.2", Supported: true, Primitives: []string{"TLS-1.2"}},
+	}}
+	Default().ApplyTLS(report)
+
+	if got := report.ProtocolVersions[0].Reason; got != "no post-quantum key exchange" {
+		t.Errorf("reason = %q, want %q", got, "no post-quantum key exchange")
+	}
+	if len(report.NonCompliant) != 1 || !strings.Contains(report.NonCompliant[0], "TLS 1.2 (no post-quantum key exchange)") {
+		t.Errorf("non-compliant = %q", report.NonCompliant)
+	}
+}
