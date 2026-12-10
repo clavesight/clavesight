@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/clavesight/protocols/openvpn"
 	"github.com/clavesight/scanner"
@@ -117,7 +118,7 @@ func TestParseOpenVPNKeyMistakes(t *testing.T) {
 		"vpn.example.com 1194 openvpn-key=":                      "needs the path of a key file",
 		`vpn.example.com 1194 openvpn-key="/keys/unfinished.key`: "a double quote is not closed",
 		"vpn.example.com 1194 protocol=tls openvpn-key=/k":       "openvpn-key= is for OpenVPN servers, but protocol=tls is set",
-		"vpn.example.com 1194 openvpn-keyfile=/k":                "unknown setting \"openvpn-keyfile\" (use protocol=, sni=, site= or openvpn-key=)",
+		"vpn.example.com 1194 openvpn-keyfile=/k":                "unknown setting \"openvpn-keyfile\" (use protocol=, sni=, site=, openvpn-key=, timeout= or redirect-check=)",
 	}
 	for file, want := range tests {
 		_, err := parseTargets(strings.NewReader(file), "list.txt")
@@ -184,6 +185,49 @@ func TestLoadTargetKeysMistakes(t *testing.T) {
 		}
 		if err != nil && strings.Contains(err.Error(), "SECRETWORDS") {
 			t.Error("the error shows the contents of a key file")
+		}
+	}
+}
+
+// timeout= and redirect-check= on a line override the command-line options
+// for that target only.
+func TestParseTimeoutAndRedirectCheck(t *testing.T) {
+	list := `slow.example.com 443 timeout=30s
+vpn.example.com 7443 redirect-check=on site=london timeout=1m30s
+www.example.com 443
+`
+	targets, err := parseTargets(strings.NewReader(list), "list.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := scanner.Options{Timeout: 5 * time.Second, RedirectCheck: scanner.RedirectAuto}
+	wantTimeout := []time.Duration{30 * time.Second, 90 * time.Second, 5 * time.Second}
+	wantCheck := []string{scanner.RedirectAuto, scanner.RedirectOn, scanner.RedirectAuto}
+	for i, target := range targets {
+		options := targetOptions(template, target)
+		if options.Timeout != wantTimeout[i] || options.RedirectCheck != wantCheck[i] {
+			t.Errorf("line %d: timeout %v, redirect-check %q; want %v, %q",
+				target.Line, options.Timeout, options.RedirectCheck, wantTimeout[i], wantCheck[i])
+		}
+	}
+	if targets[1].Site != "london" {
+		t.Errorf("the site setting was lost: %+v", targets[1])
+	}
+}
+
+func TestParseTimeoutAndRedirectCheckMistakes(t *testing.T) {
+	for _, line := range []string{
+		"a.example.com 443 timeout=",
+		"a.example.com 443 timeout=soon",
+		"a.example.com 443 timeout=30",
+		"a.example.com 443 timeout=0s",
+		"a.example.com 443 timeout=-5s",
+		"a.example.com 443 redirect-check=",
+		"a.example.com 443 redirect-check=yes",
+	} {
+		_, err := parseTargets(strings.NewReader(line+"\n"), "list.txt")
+		if err == nil || !strings.Contains(err.Error(), "list.txt line 1") {
+			t.Errorf("%q: error %v, want one naming list.txt line 1", line, err)
 		}
 	}
 }

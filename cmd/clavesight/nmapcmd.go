@@ -123,7 +123,7 @@ func convertNmap(entries []nmapEntry, source string, now time.Time) nmapList {
 	fmt.Fprintf(head, "# Targets for clavesight, made from nmap's output (%s) on %s.\n", plain(source), now.Format("2006-01-02"))
 	fmt.Fprintln(head, "# Nothing has been scanned yet. Read this list, edit it, then scan it with")
 	fmt.Fprintln(head, "#   clavesight -targets <this file>")
-	fmt.Fprintln(head, "# Settings can follow the port on a line: protocol=, sni=, site= and openvpn-key=.")
+	fmt.Fprintln(head, "# Settings can follow the port on a line: protocol=, sni=, site=, openvpn-key=, timeout= and redirect-check=.")
 	if left := list.leftOutTotal(); left > 0 {
 		fmt.Fprintf(head, "#\n# %d line(s) below are commented out and marked LEFT OUT: their port or service\n", left)
 		fmt.Fprintln(head, "# can misbehave when probed (printers, industrial and medical equipment).")

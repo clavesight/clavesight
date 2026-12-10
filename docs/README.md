@@ -554,11 +554,19 @@ mail.example.com:587 protocol=smtp
 10.0.0.5 443 site=london
 vpn.example.com 1194 openvpn-key=/etc/keys/vpn.key
 vpn2.example.com 1194 openvpn-key="C:\Keys\Head Office\ta.key"
+slow.example.com 443 timeout=30s
+vpn.example.com 7443 redirect-check=on
 ```
 
-The settings `protocol=`, `sni=`, `site=` and `openvpn-key=` apply to that
-line only, and override the command-line options. A value that contains
-spaces goes in double quotes, as in the last line.
+The settings `protocol=`, `sni=`, `site=`, `openvpn-key=`, `timeout=` and
+`redirect-check=` apply to that line only, and override the command-line
+options. A value that contains spaces goes in double quotes, as in the
+`openvpn-key=` line above.
+
+`timeout=` is a length of time above zero, such as `10s` or `1m30s`: give it
+to a slow or distant server without slowing the whole list (`-timeout`).
+`redirect-check=` is `auto`, `on` or `off`, as for `-redirect-check`: use
+`on` for a web server on an unusual port.
 
 `openvpn-key=` is for OpenVPN servers that use `tls-auth` or `tls-crypt`,
 each of which has its own key file, so one `-openvpn-key` for the whole run
@@ -1555,14 +1563,14 @@ These are the options of the network scan (`clavesight net`, or just
 | --- | --- |
 | `-protocol name` | The protocol to scan (default `auto`). See [Protocols](#protocols). |
 | `-sni name` | TLS only: the server name to send, and the domain for XMPP (default: the host given, unless it is an IP address). |
-| `-timeout 5s` | How long to wait for each connection and reply. |
+| `-timeout 5s` | How long to wait for each connection and reply. In a list of targets, `timeout=30s` on a line gives that server its own. |
 | `-json` | Print the report as JSON. |
 | `-cbom` | Print the report as a CycloneDX 1.6 CBOM. |
 | `-compact` | With `-json` or `-cbom`: one line instead of indented. |
 | `-policy file` | Classify with this policy file instead of the built-in one. |
 | `-write-policy` | Print the built-in policy and stop. |
 | `-check-policy file` | With `-policy`: list the rules of the policy file that decided nothing for the results in this file (written with `-output`). |
-| `-redirect-check` | TLS only: make the web request that finds HTTPS redirects: `auto` (the default: only on usual web ports such as 443 and 8443), `on` (every port) or `off` (never). |
+| `-redirect-check` | TLS only: make the web request that finds HTTPS redirects: `auto` (the default: only on usual web ports such as 443 and 8443), `on` (every port) or `off` (never). In a list of targets, `redirect-check=on` on a line gives that server its own. |
 | `-follow-redirects` | TLS only: also scan where the server redirects HTTPS visitors, within the same domain (up to 3 redirects). |
 | `-targets file` | Scan every target in this list. `-` reads standard input. For nmap's output, convert it first with `clavesight nmap-to-list`. |
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |

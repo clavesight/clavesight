@@ -14,10 +14,14 @@ package main
 //	10.0.0.5 443 site=london
 //	vpn.example.com 1194 openvpn-key=/etc/keys/vpn.key
 //	vpn2.example.com 1194 openvpn-key="C:\Keys\Head Office\ta.key"
+//	slow.example.com 443 timeout=30s
+//	vpn.example.com 7443 redirect-check=on
 //
-// A setting given on the line (protocol=, sni=, site=, openvpn-key=)
-// overrides the command-line flag (-protocol, -sni, -site, -openvpn-key) for
-// that target only. A value with spaces in it is put in double quotes.
+// A setting given on the line (protocol=, sni=, site=, openvpn-key=,
+// timeout=, redirect-check=) overrides the command-line flag (-protocol,
+// -sni, -site, -openvpn-key, -timeout, -redirect-check) for that target
+// only. timeout= is a length of time such as 10s or 1m30s, more than zero;
+// redirect-check= is auto, on or off. A value with spaces in it is put in double quotes.
 // openvpn-key= is for OpenVPN servers that use tls-auth or tls-crypt, each of
 // which has its own key file; a relative path is from the folder clavesight
 // is run in. Each key file is read once, before any scanning starts, so a
@@ -38,6 +42,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/clavesight/protocols/openvpn"
 	"github.com/clavesight/scanner"
@@ -51,6 +56,12 @@ type target struct {
 	Protocol   string // "" means: use the -protocol flag
 	ServerName string // "" means: use the -sni flag
 	Site       string // "" means: use the -site flag
+
+	// Timeout is from timeout=; 0 means: use the -timeout flag.
+	Timeout time.Duration
+	// RedirectCheck is from redirect-check= (auto, on or off); "" means:
+	// use the -redirect-check flag.
+	RedirectCheck string
 
 	// OpenVPNKeyFile is the path from openvpn-key= and OpenVPNKey the key
 	// read from it (loadTargetKeys). "" and nil mean: use the -openvpn-key flag.
@@ -164,8 +175,21 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 					return nil, fmt.Errorf("%s line %d: openvpn-key= needs the path of a key file", name, number)
 				}
 				t.OpenVPNKeyFile = value
+			case setting == "timeout":
+				timeout, err := time.ParseDuration(value)
+				if err != nil || timeout <= 0 {
+					return nil, fmt.Errorf("%s line %d: timeout= needs a length of time above zero, such as 10s or 1m30s, not %q", name, number, value)
+				}
+				t.Timeout = timeout
+			case setting == "redirect-check":
+				switch value {
+				case scanner.RedirectAuto, scanner.RedirectOn, scanner.RedirectOff:
+					t.RedirectCheck = value
+				default:
+					return nil, fmt.Errorf("%s line %d: redirect-check= must be auto, on or off, not %q", name, number, value)
+				}
 			default:
-				return nil, fmt.Errorf("%s line %d: unknown setting %q (use protocol=, sni=, site= or openvpn-key=)", name, number, setting)
+				return nil, fmt.Errorf("%s line %d: unknown setting %q (use protocol=, sni=, site=, openvpn-key=, timeout= or redirect-check=)", name, number, setting)
 			}
 		}
 		// A key does nothing for any other protocol: say so, as a typo.
@@ -201,6 +225,12 @@ func targetOptions(template scanner.Options, t target) scanner.Options {
 	}
 	if t.OpenVPNKey != nil {
 		options.OpenVPNKey = t.OpenVPNKey
+	}
+	if t.Timeout > 0 {
+		options.Timeout = t.Timeout
+	}
+	if t.RedirectCheck != "" {
+		options.RedirectCheck = t.RedirectCheck
 	}
 	return options
 }
