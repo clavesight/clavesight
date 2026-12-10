@@ -244,7 +244,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	table(text, 4, schemeRows(report.SignatureSchemes.TLS12))
 
 	// Cipher suites, one table per version.
-	heading(text, "CIPHER SUITES (in the order the server picked them)")
+	heading(text, "CIPHER SUITES")
 	if len(report.CipherSuites) == 0 {
 		note(text, "(none found)")
 	}

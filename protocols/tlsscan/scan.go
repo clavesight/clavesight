@@ -249,7 +249,7 @@ func (s *Scanner) Scan() *Report {
 
 	// General notes about what this tool can and cannot see.
 	report.Notes = append(report.Notes,
-		"Cipher suites are listed in the order the server picked them. The line under each version says whether that is the server's own preference or only the order this tool offered them in.",
+		"The line under each cipher suite list says whether the order is the server's own preference or only the order this tool offered them in.",
 		"Only the cipher suites, groups and signature schemes this tool knows about are tested; anything else the server supports is not shown.",
 		"SSL 2.0 and SSL 3.0 are not tested.")
 

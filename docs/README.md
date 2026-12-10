@@ -164,8 +164,7 @@ schemes** heading says whether one was presented. A classical certificate
 does not affect harvest now, decrypt later (HNDL): only the key exchange
 does, so the readiness answer ignores certificates.
 
-The cipher suites of each version are listed in the order the server picked
-them when all were offered together. Under each version the report says
+Under the cipher suites of each version the report says
 whether the server **enforces its own order** (then the list is its
 preference) or **follows the client's order**. In that case the list is the order
 clavesight offered them in, which is best first, as a careful client would
