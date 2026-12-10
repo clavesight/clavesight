@@ -1,0 +1,90 @@
+# Builds and tests clavesight on GitHub.
+#
+# - Every push to main and every pull request: check the formatting, run
+#   "go vet" and the tests, then build the program for each system and keep
+#   the builds as downloadable files on the run's page (kept for 14 days).
+# - Every tag that starts with "v" (for example v0.1.0): the same, and then
+#   a GitHub release is made with those builds and a list of their checksums.
+#
+# The program has no C code, so every build is made on one Linux machine with
+# CGO_ENABLED=0 (no C library needed: the result runs on any distribution).
+
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The Go version is the one go.mod asks for.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - run: go vet ./...
+      # The tests start local TLS and SSH servers; they need no network.
+      - run: go test ./...
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {os: linux,   arch: amd64, file: clavesight-linux-amd64}
+          - {os: linux,   arch: arm64, file: clavesight-linux-arm64}
+          - {os: windows, arch: amd64, file: clavesight-windows-amd64.exe}
+          - {os: freebsd, arch: amd64, file: clavesight-freebsd-amd64}
+          - {os: darwin,  arch: arm64, file: clavesight-darwin-arm64}
+          - {os: darwin,  arch: amd64, file: clavesight-darwin-amd64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+        run: go build -trimpath -o "${{ matrix.file }}" ./cmd/clavesight
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}
+          retention-days: 14
+
+  release:
+    # Only for a tag such as v0.1.0.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to create the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum clavesight-* > SHA256SUMS
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --title "${{ github.ref_name }}" --generate-notes
