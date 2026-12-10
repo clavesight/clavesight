@@ -5,7 +5,7 @@ package hostscan
 import (
 	"errors"
 
-	"github.com/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/regularfile"
 )
 
 // operatingSystem reads the operating system's name and version from

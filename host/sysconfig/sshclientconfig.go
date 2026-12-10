@@ -29,7 +29,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/regularfile"
 )
 
 // SSHClientHostSetting is a KexAlgorithms line inside a block that names

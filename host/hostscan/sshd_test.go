@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/host/sysconfig"
 	"golang.org/x/crypto/ssh"
 )
 

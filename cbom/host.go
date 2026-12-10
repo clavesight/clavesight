@@ -46,10 +46,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/host/java"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/host/java"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // BuildHost makes a CycloneDX CBOM from one host report.

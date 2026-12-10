@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/host/sysconfig"
 )
 
 // TestReadSSHClientConfig: only settings that apply to every connection

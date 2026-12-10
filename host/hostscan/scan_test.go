@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/policy"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/policy"
 )
 
 func TestParseOSRelease(t *testing.T) {

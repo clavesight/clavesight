@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/regularfile"
 )
 
 // OpenSSLConfig is what matters in OpenSSL's configuration file

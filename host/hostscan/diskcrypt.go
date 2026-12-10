@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/diskcrypt"
+	"github.com/clavesight/clavesight/host/diskcrypt"
 )
 
 // EncryptedVolume is one encrypted volume.

@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/host/truststore"
-	"github.com/clavesight/policy"
+	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/policy"
 )
 
 // testCA is a sample certificate and its key.

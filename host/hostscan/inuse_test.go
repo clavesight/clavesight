@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/running"
 )
 
 func TestMarkUse(t *testing.T) {

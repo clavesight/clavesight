@@ -23,7 +23,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // WriteHTML writes the report as a web page.

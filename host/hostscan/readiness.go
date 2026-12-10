@@ -31,10 +31,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/java"
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/running"
-	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/host/java"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/sysconfig"
 )
 
 // The answers, for the whole machine and for each part.

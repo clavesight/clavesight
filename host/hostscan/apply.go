@@ -14,9 +14,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // findings collects the summary lists.

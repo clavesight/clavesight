@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/listener"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // hostile is text a malicious server might send: it tries to start a

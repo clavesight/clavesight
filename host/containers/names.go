@@ -25,7 +25,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/regularfile"
 )
 
 // Names knows which folder belongs to what.

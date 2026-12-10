@@ -40,7 +40,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/clavesight/protocols/udppace"
+	"github.com/clavesight/clavesight/protocols/udppace"
 	"net"
 	"os"
 	"sync/atomic"

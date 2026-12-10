@@ -30,7 +30,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/regularfile"
 )
 
 // cryptoPolicyFile is the crypto policy's settings for Java (RHEL family).

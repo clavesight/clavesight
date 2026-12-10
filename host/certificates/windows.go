@@ -24,7 +24,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/host/truststore"
 )
 
 // Registry reads one registry root: the machine's, or one user's.

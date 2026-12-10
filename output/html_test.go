@@ -13,9 +13,9 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/listener"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // The only elements, attributes and classes clavesight writes. A page with

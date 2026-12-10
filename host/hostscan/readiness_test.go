@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/sysconfig"
 )
 
 // answers lists each part as "what=answer", for comparing.

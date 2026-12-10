@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/protocols/openvpn"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/openvpn"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // openVPNPort is OpenVPN's registered port.

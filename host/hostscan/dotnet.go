@@ -6,8 +6,8 @@ package hostscan
 import (
 	"strings"
 
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/sysconfig"
 )
 
 // collectDotNet reads the .NET Framework's settings. On other systems than

@@ -33,14 +33,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/cbom"
-	"github.com/clavesight/estate"
-	"github.com/clavesight/listener"
-	"github.com/clavesight/output"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/protocols/openvpn"
-	"github.com/clavesight/results"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/cbom"
+	"github.com/clavesight/clavesight/estate"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/output"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/protocols/openvpn"
+	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // main picks the kind of scan from the first word on the command line,

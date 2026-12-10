@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/protocols/starttls"
 )
 
 // startTestServer starts a TLS server on a free local port and returns its

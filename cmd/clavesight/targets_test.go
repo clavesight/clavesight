@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/protocols/openvpn"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/protocols/openvpn"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 func TestParseTargets(t *testing.T) {

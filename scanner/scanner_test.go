@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/protocols/starttls"
 )
 
 // startListener starts a server on a free local port. Each connection is

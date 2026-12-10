@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/host/hostscan"
 )
 
 // WriteHostText writes one host report as plain text.

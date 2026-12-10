@@ -25,7 +25,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/regularfile"
 )
 
 // SSHDConfig is one OpenSSH server's settings.

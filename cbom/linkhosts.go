@@ -12,7 +12,7 @@ package cbom
 import (
 	"fmt"
 
-	"github.com/clavesight/results"
+	"github.com/clavesight/clavesight/results"
 )
 
 // linkHosts adds those links. hosts must not be empty for there to be

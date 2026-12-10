@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/listener"
-	"github.com/clavesight/protocols/ikescan"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // baseClientReport is the part of a client report every test shares.

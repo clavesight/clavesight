@@ -26,7 +26,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // Report is the result of the check.

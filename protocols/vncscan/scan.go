@@ -30,7 +30,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // Scanner holds the settings for scanning one VNC server.

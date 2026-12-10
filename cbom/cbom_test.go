@@ -8,17 +8,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/listener"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/protocols/httpcheck"
-	"github.com/clavesight/protocols/ikescan"
-	"github.com/clavesight/protocols/oraclescan"
-	"github.com/clavesight/protocols/pptpscan"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/results"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/protocols/httpcheck"
+	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/protocols/oraclescan"
+	"github.com/clavesight/clavesight/protocols/pptpscan"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // baseReport is the part of a report every test shares.

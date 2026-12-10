@@ -26,7 +26,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/clavesight/protocols/udppace"
+	"github.com/clavesight/clavesight/protocols/udppace"
 	"io"
 	"net"
 	"os"

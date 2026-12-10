@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/results"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // The answers. They are the host scan's, so the words match everywhere.

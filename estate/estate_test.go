@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/results"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // tlsReport is a TLS scan accepting the given version and TLS 1.3 group.

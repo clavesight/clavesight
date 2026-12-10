@@ -17,7 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/containers"
 )
 
 // ownMachine says whether root is this machine's own file system.

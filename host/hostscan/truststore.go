@@ -28,10 +28,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/host/containers"
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/truststore"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // TrustStore is one list of trusted CAs.

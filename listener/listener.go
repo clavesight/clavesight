@@ -33,12 +33,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/policy"
-	"github.com/clavesight/protocols/ikescan"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/starttls"
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // Protocol names accepted in Options.Protocol.

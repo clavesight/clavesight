@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/protocols/starttls"
 )
 
 // Scanner holds the settings for scanning one TLS server.

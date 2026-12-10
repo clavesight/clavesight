@@ -3,9 +3,9 @@ package cbom
 import (
 	"testing"
 
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/protocols/vncscan"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // A VNC server that offers TLS must have both parts in its CBOM.

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/policy"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/policy"
 )
 
 // sampleSChannel is SChannel as Windows Server 2025 (build 26100) has it

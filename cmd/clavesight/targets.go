@@ -44,8 +44,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/clavesight/protocols/openvpn"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/protocols/openvpn"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // target is one line of a targets file.

@@ -21,9 +21,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/protocols/sshscan"
 )
 
 // sshClientPlace is where one OpenSSH client keeps its settings, and where

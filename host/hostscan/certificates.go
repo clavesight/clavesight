@@ -27,12 +27,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/host/certificates"
-	"github.com/clavesight/host/containers"
-	"github.com/clavesight/host/running"
-	"github.com/clavesight/host/truststore"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/host/certificates"
+	"github.com/clavesight/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // MachineCertificate is one certificate the machine holds for its own use.

@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/listener"
-	"github.com/clavesight/protocols/ikescan"
-	"github.com/clavesight/protocols/quicscan"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/protocols/quicscan"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/vncscan"
 )
 
 // isPostQuantum says whether an algorithm's primitives include a

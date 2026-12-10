@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/protocols/starttls"
 	"golang.org/x/crypto/ssh"
 )
 

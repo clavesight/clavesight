@@ -13,7 +13,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clavesight/mdtext"
+	"github.com/clavesight/clavesight/mdtext"
 )
 
 // mdEscape makes untrusted text safe to put in a Markdown line; the rules

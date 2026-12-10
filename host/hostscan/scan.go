@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/host/containers"
-	"github.com/clavesight/host/running"
-	"github.com/clavesight/host/tpm"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/tpm"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // Options are the settings for one scan of this machine.

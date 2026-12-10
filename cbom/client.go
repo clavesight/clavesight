@@ -13,10 +13,10 @@ package cbom
 import (
 	"strings"
 
-	"github.com/clavesight/listener"
-	"github.com/clavesight/protocols/ikescan"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // BuildClient makes a CycloneDX CBOM from one client report.

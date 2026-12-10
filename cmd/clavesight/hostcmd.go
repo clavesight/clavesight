@@ -21,11 +21,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/clavesight/cbom"
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/output"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/results"
+	"github.com/clavesight/clavesight/cbom"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/output"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/results"
 )
 
 // hostCommand runs the host scan with the command-line arguments after

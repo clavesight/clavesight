@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/regularfile"
 )
 
 // defaultFolders are where Linux and FreeBSD keep libraries even when

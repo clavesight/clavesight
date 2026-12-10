@@ -1,4 +1,4 @@
-module github.com/clavesight
+module github.com/clavesight/clavesight
 
 go 1.27.4
 

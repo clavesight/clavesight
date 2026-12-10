@@ -28,14 +28,14 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/clavesight/host/containers"
-	"github.com/clavesight/host/disksearch"
-	"github.com/clavesight/host/dotnetprog"
-	"github.com/clavesight/host/goprog"
-	"github.com/clavesight/host/java"
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/disksearch"
+	"github.com/clavesight/clavesight/host/dotnetprog"
+	"github.com/clavesight/clavesight/host/goprog"
+	"github.com/clavesight/clavesight/host/java"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/host/truststore"
 )
 
 // collectDisk runs the disk search and adds what it finds to the report.

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/host/certificates"
-	"github.com/clavesight/policy"
+	"github.com/clavesight/clavesight/host/certificates"
+	"github.com/clavesight/clavesight/policy"
 )
 
 // makeCert makes a certificate with the given key, signed by issuerKey

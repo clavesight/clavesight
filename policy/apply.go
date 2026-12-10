@@ -11,12 +11,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clavesight/protocols/ikescan"
-	"github.com/clavesight/protocols/oraclescan"
-	"github.com/clavesight/protocols/pptpscan"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
-	"github.com/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/protocols/oraclescan"
+	"github.com/clavesight/clavesight/protocols/pptpscan"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/vncscan"
 )
 
 // findings collects the summary lists while a report is being classified.

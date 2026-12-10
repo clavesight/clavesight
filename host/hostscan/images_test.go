@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/containers"
 )
 
 // A later layer's file replaces the one below it.

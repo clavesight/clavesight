@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/listener"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/results"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // checkPolicyUse is "clavesight -policy my.json -check-policy results.jsonl":

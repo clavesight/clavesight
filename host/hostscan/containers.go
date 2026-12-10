@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/containers"
 )
 
 // mountContainers mounts the stopped containers and gives the folders the

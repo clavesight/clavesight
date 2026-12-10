@@ -17,7 +17,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/clavesight/protocols/httpcheck"
+	"github.com/clavesight/clavesight/protocols/httpcheck"
 )
 
 // maxRedirects is how many redirects one scan follows, one after another,

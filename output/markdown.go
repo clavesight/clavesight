@@ -16,8 +16,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clavesight/mdtext"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/mdtext"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // WriteMarkdown writes the report as Markdown.

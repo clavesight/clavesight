@@ -28,8 +28,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/host/regularfile"
-	"github.com/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/truststore"
 )
 
 // More Key... words, for certificate files.

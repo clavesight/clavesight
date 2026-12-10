@@ -3,7 +3,7 @@ package hostscan
 import (
 	"testing"
 
-	"github.com/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/running"
 )
 
 // A file in a container's folder is never "not seen": programs inside

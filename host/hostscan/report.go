@@ -28,11 +28,11 @@
 package hostscan
 
 import (
-	"github.com/clavesight/host/running"
-	"github.com/clavesight/host/tpm"
+	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/tpm"
 	"time"
 
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // Report is the result of scanning one machine. Its JSON form is what

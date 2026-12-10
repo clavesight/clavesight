@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/host/wincrypto"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/host/wincrypto"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // collectWindows adds SChannel's settings and Windows' cryptography to

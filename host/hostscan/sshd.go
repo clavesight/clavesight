@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/regularfile"
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/policy"
-	"github.com/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/protocols/sshscan"
 )
 
 // sshdPlace is where one OpenSSH server keeps its settings, and where its

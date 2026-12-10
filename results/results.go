@@ -58,9 +58,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/host/hostscan"
-	"github.com/clavesight/listener"
-	"github.com/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/scanner"
 )
 
 // The kinds of record.

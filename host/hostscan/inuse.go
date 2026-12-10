@@ -21,8 +21,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/running"
 )
 
 // How a part is used.

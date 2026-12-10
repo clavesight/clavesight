@@ -12,13 +12,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/host/containers"
-	"github.com/clavesight/host/java"
-	"github.com/clavesight/host/libfiles"
-	"github.com/clavesight/host/packages"
-	"github.com/clavesight/host/sysconfig"
-	"github.com/clavesight/protocols/sshscan"
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/host/containers"
+	"github.com/clavesight/clavesight/host/java"
+	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/packages"
+	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // readsLibraryFolders says whether this system's library folders are

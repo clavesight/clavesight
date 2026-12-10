@@ -35,7 +35,7 @@ import (
 
 	"golang.org/x/net/quic"
 
-	"github.com/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // UnansweredPostQuantum starts the problem reported when an ML-KEM offer got
