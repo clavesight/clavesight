@@ -97,7 +97,13 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
 
 ## Quick start
 
-You need [Go](https://go.dev/dl/) to build it:
+**Download a ready-built program** from the
+[latest release](https://github.com/clavesight/clavesight/releases/latest):
+one file for Linux (amd64, arm64), Windows, macOS (Intel and Apple silicon)
+or FreeBSD, with nothing to install. Check it against `SHA256SUMS` on the
+same page.
+
+Or build it yourself. You need [Go](https://go.dev/dl/):
 
 ```sh
 CGO_ENABLED=0 go build -o clavesight ./cmd/clavesight
