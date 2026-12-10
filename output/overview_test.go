@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
@@ -58,6 +59,31 @@ func TestSummaryColours(t *testing.T) {
 	for in, want := range cases {
 		if got := htmlText(in); got != want {
 			t.Errorf("htmlText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestSummariseSSH checks the summary lines of an SSH report: no
+// post-quantum key exchange, a hybrid one with classical ones as well, and
+// a hybrid one on its own. The host keys decide the second line.
+func TestSummariseSSH(t *testing.T) {
+	hybrid := sshscan.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
+	classical := sshscan.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
+	hostKey := sshscan.AlgorithmReport{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}
+	cases := []struct {
+		name            string
+		kex             []sshscan.AlgorithmReport
+		harvest, status string
+	}{
+		{"classical only", []sshscan.AlgorithmReport{classical}, "exposed", "not yet (no post-quantum"},
+		{"hybrid and classical", []sshscan.AlgorithmReport{hybrid, classical}, "partly protected", "not yet (host key is classical)"},
+		{"hybrid only", []sshscan.AlgorithmReport{hybrid}, "protected", "not yet (host key is classical)"},
+		{"nothing read", nil, "unknown", "unknown"},
+	}
+	for _, c := range cases {
+		got := summariseSSH(&sshscan.Report{KeyExchange: c.kex, HostKeyAlgorithms: []sshscan.AlgorithmReport{hostKey}})
+		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
 		}
 	}
 }

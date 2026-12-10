@@ -13,6 +13,7 @@ package output
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
@@ -62,21 +63,67 @@ func summarise(report *tlsscan.Report) overview {
 		return overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
 	}
 
+	return decide(names, classicalAccepted, post, classicalScheme, "certificate")
+}
+
+// decide turns the facts into the two lines: the post-quantum key exchanges
+// found (at least one), whether classical ones are accepted too, whether
+// post-quantum and classical signatures are offered, and what the
+// protocol calls the thing that signs ("certificate" or "host key").
+func decide(names []string, classicalAccepted, postSig, classicalSig bool, signer string) overview {
 	list := strings.Join(names, ", ")
 	var result overview
-	switch {
-	case !classicalAccepted:
+	if classicalAccepted {
+		result.harvest = "partly protected (" + list + "; classical key exchange still accepted)"
+	} else {
 		result.harvest = "protected (" + list + ")"
-	default:
-		result.harvest = "partly protected (" + list + "; classical clients still accepted)"
 	}
 	switch {
-	case post && !classicalScheme && !classicalAccepted:
+	case postSig && !classicalSig && !classicalAccepted:
 		result.status = "PQC safe"
-	case post:
+	case postSig:
 		result.status = "PQC capable (classical still accepted)"
 	default:
-		result.status = "not yet (certificate is classical)"
+		result.status = "not yet (" + signer + " is classical)"
 	}
 	return result
+}
+
+// isPostQuantumKEM says whether an algorithm's primitives include a
+// post-quantum key exchange (ML-KEM or sntrup761).
+func isPostQuantumKEM(primitives []string) bool {
+	for _, primitive := range primitives {
+		if strings.HasPrefix(primitive, "ML-KEM") || primitive == "sntrup761" {
+			return true
+		}
+	}
+	return false
+}
+
+// summariseSSH works out the two summary lines for an SSH report. SSH has
+// no post-quantum host keys yet, but they are looked for all the same.
+func summariseSSH(report *sshscan.Report) overview {
+	names, classicalAccepted := []string{}, false
+	for _, kex := range report.KeyExchange {
+		if isPostQuantumKEM(kex.Primitives) {
+			names = append(names, kex.Name)
+		} else {
+			classicalAccepted = true
+		}
+	}
+	if len(names) == 0 {
+		if len(report.KeyExchange) == 0 {
+			return overview{"unknown (no key exchange list was read)", "unknown"}
+		}
+		return overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
+	}
+	post, classicalSig := false, false
+	for _, algorithm := range report.HostKeyAlgorithms {
+		if isPostQuantumSignature(algorithm.Primitives) {
+			post = true
+		} else {
+			classicalSig = true
+		}
+	}
+	return decide(names, classicalAccepted, post, classicalSig, "host key")
 }

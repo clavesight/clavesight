@@ -154,7 +154,7 @@ KEY EXCHANGE
     ...
 ```
 
-Two lines at the top of a TLS report give the answer at a glance:
+Two lines at the top of a TLS or SSH report give the answer at a glance:
 
 - **Harvest now, decrypt later** is about key exchange only. An attacker can
   record traffic today and decrypt it once a quantum computer exists, unless
@@ -169,7 +169,12 @@ Two lines at the top of a TLS report give the answer at a glance:
   classical still accepted) or *not yet*, with the reason in brackets.
   A classical certificate does not affect harvest now, decrypt later, so it
   only holds this line back. Until post-quantum (ML-DSA) certificates are
-  common, most servers will show *not yet*.
+  common, most servers will show *not yet*. For SSH the host key takes the
+  place of the certificate, and no SSH server has a post-quantum host key yet.
+
+In SSH the client's own list decides which key exchange is used, so the order
+the server lists its algorithms in does not change the outcome, and the report
+does not call it a preference.
 
 The report goes on to list cipher suites, signature schemes,
 certificates, and anything that went wrong during the scan.

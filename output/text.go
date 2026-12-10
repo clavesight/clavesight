@@ -361,17 +361,22 @@ func keyIdentifiers(subject, authority string) string {
 }
 
 // schemeRows turns a list of signature schemes into table rows.
+// isPostQuantumSignature says whether an algorithm's primitives include a
+// post-quantum signature (ML-DSA or SLH-DSA).
+func isPostQuantumSignature(primitives []string) bool {
+	for _, p := range primitives {
+		if strings.HasPrefix(p, "ML-DSA") || strings.HasPrefix(p, "SLH-DSA") {
+			return true
+		}
+	}
+	return false
+}
+
 // signatureKinds says whether the schemes include post-quantum ones
 // (ML-DSA or SLH-DSA) and whether they include classical ones.
 func signatureKinds(schemes []tlsscan.SchemeReport) (post, classical bool) {
 	for _, scheme := range schemes {
-		isPost := false
-		for _, p := range scheme.Primitives {
-			if strings.HasPrefix(p, "ML-DSA") || strings.HasPrefix(p, "SLH-DSA") {
-				isPost = true
-			}
-		}
-		if isPost {
+		if isPostQuantumSignature(scheme.Primitives) {
 			post = true
 		} else {
 			classical = true
@@ -417,20 +422,26 @@ func describeKey(key tlsscan.PublicKeyReport) string {
 
 // writeSSH writes every section of an SSH report.
 func writeSSH(text *document, report *sshscan.Report) {
+	sum := summariseSSH(report)
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Server banner:", noneIfEmpty(report.ServerBanner)}})
+	fmt.Fprintln(text)
+	table(text, 0, [][]string{
+		{"Harvest now, decrypt later:", sum.harvest},
+		{"Post-quantum status:", sum.status},
+	})
 
 	// The findings that matter most go first.
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "KEY EXCHANGE (in the server's order of preference)")
+	heading(text, "KEY EXCHANGE")
 	rows := [][]string{}
 	for _, kex := range report.KeyExchange {
 		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
 	}
 	table(text, 2, rows)
 
-	heading(text, "HOST KEY ALGORITHMS (in the server's order of preference)")
+	heading(text, "HOST KEY ALGORITHMS")
 	rows = [][]string{}
 	for _, algorithm := range report.HostKeyAlgorithms {
 		rows = append(rows, []string{algorithm.Name, algorithm.Description, classText(algorithm.Classification, algorithm.Reason)})

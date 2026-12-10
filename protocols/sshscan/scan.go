@@ -41,7 +41,7 @@ func (s *Scanner) Scan() *Report {
 		NonCompliant:       []string{},
 		NotCoveredByPolicy: []string{},
 		Notes: []string{
-			"Algorithms are listed in the server's order of preference.",
+			"Algorithms are listed in the order the server gives them. In SSH the client's own order decides which one is used.",
 			"For diffie-hellman-group-exchange methods the server picks the group size during the connection; this tool does not measure it.",
 		},
 	}
