@@ -37,9 +37,9 @@ Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (classical public-key cryptography, broken by quantum computers (Shor's algorithm))
-  * TLS 1.2 cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; RSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; HMAC-SHA-1: SHA-1 is deprecated)
-  * Certificate key: RSA 2048 bits in certificate CN=localhost (RSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; RSA-2048: a bigger key does not help against Shor's algorithm)
+  * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (classical public-key cryptography: broken by quantum computers (Shor's algorithm))
+  * TLS 1.2 cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; RSA: classical public-key cryptography: broken by quantum computers (Shor's algorithm); HMAC-SHA-1: SHA-1 is deprecated)
+  * Certificate key: RSA 2048 bits in certificate CN=localhost (RSA, RSA-2048: classical public-key cryptography: broken by quantum computers (Shor's algorithm))
 
 PROTOCOL VERSIONS
 -----------------
@@ -52,8 +52,8 @@ KEY EXCHANGE
 ------------
   TLS 1.3 groups
     X25519MLKEM768     hybrid post-quantum (ML-KEM + elliptic curve)  0x11EC  recommended
-    x25519             elliptic curve                                 0x001D  non-compliant (X25519: broken by quantum computers (Shor's algorithm): use ML-KEM)
-    secp256r1 (P-256)  elliptic curve                                 0x0017  non-compliant (P-256: every elliptic curve is broken by Shor's algorithm)
+    x25519             elliptic curve                                 0x001D  non-compliant (X25519: classical public-key cryptography: broken by quantum computers (Shor's algorithm))
+    secp256r1 (P-256)  elliptic curve                                 0x0017  non-compliant (P-256: classical public-key cryptography: broken by quantum computers (Shor's algorithm))
 ```
 
 (Shortened; a full report also lists signature schemes, cipher suites and

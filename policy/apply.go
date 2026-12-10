@@ -36,7 +36,10 @@ type finding struct {
 
 // quantumReason is the reason given for a group of findings that are
 // non-compliant only because of classical public-key cryptography.
-const quantumReason = "classical public-key cryptography, broken by quantum computers (Shor's algorithm)"
+//
+// It is the same text as the reason the built-in policy gives each of those
+// primitives (a test checks), so a finding reads the same alone or in a group.
+const quantumReason = "classical public-key cryptography: broken by quantum computers (Shor's algorithm)"
 
 // note records a verdict in the summary lists if it needs attention.
 // category says what kind of thing it is, for example "Cipher suite".

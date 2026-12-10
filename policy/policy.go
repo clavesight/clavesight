@@ -530,7 +530,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	}
 
 	worst := ""
-	reasons := []string{}
+	var reasons []primitiveReason
 	unknown := []string{}
 	quantumOnly := true // until a non-compliant primitive has another reason
 	for _, primitive := range primitives {
@@ -546,19 +546,13 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 		if rule.Classification == NonCompliant && !quantumPrimitives[primitive] {
 			quantumOnly = false
 		}
-		reason := rule.Reason
-		if reason != "" {
-			reason = primitive + ": " + reason
-		}
 		switch {
 		case worst == "" || severity(rule.Classification) > severity(worst):
 			worst = rule.Classification
-			reasons = []string{}
-			if reason != "" {
-				reasons = append(reasons, reason)
-			}
-		case rule.Classification == worst && reason != "":
-			reasons = append(reasons, reason)
+			reasons = nil
+			reasons = addReason(reasons, primitive, rule.Reason)
+		case rule.Classification == worst:
+			reasons = addReason(reasons, primitive, rule.Reason)
 		}
 	}
 
@@ -567,7 +561,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	if len(unknown) > 0 && worst != NonCompliant {
 		return Verdict{Unclassified, "not covered by the policy: " + strings.Join(unknown, ", "), false}
 	}
-	return Verdict{worst, strings.Join(reasons, "; "), worst == NonCompliant && quantumOnly}
+	return Verdict{worst, joinReasons(reasons), worst == NonCompliant && quantumOnly}
 }
 
 // ruleFor finds the rule for a primitive used in the given way: the most
@@ -610,4 +604,37 @@ func (p *Policy) PrimitiveNames() []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// primitiveReason is one reason for a verdict, with the primitives it is
+// given for.
+type primitiveReason struct {
+	text       string
+	primitives []string
+}
+
+// addReason adds a primitive's reason to the list. Primitives with the very
+// same reason are kept together, so that an algorithm made of several
+// classical public-key parts says "ECDHE, RSA: classical public-key
+// cryptography: broken by ..." once, not once for each.
+func addReason(reasons []primitiveReason, primitive string, text string) []primitiveReason {
+	if text == "" {
+		return reasons
+	}
+	for i := range reasons {
+		if reasons[i].text == text {
+			reasons[i].primitives = append(reasons[i].primitives, primitive)
+			return reasons
+		}
+	}
+	return append(reasons, primitiveReason{text, []string{primitive}})
+}
+
+// joinReasons writes the reasons as "primitive, primitive: reason; ...".
+func joinReasons(reasons []primitiveReason) string {
+	parts := []string{}
+	for _, reason := range reasons {
+		parts = append(parts, strings.Join(reason.primitives, ", ")+": "+reason.text)
+	}
+	return strings.Join(parts, "; ")
 }

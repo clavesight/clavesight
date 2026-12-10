@@ -830,3 +830,22 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 		t.Errorf("a lone quantum-only finding keeps its own reason:\n%s", all)
 	}
 }
+
+// TestQuantumReasonsAreAlike: every classical public-key primitive is given
+// the same reason, the one used for a group of findings, so that a finding
+// reads the same whether it is the key exchange, a curve, a key size or a
+// signature; and an algorithm with several of them says it once.
+func TestQuantumReasonsAreAlike(t *testing.T) {
+	p := Default()
+	for name := range quantumPrimitives {
+		rule, found := p.Primitives[name]
+		if !found || rule.Classification != NonCompliant || rule.Reason != quantumReason {
+			t.Errorf("%s = %+v, want non-compliant with the standard reason", name, rule)
+		}
+	}
+	got := p.Classify(ProtocolTLS, "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", []string{"ECDHE", "RSA", "AES-128", "GCM", "SHA-256"})
+	want := "ECDHE, RSA: " + quantumReason
+	if got.Classification != NonCompliant || got.Reason != want {
+		t.Errorf("cipher suite = %+v, want reason %q", got, want)
+	}
+}
