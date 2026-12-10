@@ -184,10 +184,13 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	// The findings that matter most go first.
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	// Protocol versions. Only supported versions are classified.
+	// Protocol versions. Only supported versions are classified. The report
+	// holds them oldest first; they are shown newest first, like the other
+	// sections.
 	heading(text, "PROTOCOL VERSIONS")
 	rows := [][]string{}
-	for _, version := range report.ProtocolVersions {
+	for i := len(report.ProtocolVersions) - 1; i >= 0; i-- {
+		version := report.ProtocolVersions[i]
 		rows = append(rows, []string{version.Version, yesNo(version.Supported), classText(version.Classification, version.Reason)})
 	}
 	table(text, 2, rows)
