@@ -69,6 +69,7 @@ func netCommand(args []string) {
 	asCBOM := flag.Bool("cbom", false, "print the report as a CycloneDX 1.6 CBOM (Cryptography Bill of Materials) instead of text")
 	asHTML := flag.Bool("html", false, "with -from: print the post-quantum readiness report as a web page")
 	asCSV := flag.Bool("csv", false, "with -from: print the post-quantum readiness report as CSV, for a spreadsheet")
+	asMarkdown := flag.Bool("markdown", false, "with -from: print the post-quantum readiness report as Markdown, for a ticket or a wiki")
 	compact := flag.Bool("compact", false, "with -json or -cbom: print the JSON on one line instead of indented")
 	policyFile := flag.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
 	writePolicy := flag.Bool("write-policy", false, "print the built-in security policy, as a starting point for your own, and exit")
@@ -109,7 +110,7 @@ func netCommand(args []string) {
 	// -check-policy: no scanning, just see which rules of the file are used.
 	if *checkPolicy != "" {
 		if *policyFile == "" || flag.NArg() > 0 || *targetsFile != "" || *listenAddress != "" || *outputFile != "" ||
-			*fromFile != "" || *asJSON || *asCBOM || *asHTML || *asCSV {
+			*fromFile != "" || *asJSON || *asCBOM || *asHTML || *asCSV || *asMarkdown {
 			fmt.Fprintln(os.Stderr, "error: -check-policy needs -policy (the file to check), may use -site, and nothing to scan")
 			os.Exit(2)
 		}
@@ -143,20 +144,20 @@ func netCommand(args []string) {
 	}
 
 	// -from: no scanning, just report on a results file: the readiness
-	// report (text, or -html, -csv, -json), or one CBOM (-cbom).
-	if (*asHTML || *asCSV) && *fromFile == "" {
-		fmt.Fprintln(os.Stderr, "error: -html and -csv are used with -from")
+	// report (text, or -html, -csv, -markdown, -json), or one CBOM (-cbom).
+	if (*asHTML || *asCSV || *asMarkdown) && *fromFile == "" {
+		fmt.Fprintln(os.Stderr, "error: -html, -csv and -markdown are used with -from")
 		os.Exit(2)
 	}
 	if *fromFile != "" {
 		formats := 0
-		for _, chosen := range []bool{*asJSON, *asCBOM, *asHTML, *asCSV} {
+		for _, chosen := range []bool{*asJSON, *asCBOM, *asHTML, *asCSV, *asMarkdown} {
 			if chosen {
 				formats++
 			}
 		}
 		if formats > 1 || flag.NArg() > 0 || *targetsFile != "" || *listenAddress != "" || *outputFile != "" {
-			fmt.Fprintln(os.Stderr, "error: use -from with at most one of -cbom, -html, -csv and -json, and nothing to scan")
+			fmt.Fprintln(os.Stderr, "error: use -from with at most one of -cbom, -html, -csv, -markdown and -json, and nothing to scan")
 			os.Exit(2)
 		}
 		format := "text"
@@ -167,6 +168,8 @@ func netCommand(args []string) {
 			format = "html"
 		case *asCSV:
 			format = "csv"
+		case *asMarkdown:
+			format = "markdown"
 		case *asJSON:
 			format = "json"
 		}
@@ -332,7 +335,7 @@ func save(path string, record results.Record) error {
 }
 
 // printFromResults reports on the newest results in a results file: the
-// post-quantum readiness report (format text, html, csv or json), or one
+// post-quantum readiness report (format text, html, csv, markdown or json), or one
 // environment-wide CBOM (format cbom). site, if given, keeps only the
 // results of that site.
 func printFromResults(path, site, format string, compact bool) error {
@@ -366,6 +369,8 @@ func printFromResults(path, site, format string, compact bool) error {
 		return estate.WriteHTML(os.Stdout, report)
 	case "csv":
 		return estate.WriteCSV(os.Stdout, report)
+	case "markdown":
+		return estate.WriteMarkdown(os.Stdout, report)
 	case "json":
 		return printJSON(report, compact)
 	}

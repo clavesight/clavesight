@@ -81,7 +81,7 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
   Materials), for one scan or for a whole environment.
 - **Scale:** scan a list of targets, or pipe in the output of `nmap`. Keep the
   results in one history file, label networks with `-site`, and produce the
-  readiness report as text, HTML or CSV.
+  readiness report as text, Markdown, HTML or CSV.
 - **Your own policy:** print the built-in policy with `-write-policy`, edit it,
   and classify with `-policy`. Examples are in [policies/](policies/).
 - **One file, nothing to install:** a single program of about 12 MB with no

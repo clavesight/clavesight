@@ -727,6 +727,7 @@ on a results file:
 clavesight -from results.jsonl                          # text, worst first
 clavesight -from results.jsonl -html > readiness.html   # a web page
 clavesight -from results.jsonl -csv > readiness.csv     # for a spreadsheet
+clavesight -from results.jsonl -markdown > readiness.md # for a ticket, wiki or pull request
 clavesight -from results.jsonl -site london             # one site only
 ```
 
@@ -754,13 +755,13 @@ information, each machine also shows its own certificates (from the host
 scan) under it: the machine's certificates answer, and a line for each
 certificate with its key and chain answer and the service that uses it,
 running or not. These never change a machine's answer or its reasons. The
-text report lists the first five certificates; the other formats list them
-all (`certificates` and `certificate_lines` in CSV and JSON).
+text and Markdown reports list the first five certificates; the other formats list
+them all (`certificates` and `certificate_lines` in CSV and JSON).
 
 The web page is a single file that opens in any browser without a server
 or internet connection. You can search it, filter by answer or site, and
-sort by clicking a column heading. In the text report a machine's Go
-programs are cut short after three; the other formats list them all.
+sort by clicking a column heading. In the text and Markdown reports a
+machine's Go programs are cut short after three; the other formats list them all.
 
 **These reports list your weak systems: treat them as sensitive.**
 
@@ -1516,7 +1517,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
 | `-output file` | Add each report to the end of this results file. |
 | `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-cbom` one CBOM of everything. |
-| `-html`, `-csv` | With `-from`: the readiness report as a web page, or as CSV (`-json` gives it as JSON). |
+| `-html`, `-csv`, `-markdown` | With `-from`: the readiness report as a web page, as CSV, or as Markdown (`-json` gives it as JSON). |
 | `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. |
 | `-site name` | With `-output`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
 | `-machine name` | With `-output`: save this name as the machine, instead of the detected one. |
