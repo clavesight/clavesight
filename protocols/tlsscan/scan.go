@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -145,7 +146,9 @@ func (s *Scanner) Scan() *Report {
 		}
 	}
 
-	// Step 2: cipher suites for each supported version (TLS 1.3 last).
+	// Step 2: cipher suites for each supported version. They are scanned
+	// oldest first, and listed in the report newest first (see below), as
+	// the groups and signature schemes are.
 	dhePrimeSizes := map[int]bool{}
 	for _, version := range []uint16{versionTLS10, versionTLS11, versionTLS12} {
 		if !supported[version] {
@@ -163,6 +166,7 @@ func (s *Scanner) Scan() *Report {
 	if supported[versionTLS13] {
 		report.CipherSuites = append(report.CipherSuites, s.scanTLS13CipherSuites(versionAnswers[versionTLS13]))
 	}
+	slices.Reverse(report.CipherSuites) // the best (newest) version first
 	sizes := []int{}
 	for size := range dhePrimeSizes {
 		sizes = append(sizes, size)

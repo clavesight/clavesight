@@ -132,12 +132,13 @@ func TestScanFindsCapabilities(t *testing.T) {
 		[]string{"ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, using the server's P-256 key)", "ecdsa_secp384r1_sha384 (TLS 1.2: ECDSA with SHA-384, using the server's P-256 key)", "rsa_pss_rsae_sha256", "rsa_pkcs1_sha256"},
 		[]string{"ecdsa_secp256r1_sha256", "ed25519", "dsa_sha256 (legacy)"})
 
-	// Cipher suites: TLS 1.2 (ECDHE suites) and TLS 1.3 should be listed.
-	if len(report.CipherSuites) != 2 || report.CipherSuites[0].Version != "TLS 1.2" || report.CipherSuites[1].Version != "TLS 1.3" {
-		t.Fatalf("cipher suite listings = %+v, want TLS 1.2 then TLS 1.3", report.CipherSuites)
+	// Cipher suites: TLS 1.3 and TLS 1.2 (ECDHE suites) should be listed,
+	// the newest version first.
+	if len(report.CipherSuites) != 2 || report.CipherSuites[0].Version != "TLS 1.3" || report.CipherSuites[1].Version != "TLS 1.2" {
+		t.Fatalf("cipher suite listings = %+v, want TLS 1.3 then TLS 1.2", report.CipherSuites)
 	}
 	suites := []string{}
-	for _, suite := range report.CipherSuites[0].Suites {
+	for _, suite := range report.CipherSuites[1].Suites {
 		suites = append(suites, suite.Name)
 	}
 	checkNames(t, "TLS 1.2 cipher suites", suites,
@@ -146,7 +147,7 @@ func TestScanFindsCapabilities(t *testing.T) {
 
 	// Go's server supports the three main TLS 1.3 suites, but not CCM.
 	tls13Suites := []string{}
-	for _, suite := range report.CipherSuites[1].Suites {
+	for _, suite := range report.CipherSuites[0].Suites {
 		tls13Suites = append(tls13Suites, suite.Name)
 		if suite.KeyExchange != tls13KeyExchangeLabel || suite.Authentication != tls13AuthenticationLabel {
 			t.Errorf("TLS 1.3 suite %s has labels %q / %q", suite.Name, suite.KeyExchange, suite.Authentication)
