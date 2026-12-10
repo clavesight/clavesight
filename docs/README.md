@@ -157,6 +157,12 @@ KEY EXCHANGE
 The report goes on to list signature schemes, cipher suites,
 certificates, and anything that went wrong during the scan.
 
+A server can only sign with the key in its own certificate, so the signature
+schemes it accepts depend on that certificate. A post-quantum signature
+(ML-DSA) needs a post-quantum certificate. A sentence under the **Signature
+schemes** heading says which case applies: the server has no post-quantum
+certificate, has one, or has one and also accepts classical signatures.
+
 The cipher suites of each version are listed in the order the server picked
 them when all were offered together. Under each version the report says
 whether the server **enforces its own order** (then the list is its

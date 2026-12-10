@@ -235,6 +235,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 
 	// Signature schemes.
 	heading(text, "SIGNATURE SCHEMES")
+	note(text, signatureNote(report.SignatureSchemes.TLS13))
 	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
 		subheading(text, name+" 1.3")
 		table(text, 4, schemeRows(report.SignatureSchemes.TLS13))
@@ -351,6 +352,34 @@ func keyIdentifiers(subject, authority string) string {
 }
 
 // schemeRows turns a list of signature schemes into table rows.
+// signatureNote says in one sentence what the signature schemes mean. A
+// server can only sign with the key in its own certificate, so a
+// post-quantum signature needs a post-quantum (ML-DSA or SLH-DSA)
+// certificate. The TLS 1.3 list is used because only TLS 1.3 can offer one.
+func signatureNote(tls13 []tlsscan.SchemeReport) string {
+	post, classical := false, false
+	for _, scheme := range tls13 {
+		isPost := false
+		for _, p := range scheme.Primitives {
+			if strings.HasPrefix(p, "ML-DSA") || strings.HasPrefix(p, "SLH-DSA") {
+				isPost = true
+			}
+		}
+		if isPost {
+			post = true
+		} else {
+			classical = true
+		}
+	}
+	switch {
+	case post && classical:
+		return "This server has a post-quantum certificate and also accepts classical signatures."
+	case post:
+		return "This server signs with a post-quantum certificate."
+	}
+	return "Post-quantum signatures need a post-quantum certificate (ML-DSA); this server has none."
+}
+
 func schemeRows(schemes []tlsscan.SchemeReport) [][]string {
 	rows := [][]string{}
 	for _, scheme := range schemes {
