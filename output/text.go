@@ -181,7 +181,13 @@ func writeTLS(text *document, report *tlsscan.Report) {
 		table(text, 0, [][]string{{"Server name sent:", report.ServerNameSent}})
 	}
 
-	// The findings that matter most go first.
+	// The two summary lines, then the findings that matter most.
+	sum := summarise(report)
+	fmt.Fprintln(text)
+	table(text, 0, [][]string{
+		{"Harvest now, decrypt later:", sum.harvest},
+		{"Post-quantum status:", sum.status},
+	})
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	// Protocol versions. Only supported versions are classified. The report
@@ -355,14 +361,10 @@ func keyIdentifiers(subject, authority string) string {
 }
 
 // schemeRows turns a list of signature schemes into table rows.
-// signatureNote says in one sentence what the signature schemes mean. A
-// server can only sign with the key in its own certificate, so a
-// post-quantum signature needs a post-quantum (ML-DSA or SLH-DSA)
-// certificate. A classical certificate does not matter for harvest now,
-// decrypt later (HNDL): only the key exchange does. The TLS 1.3 list is used because only TLS 1.3 can offer one.
-func signatureNote(tls13 []tlsscan.SchemeReport) string {
-	post, classical := false, false
-	for _, scheme := range tls13 {
+// signatureKinds says whether the schemes include post-quantum ones
+// (ML-DSA or SLH-DSA) and whether they include classical ones.
+func signatureKinds(schemes []tlsscan.SchemeReport) (post, classical bool) {
+	for _, scheme := range schemes {
 		isPost := false
 		for _, p := range scheme.Primitives {
 			if strings.HasPrefix(p, "ML-DSA") || strings.HasPrefix(p, "SLH-DSA") {
@@ -375,6 +377,17 @@ func signatureNote(tls13 []tlsscan.SchemeReport) string {
 			classical = true
 		}
 	}
+	return post, classical
+}
+
+// signatureNote says in one sentence what the signature schemes mean. A
+// server can only sign with the key in its own certificate, so a
+// post-quantum signature needs a post-quantum (ML-DSA or SLH-DSA)
+// certificate. A classical certificate does not matter for harvest now,
+// decrypt later (HNDL): only the key exchange does. The TLS 1.3 list is
+// used because only TLS 1.3 can offer one.
+func signatureNote(tls13 []tlsscan.SchemeReport) string {
+	post, classical := signatureKinds(tls13)
 	switch {
 	case post && classical:
 		return "Post-quantum certificate presented; classical signatures are also accepted."

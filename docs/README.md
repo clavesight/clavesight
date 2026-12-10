@@ -154,6 +154,23 @@ KEY EXCHANGE
     ...
 ```
 
+Two lines at the top of a TLS report give the answer at a glance:
+
+- **Harvest now, decrypt later** is about key exchange only. An attacker can
+  record traffic today and decrypt it once a quantum computer exists, unless
+  the key exchange is post-quantum. The answer is *protected* (only
+  post-quantum key exchange is accepted), *partly protected* (post-quantum
+  is accepted, but so are classical groups or TLS 1.2, so a client that
+  cannot do ML-KEM is not protected) or *exposed* (no post-quantum key
+  exchange).
+- **Post-quantum status** also looks at the certificate. It is *PQC safe*
+  (protected, a post-quantum certificate, nothing classical accepted),
+  *PQC capable* (post-quantum key exchange and certificate are offered,
+  classical still accepted) or *not yet*, with the reason in brackets.
+  A classical certificate does not affect harvest now, decrypt later, so it
+  only holds this line back. Until post-quantum (ML-DSA) certificates are
+  common, most servers will show *not yet*.
+
 The report goes on to list cipher suites, signature schemes,
 certificates, and anything that went wrong during the scan.
 
