@@ -205,7 +205,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	heading(text, "KEY EXCHANGE")
 	if !dtls || len(report.KeyExchange.TLS13Groups) > 0 {
 		subheading(text, name+" 1.3 groups")
-		orderNote(text, report.KeyExchange.TLS13GroupsPreference, "groups")
+		orderNote(text, report.KeyExchange.TLS13GroupsPreference)
 		rows = [][]string{}
 		for _, group := range report.KeyExchange.TLS13Groups {
 			rows = append(rows, []string{group.Name, group.Type, group.ID, classText(group.Classification, group.Reason)})
@@ -214,7 +214,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	}
 
 	subheading(text, older+": ECDHE curves")
-	orderNote(text, report.KeyExchange.LegacyECDHECurvesPreference, "curves")
+	orderNote(text, report.KeyExchange.LegacyECDHECurvesPreference)
 	rows = [][]string{}
 	for _, curve := range report.KeyExchange.LegacyECDHECurves {
 		rows = append(rows, []string{curve.Name, curve.ID, classText(curve.Classification, curve.Reason)})
@@ -249,12 +249,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	}
 	for _, listing := range report.CipherSuites {
 		subheading(text, listing.Version)
-		switch listing.Preference {
-		case tlsscan.PreferenceServer:
-			note(text, "The server enforces its own order: this is its preference.")
-		case tlsscan.PreferenceClient:
-			note(text, "The server follows the client's order. This tool offers the best first, as a careful client would, so this is what such a client is given, not the server's own preference.")
-		}
+		orderNote(text, listing.Preference)
 		rows = [][]string{{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", "CLASSIFICATION"}}
 		for _, suite := range listing.Suites {
 			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})
@@ -762,13 +757,14 @@ func title(text *document, words string) {
 // note writes a short line of explanation under a heading, such as
 // "(none found)".
 // orderNote says whose order a list of groups or curves is in (see
-// tlsscan.CipherSuiteListing.Preference). thing is "groups" or "curves".
-func orderNote(text *document, preference string, thing string) {
+// tlsscan.CipherSuiteListing.Preference), for a list of cipher suites, groups
+// or curves.
+func orderNote(text *document, preference string) {
 	switch preference {
 	case tlsscan.PreferenceServer:
-		note(text, "The server enforces its own order: the "+thing+" are listed in its order of preference.")
+		note(text, "The server enforces its own order: this is its preference.")
 	case tlsscan.PreferenceClient:
-		note(text, "The server follows the client's order. This tool offers the best first (post-quantum, then the sound classical "+thing+"), as a careful client would, so this is what such a client is given, not the server's own preference.")
+		note(text, "The server follows the client's order: best first, as a careful client would offer them.")
 	}
 }
 
