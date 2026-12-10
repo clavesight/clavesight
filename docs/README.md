@@ -59,9 +59,10 @@ has a ready-built program for each system, with nothing to install:
 | `clavesight-darwin-arm64`, `clavesight-darwin-amd64` | macOS (Apple silicon, Intel) |
 | `clavesight-freebsd-amd64` | FreeBSD |
 
-`SHA256SUMS` on the same page lists the checksum of each file. On Linux and
-Mac, check a download with `sha256sum -c --ignore-missing SHA256SUMS`
-(`shasum -a 256 -c` on a Mac) and make it runnable with `chmod +x`.
+`SHA256SUMS` on the same page lists the checksum of each file. On Linux,
+check a download with `sha256sum -c --ignore-missing SHA256SUMS`. On a Mac,
+compare the output of `shasum -a 256 clavesight-darwin-arm64` with its line in
+that file. On Linux, Mac and FreeBSD, make the file runnable with `chmod +x`.
 
 **Build it yourself.** clavesight is written in Go. To build it you need Go
 installed. Then, in the project folder:
