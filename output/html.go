@@ -91,6 +91,24 @@ func writeHTMLPage(w io.Writer, text *document) error {
 // to begin with the word is coloured too; that changes only its colour.
 var classWords = []string{"recommended", "acceptable", "non-compliant", "unclassified"}
 
+// summaryColours colours the words of the two summary lines at the top of a
+// TLS report, using the same green, amber and red as the classifications.
+// The first match wins, so a longer phrase comes before a shorter one that
+// starts the same way. "not yet" is red when there is no post-quantum key
+// exchange at all, and amber when the key exchange is fine and only the
+// certificate holds it back (match is what the cell must start with, word is
+// the part that is coloured). Like classWords, this colours any cell that
+// starts with the phrase; the word itself is always still there.
+var summaryColours = []struct{ match, word, class string }{
+	{"not yet (no post-quantum", "not yet", "non-compliant"},
+	{"not yet", "not yet", "acceptable"},
+	{"partly protected", "partly protected", "acceptable"},
+	{"protected", "protected", "recommended"},
+	{"exposed", "exposed", "non-compliant"},
+	{"PQC safe", "PQC safe", "recommended"},
+	{"PQC capable", "PQC capable", "recommended"},
+}
+
 // htmlText makes a value from the scan safe to put in the page: control
 // characters and line breaks become spaces, and < > & and quotes are
 // escaped. A classification word at the start is coloured.
@@ -99,6 +117,11 @@ func htmlText(value string) string {
 	for _, word := range classWords {
 		if flat == word || strings.HasPrefix(flat, word+" (") {
 			return `<span class="` + word + `">` + word + `</span>` + html.EscapeString(flat[len(word):])
+		}
+	}
+	for _, colour := range summaryColours {
+		if strings.HasPrefix(flat, colour.match) {
+			return `<span class="` + colour.class + `">` + colour.word + `</span>` + html.EscapeString(flat[len(colour.word):])
 		}
 	}
 	return html.EscapeString(flat)
