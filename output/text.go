@@ -40,18 +40,27 @@ func WriteText(w io.Writer, report *scanner.Report) error {
 
 // document is a report being built. Every writeXxx function below adds to
 // one, and the layout helpers at the end of this file (heading, table and
-// so on) decide how it looks: as plain text, or, when markdown is set, as
-// Markdown (see markdown.go). Because it holds a bytes.Buffer, a document
+// so on) decide how it looks: as plain text, or, when markdown or html is
+// set, as Markdown (markdown.go) or a web page (html.go). Because it holds a bytes.Buffer, a document
 // can also be written to directly with fmt.Fprintln, which is how the plain
 // text lines that need no layout are added.
 type document struct {
 	bytes.Buffer
-	markdown bool
+	markdown bool // draw Markdown (markdown.go)
+	html     bool // draw a web page (html.go)
+
+	// For a web page: whether a <ul> is open (bullets are grouped into one
+	// list), and the title of the page, taken from the report's title.
+	inList    bool
+	pageTitle string
 }
 
 // writeOut writes a finished report, with any control characters left in
 // it replaced (see printable).
 func writeOut(w io.Writer, text *document) error {
+	if text.html {
+		return writeHTMLPage(w, text)
+	}
 	out := text.String()
 	if text.markdown {
 		// The layout helpers each start and end with a blank line, so a
@@ -636,6 +645,10 @@ func withClass(classification string, reason string) string {
 // section headings. It is used for reports with more than one part (SQL
 // Server's two ways of starting TLS).
 func banner(text *document, title string) {
+	if text.html {
+		htmlHeading(text, 1, title)
+		return
+	}
 	if text.markdown {
 		mdHeading(text, 1, title)
 		return
@@ -648,6 +661,10 @@ func banner(text *document, title string) {
 
 // heading starts a new section.
 func heading(text *document, title string) {
+	if text.html {
+		htmlHeading(text, 2, title)
+		return
+	}
 	if text.markdown {
 		mdHeading(text, 2, title)
 		return
@@ -659,6 +676,10 @@ func heading(text *document, title string) {
 
 // subheading starts a part of a section.
 func subheading(text *document, title string) {
+	if text.html {
+		htmlHeading(text, 3, title)
+		return
+	}
 	if text.markdown {
 		mdHeading(text, 3, title)
 		return
@@ -669,6 +690,10 @@ func subheading(text *document, title string) {
 // table writes rows lined up in columns, each line indented by the given
 // number of spaces. An empty table is shown as "(none found)".
 func table(text *document, indent int, rows [][]string) {
+	if text.html {
+		htmlTable(text, rows, false)
+		return
+	}
 	if text.markdown {
 		mdTable(text, rows, false)
 		return
@@ -697,6 +722,10 @@ func table(text *document, indent int, rows [][]string) {
 // column names). Plain text shows it like any other row; Markdown makes it
 // the heading row of the table.
 func headedTable(text *document, indent int, rows [][]string) {
+	if text.html {
+		htmlTable(text, rows, true)
+		return
+	}
 	if text.markdown {
 		mdTable(text, rows, true)
 		return
@@ -706,6 +735,14 @@ func headedTable(text *document, indent int, rows [][]string) {
 
 // title writes the title at the top of a report.
 func title(text *document, words string) {
+	if text.html {
+		capitalised := strings.ToUpper(words[:1]) + strings.ToLower(words[1:])
+		if text.pageTitle == "" {
+			text.pageTitle = capitalised
+		}
+		htmlHeading(text, 1, capitalised)
+		return
+	}
 	if text.markdown {
 		fmt.Fprintln(text, "# "+mdtext.Escape(strings.ToUpper(words[:1])+strings.ToLower(words[1:])))
 		return
@@ -717,6 +754,10 @@ func title(text *document, words string) {
 // note writes a short line of explanation under a heading, such as
 // "(none found)".
 func note(text *document, line string) {
+	if text.html {
+		htmlParagraph(text, "note", line)
+		return
+	}
 	if text.markdown {
 		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(line))
 		return
@@ -727,6 +768,10 @@ func note(text *document, line string) {
 // label writes a line that introduces the table or list below it, indented
 // by the given number of spaces in plain text.
 func label(text *document, indent int, line string) {
+	if text.html {
+		htmlParagraph(text, "label", line)
+		return
+	}
 	if text.markdown {
 		fmt.Fprintf(text, "\n**%s**\n", mdtext.Escape(line))
 		return
@@ -737,6 +782,10 @@ func label(text *document, indent int, line string) {
 // line writes one line of ordinary text, indented by the given number of
 // spaces in plain text. In Markdown each line is a paragraph of its own.
 func line(text *document, indent int, words string) {
+	if text.html {
+		htmlParagraph(text, "", words)
+		return
+	}
 	if text.markdown {
 		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(words))
 		return
@@ -746,6 +795,10 @@ func line(text *document, indent int, words string) {
 
 // bullet writes one bullet point of a list.
 func bullet(text *document, line string) {
+	if text.html {
+		htmlBullet(text, line)
+		return
+	}
 	if text.markdown {
 		fmt.Fprintln(text, "- "+mdtext.Escape(line))
 		return

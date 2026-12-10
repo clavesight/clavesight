@@ -67,7 +67,7 @@ func netCommand(args []string) {
 		"; with -listen: "+strings.Join(listener.AllProtocols(), ", "))
 	asJSON := flag.Bool("json", false, "print the report as JSON instead of text")
 	asCBOM := flag.Bool("cbom", false, "print the report as a CycloneDX 1.6 CBOM (Cryptography Bill of Materials) instead of text")
-	asHTML := flag.Bool("html", false, "with -from: print the post-quantum readiness report as a web page")
+	asHTML := flag.Bool("html", false, "print the report as one web page: with -from the post-quantum readiness report, otherwise the scan report (one report only)")
 	asCSV := flag.Bool("csv", false, "with -from: print the post-quantum readiness report as CSV, for a spreadsheet")
 	asMarkdown := flag.Bool("markdown", false, "print the report as Markdown, for a ticket or a wiki: with -from the post-quantum readiness report, otherwise the scan report")
 	compact := flag.Bool("compact", false, "with -json or -cbom: print the JSON on one line instead of indented")
@@ -130,15 +130,28 @@ func netCommand(args []string) {
 
 	if *fromFile == "" {
 		chosen := 0
-		for _, on := range []bool{*asJSON, *asCBOM, *asMarkdown} {
+		for _, on := range []bool{*asJSON, *asCBOM, *asMarkdown, *asHTML} {
 			if on {
 				chosen++
 			}
 		}
 		if chosen > 1 {
-			fmt.Fprintln(os.Stderr, "error: choose one of -json, -cbom and -markdown, not several")
+			fmt.Fprintln(os.Stderr, "error: choose one of -json, -cbom, -markdown and -html, not several")
 			os.Exit(2)
 		}
+	}
+	// How scan reports are printed: text, json, cbom, markdown or html.
+	// (With -from the readiness report has its own choice, below.)
+	format := "text"
+	switch {
+	case *asJSON:
+		format = "json"
+	case *asCBOM:
+		format = "cbom"
+	case *asMarkdown:
+		format = "markdown"
+	case *asHTML:
+		format = "html"
 	}
 	if err := checkFlagUse(flagUse{
 		given:  flagsGiven(flag.CommandLine),
@@ -153,8 +166,8 @@ func netCommand(args []string) {
 
 	// -from: no scanning, just report on a results file: the readiness
 	// report (text, or -html, -csv, -markdown, -json), or one CBOM (-cbom).
-	if (*asHTML || *asCSV) && *fromFile == "" {
-		fmt.Fprintln(os.Stderr, "error: -html and -csv are used with -from")
+	if *asCSV && *fromFile == "" {
+		fmt.Fprintln(os.Stderr, "error: -csv is used with -from")
 		os.Exit(2)
 	}
 	if *fromFile != "" {
@@ -219,12 +232,16 @@ func netCommand(args []string) {
 			fmt.Fprintln(os.Stderr, "error: -count cannot be negative")
 			os.Exit(2)
 		}
+		if format == "html" && *count != 1 {
+			fmt.Fprintln(os.Stderr, "error: -html makes one web page, so with -listen it needs -count 1 (the default)")
+			os.Exit(2)
+		}
 		err = listen(*listenAddress, listener.Options{
 			Protocol: *protocol,
 			Count:    *count,
 			Timeout:  *timeout,
 			Policy:   securityPolicy,
-		}, *asJSON, *asCBOM, *asMarkdown, *compact, *outputFile, origin, *site)
+		}, format, *compact, *outputFile, origin, *site)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(1)
@@ -268,6 +285,10 @@ func netCommand(args []string) {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(2)
 		}
+		if format == "html" && len(targets) > 1 {
+			fmt.Fprintln(os.Stderr, "error: -html makes one web page, so it needs one target. To report on many, save them with -output and use -from results.jsonl -html")
+			os.Exit(2)
+		}
 		fmt.Fprintf(os.Stderr, "Scanning %d target(s), %d at a time...\n", len(targets), *parallel)
 	} else {
 		host, port, err := hostAndPort(flag.Args())
@@ -297,10 +318,10 @@ func netCommand(args []string) {
 			return
 		}
 		printed++
-		if printed > 1 && !*asJSON && !*asCBOM {
+		if printed > 1 && format != "json" && format != "cbom" {
 			fmt.Println() // a blank line between text reports
 		}
-		if err := printServerReport(report, *asJSON, *asCBOM, *asMarkdown, *compact); err != nil {
+		if err := printServerReport(report, format, *compact); err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			failures++
 		}
@@ -317,16 +338,18 @@ func netCommand(args []string) {
 	}
 }
 
-// printServerReport prints one server report: as text by default, or as
-// JSON, a CBOM or Markdown if asked.
-func printServerReport(report *scanner.Report, asJSON, asCBOM, asMarkdown, compact bool) error {
-	switch {
-	case asJSON:
+// printServerReport prints one server report in the chosen format: text,
+// json, cbom, markdown or html.
+func printServerReport(report *scanner.Report, format string, compact bool) error {
+	switch format {
+	case "json":
 		return printJSON(report, compact)
-	case asCBOM:
+	case "cbom":
 		return printJSON(cbom.Build(report), compact)
-	case asMarkdown:
+	case "markdown":
 		return output.WriteMarkdown(os.Stdout, report)
+	case "html":
+		return output.WriteHTML(os.Stdout, report)
 	}
 	return output.WriteText(os.Stdout, report)
 }
@@ -392,7 +415,7 @@ func printFromResults(path, site, format string, compact bool) error {
 // -json or -cbom each client gets its own JSON document; with -compact
 // that is one line per client (JSON Lines). The protocol and count have
 // already been checked by netCommand.
-func listen(address string, options listener.Options, asJSON, asCBOM, asMarkdown, compact bool, outputFile string, origin results.Origin, site string) error {
+func listen(address string, options listener.Options, format string, compact bool, outputFile string, origin results.Origin, site string) error {
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
@@ -406,17 +429,20 @@ func listen(address string, options listener.Options, asJSON, asCBOM, asMarkdown
 		if err := save(outputFile, results.NewClientRecord(report, origin, site)); err != nil {
 			return err
 		}
-		switch {
-		case asJSON:
+		switch format {
+		case "json":
 			return printJSON(report, compact)
-		case asCBOM:
+		case "cbom":
 			return printJSON(cbom.BuildClient(report), compact)
 		}
 		if printed > 1 {
 			fmt.Println() // a blank line between text reports
 		}
-		if asMarkdown {
+		switch format {
+		case "markdown":
 			return output.WriteClientMarkdown(os.Stdout, report)
+		case "html":
+			return output.WriteClientHTML(os.Stdout, report)
 		}
 		return output.WriteClientText(os.Stdout, report)
 	}

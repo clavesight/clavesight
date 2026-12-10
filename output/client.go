@@ -17,17 +17,23 @@ import (
 
 // WriteClientText writes one client report as plain text.
 func WriteClientText(w io.Writer, report *listener.Report) error {
-	return writeClient(w, report, false)
+	return writeClient(w, report, &document{})
 }
 
 // WriteClientMarkdown writes one client report as Markdown.
 func WriteClientMarkdown(w io.Writer, report *listener.Report) error {
-	return writeClient(w, report, true)
+	return writeClient(w, report, &document{markdown: true})
 }
 
-// writeClient writes one client report, as text or as Markdown.
-func writeClient(w io.Writer, report *listener.Report, markdown bool) error {
-	text := document{markdown: markdown}
+// WriteClientHTML writes one client report as a web page.
+func WriteClientHTML(w io.Writer, report *listener.Report) error {
+	return writeClient(w, report, &document{html: true})
+}
+
+// writeClient writes one client report into doc, which says whether it is to
+// be plain text, Markdown or a web page.
+func writeClient(w io.Writer, report *listener.Report, doc *document) error {
+	text := *doc
 
 	title(&text, "CLAVESIGHT CLIENT REPORT")
 	table(&text, 0, [][]string{

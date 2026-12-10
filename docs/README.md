@@ -159,18 +159,20 @@ certificates, and anything that went wrong during the scan. The
 
 ---
 
-## Choosing the output: text, Markdown, JSON or CBOM
+## Choosing the output: text, Markdown, HTML, JSON or CBOM
 
 | Option | Output |
 | --- | --- |
 | (none) | A readable text report, as above. |
 | `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. |
+| `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links, so it opens anywhere without a server or internet connection. The words recommended, acceptable and non-compliant are coloured. It holds one report, so use it with one target (to report on many, see the readiness report below). |
 | `-json` | The full report as JSON, for other programs to read. |
 | `-cbom` | A CycloneDX 1.6 CBOM: the standard format for an inventory of cryptography. |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
 
 ```sh
 clavesight -markdown example.com 443 > example.md
+clavesight -html example.com 443 > example.html
 clavesight -json example.com 443 > example.json
 clavesight -cbom example.com 443 > example.cbom.json
 ```
@@ -799,8 +801,9 @@ Detection of the client's protocol:
 Ports below 1024, such as 443, 22 and 500, need administrator (root)
 rights.
 
-Reports can be printed as text, Markdown (`-markdown`), JSON (`-json`, with
-`-compact` for one line per client) or a CBOM (`-cbom`). They can be added to the results
+Reports can be printed as text, Markdown (`-markdown`), a web page (`-html`,
+which needs `-count 1`, the default), JSON (`-json`, with `-compact` for one
+line per client) or a CBOM (`-cbom`). They can be added to the results
 file, labelled with a site:
 
 ```sh
@@ -821,6 +824,7 @@ file share:
 ```sh
 clavesight host                                   # text report
 clavesight host -markdown                         # Markdown, for a ticket or wiki
+clavesight host -html > machine.html              # one web page
 clavesight host -json                             # JSON
 clavesight host -cbom                             # CBOM of this machine
 clavesight host -output results.jsonl -site london   # add it to the results file
@@ -1458,7 +1462,7 @@ not read yet.
 **Run it as administrator (root).** Without those rights some files
 cannot be read, and the report says so.
 
-Its options are `-json`, `-cbom`, `-markdown`, `-compact`, `-policy`, `-output`,
+Its options are `-json`, `-cbom`, `-markdown`, `-html`, `-compact`, `-policy`, `-output`,
 `-site` and `-machine`, with the same meaning as for the network scan,
 plus `-search-path` and `-skip-path` (comma-separated folders).
 `clavesight host -h` lists them.
@@ -1521,7 +1525,8 @@ These are the options of the network scan (`clavesight net`, or just
 | `-output file` | Add each report to the end of this results file. |
 | `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-cbom` one CBOM of everything. |
 | `-markdown` | Print the report as Markdown: a scan report, a client report (`-listen`), a host report (`clavesight host`), or with `-from` the readiness report. |
-| `-html`, `-csv` | With `-from`: the readiness report as a web page, or as CSV (`-json` gives it as JSON). |
+| `-html` | Print the report as one web page: a scan report, a client report (`-listen`, with `-count 1`), a host report (`clavesight host`), or with `-from` the readiness report. One report per page: not with several targets. |
+| `-csv` | With `-from`: the readiness report as CSV, for a spreadsheet (`-json` gives it as JSON). |
 | `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. |
 | `-site name` | With `-output`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
 | `-machine name` | With `-output`: save this name as the machine, instead of the detected one. |

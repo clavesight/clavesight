@@ -16,17 +16,23 @@ import (
 
 // WriteHostText writes one host report as plain text.
 func WriteHostText(w io.Writer, report *hostscan.Report) error {
-	return writeHost(w, report, false)
+	return writeHost(w, report, &document{})
 }
 
 // WriteHostMarkdown writes one host report as Markdown.
 func WriteHostMarkdown(w io.Writer, report *hostscan.Report) error {
-	return writeHost(w, report, true)
+	return writeHost(w, report, &document{markdown: true})
 }
 
-// writeHost writes one host report, as text or as Markdown.
-func writeHost(w io.Writer, report *hostscan.Report, markdown bool) error {
-	text := document{markdown: markdown}
+// WriteHostHTML writes one host report as a web page.
+func WriteHostHTML(w io.Writer, report *hostscan.Report) error {
+	return writeHost(w, report, &document{html: true})
+}
+
+// writeHost writes one host report into text, which says whether it is to
+// be plain text, Markdown or a web page.
+func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
+	text := *doc
 	m := report.Machine
 
 	title(&text, "CLAVESIGHT HOST REPORT")
