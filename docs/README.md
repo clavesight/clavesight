@@ -154,7 +154,7 @@ KEY EXCHANGE
     ...
 ```
 
-The report goes on to list signature schemes, cipher suites,
+The report goes on to list cipher suites, signature schemes,
 certificates, and anything that went wrong during the scan.
 
 A server can only sign with the key in its own certificate, so the signature

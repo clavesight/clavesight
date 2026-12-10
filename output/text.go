@@ -233,16 +233,6 @@ func writeTLS(text *document, report *tlsscan.Report) {
 		{"RSA key transport (no forward secrecy):", yesNo(report.KeyExchange.LegacyRSAKeyTransport)},
 	})
 
-	// Signature schemes.
-	heading(text, "SIGNATURE SCHEMES")
-	note(text, signatureNote(report.SignatureSchemes.TLS13))
-	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
-		subheading(text, name+" 1.3")
-		table(text, 4, schemeRows(report.SignatureSchemes.TLS13))
-	}
-	subheading(text, name+" 1.2")
-	table(text, 4, schemeRows(report.SignatureSchemes.TLS12))
-
 	// Cipher suites, one table per version.
 	heading(text, "CIPHER SUITES")
 	if len(report.CipherSuites) == 0 {
@@ -257,6 +247,16 @@ func writeTLS(text *document, report *tlsscan.Report) {
 		}
 		headedTable(text, 4, rows)
 	}
+
+	// Signature schemes.
+	heading(text, "SIGNATURE SCHEMES")
+	note(text, signatureNote(report.SignatureSchemes.TLS13))
+	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
+		subheading(text, name+" 1.3")
+		table(text, 4, schemeRows(report.SignatureSchemes.TLS13))
+	}
+	subheading(text, name+" 1.2")
+	table(text, 4, schemeRows(report.SignatureSchemes.TLS12))
 
 	// Certificates.
 	heading(text, "CERTIFICATES")
