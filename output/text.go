@@ -241,12 +241,18 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	table(text, 4, schemeRows(report.SignatureSchemes.TLS12))
 
 	// Cipher suites, one table per version.
-	heading(text, "CIPHER SUITES (in the order the server chose them)")
+	heading(text, "CIPHER SUITES (in the order the server picked them)")
 	if len(report.CipherSuites) == 0 {
 		note(text, "(none found)")
 	}
 	for _, listing := range report.CipherSuites {
 		subheading(text, listing.Version)
+		switch listing.Preference {
+		case tlsscan.PreferenceServer:
+			note(text, "The server enforces its own order: this is its preference.")
+		case tlsscan.PreferenceClient:
+			note(text, "The server follows the client's order: this is the order this tool offered them in, not the server's preference.")
+		}
 		rows = [][]string{{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", "CLASSIFICATION"}}
 		for _, suite := range listing.Suites {
 			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})

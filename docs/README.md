@@ -155,7 +155,16 @@ KEY EXCHANGE
 ```
 
 The report goes on to list signature schemes, cipher suites,
-certificates, and anything that went wrong during the scan. The
+certificates, and anything that went wrong during the scan.
+
+The cipher suites of each version are listed in the order the server picked
+them when all were offered together. Under each version the report says
+whether the server **enforces its own order** (then the list is its
+preference) or **follows the client's order** (then the list is only the
+order clavesight offered them in, and says nothing about the server's
+preference). To tell, clavesight offers the suites once more in the reverse
+order, which costs one more connection per version. With fewer than two
+suites there is nothing to say. The
 **non-compliant findings** at the top are the summary to read first.
 
 ### Useful options when scanning

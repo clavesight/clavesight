@@ -372,3 +372,26 @@ func TestCurvesOfServerThatNeedsItsCertificateCurve(t *testing.T) {
 		[]string{"x25519", "secp256r1 (P-256)", "secp384r1 (P-384)", "secp521r1 (P-521)"},
 		[]string{"x448"})
 }
+
+// TestCipherSuitePreferenceIsChecked: a listing of two or more suites says
+// whether the server enforces its own order or follows the client's (which
+// one depends on the server, so only that an answer is given is checked
+// here), and reversedIDs does not change the list it is given.
+func TestCipherSuitePreferenceIsChecked(t *testing.T) {
+	port := startTestServer(t, testServerConfig(t))
+	s := &Scanner{Address: "127.0.0.1:" + port, Host: "127.0.0.1", Timeout: 2 * time.Second}
+	report := s.Scan()
+	for _, listing := range report.CipherSuites {
+		if len(listing.Suites) >= 2 && listing.Preference != PreferenceServer && listing.Preference != PreferenceClient {
+			t.Errorf("%s has %d suites and preference %q", listing.Version, len(listing.Suites), listing.Preference)
+		}
+		if len(listing.Suites) < 2 && listing.Preference != "" {
+			t.Errorf("%s has %d suite(s) and preference %q, want none", listing.Version, len(listing.Suites), listing.Preference)
+		}
+	}
+
+	ids := []uint16{1, 2, 3}
+	if got := reversedIDs(ids); got[0] != 3 || got[2] != 1 || ids[0] != 1 {
+		t.Errorf("reversedIDs(%v) = %v, and the original must stay as it was: %v", ids, got, ids)
+	}
+}

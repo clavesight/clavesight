@@ -99,7 +99,27 @@ type SchemeReport struct {
 type CipherSuiteListing struct {
 	Version string              `json:"version"`
 	Suites  []CipherSuiteReport `json:"suites"`
+
+	// Preference says whose order the Suites are in. The scanner offers the
+	// suites in its own order and the server picks one; a server that
+	// enforces its own preference picks the same suite whatever order it is
+	// offered, while one that follows the client picks the first it likes
+	// from the client's list. The scanner offers them once more in the
+	// reverse order to find out:
+	//
+	//	"server"  the server enforces its own order, so Suites is its
+	//	          preference
+	//	"client"  the server follows the client's order, so Suites is only
+	//	          the order the scanner offered them in
+	//	""        not known: fewer than two suites, or the check got no answer
+	Preference string `json:"preference,omitempty"`
 }
+
+// The values of CipherSuiteListing.Preference.
+const (
+	PreferenceServer = "server"
+	PreferenceClient = "client"
+)
 
 // CipherSuiteReport describes one cipher suite, split into its asymmetric
 // parts. For TLS 1.3 suites, which have no asymmetric parts, KeyExchange

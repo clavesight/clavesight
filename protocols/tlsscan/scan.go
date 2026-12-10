@@ -249,7 +249,7 @@ func (s *Scanner) Scan() *Report {
 
 	// General notes about what this tool can and cannot see.
 	report.Notes = append(report.Notes,
-		"Cipher suites are listed in the order the server picked them, which usually reflects its preference.",
+		"Cipher suites are listed in the order the server picked them. The line under each version says whether that is the server's own preference or only the order this tool offered them in.",
 		"Only the cipher suites, groups and signature schemes this tool knows about are tested; anything else the server supports is not shown.",
 		"SSL 2.0 and SSL 3.0 are not tested.")
 
@@ -336,7 +336,9 @@ func newestLegacyVersion(supported map[uint16]bool) uint16 {
 // of any DHE primes it uses.
 func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, certificates *certificateCollection, dhePrimeSizes map[int]bool) CipherSuiteListing {
 	listing := CipherSuiteListing{Version: versionName(version), Suites: []CipherSuiteReport{}}
-	remaining := s.legacySuiteIDs()
+	all := s.legacySuiteIDs()
+	remaining := all
+	var firstChosen uint16 // the server's pick from everything we offered
 
 	for len(remaining) > 0 {
 		response, err := firstAnswer, error(nil)
@@ -357,6 +359,9 @@ func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, 
 			break
 		}
 		remaining = removeID(remaining, chosen)
+		if len(listing.Suites) == 0 {
+			firstChosen = chosen
+		}
 
 		listing.Suites = append(listing.Suites, CipherSuiteReport{
 			ID:             hexID(suite.ID),
@@ -384,7 +389,34 @@ func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, 
 			}
 		}
 	}
+	if len(listing.Suites) >= 2 {
+		reversed := reversedIDs(all)
+		listing.Preference = s.checkPreference(version, firstChosen, s.legacyOptions(version, reversed))
+	}
 	return listing
+}
+
+// checkPreference finds out whose order a listing is in (see
+// CipherSuiteListing.Preference). options offer the same suites as the first
+// round, in the reverse order, and firstChosen is what the server picked the
+// first time. One more connection is made. If the server does not answer
+// usefully the answer is "", not known.
+func (s *Scanner) checkPreference(version uint16, firstChosen uint16, options clientHelloOptions) string {
+	response, err := s.probe(options)
+	if err != nil || response.Hello.Version != version {
+		return ""
+	}
+	if response.Hello.CipherSuite == firstChosen {
+		return PreferenceServer
+	}
+	return PreferenceClient
+}
+
+// reversedIDs returns a copy of a list of cipher suite numbers, backwards.
+func reversedIDs(ids []uint16) []uint16 {
+	reversed := slices.Clone(ids)
+	slices.Reverse(reversed)
+	return reversed
 }
 
 // scanTLS13CipherSuites finds every TLS 1.3 cipher suite the server
@@ -396,7 +428,9 @@ func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, 
 // version check's answer (firstAnswer).
 func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuiteListing {
 	listing := CipherSuiteListing{Version: versionName(versionTLS13), Suites: []CipherSuiteReport{}}
-	remaining := tls13CipherSuiteIDs()
+	all := tls13CipherSuiteIDs()
+	remaining := all
+	var firstChosen uint16 // the server's pick from everything we offered
 
 	for len(remaining) > 0 {
 		response, err := firstAnswer, error(nil)
@@ -417,6 +451,9 @@ func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuite
 			break
 		}
 		remaining = removeID(remaining, chosen)
+		if len(listing.Suites) == 0 {
+			firstChosen = chosen
+		}
 
 		listing.Suites = append(listing.Suites, CipherSuiteReport{
 			ID:             hexID(suite.ID),
@@ -425,6 +462,11 @@ func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuite
 			Authentication: suite.Authentication,
 			Primitives:     cipherSuitePrimitives(suite),
 		})
+	}
+	if len(listing.Suites) >= 2 {
+		options := s.tls13Options()
+		options.CipherSuites = reversedIDs(all)
+		listing.Preference = s.checkPreference(versionTLS13, firstChosen, options)
 	}
 	return listing
 }
