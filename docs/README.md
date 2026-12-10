@@ -133,7 +133,7 @@ Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * TLS 1.3 key exchange group: x25519 (X25519: broken by quantum computers (Shor's algorithm): use ML-KEM)
+  * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (classical public-key cryptography, broken by quantum computers (Shor's algorithm))
   * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE: broken by quantum computers (Shor's algorithm): use ML-KEM; ECDSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; HMAC-SHA-1: SHA-1 is deprecated)
   * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; P-256: every elliptic curve is broken by Shor's algorithm)
 
@@ -329,6 +329,15 @@ a quantum computer?" as well as "is this still considered sound?". So:
 
 Almost every server on the internet today therefore has non-compliant
 findings, and that is the point: they are the places that will need to change.
+
+So that a good server does not show a wall of red beside its one hybrid group,
+the summary at the top of a report puts the findings of one kind that fail
+*only* because they use classical public-key cryptography on one line: every
+x25519 or P-256 group the server also accepts, every ECDHE cipher suite, every
+RSA signature scheme. A finding that fails for another reason as well (a
+small key, SHA-1, no forward secrecy) stays on its own line, because it needs
+a different fix. Each item in the full report, the JSON and the CBOM still
+has its own verdict.
 Whether a system could move at all is the separate readiness answer (see
 [Post-quantum readiness report](#post-quantum-readiness-report)). If you need
 to accept classical cryptography for now, change the policy (below).

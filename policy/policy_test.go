@@ -794,3 +794,39 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		t.Errorf("1024-bit root CA key = %q, want non-compliant", got)
 	}
 }
+
+// TestQuantumOnlyFindingsAreGrouped: findings that are non-compliant only
+// because of classical public-key cryptography are summarised as one line
+// per category, while a finding with another reason (a small key) and a lone
+// finding stay on their own, and each group in the report keeps its verdict.
+func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
+	report := &tlsscan.Report{KeyExchange: tlsscan.KeyExchangeReport{
+		TLS13Groups: []tlsscan.GroupReport{
+			{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}},
+			{Name: "x25519", Primitives: []string{"X25519"}},
+			{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}},
+			{Name: "ffdhe1024", Primitives: []string{"FFDH-1024"}},
+		},
+		LegacyDHEGroups: []tlsscan.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}}},
+	}}
+	Default().ApplyTLS(report)
+
+	groups := report.KeyExchange.TLS13Groups
+	if groups[0].Classification == NonCompliant || groups[1].Classification != NonCompliant || groups[2].Classification != NonCompliant {
+		t.Errorf("each group keeps its own verdict: %+v", groups)
+	}
+	all := strings.Join(report.NonCompliant, "\n")
+	want := "TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (classical public-key cryptography"
+	if !strings.Contains(all, want) {
+		t.Errorf("no grouped line %q in:\n%s", want, all)
+	}
+	if strings.Contains(all, "X25519MLKEM768") {
+		t.Errorf("the hybrid group is listed:\n%s", all)
+	}
+	if !strings.Contains(all, "TLS 1.3 key exchange group: ffdhe1024 (FFDH-1024: Diffie-Hellman group too small)") {
+		t.Errorf("a weak group must stay on its own line:\n%s", all)
+	}
+	if !strings.Contains(all, "TLS 1.2 DHE group: 2048-bit prime (FFDH-2048") {
+		t.Errorf("a lone quantum-only finding keeps its own reason:\n%s", all)
+	}
+}

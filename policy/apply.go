@@ -21,9 +21,22 @@ import (
 
 // findings collects the summary lists while a report is being classified.
 type findings struct {
-	nonCompliant []string
+	nonCompliant []finding
 	notCovered   []string
 }
+
+// finding is one non-compliant result, kept apart until the summary is made
+// so that several of one kind can be reported together.
+type finding struct {
+	category string
+	name     string
+	line     string // the finding on its own: "category: name (reason)"
+	quantum  bool   // non-compliant only because a quantum computer breaks it
+}
+
+// quantumReason is the reason given for a group of findings that are
+// non-compliant only because of classical public-key cryptography.
+const quantumReason = "classical public-key cryptography, broken by quantum computers (Shor's algorithm)"
 
 // note records a verdict in the summary lists if it needs attention.
 // category says what kind of thing it is, for example "Cipher suite".
@@ -34,10 +47,49 @@ func (f *findings) note(category string, name string, verdict Verdict) {
 	}
 	switch verdict.Classification {
 	case NonCompliant:
-		f.nonCompliant = appendOnce(f.nonCompliant, line)
+		for _, existing := range f.nonCompliant {
+			if existing.line == line {
+				return
+			}
+		}
+		f.nonCompliant = append(f.nonCompliant, finding{category, name, line, verdict.QuantumOnly})
 	case Unclassified:
 		f.notCovered = appendOnce(f.notCovered, line)
 	}
+}
+
+// nonCompliantLines makes the summary of non-compliant findings. Two or more
+// findings of one category that are non-compliant only because they use
+// classical public-key cryptography (every x25519 or P-256 group a server
+// accepts next to its ML-KEM one, every ECDHE cipher suite...) become one
+// line, so that they do not bury the findings that need a different fix. The
+// full list stays in the report itself, where each item has its own verdict.
+func (f *findings) nonCompliantLines() []string {
+	lines := []string{}
+	for i, first := range f.nonCompliant {
+		if !first.quantum {
+			lines = append(lines, first.line)
+			continue
+		}
+		var names []string
+		isFirst := true
+		for j, other := range f.nonCompliant {
+			if other.quantum && other.category == first.category {
+				names = append(names, other.name)
+				if j < i {
+					isFirst = false // already reported at its first member
+				}
+			}
+		}
+		switch {
+		case !isFirst:
+		case len(names) == 1:
+			lines = append(lines, first.line)
+		default:
+			lines = append(lines, fmt.Sprintf("%s (%d): %s (%s)", first.category, len(names), strings.Join(names, ", "), quantumReason))
+		}
+	}
+	return lines
 }
 
 // appendOnce adds an item to a list unless it is already there.
@@ -166,7 +218,7 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 		}
 	}
 
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -208,7 +260,7 @@ func (p *Policy) ApplySSH(report *sshscan.Report) {
 		}
 	}
 
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -255,7 +307,7 @@ func (p *Policy) ApplyTLSClient(report *tlsscan.ClientReport) {
 		s.Classification, s.Reason = verdict.Classification, verdict.Reason
 	}
 
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -274,7 +326,7 @@ func (p *Policy) ApplySSHClient(report *sshscan.ClientReport) {
 		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.note("Host key algorithm", a.Name, verdict)
 	}
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -325,7 +377,7 @@ func (p *Policy) ApplyIKEClient(report *ikescan.ClientReport) {
 		classify(UseEndEntity, "Signature hash", &report.SignatureHashes[i])
 	}
 
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -363,7 +415,7 @@ func (p *Policy) ApplyIKE(report *ikescan.Report) {
 		}
 	}
 
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -392,7 +444,7 @@ func (p *Policy) ApplyVNC(report *vncscan.Report) {
 		t.Classification, t.Reason = verdict.Classification, verdict.Reason
 		f.note("Security type", t.Name, verdict)
 	}
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -414,7 +466,7 @@ func (p *Policy) ApplyOracle(report *oraclescan.Report) {
 		report.Classification, report.Reason = verdict.Classification, verdict.Reason
 		f.note("Encryption", OracleAlgorithmName, verdict)
 	}
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 
@@ -435,7 +487,7 @@ func (p *Policy) ApplyPPTP(report *pptpscan.Report) {
 		report.Classification, report.Reason = verdict.Classification, verdict.Reason
 		f.note("VPN protocol", PPTPAlgorithmName, verdict)
 	}
-	report.NonCompliant = orEmpty(f.nonCompliant)
+	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 }
 

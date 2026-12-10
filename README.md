@@ -37,8 +37,7 @@ Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * TLS 1.3 key exchange group: x25519 (X25519: broken by quantum computers (Shor's algorithm): use ML-KEM)
-  * TLS 1.3 key exchange group: secp256r1 (P-256) (P-256: every elliptic curve is broken by Shor's algorithm)
+  * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (classical public-key cryptography, broken by quantum computers (Shor's algorithm))
   * TLS 1.2 cipher suite: TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; RSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; HMAC-SHA-1: SHA-1 is deprecated)
   * Certificate key: RSA 2048 bits in certificate CN=localhost (RSA: broken by quantum computers (Shor's algorithm): use ML-DSA or SLH-DSA; RSA-2048: a bigger key does not help against Shor's algorithm)
 
