@@ -71,12 +71,12 @@ func TestDescribeAndClassifySChannel(t *testing.T) {
 
 	findings := strings.Join(report.NonCompliant, "\n")
 	for _, want := range []string{
-		"SChannel (server) allows TLS 1.0 (Windows default (build 26100)) (TLS-1.0:",
-		"SChannel (client) allows TLS 1.0 (Windows default (build 26100))",
-		"SChannel allows cipher suite TLS_RSA_WITH_AES_256_GCM_SHA384 (RSA-key-transport:",
-		"SChannel allows cipher suite TLS_RSA_WITH_NULL_SHA256 (only if an application asks for it)",
-		"SChannel allows signature scheme rsa_pkcs1_sha1 (legacy)",
-		"SChannel accepts keys down to 1024 bits for RSA key exchange, as a client (Windows default)",
+		"SChannel: allows TLS 1.0 (server) (Windows default (build 26100)) (TLS-1.0:",
+		"allows TLS 1.0 (client) (Windows default (build 26100))",
+		"allows cipher suite TLS_RSA_WITH_AES_256_GCM_SHA384 (RSA-key-transport:",
+		"allows cipher suite TLS_RSA_WITH_NULL_SHA256 (only if an application asks for it)",
+		"allows signature scheme rsa_pkcs1_sha1 (legacy)",
+		"accepts keys down to 1024 bits for RSA key exchange, as a client (Windows default)",
 	} {
 		if !strings.Contains(findings, want) {
 			t.Errorf("findings lack %q:\n%s", want, findings)

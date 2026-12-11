@@ -39,7 +39,7 @@ import (
 )
 
 // collectDisk runs the disk search and adds what it finds to the report.
-func collectDisk(report *Report, root string, starts, exclude []string) {
+func collectDisk(report *Report, root string, starts, exclude []string, includeCaches bool) {
 	for _, path := range exclude {
 		if _, err := os.Stat(inRoot(root, path)); errors.Is(err, fs.ErrNotExist) {
 			report.Notes = append(report.Notes, "-skip-path: "+path+" does not exist on this machine.")
@@ -219,6 +219,13 @@ func collectDisk(report *Report, root string, starts, exclude []string) {
 			if err != nil {
 				report.Problems = append(report.Problems, "could not read "+path+": "+err.Error())
 			}
+			// Another copy of clavesight (a download for another machine,
+			// say) holds the very texts these libraries are recognised by,
+			// as its search patterns, but none of the libraries: it is
+			// written in Go and uses Go's own TLS.
+			if len(found) > 0 && isClavesight(full) {
+				found = nil
+			}
 			for _, f := range found {
 				f.Path = path
 				report.Libraries = append(report.Libraries, diskLibrary(f))
@@ -233,7 +240,7 @@ func collectDisk(report *Report, root string, starts, exclude []string) {
 		report.Notes = append(report.Notes,
 			"This is the 32-bit clavesight on 64-bit Windows: during the disk search Windows shows it SysWOW64 in place of System32, so System32 is not searched. Use the 64-bit clavesight.exe for a complete disk search.")
 	}
-	summary := disksearch.Walk(root, starts, exclude, visit)
+	summary := disksearch.Walk(root, starts, exclude, includeCaches, visit)
 	report.DiskSearch = &DiskSearch{
 		Started: summary.Started, Skipped: summary.Skipped,
 		Folders: summary.Folders, Files: summary.Files, Seconds: summary.Seconds,
@@ -241,7 +248,7 @@ func collectDisk(report *Report, root string, starts, exclude []string) {
 	}
 	if summary.NotRead > 0 {
 		report.Notes = append(report.Notes,
-			"The disk search could not read some folders (see disk_search); run as administrator (root) for a complete search.")
+			"The disk search could not read some folders (see DISK SEARCH); run as administrator (root) for a complete search.")
 	}
 }
 
@@ -308,6 +315,16 @@ func dotNetSystemDefault(d *DotNetFramework) bool {
 }
 
 // goProgramFrom turns a Go program into the report's form.
+// clavesightModule is the Go module clavesight is built from.
+const clavesightModule = "github.com/clavesight/clavesight"
+
+// isClavesight says whether a file is a copy of clavesight, of any version
+// and for any machine, by the module Go records in every program it builds.
+func isClavesight(full string) bool {
+	program, isGo := goprog.Read(full)
+	return isGo && program.MainModule == clavesightModule
+}
+
 func goProgramFrom(p goprog.Program) GoProgram {
 	program := GoProgram{
 		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,

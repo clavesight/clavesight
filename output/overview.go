@@ -1,6 +1,7 @@
 package output
 
-// This file works out the two summary lines at the top of a TLS report.
+// This file works out the two summary lines at the top of a TLS, SSH, IKE
+// or host report.
 //
 //   - "Harvest now, decrypt later" is about key exchange only: traffic an
 //     attacker records today can be decrypted by a future quantum computer
@@ -11,8 +12,10 @@ package output
 //     connection is being made. So certificates come later in a migration.
 
 import (
+	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
@@ -154,4 +157,77 @@ func summariseIKE(report *ikescan.Report) overview {
 		return overview{"exposed (IKEv1 has no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
 	}
 	return overview{"unknown (no IKE answer)", "unknown"}
+}
+
+// summariseHost works out the two summary lines for a host report, from the
+// machine's post-quantum readiness answers (hostscan/readiness.go). A machine
+// is many programs rather than one connection, so the words mean:
+//
+//   - "Harvest now, decrypt later" combines the TLS and SSH answers:
+//     protected when every TLS and SSH stack found can use a post-quantum
+//     key exchange, partly protected when some can, exposed when none can.
+//   - "Post-quantum status" adds the machine's own certificates: PQC safe
+//     when the key exchange is protected and every certificate is
+//     post-quantum (or there are none), PQC capable when some post-quantum
+//     is there but classical is still in use, not yet otherwise.
+//
+// The reason in brackets gives the answers it was worked out from, so a
+// reader can find them in POST-QUANTUM READINESS further down.
+func summariseHost(r *hostscan.PQReadiness) overview {
+	if r == nil {
+		// Reports saved before readiness existed have no answers.
+		return overview{"unknown (this report has no readiness answers)", "unknown"}
+	}
+
+	// The answers that count: a protocol with nothing found is left out.
+	answers, parts := []string{}, []string{}
+	for _, protocol := range []struct{ name, answer string }{{"TLS", r.TLS}, {"SSH", r.SSH}} {
+		if protocol.answer == "" || protocol.answer == hostscan.ReadyNone {
+			continue
+		}
+		answers = append(answers, protocol.answer)
+		parts = append(parts, protocol.name+" "+protocol.answer)
+	}
+	reason := " (" + strings.Join(parts, ", ") + ")"
+
+	var harvest string
+	switch {
+	case len(answers) == 0:
+		return overview{"unknown (no TLS or SSH software found)", "unknown"}
+	case allAre(answers, hostscan.ReadyYes):
+		harvest = "protected" + reason
+	case slices.Contains(answers, hostscan.ReadyYes) || slices.Contains(answers, hostscan.ReadyPartly):
+		harvest = "partly protected" + reason
+	case slices.Contains(answers, hostscan.ReadyNo):
+		harvest = "exposed" + reason
+	default:
+		return overview{"unknown" + reason, "unknown"}
+	}
+
+	var status string
+	switch {
+	case strings.HasPrefix(harvest, "exposed"):
+		status = "not yet (no post-quantum key exchange)"
+	case r.Certificates == hostscan.ReadyNo:
+		status = "not yet (certificates are classical)"
+	case r.Certificates == hostscan.ReadyUnknown:
+		status = "not yet (certificates not known)"
+	case r.Certificates == hostscan.ReadyPartly:
+		status = "PQC capable (classical still in use)"
+	case strings.HasPrefix(harvest, "protected"):
+		status = "PQC safe" // every certificate post-quantum, or none
+	default:
+		status = "PQC capable (classical still in use)"
+	}
+	return overview{harvest, status}
+}
+
+// allAre says whether every answer in the list is the given one.
+func allAre(answers []string, want string) bool {
+	for _, answer := range answers {
+		if answer != want {
+			return false
+		}
+	}
+	return true
 }

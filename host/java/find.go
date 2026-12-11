@@ -169,10 +169,12 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 		TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}, Checks: []Check{},
 	}
 
+	major := 0 // the major version, 0 if not known
 	if id, ok := readIdentity(locate, home); ok {
 		installation.Version, installation.VersionFrom, installation.Vendor, installation.ImageType = id.version, id.from, id.vendor, id.imageType
 		if v, ok := parseVersion(id.version); ok {
 			installation.Capabilities, installation.Primitives = details(v)
+			major = v.major
 		}
 	}
 	if installation.ImageType == "" {
@@ -195,6 +197,28 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 	installation.TLSDisabledAlgorithms = splitList(s.values[tlsSetting])
 	installation.CertPathDisabledAlgorithms = splitList(s.values[certPathSetting])
 	installation.Checks = runChecks(s.values)
+
+	// What the Java's own files say about the hybrid group, which can
+	// overrule the version (tlsgroups.go).
+	switch tlsGroupState(locate, home) {
+	case groupPresent:
+		if major > 0 && major < 27 {
+			installation.Capabilities = append(installation.Capabilities, CapabilityTLSMLKEMBackport)
+			installation.Primitives = []string{primitiveTLSMLKEMBackport}
+		}
+	case groupAbsent:
+		if slices.Contains(installation.Capabilities, CapabilityTLSMLKEM) {
+			installation.Capabilities = slices.DeleteFunc(installation.Capabilities, func(c string) bool { return c == CapabilityTLSMLKEM })
+			installation.Primitives = append(installation.Primitives, primitiveTLSMLKEMOff)
+		}
+		installation.CapabilitiesNote = groupAbsentNote
+	}
+
+	if slices.Contains(installation.Capabilities, CapabilityTLSMLKEMBackport) && tlsMLKEMRefused(s.values) {
+		installation.Capabilities = slices.DeleteFunc(installation.Capabilities, func(c string) bool { return c == CapabilityTLSMLKEMBackport })
+		installation.Primitives = []string{primitiveTLSMLKEMOff}
+		installation.CapabilitiesNote = tlsMLKEMNote
+	}
 	if slices.Contains(installation.Capabilities, CapabilityTLSMLKEM) && tlsMLKEMRefused(s.values) {
 		installation.Capabilities = slices.DeleteFunc(installation.Capabilities, func(c string) bool { return c == CapabilityTLSMLKEM })
 		installation.Primitives = append(installation.Primitives, primitiveTLSMLKEMOff)

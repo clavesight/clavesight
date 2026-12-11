@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
@@ -106,6 +107,34 @@ func TestSummariseIKE(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := summariseIKE(c.report)
+		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
+		}
+	}
+}
+
+// TestSummariseHost checks the two summary lines for a machine, worked out
+// from its readiness answers.
+func TestSummariseHost(t *testing.T) {
+	yes, partly, no, none := hostscan.ReadyYes, hostscan.ReadyPartly, hostscan.ReadyNo, hostscan.ReadyNone
+	cases := []struct {
+		name            string
+		readiness       *hostscan.PQReadiness
+		harvest, status string
+	}{
+		{"old report", nil, "unknown", "unknown"},
+		{"nothing found", &hostscan.PQReadiness{TLS: none, SSH: none}, "unknown (no TLS or SSH software found)", "unknown"},
+		{"all ready, classical certificates", &hostscan.PQReadiness{TLS: yes, SSH: yes, Certificates: no},
+			"protected (TLS yes, SSH yes)", "not yet (certificates are classical)"},
+		{"all ready, no certificates", &hostscan.PQReadiness{TLS: yes, SSH: none, Certificates: none},
+			"protected (TLS yes)", "PQC safe"},
+		{"some ready", &hostscan.PQReadiness{TLS: partly, SSH: yes, Certificates: partly},
+			"partly protected (TLS partly, SSH yes)", "PQC capable"},
+		{"none ready", &hostscan.PQReadiness{TLS: no, SSH: no, Certificates: yes},
+			"exposed (TLS no, SSH no)", "not yet (no post-quantum key exchange)"},
+	}
+	for _, c := range cases {
+		got := summariseHost(c.readiness)
 		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
 			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
 		}

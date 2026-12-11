@@ -75,12 +75,17 @@ var libraries = []libraryInfo{
 		Version: regexp.MustCompile(`GnuTLS (\d+\.\d+\.\d+)`)},
 
 	// NSS (Mozilla's library, used by Firefox and some Red Hat tools).
-	// libnss3.so (Linux) has no version text; the package gives the version.
-	// Firefox's nss3.dll (Windows) holds the version alone between two NUL
-	// bytes ("3.134"); the sqlite version inside it has three parts, so it
-	// does not match. See nssVersionAgrees for the cross-check.
+	// Two ways of finding the version, the first that matches counting:
+	//   - "Version: NSS 3.110" or, in a patch release, "Version: NSS
+	//     3.125.1" (both libnss3.so on Debian 13: the system's and Firefox
+	//     ESR's own copy, which has no package of its own to give it);
+	//   - Firefox's nss3.dll (Windows) holds the version alone between two
+	//     NUL bytes ("3.134"); the sqlite version inside it has three
+	//     parts, so it does not match.
+	// Otherwise the package gives the version. See nssVersionAgrees for the
+	// cross-check.
 	{Name: "NSS", Files: []string{"libnss3.so", "nss3.dll"},
-		Version: regexp.MustCompile(`\x00(3\.\d{2,3})\x00`)},
+		Version: regexp.MustCompile(`Version: NSS (3\.\d+(?:\.\d+)?)|\x00(3\.\d{2,3})\x00`)},
 
 	// Libgcrypt (GnuPG's library): "Libgcrypt 1.10.0".
 	{Name: "Libgcrypt", Files: []string{"libgcrypt.so.*"},

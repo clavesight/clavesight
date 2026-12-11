@@ -203,7 +203,14 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 	result = Found{Name: library.Name, Path: path}
 	if library.Version != nil {
 		if match := library.Version.FindSubmatch(contents); match != nil {
-			result.Version = string(match[1])
+			// The version is the first group that matched: a pattern
+			// can have several ways of finding it (NSS).
+			for _, group := range match[1:] {
+				if len(group) > 0 {
+					result.Version = string(group)
+					break
+				}
+			}
 		} else if library.RequireVersion {
 			return Found{}, false, nil
 		}

@@ -6,6 +6,7 @@ package output
 import (
 	"bytes"
 	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/policy"
 	"strings"
 	"testing"
 	"time"
@@ -325,21 +326,56 @@ func TestWriteHostText(t *testing.T) {
 	}
 	for _, want := range []string{"CLAVESIGHT HOST REPORT", "web01", "0123456789abcdef (from system)",
 		"Red Hat Enterprise Linux 9.9 (Plow) (rhel)", "10.0.0.5, 2001:db8::5", "Administrator:", "no",
-		"OpenSSL", "3.5.9", "OpenSSL (/usr/lib64/libcrypto.so.3): package openssl-libs 3.5.9-1.el9_9", "recommended",
-		"FIPS mode:", "Packages from:", "OTHER CRYPTOGRAPHY PACKAGES", "crypto-policies", "20260714-1.git65b74f7.el9",
-		"CRYPTO POLICY: DEFAULT:PQ", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "(not set by the policy: OpenSSL's own default groups apply)",
+		"TLS AND SSH SOFTWARE", "OpenSSL 3.5.9", "recommended",
+		"FIPS mode:", "Packages from:",
+		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with update-crypto-policies)", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "(not set by the policy: OpenSSL's own default groups apply)",
 		"rsa_pkcs1_sha1 (legacy)", "non-compliant (SHA-1)",
-		"OPENSSL CONFIGURATION: /etc/pki/tls/openssl.cnf", "Uses the crypto policy:", "Providers switched on:", "default",
-		"TRUST STORES", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (system)", "2; left out: 2 expired",
-		"Same list at:  /etc/pki/tls/cert.pem", "Roots needing attention", "CN=P-256 Root", "non-compliant (P-256 CA)",
-		"CAs refused on purpose", "/etc/pki/ca-trust/source/blocklist:  1",
+		"OPENSSL CONFIGURATION\n---------------------\n  The settings file OpenSSL reads, which can change what the programs using OpenSSL offer.\n  /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
+		"TRUST STORES", "STORE", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "system", "IDENTICAL COPIES", "/etc/pki/tls/cert.pem", "2 expired",
+		"Non-compliant root certificates", "CN=P-256 Root", "non-compliant (P-256 CA)",
+		"Disabled root certificates", "/etc/pki/ca-trust/source/blocklist:  1",
 		"NOTES", "* a note", "PROBLEMS", "(none)"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, text.String())
 		}
 	}
+	// The cryptography packages are in the JSON report only (not on
+	// Windows, where the installed programs are listed).
+	if strings.Contains(text.String(), "20260714-1.git65b74f7.el9") {
+		t.Errorf("the packages are listed in:\n%s", text.String())
+	}
 	if strings.Contains(text.String(), "CN=Fine Root") {
 		t.Error("a root needing no attention is listed in the text")
+	}
+}
+
+// TestHostReportLayout checks that the host report starts like every other
+// report: the details and the two summary lines, with PROBLEMS last
+// (shown even when there are none). Unlike the others, its findings come
+// near the end, and only when some are not shown in their own section.
+func TestHostReportLayout(t *testing.T) {
+	report := &hostscan.Report{Mode: "host",
+		Machine:     hostscan.Machine{HostName: "web01"},
+		PQReadiness: &hostscan.PQReadiness{TLS: hostscan.ReadyYes, SSH: hostscan.ReadyNo, Certificates: hostscan.ReadyNo},
+		Problems:    []string{}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS yes, SSH no)",
+		"Post-quantum status:         not yet (certificates are classical)",
+		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
+	last := -1
+	for _, want := range order {
+		at := strings.Index(text, want)
+		if at < 0 {
+			t.Fatalf("missing %q in:\n%s", want, text)
+		}
+		if at < last {
+			t.Errorf("%q is out of order in:\n%s", want, text)
+		}
+		last = at
 	}
 }
 
@@ -420,6 +456,304 @@ func TestSignatureNote(t *testing.T) {
 	for _, c := range cases {
 		if got := signatureNote(c.schemes); !strings.Contains(got, c.want) {
 			t.Errorf("signatureNote = %q, want it to contain %q", got, c.want)
+		}
+	}
+}
+
+// TestHostCryptographyFound checks the merged table: column headings, best
+// first (the stacks that can use post-quantum key exchange before those
+// that cannot), a library not counted in the answers last, and Go programs
+// without TLS left out (the JSON has them; the readable report says
+// nothing about them, as they have no TLS to report). The libraries not
+// counted are a section of their own near the end, OTHER CRYPTOGRAPHY
+// LIBRARIES, best first by the policy's verdict. A library inside a Java archive is named with its part
+// ("bcprov", also from "org.bouncycastle:bcpkix-jdk18on"), with what the
+// part is. DISK SEARCH comes
+// straight after the summary lines, and the other findings near the end.
+// It also checks that a Linux machine's locally added roots are not said
+// to come from group policy.
+func TestHostCryptographyFound(t *testing.T) {
+	report := &hostscan.Report{Mode: "host",
+		Machine: hostscan.Machine{HostName: "web01", OS: "linux"},
+		Libraries: []hostscan.Library{
+			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib/libcrypto.so.3", Classification: "recommended"},
+			{Name: "Libgcrypt", UpstreamVersion: "1.11.0", Path: "/usr/lib/libgcrypt.so.20", Capabilities: []string{"ML-KEM"}, Classification: "recommended"}},
+		GoPrograms: []hostscan.GoProgram{{Path: "/usr/bin/quiet", GoVersion: "go1.27.4"}},
+		JavaLibraries: []hostscan.JavaLibrary{
+			{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.80", Archive: "/usr/share/java/bcprov-1.80.jar", Classification: "recommended"},
+			{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcpkix-jdk18on", Version: "1.80", Archive: "/opt/app/bcpkix.jar"}},
+		PQReadiness: &hostscan.PQReadiness{TLS: hostscan.ReadyPartly, SSH: hostscan.ReadyNone, Parts: []hostscan.PQPart{
+			{Protocol: "TLS", What: "OpenSSL 3.5.9", Path: "/usr/lib/libcrypto.so.3", PostQuantum: hostscan.ReadyYes, Why: "has ML-KEM"},
+			{Protocol: "TLS", What: "Java 17.0.19", Path: "/usr/lib/jvm/java-17", PostQuantum: hostscan.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
+		TrustStores: []hostscan.TrustStore{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1,
+			Roots: []hostscan.TrustedRoot{{Subject: "CN=Our Root", Source: hostscan.SourceAddedLocally, AddedFrom: "/usr/local/share/ca-certificates",
+				PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable"}}}}},
+		DiskSearch: &hostscan.DiskSearch{},
+		Problems:   []string{}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	order := []string{"Policy:", "Post-quantum status:", "DISK SEARCH", "Searched:", "TLS AND SSH SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
+		"OpenSSL 3.5.9", "Java 17.0.19",
+		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
+		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.\n", "NAME", "WHAT IT IS",
+		"Libgcrypt 1.11.0", "can do: ML-KEM", "recommended",
+		"Bouncy Castle 1.80 (bcprov)", "the algorithms", "recommended", "/usr/share/java/bcprov-1.80.jar",
+		"Bouncy Castle 1.80 (bcpkix)", "certificates and signed messages, with bcprov's algorithms", "not assessed",
+		"PROBLEMS"}
+	last := -1
+	for _, want := range order {
+		at := strings.Index(text[last+1:], want)
+		if at < 0 {
+			t.Fatalf("missing %q (in this order) in:\n%s", want, text)
+		}
+		last += 1 + at
+	}
+	for _, unwanted := range []string{"/usr/bin/quiet", "group policy", "CRYPTOGRAPHIC LIBRARIES", "GO PROGRAMS", "POST-QUANTUM READINESS"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("%q should not be in:\n%s", unwanted, text)
+		}
+	}
+}
+
+// TestHostFindingsInTable checks that what the findings say about a
+// library or program is in the COMPLIANCE column of TLS AND SSH SOFTWARE
+// instead (the policy's reason where it says more than "no post-quantum key
+// exchange", and what else the program allows), and that the findings
+// section at the end keeps only what no section shows with its verdict
+// (an SSH host key is shown under SSH SERVER SETTINGS).
+func TestHostFindingsInTable(t *testing.T) {
+	java := hostscan.Java{Path: "/usr/lib/jvm/java-17", Version: "17.0.19",
+		Classification: "non-compliant", Reason: "Java-9-to-23: no post-quantum key exchange",
+		Checks: []hostscan.JavaCheck{
+			{Name: "SHA-1 handshake signatures", Status: "allowed", Classification: "non-compliant"},
+			{Name: "TLS 1.0", Status: "disabled"}}}
+	library := hostscan.Library{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/usr/lib/libcrypto.so.1.1",
+		Classification: "non-compliant", Reason: "OpenSSL-1.1: end of life; no post-quantum algorithms"}
+	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: "web01"},
+		Libraries: []hostscan.Library{library}, Java: []hostscan.Java{java},
+		PQReadiness: &hostscan.PQReadiness{TLS: hostscan.ReadyNo, Parts: []hostscan.PQPart{
+			{Protocol: "TLS", What: "OpenSSL 1.1.1n", Path: library.Path, PostQuantum: hostscan.ReadyNo, Why: "no ML-KEM before OpenSSL 3.5"},
+			{Protocol: "TLS", What: "Java 17.0.19", Path: java.Path, PostQuantum: hostscan.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
+		NonCompliant: []string{
+			hostscan.LibraryItem(library) + " (OpenSSL-1.1: end of life; no post-quantum algorithms)",
+			hostscan.JavaItem(java) + " (Java-9-to-23: no post-quantum key exchange): allows SHA-1 handshake signatures (SHA-1: deprecated)",
+			"SSH server host key /etc/ssh/ssh_host_rsa_key: RSA 2048 (RSA, RSA-2048: quantum-vulnerable)",
+			"Something new: shown nowhere else"},
+		Problems: []string{}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{
+		"OTHER NON-COMPLIANT FINDINGS",
+		"* Something new: shown nowhere else",
+		"non-compliant (end of life; no post-quantum algorithms)",
+		"non-compliant; also allows: SHA-1 handshake signatures",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "* Library: OpenSSL") || strings.Contains(text, "* Java 17") || strings.Contains(text, "* SSH server host key") {
+		t.Errorf("a table item is still among the findings:\n%s", text)
+	}
+}
+
+// TestHostTrustStoresOneRowPerRoot checks that a root added locally to two
+// stores is one row naming both, and that each store is one row of the
+// stores table.
+func TestHostTrustStoresOneRowPerRoot(t *testing.T) {
+	ours := hostscan.TrustedRoot{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", Source: hostscan.SourceAddedLocally,
+		AddedFrom: "/usr/local/share/ca-certificates", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable",
+			Reason: "RSA, RSA-4096: no post-quantum root CA exists yet"}}
+	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{OS: "linux"}, Problems: []string{},
+		TrustStores: []hostscan.TrustStore{
+			{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1, Roots: []hostscan.TrustedRoot{ours},
+				AlsoAt: []string{"/usr/lib/ssl/cert.pem", "/opt/app/ca.pem"}, Links: []string{"/usr/lib/ssl/cert.pem"}},
+			{Kind: "Java cacerts", Path: "/etc/ssl/certs/java/cacerts", AddedLocally: 1, Roots: []hostscan.TrustedRoot{ours}, Note: "Java's own list"},
+			{Kind: "application CA bundle", Path: "/opt/b.pem", Note: "found by the disk search"},
+			{Kind: "application CA bundle", Path: "/opt/c.pem", Note: "Java's own list"}}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	if strings.Count(text, "CN=Our Root") != 1 {
+		t.Errorf("the root should be one row:\n%s", text)
+	}
+	for _, want := range []string{"/etc/ssl/certs/ca-certificates.crt, /etc/ssl/certs/java/cacerts", "1 (1 added locally)",
+		"RSA 4096 bits", "acceptable  ", "LINKED FROM", "IDENTICAL COPIES", "/usr/lib/ssl/cert.pem  /opt/app/ca.pem",
+		"Java cacerts (note 1)", "application CA bundle (note 2)", "application CA bundle (note 1)",
+		"Note 1: Java's own list.", "Note 2: Found by the disk search."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "no post-quantum root CA exists yet") {
+		t.Errorf("a sound root's reason should not be repeated:\n%s", text)
+	}
+}
+
+// TestHostTrustStoreDifferences checks that what used to be a note per
+// store is in the tables: the count of roots a store trusts that the
+// system's does not, and the Java stores a root added locally is missing
+// from, each with one line saying what the column means. A machine
+// without either gets neither column nor line.
+func TestHostTrustStoreDifferences(t *testing.T) {
+	ours := hostscan.TrustedRoot{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", Source: hostscan.SourceAddedLocally,
+		AddedFrom: "/usr/local/share/ca-certificates/our.crt", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096}}
+	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{OS: "linux"}, Problems: []string{},
+		TrustStores: []hostscan.TrustStore{
+			{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1, Roots: []hostscan.TrustedRoot{ours}},
+			{Kind: "Java cacerts", Path: "/opt/java/lib/security/cacerts", NotInSystemStore: 62,
+				MissingAddedLocally: []hostscan.MissingRoot{{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", AddedIn: ours.AddedFrom}}}}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{"NOT IN SYSTEM STORE", "  62  ", "The NOT IN SYSTEM STORE column is a count of the particular store's roots which the system store (/etc/ssl/certs/ca-certificates.crt) does not trust.",
+		"NOT IN JAVA STORES", "/etc/ssl/certs/ca-certificates.crt  /opt/java/lib/security/cacerts",
+		"The NOT IN JAVA STORES column lists the Java trust stores without the root."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "NOTES") {
+		t.Errorf("these should not be notes:\n%s", text)
+	}
+
+	report.TrustStores[1].NotInSystemStore, report.TrustStores[1].MissingAddedLocally = 0, nil
+	out.Reset()
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	if text := out.String(); strings.Contains(text, "NOT IN JAVA STORES") || strings.Contains(text, "NOT IN SYSTEM STORE column") {
+		t.Errorf("nothing to say, but:\n%s", text)
+	}
+}
+
+// TestHostJavaTables checks that the Java installations are one table, best
+// first, with each one's post-quantum answer and the policy's verdict as
+// in TLS AND SSH SOFTWARE (with the weaknesses it allows), and that the
+// known weaknesses have no table of their own. FOLLOWS SYSTEM CRYPTO
+// POLICY is shown only on a machine with a system crypto policy.
+func TestHostJavaTables(t *testing.T) {
+	checks := func(rsa string) []hostscan.JavaCheck {
+		return []hostscan.JavaCheck{{Name: "TLS 1.0", Status: "disabled"},
+			{Name: "RSA key exchange", Status: rsa, Classification: "non-compliant"}}
+	}
+	report := &hostscan.Report{Mode: "host", Problems: []string{}, Java: []hostscan.Java{
+		{Path: "/usr/lib/jvm/java-11", Version: "11.0.20", Providers: []string{"SUN", "SunEC"}, Checks: checks("allowed"),
+			FollowsCryptoPolicy: "not applicable", Classification: "non-compliant", Reason: "Java-9-to-23: no post-quantum key exchange"},
+		{Path: "/usr/lib/jvm/java-27", Version: "27.0.1", Checks: checks("disabled"),
+			FollowsCryptoPolicy: "not applicable", Classification: "recommended"}},
+		PQReadiness: &hostscan.PQReadiness{Parts: []hostscan.PQPart{
+			{Protocol: "TLS", What: "Java 11.0.20", Path: "/usr/lib/jvm/java-11", PostQuantum: hostscan.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
+			{Protocol: "TLS", What: "Java 27.0.1", Path: "/usr/lib/jvm/java-27", PostQuantum: hostscan.ReadyYes, Why: "TLS offers ML-KEM"}}}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{"JAVA          POST-QUANTUM                                        COMPLIANCE",
+		"Java 11.0.20  no (X25519MLKEM768 is not in this Java's TLS code)  non-compliant; also allows: RSA key exchange  /usr/lib/jvm/java-11",
+		"Java 27.0.1   yes (TLS offers ML-KEM)", "recommended", "SUN, SunEC", "TRUST STORE"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "WEAKNESS") {
+		t.Errorf("the known weaknesses table is in the JSON report only:\n%s", text)
+	}
+	// Best first: the Java whose TLS can use ML-KEM before the one that
+	// cannot, although it was found second.
+	if strings.Index(text, "Java 27.0.1   yes") > strings.Index(text, "Java 11.0.20  no") {
+		t.Errorf("Java 27 should come first:\n%s", text)
+	}
+	if strings.Contains(text, "CRYPTO POLICY") {
+		t.Errorf("no system crypto policy here, but:\n%s", text)
+	}
+
+	report.Java[0].FollowsCryptoPolicy, report.Java[0].CryptoPolicyHow = "yes", "java.security"
+	out.Reset()
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	if text := out.String(); !strings.Contains(text, "FOLLOWS SYSTEM CRYPTO POLICY") || !strings.Contains(text, "yes, through java.security") {
+		t.Errorf("the system crypto policy column is missing:\n%s", text)
+	}
+}
+
+// TestPolicyOrder checks the order within one answer: the policy's best
+// verdict first, "not assessed" last.
+func TestPolicyOrder(t *testing.T) {
+	cells := []string{"not assessed", "non-compliant (end of life)", "unclassified", "acceptable", "recommended", "non-compliant; also allows: SHA-1"}
+	for i, want := range []int{4, 2, 3, 1, 0, 2} {
+		if got := policyOrder(cells[i]); got != want {
+			t.Errorf("%q: got %d, want %d", cells[i], got, want)
+		}
+	}
+}
+
+// TestQuantumNoteNotShown checks that the explanation of
+// "quantum-vulnerable" is left out of the readable report's NOTES, while
+// the other notes stay (the JSON report keeps it: it is not changed here).
+func TestQuantumNoteNotShown(t *testing.T) {
+	report := &hostscan.Report{Mode: "host", Problems: []string{}, Notes: []string{"a note", policy.QuantumNote}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	if text := out.String(); !strings.Contains(text, "* a note") || strings.Contains(text, "Shor") {
+		t.Errorf("NOTES should hold the note only:\n%s", text)
+	}
+	if len(report.Notes) != 2 {
+		t.Errorf("the report's own notes were changed: %q", report.Notes)
+	}
+}
+
+// TestHostNotFromPackage checks that a file no package owns is said so in
+// its PATH cell, with one line under the table explaining it, instead of
+// a note each.
+func TestHostNotFromPackage(t *testing.T) {
+	report := &hostscan.Report{Mode: "host", Problems: []string{},
+		Libraries: []hostscan.Library{
+			{Name: "OpenSSL", UpstreamVersion: "3.1.4", Path: "/opt/app/libcrypto.so.3", NotFromPackage: true},
+			{Name: "Libgcrypt", UpstreamVersion: "1.11.0", Path: "/usr/lib/libgcrypt.so.20"}},
+		Java: []hostscan.Java{{Path: "/opt/soapui/jre", Version: "16.0.2", NotFromPackage: true}},
+		PQReadiness: &hostscan.PQReadiness{Parts: []hostscan.PQPart{
+			{Protocol: "TLS", What: "OpenSSL 3.1.4", Path: "/opt/app/libcrypto.so.3", PostQuantum: hostscan.ReadyNo},
+			{Protocol: "TLS", What: "Java 16.0.2", Path: "/opt/soapui/jre", PostQuantum: hostscan.ReadyNo}}}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{"/opt/app/libcrypto.so.3 (not from a package)", "/opt/soapui/jre (not from a package)",
+		"Note: where \"(not from a package)\" is shown after a path, the system's package manager did not install that file, therefore system updates cannot update it."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "libgcrypt.so.20 (not from a package)") || strings.Count(text, "is shown after a path") != 1 {
+		t.Errorf("only the files no package owns are marked, and explained once:\n%s", text)
+	}
+}
+
+// TestNewerVersion checks the version order used for Java installations.
+func TestNewerVersion(t *testing.T) {
+	for _, test := range []struct {
+		a, b  string
+		newer bool
+	}{{"27.0.1", "21.0.13.1", true}, {"21.0.13.1", "21.0.13", true}, {"1.8.0_481", "1.8.0_471", true},
+		{"17.0.19", "21.0.1", false}, {"", "11", false}} {
+		if got := newerVersion(test.a, test.b); got != test.newer {
+			t.Errorf("newerVersion(%q, %q) = %v", test.a, test.b, got)
 		}
 	}
 }

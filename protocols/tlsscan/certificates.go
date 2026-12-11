@@ -24,7 +24,9 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/asn1"
 	"encoding/hex"
+	"math/big"
 	"sort"
 )
 
@@ -271,8 +273,64 @@ func DescribePublicKey(certificate *x509.Certificate) PublicKeyReport {
 		// ("ML-DSA-65"), as in the TLS signature scheme names.
 		return PublicKeyReport{Algorithm: key.Parameters().String()}
 	}
+	// An RSA key marked for RSA-PSS signatures only, which Go's
+	// certificate reader leaves unread (some roots made since 2025 have
+	// one). It is an RSA key like any other, so it is reported as one.
+	if bits, ok := rsaPSSKeyBits(certificate.RawSubjectPublicKeyInfo); ok {
+		return PublicKeyReport{Algorithm: "RSA", Bits: bits}
+	}
+	if certificate.PublicKeyAlgorithm == x509.UnknownPublicKeyAlgorithm {
+		// Go knows nothing about it: name the type by its number (OID)
+		// rather than writing Go's "0".
+		if oid, ok := publicKeyOID(certificate.RawSubjectPublicKeyInfo); ok {
+			return PublicKeyReport{Algorithm: "unknown key type " + oid.String()}
+		}
+		return PublicKeyReport{Algorithm: "unknown key type"}
+	}
 	// Anything else (for example DSA): report what Go calls it.
 	return PublicKeyReport{Algorithm: certificate.PublicKeyAlgorithm.String()}
+}
+
+// oidRSAPSS marks a public key as an RSA key for RSA-PSS signatures only
+// (id-RSASSA-PSS, RFC 4055).
+var oidRSAPSS = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 10}
+
+// subjectPublicKeyInfo is the part of a certificate that holds its public
+// key: the key type (an OID, with settings that are not needed here) and
+// the key itself.
+type subjectPublicKeyInfo struct {
+	Algorithm struct {
+		Algorithm  asn1.ObjectIdentifier
+		Parameters asn1.RawValue `asn1:"optional"`
+	}
+	PublicKey asn1.BitString
+}
+
+// publicKeyOID gives the key type of a certificate's public key.
+func publicKeyOID(raw []byte) (asn1.ObjectIdentifier, bool) {
+	var info subjectPublicKeyInfo
+	if rest, err := asn1.Unmarshal(raw, &info); err != nil || len(rest) > 0 {
+		return nil, false
+	}
+	return info.Algorithm.Algorithm, true
+}
+
+// rsaPSSKeyBits gives the size of an RSA-PSS public key; ok is false if
+// the key is of another type or cannot be read. The key is written as an
+// ordinary RSA key would be: its modulus and its exponent.
+func rsaPSSKeyBits(raw []byte) (bits int, ok bool) {
+	var info subjectPublicKeyInfo
+	if rest, err := asn1.Unmarshal(raw, &info); err != nil || len(rest) > 0 || !info.Algorithm.Algorithm.Equal(oidRSAPSS) {
+		return 0, false
+	}
+	var key struct {
+		Modulus  *big.Int
+		Exponent int
+	}
+	if rest, err := asn1.Unmarshal(info.PublicKey.Bytes, &key); err != nil || len(rest) > 0 || key.Modulus == nil {
+		return 0, false
+	}
+	return key.Modulus.BitLen(), true
 }
 
 // sha256Fingerprint returns a certificate's SHA-256 fingerprint in hex,

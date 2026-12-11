@@ -125,6 +125,10 @@ func tlsMLKEMRefused(values map[string]string) bool {
 	return disabledList(values, tlsSetting).fully([]string{"X25519MLKEM768"})
 }
 
+// groupAbsentNote explains why a Java has no ML-KEM in TLS when its files
+// were searched (tlsgroups.go).
+const groupAbsentNote = "X25519MLKEM768 is not in this Java's TLS code"
+
 // tlsMLKEMNote explains why a Java 27 or later has no ML-KEM in TLS.
 const tlsMLKEMNote = "jdk.tls.disabledAlgorithms refuses X25519MLKEM768, so TLS offers no ML-KEM"
 

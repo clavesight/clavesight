@@ -194,10 +194,12 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		switch {
 		case slices.Contains(j.Capabilities, java.CapabilityTLSMLKEM):
 			part.PostQuantum, part.Why = ReadyYes, "TLS offers X25519MLKEM768"
+		case slices.Contains(j.Capabilities, java.CapabilityTLSMLKEMBackport):
+			part.PostQuantum, part.Why = ReadyUnknown, "X25519MLKEM768 backported into this Java; whether it is on by default is not known"
 		case j.CapabilitiesNote != "":
 			part.PostQuantum, part.Why = ReadyNo, j.CapabilitiesNote
 		default:
-			part.PostQuantum, part.Why = ReadyNo, "TLS offers ML-KEM only from Java 27"
+			part.PostQuantum, part.Why = ReadyNo, "no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)"
 		}
 		r.Parts = append(r.Parts, part)
 	}

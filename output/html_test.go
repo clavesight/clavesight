@@ -160,12 +160,13 @@ func TestHTMLOfEverythingIsSafe(t *testing.T) {
 // a value is coloured, and the word stays in the text.
 func TestHTMLClassificationColour(t *testing.T) {
 	for value, want := range map[string]string{
-		"recommended":                  `<span class="recommended">recommended</span>`,
-		"non-compliant (SHA-1: old)":   `<span class="non-compliant">non-compliant</span> (SHA-1: old)`,
-		"acceptable":                   `<span class="acceptable">acceptable</span>`,
-		"recommendedly not":            "recommendedly not",
-		"RSA 2048 [acceptable (fine)]": "RSA 2048 [acceptable (fine)]",
-		"<b>x</b> & \"y\"":             "&lt;b&gt;x&lt;/b&gt; &amp; &#34;y&#34;",
+		"recommended":                       `<span class="recommended">recommended</span>`,
+		"non-compliant (SHA-1: old)":        `<span class="non-compliant">non-compliant</span> (SHA-1: old)`,
+		"acceptable":                        `<span class="acceptable">acceptable</span>`,
+		"non-compliant; also allows: SHA-1": `<span class="non-compliant">non-compliant</span>; also allows: SHA-1`,
+		"recommendedly not":                 "recommendedly not",
+		"RSA 2048 [acceptable (fine)]":      "RSA 2048 [acceptable (fine)]",
+		"<b>x</b> & \"y\"":                  "&lt;b&gt;x&lt;/b&gt; &amp; &#34;y&#34;",
 	} {
 		if got := htmlText(value); got != want {
 			t.Errorf("htmlText(%q) = %q, want %q", value, got, want)

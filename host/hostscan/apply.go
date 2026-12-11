@@ -15,33 +15,228 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
-// findings collects the summary lists.
+// findings collects the summary lists. Everything found about one item
+// (a Java installation, a Go program, the crypto policy, SChannel) becomes
+// one line, so a machine with many old programs gets one line per program,
+// not one per setting:
+//
+//	Java 17.0.19 (/usr/lib/jvm/java-17) (Java-9-to-23: no ML-KEM ...): allows
+//	Diffie-Hellman groups under 2048 bits (FFDH-1024: ...); allows SHA-1 ...
 type findings struct {
-	nonCompliant []string
-	notCovered   []string
+	nonCompliant itemList
+	notCovered   itemList
 	quantum      bool // a verdict gave policy.QuantumReason
 }
 
-// note records one verdict in the summary lists if it needs attention.
-func (f *findings) note(what string, verdict policy.Verdict) {
-	line := what
-	if verdict.Reason != "" {
-		line += " (" + verdict.Reason + ")"
-	}
+// itemList is one summary list, kept in the order the items were first
+// met.
+type itemList struct {
+	items []*findingItem
+	at    map[string]*findingItem
+}
+
+// findingItem is everything one item needs attention for: its own
+// verdict's reason, if it has one, and each problem with its reason.
+type findingItem struct {
+	name     string
+	reason   string // the item's own verdict (for example its version)
+	problems []findingProblem
+}
+
+type findingProblem struct{ what, reason string }
+
+// note records the verdict on an item as a whole (a library, a key), if
+// it needs attention.
+func (f *findings) note(item string, verdict policy.Verdict) {
+	f.noteAbout(item, "", verdict)
+}
+
+// noteAbout records a verdict on one thing about an item (a setting it
+// allows), if it needs attention. An empty problem means the item itself.
+func (f *findings) noteAbout(item, problem string, verdict policy.Verdict) {
 	if strings.Contains(verdict.Reason, policy.QuantumReason) {
 		f.quantum = true
 	}
 	switch verdict.Classification {
 	case policy.NonCompliant:
-		f.nonCompliant = append(f.nonCompliant, line)
+		f.nonCompliant.add(item, problem, verdict.Reason)
 	case policy.Unclassified:
-		f.notCovered = append(f.notCovered, line)
+		f.notCovered.add(item, problem, verdict.Reason)
 	}
+}
+
+// add puts a problem under its item, starting the item if it is new.
+func (list *itemList) add(item, problem, reason string) {
+	if list.at == nil {
+		list.at = map[string]*findingItem{}
+	}
+	entry := list.at[item]
+	if entry == nil {
+		entry = &findingItem{name: item}
+		list.at[item] = entry
+		list.items = append(list.items, entry)
+	}
+	if problem == "" {
+		entry.reason = reason
+		return
+	}
+	entry.problems = append(entry.problems, findingProblem{problem, reason})
+}
+
+// lines writes each item as one line: the item, its own reason in brackets,
+// then its problems after a colon, separated by semicolons. When every
+// problem starts with the same word ("allows"), it is written once.
+func (list *itemList) lines() []string {
+	out := []string{}
+	for _, entry := range list.items {
+		line := entry.name
+		if entry.reason != "" {
+			line += " (" + entry.reason + ")"
+		}
+		if len(entry.problems) > 0 {
+			verb := commonFirstWord(entry.problems)
+			// Problems that fail only because they are classical public-key
+			// cryptography share one reason, so they are named together at
+			// the end, as in the server reports' summary.
+			parts, quantum := []string{}, []string{}
+			for _, problem := range entry.problems {
+				part := strings.TrimPrefix(problem.what, verb)
+				if quantumOnly(problem.reason) {
+					quantum = append(quantum, part)
+					continue
+				}
+				if problem.reason != "" {
+					part += " (" + problem.reason + ")"
+				}
+				parts = append(parts, part)
+			}
+			if len(quantum) > 0 {
+				parts = append(parts, strings.Join(quantum, ", ")+" ("+policy.QuantumReason+")")
+			}
+			line += ": " + verb + strings.Join(parts, "; ")
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// quantumOnly says whether a reason is only "quantum-vulnerable", for one
+// or more primitives ("ECDSA, P-256: quantum-vulnerable").
+func quantumOnly(reason string) bool {
+	if reason == "" {
+		return false
+	}
+	for _, part := range strings.Split(reason, "; ") {
+		if !strings.HasSuffix(part, ": "+policy.QuantumReason) {
+			return false
+		}
+	}
+	return true
+}
+
+// commonFirstWord is the first word and its space ("allows ") when every
+// problem starts with it, and more than one problem does; otherwise "".
+func commonFirstWord(problems []findingProblem) string {
+	if len(problems) < 2 {
+		return ""
+	}
+	first, _, found := strings.Cut(problems[0].what, " ")
+	if !found {
+		return ""
+	}
+	for _, problem := range problems[1:] {
+		if !strings.HasPrefix(problem.what, first+" ") {
+			return ""
+		}
+	}
+	return first + " "
+}
+
+// The names of the items in the findings that are libraries and programs,
+// which the host report shows in its CRYPTOGRAPHY FOUND table instead of
+// among the findings (output/hostfound.go). Both use these, so they agree.
+
+// LibraryItem names a library in the findings.
+func LibraryItem(l Library) string {
+	return "Library: " + strings.TrimSpace(l.Name+" "+l.UpstreamVersion) + " (" + l.Path + ")"
+}
+
+// JavaItem names a Java installation in the findings.
+func JavaItem(j Java) string {
+	return strings.TrimSpace("Java "+j.Version) + " (" + j.Path + ")"
+}
+
+// OpenSSHServerItem names an OpenSSH server in the findings, by its
+// sshd_config.
+func OpenSSHServerItem(s SSHServer) string {
+	return versionText("OpenSSH server", s.Version) + " (" + s.Path + ")"
+}
+
+// OpenSSHClientItem names an OpenSSH client in the findings, by its
+// ssh_config.
+func OpenSSHClientItem(c SSHClient) string {
+	return versionText("OpenSSH client", c.Version) + " (" + c.Path + ")"
+}
+
+// opensshPrimitive gives the policy rule name for the OpenSSH server or
+// client whose settings are at path, from its readiness answer: pq when it
+// uses a post-quantum key exchange, noPQ when it does not, "" when that is
+// not known (then it is not classified).
+func opensshPrimitive(report *Report, path, pq, noPQ string) string {
+	if report.PQReadiness == nil {
+		return ""
+	}
+	for _, part := range report.PQReadiness.Parts {
+		if part.Protocol != "SSH" || part.Path != path {
+			continue
+		}
+		switch part.PostQuantum {
+		case ReadyYes:
+			return pq
+		case ReadyNo:
+			return noPQ
+		}
+	}
+	return ""
+}
+
+// JavaLibraryPart gives an archive library's part as people call it:
+// "org.bouncycastle:bcprov-jdk18on" (from pom.properties) and
+// "bcprov-jdk15on" become "bcprov"; "bcprov" stays as it is.
+func JavaLibraryPart(l JavaLibrary) string {
+	part := l.Artifact
+	if at := strings.LastIndex(part, ":"); at >= 0 {
+		part = part[at+1:]
+	}
+	if at := strings.Index(part, "-jdk"); at > 0 {
+		part = part[:at]
+	}
+	return part
+}
+
+// JavaLibraryItem names a library inside a Java archive in the findings.
+func JavaLibraryItem(l JavaLibrary) string {
+	where := l.Archive
+	if l.Inside != "" {
+		where += "!" + l.Inside
+	}
+	return strings.TrimSpace(l.Name+" "+l.Version) + " (" + JavaLibraryPart(l) + ", " + where + ")"
+}
+
+// GoItem names a Go program in the findings.
+func GoItem(g GoProgram) string {
+	return "Go program " + g.Path + " (" + g.GoVersion + ")"
+}
+
+// DotNetItem names a .NET Framework program in the findings.
+func DotNetItem(d DotNetProgram) string {
+	return ".NET Framework program " + d.Path + " (" + d.Why + ")"
 }
 
 // classify applies the policy to the whole report.
@@ -58,7 +253,7 @@ func classify(report *Report, p *policy.Policy) {
 		}
 		verdict := p.Classify(policy.ProtocolHost, library.Name, library.Primitives)
 		library.Classification, library.Reason = verdict.Classification, verdict.Reason
-		f.note("Library: "+strings.TrimSpace(library.Name+" "+library.UpstreamVersion)+" ("+library.Path+")", verdict)
+		f.note(LibraryItem(*library), verdict)
 	}
 
 	// Encrypted volumes: the data cipher, and the public-key algorithm of
@@ -87,7 +282,7 @@ func classify(report *Report, p *policy.Policy) {
 	// refuse.
 	for i := range report.Java {
 		j := &report.Java[i]
-		where := strings.TrimSpace("Java "+j.Version) + " (" + j.Path + ")"
+		where := JavaItem(*j)
 		if len(j.Primitives) > 0 {
 			verdict := p.Classify(policy.ProtocolHost, "Java", j.Primitives)
 			j.Classification, j.Reason = verdict.Classification, verdict.Reason
@@ -100,11 +295,11 @@ func classify(report *Report, p *policy.Policy) {
 			}
 			verdict := p.Classify(policy.ProtocolHost, check.Name, check.Primitives)
 			check.Classification, check.Reason = verdict.Classification, verdict.Reason
-			what := where + " allows " + check.Name
+			what := "allows " + check.Name
 			if check.Detail != "" {
 				what += " (" + check.Detail + ")"
 			}
-			f.note(what, verdict)
+			f.noteAbout(where, what, verdict)
 		}
 	}
 
@@ -113,14 +308,14 @@ func classify(report *Report, p *policy.Policy) {
 		d := &report.DotNetPrograms[i]
 		verdict := p.Classify(policy.ProtocolHost, ".NET", d.Primitives)
 		d.Classification, d.Reason = verdict.Classification, verdict.Reason
-		f.note(".NET Framework program "+d.Path+" ("+d.Why+")", verdict)
+		f.note(DotNetItem(*d), verdict)
 	}
 
 	// Go programs found by the disk search: what their TLS offers by
 	// default, and each older behaviour they still allow.
 	for i := range report.GoPrograms {
 		g := &report.GoPrograms[i]
-		where := "Go program " + g.Path + " (" + g.GoVersion + ")"
+		where := GoItem(*g)
 		if len(g.Primitives) > 0 {
 			verdict := p.Classify(policy.ProtocolHost, "Go", g.Primitives)
 			g.Classification, g.Reason = verdict.Classification, verdict.Reason
@@ -133,7 +328,7 @@ func classify(report *Report, p *policy.Policy) {
 			}
 			verdict := p.Classify(policy.ProtocolHost, check.Name, check.Primitives)
 			check.Classification, check.Reason = verdict.Classification, verdict.Reason
-			f.note(where+" allows "+check.Name+" ("+check.Setting+")", verdict)
+			f.noteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
 		}
 	}
 
@@ -146,22 +341,22 @@ func classify(report *Report, p *policy.Policy) {
 			what       string
 			algorithms []Algorithm
 		}{
-			{policy.ProtocolTLS, "", "Crypto policy allows TLS version", c.TLSVersions},
-			{policy.ProtocolTLS, policy.UseKeyExchange, "Crypto policy allows TLS group", c.TLSGroups},
-			{policy.ProtocolTLS, policy.UseEndEntity, "Crypto policy allows TLS signature scheme", c.TLSSignatureSchemes},
-			{policy.ProtocolSSH, policy.UseKeyExchange, "Crypto policy allows SSH server key exchange", c.SSHServerKeyExchange},
-			{policy.ProtocolSSH, policy.UseEndEntity, "Crypto policy allows SSH server host key algorithm", c.SSHServerHostKeys},
-			{policy.ProtocolTLS, policy.UseKeyExchange, "Crypto policy allows GnuTLS group", c.GnuTLSGroups},
-			{policy.ProtocolTLS, policy.UseKeyExchange, "Crypto policy allows NSS group", c.NSSGroups},
-			{policy.ProtocolSSH, policy.UseKeyExchange, "Crypto policy allows libssh key exchange", c.LibsshKeyExchange},
-			{policy.ProtocolSSH, policy.UseKeyExchange, "Crypto policy allows SSH client key exchange", c.SSHClientKeyExchange},
+			{policy.ProtocolTLS, "", "allows TLS version", c.TLSVersions},
+			{policy.ProtocolTLS, policy.UseKeyExchange, "allows TLS group", c.TLSGroups},
+			{policy.ProtocolTLS, policy.UseEndEntity, "allows TLS signature scheme", c.TLSSignatureSchemes},
+			{policy.ProtocolSSH, policy.UseKeyExchange, "allows SSH server key exchange", c.SSHServerKeyExchange},
+			{policy.ProtocolSSH, policy.UseEndEntity, "allows SSH server host key algorithm", c.SSHServerHostKeys},
+			{policy.ProtocolTLS, policy.UseKeyExchange, "allows GnuTLS group", c.GnuTLSGroups},
+			{policy.ProtocolTLS, policy.UseKeyExchange, "allows NSS group", c.NSSGroups},
+			{policy.ProtocolSSH, policy.UseKeyExchange, "allows libssh key exchange", c.LibsshKeyExchange},
+			{policy.ProtocolSSH, policy.UseKeyExchange, "allows SSH client key exchange", c.SSHClientKeyExchange},
 		}
 		for _, list := range lists {
 			for i := range list.algorithms {
 				algorithm := &list.algorithms[i]
 				verdict := p.ClassifyAs(list.protocol, list.use, algorithm.Name, algorithm.Primitives)
 				algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
-				f.note(list.what+": "+algorithm.Name, verdict)
+				f.noteAbout("Crypto policy "+c.Name, list.what+" "+algorithm.Name, verdict)
 			}
 		}
 	}
@@ -192,6 +387,43 @@ func classify(report *Report, p *policy.Policy) {
 			verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, name, key.Algorithm.Primitives)
 			key.Algorithm.Classification, key.Algorithm.Reason = verdict.Classification, verdict.Reason
 			f.note("SSH server host key "+key.Path+": "+name, verdict)
+		}
+	}
+
+	// Bouncy Castle's algorithms part, judged on having ML-KEM's classes.
+	// The other parts (bcpkix, bcmail, ...) hold no algorithms of their
+	// own, and the other libraries found in archives have no rules yet.
+	for i := range report.JavaLibraries {
+		l := &report.JavaLibraries[i]
+		if part := JavaLibraryPart(*l); l.Name != "Bouncy Castle" || (part != "bcprov" && part != "bc-fips") {
+			continue
+		}
+		primitive := java.PrimitiveBouncyCastleNoPQ
+		if slices.Contains(l.Capabilities, "ML-KEM") {
+			primitive = java.PrimitiveBouncyCastlePQ
+		}
+		verdict := p.Classify(policy.ProtocolHost, l.Name, []string{primitive})
+		l.Classification, l.Reason = verdict.Classification, verdict.Reason
+		f.note(JavaLibraryItem(*l), verdict)
+	}
+
+	// OpenSSH itself, judged on the key exchanges it really uses: its
+	// built-in list, or what its settings make of it. Without this, an
+	// sshd_config that sets nothing would leave sshd unjudged.
+	for i := range report.SSHServers {
+		server := &report.SSHServers[i]
+		if primitive := opensshPrimitive(report, server.Path, sysconfig.PrimitiveSSHServerPQ, sysconfig.PrimitiveSSHServerNoPQ); primitive != "" {
+			verdict := p.Classify(policy.ProtocolHost, "OpenSSH server", []string{primitive})
+			server.Classification, server.Reason = verdict.Classification, verdict.Reason
+			f.note(OpenSSHServerItem(*server), verdict)
+		}
+	}
+	for i := range report.SSHClients {
+		client := &report.SSHClients[i]
+		if primitive := opensshPrimitive(report, client.Path, sysconfig.PrimitiveSSHClientPQ, sysconfig.PrimitiveSSHClientNoPQ); primitive != "" {
+			verdict := p.Classify(policy.ProtocolHost, "OpenSSH client", []string{primitive})
+			client.Classification, client.Reason = verdict.Classification, verdict.Reason
+			f.note(OpenSSHClientItem(*client), verdict)
 		}
 	}
 
@@ -254,16 +486,16 @@ func classify(report *Report, p *policy.Policy) {
 	if s := report.SChannel; s != nil {
 		for i := range s.Protocols {
 			version := &s.Protocols[i]
-			classifySChannel(f, p, "", version, "SChannel ("+version.Side+") allows "+version.Name)
+			classifySChannel(f, p, "", version, "allows "+version.Name+" ("+version.Side+")")
 		}
 		lists := []struct {
 			use     string // see policy.ClassifyAs
 			what    string
 			entries []SChannelEntry
 		}{
-			{"", "SChannel allows cipher suite ", s.CipherSuites},
-			{policy.UseKeyExchange, "SChannel allows group ", s.Groups},
-			{policy.UseEndEntity, "SChannel allows signature scheme ", s.SignatureSchemes},
+			{"", "allows cipher suite ", s.CipherSuites},
+			{policy.UseKeyExchange, "allows group ", s.Groups},
+			{policy.UseEndEntity, "allows signature scheme ", s.SignatureSchemes},
 		}
 		for _, list := range lists {
 			for i := range list.entries {
@@ -277,18 +509,18 @@ func classify(report *Report, p *policy.Policy) {
 			}
 			verdict := p.Classify(policy.ProtocolTLS, k.Name, k.Primitives)
 			k.Classification, k.Reason = verdict.Classification, verdict.Reason
-			f.note("SChannel accepts keys down to "+strconv.Itoa(k.Bits)+" bits for "+k.Name+" ("+k.Setting+")", verdict)
+			f.noteAbout("SChannel", "accepts keys down to "+strconv.Itoa(k.Bits)+" bits for "+k.Name+" ("+k.Setting+")", verdict)
 		}
 	}
 
 	classifyTrustStores(report, p, f)
 	classifyCertificates(report, p, f)
 
-	report.NonCompliant = append(report.NonCompliant, f.nonCompliant...)
+	report.NonCompliant = append(report.NonCompliant, f.nonCompliant.lines()...)
 	if f.quantum && !slices.Contains(report.Notes, policy.QuantumNote) {
 		report.Notes = append(report.Notes, policy.QuantumNote)
 	}
-	report.NotCoveredByPolicy = append(report.NotCoveredByPolicy, f.notCovered...)
+	report.NotCoveredByPolicy = append(report.NotCoveredByPolicy, f.notCovered.lines()...)
 }
 
 // classifySChannel classifies one SChannel entry that can be used:
@@ -305,7 +537,7 @@ func classifySChannel(f *findings, p *policy.Policy, use string, e *SChannelEntr
 	} else if strings.HasPrefix(e.Setting, "Windows default") {
 		what += " (" + e.Setting + ")"
 	}
-	f.note(what, verdict)
+	f.noteAbout("SChannel", what, verdict)
 }
 
 // classifyTrustStores classifies the key of every trusted root with the

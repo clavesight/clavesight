@@ -139,7 +139,7 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport) {
 	heading(text, "EXTENSIONS SENT (in order)")
 	line(text, 2, noneIfEmpty(strings.Join(report.Extensions, ", ")))
 
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }
 
@@ -171,7 +171,7 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	}
 	table(text, 2, rows)
 
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }
 
@@ -231,6 +231,6 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	}
 	writeList(text, "FEATURES ANNOUNCED", report.Features)
 	writeList(text, "VENDOR IDS", report.VendorIDs)
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }

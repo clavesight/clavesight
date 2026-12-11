@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/mdtext"
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
@@ -276,7 +277,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 		writeCertificate(text, i+1, certificate)
 	}
 
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }
 
@@ -481,7 +482,7 @@ func writeSSH(text *document, report *sshscan.Report) {
 		table(text, 4, rows)
 	}
 
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }
 
@@ -548,7 +549,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 		bullet(text, feature)
 	}
 
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }
 
@@ -581,7 +582,7 @@ func writeVNC(text *document, report *vncscan.Report) {
 		rows = append(rows, []string{t.Name, size, verdict})
 	}
 	table(text, 2, rows)
-	writeList(text, "VNC NOTES", report.Notes)
+	writeList(text, "VNC NOTES", readableNotes(report.Notes))
 	writeList(text, "VNC PROBLEMS", report.Problems)
 }
 
@@ -605,7 +606,7 @@ func writeOracle(text *document, report *oraclescan.Report) {
 	table(text, 2, rows)
 
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }
 
@@ -631,7 +632,7 @@ func writePPTP(text *document, report *pptpscan.Report) {
 	table(text, 2, rows)
 
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
-	writeList(text, "NOTES", report.Notes)
+	writeList(text, "NOTES", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", report.Problems)
 }
 
@@ -685,6 +686,22 @@ func writeFindings(text *document, nonCompliant []string, notCovered []string, p
 	}
 	// Gaps in the policy are only worth a section when there are some.
 	writeList(text, "NOT COVERED BY POLICY", notCovered)
+}
+
+// readableNotes gives the notes a readable report shows: all of them but
+// the explanation of "quantum-vulnerable" (policy.QuantumNote), which
+// defines a word rather than saying anything about the scan. Readers of a
+// post-quantum report know the word, the summary lines say what is at
+// risk, and the README explains it; the JSON report keeps the note for
+// programs reading the results (the user's choice, 2026-12-11).
+func readableNotes(notes []string) []string {
+	kept := []string{}
+	for _, n := range notes {
+		if n != policy.QuantumNote {
+			kept = append(kept, n)
+		}
+	}
+	return kept
 }
 
 // classText shows a classification with its reason, for example
@@ -833,7 +850,26 @@ func orderNote(text *document, preference string) {
 	}
 }
 
+// explain writes the short sentence under a section's heading that says
+// what the section is about, for a reader new to the subject.
+func explain(text *document, sentence string) {
+	if text.markdown {
+		// A blank line after it too, so a list that follows starts on
+		// its own, as after a heading.
+		fmt.Fprintf(text, "\n%s\n\n", mdtext.Escape(sentence))
+		return
+	}
+	note(text, sentence)
+}
+
 func note(text *document, line string) {
+	noteAt(text, 2, line)
+}
+
+// noteAt is note indented like the table it explains, in plain text. On
+// the web page a note is grey: grey text explains the report (what a
+// section covers, what a column means), black text is what was found.
+func noteAt(text *document, indent int, line string) {
 	if text.html {
 		htmlParagraph(text, "note", line)
 		return
@@ -842,7 +878,7 @@ func note(text *document, line string) {
 		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(line))
 		return
 	}
-	fmt.Fprintln(text, "  "+line)
+	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)
 }
 
 // label writes a line that introduces the table or list below it, indented

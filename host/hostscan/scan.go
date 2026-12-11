@@ -39,6 +39,10 @@ type Options struct {
 	// SkipPaths (-skip-path) are left out.
 	SearchPaths []string
 	SkipPaths   []string
+
+	// IncludeCaches (-include-caches) searches caches too, which the disk
+	// search otherwise leaves out (disksearch/cache.go).
+	IncludeCaches bool
 }
 
 // Scan scans the machine it runs on. It always returns a report: anything
@@ -102,9 +106,8 @@ func Scan(options Options) *Report {
 	if options.root == "/" && len(starts) == 0 {
 		starts, mounted, release = mountContainers(report)
 	}
-	defer func() { release() }()                                 // also if the scan fails part-way
-	collectDisk(report, options.root, starts, options.SkipPaths) // disksearch.go
-	noteJavaNamedGroups(report)
+	defer func() { release() }()                                                        // also if the scan fails part-way
+	collectDisk(report, options.root, starts, options.SkipPaths, options.IncludeCaches) // disksearch.go
 	// The trust stores (truststore.go), after the Java installations
 	// (also those the disk search found), whose own lists are among them;
 	// a root is expired if it was when the scan started.

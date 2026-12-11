@@ -227,6 +227,10 @@ type Library struct {
 
 	// Package is the installed package the file belongs to, if any.
 	Package *Package `json:"package,omitempty"`
+	// NotFromPackage: packages could be listed, and none owns the file,
+	// so it was installed by hand or by other software and is not
+	// updated with the system.
+	NotFromPackage bool `json:"not_from_package,omitempty"`
 
 	// Capabilities are notable things the library can do, such as
 	// "TLS 1.3" or "ML-KEM"; Primitives are what the policy classifies.
@@ -278,6 +282,12 @@ type SSHServer struct {
 	// unless they come from the crypto policy (listed there).
 	KeyExchange []Algorithm `json:"key_exchange"`
 
+	// Classification and Reason judge sshd itself on the key exchanges it
+	// really uses (its built-in list or what the setting makes of it), as
+	// the readiness answer works them out. Empty when that is not known.
+	Classification string `json:"classification,omitempty"`
+	Reason         string `json:"reason,omitempty"`
+
 	// HostKeyAlgorithmsSetting is HostKeyAlgorithms as written ("" if not
 	// set: sshd's default, every algorithm for its host keys), in
 	// HostKeyAlgorithmsSetIn, and HostKeyAlgorithms the names it allows or
@@ -326,6 +336,12 @@ type SSHClient struct {
 	// KeyExchange lists the names the setting allows or adds, classified,
 	// unless they come from the crypto policy (listed there).
 	KeyExchange []Algorithm `json:"key_exchange"`
+
+	// Classification and Reason judge ssh itself on the key exchanges it
+	// really uses (its built-in list or what the setting makes of it), as
+	// the readiness answer works them out. Empty when that is not known.
+	Classification string `json:"classification,omitempty"`
+	Reason         string `json:"reason,omitempty"`
 
 	// HostAuthorities are the "@cert-authority" lines of the machine's
 	// known hosts file: keys of authorities whose host certificates the
@@ -673,6 +689,9 @@ type Java struct {
 
 	// Package is the package it came from, if a package manager knows.
 	Package *Package `json:"package,omitempty"`
+	// NotFromPackage: packages could be listed, and none owns this Java,
+	// so it is not updated with the system.
+	NotFromPackage bool `json:"not_from_package,omitempty"`
 
 	Capabilities []string `json:"capabilities"`
 	// CapabilitiesNote says why some are missing: Red Hat's Java in FIPS
@@ -783,6 +802,12 @@ type JavaLibrary struct {
 
 	IdentifiedBy string   `json:"identified_by"`
 	Capabilities []string `json:"capabilities"`
+
+	// Classification and Reason: the policy's verdict, for Bouncy
+	// Castle's algorithms part (bcprov, bc-fips) only; empty for the
+	// other parts, which use those algorithms, and other libraries.
+	Classification string `json:"classification,omitempty"`
+	Reason         string `json:"reason,omitempty"`
 }
 
 // DiskSearch says what the disk search covered.

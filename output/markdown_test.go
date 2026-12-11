@@ -267,15 +267,15 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"# Clavesight host report\n",
 		"- **Machine:** web01\n",
 		"- **System:** Red Hat Enterprise Linux 9.9 (Plow) (rhel)\n",
-		"## NON-COMPLIANT FINDINGS\n\n- Library: OpenSSL 1.0.2\n",
-		"## CRYPTOGRAPHIC LIBRARIES\n",
-		"| OpenSSL | 3.5.9 | /usr/lib64/libcrypto.so.3 | recommended |\n",
-		"OpenSSL (/usr/lib64/libcrypto.so.3): package openssl-libs 3.5.9-1.el9\\_9\n",
-		"## CRYPTO POLICY: DEFAULT:PQ\n",
+		"## TLS AND SSH SOFTWARE\n",
+		"| NAME | FOR | POST-QUANTUM | REASON | COMPLIANCE | IN USE BY | PATH |\n",
+		"| OpenSSL 3.5.9 |  | unknown | this report has no readiness answers | recommended |  | /usr/lib64/libcrypto.so.3 |\n",
+		"## CRYPTO POLICY\n",
 		"### TLS versions (OpenSSL)\n",
 		"| TLS 1.2 | acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",
 		"(not set by the policy)\n",
-		"## NOTES\n\n- a note\n",
+		"## OTHER NON-COMPLIANT FINDINGS\n\nNon-compliant items not shown in the sections above.\n\n- Library: OpenSSL 1.0.2\n",
+		"## NOTES\n\nOther things the scan found worth knowing.\n\n- a note\n",
 	} {
 		if !strings.Contains(markdown, want) {
 			t.Errorf("the Markdown is missing %q\n--- output ---\n%s", want, markdown)

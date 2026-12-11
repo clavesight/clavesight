@@ -87,7 +87,9 @@ func writeHTMLPage(w io.Writer, text *document) error {
 }
 
 // classWords are the words a classification starts with. A cell that
-// starts with one has it coloured. This means a scanned name that happens
+// starts with one, followed by nothing, " (" (its reason) or ";" (more
+// after it, as in the host report's COMPLIANCE column: "non-compliant; also
+// allows: ..."), has it coloured. This means a scanned name that happens
 // to begin with the word is coloured too; that changes only its colour.
 var classWords = []string{"recommended", "acceptable", "non-compliant", "unclassified"}
 
@@ -115,7 +117,7 @@ var summaryColours = []struct{ match, word, class string }{
 func htmlText(value string) string {
 	flat := oneLine(value)
 	for _, word := range classWords {
-		if flat == word || strings.HasPrefix(flat, word+" (") {
+		if flat == word || strings.HasPrefix(flat, word+" (") || strings.HasPrefix(flat, word+";") {
 			return `<span class="` + word + `">` + word + `</span>` + html.EscapeString(flat[len(word):])
 		}
 	}

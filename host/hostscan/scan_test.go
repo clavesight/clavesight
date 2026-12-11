@@ -121,7 +121,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 	for _, l := range report.Libraries {
 		libraries = append(libraries, l.Name+" "+l.UpstreamVersion+" "+l.Classification+" "+l.Description)
 	}
-	if got := strings.Join(libraries, "; "); got != "GnuTLS 3.6.16 acceptable ; OpenSSL 1.1.1k non-compliant FIPS build" {
+	if got := strings.Join(libraries, "; "); got != "GnuTLS 3.6.16 non-compliant ; OpenSSL 1.1.1k non-compliant FIPS build" {
 		t.Errorf("libraries: %s", got)
 	}
 
@@ -150,8 +150,13 @@ func TestScanSampleRHEL8(t *testing.T) {
 	}
 
 	all := strings.Join(report.NonCompliant, "\n")
-	for _, want := range []string{"Library: OpenSSL 1.1.1k", "Crypto policy allows TLS signature scheme: rsa_pkcs1_sha1 (legacy)",
-		"Crypto policy allows SSH server key exchange: diffie-hellman-group14-sha1", "Crypto policy allows SSH server host key algorithm: ssh-rsa"} {
+	// Everything about the crypto policy is one line; what fails only as
+	// classical public-key cryptography is named together at its end.
+	for _, want := range []string{"Library: OpenSSL 1.1.1k", "Crypto policy DEFAULT: allows ",
+		"TLS signature scheme rsa_pkcs1_sha1 (legacy) (RSA: quantum-vulnerable; SHA-1:",
+		"SSH server key exchange diffie-hellman-group14-sha1 (FFDH-2048: quantum-vulnerable; SHA-1:",
+		"SSH server host key algorithm ssh-rsa (RSA: quantum-vulnerable; SHA-1:",
+		"TLS signature scheme ecdsa_secp256r1_sha256, TLS signature scheme ed25519, SSH server key exchange curve25519-sha256, SSH server host key algorithm ssh-ed25519 (quantum-vulnerable)"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("non-compliant list lacks %q:\n%s", want, all)
 		}
@@ -164,11 +169,11 @@ func TestScanSampleRHEL8(t *testing.T) {
 		t.Fatalf("Java: %+v", report.Java)
 	}
 	j := report.Java[0]
-	if j.Version != "17.0.21.1" || j.Classification != "acceptable" || j.FollowsCryptoPolicy != "yes" {
+	if j.Version != "17.0.21.1" || j.Classification != "non-compliant" || j.FollowsCryptoPolicy != "yes" {
 		t.Errorf("Java: %+v", j)
 	}
 	// java.config replaces the TLS list, which no longer refuses TLS_RSA_*.
-	if !strings.Contains(all, "Java 17.0.21.1 (/"+jvm+") allows RSA key exchange (TLS_RSA_* cipher suites)") {
+	if !strings.Contains(all, "Java 17.0.21.1 (/"+jvm+") (Java-9-to-23: no post-quantum key exchange): allows RSA key exchange (TLS_RSA_* cipher suites)") {
 		t.Errorf("no TLS_RSA finding:\n%s", all)
 	}
 	for _, check := range j.Checks {
@@ -266,11 +271,14 @@ func TestScanSampleDiskSearch(t *testing.T) {
 	}
 	libraries := []string{}
 	for _, l := range report.Libraries {
-		// This test program holds other tests' made-up OpenSSL texts, so it
-		// looks as if it had OpenSSL built in.
-		if l.Path != "/opt/vendor/bin-tool" {
-			libraries = append(libraries, l.UpstreamVersion+" "+l.FoundBy)
+		// This test program is part of clavesight and holds the texts
+		// libraries are recognised by (and other tests' made-up OpenSSL
+		// texts), but a copy of clavesight is never said to have them.
+		if l.Path == "/opt/vendor/bin-tool" {
+			t.Errorf("a copy of clavesight is said to have %s built in", l.Name)
+			continue
 		}
+		libraries = append(libraries, l.UpstreamVersion+" "+l.FoundBy)
 	}
 	// The system's OpenSSL once (from the library folders), the bundled one from the disk search.
 	if got := strings.Join(libraries, "; "); got != "3.5.9 library folder; 1.1.1w disk search" {

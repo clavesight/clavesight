@@ -189,3 +189,19 @@ func TestRubyGemsCertificates(t *testing.T) {
 		t.Fatalf("want one store of three certificates at %s, got %+v", folder, read.Stores)
 	}
 }
+
+// TestMarkLinks checks that another name for a store is called a link when
+// it is a symbolic link to the store's file, and a copy when it is a file
+// of its own with the same certificates.
+func TestMarkLinks(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "etc"), 0o755)
+	os.WriteFile(filepath.Join(root, "etc", "store.pem"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(root, "etc", "copy.pem"), []byte("x"), 0o644)
+	os.Symlink("store.pem", filepath.Join(root, "etc", "link.pem"))
+	r := &Result{Stores: []Store{{Path: "/etc/store.pem", AlsoAt: []string{"/etc/link.pem", "/etc/copy.pem"}}}}
+	r.MarkLinks(root)
+	if got := r.Stores[0].Links; len(got) != 1 || got[0] != "/etc/link.pem" {
+		t.Errorf("links: %v", got)
+	}
+}

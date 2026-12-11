@@ -144,7 +144,7 @@ CLAVESIGHT REPORT
 Target:     example.com port 443 (IP address 192.0.2.10)
 Service:    HTTPS (TLS)
 Scanned:    2026-12-06 16:24:19 UTC, took 2.2 seconds
-Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
+Policy:     clavesight built-in policy, version 2026-12-11 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
@@ -379,9 +379,11 @@ a quantum computer?" as well as "is this still considered sound?". So:
   computer running Shor's algorithm breaks them all, and a bigger key does
   not help. The reason is the same, and short, wherever it appears
   (whether a key exchange, a curve, a key size or a signature):
-  "quantum-vulnerable". A report that uses it explains the word in its notes:
-  broken by a quantum computer (Shor's algorithm); replace key exchange with
-  ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA.
+  "quantum-vulnerable": broken by a quantum computer (Shor's algorithm);
+  replace key exchange with ML-KEM, and signatures and certificates with
+  ML-DSA or SLH-DSA. The JSON report of a scan that uses the word has this
+  explanation among its notes; the text, Markdown and web page reports
+  leave it out.
 - **A hybrid key exchange passes.** X25519MLKEM768 and the other groups that
   pair a classical exchange with ML-KEM (and SSH's `sntrup761x25519-sha512`
   and `mlkem768x25519-sha256`) stay safe if either half holds, so the
@@ -394,6 +396,10 @@ a quantum computer?" as well as "is this still considered sound?". So:
   public trust stores have no post-quantum roots yet, and replacing a root is
   the certificate authority's job, not yours. Server certificates and
   intermediate certificates are not excused.
+- **Software that cannot use post-quantum cryptography is non-compliant**
+  (host scan): a library, Java, Go program or SSH client with no ML-KEM is
+  not acceptable under a post-quantum policy, however recent. The keys of
+  root certificate authorities (above) are the one exception.
 - **TLS 1.2 and DTLS 1.2 are non-compliant** ("no post-quantum key exchange"): they cannot carry ML-KEM, so a
   server that only does TLS 1.2 can never be post-quantum. Only TLS 1.3 (DTLS
   1.3) can. A server that offers both is still marked, because the older
@@ -462,7 +468,7 @@ its migration, while certificates (which use ECDSA or RSA) stay non-compliant:
 ```json
 {
   "name": "Built-in policy, allowing elliptic-curve key exchange for now",
-  "version": "2026-12-10",
+  "version": "2026-12-11",
   "extends_default": true,
   "primitives": {
     "X25519": { "classification": "acceptable", "reason": "allowed until our migration" },
@@ -1018,14 +1024,80 @@ clavesight host -json                             # JSON
 clavesight host -cbom                             # CBOM of this machine
 clavesight host -output results.jsonl -site london   # add it to the results file
 clavesight host -skip-path /srv/share,/data       # leave large data folders out of the search
+clavesight host -include-caches                   # search caches too (left out by default)
 clavesight host -search-path /opt,/srv              # search only these folders
 ```
 
-**Post-quantum readiness** comes first in the report: one answer for
+The report starts like a server report: what was scanned, then the two
+summary lines. Each section then starts with one sentence saying what it
+covers. Unlike a server report, each finding is shown beside what it
+judges rather than in a list of findings (see below). For a machine the
+summary lines are its post-quantum readiness answers (described below).
+**Harvest now, decrypt later** is *protected* when every TLS and SSH
+stack found can use a post-quantum key exchange, *partly protected* when
+some can and *exposed* when none can, with the TLS and SSH answers in
+brackets. **Post-quantum status** also looks at the machine's own
+certificates: *PQC safe* (protected, and every certificate post-quantum
+or none found), *PQC capable* (some post-quantum, classical still in
+use) or *not yet*, with the reason in brackets. The answer for encrypted
+disks is the first line of the disk encryption section.
+
+**Disk search** comes straight after the summary lines, before the
+findings: the folders searched and ignored, and what could not be read,
+so you know what the rest of the report covers before reading it.
+
+**TLS and SSH software** is one table of every library and program that
+makes TLS or SSH connections: what it is for (TLS or SSH), whether it can
+use a post-quantum key exchange and the reason, the policy's verdict
+(*compliance*), which running programs use it, and where it is. As in every report, the best
+come first: those that can use post-quantum key exchange, then those not
+known, then those that cannot, and within each the policy's best verdict
+first. Libraries that are not counted in the answers (building blocks
+such as Libgcrypt, copies not used for TLS, libraries inside Java
+archives) are a section of their own near the end, just before the
+notes, **Other cryptography libraries**, introduced by "Not used for TLS
+or SSH, therefore not part of the "Harvest now, decrypt later"
+reporting", with what each is and the policy's verdict, best first. A
+file the system's package manager did not install has "(not from a
+package)" after its path, explained by one line under the table: system
+updates cannot update it, as it may have been installed by hand or by
+other software.
+Not counted is not the same as not judged: Libgcrypt, for example, is
+judged by its version. The **compliance** column holds what the policy
+says about each one. Every other finding is shown, with its verdict,
+where it is described: an SSH host key under the SSH server's settings,
+a root certificate under the trust stores, a certificate under the
+machine's certificates, and so on, so the readable report does not list
+them again. **Other non-compliant findings**, near the end, appears only
+for a finding no section shows (the JSON report and the readiness report
+made with `-from` list them all).
+The column gives the policy's reason when it says more than "no
+post-quantum key exchange" (for example *end of life*), and for Java and
+Go programs what else they allow ("also allows: SHA-1 handshake
+signatures, ..."). Go programs that make no TLS connections are not
+listed, as programs in other languages that use no cryptography library
+are not; the JSON report lists them all. A library inside a Java archive
+is named with the part found, as one library is often several archives
+("Bouncy Castle 1.80 (bcprov)", "... (bcpkix)"), with what the part is.
+What each can do is read from its class files whether or not anything
+uses it, as for every other library; for Bouncy Castle only `bcprov` (or
+`bc-fips`) holds the algorithms, and the other parts use them. These are not counted in
+the answers because a Java program does its TLS through its Java
+installation, which is counted, unless it chooses otherwise. Like
+Libgcrypt, Bouncy Castle's algorithms part is judged on whether it has
+ML-KEM, read from its class files rather than its version:
+`Bouncy-Castle-with-ML-KEM` (recommended) or
+`Bouncy-Castle-without-ML-KEM` (non-compliant). Its other parts hold no
+algorithms of their own, and the other libraries found in Java archives
+have no rules yet, so their compliance column says *not assessed*.
+
+**Post-quantum readiness** is worked out as one answer for
 TLS (can this machine's TLS stacks negotiate ML-KEM?) and one for SSH
 (can its SSH use a post-quantum key exchange?), each *yes* (every stack
-found can), *partly* (some can), *no* (none can) or *none found*, then
-one line per stack saying why. For example, on RHEL 9 OpenSSL 3.5 and
+found can), *partly* (some can), *no* (none can) or *none found*. Both
+are in brackets on the first summary line, and each stack, with why, is a
+row of *TLS and SSH software* (the JSON report has them under
+`pq_readiness`). For example, on RHEL 9 OpenSSL 3.5 and
 GnuTLS 3.8.10 have ML-KEM, but the DEFAULT crypto policy allows no
 ML-KEM group, so both say "no" for that reason. The answer takes into
 account:
@@ -1096,7 +1168,7 @@ container you want judged as a full system (packages, settings, services).
 report), copies of one file that give the same answer are shown once, with
 "and N more copies". The library list, JSON and CBOM name every one.
 
-**The machine's own certificates.** The certificates a machine presents to
+**Machine certificates.** The certificates a machine presents to
 others (a web server's, Remote Desktop's, a client certificate). On Windows
 they are read from the registry's Personal, WebHosting (IIS) and Remote
 Desktop stores, for the machine and for every user whose profile is loaded.
@@ -1195,7 +1267,9 @@ clavesight only reads these properties; it does not list or use keys.
 volume, its cipher and how it can be unlocked, and gives a separate
 **data at rest** answer: "no" if a volume can be opened using public-key
 cryptography, which someone holding a copy of the disk could one day
-break.
+break. Each public-key unlock method has the policy's verdict beside it.
+The report also says how many encrypted disks were found, and how many
+disks could not be read (run as root to read them all).
 
 | Unlocked by | Public-key cryptography? |
 | --- | --- |
@@ -1275,7 +1349,13 @@ when it is started (such as `SSHD_OPTS`) are not read. The version is read
 from the `sshd` program itself (without running it), so FreeBSD's base
 system server and Windows' OpenSSH are covered too. Microsoft's build is
 different: it has post-quantum key exchange only from 10.0, so the 9.5 in
-Windows Server 2025 has none.
+Windows Server 2025 has none. The OpenSSH server and client are also
+classified on that answer, so one whose settings name nothing still gets
+a verdict: the policy rules `SSH-server-post-quantum` and
+`SSH-client-post-quantum` (recommended) when they use a post-quantum key
+exchange, `SSH-server-no-post-quantum` and `SSH-client-no-post-quantum`
+(non-compliant) when they do not. When the answer is not known they are
+not classified.
 
 The report also lists the server's **host keys**: the keys named by `HostKey`
 lines, or sshd's default files, read from their public halves (`.pub`), so
@@ -1345,11 +1425,12 @@ are not counted.
   on the `PATH`, which finds the LibreSSL Windows Server 2025 ships as
   `System32\libcrypto.dll`). For each: its version, file, and what it can do
   (TLS 1.3, ML-KEM and so on). Versions are read from the files
-  themselves (Linux's NSS and Nettle have none, so their package's version is
-  used, if the package is named after the library: the NSS inside
-  Firefox's package on Linux has no known version; Firefox's `nss3.dll` on
-  Windows holds its version as a lone string, which is trusted only if the
-  file's ML-KEM text agrees with it, otherwise the version is "not known");
+  themselves (NSS's `libnss3.so` has a "Version: NSS 3.110" text, which
+  also gives the version of the copy inside Firefox's package; Firefox's
+  `nss3.dll` on Windows holds its version as a lone string; either is
+  trusted only if the file's ML-KEM text agrees with it, otherwise the
+  version is "not known". Nettle has none, so its package's version is
+  used, if the package is named after the library);
   no program found is ever run. The built-in policy judges
   OpenSSL, GnuTLS, NSS, Libgcrypt and libssh by version (Mbed TLS and
   Botan by whether their file holds ML-KEM or ML-DSA; wolfSSL by whether it was built
@@ -1364,12 +1445,16 @@ are not counted.
   example `libssl3t64 3.5.10-1~deb13u1`, `apk` on Alpine, for example
   `libcrypto3 3.5.10-r0`, and `pkg` on FreeBSD for software from the
   ports collection. FreeBSD's own OpenSSL and OpenSSH are part of its
-  base system, which is not made of packages, and a note says so. A library that belongs to no
-  package was installed by hand and is not updated with the system, and a
-  note says so. Other cryptography packages (crypto-policies, krb5-libs,
-  openssh-server and so on) are listed too. Old library packages kept
-  for older programs, such as Debian's `libssl1.1`, show up with their
-  own versions;
+  base system, which is not made of packages, and a note says so. A library or Java that belongs to no
+  package was installed by hand and is not updated with the system; its
+  path in the report says "(not from a package)". Other cryptography software installed as packages
+  (crypto-policies, krb5-libs, the `openssl` command-line tool, VPN
+  software and so on) is listed too, in the JSON report and the CBOM
+  only: nothing in that list is judged on its own, as what it uses is
+  judged in *TLS and SSH software* (on Windows the report lists the
+  installed programs with their own cryptography). Old library packages
+  kept for older programs, such as Debian's `libssl1.1`, show up with
+  their own versions;
 - **FIPS mode** (on, off or unknown). Inside a container this is the
   host machine's setting. On Windows it is the "System cryptography: Use
   FIPS compliant algorithms" switch;
@@ -1398,7 +1483,10 @@ are not counted.
   program: Windows fetches each root the first time it is needed, so it
   holds only those used so far), and the roots set by group policy or
   Active Directory; a root in `ROOT` that is not in Microsoft's root
-  program list is marked "added locally". For Windows roots the report
+  program list is marked "added locally". A root whose RSA key is marked
+  for RSA-PSS signatures only (some roots made since 2025) is shown as
+  an RSA key of its size like any other; a key of a type clavesight does
+  not know is shown as "unknown key type" with its number (OID). For Windows roots the report
   also gives the uses Windows trusts each for (for example only code
   signing) and Microsoft's limits on it (for example "not trusted for
   server authentication in certificates issued after 2021-02-01"). Each
@@ -1429,11 +1517,8 @@ are not counted.
   certificates are protected by a password is reported as not read (no
   password is guessed). Red Hat's Java uses the system's list, and shows
   as the same store; Temurin and other builds ship their own, and
-  Debian's Java installations share `/etc/ssl/certs/java/cacerts`. A note
-  says when a Java list trusts roots the system's does not, and when a
-  locally added CA is missing from a Java's list, so Java programs there
-  do not trust it; each Java's entry names the list it uses ("Trusted
-  CAs"). A list found under several names is shown once,
+  Debian's Java installations share `/etc/ssl/certs/java/cacerts`. Each
+  Java's entry names the list it uses ("Trusted CAs"). A list found under several names is shown once,
   with the other names under "Same list at". Only roots are counted:
   expired certificates, and ones that are not self-signed, are left out
   and counted. Each root's **key** is classified with the policy's
@@ -1441,18 +1526,33 @@ are not counted.
   so a policy can refuse P-256 roots, as in the example above; a
   root's signature on itself never is. Post-quantum ML-DSA keys are
   recognised (`ML-DSA-44`, `-65`, `-87`), here and in server
-  certificates. The text report lists only the
-  roots that need attention (non-compliant, not covered by the policy,
-  or a self-signed certificate that is not a CA, such as Debian's
-  "snakeoil" server certificate, which OpenSSL's CA folder trusts) and
-  the roots **added locally** (private CAs, from
+  certificates. The text report has one table of the stores (how many
+  roots each holds; for a Java list or CA bundle, how many of those the
+  system store does not trust, *not in system store*: programs using it
+  trust a different list, and an old copy can still trust roots the
+  system has since dropped, and will not receive post-quantum roots when
+  the system does; which libraries use it by default, the
+  symbolic links to it, and identical copies of it elsewhere; a numbered
+  note says what a kind of store is), then lists only the
+  **non-compliant root certificates**, those whose keys are weak even
+  without a quantum computer (such as RSA 1024 bits; every root is
+  classical today, as there are no post-quantum roots yet, so sound
+  classical roots are acceptable), and the **locally added root
+  certificates** (private CAs, from
   `/etc/pki/ca-trust/source/anchors`, `/usr/local/share/ca-certificates`,
   `/etc/pki/trust/anchors` or, on FreeBSD, `/usr/local/share/certs`; or,
-  on Windows, set by group policy or Active Directory);
+  on Windows, set by group policy or Active Directory), each root once with
+  the stores it is in and, when there are some, the Java lists it is
+  *not in*. Java trusts only its own store (`cacerts`): a Java from the
+  distribution uses one rebuilt from the system's root certificates
+  (Debian's `/etc/ssl/certs/java/cacerts`), so it has the root, but a Java
+  installed by hand or bundled with a program has its own copy, which
+  nothing updates. Java programs using those do not trust the root,
+  unless it is imported with `keytool`;
   the JSON report lists every root. A note says when a CA was added
   locally but `update-ca-trust` / `update-ca-certificates` / `certctl
   rehash` has not been run since, so it is not trusted yet, and when an
-  OpenSSL has no default CAs at all. CAs refused on purpose (Red Hat's
+  OpenSSL has no default CAs at all. **Disabled root certificates** (Red Hat's
   blocklist, Debian's `!` lines in `/etc/ca-certificates.conf`,
   FreeBSD's untrusted folders, Windows' `Disallowed` stores and
   Microsoft's list of distrusted certificates) are counted. In the CBOM, the roots
@@ -1464,17 +1564,32 @@ are not counted.
   on Windows, the registry. For each: its version and vendor, the
   package it came from, what it can do (TLS 1.3; ML-KEM and ML-DSA as
   programming interfaces from Java 24; ML-KEM in TLS, the hybrid group
-  X25519MLKEM768, offered by default from Java 27), its security providers, and whether it **follows the crypto
-  policy** (Red Hat's Java does, unless switched off). In FIPS mode, Red
+  X25519MLKEM768, offered by default from Java 27), its security providers, and whether it **follows the
+  system's crypto policy** (`update-crypto-policies`; Red Hat's Java
+  does, unless switched off; the column is shown only on a machine that
+  has one). Like every other TLS stack, each Java has its
+  **post-quantum** answer and the security policy's **verdict**, in the
+  Java table as in *TLS and SSH software*, with the Java's trust store. In FIPS mode, Red
   Hat's Java does all its cryptography in the NSS FIPS module through
   its SunPKCS11 provider, which gives it no EdDSA, X25519, ML-KEM or
   ML-DSA (NSS's own TLS does have ML-KEM in FIPS mode; Java just cannot
-  reach it), so these are left out of what it can do, with a note, and even Java 27 and later are rated no better
-  than acceptable there. If `jdk.tls.disabledAlgorithms` refuses
+  reach it), so these are left out of what it can do, with a note, and even Java 27 and later are rated
+  non-compliant there. If `jdk.tls.disabledAlgorithms` refuses
   X25519MLKEM768, Java 27 offers no ML-KEM in TLS, which is reported the
-  same way. A program can also choose its own groups with
+  same way. Vendors are bringing the hybrid group back to older versions
+  (Oracle lists 17.0.22, 21.0.14 and 25.0.5), so clavesight does not go
+  by the version alone: it looks for `X25519MLKEM768` in the Java's own
+  TLS code (`lib/modules`, or Java 8's `jsse.jar`), with the classic
+  group's name as a check that the code was readable. Without it, the
+  answer is "no", whatever the version. With it in a Java older than 27,
+  the answer is *unknown*, "backported; whether it is on by default is not
+  known", and the policy rule `Java-TLS-ML-KEM-backported` makes it
+  non-compliant until that is checked (with `jdk.tls.namedGroups`). When
+  the code cannot be read (a `jlink` image compressed), the version
+  decides. A program can also choose its own groups with
   `-Djdk.tls.namedGroups=…`, but that is set when the program starts, not
-  in a file, so clavesight cannot see it (a note says so). Java is never run:
+  in a file, so clavesight cannot see it. That is the program's choice,
+  not the machine's, so the report says nothing about it. Java is never run:
   everything is read from its files, including every settings file
   `java.security` brings in, so the settings shown are those in force.
 
@@ -1483,8 +1598,10 @@ are not counted.
   for twelve known weaknesses (SSL 3.0, TLS 1.0 and 1.1, RSA key
   exchange, SHA-1 signatures, small RSA, Diffie-Hellman and EC keys, and
   others) and reports each as *disabled*, *partly disabled* or
-  *allowed*. Whatever is not fully disabled is classified by the
-  security policy. Settings a program changes when it starts
+  *allowed*, in the JSON report. Whatever is not fully disabled is
+  classified by the security policy, and those the policy refuses are
+  named in the compliance column ("also allows: SHA-1 handshake
+  signatures, ..."). Settings a program changes when it starts
   (`-Djava.security.properties=…`, `-Dredhat.crypto-policies=false`)
   cannot be seen from the files.
 - on Windows, **SChannel**, Windows' own TLS, which every program using
@@ -1537,17 +1654,18 @@ are not counted.
 
 The built-in policy classifies OpenSSL by version: 1.1 and older are
 non-compliant (1.1 is no longer supported upstream, although Red Hat
-still fixes it in RHEL 8), 3.0 to 3.4 acceptable (no built-in ML-KEM or
+still fixes it in RHEL 8), 3.0 to 3.4 non-compliant too (no built-in ML-KEM or
 ML-DSA), 3.5 and later recommended. Java is classified the same way:
-7 and older non-compliant, 8 acceptable (no post-quantum algorithms;
-TLS 1.3 only from 8u261), 9 to 23 acceptable (no ML-KEM or ML-DSA), 24
-to 26 acceptable (ML-KEM and ML-DSA only as programming interfaces, not
-in TLS), 27 and later recommended. A Go program that uses TLS is recommended if it
-offers ML-KEM by default and acceptable if it offers nothing
+7 and older non-compliant (no TLS 1.3), 8 to 26 non-compliant (no ML-KEM in
+TLS; 24 to 26 have ML-KEM and ML-DSA only as programming interfaces), 27 and
+later recommended, each corrected by what its TLS code holds (see above). Anything without post-quantum key exchange is
+non-compliant, never acceptable. A Go program that uses TLS is recommended if it
+offers ML-KEM by default and non-compliant if it offers nothing
 post-quantum; one offering the pre-standard Kyber draft (Go 1.23) is
 non-compliant, as Kyber draft is in a network scan. GnuTLS, NSS,
-Libgcrypt and libssh are classified by version too (see above); Nettle
-and liboqs are listed but not assessed. A policy file can change this (the `host` section of
+Libgcrypt and libssh are classified by version too (see above), and
+Bouncy Castle's `bcprov` on having ML-KEM; Nettle and liboqs are listed
+but not assessed. A policy file can change this (the `host` section of
 `algorithms`, or the `OpenSSL-…` and `Java-…` primitives).
 
 **The disk search** is part of every host scan. It walks every local disk
@@ -1588,7 +1706,10 @@ for what software brings with it, outside the system's own folders:
   folder one level below `Code.exe`, which is allowed for). This reads every program and library of 1 MB
   or more, which makes the scan slower (on one Windows server, from 19 to
   33 seconds, more the first time). Rust programs built without source
-  paths are not found;
+  paths are not found. Another copy of clavesight (one downloaded for another
+  machine, say) is never said to have these built in, although it holds
+  the texts they are recognised by: it uses Go's own TLS and is listed as
+  a Go program;
 - **Java installations** bundled inside applications;
 - **cryptography libraries inside Java archives** (JAR, WAR and EAR
   files, including archives inside archives, such as a web application's
@@ -1618,6 +1739,16 @@ cover it. `-search-path` does the opposite: only the folders named are
 searched. Using both, the search covers the `-search-path` folders less
 anything `-skip-path` names: skipping always wins, also for a folder
 holding a search folder. Neither changes the checks of the system's own folders.
+
+**Caches are left out.** Folders a program keeps copies in to save time
+are not installed software, and on a developer's machine they can hold
+hundreds of old programs: `.cache` folders (Linux and the BSDs, with Go's
+build cache), Go's module cache (`go/pkg/mod`, which keeps every Go
+toolchain downloaded), `Library/Caches` on macOS, and on Windows each
+user's `AppData\Local\Temp`, `go-build`, `pip\cache` and `npm-cache`. The
+report lists each one left out. `-include-caches` searches them too. Home
+folders themselves are searched: services and tools are run from them as
+well.
 
 The search also leaves out `/proc`, `/sys`, `/dev`, in-memory and network file
 systems (NFS, SMB and others, on Linux recognised from the mount table;
@@ -1653,7 +1784,8 @@ cannot be read, and the report says so.
 
 Its options are `-json`, `-cbom`, `-markdown`, `-html`, `-compact`, `-policy`, `-output`,
 `-site` and `-machine`, with the same meaning as for the network scan,
-plus `-search-path` and `-skip-path` (comma-separated folders).
+plus `-search-path` and `-skip-path` (comma-separated folders) and
+`-include-caches`.
 `clavesight host -h` lists them.
 
 A saved host goes into the environment CBOM (`clavesight -from

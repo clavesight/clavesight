@@ -360,3 +360,59 @@ func TestVersionDetails(t *testing.T) {
 		}
 	}
 }
+
+// TestTLSGroupFromFiles checks that the Java's own files overrule the
+// version: a Java 21 with X25519MLKEM768 in its TLS code is a backport
+// (not known to be on by default), a Java 27 without it has none, and a
+// file that tells nothing (no control name either) leaves the version to
+// decide. Java 8 keeps its TLS classes in jsse.jar, a zip file.
+func TestTLSGroupFromFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the sample layout is a Linux one")
+	}
+	// A block of filler bigger than the search's blocks, so the names can
+	// lie across a join.
+	filler := strings.Repeat("\x00", (1<<20)-5)
+	tests := []struct {
+		name, version, file, contents, capability, primitives, note string
+	}{
+		{"backported", "21.0.14", "lib/modules", filler + "x25519 X25519MLKEM768", CapabilityTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
+		{"not in an older Java", "21.0.13.1", "lib/modules", filler + "x25519", "", "Java-9-to-23", groupAbsentNote},
+		{"not in a Java 27", "27.0.1", "lib/modules", "x25519 secp256r1", "", "Java-27-or-later,Java-TLS-ML-KEM-disabled", groupAbsentNote},
+		{"in a Java 27", "27.0.1", "lib/modules", "x25519 X25519MLKEM768", CapabilityTLSMLKEM, "Java-27-or-later", ""},
+		{"compressed: the version decides", "27.0.1", "lib/modules", "zzzz", CapabilityTLSMLKEM, "Java-27-or-later", ""},
+		{"no modules file: the version decides", "21.0.13.1", "", "", "", "Java-9-to-23", ""},
+		{"Java 8 backport", "1.8.0_481", "jre/lib/jsse.jar", "zip:x25519 X25519MLKEM768", CapabilityTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
+		{"Java 8 without", "1.8.0_471", "jre/lib/jsse.jar", "zip:x25519", "", "Java-8", groupAbsentNote},
+	}
+	for _, test := range tests {
+		root := t.TempDir()
+		home := "/opt/java/openjdk"
+		javaProgram(t, root, home)
+		write(t, root, home+"/release", "JAVA_VERSION=\""+test.version+"\"\n")
+		write(t, root, home+"/conf/security/java.security", "security.provider.1=SUN\njdk.tls.disabledAlgorithms=SSLv3\n")
+		write(t, root, home+"/jre/lib/security/java.security", "security.provider.1=SUN\njdk.tls.disabledAlgorithms=SSLv3\n")
+		switch {
+		case strings.HasPrefix(test.contents, "zip:"):
+			jar := makeZip(t, map[string][]byte{"sun/security/ssl/NamedGroup.class": []byte(strings.TrimPrefix(test.contents, "zip:")),
+				"javax/net/ssl/SSLContext.class": []byte("X25519MLKEM768 outside the TLS code is not counted")})
+			write(t, root, home+"/"+test.file, string(jar))
+		case test.file != "":
+			write(t, root, home+"/"+test.file, test.contents)
+		}
+		found, problems := Find(root, false)
+		if len(problems) != 0 || len(found) != 1 {
+			t.Fatalf("%s: found %+v, problems %v", test.name, found, problems)
+		}
+		j := found[0]
+		has := ""
+		for _, c := range j.Capabilities {
+			if c == CapabilityTLSMLKEM || c == CapabilityTLSMLKEMBackport {
+				has = c
+			}
+		}
+		if has != test.capability || strings.Join(j.Primitives, ",") != test.primitives || j.CapabilitiesNote != test.note {
+			t.Errorf("%s: capabilities %v (%q), primitives %v", test.name, j.Capabilities, j.CapabilitiesNote, j.Primitives)
+		}
+	}
+}

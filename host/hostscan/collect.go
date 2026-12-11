@@ -84,9 +84,8 @@ func collectPackages(report *Report) {
 				report.Notes = append(report.Notes, library.Name+": "+base.BaseSystemNote(library.Path))
 				continue
 			}
-			report.Notes = append(report.Notes, fmt.Sprintf(
-				"%s at %s does not belong to any package: installed by hand or by other software, so it is not updated with the system.",
-				library.Name, library.Path))
+			// Shown in the report's PATH column, not as a note each.
+			library.NotFromPackage = true
 			continue
 		}
 		library.Package = toPackage(owner)
@@ -121,8 +120,7 @@ func collectPackages(report *Report) {
 			continue
 		}
 		if !found {
-			report.Notes = append(report.Notes, fmt.Sprintf(
-				"Java at %s does not belong to any package: installed by hand or by other software, so it is not updated with the system.", j.Path))
+			j.NotFromPackage = true // shown in the report's PATH column
 			continue
 		}
 		j.Package = toPackage(owner)
@@ -415,26 +413,6 @@ func packageVersionIsLibrarys(library, packageName string) bool {
 		return strings.Contains(strings.ToLower(packageName), "mbed")
 	}
 	return true
-}
-
-// javaNamedGroupsNote is the one thing about a Java's TLS groups that no
-// file shows: a program started with -Djdk.tls.namedGroups (on its command
-// line, or in JAVA_TOOL_OPTIONS or JDK_JAVA_OPTIONS) uses exactly the
-// groups listed, so leaving out X25519MLKEM768 removes ML-KEM. Unlike
-// jdk.tls.disabledAlgorithms, it cannot be set in java.security.
-const javaNamedGroupsNote = "Java 27 or later offers ML-KEM in TLS (X25519MLKEM768) by default, but a program started with -Djdk.tls.namedGroups " +
-	"(on its command line, or in JAVA_TOOL_OPTIONS or JDK_JAVA_OPTIONS) uses only the groups it lists. That setting is not in any file, " +
-	"so this scan cannot see it."
-
-// noteJavaNamedGroups adds javaNamedGroupsNote once if any Java found
-// offers ML-KEM in TLS.
-func noteJavaNamedGroups(report *Report) {
-	for _, j := range report.Java {
-		if slices.Contains(j.Capabilities, java.CapabilityTLSMLKEM) {
-			report.Notes = append(report.Notes, javaNamedGroupsNote)
-			return
-		}
-	}
 }
 
 // javaFromInstallation turns a Java installation into the report's form.

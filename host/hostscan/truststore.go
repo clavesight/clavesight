@@ -21,7 +21,6 @@ package hostscan
 
 import (
 	"encoding/hex"
-	"fmt"
 	"runtime"
 	"slices"
 	"sort"
@@ -52,6 +51,11 @@ type TrustStore struct {
 	// store), which are not listed again.
 	AlsoAt []string `json:"also_at"`
 
+	// Links are the names in AlsoAt that are symbolic links to this
+	// store's file or folder; the rest of AlsoAt are separate copies of
+	// the same certificates.
+	Links []string `json:"links,omitempty"`
+
 	// UsedBy lists the OpenSSL libraries for which this is the default
 	// CA file or folder, and the Java installations whose trust store it
 	// is. (Other libraries, such as GnuTLS, are built to use the system
@@ -69,6 +73,28 @@ type TrustStore struct {
 	AddedLocally         int `json:"added_locally"`
 	ExpiredLeftOut       int `json:"expired_left_out"`
 	NotSelfSignedLeftOut int `json:"not_self_signed_left_out"`
+
+	// NotInSystemStore counts the roots this store trusts that the
+	// system store does not: programs using it trust a different list
+	// from the rest of the system, and an old copy can still trust roots
+	// the system has since dropped. Only for Java lists and CA bundles,
+	// and not on Windows, whose AuthRoot holds only the roots fetched so
+	// far. Which roots they are is in Roots, marked NotInSystemStore.
+	NotInSystemStore int `json:"not_in_system_store,omitempty"`
+
+	// MissingAddedLocally lists the CAs added locally that this Java
+	// store does not have (Temurin and other builds ship their own
+	// cacerts), so Java programs using it do not trust them, unless they
+	// are imported with keytool or the program names another trust
+	// store.
+	MissingAddedLocally []MissingRoot `json:"missing_added_locally,omitempty"`
+}
+
+// MissingRoot is a CA added locally that a Java trust store lacks.
+type MissingRoot struct {
+	Subject           string `json:"subject"`
+	SHA256Fingerprint string `json:"sha256_fingerprint"`
+	AddedIn           string `json:"added_in"` // the file it was added from
 }
 
 // TrustedRoot is one root CA in a trust store.
@@ -92,6 +118,10 @@ type TrustedRoot struct {
 	// Debian keeps in /etc/ssl/certs (and so in OpenSSL's CA folder). It
 	// is trusted only as itself.
 	NotACA bool `json:"not_a_ca,omitempty"`
+
+	// NotInSystemStore: the system store does not trust this root (set
+	// for Java lists and CA bundles only; see TrustStore.NotInSystemStore).
+	NotInSystemStore bool `json:"not_in_system_store,omitempty"`
 
 	// Source is "distribution" (from the system's, or Microsoft's, list
 	// of CAs), "added locally", or on Windows "group policy" or "Active
@@ -151,6 +181,7 @@ func collectTrustStores(report *Report, root string, libraries []libfiles.Found,
 	read.AddGoLists(root, report.goRootLists)
 	read.AddChromiumLists(root, report.chromiumLists)
 	read.AddRubyGems(root, report.rubyCerts)
+	read.MarkLinks(root) // which other names are links, which copies
 	addTrustStores(report, read, folders, users, now)
 	return read
 }
@@ -196,7 +227,7 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 	haveSystemStore := false
 	for _, store := range read.Stores {
 		entry := TrustStore{
-			Kind: store.Kind, Path: store.Path, AlsoAt: orEmpty(store.AlsoAt), UsedBy: []string{},
+			Kind: store.Kind, Path: store.Path, AlsoAt: orEmpty(store.AlsoAt), Links: store.Links, UsedBy: []string{},
 			Note: store.Note, Roots: []TrustedRoot{},
 		}
 		for _, dir := range store.OpenSSLDirs {
@@ -273,46 +304,33 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 		}
 	}
 
-	// A Java list that trusts roots the system's does not: Java builds
-	// such as Temurin ship their own list, and a distribution's shared
-	// Java copy can keep roots since dropped from the system's (Debian's
-	// /etc/ssl/certs/java/cacerts). Not on Windows, whose AuthRoot holds
-	// only the roots fetched so far.
+	// A Java list or CA bundle that trusts roots the system's does not:
+	// Java builds such as Temurin ship their own list, and a
+	// distribution's shared Java copy can keep roots since dropped from
+	// the system's (Debian's /etc/ssl/certs/java/cacerts). Counted on the
+	// store (a column of the report's stores table), each root marked.
+	// Not on Windows, whose AuthRoot holds only the roots fetched so far.
 	if haveSystemStore && runtime.GOOS != "windows" {
-		for _, store := range report.TrustStores {
-			isBundle := store.Kind == truststore.KindApplicationBundle
-			if !isBundle && store.Kind != truststore.KindJavaCACerts && store.Kind != truststore.KindJavaJSSECACerts || onlyContainers(store.UsedBy) {
+		for i := range report.TrustStores {
+			store := &report.TrustStores[i]
+			if store.Kind != truststore.KindApplicationBundle && store.Kind != truststore.KindJavaCACerts &&
+				store.Kind != truststore.KindJavaJSSECACerts || onlyContainers(store.UsedBy) {
 				continue
 			}
-			extra := []string{}
-			for _, root := range store.Roots {
-				if !inSystemStore[root.SHA256Fingerprint] {
-					extra = append(extra, rootName(root))
+			for k := range store.Roots {
+				if !inSystemStore[store.Roots[k].SHA256Fingerprint] {
+					store.Roots[k].NotInSystemStore = true
+					store.NotInSystemStore++
 				}
 			}
-			if len(extra) == 0 {
-				continue
-			}
-			examples := extra
-			if len(examples) > 3 {
-				examples = examples[:3]
-			}
-			if isBundle {
-				report.Notes = append(report.Notes, fmt.Sprintf(
-					"The CA bundle %s trusts %d roots that the system store does not, for example %s: programs using it trust a different list from the rest of the system.",
-					store.Path, len(extra), strings.Join(examples, "; ")))
-				continue
-			}
-			report.Notes = append(report.Notes, fmt.Sprintf(
-				"The Java trust store %s trusts %d roots that the system store does not, for example %s: Java programs there trust a different list from the rest of the system.",
-				store.Path, len(extra), strings.Join(examples, "; ")))
 		}
 	}
 
 	// A CA added locally is often missing from a Java installation's own
 	// list (Temurin and other builds ship their own cacerts), so Java
-	// programs there do not trust it.
-	subjects := map[string]string{} // fingerprint -> subject, for the notes
+	// programs there do not trust it. Recorded on the store (a column of
+	// the report's table of roots added locally).
+	subjects := map[string]string{} // fingerprint -> subject
 	for _, store := range read.Stores {
 		for _, certificate := range store.Certificates {
 			subjects[truststore.Fingerprint(certificate)] = tlsscan.DistinguishedName(certificate.Subject)
@@ -326,21 +344,17 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 		for _, certificate := range store.Certificates {
 			has[truststore.Fingerprint(certificate)] = true
 		}
-		missing := []string{}
+		missing := []MissingRoot{}
 		for fingerprint, file := range read.AddedLocally {
 			if !has[fingerprint] && reported[fingerprint] { // not expired ones
-				name := subjects[fingerprint]
-				if name == "" {
-					name = "SHA-256 " + fingerprint
-				}
-				missing = append(missing, name+" (added in "+file+")")
+				missing = append(missing, MissingRoot{Subject: subjects[fingerprint], SHA256Fingerprint: fingerprint, AddedIn: file})
 			}
 		}
-		sort.Strings(missing)
-		for _, ca := range missing {
-			report.Notes = append(report.Notes, "The locally added CA "+ca+" is not in the Java trust store "+store.Path+
-				" (used by "+strings.Join(store.JavaHomes, ", ")+"), so Java programs there do not trust it, unless it is imported with keytool or the program names another trust store"+
-				windowsJavaHint()+".")
+		sort.Slice(missing, func(a, b int) bool { return missing[a].Subject < missing[b].Subject })
+		for i := range report.TrustStores {
+			if report.TrustStores[i].Path == store.Path && len(missing) > 0 {
+				report.TrustStores[i].MissingAddedLocally = missing
+			}
 		}
 	}
 
@@ -381,12 +395,4 @@ func unique(sorted []string) []string {
 		}
 	}
 	return result
-}
-
-// windowsJavaHint adds, on Windows, that Java can use Windows' own store.
-func windowsJavaHint() string {
-	if runtime.GOOS == "windows" {
-		return " (such as Windows' own, with -Djavax.net.ssl.trustStoreType=Windows-ROOT)"
-	}
-	return ""
 }

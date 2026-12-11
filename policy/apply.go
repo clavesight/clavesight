@@ -41,6 +41,13 @@ type finding struct {
 // finding reads the same alone or in a group.
 const QuantumReason = "quantum-vulnerable"
 
+// NoPostQuantumReason is the reason given for anything that cannot use a
+// post-quantum key exchange at all: TLS 1.2, and in the host scan software
+// without ML-KEM (an old OpenSSL, Java before 27, a Go program that offers
+// none). One short wording, as for QuantumReason; the host report's
+// CRYPTOGRAPHY FOUND table gives each one's detail in its WHY column.
+const NoPostQuantumReason = "no post-quantum key exchange"
+
 // QuantumNote explains QuantumReason, in the notes of a report that has it.
 const QuantumNote = "quantum-vulnerable: broken by a quantum computer (Shor's algorithm). Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
 

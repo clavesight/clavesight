@@ -334,7 +334,10 @@ type Store struct {
 	// AlsoAt lists other names with exactly the same certificates
 	// (links, or an OpenSSL's cert.pem that is the system store).
 	AlsoAt []string
-	Note   string
+	// Links are the names in AlsoAt that are the same file, reached
+	// through a symbolic link (MarkLinks); the others are copies.
+	Links []string
+	Note  string
 	// OpenSSLDirs lists the OPENSSLDIR folders whose default CA file
 	// or folder this store is, and JavaHomes the Java installations
 	// whose trust store it is (keystore.go).
@@ -411,6 +414,22 @@ func Read(root string, openSSLDirs []string) *Result {
 			Note: "lines starting with \"!\": mostly CAs the distribution's list once held and has since dropped (the package marks them so), plus any an administrator turned off"})
 	}
 	return result
+}
+
+// MarkLinks finds, for each store, which of its other names (AlsoAt) are
+// the same file reached through a symbolic link, rather than a separate
+// copy of the same certificates, so the report can say which is which.
+// root is where the system's files are, as for Read.
+func (r *Result) MarkLinks(root string) {
+	for i := range r.Stores {
+		store := &r.Stores[i]
+		real := realPath(root, store.Path)
+		for _, name := range store.AlsoAt {
+			if realPath(root, name) == real {
+				store.Links = append(store.Links, name)
+			}
+		}
+	}
 }
 
 // addStore adds a store, or, if a store with exactly the same

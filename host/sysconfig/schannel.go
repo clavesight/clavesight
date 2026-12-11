@@ -201,10 +201,12 @@ var protocolDefaults = []protocolInfo{
 	}},
 }
 
-// AllPrimitives lists the primitives only this file gives (the others
-// are the TLS scan's), for the policy coverage test.
+// AllPrimitives lists the primitives only this package gives (the others
+// are the TLS scan's), for the policy coverage test: SChannel's, and
+// OpenSSH's (opensshrules.go).
 func AllPrimitives() []string {
-	return []string{"SSL-2.0", "DTLS-1.0", "DTLS-1.2"}
+	return []string{"SSL-2.0", "DTLS-1.0", "DTLS-1.2",
+		PrimitiveSSHServerPQ, PrimitiveSSHServerNoPQ, PrimitiveSSHClientPQ, PrimitiveSSHClientNoPQ}
 }
 
 // defaultGroups are Windows' groups when nothing is set (Windows 10 1709

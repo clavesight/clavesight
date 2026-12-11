@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/host/truststore"
 )
 
 // WriteHostText writes one host report as plain text.
@@ -46,7 +48,7 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	}
 	packageManager := report.PackageManager
 	if packageManager == "" {
-		packageManager = "(none supported found)"
+		packageManager = "(none found)"
 	}
 	rows := [][]string{{"Machine:", m.HostName}}
 	if machineID != "" {
@@ -55,12 +57,10 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	rows = append(rows,
 		[]string{"System:", operatingSystem},
 		[]string{"Architecture:", m.Architecture},
-		[]string{"Addresses:", orNone(addressText(m))},
+		[]string{"Addresses:", noneIfEmpty(addressText(m))},
 		[]string{"Administrator:", m.Administrator},
 		[]string{"FIPS mode:", report.FIPSMode},
 		[]string{"Packages from:", packageManager},
-		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
-		[]string{"Policy:", policyText(report.Policy)},
 	)
 	if chip := report.TPM; chip != nil {
 		value := strings.TrimPrefix(chip.String(), "TPM ")
@@ -69,14 +69,27 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 		}
 		rows = append(rows, []string{"TPM:", value})
 	}
+	// Scanned and Policy end the details table, as in every report.
+	rows = append(rows,
+		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.UTC().Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
+		[]string{"Policy:", policyText(report.Policy)},
+	)
 	table(&text, 0, rows)
 
-	writePQReadiness(&text, report.PQReadiness, report.Running)
-	writeDiskEncryption(&text, report.DiskEncryption)
-	writeList(&text, "NON-COMPLIANT FINDINGS", report.NonCompliant)
-	writeList(&text, "NOT COVERED BY THE POLICY", report.NotCoveredByPolicy)
+	// The two summary lines, as in every report; the TLS and SSH readiness
+	// answers are in the brackets of the first.
+	sum := summariseHost(report.PQReadiness)
+	fmt.Fprintln(&text)
+	table(&text, 0, [][]string{
+		{"Harvest now, decrypt later:", sum.harvest},
+		{"Post-quantum status:", sum.status},
+	})
+	// For a machine only: what the disk search covered, so the reader knows
+	// what the rest of the report covers before reading it.
+	writeDiskSearch(&text, report.DiskSearch)
 
-	writeHostLibraries(&text, report.Libraries)
+	others := writeCryptographyFound(&text, report)
+	writeDiskEncryption(&text, report.DiskEncryption, report.PQReadiness)
 	writeHostPackages(&text, report.PackageManager, report.Packages)
 	if report.CryptoPolicy != nil {
 		writeCryptoPolicy(&text, report.CryptoPolicy)
@@ -93,76 +106,97 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 		writeWindowsCrypto(&text, report.WindowsCrypto)
 	}
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
-	writeTrustStores(&text, report.TrustStores, report.RefusedCAs)
+	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows")
 	writeCertificates(&text, report.Certificates)
-	writeJava(&text, report.Java)
-	if report.DiskSearch != nil {
-		writeGoPrograms(&text, report.GoPrograms)
-		writeDotNetPrograms(&text, report.DotNetPrograms)
-		writeJavaLibraries(&text, report.JavaLibraries)
-		writeDiskSearch(&text, report.DiskSearch)
-	}
-
-	writeList(&text, "NOTES", report.Notes)
-	writeList(&text, "PROBLEMS", report.Problems)
+	writeJava(&text, report.Java, report.PQReadiness)
+	writeOtherFindings(&text, report)
+	writeOtherLibraries(&text, others)
+	writeHostList(&text, "NOTES", "Other things the scan found worth knowing.", readableNotes(report.Notes))
+	writeHostList(&text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
 
 	return writeOut(w, &text)
 }
 
-// writeHostLibraries lists the libraries: one line each with name,
-// version, classification and file, then a line with its package and what
-// it can do.
-func writeHostLibraries(text *document, libraries []hostscan.Library) {
-	heading(text, "CRYPTOGRAPHIC LIBRARIES")
-	if len(libraries) == 0 {
-		note(text, "(none found)")
+// writeOtherFindings lists the non-compliant findings that no other
+// section shows with its verdict. Almost every finding is beside what it
+// judges (a row's COMPLIANCE column, a host key, a root, a certificate), and
+// listing them again here only repeated them (the user's choice,
+// 2026-12-11), so the section is written only when something is left: a
+// kind of finding added later, until its section shows it. The full list
+// is in the JSON report and the readiness report made with -from.
+// NOT COVERED BY POLICY follows in the same way.
+func writeOtherFindings(text *document, report *hostscan.Report) {
+	other := func(lines []string) []string {
+		kept := []string{}
+		for _, line := range tableFindings(report, lines) {
+			if !shownInItsSection(line) {
+				kept = append(kept, line)
+			}
+		}
+		return kept
+	}
+	writeHostList(text, "OTHER NON-COMPLIANT FINDINGS", "Non-compliant items not shown in the sections above.", other(report.NonCompliant))
+	writeHostList(text, "NOT COVERED BY POLICY", "Items the policy has no rule for, so they are neither compliant nor non-compliant.", other(report.NotCoveredByPolicy))
+}
+
+// shownInItsSection says whether a finding is shown, with its verdict, in
+// the section about it: the SSH settings, host keys and certificate
+// authority keys, the trust stores' roots, the machine's certificates, the
+// disks, the crypto policy and SChannel. The beginnings are those the
+// policy step writes (host/hostscan/apply.go).
+func shownInItsSection(finding string) bool {
+	for _, start := range []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ",
+		"SSH host certificate authority key in ", "Trusted root CA ", "Machine certificate ", "Disk encryption: ", "Disk unlock: ",
+		"Crypto policy ", "SChannel"} {
+		if strings.HasPrefix(finding, start) {
+			return true
+		}
+	}
+	for _, part := range []string{" allows SSH server key exchange: ", " allows SSH server host key algorithm: ", " allows SSH client key exchange: "} {
+		if strings.Contains(finding, part) {
+			return true
+		}
+	}
+	return false
+}
+
+// writeHostList writes a list section with the sentence explaining it, as
+// every section of the host report has. PROBLEMS is always written, saying
+// "(none)" when empty; any other empty list is left out.
+func writeHostList(text *document, title, sentence string, items []string) {
+	if len(items) == 0 && title != "PROBLEMS" {
 		return
 	}
-	rows := [][]string{}
-	for _, library := range libraries {
-		classification := classText(library.Classification, library.Reason)
-		if library.Classification == "" {
-			classification = "(not assessed by the policy)"
-		}
-		rows = append(rows, []string{library.Name, orNone(library.UpstreamVersion), library.Path, classification})
+	heading(text, title)
+	explain(text, sentence)
+	if len(items) == 0 {
+		note(text, "(none)")
 	}
-	table(text, 2, rows)
-
-	// Details, where there are any, below the table.
-	for _, library := range libraries {
-		details := []string{}
-		if library.Description != "" {
-			details = append(details, library.Description)
-		}
-		if library.Package != nil {
-			details = append(details, "package "+library.Package.Name+" "+library.Package.Version)
-		}
-		if library.FoundBy == "disk search" {
-			details = append(details, "found by the disk search")
-		}
-		if len(library.Capabilities) > 0 {
-			details = append(details, "can do: "+strings.Join(library.Capabilities, ", "))
-		}
-		if len(details) > 0 {
-			line(text, 2, fmt.Sprintf("%s (%s): %s", library.Name, library.Path, strings.Join(details, "; ")))
-		}
+	for _, item := range items {
+		bullet(text, item)
 	}
 }
 
-// writeHostPackages lists the other cryptography packages installed (on
-// Windows, the installed programs with cryptography of their own).
+// writeHostPackages lists, on Windows, the installed programs that bring
+// cryptography of their own (OpenSSL, Java, Python, a browser and so on),
+// which can carry their own copies of libraries.
+//
+// Elsewhere the list is the cryptography packages that own no library in
+// TLS AND SSH SOFTWARE: command-line tools (openssl, gnutls-bin), parts of
+// libraries already listed (Nettle's libhogweed), the crypto policy's
+// package. It is in the JSON report and the CBOM for a complete
+// inventory, but not here: nothing in it is judged or needs action on its
+// own, and an "openssl" package listed without a word made readers worry
+// (the user's choice, 2026-12-11).
 func writeHostPackages(text *document, manager string, packages []hostscan.Package) {
-	if len(packages) == 0 {
+	if len(packages) == 0 || manager != "Windows installed programs" {
 		return
 	}
-	title := "OTHER CRYPTOGRAPHY PACKAGES"
-	if manager == "Windows installed programs" {
-		title = "INSTALLED PROGRAMS WITH THEIR OWN CRYPTOGRAPHY"
-	}
-	heading(text, title)
+	heading(text, "INSTALLED PROGRAMS WITH THEIR OWN CRYPTOGRAPHY")
+	explain(text, "Installed programs that bring cryptography of their own, and so can carry their own copies of libraries.")
 	rows := [][]string{}
 	for _, p := range packages {
-		rows = append(rows, nonEmpty(p.Name, orNone(p.Version), p.Publisher))
+		rows = append(rows, nonEmpty(p.Name, noneIfEmpty(p.Version), p.Publisher))
 	}
 	table(text, 2, rows)
 }
@@ -170,6 +204,7 @@ func writeHostPackages(text *document, manager string, packages []hostscan.Packa
 // writeDotNet shows the .NET Framework's TLS settings.
 func writeDotNet(text *document, d *hostscan.DotNetFramework) {
 	heading(text, ".NET FRAMEWORK")
+	explain(text, "The settings that decide which TLS versions .NET Framework programs use.")
 	versions := []string{}
 	if d.Version != "" {
 		versions = append(versions, d.Version)
@@ -177,14 +212,14 @@ func writeDotNet(text *document, d *hostscan.DotNetFramework) {
 	if d.Version35 {
 		versions = append(versions, "3.5")
 	}
-	line(text, 2, "Installed: "+strings.Join(versions, ", "))
+	table(text, 2, [][]string{{"Installed:", strings.Join(versions, ", ")}})
 	shown := func(value string) string {
 		if value == "" {
 			return "not set"
 		}
 		return value
 	}
-	rows := [][]string{{"Runtime", "Programs", "SystemDefaultTlsVersions", "SchUseStrongCrypto"}}
+	rows := [][]string{{"RUNTIME", "PROGRAMS", "SYSTEMDEFAULTTLSVERSIONS", "SCHUSESTRONGCRYPTO"}}
 	for _, s := range d.Settings {
 		rows = append(rows, []string{s.Runtime, s.Programs, shown(s.SystemDefaultTLSVersions), shown(s.SchUseStrongCrypto)})
 	}
@@ -193,8 +228,12 @@ func writeDotNet(text *document, d *hostscan.DotNetFramework) {
 
 // writeSChannel shows what Windows' own TLS allows, classified.
 func writeSChannel(text *document, s *hostscan.SChannel) {
-	heading(text, "SCHANNEL (WINDOWS' OWN TLS)")
-	line(text, 2, fmt.Sprintf("Defaults for Windows build %d; read from the registry: %s", s.WindowsBuild, strings.Join(s.RegistryKeys, ", ")))
+	heading(text, "SCHANNEL")
+	explain(text, "Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.")
+	table(text, 2, [][]string{
+		{"Defaults for:", fmt.Sprintf("Windows build %d", s.WindowsBuild)},
+		{"Read from:", strings.Join(s.RegistryKeys, ", ")},
+	})
 
 	subheading(text, "Protocol versions (server / client)")
 	// One row per version: both sides side by side.
@@ -241,7 +280,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 			}
 			classification := classText(e.Classification, e.Reason)
 			if e.Classification == "" {
-				classification = "-"
+				classification = notAssessed("")
 			}
 			rows = append(rows, nonEmpty(name, classification, status))
 		}
@@ -253,7 +292,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 	for _, k := range s.KeySizes {
 		classification := classText(k.Classification, k.Reason)
 		if k.Classification == "" {
-			classification = "(not assessed: no suites using it are on)"
+			classification = notAssessed("no suites using it are on")
 		}
 		rows = append(rows, []string{k.Name, fmt.Sprintf("%d bits", k.Bits), k.Setting, classification})
 	}
@@ -270,10 +309,11 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 // public-key algorithms CNG offers.
 func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
 	heading(text, "WINDOWS CRYPTOGRAPHY")
+	explain(text, "Windows' own cryptography (CNG), which SChannel and many programs use.")
 	subheading(text, "System files")
 	rows := [][]string{}
 	for _, f := range w.SystemFiles {
-		rows = append(rows, []string{f.Name, orNone(f.Version), f.Role})
+		rows = append(rows, []string{f.Name, noneIfEmpty(f.Version), f.Role})
 	}
 	table(text, 4, rows)
 	subheading(text, "Public-key algorithms CNG offers")
@@ -298,8 +338,12 @@ func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
 // writeCryptoPolicy shows the system-wide crypto policy and every
 // algorithm it allows, classified.
 func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
-	heading(text, "CRYPTO POLICY: "+policy.Name)
-	line(text, 2, "Set with update-crypto-policies; read from "+orNone(strings.Join(policy.Files, ", ")))
+	heading(text, "CRYPTO POLICY")
+	explain(text, "The system-wide setting that decides which algorithms most of the system's libraries and programs allow.")
+	table(text, 2, [][]string{
+		{"Policy:", policy.Name + " (set with update-crypto-policies)"},
+		{"Read from:", noneIfEmpty(strings.Join(policy.Files, ", "))},
+	})
 
 	sections := []struct {
 		title      string
@@ -338,8 +382,13 @@ func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 
 // writeSSHServers shows each OpenSSH server's key exchange setting.
 func writeSSHServers(text *document, servers []hostscan.SSHServer) {
+	if len(servers) == 0 {
+		return
+	}
+	heading(text, "SSH SERVER SETTINGS")
+	explain(text, "How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove its identity.")
 	for _, server := range servers {
-		heading(text, "SSH SERVER SETTINGS: "+server.Path)
+		subheading(text, server.Path)
 		setting, setIn := server.KexSetting, server.KexSetIn
 		switch {
 		case server.Unreadable != "":
@@ -366,7 +415,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 		if server.HostKeyAlgorithmsSetIn != "" {
 			rows = append(rows, []string{"Set in:", server.HostKeyAlgorithmsSetIn})
 		}
-		table(text, 2, rows)
+		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range server.KeyExchange {
 			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
@@ -375,7 +424,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 			rows = append(rows, []string{a.Name + " (host key algorithm)", classText(a.Classification, a.Reason)})
 		}
 		if len(rows) > 0 {
-			table(text, 4, rows)
+			table(text, 6, rows)
 		}
 
 		// The host keys themselves.
@@ -385,10 +434,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 				rows = append(rows, []string{key.Path, key.Note})
 				continue
 			}
-			description := key.Kind
-			if key.Bits > 0 {
-				description += fmt.Sprintf(" %d", key.Bits)
-			}
+			description := keyText(key.Kind, key.Bits, "")
 			verdict := classText(key.Algorithm.Classification, key.Algorithm.Reason)
 			if key.NotOffered {
 				verdict += " (not offered: HostKeyAlgorithms leaves it out)"
@@ -396,11 +442,11 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
 		}
 		if len(rows) > 0 {
-			label(text, 2, "Host keys:")
-			table(text, 4, rows)
+			label(text, 4, "Host keys:")
+			table(text, 6, rows)
 		}
 		if server.HostKeysUnreadable != "" {
-			line(text, 2, "(host keys may be incomplete: could not read "+server.HostKeysUnreadable+")")
+			line(text, 4, "(host keys may be incomplete: could not read "+server.HostKeysUnreadable+")")
 		}
 
 		writeAuthorityKeys(text, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys)
@@ -408,21 +454,21 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 		// The host certificates (HostCertificate lines).
 		for _, cert := range server.HostCertificates {
 			if cert.Note != "" {
-				line(text, 2, fmt.Sprintf("Host certificate %s: %s", cert.Path, cert.Note))
+				line(text, 4, fmt.Sprintf("Host certificate %s: %s", cert.Path, cert.Note))
 				continue
 			}
 			valid := cert.ValidAfter + " to " + cert.ValidBefore
 			if cert.Expired {
 				valid += " (expired)"
 			}
-			label(text, 2, "Host certificate: "+cert.Path)
-			table(text, 4, [][]string{
-				{"Key:", keyDescription(cert.KeyKind, cert.Bits) + " " + classText(cert.Key.Classification, cert.Key.Reason)},
+			label(text, 4, "Host certificate: "+cert.Path)
+			table(text, 6, [][]string{
+				{"Key:", keyText(cert.KeyKind, cert.Bits, "") + withClass(cert.Key.Classification, cert.Key.Reason)},
 				{"Certificate ID:", cert.KeyID},
-				{"Valid for names:", orNone(strings.Join(cert.Principals, ", "))},
+				{"Valid for names:", noneIfEmpty(strings.Join(cert.Principals, ", "))},
 				{"Valid:", valid},
-				{"Signed by key:", keyDescription(cert.AuthorityKind, cert.AuthorityBits) + ", " + cert.AuthoritySHA256 + " " +
-					classText(cert.Authority.Classification, cert.Authority.Reason)},
+				{"Signed by key:", keyText(cert.AuthorityKind, cert.AuthorityBits, "") + ", " + cert.AuthoritySHA256 +
+					withClass(cert.Authority.Classification, cert.Authority.Reason)},
 			})
 		}
 	}
@@ -431,8 +477,13 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 // writeSSHClients shows each OpenSSH client's key exchange setting, and the
 // settings that apply only to some hosts.
 func writeSSHClients(text *document, clients []hostscan.SSHClient) {
+	if len(clients) == 0 {
+		return
+	}
+	heading(text, "SSH CLIENT SETTINGS")
+	explain(text, "How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.")
 	for _, client := range clients {
-		heading(text, "SSH CLIENT SETTINGS: "+client.Path)
+		subheading(text, client.Path)
 		setting := client.KexSetting
 		switch {
 		case client.Unreadable != "":
@@ -448,20 +499,20 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 		if client.KexSetIn != "" {
 			rows = append(rows, []string{"Set in:", client.KexSetIn})
 		}
-		table(text, 2, rows)
+		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range client.KeyExchange {
 			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
 		}
 		if len(rows) > 0 {
-			table(text, 4, rows)
+			table(text, 6, rows)
 		}
 		writeAuthorityKeys(text, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities)
 		if len(client.UserIncludes) > 0 {
-			line(text, 2, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
+			line(text, 4, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
 		}
 		if len(client.Overrides) > 0 {
-			label(text, 2, "Only for some hosts:")
+			label(text, 4, "Only for some hosts:")
 			rows = [][]string{}
 			for _, o := range client.Overrides {
 				ready := "no post-quantum key exchange named"
@@ -470,7 +521,7 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 				}
 				rows = append(rows, []string{o.File, o.Condition, o.Value, ready})
 			}
-			table(text, 4, rows)
+			table(text, 6, rows)
 		}
 	}
 }
@@ -485,8 +536,13 @@ func versionedProgram(server hostscan.SSHServer) string {
 
 // writeOpenSSLConfigs describes each openssl.cnf.
 func writeOpenSSLConfigs(text *document, configs []hostscan.OpenSSLConfig) {
+	if len(configs) == 0 {
+		return
+	}
+	heading(text, "OPENSSL CONFIGURATION")
+	explain(text, "The settings file OpenSSL reads, which can change what the programs using OpenSSL offer.")
 	for _, config := range configs {
-		heading(text, "OPENSSL CONFIGURATION: "+config.Path)
+		subheading(text, config.Path)
 		usesPolicy := "no"
 		if config.UsesCryptoPolicy {
 			usesPolicy = "yes"
@@ -494,104 +550,220 @@ func writeOpenSSLConfigs(text *document, configs []hostscan.OpenSSLConfig) {
 		rows := [][]string{
 			{"Used by:", strings.Join(config.Libraries, ", ")},
 			{"Uses the crypto policy:", usesPolicy},
-			{"Providers switched on:", orNone(strings.Join(config.Providers, ", "))},
+			{"Providers switched on:", noneIfEmpty(strings.Join(config.Providers, ", "))},
 		}
 		if len(config.AutomaticProviders) > 0 {
 			rows = append(rows, []string{"Loaded automatically:", strings.Join(config.AutomaticProviders, ", ") +
 				" (the system is in FIPS mode, and this OpenSSL then loads them itself and uses only the fips provider's algorithms)"})
 		}
 		rows = append(rows,
-			[]string{"Includes:", orNone(strings.Join(config.Includes, ", "))},
-			[]string{"Own TLS settings:", orNone(strings.Join(config.Settings, "; "))})
-		table(text, 2, rows)
+			[]string{"Includes:", noneIfEmpty(strings.Join(config.Includes, ", "))},
+			[]string{"Own TLS settings:", noneIfEmpty(strings.Join(config.Settings, "; "))})
+		table(text, 4, rows)
 	}
 }
 
-// trustStoreNote says where a Java's list of trusted CAs is described.
-func trustStoreNote(store string) string {
-	if store == "" {
-		return " (no cacerts found)"
-	}
-	return " (see TRUST STORES)"
-}
-
-// writeTrustStores summarises each trust store in a few lines, then lists
-// only the roots that need attention (non-compliant, or not covered by
-// the policy) and those added locally: the full lists, in the JSON, are
-// long and mostly the same on every machine.
-func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []hostscan.RefusedCAs) {
+// writeTrustStores shows the trust stores in three tables rather than a
+// block per store, so it is easy to see where one store ends: the stores
+// themselves, the roots that need attention (non-compliant, not covered by
+// the policy, or not CA certificates), and the roots added locally. A root
+// found in several stores is one row naming them all. The full lists of
+// roots, in the JSON, are long and mostly the same on every machine.
+func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []hostscan.RefusedCAs, windows bool) {
 	if len(stores) == 0 && len(refused) == 0 {
 		return
 	}
-	heading(text, "TRUST STORES (ROOT CERTIFICATE AUTHORITIES TRUSTED)")
+	heading(text, "TRUST STORES")
+	explain(text, "Trusted root certificate authorities.")
 	if len(stores) == 0 {
 		note(text, "(none found)")
 	}
-	for _, store := range stores {
-		subheading(text, store.Path+" ("+store.Kind+")")
-		count := fmt.Sprintf("%d", len(store.Roots))
-		if store.AddedLocally > 0 {
-			count += fmt.Sprintf(", %d of them added locally", store.AddedLocally)
-		}
-		leftOut := []string{}
-		if store.ExpiredLeftOut > 0 {
-			leftOut = append(leftOut, fmt.Sprintf("%d expired", store.ExpiredLeftOut))
-		}
-		if store.NotSelfSignedLeftOut > 0 {
-			leftOut = append(leftOut, fmt.Sprintf("%d not self-signed (not roots)", store.NotSelfSignedLeftOut))
-		}
-		if len(leftOut) > 0 {
-			count += "; left out: " + strings.Join(leftOut, ", ")
-		}
-		rows := [][]string{{"Roots:", count}}
-		if len(store.AlsoAt) > 0 {
-			rows = append(rows, []string{"Same list at:", strings.Join(store.AlsoAt, ", ")})
-		}
-		if len(store.UsedBy) > 0 {
-			rows = append(rows, []string{"Default for:", strings.Join(store.UsedBy, ", ")})
-		}
-		if store.Note != "" {
-			rows = append(rows, []string{"Note:", store.Note})
-		}
-		table(text, 4, rows)
 
-		attention, local := [][]string{}, [][]string{}
-		for _, root := range store.Roots {
-			key := root.PublicKey
-			row := []string{root.Subject, keyText(key.Algorithm, key.Bits, key.Curve),
-				"until " + root.NotAfter.Format("2006-01-02"), classText(key.Classification, key.Reason)}
-			if root.NotACA {
-				row[0] += " (not a CA certificate: trusted only as itself)"
+	// One row per store.
+	if len(stores) > 0 {
+		// The long columns last, so the short ones stay together. Each
+		// different note gets a number, given in the KIND column and
+		// explained under the table.
+		rows := [][]string{{"STORE", "KIND", "ROOTS", "NOT IN SYSTEM STORE", "IGNORED", "DEFAULT FOR", "LINKED FROM", "IDENTICAL COPIES"}}
+		notes := []string{}
+		extra := false // some store trusts roots the system store does not
+		for _, store := range stores {
+			kind := store.Kind
+			if store.Note != "" {
+				number := slices.Index(notes, store.Note) + 1
+				if number == 0 {
+					notes = append(notes, store.Note)
+					number = len(notes)
+				}
+				kind += fmt.Sprintf(" (note %d)", number)
 			}
-			if len(root.TrustedFor) > 0 {
-				row[0] += " (trusted for " + strings.Join(root.TrustedFor, ", ") + ")"
+			copies := []string{}
+			for _, name := range store.AlsoAt {
+				if !slices.Contains(store.Links, name) {
+					copies = append(copies, name)
+				}
 			}
-			for _, limit := range root.Limits {
-				row[0] += " (" + limit + ")"
+			roots := fmt.Sprintf("%d", len(store.Roots))
+			if store.AddedLocally > 0 {
+				roots += fmt.Sprintf(" (%d added locally)", store.AddedLocally)
 			}
-			if key.Classification == "non-compliant" || key.Classification == "unclassified" || root.NotACA {
-				attention = append(attention, row)
+			leftOut := []string{}
+			if store.ExpiredLeftOut > 0 {
+				leftOut = append(leftOut, fmt.Sprintf("%d expired", store.ExpiredLeftOut))
 			}
-			switch root.Source {
-			case hostscan.SourceAddedLocally:
-				local = append(local, append(row, "from "+root.AddedFrom))
-			case hostscan.SourceGroupPolicy, hostscan.SourceActiveDirectory:
-				local = append(local, append(row, "from "+root.Source))
+			if store.NotSelfSignedLeftOut > 0 {
+				leftOut = append(leftOut, fmt.Sprintf("%d not roots", store.NotSelfSignedLeftOut))
 			}
+			notInSystem := ""
+			if store.NotInSystemStore > 0 {
+				notInSystem = fmt.Sprintf("%d", store.NotInSystemStore)
+				extra = true
+			}
+			rows = append(rows, []string{store.Path, kind, roots, notInSystem, strings.Join(leftOut, ", "), strings.Join(store.UsedBy, ", "),
+				strings.Join(store.Links, ", "), strings.Join(copies, ", ")})
 		}
-		if len(attention) > 0 {
-			label(text, 4, "Roots needing attention (their key's classification; a root's own signature is not relied on):")
-			table(text, 6, attention)
-		} else {
-			line(text, 4, "Roots needing attention: none (the JSON report lists every root)")
+		headedTable(text, 2, rows)
+		// The column's explanation straight after the table, before the
+		// numbered notes, so it is read with the table.
+		if extra {
+			note(text, "The NOT IN SYSTEM STORE column is a count of the particular store's roots which "+systemStoreName(stores)+" does not trust. "+
+				"A program using this store trusts them anyway; often it is an old copy that still holds roots the system has since removed, "+
+				"and it will not receive post-quantum roots when the system does. The JSON report names them.")
 		}
-		if len(local) > 0 {
-			label(text, 4, "Roots added locally (or by group policy or Active Directory):")
-			table(text, 6, local)
+		for i, noteText := range notes {
+			note(text, fmt.Sprintf("Note %d: %s.", i+1, upperFirst(noteText)))
 		}
 	}
+
+	// The roots needing attention and those added locally, each root once
+	// with every store it is in (matched by fingerprint).
+	type rootRow struct {
+		cells       []string
+		stores      []string
+		fingerprint string
+	}
+	collect := func(wanted func(hostscan.TrustedRoot) (bool, string)) []*rootRow {
+		rows := []*rootRow{}
+		seen := map[string]*rootRow{}
+		for _, store := range stores {
+			for _, root := range store.Roots {
+				want, from := wanted(root)
+				if !want {
+					continue
+				}
+				key := root.SHA256Fingerprint
+				if key == "" {
+					key = root.Subject + "|" + store.Path
+				}
+				if row := seen[key]; row != nil {
+					row.stores = append(row.stores, store.Path)
+					continue
+				}
+				name := root.Subject
+				if root.NotACA {
+					name += " (not a CA certificate: trusted only as itself)"
+				}
+				if len(root.TrustedFor) > 0 {
+					name += " (trusted for " + strings.Join(root.TrustedFor, ", ") + ")"
+				}
+				for _, limit := range root.Limits {
+					name += " (" + limit + ")"
+				}
+				key2 := root.PublicKey
+				cells := []string{name, keyText(key2.Algorithm, key2.Bits, key2.Curve), formatDate(root.NotAfter), rootVerdict(key2.Classification, key2.Reason)}
+				if from != "" {
+					cells = append(cells, from)
+				}
+				row := &rootRow{cells: cells, stores: []string{store.Path}, fingerprint: root.SHA256Fingerprint}
+				seen[key] = row
+				rows = append(rows, row)
+			}
+		}
+		return rows
+	}
+	// write writes one table of roots; missingFrom, if given, adds a
+	// last column naming the stores a root is missing from.
+	write := func(title string, columns []string, rows []*rootRow, missingFrom func(*rootRow) string) {
+		fmt.Fprintln(text) // a blank line between the parts, in plain text
+		label(text, 2, title)
+		if len(rows) == 0 {
+			line(text, 4, "(none)")
+			return
+		}
+		header := append(columns, "IN STORES")
+		if missingFrom != nil {
+			header = append(header, "NOT IN JAVA STORES")
+		}
+		table := [][]string{header}
+		for _, row := range rows {
+			cells := append(row.cells, strings.Join(row.stores, ", "))
+			if missingFrom != nil {
+				cells = append(cells, missingFrom(row))
+			}
+			table = append(table, cells)
+		}
+		headedTable(text, 4, table)
+	}
+
+	// The roots whose key fails the policy. Every root key is
+	// quantum-vulnerable today (there are no post-quantum roots yet), so
+	// the policy accepts sound classical ones; those listed here are weak
+	// even without a quantum computer (RSA 1024 bits), so worth removing
+	// now. A root is judged by its key only: its own signature is not
+	// relied on. Only written when there are some.
+	weak := collect(func(root hostscan.TrustedRoot) (bool, string) {
+		c := root.PublicKey.Classification
+		return c == "non-compliant" || c == "unclassified", ""
+	})
+	if len(weak) > 0 {
+		write("Non-compliant root certificates (weak keys, breakable without a quantum computer):",
+			[]string{"ROOT", "KEY", "UNTIL", "COMPLIANCE"}, weak, nil)
+	}
+
+	local := collect(func(root hostscan.TrustedRoot) (bool, string) {
+		switch root.Source {
+		case hostscan.SourceAddedLocally:
+			return true, root.AddedFrom
+		case hostscan.SourceGroupPolicy, hostscan.SourceActiveDirectory:
+			return true, root.Source
+		}
+		return false, ""
+	})
+	title := "Locally added root certificates:"
+	if windows {
+		title = "Root certificates added locally, by group policy or by Active Directory:"
+	}
+	// The Java stores each root added locally is missing from.
+	missing := map[string][]string{} // fingerprint -> stores
+	for _, store := range stores {
+		for _, m := range store.MissingAddedLocally {
+			missing[m.SHA256Fingerprint] = append(missing[m.SHA256Fingerprint], store.Path)
+		}
+	}
+	var missingFrom func(*rootRow) string
+	if len(missing) > 0 {
+		missingFrom = func(row *rootRow) string { return strings.Join(missing[row.fingerprint], ", ") }
+	}
+	write(title, []string{"ROOT", "KEY", "UNTIL", "COMPLIANCE", "FROM"}, local, missingFrom)
+	if len(missing) > 0 && len(local) > 0 {
+		hint := ""
+		if windows {
+			hint = " (such as Windows' own, with -Djavax.net.ssl.trustStoreType=Windows-ROOT)"
+		}
+		// Java trusts only its own cacerts file. A distribution's Java
+		// links it to one rebuilt from the system's CAs (Debian's
+		// /etc/ssl/certs/java/cacerts, Red Hat's extracted java/cacerts),
+		// so it gets a root added locally; a Java installed by hand or
+		// bundled with a program has its own copy, which nothing updates.
+		noteAt(text, 4, "The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its own store (cacerts): "+
+			"a Java from the distribution uses one rebuilt from the system's root certificates, so it has the root, but a Java installed by hand "+
+			"or bundled with a program has its own copy, which nothing updates. Java programs using these stores will not trust the root: "+
+			"import it into them with keytool, or have the program use a store that has it"+hint+".")
+	}
+
 	if len(refused) > 0 {
-		subheading(text, "CAs refused on purpose")
+		fmt.Fprintln(text) // a blank line between the parts, in plain text
+		label(text, 2, "Disabled root certificates:")
 		rows := [][]string{}
 		for _, r := range refused {
 			rows = append(rows, []string{r.Path + ":", withNote(fmt.Sprintf("%d", r.Count), r.Note)})
@@ -600,27 +772,104 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 	}
 }
 
-// writeJava describes each Java installation: what it is, whether it
-// follows the crypto policy, its security providers, and which known
-// weaknesses its settings refuse.
-func writeJava(text *document, installations []hostscan.Java) {
+// systemStoreName names the system's own store for the NOT IN SYSTEM
+// STORE note: its path when there is one store of that kind, otherwise
+// "the system store".
+func systemStoreName(stores []hostscan.TrustStore) string {
+	paths := []string{}
+	for _, store := range stores {
+		if store.Kind == truststore.KindSystem {
+			paths = append(paths, store.Path)
+		}
+	}
+	if len(paths) == 1 {
+		return "the system store (" + paths[0] + ")"
+	}
+	return "the system store"
+}
+
+// rootVerdict is a root key's classification, with the reason only when it
+// needs attention: every sound root key has the same long reason (no
+// post-quantum roots exist yet), which would only repeat.
+func rootVerdict(classification, reason string) string {
+	if classification == "acceptable" || classification == "recommended" {
+		return classification
+	}
+	return classText(classification, extraReasons(reason))
+}
+
+// writeJava describes the Java installations in one table, one row each:
+// what it is, whether it can use post-quantum key exchange, the policy's
+// verdict (with the weaknesses its settings still allow that the policy
+// refuses, as in TLS AND SSH SOFTWARE), its trust store and security
+// providers. Java gets a section of its own because it has its own TLS code
+// and its own trust store, whatever the system's libraries do.
+//
+// The table of known weaknesses (SSL 3.0, RSA key exchange and so on, and
+// whether each installation's settings refuse it) is in the JSON report
+// only: it is not about post-quantum readiness, and only Java had one (the
+// user's choice, 2026-12-11). The weaknesses the policy refuses are named
+// in the COMPLIANCE column.
+func writeJava(text *document, installations []hostscan.Java, readiness *hostscan.PQReadiness) {
+	heading(text, "JAVA")
+	explain(text, "Java has its own TLS code and its own list of trusted root certificate authorities, so each installation is assessed on its own.")
 	if len(installations) == 0 {
-		heading(text, "JAVA")
 		note(text, "(none found)")
 		return
 	}
-	for _, j := range installations {
-		heading(text, "JAVA: "+j.Path)
-		classification := classText(j.Classification, j.Reason)
-		if j.Classification == "" {
-			classification = "(not assessed: version unknown)"
+
+	// Each installation's post-quantum answer, as in TLS AND SSH SOFTWARE.
+	answers := map[string]string{}
+	plain := map[string]string{} // the answer alone ("yes"), for sorting
+	if readiness != nil {
+		for _, part := range readiness.Parts {
+			if part.Protocol == "TLS" {
+				answers[part.Path] = withNote(part.PostQuantum, part.Why)
+				plain[part.Path] = part.PostQuantum
+			}
 		}
-		about := strings.Join(nonEmpty(j.Vendor, j.ImageType), ", ")
-		version := orNone(j.Version)
-		if about != "" {
+	}
+
+	// Best first, as every table: by the post-quantum answer, then the
+	// policy's verdict, then the newest version (the user's choice,
+	// 2026-12-11: they were in the order found). The weakness table's
+	// columns follow the same order. A copy is sorted, not the report.
+	installations = slices.Clone(installations)
+	rank := func(j hostscan.Java) int {
+		if order, known := answerOrder[plain[j.Path]]; known {
+			return order
+		}
+		return answerOrder[hostscan.ReadyUnknown]
+	}
+	sort.SliceStable(installations, func(a, b int) bool {
+		ja, jb := installations[a], installations[b]
+		if rank(ja) != rank(jb) {
+			return rank(ja) < rank(jb)
+		}
+		if pa, pb := policyOrder(ja.Classification), policyOrder(jb.Classification); pa != pb {
+			return pa < pb
+		}
+		return newerVersion(ja.Version, jb.Version)
+	})
+	// FOLLOWS SYSTEM CRYPTO POLICY is about the machine's own crypto
+	// policy (update-crypto-policies, on the Red Hat family), not
+	// clavesight's: shown only where there is one, as elsewhere every
+	// row would say "not applicable".
+	systemPolicy := slices.ContainsFunc(installations, func(j hostscan.Java) bool {
+		return j.FollowsCryptoPolicy != "" && j.FollowsCryptoPolicy != "not applicable"
+	})
+
+	header := []string{"JAVA", "POST-QUANTUM", "COMPLIANCE", "PATH", "PACKAGE"}
+	if systemPolicy {
+		header = append(header, "FOLLOWS SYSTEM CRYPTO POLICY")
+	}
+	rows := [][]string{append(header, "TRUST STORE", "SECURITY PROVIDERS")}
+	for _, j := range installations {
+		version := strings.TrimSpace("Java " + j.Version)
+		if about := strings.Join(nonEmpty(j.Vendor, j.ImageType), ", "); about != "" {
 			version += " (" + about + ")"
 		}
-		packageText := "(none: not installed from a package, or no supported package manager)"
+		packageText := "(none)"
 		if j.Package != nil {
 			packageText = j.Package.Name + " " + j.Package.Version
 		}
@@ -628,148 +877,66 @@ func writeJava(text *document, installations []hostscan.Java) {
 		if j.CryptoPolicyHow != "" {
 			policyText += ", through " + j.CryptoPolicyHow
 		}
-		providers := []string{}
-		for i, provider := range j.Providers {
-			providers = append(providers, fmt.Sprintf("%d. %s", i+1, provider))
-		}
-		providerText := orNone(strings.Join(providers, "  "))
+		providers := noneIfEmpty(strings.Join(j.Providers, ", "))
 		if j.ProvidersNote != "" {
-			providerText += " (" + j.ProvidersNote + ")"
+			providers += " (" + j.ProvidersNote + ")"
 		}
-		table(text, 2, [][]string{
-			{"Version:", version},
-			{"Assessment:", classification},
-			{"Package:", packageText},
-			{"Found by:", j.FoundBy},
-			{"Can do:", withNote(orNone(strings.Join(j.Capabilities, ", ")), j.CapabilitiesNote)},
-			{"Follows crypto policy:", policyText},
-			{"Settings read:", orNone(strings.Join(j.SettingsFiles, ", "))},
-			{"Security providers:", providerText},
-			{"Trusted CAs:", orNone(j.TrustStore) + trustStoreNote(j.TrustStore)},
-		})
-
-		subheading(text, "Known weaknesses: refused by the settings?")
-		rows := [][]string{}
-		for _, check := range j.Checks {
-			verdict := check.Status
-			if check.Detail != "" {
-				verdict += " (" + check.Detail + ")"
-			}
-			if check.Classification != "" {
-				verdict += ": " + classText(check.Classification, check.Reason)
-			}
-			rows = append(rows, []string{check.Name, verdict})
+		trusted := "(none found)"
+		if j.TrustStore != "" {
+			trusted = j.TrustStore
 		}
-		table(text, 4, rows)
-
-		subheading(text, "Refused in TLS (jdk.tls.disabledAlgorithms)")
-		line(text, 4, orNone(strings.Join(j.TLSDisabledAlgorithms, ", ")))
-		subheading(text, "Refused in certificate chains (jdk.certpath.disabledAlgorithms)")
-		line(text, 4, orNone(strings.Join(j.CertPathDisabledAlgorithms, ", ")))
+		answer := answers[j.Path]
+		if answer == "" {
+			answer = hostscan.ReadyUnknown
+		}
+		row := []string{version, answer, javaPolicy(j), j.Path, packageText}
+		if systemPolicy {
+			row = append(row, policyText)
+		}
+		rows = append(rows, append(row, trusted, providers))
 	}
+	headedTable(text, 2, rows)
 }
 
-// writeGoPrograms lists the Go programs found by the disk search: what
-// their TLS offers by default, and the older behaviours they still allow.
-func writeGoPrograms(text *document, programs []hostscan.GoProgram) {
-	heading(text, "GO PROGRAMS")
-	if len(programs) == 0 {
-		note(text, "(none found)")
-		return
+// newerVersion says whether version a is newer than b, comparing the
+// numbers in turn ("27.0.1" is newer than "21.0.13.1", "1.8.0_481" than
+// "1.8.0_471"). A version that cannot be read sorts last.
+func newerVersion(a, b string) bool {
+	numbers := func(v string) []int {
+		result := []int{}
+		for _, part := range strings.FieldsFunc(v, func(r rune) bool { return r < '0' || r > '9' }) {
+			n, _ := strconv.Atoi(part)
+			result = append(result, n)
+		}
+		return result
 	}
-	for _, g := range programs {
-		name := g.Path
-		if g.MainModule != "" {
-			name += " (" + strings.TrimSpace(g.MainModule+" "+g.Version) + ")"
+	na, nb := numbers(a), numbers(b)
+	for i := 0; i < len(na) && i < len(nb); i++ {
+		if na[i] != nb[i] {
+			return na[i] > nb[i]
 		}
-		subheading(text, name)
-		classification := classText(g.Classification, g.Reason)
-		if !g.UsesTLS {
-			classification = "(not assessed: does not use crypto/tls)"
-		} else if g.Classification == "" {
-			classification = "(not assessed: Go version not recognised)"
-		}
-		packageText := "(none)"
-		if g.Package != nil {
-			packageText = g.Package.Name + " " + g.Package.Version
-		}
-		rows := [][]string{
-			{"Built with:", g.GoVersion},
-			{"Assessment:", classification},
-			{"Package:", packageText},
-			{"Can do:", orNone(strings.Join(g.Capabilities, ", "))},
-			{"Cryptography modules:", orNone(strings.Join(g.CryptoModules, ", "))},
-		}
-		for _, check := range g.Checks {
-			verdict := check.Status + " (" + check.Setting + ")"
-			if check.Classification != "" {
-				verdict += ": " + classText(check.Classification, check.Reason)
-			}
-			rows = append(rows, []string{check.Name + ":", verdict})
-		}
-		table(text, 4, rows)
 	}
+	return len(na) > len(nb)
 }
 
-// writeDotNetPrograms lists the .NET Framework programs that will not use
-// TLS 1.3. Those that can are not listed.
-func writeDotNetPrograms(text *document, programs []hostscan.DotNetProgram) {
-	if len(programs) == 0 {
-		return // most machines: nothing to say
-	}
-	heading(text, ".NET FRAMEWORK PROGRAMS THAT STAY BELOW TLS 1.3")
-	for _, d := range programs {
-		subheading(text, d.Path)
-		table(text, 4, [][]string{
-			{"Built for:", ".NET Framework " + d.Target},
-			{"Why:", d.Why},
-			{"Assessment:", classText(d.Classification, d.Reason)},
-		})
-	}
-}
-
-// writeJavaLibraries lists the cryptography libraries found inside Java
-// archives.
-func writeJavaLibraries(text *document, libraries []hostscan.JavaLibrary) {
-	heading(text, "LIBRARIES INSIDE JAVA ARCHIVES")
-	if len(libraries) == 0 {
-		note(text, "(none found)")
-		return
-	}
-	rows := [][]string{}
-	for _, l := range libraries {
-		where := l.Archive
-		if l.Inside != "" {
-			where += "!" + l.Inside
-		}
-		about := []string{"identified by " + l.IdentifiedBy}
-		if l.Artifact != "" {
-			about = append([]string{l.Artifact}, about...)
-		}
-		if len(l.Capabilities) > 0 {
-			about = append(about, "can do: "+strings.Join(l.Capabilities, ", "))
-		}
-		if l.Package != nil {
-			about = append(about, "package "+l.Package.Name+" "+l.Package.Version)
-		}
-		rows = append(rows, []string{l.Name, orNone(l.Version), where, strings.Join(about, "; ")})
-	}
-	table(text, 2, rows)
-}
-
-// writeDiskSearch says what the disk search covered.
+// writeDiskSearch says what the disk search covered. It comes straight
+// after the summary lines, before the findings (the user's choice): it
+// tells the reader what the rest of the report covers. Reports saved
+// without a disk search have none.
 func writeDiskSearch(text *document, d *hostscan.DiskSearch) {
+	if d == nil {
+		return
+	}
 	heading(text, "DISK SEARCH")
-	notRead := fmt.Sprintf("%d", d.FoldersNotRead)
+	explain(text, "Where the scan looked for cryptography on this machine's disks.")
+	notRead := fmt.Sprintf("%d folders, %d archives", d.FoldersNotRead, d.ArchivesNotRead)
 	if len(d.NotReadExamples) > 0 {
-		notRead += " (for example " + strings.Join(d.NotReadExamples, ", ") + ")"
+		notRead += " (the JSON report names the first " + strconv.Itoa(len(d.NotReadExamples)) + " folders)"
 	}
 	table(text, 2, [][]string{
-		{"Searched:", strings.Join(d.Started, ", ")},
-		{"Left out:", orNone(strings.Join(d.Skipped, "; "))},
-		{"Covered:", fmt.Sprintf("%d folders, %d files, in %.1f seconds", d.Folders, d.Files, d.Seconds)},
-		{"Folders not readable:", notRead},
-		{"Archives not readable:", fmt.Sprintf("%d", d.ArchivesNotRead)},
+		{"Searched:", fmt.Sprintf("%s (%d folders, %d files, in %.1f seconds)", strings.Join(d.Started, ", "), d.Folders, d.Files, d.Seconds)},
+		{"Ignored:", noneIfEmpty(strings.Join(d.Skipped, "; "))},
+		{"Not readable:", notRead},
 	})
 }
 
@@ -784,12 +951,11 @@ func nonEmpty(values ...string) []string {
 	return kept
 }
 
-// orNone shows "(none)" for an empty value.
-func orNone(value string) string {
-	if value == "" {
-		return "(none)"
-	}
-	return value
+// notAssessed is shown where a classification would be, for something the
+// policy did not judge: "not assessed", with the reason in brackets if
+// there is one, in the same form as classText.
+func notAssessed(reason string) string {
+	return classText("not assessed", reason)
 }
 
 // withNote adds a note in brackets after a value, if there is one.
@@ -800,10 +966,6 @@ func withNote(value, note string) string {
 	return value + " (" + note + ")"
 }
 
-// writePQReadiness shows the post-quantum readiness summary: the answer
-// for TLS and for SSH, then each part with the reason. It comes first,
-// because it is what most readers want; the sections below are the
-// detail behind it. Reports saved before it existed have none.
 // placeText is a part's path, with its container or image and any copies.
 func placeText(part hostscan.PartGroup) string {
 	text := part.Path + part.Copies()
@@ -811,85 +973,6 @@ func placeText(part hostscan.PartGroup) string {
 		text = "[" + part.In + "] " + text
 	}
 	return text
-}
-
-func writePQReadiness(text *document, r *hostscan.PQReadiness, running *hostscan.RunningPrograms) {
-	if r == nil {
-		return
-	}
-	heading(text, "POST-QUANTUM READINESS")
-	table(text, 2, [][]string{
-		{"TLS (ML-KEM key exchange):", r.TLS},
-		{"SSH (post-quantum key exchange):", r.SSH},
-	})
-	if r.DataAtRest != "" {
-		table(text, 2, [][]string{{"Data at rest (disk unlock):", r.DataAtRest}})
-	}
-	if r.Certificates != "" {
-		table(text, 2, [][]string{{"Certificates (keys, signatures and chains):", r.Certificates}})
-	}
-	if len(r.Images) > 0 {
-		fmt.Fprintln(text)
-		label(text, 0, "Container images, each on its own:")
-		rows := [][]string{{"TLS", "SSH", "Image"}}
-		for _, image := range r.Images {
-			rows = append(rows, []string{image.TLS, image.SSH, image.Name})
-		}
-		headedTable(text, 2, rows)
-	}
-	if len(r.Parts) == 0 {
-		return
-	}
-	fmt.Fprintln(text)
-	rows := [][]string{}
-	// The machine's own certificates have their own section.
-	shown := []hostscan.PQPart{}
-	for _, part := range r.Parts {
-		if part.Protocol != "Certificate" {
-			shown = append(shown, part)
-		}
-	}
-	groups := hostscan.GroupParts(shown)
-	for _, part := range groups {
-		rows = append(rows, []string{part.Protocol, part.What, part.PostQuantum, part.Why, placeText(part)})
-	}
-	table(text, 2, rows)
-	if running == nil {
-		return
-	}
-
-	// Which of those were in use when the scan was made.
-	fmt.Fprintln(text)
-	label(text, 0, fmt.Sprintf("In use during the scan (%d running programs seen, %d not readable):", running.Seen, running.Hidden))
-	used := [][]string{}
-	for _, part := range groups {
-		if part.UsedBy != "" {
-			used = append(used, []string{part.Use, part.What, part.UsedBy, placeText(part)})
-		}
-	}
-	if len(used) == 0 {
-		line(text, 2, "none of them")
-	} else {
-		table(text, 2, used)
-	}
-	switch {
-	case running.Complete:
-		line(text, 0, "Where something is in use for TLS or SSH, finds not in use do not count in that answer.")
-	default:
-		line(text, 0, "Not every program could be seen (run as root or administrator), so every find counts.")
-	}
-	if running.Containers > 0 {
-		line(text, 0, fmt.Sprintf("%d program(s) in containers or sandboxes were not looked into.", running.Containers))
-	}
-	if len(running.Replaced) > 0 {
-		fmt.Fprintln(text)
-		label(text, 0, "Updated on disk but still running the old copy (restart these):")
-		rows := [][]string{}
-		for _, library := range running.Replaced {
-			rows = append(rows, []string{library.Path, strings.Join(library.Programs, ", ")})
-		}
-		table(text, 2, rows)
-	}
 }
 
 // addressText lists the machine's addresses, marking those on networks
@@ -906,44 +989,61 @@ func addressText(m hostscan.Machine) string {
 }
 
 // writeDiskEncryption lists encrypted volumes and what unlocks each.
-func writeDiskEncryption(text *document, d *hostscan.DiskEncryption) {
+func writeDiskEncryption(text *document, d *hostscan.DiskEncryption, r *hostscan.PQReadiness) {
 	if d == nil {
 		return
 	}
 	heading(text, "DISK ENCRYPTION")
+	explain(text, "Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.")
+	rows := [][]string{}
+	if r != nil && r.DataAtRest != "" {
+		rows = append(rows, []string{"Post-quantum (disk unlock):", r.DataAtRest})
+	}
 	if d.NotChecked != "" {
-		line(text, 2, "Not checked: "+d.NotChecked)
+		table(text, 2, append(rows, []string{"Not checked:", d.NotChecked}))
 		return
 	}
+	// How many encrypted disks there are, and how many could not be read
+	// to tell, in one line: "(none found)" on its own read as if the
+	// section had nothing to say.
+	found := fmt.Sprintf("%d", len(d.Volumes))
 	if len(d.Volumes) == 0 {
-		note(text, "(no encrypted volumes found)")
+		found = "none found"
 	}
+	if d.DisksNotReadable == 1 {
+		found += ", but 1 disk could not be read (run as root to look at it)"
+	} else if d.DisksNotReadable > 1 {
+		found += fmt.Sprintf(", but %d disks could not be read (run as root to look at them)", d.DisksNotReadable)
+	}
+	table(text, 2, append(rows, []string{"Encrypted disks:", found}))
 	for _, v := range d.Volumes {
 		name := v.Device + " (" + v.Format
 		if v.MappedAs != "" {
 			name += ", open as " + v.MappedAs
 		}
-		label(text, 2, name+")")
+		subheading(text, name+")")
+		rows := [][]string{}
 		if v.Unprotected {
-			line(text, 4, "PROTECTION IS OFF: the key is stored on the disk.")
+			rows = append(rows, []string{"Protection:", "OFF: the key is stored on the disk"})
 		}
 		if v.Unread != "" {
-			line(text, 4, "Not read: "+v.Unread)
+			rows = append(rows, []string{"Not read:", v.Unread})
+			table(text, 4, rows)
 			continue
 		}
-		verdict := v.Classification
-		if v.Reason != "" {
-			verdict += " (" + v.Reason + ")"
-		}
-		line(text, 4, fmt.Sprintf("Cipher: %s (%s, %d-bit key): %s", v.Algorithm, v.Cipher, v.KeyBits, verdict))
-		rows := [][]string{{"  Unlocked by", "Public-key?", "Detail"}}
+		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", v.Algorithm, v.Cipher, v.KeyBits) + withClass(v.Classification, v.Reason)})
+		table(text, 4, rows)
+		label(text, 4, "Unlocked by:")
+		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", "COMPLIANCE", "DETAIL"}}
 		for _, m := range v.Unlock {
-			rows = append(rows, []string{"  " + m.Type, m.PublicKey, m.Detail})
+			// Only a public-key method is judged (a passphrase is not).
+			verdict := ""
+			if m.Classification != "" {
+				verdict = classText(m.Classification, m.Reason)
+			}
+			unlock = append(unlock, []string{m.Type, m.PublicKey, verdict, m.Detail})
 		}
-		headedTable(text, 2, rows)
-	}
-	if d.DisksNotReadable > 0 {
-		line(text, 2, fmt.Sprintf("%d disk(s) could not be read: run as root to look at them.", d.DisksNotReadable))
+		headedTable(text, 6, unlock)
 	}
 }
 
@@ -953,7 +1053,8 @@ func writeCertificates(text *document, certificates []hostscan.MachineCertificat
 	if len(certificates) == 0 {
 		return
 	}
-	heading(text, "THE MACHINE'S OWN CERTIFICATES")
+	heading(text, "MACHINE CERTIFICATES")
+	explain(text, "The certificates that identify this machine, such as those of its web, mail or remote desktop servers.")
 	for _, c := range certificates {
 		title := c.Subject
 		if c.FriendlyName != "" {
@@ -963,7 +1064,7 @@ func writeCertificates(text *document, certificates []hostscan.MachineCertificat
 		rows := [][]string{
 			{"Store:", c.Store + " (" + certificateOwner(c) + ")"},
 			{"Issuer:", c.Issuer},
-			{"Valid:", c.NotBefore.Format("2006-01-02") + " to " + c.NotAfter.Format("2006-01-02")},
+			{"Valid:", formatDate(c.NotBefore) + " to " + formatDate(c.NotAfter)},
 		}
 		if c.Expired {
 			rows[2][1] += " (expired: not judged)"
@@ -972,19 +1073,27 @@ func writeCertificates(text *document, certificates []hostscan.MachineCertificat
 			rows = append(rows, []string{"Uses:", strings.Join(c.Uses, ", ")})
 		}
 		key := c.PublicKey
-		rows = append(rows, []string{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + " " + classText(key.Classification, key.Reason)})
+		rows = append(rows, []string{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withClass(key.Classification, key.Reason)})
 		if c.SelfSigned {
 			rows = append(rows, []string{"Signature:", "self-signed"})
 		} else {
-			rows = append(rows, []string{"Signature:", c.SignatureAlgorithm + " " + classText(c.SignatureClass, c.SignatureReason)})
+			rows = append(rows, []string{"Signature:", c.SignatureAlgorithm + withClass(c.SignatureClass, c.SignatureReason)})
 		}
 		for _, link := range c.Chain {
 			what := "intermediate"
 			if link.Root {
 				what = "root"
 			}
-			rows = append(rows, []string{"Issuer above:", link.Subject + " (" + what + ", key " +
-				keyText(link.PublicKey.Algorithm, link.PublicKey.Bits, link.PublicKey.Curve) + ", signature " + link.SignatureAlgorithm + ")"})
+			// A root's key is judged under TRUST STORES, and its own
+			// signature is not relied on; an intermediate's key and
+			// signature are judged here.
+			keyWords := keyText(link.PublicKey.Algorithm, link.PublicKey.Bits, link.PublicKey.Curve)
+			signature := link.SignatureAlgorithm
+			if !link.Root {
+				keyWords += withClass(link.PublicKey.Classification, link.PublicKey.Reason)
+				signature += withClass(link.SignatureClass, link.SignatureReason)
+			}
+			rows = append(rows, []string{"Issuer above:", link.Subject + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
 		}
 		if !c.ChainComplete && !c.SelfSigned {
 			rows = append(rows, []string{"Chain:", "incomplete: the next issuer is not in this machine's stores"})
@@ -1024,21 +1133,13 @@ func providerText(provider string) string {
 	return " (" + provider + ")"
 }
 
-// keyDescription writes a key as "RSA 3072" or "Ed25519".
-func keyDescription(kind string, bits int) string {
-	if bits > 0 {
-		return fmt.Sprintf("%s %d", kind, bits)
-	}
-	return kind
-}
-
 // writeAuthorityKeys lists the certificate authority keys a server or client
 // trusts, each with its classification.
 func writeAuthorityKeys(text *document, heading string, keys []hostscan.SSHAuthorityKey) {
 	if len(keys) == 0 {
 		return
 	}
-	label(text, 2, heading)
+	label(text, 4, heading)
 	rows := [][]string{}
 	for _, key := range keys {
 		if key.Note != "" {
@@ -1049,10 +1150,10 @@ func writeAuthorityKeys(text *document, heading string, keys []hostscan.SSHAutho
 		if who == "" {
 			who = "(any user)"
 		}
-		rows = append(rows, []string{who, keyDescription(key.Kind, key.Bits) + ", " + key.SHA256Fingerprint,
+		rows = append(rows, []string{who, keyText(key.Kind, key.Bits, "") + ", " + key.SHA256Fingerprint,
 			classText(key.Algorithm.Classification, key.Algorithm.Reason)})
 	}
-	table(text, 4, rows)
+	table(text, 6, rows)
 }
 
 // certificateOwner says whose a certificate is: the account, or the running
@@ -1062,4 +1163,12 @@ func certificateOwner(c hostscan.MachineCertificate) string {
 		return "in " + c.Container
 	}
 	return c.Owner
+}
+
+// upperFirst gives a phrase a capital first letter, to start a sentence.
+func upperFirst(words string) string {
+	if words == "" {
+		return words
+	}
+	return strings.ToUpper(words[:1]) + words[1:]
 }

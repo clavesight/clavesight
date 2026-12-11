@@ -123,6 +123,8 @@ func TestDetails(t *testing.T) {
 
 // TestNSSOnWindows checks Firefox's nss3.dll: the version is read from its
 // lone version string, and trusted only when the file's ML-KEM text agrees.
+// It also checks the "Version: NSS ..." text that libnss3.so carries on
+// Linux, including a patch release's three-part version.
 func TestNSSOnWindows(t *testing.T) {
 	tests := []struct {
 		name, text, version, capabilities string
@@ -131,6 +133,8 @@ func TestNSSOnWindows(t *testing.T) {
 		{"old", "\x003.101\x00 \x003.53.4\x00", "3.101", ""},
 		{"version new, no text", "\x003.134\x00", "", ""},
 		{"version old, text present", "\x003.101\x00 MLKEM768X25519", "", ""},
+		{"version text (Linux)", "Version: NSS 3.110\x00 MLKEM768X25519", "3.110", "ML-KEM"},
+		{"patch release", "Version: NSS 3.125.1\x00 MLKEM768X25519", "3.125.1", "ML-KEM,ML-KEM on by default"},
 		{"no version", "MLKEM768X25519", "", ""},
 	}
 	for _, test := range tests {

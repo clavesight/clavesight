@@ -205,7 +205,8 @@ func TestRootWithoutBasicConstraints(t *testing.T) {
 }
 
 // TestJavaMissingLocalCA: a CA added to the system store but not to a
-// Java's own list gets a note; a Java using the system's list does not.
+// Java's own list is recorded on that list; a Java using the system's list
+// has it.
 func TestJavaMissingLocalCA(t *testing.T) {
 	later := time.Now().Add(24 * time.Hour)
 	public := newCertificate(t, "Public Root", nil, later, true)
@@ -224,9 +225,19 @@ func TestJavaMissingLocalCA(t *testing.T) {
 		Java: []Java{{Path: "/opt/java"}, {Path: "/usr/lib/jvm/system-java"}}}
 	addTrustStores(report, read, nil, nil, time.Now())
 
-	notes := strings.Join(report.Notes, "\n")
-	if strings.Count(notes, "is not in the Java trust store") != 1 ||
-		!strings.Contains(notes, "The locally added CA CN=Corporate Root (added in /usr/local/share/ca-certificates/corp.crt) is not in the Java trust store /opt/java/lib/security/cacerts (used by /opt/java)") {
+	// Only the Java with its own list lacks the CA, recorded on that store
+	// (not as a note).
+	for _, store := range report.TrustStores {
+		missing := store.MissingAddedLocally
+		if store.Path == "/opt/java/lib/security/cacerts" {
+			if len(missing) != 1 || missing[0].Subject != "CN=Corporate Root" || missing[0].AddedIn != "/usr/local/share/ca-certificates/corp.crt" {
+				t.Errorf("missing from %s: %+v", store.Path, missing)
+			}
+		} else if len(missing) > 0 {
+			t.Errorf("missing from %s: %+v", store.Path, missing)
+		}
+	}
+	if notes := strings.Join(report.Notes, "\n"); strings.Contains(notes, "Corporate Root") {
 		t.Errorf("notes: %v", report.Notes)
 	}
 	if report.Java[0].TrustStore != "/opt/java/lib/security/cacerts" || report.Java[1].TrustStore != "/etc/ssl/certs/ca-certificates.crt" {
@@ -237,7 +248,8 @@ func TestJavaMissingLocalCA(t *testing.T) {
 	}
 }
 
-// TestJavaStoreDrift: a Java list with roots the system's lacks gets a note.
+// TestJavaStoreDrift: a Java list with roots the system's lacks counts them,
+// and each is marked.
 func TestJavaStoreDrift(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("not compared on Windows")
@@ -253,8 +265,14 @@ func TestJavaStoreDrift(t *testing.T) {
 		}}
 	report := &Report{TrustStores: []TrustStore{}, RefusedCAs: []RefusedCAs{}}
 	addTrustStores(report, read, nil, nil, time.Now())
-	if notes := strings.Join(report.Notes, "\n"); !strings.Contains(notes, "The Java trust store /etc/ssl/certs/java/cacerts trusts 1 roots that the system store does not, for example CN=Dropped Root") {
-		t.Errorf("notes: %v", report.Notes)
+	java := report.TrustStores[len(report.TrustStores)-1]
+	if java.Path != "/etc/ssl/certs/java/cacerts" || java.NotInSystemStore != 1 {
+		t.Fatalf("Java store: %+v", java)
+	}
+	for _, root := range java.Roots {
+		if root.NotInSystemStore != (root.Subject == "CN=Dropped Root") {
+			t.Errorf("%s: not in system store %v", root.Subject, root.NotInSystemStore)
+		}
 	}
 }
 
@@ -291,8 +309,8 @@ func TestApplicationCABundles(t *testing.T) {
 		len(certifi.Roots) != 4 || !strings.Contains(certifi.Note, "certifi") {
 		t.Errorf("certifi: %+v", certifi)
 	}
-	if notes := strings.Join(report.Notes, "\n"); !strings.Contains(notes, "trusts 1 roots that the system store does not, for example CN=Company Root") {
-		t.Errorf("notes: %v", report.Notes)
+	if certifi.NotInSystemStore != 1 {
+		t.Errorf("certifi: %d roots not in the system store, want 1", certifi.NotInSystemStore)
 	}
 }
 

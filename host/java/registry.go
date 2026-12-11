@@ -23,21 +23,46 @@ const (
 
 	// primitiveTLSMLKEMOff is added to Java 27 or later when
 	// jdk.tls.disabledAlgorithms refuses X25519MLKEM768, its only default
-	// post-quantum group (see tlsMLKEMRefused).
+	// post-quantum group (see tlsMLKEMRefused), or when the group is not in
+	// its files (tlsgroups.go).
 	primitiveTLSMLKEMOff = "Java-TLS-ML-KEM-disabled"
+
+	// primitiveTLSMLKEMBackport replaces the version's primitive for a
+	// Java older than 27 whose files hold X25519MLKEM768: the group was
+	// backported, but whether it is on by default there is not known yet
+	// (see tlsgroups.go).
+	primitiveTLSMLKEMBackport = "Java-TLS-ML-KEM-backported"
 )
+
+// CapabilityTLSMLKEMBackport is the capability of a Java older than 27
+// whose TLS code holds X25519MLKEM768: it may need switching on.
+const CapabilityTLSMLKEMBackport = "ML-KEM in TLS (backported; may be off by default)"
 
 // CapabilityTLSMLKEM is the capability of a Java whose TLS offers ML-KEM.
 // Java 24 added ML-KEM only as an API (KEM); TLS 1.3 gained the hybrid
 // groups X25519MLKEM768 (on by default, first), SecP256r1MLKEM768 and
-// SecP384r1MLKEM1024 in Java 27 (JEP 527, not backported). Checked with
-// Temurin 27.0.1.1 and 25.0.5.1 and Red Hat's 25.0.5.1 (December 2026).
+// SecP384r1MLKEM1024 in Java 27 (JEP 527). Checked with Temurin 27.0.1.1
+// and, without it, 25.0.5.1 and Red Hat's 25.0.5.1 (December 2026). Vendors
+// are backporting it (Oracle: 17.0.22, 21.0.14, 25.0.5), so the Java's own
+// files are searched for the group (tlsgroups.go) and the version only
+// decides when they tell nothing.
 const CapabilityTLSMLKEM = "ML-KEM in TLS"
+
+// The policy's rule names for Bouncy Castle's algorithms part (bcprov, or
+// bc-fips) found in a Java archive. They go by what its class files hold,
+// not by version: ML-KEM's classes are there or not. Like Libgcrypt, it is
+// a toolbox of algorithms rather than TLS, so it is judged on having
+// ML-KEM, though not counted in the TLS answer.
+const (
+	PrimitiveBouncyCastlePQ   = "Bouncy-Castle-with-ML-KEM"
+	PrimitiveBouncyCastleNoPQ = "Bouncy-Castle-without-ML-KEM"
+)
 
 // AllPrimitives lists every primitive this package can give, so the
 // policy tests can check that the built-in policy classifies them all.
 func AllPrimitives() []string {
-	return []string{primitiveJava7, primitiveJava8, primitiveJava9, primitiveJava24, primitiveJava27, primitiveFIPSNSS, primitiveTLSMLKEMOff}
+	return []string{primitiveJava7, primitiveJava8, primitiveJava9, primitiveJava24, primitiveJava27, primitiveFIPSNSS, primitiveTLSMLKEMOff,
+		primitiveTLSMLKEMBackport, PrimitiveBouncyCastlePQ, PrimitiveBouncyCastleNoPQ}
 }
 
 // version is a Java version split into the numbers that matter.
@@ -115,7 +140,7 @@ func details(v version) (capabilities, primitives []string) {
 // Java's SunPKCS11 provider, not of NSS: NSS's own TLS, on the same
 // machine in FIPS mode, negotiated SecP256r1MLKEM768 (checked with a small
 // NSS client, December 2026).
-var notInNSSFIPS = map[string]bool{"EdDSA": true, "ML-KEM": true, "ML-DSA": true, CapabilityTLSMLKEM: true}
+var notInNSSFIPS = map[string]bool{"EdDSA": true, "ML-KEM": true, "ML-DSA": true, CapabilityTLSMLKEM: true, CapabilityTLSMLKEMBackport: true}
 
 // fipsNote explains the shortened capabilities.
 const fipsNote = "in FIPS mode only what Java can use through the NSS FIPS module (SunPKCS11): no EdDSA, X25519, ML-KEM or ML-DSA"

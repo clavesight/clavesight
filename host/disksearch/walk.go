@@ -9,6 +9,9 @@
 //   - on Windows, drives other than fixed local disks, the WinSxS
 //     store of Windows' own component copies, and Windows.old (the
 //     previous system kept after an upgrade);
+//   - caches, unless the user asks for them (-include-caches): files a
+//     program keeps to save time, which are not installed software
+//     (cache.go);
 //   - whatever the user asks to leave out (-skip-path), such as a file
 //     server's storage area.
 //
@@ -49,7 +52,8 @@ const maxExamples = 10
 // and calls visit for every regular file. root is where the system's
 // files are ("/" normally; tests use a folder of samples). The folders (or
 // files) in exclude are not looked at, even if they are also in starts.
-func Walk(root string, starts, exclude []string, visit Visit) Summary {
+// Caches (cache.go) are left out unless includeCaches is set.
+func Walk(root string, starts, exclude []string, includeCaches bool, visit Visit) Summary {
 	began := time.Now()
 	summary := Summary{Started: []string{}, Skipped: []string{}, Examples: []string{}}
 	if len(starts) == 0 {
@@ -87,7 +91,11 @@ func Walk(root string, starts, exclude []string, visit Visit) Summary {
 				return nil
 			}
 			if entry.IsDir() {
-				if reason, skip := skips[path]; skip && path != start {
+				reason, skip := skips[path]
+				if !skip && !includeCaches {
+					reason, skip = cacheReason(path)
+				}
+				if skip && path != start {
 					if !skipped[path] {
 						skipped[path] = true
 						summary.Skipped = append(summary.Skipped, path+" ("+reason+")")
