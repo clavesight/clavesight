@@ -8,6 +8,9 @@ type Report struct {
 	Offered       string       `json:"offered"`
 	SecurityTypes []TypeReport `json:"security_types"`
 
+	// Compliant summarises everything the security policy classified as
+	// recommended or acceptable, grouped in the same way as NonCompliant.
+	Compliant          []string `json:"compliant"`
 	NonCompliant       []string `json:"non_compliant"`
 	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
 	Notes              []string `json:"notes"`

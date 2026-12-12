@@ -25,6 +25,9 @@ type Report struct {
 	// HostKeys describes each distinct host key the server holds.
 	HostKeys []HostKeyReport `json:"host_keys"`
 
+	// Compliant summarises everything the security policy classified as
+	// recommended or acceptable, grouped in the same way as NonCompliant.
+	Compliant []string `json:"compliant"`
 	// NonCompliant summarises everything classified as non-compliant by
 	// the security policy; NotCoveredByPolicy lists anything the policy
 	// does not cover.

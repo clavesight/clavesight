@@ -115,7 +115,7 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 		{"Application protocols:", noneIfEmpty(strings.Join(report.ALPNProtocols, ", "))},
 	})
 	summaryLines(text, summariseTLSClient(report))
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	section(text, "PROTOCOL VERSIONS")
 	rows := [][]string{}
@@ -187,7 +187,7 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Client banner:", noneIfEmpty(report.ClientBanner)}})
 	summaryLines(text, summariseSSHClient(report))
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	section(text, "KEY EXCHANGE")
 	clientOrderNote(text)
@@ -229,7 +229,7 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	}
 	table(text, 0, rows)
 	summaryLines(text, summariseIKEClient(report))
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	// IKEv2: one table per proposal, one row per algorithm. The rows are
 	// in the order of the server report's sections: the post-quantum

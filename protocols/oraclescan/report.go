@@ -31,6 +31,9 @@ type Report struct {
 	Classification string   `json:"classification,omitempty"`
 	Reason         string   `json:"reason,omitempty"`
 
+	// Compliant summarises everything the security policy classified as
+	// recommended or acceptable, grouped in the same way as NonCompliant.
+	Compliant []string `json:"compliant"`
 	// NonCompliant summarises everything classified as non-compliant by
 	// the security policy; NotCoveredByPolicy lists anything the policy
 	// does not cover.

@@ -178,7 +178,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 
 	// The two summary lines, then the findings that matter most.
 	summaryLines(text, summarise(report))
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	writeTLSDetails(text, report)
 	writeList(text, "NOTES", "", readableNotes(report.Notes))
@@ -448,7 +448,7 @@ func writeSSH(text *document, report *sshscan.Report) {
 	summaryLines(text, summariseSSH(report))
 
 	// The findings that matter most go first.
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	section(text, "KEY EXCHANGE")
 	rows := [][]string{}
@@ -509,7 +509,7 @@ func writeSSH(text *document, report *sshscan.Report) {
 func writeIKE(text *document, report *ikescan.Report) {
 	// The two summary lines, then the findings that matter most.
 	summaryLines(text, summariseIKE(report))
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	section(text, "PROTOCOL VERSIONS")
 	ikev2 := yesNo(report.IKEv2Supported)
@@ -578,15 +578,16 @@ func writeVNC(text *document, report *vncscan.Report, tls *tlsscan.Report) {
 	summaryLines(text, summariseVNC(report, tls))
 
 	// The VNC and TLS findings, notes and problems together.
-	nonCompliant, notCovered := report.NonCompliant, report.NotCoveredByPolicy
+	compliant, nonCompliant, notCovered := report.Compliant, report.NonCompliant, report.NotCoveredByPolicy
 	notes, problems := readableNotes(report.Notes), report.Problems
 	if tls != nil {
+		compliant = append(append([]string{}, compliant...), tls.Compliant...)
 		nonCompliant = append(append([]string{}, nonCompliant...), tls.NonCompliant...)
 		notCovered = append(append([]string{}, notCovered...), tls.NotCoveredByPolicy...)
 		notes = append(append([]string{}, notes...), readableNotes(tls.Notes)...)
 		problems = append(append([]string{}, problems...), tls.Problems...)
 	}
-	writeFindings(text, nonCompliant, notCovered, problems)
+	writeFindings(text, compliant, nonCompliant, notCovered, problems)
 
 	section(text, "SECURITY TYPES")
 	rows := [][]string{}
@@ -622,7 +623,7 @@ func writeVNC(text *document, report *vncscan.Report, tls *tlsscan.Report) {
 // writeOracle writes an Oracle Net (plain port) report.
 func writeOracle(text *document, report *oraclescan.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ListenerDetected, "Oracle Net"))
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	section(text, "ORACLE NET LISTENER")
 	rows := [][]string{
@@ -648,7 +649,7 @@ func writeOracle(text *document, report *oraclescan.Report) {
 // writePPTP writes a PPTP report.
 func writePPTP(text *document, report *pptpscan.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ServerDetected, "PPTP"))
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	section(text, "PPTP VPN SERVER")
 	rows := [][]string{
@@ -700,13 +701,25 @@ func policyText(info *scanner.PolicyInfo) string {
 	return text + " (" + info.Source + ")"
 }
 
-// writeFindings writes the policy findings: everything non-compliant, and
-// anything the policy does not cover. These go near the top of each report
-// because they are what most readers are looking for.
+// writeFindings writes the policy findings: everything compliant, then
+// everything non-compliant, and anything the policy does not cover. These
+// go near the top of each report because they are what most readers are
+// looking for. The good news comes first (the user's choice, 2026-12-12).
 //
 // If the scan had problems, "none" may only mean "none found so far", so
 // the reader is pointed at the problems.
-func writeFindings(text *document, nonCompliant []string, notCovered []string, problems []string) {
+func writeFindings(text *document, compliant []string, nonCompliant []string, notCovered []string, problems []string) {
+	section(text, "COMPLIANT FINDINGS")
+	switch {
+	case len(compliant) == 0 && len(problems) > 0:
+		note(text, "(none found, but the scan had problems: see PROBLEMS below)")
+	case len(compliant) == 0:
+		note(text, "(none)")
+	}
+	for _, finding := range compliant {
+		bullet(text, finding)
+	}
+
 	section(text, "NON-COMPLIANT FINDINGS")
 	switch {
 	case len(nonCompliant) == 0 && len(problems) > 0:

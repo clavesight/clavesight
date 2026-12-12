@@ -84,15 +84,18 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 			t.Errorf("%s: no headings:\n%s", name, text)
 			continue
 		}
-		// The findings come straight after the summary lines. The host
-		// report is the one exception (DESIGN: its findings are shown in
-		// each section, and DISK SEARCH comes first).
-		first := "NON-COMPLIANT FINDINGS"
+		// The findings come straight after the summary lines, the good
+		// ones first. The host report is the one exception (DESIGN: its
+		// findings are shown in each section, and DISK SEARCH comes first).
+		first := "COMPLIANT FINDINGS"
 		if name == "host" {
 			first = "DISK SEARCH"
 		}
 		if found[0] != first {
 			t.Errorf("%s: the first section is %q, want %q (sections: %v)", name, found[0], first, found)
+		}
+		if name != "host" && (len(found) < 2 || found[1] != "NON-COMPLIANT FINDINGS") {
+			t.Errorf("%s: NON-COMPLIANT FINDINGS should come second (sections: %v)", name, found)
 		}
 		if summary := strings.Index(text, "Post-quantum status:"); summary > strings.Index(text, found[0]) {
 			t.Errorf("%s: the summary lines should come before the first section", name)

@@ -146,6 +146,13 @@ Service:    HTTPS (TLS)
 Scanned:    2026-12-06 16:24:19 UTC, took 2.2 seconds
 Policy:     clavesight built-in policy, version 2026-12-12 (built-in)
 
+COMPLIANT FINDINGS
+------------------
+  * Protocol version: TLS 1.3 (recommended)
+  * TLS 1.3 key exchange group: X25519MLKEM768 (recommended)
+  * TLS 1.3 cipher suite (2): TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)
+  * TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+
 NON-COMPLIANT FINDINGS
 ----------------------
   * Protocol version: TLS 1.2 (no post-quantum key exchange)
@@ -227,7 +234,8 @@ group, so the post-quantum group protects nothing. If the server follows the
 client's order, a client that puts the post-quantum group first gets it, and
 the groups are shown in the order clavesight offers them: post-quantum first,
 then the sound classical groups, then the weak and obsolete ones. The
-**non-compliant findings** at the top are the summary to read first.
+**compliant findings** and **non-compliant findings** at the top are the
+summary to read first: what is already good, then what needs to change.
 
 ### Useful options when scanning
 
@@ -429,6 +437,14 @@ reason, apart from the rest, because it needs a different fix; for example
 TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)`.
 Each item in the full report, the JSON and the CBOM still has its own
 verdict.
+
+The **compliant findings**, above them, are grouped in the same way, the
+recommended ones first and then the acceptable ones, so the report shows
+what is already good before what needs to change. Each line says which of
+the two it is, and why something is only acceptable:
+`TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's
+algorithm halves its strength, so AES-256 is preferred)`. The JSON report has
+both lists, as `compliant` and `non_compliant`.
 Whether a system could move at all is the separate readiness answer (see
 [Post-quantum readiness report](#post-quantum-readiness-report)). If you need
 to accept classical cryptography for now, change the policy (below).

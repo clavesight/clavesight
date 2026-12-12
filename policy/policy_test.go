@@ -833,6 +833,32 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 	}
 }
 
+// TestCompliantFindingsAreGrouped: the good findings are summarised like
+// the non-compliant ones, the recommended ones first, each line saying
+// which verdict it is and, for the acceptable ones, why.
+func TestCompliantFindingsAreGrouped(t *testing.T) {
+	suite := func(name string, primitives ...string) tlsscan.CipherSuiteReport {
+		return tlsscan.CipherSuiteReport{Name: name, Primitives: primitives}
+	}
+	report := &tlsscan.Report{CipherSuites: []tlsscan.CipherSuiteListing{{Version: "TLS 1.3", Suites: []tlsscan.CipherSuiteReport{
+		suite("TLS_AES_128_GCM_SHA256", "AES-128", "GCM", "SHA-256"),
+		suite("TLS_AES_256_GCM_SHA384", "AES-256", "GCM", "SHA-384"),
+		suite("TLS_CHACHA20_POLY1305_SHA256", "ChaCha20-Poly1305", "SHA-256"),
+	}}}}
+	Default().ApplyTLS(report)
+
+	want := []string{
+		"TLS 1.3 cipher suite (2): TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)",
+		"TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)",
+	}
+	if !slices.Equal(report.Compliant, want) {
+		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.Compliant, "\n"), strings.Join(want, "\n"))
+	}
+	if len(report.NonCompliant) != 0 {
+		t.Errorf("nothing should be non-compliant: %v", report.NonCompliant)
+	}
+}
+
 // TestQuantumOnlyFindingsAreGrouped: findings that are non-compliant only
 // because of classical public-key cryptography are summarised as one line
 // per category, while a finding with another reason (a small key) and a lone

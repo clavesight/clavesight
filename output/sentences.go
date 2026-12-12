@@ -14,6 +14,7 @@ import "strings"
 // to the sentence written under it.
 var sectionSentences = map[string]string{
 	// Shared by every report.
+	"COMPLIANT FINDINGS":     "Everything the policy classifies as recommended or acceptable, with the reason where the policy gives one.",
 	"NON-COMPLIANT FINDINGS": "Everything the policy classifies as non-compliant, with the reason.",
 	"NOT COVERED BY POLICY":  "Items the policy has no rule for, so they are neither compliant nor non-compliant.",
 	"NOTES":                  "Other things the scan found, which may be worth knowing.",

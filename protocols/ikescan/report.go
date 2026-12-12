@@ -22,6 +22,9 @@ type Report struct {
 	IKEv1Class    string `json:"ikev1_classification,omitempty"`
 	IKEv1Reason   string `json:"ikev1_reason,omitempty"`
 
+	// Compliant summarises everything the security policy classified as
+	// recommended or acceptable, grouped in the same way as NonCompliant.
+	Compliant []string `json:"compliant"`
 	// NonCompliant summarises everything classified as non-compliant by
 	// the security policy; NotCoveredByPolicy lists anything the policy
 	// does not cover.
