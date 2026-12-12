@@ -280,6 +280,7 @@ func (b *builder) addAlgorithm(a algorithm) string {
 		Name:   a.name,
 		CryptoProperties: &CryptoProperties{
 			AssetType:           "algorithm",
+			OID:                 oidOf(a.role, a.name, a.primitives),
 			AlgorithmProperties: describeAlgorithm(a.role, a.primitives, a.parameterSet),
 		},
 		Properties: properties,
@@ -315,6 +316,7 @@ func (b *builder) addPublicKey(k publicKey) string {
 		Name:   k.name,
 		CryptoProperties: &CryptoProperties{
 			AssetType: "related-crypto-material",
+			OID:       keyOID(policy.KeyPrimitives(k.algorithm, k.bits, k.curve)),
 			RelatedCryptoMaterialProperties: &RelatedCryptoMaterialProperties{
 				Type:           "public-key",
 				ID:             k.id,

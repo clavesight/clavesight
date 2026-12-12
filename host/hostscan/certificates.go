@@ -198,7 +198,7 @@ func describeCertificatesIn(read *certificates.Result, now time.Time, container 
 			Uses: certificateUses(c), NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
 			SelfSigned:        isSelfSigned(c),
 			SHA256Fingerprint: truststore.Fingerprint(c), SHA1Thumbprint: own.Thumbprint,
-			PublicKey: tlsscan.DescribePublicKey(c), SignatureAlgorithm: c.SignatureAlgorithm.String(),
+			PublicKey: tlsscan.DescribePublicKey(c), SignatureAlgorithm: tlsscan.SignatureAlgorithmName(c),
 			KeyLocation: own.Key, KeyProvider: own.Provider,
 			Chain: []CertificateLink{}, UsedBy: []CertificateService{},
 		}
@@ -247,7 +247,7 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 		root := isSelfSigned(issuer)
 		links = append(links, CertificateLink{
 			Subject: issuer.Subject.String(), SHA256Fingerprint: fingerprint, Root: root,
-			PublicKey: tlsscan.DescribePublicKey(issuer), SignatureAlgorithm: issuer.SignatureAlgorithm.String(),
+			PublicKey: tlsscan.DescribePublicKey(issuer), SignatureAlgorithm: tlsscan.SignatureAlgorithmName(issuer),
 		})
 		if root {
 			return links, true

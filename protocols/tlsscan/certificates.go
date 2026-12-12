@@ -24,6 +24,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/asn1"
 	"encoding/hex"
 	"math/big"
@@ -101,7 +102,7 @@ func (c *certificateCollection) reports(hostName string) []CertificateReport {
 			NotBefore:          leaf.NotBefore,
 			NotAfter:           leaf.NotAfter,
 			PublicKey:          DescribePublicKey(leaf),
-			SignatureAlgorithm: leaf.SignatureAlgorithm.String(),
+			SignatureAlgorithm: SignatureAlgorithmName(leaf),
 			SHA256Fingerprint:  fingerprint,
 			SeenDuring:         c.seenDuring[fingerprint],
 			Chain:              []ChainCertReport{},
@@ -139,7 +140,7 @@ func (c *certificateCollection) reports(hostName string) []CertificateReport {
 				NotBefore:          certificate.NotBefore,
 				NotAfter:           certificate.NotAfter,
 				PublicKey:          DescribePublicKey(certificate),
-				SignatureAlgorithm: certificate.SignatureAlgorithm.String(),
+				SignatureAlgorithm: SignatureAlgorithmName(certificate),
 				IssuerKey:          found.key,
 				IssuerFingerprint:  found.fingerprint,
 				IssuerMatch:        found.match,
@@ -294,6 +295,37 @@ func DescribePublicKey(certificate *x509.Certificate) PublicKeyReport {
 	// Anything else (for example DSA): report what Go calls it.
 	return PublicKeyReport{Algorithm: certificate.PublicKeyAlgorithm.String()}
 }
+
+// SignatureAlgorithmName names the algorithm a certificate was signed with,
+// as Go names it ("SHA256-RSA", "ECDSA-SHA384"). Go no longer recognises
+// MD2 with RSA, which very old roots still in some trust stores use (such
+// as VeriSign's 1996 Class 3 root in Java's list), and calls it, like any
+// other algorithm it does not know, "0". So the algorithm's number (OID)
+// is read from the certificate: MD2 with RSA becomes "MD2-RSA", which the
+// policy knows, and anything else "unknown signature algorithm" with its
+// OID, never "0".
+func SignatureAlgorithmName(certificate *x509.Certificate) string {
+	if certificate.SignatureAlgorithm != x509.UnknownSignatureAlgorithm {
+		return certificate.SignatureAlgorithm.String()
+	}
+	// A certificate is a sequence of three things: the signed part, the
+	// signature algorithm, and the signature.
+	var parts struct {
+		Signed    asn1.RawValue
+		Algorithm pkix.AlgorithmIdentifier
+		Signature asn1.BitString
+	}
+	if _, err := asn1.Unmarshal(certificate.Raw, &parts); err != nil {
+		return "unknown signature algorithm"
+	}
+	if parts.Algorithm.Algorithm.Equal(oidMD2WithRSA) {
+		return "MD2-RSA"
+	}
+	return "unknown signature algorithm " + parts.Algorithm.Algorithm.String()
+}
+
+// oidMD2WithRSA is md2WithRSAEncryption (RFC 3279).
+var oidMD2WithRSA = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 2}
 
 // oidRSAPSS marks a public key as an RSA key for RSA-PSS signatures only
 // (id-RSASSA-PSS, RFC 4055).

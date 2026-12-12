@@ -102,7 +102,10 @@ type Property struct {
 // CryptoProperties describes a cryptographic asset. Exactly one of the four
 // detail parts is filled in, matching AssetType.
 type CryptoProperties struct {
-	AssetType                       string                           `json:"assetType"`
+	AssetType string `json:"assetType"`
+	// OID is the algorithm's registered object identifier, when one names
+	// it exactly (see oids.go); for a key, its key algorithm's.
+	OID                             string                           `json:"oid,omitempty"`
 	AlgorithmProperties             *AlgorithmProperties             `json:"algorithmProperties,omitempty"`
 	CertificateProperties           *CertificateProperties           `json:"certificateProperties,omitempty"`
 	RelatedCryptoMaterialProperties *RelatedCryptoMaterialProperties `json:"relatedCryptoMaterialProperties,omitempty"`

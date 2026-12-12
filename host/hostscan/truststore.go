@@ -254,7 +254,7 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 				SubjectKeyID:       hex.EncodeToString(certificate.SubjectKeyId),
 				NotBefore:          certificate.NotBefore.UTC(),
 				NotAfter:           certificate.NotAfter.UTC(),
-				SignatureAlgorithm: certificate.SignatureAlgorithm.String(),
+				SignatureAlgorithm: tlsscan.SignatureAlgorithmName(certificate),
 				PublicKey:          tlsscan.DescribePublicKey(certificate),
 				// Only when the certificate says so: old version 1 roots
 				// have no basic constraints at all, and are CAs.
