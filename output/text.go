@@ -914,6 +914,12 @@ func line(text *document, indent int, words string) {
 
 // bullet writes one bullet point of a list.
 func bullet(text *document, line string) {
+	bulletAt(text, 2, line)
+}
+
+// bulletAt is bullet indented by the given number of spaces in plain text,
+// for a list under a subheading.
+func bulletAt(text *document, indent int, line string) {
 	if text.html {
 		htmlBullet(text, line)
 		return
@@ -922,7 +928,7 @@ func bullet(text *document, line string) {
 		fmt.Fprintln(text, "- "+markdownVerdicts(line))
 		return
 	}
-	fmt.Fprintf(text, "  * %s\n", oneLine(plainVerdicts(line)))
+	fmt.Fprintf(text, "%s* %s\n", strings.Repeat(" ", indent), oneLine(plainVerdicts(line)))
 }
 
 // printable replaces control characters with spaces, keeping line breaks.

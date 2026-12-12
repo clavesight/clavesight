@@ -14,6 +14,8 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/host/hostscan"
 )
 
 //go:embed report.html
@@ -29,7 +31,7 @@ type section struct {
 // WriteHTML writes the report as a web page.
 func WriteHTML(w io.Writer, report *Report) error {
 	parsed, err := template.New("report").Funcs(template.FuncMap{
-		"word":  func(answer string) string { return strings.ToLower(words[answer]) },
+		"word":  hostscan.AnswerWord,
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
 	}).Parse(page)
 	if err != nil {

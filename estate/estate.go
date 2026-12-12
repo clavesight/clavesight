@@ -9,8 +9,10 @@
 // are not considered in the answer: a machine's own certificates are shown
 // beside it (Item.Certificates), for information only.
 //
-// Build collects everything once; text.go, csv.go and html.go only lay it
-// out, so the three always agree.
+// Build collects everything once; csv.go and html.go here, and the text and
+// Markdown writers in package output (readiness.go, which draws them with
+// the layout helpers every report uses), only lay it out, so they always
+// agree.
 package estate
 
 import (

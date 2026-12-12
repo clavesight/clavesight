@@ -414,11 +414,11 @@ func printFromResults(path, site, format string, compact bool) error {
 	case "csv":
 		return estate.WriteCSV(os.Stdout, report)
 	case "markdown":
-		return estate.WriteMarkdown(os.Stdout, report)
+		return output.WriteReadinessMarkdown(os.Stdout, report)
 	case "json":
 		return printJSON(report, compact)
 	}
-	return estate.WriteText(os.Stdout, report)
+	return output.WriteReadinessText(os.Stdout, report)
 }
 
 // listen runs listening mode: it waits for clients on address and prints

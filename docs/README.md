@@ -946,6 +946,15 @@ Where it can be told which machine a server runs on, the two are shown
 together, so "not ready" can be followed to the old software behind it
 (the same matching as in the environment CBOM, below).
 
+In the text and Markdown reports, servers, clients and container images
+are a table each (name, service, post-quantum answer, reason, and the
+machine it runs on with that machine's answer); each machine has a short
+block of its own: its answers for TLS, SSH and data at rest, the servers
+it runs, why it is not ready, and its certificates. In Markdown the
+answers have the same symbols as the verdicts of a scan report (✅ ready,
+⚠️ partly, ❌ **not ready**, ❓ **unknown**); on the web page they are
+coloured.
+
 "Ready" is about key exchange only, which protects traffic recorded today
 from being decrypted later. Certificates and signatures are not
 considered in the answers, and your security policy plays no part. For

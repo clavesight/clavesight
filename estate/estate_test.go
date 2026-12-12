@@ -75,25 +75,17 @@ func TestBuild(t *testing.T) {
 
 func TestOutputsAreSafe(t *testing.T) {
 	report := testReport()
-	var text, csv, html strings.Builder
-	for _, err := range []error{WriteText(&text, report), WriteCSV(&csv, report), WriteHTML(&html, report)} {
+	var csv, html strings.Builder
+	for _, err := range []error{WriteCSV(&csv, report), WriteHTML(&html, report)} {
 		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	if strings.Contains(text.String(), "\x1b") {
-		t.Error("the text passes control codes to the terminal")
 	}
 	if !strings.Contains(csv.String(), "'=old.example") {
 		t.Error("the CSV allows a formula")
 	}
 	if strings.Contains(html.String(), "<script>alert") {
 		t.Error("the page does not escape names")
-	}
-	for _, want := range []string{"runs on box", "gone.example", "NOT READY"} {
-		if !strings.Contains(text.String(), want) {
-			t.Errorf("text lacks %q", want)
-		}
 	}
 }
 
@@ -128,16 +120,12 @@ func TestCertificatesAreInformation(t *testing.T) {
 			t.Errorf("a certificate is among the reasons: %q", reason)
 		}
 	}
-	var text, csv, html strings.Builder
-	WriteText(&text, report)
+	var csv, html strings.Builder
 	WriteCSV(&csv, report)
 	WriteHTML(&html, report)
-	for name, output := range map[string]string{"text": text.String(), "csv": csv.String(), "html": html.String()} {
+	for name, output := range map[string]string{"csv": csv.String(), "html": html.String()} {
 		if !strings.Contains(output, "web.example") {
 			t.Errorf("%s lacks the certificate", name)
 		}
-	}
-	if !strings.Contains(text.String(), "Certificates (information only): no") {
-		t.Errorf("text: %s", text.String())
 	}
 }

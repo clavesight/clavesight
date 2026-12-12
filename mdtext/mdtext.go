@@ -3,8 +3,8 @@
 // Names, banners and certificate fields come from the machines scanned (in
 // listening mode, from anyone who connects). Markdown can carry links,
 // images and raw HTML, so none of that text may reach a Markdown file
-// unescaped. Both the readiness report (package estate) and the scan
-// reports (package output) use Escape, so the rules live in one place.
+// unescaped. Every report (package output) uses Escape, so the rules live
+// in one place.
 package mdtext
 
 import "strings"
