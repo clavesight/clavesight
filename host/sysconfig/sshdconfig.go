@@ -12,7 +12,9 @@ package sysconfig
 //     and KexAlgorithms is not allowed there.
 //
 // HostKey and HostCertificate lines add up (every one counts) and
-// HostKeyAlgorithms is first-wins like the rest.
+// HostKeyAlgorithms is first-wins like the rest. So are Ciphers and MACs,
+// which are also read (they do not matter for post-quantum readiness, but
+// are part of what the server allows).
 //
 // So on RHEL 9 the crypto policy arrives through the includes
 // (sshd_config.d/50-redhat.conf), and a file read before it overrides it.
@@ -42,6 +44,13 @@ type SSHDConfig struct {
 	// HostKeyAlgorithmsFile the file it is in.
 	HostKeyAlgorithms     string
 	HostKeyAlgorithmsFile string
+
+	// Ciphers and MACs are the values as written ("" if not set), and
+	// CiphersFile and MACsFile the files they are in.
+	Ciphers     string
+	CiphersFile string
+	MACs        string
+	MACsFile    string
 
 	// TrustedUserCAKeys is the file of certificate authority keys whose
 	// user certificates sshd accepts ("" if not set).
@@ -108,6 +117,14 @@ func (c *SSHDConfig) read(root, path string, depth int) error {
 		case "hostkeyalgorithms":
 			if value != "" && c.HostKeyAlgorithms == "" && c.Unreadable == "" {
 				c.HostKeyAlgorithms, c.HostKeyAlgorithmsFile = value, path
+			}
+		case "ciphers":
+			if value != "" && c.Ciphers == "" && c.Unreadable == "" {
+				c.Ciphers, c.CiphersFile = value, path
+			}
+		case "macs":
+			if value != "" && c.MACs == "" && c.Unreadable == "" {
+				c.MACs, c.MACsFile = value, path
 			}
 		case "trustedusercakeys":
 			if value != "" && c.TrustedUserCAKeys == "" && c.Unreadable == "" {

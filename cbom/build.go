@@ -268,6 +268,10 @@ func (b *builder) addAlgorithm(a algorithm) string {
 	}
 
 	properties := classificationProperties(a.classification, a.reason)
+	described := describeAlgorithm(a.role, a.primitives, a.parameterSet)
+	if a.role == roleKDF && strings.HasPrefix(a.name, "HKDF-") {
+		described.AlgorithmFamily = "HKDF" // the TLS 1.2 PRF has the same primitives, and no family
+	}
 	if len(a.primitives) > 0 {
 		properties = append(properties, Property{"clavesight:primitives", strings.Join(a.primitives, ", ")})
 	}
@@ -281,7 +285,7 @@ func (b *builder) addAlgorithm(a algorithm) string {
 		CryptoProperties: &CryptoProperties{
 			AssetType:           "algorithm",
 			OID:                 oidOf(a.role, a.name, a.primitives),
-			AlgorithmProperties: describeAlgorithm(a.role, a.primitives, a.parameterSet),
+			AlgorithmProperties: described,
 		},
 		Properties: properties,
 	})
@@ -533,6 +537,26 @@ func (b *builder) addTLSCertificates(certificates []tlsscan.CertificateReport) [
 	return refs
 }
 
+// certificateDetailParts gives what a certificate's details add to its
+// component: the fingerprint (the hash without the signature), the
+// extensions, and a property holding the whole certificate, so that
+// anything not described can still be read later without scanning again.
+// All empty when the details are not known.
+func certificateDetailParts(c x509Certificate) (*Hash, []CertificateExtension, []Property) {
+	properties := []Property{}
+	if c.details == nil {
+		return nil, nil, properties
+	}
+	var fingerprint *Hash
+	if c.details.TBSSHA256 != "" {
+		fingerprint = &Hash{Algorithm: "SHA-256", Content: c.details.TBSSHA256}
+	}
+	if c.details.DER != "" {
+		properties = append(properties, Property{"clavesight:certificate-der-base64", c.details.DER})
+	}
+	return fingerprint, certificateExtensions(c.details, c.dnsNames, c.subjectKeyID, c.authorityKeyID), properties
+}
+
 // x509Certificate is what is needed to add one certificate component.
 type x509Certificate struct {
 	name, subject, issuer string
@@ -542,8 +566,8 @@ type x509Certificate struct {
 	subjectKeyID          string   // hexadecimal; empty if not known
 	authorityKeyID        string   // hexadecimal; empty if not known
 	// details holds the extensions, the hash without the signature and
-	// the whole certificate. It is nil where these are not known (the
-	// certificates found by the host scan).
+	// the whole certificate. It is nil where these are not known (public
+	// roots from a trust store: see hostscan.TrustedRoot).
 	details            *tlsscan.CertificateDetails
 	key                tlsscan.PublicKeyReport
 	signatureAlgorithm string
@@ -560,7 +584,20 @@ type x509Certificate struct {
 // and returns the certificate's bom-ref.
 func (b *builder) addX509(c x509Certificate) string {
 	ref := "certificate:" + c.fingerprint
-	if _, found := b.index[ref]; found {
+	if position, found := b.index[ref]; found {
+		// Already added, perhaps without its details (a host's trust
+		// store lists a certificate that its own certificates then
+		// give in full): fill them in.
+		existing := &b.bom.Components[position]
+		if c.details != nil && existing.CryptoProperties.CertificateProperties.Fingerprint == nil {
+			fingerprint, extensions, properties := certificateDetailParts(c)
+			p := existing.CryptoProperties.CertificateProperties
+			p.Fingerprint, p.CertificateExtensions = fingerprint, extensions
+			if p.SerialNumber == "" {
+				p.SerialNumber = c.serialNumber
+			}
+			existing.Properties = append(existing.Properties, properties...)
+		}
 		return ref
 	}
 
@@ -585,20 +622,7 @@ func (b *builder) addX509(c x509Certificate) string {
 		reason:         c.signatureReason,
 	})
 
-	properties := []Property{}
-	var fingerprint *Hash
-	var extensions []CertificateExtension
-	if c.details != nil {
-		if c.details.TBSSHA256 != "" {
-			fingerprint = &Hash{Algorithm: "SHA-256", Content: c.details.TBSSHA256}
-		}
-		extensions = certificateExtensions(c.details, c.dnsNames, c.subjectKeyID, c.authorityKeyID)
-		// The whole certificate, so that anything not described here can
-		// still be read later without scanning again.
-		if c.details.DER != "" {
-			properties = append(properties, Property{"clavesight:certificate-der-base64", c.details.DER})
-		}
-	}
+	fingerprint, extensions, properties := certificateDetailParts(c)
 	if c.fromTrustStore {
 		properties = append(properties, Property{"clavesight:certificate-source", "root from the scanning machine's trust store; not sent by the server"})
 	}

@@ -257,7 +257,7 @@ summary to read first: what is already good, then what needs to change.
 | `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. The host report starts with a table of contents linking to each section (the links work on GitHub, GitLab and most Markdown viewers). With several targets or clients it is one document, like `-html` (see below). |
 | `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links to anywhere else, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. With several targets (`-targets`) or clients (`-listen -count`), it is one page: an overview table first, with each one's two summary lines and a link to its report, then the reports in the list's order (see [Scanning many servers](#scanning-many-servers)). |
 | `-json` | The full report as JSON, for other programs to read. |
-| `-cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. For example, each TLS cipher suite points at its parts (its cipher such as AES-128-GCM, its MAC such as HMAC-SHA-1 or, for GCM, CCM and ChaCha20-Poly1305, its key derivation such as HKDF-SHA-256, and RSA key transport when it uses it), so a question such as "which servers still use 3DES?" can be answered from the CBOM; the suite as a whole is rated, not each part. Each algorithm and key also has its registered object identifier (`oid`, such as 2.16.840.1.101.3.4.1.46 for AES-256-GCM) where one names it exactly; where none does (hybrid groups such as X25519MLKEM768, elliptic curve Diffie-Hellman, AES in CTR mode, shortened MACs such as hmac-sha1-96, OpenSSH's own chacha20-poly1305) it is left out rather than guessed. A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
+| `-cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. For example, each TLS cipher suite points at its parts (its cipher such as AES-128-GCM, its MAC such as HMAC-SHA-1 or, for GCM, CCM and ChaCha20-Poly1305, its key derivation such as HKDF-SHA-256, and RSA key transport when it uses it), so a question such as "which servers still use 3DES?" can be answered from the CBOM; the suite as a whole is rated, not each part. Each algorithm and key also has its registered object identifier (`oid`, such as 2.16.840.1.101.3.4.1.46 for AES-256-GCM) where one names it exactly; where none does (hybrid groups such as X25519MLKEM768, elliptic curve Diffie-Hellman, AES in CTR mode, shortened MACs such as hmac-sha1-96, OpenSSH's own chacha20-poly1305) it is left out rather than guessed. Each algorithm has its strength against today's computers (`classicalSecurityLevel`, in bits, from NIST SP 800-57 Part 1: 112 for 3DES and RSA 2048, 128 for AES-128, P-256 and ML-KEM-512, 256 for AES-256; a signature takes the weaker of its key and hash, a hybrid key exchange the stronger of its parts) and its family (`algorithmFamily`, such as AES, SHA-2, ECDH, ML-KEM, HMAC or HKDF, from CycloneDX's list). The level is left out where NIST gives none or the algorithm is broken (MD5, SHA-1, RC4) and for MACs and key derivations; the family is left out where CycloneDX's list has none (RSA, hybrid groups). A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
 
 ```sh
@@ -652,8 +652,14 @@ chain. The text, Markdown and web reports do not show these details.
   the `clavesight:certificate-der-base64` property, so nothing is lost.
 
 Keeping the whole certificate adds one or two kilobytes per certificate
-to each result, so a results file grows faster than before. The
-certificates found by `clavesight host` do not have these details yet.
+to each result, so a results file grows faster than before.
+
+`clavesight host` keeps the same details for the machine's own
+certificates and their chains, and for the trust store's roots that are not
+in the system's own list (a private CA, or a certificate that is not a CA at
+all). A root that is in the list is public and its fingerprint names it
+exactly, so its details are left out: keeping hundreds of them would add
+hundreds of kilobytes to every result for nothing.
 
 The signature on a **self-signed certificate** (a root, or a server
 certificate that signs itself) is not classified: it is trusted because
@@ -1524,9 +1530,18 @@ authority keys whose user certificates sshd accepts: they are listed too,
 with their fingerprints, and classified as root keys, since whoever holds
 one can sign a certificate that lets someone in. Host keys, certificates
 and authority keys do not change the readiness answer, which comes from key exchange: no OpenSSH
-release has post-quantum host keys yet. In a CBOM each server is a protocol
-component pointing at the algorithms its `sshd_config` allows and its host
-keys.
+release has post-quantum host keys yet.
+
+`Ciphers` and `MACs` are read the same way as `KexAlgorithms` (included
+files, the first value winning, `+`, `-` and `^` changes, and the crypto
+policy on RHEL 8). The report shows each setting and the file it is in, or
+"not set: sshd's default list applies", and lists the ciphers and MACs it
+names, which are classified by the policy. A list that only takes names out
+of the default (`-3des-cbc`) does not name what is left, so nothing is
+listed for it. They do not change the readiness answer: post-quantum
+readiness is about key exchange and keys. In a CBOM each server is a
+protocol component pointing at the algorithms its `sshd_config` allows
+(key exchange, ciphers and MACs) and its host keys.
 
 **The OpenSSH client** (the `ssh` program on Linux and the BSDs, and
 Microsoft's `ssh.exe` in `System32\OpenSSH` and Git for Windows' `ssh.exe` on
@@ -1540,7 +1555,8 @@ the command is not run). `KexAlgorithms` in a block for particular
 hosts (`Host *.example.com`) apply to some connections only: they are listed
 separately as "Only for some hosts" with whether each names a post-quantum
 key exchange, and the readiness line says how many there are, but they do
-not change the answer. Users' own `~/.ssh/config` files are deliberately not
+not change the answer. The client's `Ciphers` and `MACs` are read like the
+server's, from the settings that apply to every connection only. Users' own `~/.ssh/config` files are deliberately not
 read: they are not the administrator's to control and can change at any
 time, and an `Include ~/...` line is listed as not read. The client's default
 list is the

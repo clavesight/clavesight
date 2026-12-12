@@ -86,6 +86,10 @@ func collectSSHClients(report *Report, root string) {
 		// The names the file itself allows. Those from the crypto policy
 		// are already listed and classified there.
 		client.KeyExchange = allowedNames(client.KexSetting, client.KexSetIn, sshscan.KeyExchangePrimitives)
+		client.CiphersSetting, client.CiphersSetIn = config.Ciphers, config.CiphersFile
+		client.MACsSetting, client.MACsSetIn = config.MACs, config.MACsFile
+		client.Ciphers = symmetricNames(client.CiphersSetting, sshscan.CipherPrimitives)
+		client.MACs = symmetricNames(client.MACsSetting, sshscan.MACPrimitives)
 		for _, other := range config.HostSettings {
 			client.Overrides = append(client.Overrides, SSHClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,

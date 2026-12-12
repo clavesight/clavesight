@@ -149,6 +149,12 @@ func hostComponent(report *hostscan.Report) *Component {
 		if server.HostKeyAlgorithmsSetting != "" {
 			text += "; HostKeyAlgorithms " + server.HostKeyAlgorithmsSetting + " (set in " + server.HostKeyAlgorithmsSetIn + ")"
 		}
+		if server.CiphersSetting != "" {
+			text += "; Ciphers " + server.CiphersSetting + " (set in " + server.CiphersSetIn + ")"
+		}
+		if server.MACsSetting != "" {
+			text += "; MACs " + server.MACsSetting + " (set in " + server.MACsSetIn + ")"
+		}
 		properties = append(properties, Property{"clavesight:ssh-server-config", text})
 	}
 	for _, client := range report.SSHClients {
@@ -163,6 +169,12 @@ func hostComponent(report *hostscan.Report) *Component {
 		}
 		if client.Version != "" {
 			text += "; OpenSSH " + client.Version
+		}
+		if client.CiphersSetting != "" {
+			text += "; Ciphers " + client.CiphersSetting + " (set in " + client.CiphersSetIn + ")"
+		}
+		if client.MACsSetting != "" {
+			text += "; MACs " + client.MACsSetting + " (set in " + client.MACsSetIn + ")"
 		}
 		if len(client.Overrides) > 0 {
 			text += "; " + strconv.Itoa(len(client.Overrides)) + " settings for some hosts"
@@ -273,6 +285,11 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 			issuer:             c.Issuer,
 			notBefore:          c.NotBefore,
 			notAfter:           c.NotAfter,
+			serialNumber:       c.SerialNumber,
+			dnsNames:           c.DNSNames,
+			subjectKeyID:       c.SubjectKeyID,
+			authorityKeyID:     c.AuthorityKeyID,
+			details:            &c.Details,
 			key:                c.PublicKey,
 			signatureAlgorithm: c.SignatureAlgorithm,
 			issuerKey:          c.IssuerKey,
@@ -292,6 +309,13 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 			b.addX509(x509Certificate{
 				name:               certificateName(link.Subject, nil, link.SHA256Fingerprint),
 				subject:            link.Subject,
+				issuer:             link.Issuer,
+				notBefore:          link.NotBefore,
+				notAfter:           link.NotAfter,
+				serialNumber:       link.SerialNumber,
+				subjectKeyID:       link.SubjectKeyID,
+				authorityKeyID:     link.AuthorityKeyID,
+				details:            &link.Details,
 				key:                key,
 				signatureAlgorithm: link.SignatureAlgorithm,
 				issuerKey:          nextKey(c.Chain, i, &key, link.Root),
@@ -356,6 +380,9 @@ func rootCertificate(root hostscan.TrustedRoot) x509Certificate {
 		signatureAlgorithm: root.SignatureAlgorithm,
 		issuerKey:          &key,
 		fingerprint:        root.SHA256Fingerprint,
+		serialNumber:       root.SerialNumber,
+		subjectKeyID:       root.SubjectKeyID,
+		details:            root.Details, // only for private roots (see hostscan.TrustedRoot)
 	}
 }
 
@@ -895,6 +922,7 @@ func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
 			refs = append(refs, b.addAlgorithm(algorithm{name: key.Name, role: roleSignature, primitives: key.Primitives,
 				classification: key.Classification, reason: key.Reason}))
 		}
+		refs = append(refs, b.addHostSSHSymmetric(server.Ciphers, server.MACs)...)
 		for _, key := range server.HostKeys {
 			if key.Type == "" {
 				continue
@@ -950,6 +978,7 @@ func (b *builder) addSSHClients(clients []hostscan.SSHClient) {
 			refs = append(refs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
 				classification: kex.Classification, reason: kex.Reason}))
 		}
+		refs = append(refs, b.addHostSSHSymmetric(client.Ciphers, client.MACs)...)
 		refs = append(refs, b.addAuthorityKeys(client.HostAuthorities)...)
 		if len(refs) == 0 {
 			continue
@@ -969,6 +998,29 @@ func (b *builder) addSSHClients(clients []hostscan.SSHClient) {
 			Properties: []Property{{"clavesight:source", strings.Join(client.Files, ", ")}},
 		})
 	}
+}
+
+// addHostSSHSymmetric adds the ciphers and MACs an SSH server's or
+// client's settings allow, as the same components a network scan of an SSH
+// server gives (see addSSHSymmetric), and gives their references.
+func (b *builder) addHostSSHSymmetric(ciphers, macs []hostscan.Algorithm) []string {
+	refs := []string{}
+	for _, list := range []struct {
+		kind, role string
+		algorithms []hostscan.Algorithm
+	}{
+		{"encryption", roleEncryption, ciphers},
+		{"mac", roleMAC, macs},
+	} {
+		for _, a := range list.algorithms {
+			refs = append(refs, b.addAlgorithm(algorithm{
+				ref:  "algorithm:ssh-" + list.kind + ":" + a.Name,
+				name: a.Name, role: list.role, primitives: a.Primitives,
+				classification: a.Classification, reason: a.Reason,
+			}))
+		}
+	}
+	return refs
 }
 
 // addAuthorityKeys adds the certificate authority keys a server or client

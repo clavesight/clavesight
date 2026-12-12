@@ -121,6 +121,9 @@ func describeAlgorithm(role string, primitives []string, parameterSet string) *A
 		p.Padding = "pkcs1v15"
 	}
 
+	p.AlgorithmFamily = familyOf(role, primitives)
+	p.ClassicalSecurityLevel = classicalLevel(role, primitives)
+
 	// The post-quantum level matters for public-key algorithms only.
 	switch role {
 	case roleKeyExchange, roleSignature, roleKey, roleKeyTransport:

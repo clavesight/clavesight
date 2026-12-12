@@ -397,6 +397,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 		if server.HostKeyAlgorithmsSetIn != "" {
 			rows = append(rows, []string{"Set in:", server.HostKeyAlgorithmsSetIn})
 		}
+		rows = append(rows, symmetricSettingRows(server.CiphersSetting, server.CiphersSetIn, server.MACsSetting, server.MACsSetIn, "sshd")...)
 		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range server.KeyExchange {
@@ -405,6 +406,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 		for _, a := range server.HostKeyAlgorithms {
 			rows = append(rows, []string{a.Name + " (host key algorithm)", classText(a.Classification, a.Reason)})
 		}
+		rows = append(rows, symmetricRows(server.Ciphers, server.MACs)...)
 		if len(rows) > 0 {
 			namedTable(text, 6, algorithmColumns, rows)
 		}
@@ -481,11 +483,13 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 		if client.KexSetIn != "" {
 			rows = append(rows, []string{"Set in:", client.KexSetIn})
 		}
+		rows = append(rows, symmetricSettingRows(client.CiphersSetting, client.CiphersSetIn, client.MACsSetting, client.MACsSetIn, "ssh")...)
 		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range client.KeyExchange {
 			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
 		}
+		rows = append(rows, symmetricRows(client.Ciphers, client.MACs)...)
 		if len(rows) > 0 {
 			namedTable(text, 6, algorithmColumns, rows)
 		}
@@ -506,6 +510,39 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 			namedTable(text, 6, []string{"FILE", "CONDITION", "SETTING", "POST-QUANTUM"}, rows)
 		}
 	}
+}
+
+// symmetricSettingRows are the Ciphers and MACs lines of an SSH server's or
+// client's settings table. program is "sshd" or "ssh", for "not set".
+func symmetricSettingRows(ciphers, ciphersSetIn, macs, macsSetIn, program string) [][]string {
+	rows := [][]string{}
+	for _, setting := range []struct{ name, value, setIn string }{
+		{"Ciphers:", ciphers, ciphersSetIn},
+		{"MACs:", macs, macsSetIn},
+	} {
+		value := setting.value
+		if value == "" {
+			value = "not set: " + program + "'s default list applies"
+		}
+		rows = append(rows, []string{setting.name, value})
+		if setting.setIn != "" {
+			rows = append(rows, []string{"Set in:", setting.setIn})
+		}
+	}
+	return rows
+}
+
+// symmetricRows are the algorithm table's rows for the ciphers and MACs a
+// setting allows.
+func symmetricRows(ciphers, macs []hostscan.Algorithm) [][]string {
+	rows := [][]string{}
+	for _, a := range ciphers {
+		rows = append(rows, []string{a.Name + " (cipher)", classText(a.Classification, a.Reason)})
+	}
+	for _, a := range macs {
+		rows = append(rows, []string{a.Name + " (MAC)", classText(a.Classification, a.Reason)})
+	}
+	return rows
 }
 
 // versionedProgram is the sshd program with its version, if known.

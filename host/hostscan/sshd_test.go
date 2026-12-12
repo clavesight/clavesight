@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/protocols/sshscan"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -53,6 +54,32 @@ func TestReadSSHDConfig(t *testing.T) {
 	}
 	if sysconfig.ReadSSHDConfig(root, "/usr/local/etc/ssh/sshd_config") != nil {
 		t.Error("a missing file should give nil")
+	}
+}
+
+// TestSSHDCiphersAndMACs: Ciphers and MACs are read first-wins, like
+// KexAlgorithms, and their names are listed with their building blocks; a
+// "-" list removes names, so it lists none.
+func TestSSHDCiphersAndMACs(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "etc/ssh/sshd_config"),
+		"Include sshd_config.d/*.conf\nCiphers aes128-ctr\nMACs -hmac-sha1\n")
+	write(t, filepath.Join(root, "etc/ssh/sshd_config.d/50-symmetric.conf"),
+		"Ciphers +aes256-gcm@openssh.com,chacha20-poly1305@openssh.com\nMatch User x\n  MACs hmac-md5\n")
+	config := sysconfig.ReadSSHDConfig(root, "/etc/ssh/sshd_config")
+	if config.Ciphers != "+aes256-gcm@openssh.com,chacha20-poly1305@openssh.com" || config.CiphersFile != "/etc/ssh/sshd_config.d/50-symmetric.conf" {
+		t.Errorf("Ciphers: %q in %q", config.Ciphers, config.CiphersFile)
+	}
+	if config.MACs != "-hmac-sha1" || config.MACsFile != "/etc/ssh/sshd_config" {
+		t.Errorf("MACs: %q in %q", config.MACs, config.MACsFile)
+	}
+
+	ciphers := symmetricNames(config.Ciphers, sshscan.CipherPrimitives)
+	if len(ciphers) != 2 || ciphers[0].Name != "aes256-gcm@openssh.com" || strings.Join(ciphers[0].Primitives, ",") != "AES-256,GCM" {
+		t.Errorf("ciphers listed: %+v", ciphers)
+	}
+	if macs := symmetricNames(config.MACs, sshscan.MACPrimitives); len(macs) != 0 {
+		t.Errorf("a removal list should list nothing: %+v", macs)
 	}
 }
 

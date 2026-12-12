@@ -375,6 +375,7 @@ func classify(report *Report, p *policy.Policy) {
 			algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 			f.note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm: "+algorithm.Name, verdict)
 		}
+		classifySSHSymmetric(p, f, server.CiphersSetIn, "SSH server", server.Ciphers, server.MACsSetIn, server.MACs)
 		for i := range server.HostKeys {
 			key := &server.HostKeys[i]
 			if key.Type == "" {
@@ -435,6 +436,7 @@ func classify(report *Report, p *policy.Policy) {
 			algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 			f.note(client.KexSetIn+" allows SSH client key exchange: "+algorithm.Name, verdict)
 		}
+		classifySSHSymmetric(p, f, client.CiphersSetIn, "SSH client", client.Ciphers, client.MACsSetIn, client.MACs)
 	}
 
 	// Host certificates: the host key inside is an end-entity key, and the
@@ -634,4 +636,24 @@ func classifyCertificates(report *Report, p *policy.Policy, f *findings) {
 // scanner.Reclassify.
 func Reclassify(report *Report, p *policy.Policy) {
 	classify(report, p)
+}
+
+// classifySSHSymmetric classifies the ciphers and MACs an SSH server's or
+// client's settings allow, as the network scan does (see
+// policy.applySSHSymmetric). who is "SSH server" or "SSH client".
+func classifySSHSymmetric(p *policy.Policy, f *findings, ciphersSetIn, who string, ciphers []Algorithm, macsSetIn string, macs []Algorithm) {
+	for _, list := range []struct {
+		setIn, what string
+		algorithms  []Algorithm
+	}{
+		{ciphersSetIn, "cipher", ciphers},
+		{macsSetIn, "MAC", macs},
+	} {
+		for i := range list.algorithms {
+			algorithm := &list.algorithms[i]
+			verdict := p.ClassifyAs(policy.ProtocolSSH, "", algorithm.Name, algorithm.Primitives)
+			algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
+			f.note(list.setIn+" allows "+who+" "+list.what+": "+algorithm.Name, verdict)
+		}
+	}
 }

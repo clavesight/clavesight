@@ -12,6 +12,8 @@ package sysconfig
 //     client's answer for every connection;
 //   - settings in the other blocks are kept apart (SSHClientHostSetting),
 //     because they change the answer for some hosts only;
+//   - Ciphers and MACs are read too, for every connection only: unlike
+//     KexAlgorithms, their per-host values are not kept;
 //   - "Include" lines are read where they stand, and a block continues
 //     into the file it includes. (RHEL puts the crypto policy in
 //     ssh_config.d/50-redhat.conf this way, under "Match final all".)
@@ -50,6 +52,13 @@ type SSHClientConfig struct {
 	// not set, so the client's default applies), and KexFile its file.
 	KexAlgorithms string
 	KexFile       string
+
+	// Ciphers and MACs are the values for every connection as written (""
+	// if not set), and CiphersFile and MACsFile their files.
+	Ciphers     string
+	CiphersFile string
+	MACs        string
+	MACsFile    string
 
 	// HostSettings are KexAlgorithms lines in blocks for some connections.
 	HostSettings []SSHClientHostSetting
@@ -107,6 +116,14 @@ func (c *SSHClientConfig) read(root, path, block string, depth int) error {
 				}
 			} else {
 				c.HostSettings = append(c.HostSettings, SSHClientHostSetting{Condition: block, Value: value, File: path})
+			}
+		case "ciphers":
+			if value != "" && namesEveryConnection(block) && c.Ciphers == "" && c.Unreadable == "" {
+				c.Ciphers, c.CiphersFile = value, path
+			}
+		case "macs":
+			if value != "" && namesEveryConnection(block) && c.MACs == "" && c.Unreadable == "" {
+				c.MACs, c.MACsFile = value, path
 			}
 		case "include":
 			if depth < maxIncludes {

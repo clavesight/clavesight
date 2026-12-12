@@ -296,6 +296,18 @@ type SSHServer struct {
 	HostKeyAlgorithmsSetIn   string      `json:"host_key_algorithms_set_in,omitempty"`
 	HostKeyAlgorithms        []Algorithm `json:"host_key_algorithms"`
 
+	// CiphersSetting and MACsSetting are Ciphers and MACs as written (""
+	// if not set: the default applies), in CiphersSetIn and MACsSetIn;
+	// Ciphers and MACs are the names they allow or add, classified (a
+	// "-" list removes names from the default, so lists none). They do
+	// not matter for post-quantum readiness.
+	CiphersSetting string      `json:"ciphers_setting,omitempty"`
+	CiphersSetIn   string      `json:"ciphers_set_in,omitempty"`
+	Ciphers        []Algorithm `json:"ciphers"`
+	MACsSetting    string      `json:"macs_setting,omitempty"`
+	MACsSetIn      string      `json:"macs_set_in,omitempty"`
+	MACs           []Algorithm `json:"macs"`
+
 	// HostKeys are the server's own keys, from the HostKey lines or, if
 	// there are none, sshd's default files.
 	HostKeys []SSHHostKey `json:"host_keys"`
@@ -336,6 +348,18 @@ type SSHClient struct {
 	// KeyExchange lists the names the setting allows or adds, classified,
 	// unless they come from the crypto policy (listed there).
 	KeyExchange []Algorithm `json:"key_exchange"`
+
+	// CiphersSetting and MACsSetting are Ciphers and MACs as written (""
+	// if not set: the default applies), in CiphersSetIn and MACsSetIn;
+	// Ciphers and MACs are the names they allow or add, classified (a
+	// "-" list removes names from the default, so lists none). They do
+	// not matter for post-quantum readiness.
+	CiphersSetting string      `json:"ciphers_setting,omitempty"`
+	CiphersSetIn   string      `json:"ciphers_set_in,omitempty"`
+	Ciphers        []Algorithm `json:"ciphers"`
+	MACsSetting    string      `json:"macs_setting,omitempty"`
+	MACsSetIn      string      `json:"macs_set_in,omitempty"`
+	MACs           []Algorithm `json:"macs"`
 
 	// Classification and Reason judge ssh itself on the key exchanges it
 	// really uses (its built-in list or what the setting makes of it), as

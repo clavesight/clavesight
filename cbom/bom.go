@@ -119,6 +119,10 @@ type AlgorithmProperties struct {
 	// encryption), "block-cipher", "mac", "hash" and so on.
 	Primitive string `json:"primitive"`
 
+	// AlgorithmFamily is the family from CycloneDX's own list ("AES",
+	// "SHA-2", "ECDSA", "ML-KEM" ...), when one fits (see levels.go).
+	AlgorithmFamily string `json:"algorithmFamily,omitempty"`
+
 	// ParameterSetIdentifier is the variant, for example "768" for
 	// ML-KEM-768 or "2048" for a 2048-bit Diffie-Hellman prime.
 	ParameterSetIdentifier string `json:"parameterSetIdentifier,omitempty"`
@@ -137,6 +141,10 @@ type AlgorithmProperties struct {
 	// as RSA and elliptic curves. Left out when not known. It is a
 	// pointer so that 0 can be told apart from "left out".
 	NISTQuantumSecurityLevel *int `json:"nistQuantumSecurityLevel,omitempty"`
+
+	// ClassicalSecurityLevel is the strength against ordinary computers,
+	// in bits (128 for AES-128), when it is clear (see levels.go).
+	ClassicalSecurityLevel *int `json:"classicalSecurityLevel,omitempty"`
 }
 
 // CertificateProperties describes a certificate.

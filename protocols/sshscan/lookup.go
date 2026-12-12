@@ -21,6 +21,19 @@ func HostKeyAlgorithmPrimitives(name string) []string {
 	return primitivesForHostKeyAlgorithm(name)
 }
 
+// CipherPrimitives and MACPrimitives return the building blocks of an SSH
+// cipher ("aes256-gcm@openssh.com") or MAC ("hmac-sha2-256") name, or nil
+// for an unknown name. The host scan uses them for the Ciphers and MACs
+// settings.
+func CipherPrimitives(name string) []string {
+	return cipherPrimitives[name]
+}
+
+// MACPrimitives: see CipherPrimitives.
+func MACPrimitives(name string) []string {
+	return macPrimitives[name]
+}
+
 // ParsePublicKeyFile describes the key in an OpenSSH public key file, such
 // as /etc/ssh/ssh_host_ed25519_key.pub ("ssh-ed25519 AAAA... comment"). The
 // host scan uses it for a server's own host keys. ok is false if the file

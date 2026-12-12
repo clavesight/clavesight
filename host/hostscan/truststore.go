@@ -137,6 +137,18 @@ type TrustedRoot struct {
 	FriendlyName string   `json:"friendly_name,omitempty"`
 	TrustedFor   []string `json:"trusted_for,omitempty"`
 	Limits       []string `json:"limits,omitempty"`
+
+	// SerialNumber (hexadecimal) and Details (everything else the
+	// certificate says, the whole certificate included; see
+	// tlsscan.CertificateDetails) are kept only for roots that are not in
+	// the distribution's (or Microsoft's) list, private CAs, and for
+	// certificates that are not CA certificates at all (NotACA: a server's
+	// own certificate kept among the roots): neither can be looked up
+	// anywhere else. A listed root is public and its fingerprint names it
+	// exactly, so keeping hundreds of them in every result would add
+	// nothing.
+	SerialNumber string                      `json:"serial_number,omitempty"`
+	Details      *tlsscan.CertificateDetails `json:"details,omitempty"`
 }
 
 // RefusedCAs is a list of CAs the administrator (or distribution) has
@@ -271,6 +283,10 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 				if trusted.Source != SourceAddedLocally {
 					trusted.AddedFrom = ""
 				}
+			}
+			if trusted.Source != SourceDistribution || trusted.NotACA {
+				details := tlsscan.DescribeDetails(certificate)
+				trusted.SerialNumber, trusted.Details = certificate.SerialNumber.Text(16), &details
 			}
 			if trusted.Source == SourceAddedLocally {
 				entry.AddedLocally++

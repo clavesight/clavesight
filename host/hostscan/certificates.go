@@ -18,6 +18,7 @@ package hostscan
 import (
 	"bytes"
 	"crypto/x509"
+	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"runtime"
@@ -57,6 +58,16 @@ type MachineCertificate struct {
 	SelfSigned        bool      `json:"self_signed,omitempty"`
 	SHA256Fingerprint string    `json:"sha256_fingerprint"`
 	SHA1Thumbprint    string    `json:"sha1_thumbprint"`
+
+	// SerialNumber (hexadecimal), the DNS names, the key identifiers (hex)
+	// and Details (everything else the certificate says, the whole
+	// certificate included; see tlsscan.CertificateDetails), as for a
+	// server's certificate. JSON and CBOM only.
+	SerialNumber   string                     `json:"serial_number"`
+	DNSNames       []string                   `json:"dns_names,omitempty"`
+	SubjectKeyID   string                     `json:"subject_key_id,omitempty"`
+	AuthorityKeyID string                     `json:"authority_key_id,omitempty"`
+	Details        tlsscan.CertificateDetails `json:"details"`
 
 	// PublicKey and the signature are classified separately. A
 	// self-signed certificate's signature is not classified: nothing
@@ -113,6 +124,16 @@ type CertificateLink struct {
 	SignatureAlgorithm string                  `json:"signature_algorithm"`
 	SignatureClass     string                  `json:"signature_classification,omitempty"`
 	SignatureReason    string                  `json:"signature_reason,omitempty"`
+
+	// The rest of the certificate, as for MachineCertificate. JSON and
+	// CBOM only.
+	Issuer         string                     `json:"issuer"`
+	SerialNumber   string                     `json:"serial_number"`
+	NotBefore      time.Time                  `json:"not_before"`
+	NotAfter       time.Time                  `json:"not_after"`
+	SubjectKeyID   string                     `json:"subject_key_id,omitempty"`
+	AuthorityKeyID string                     `json:"authority_key_id,omitempty"`
+	Details        tlsscan.CertificateDetails `json:"details"`
 }
 
 // collectCertificates reads the machine's own certificates: on Windows the
@@ -201,6 +222,10 @@ func describeCertificatesIn(read *certificates.Result, now time.Time, container 
 			PublicKey: tlsscan.DescribePublicKey(c), SignatureAlgorithm: tlsscan.SignatureAlgorithmName(c),
 			KeyLocation: own.Key, KeyProvider: own.Provider,
 			Chain: []CertificateLink{}, UsedBy: []CertificateService{},
+
+			SerialNumber: c.SerialNumber.Text(16), DNSNames: c.DNSNames,
+			SubjectKeyID: hex.EncodeToString(c.SubjectKeyId), AuthorityKeyID: hex.EncodeToString(c.AuthorityKeyId),
+			Details: tlsscan.DescribeDetails(c),
 		}
 		for _, use := range own.Services {
 			entry.UsedBy = append(entry.UsedBy, CertificateService{Service: use.Service, Config: use.Config, programs: use.Programs, port: use.Port})
@@ -248,6 +273,10 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 		links = append(links, CertificateLink{
 			Subject: issuer.Subject.String(), SHA256Fingerprint: fingerprint, Root: root,
 			PublicKey: tlsscan.DescribePublicKey(issuer), SignatureAlgorithm: tlsscan.SignatureAlgorithmName(issuer),
+			Issuer: issuer.Issuer.String(), SerialNumber: issuer.SerialNumber.Text(16),
+			NotBefore: issuer.NotBefore, NotAfter: issuer.NotAfter,
+			SubjectKeyID: hex.EncodeToString(issuer.SubjectKeyId), AuthorityKeyID: hex.EncodeToString(issuer.AuthorityKeyId),
+			Details: tlsscan.DescribeDetails(issuer),
 		})
 		if root {
 			return links, true

@@ -57,3 +57,42 @@ func TestCertificateExtensionValues(t *testing.T) {
 		}
 	}
 }
+
+// TestCertificateDetailsFilledIn checks that a certificate added first
+// without its details (as a host's trust store lists it) gets them when
+// the same certificate is added again with them (as the host's own
+// certificate), instead of the second copy being dropped.
+func TestCertificateDetailsFilledIn(t *testing.T) {
+	b := newBuilder(time.Now(), &Component{Type: "application", Name: "test"})
+	plain := x509Certificate{name: "CN=server", subject: "CN=server", issuer: "CN=ca", fingerprint: "abcd"}
+	full := plain
+	full.serialNumber = "0102"
+	full.details = &tlsscan.CertificateDetails{
+		TBSSHA256: "ef01",
+		DER:       "MIIB",
+	}
+	first := b.addX509(plain)
+	second := b.addX509(full)
+	if first != second {
+		t.Fatalf("two components for one certificate: %s and %s", first, second)
+	}
+	c := b.bom.Components[b.index[first]]
+	p := c.CryptoProperties.CertificateProperties
+	if p.SerialNumber != "0102" || p.Fingerprint == nil || p.Fingerprint.Content != "ef01" {
+		t.Errorf("details not filled in: %+v", p)
+	}
+	der := 0
+	for _, property := range c.Properties {
+		if property.Name == "clavesight:certificate-der-base64" {
+			der++
+		}
+	}
+	if der != 1 {
+		t.Errorf("%d DER properties, want 1", der)
+	}
+	// A third copy changes nothing more.
+	b.addX509(full)
+	if n := len(b.bom.Components[b.index[first]].Properties); n != len(c.Properties) {
+		t.Errorf("properties grew from %d to %d", len(c.Properties), n)
+	}
+}

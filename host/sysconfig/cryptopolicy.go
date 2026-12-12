@@ -45,6 +45,8 @@ type CryptoPolicy struct {
 	// exchange and host key algorithms, in OpenSSH's names.
 	SSHServerKeyExchange []string
 	SSHServerHostKeys    []string
+	SSHServerCiphers     []string
+	SSHServerMACs        []string
 	SSHSettingsFile      string
 	// What the other libraries are given, each in its own names:
 	// GnuTLS's key exchange groups ("GROUP-X25519-MLKEM768", from
@@ -127,6 +129,8 @@ func ReadCryptoPolicy(root string) (*CryptoPolicy, error) {
 		settings := sshServerSettings(string(data))
 		policy.SSHServerKeyExchange = commaList(settings["KexAlgorithms"])
 		policy.SSHServerHostKeys = commaList(settings["HostKeyAlgorithms"])
+		policy.SSHServerCiphers = commaList(settings["Ciphers"])
+		policy.SSHServerMACs = commaList(settings["MACs"])
 		break
 	}
 	readOtherBackEnds(root, policy)

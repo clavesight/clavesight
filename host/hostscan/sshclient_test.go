@@ -26,6 +26,10 @@ func TestReadSSHClientConfig(t *testing.T) {
 	if config.KexAlgorithms != "ecdh-sha2-nistp256" || config.KexFile != "/etc/policy/openssh.config" {
 		t.Errorf("every connection: %+v", config)
 	}
+	// Ciphers for every connection come from the crypto policy's file.
+	if config.Ciphers != "aes256-ctr" || config.CiphersFile != "/etc/policy/openssh.config" {
+		t.Errorf("Ciphers: %q in %q", config.Ciphers, config.CiphersFile)
+	}
 	if len(config.HostSettings) != 1 || config.HostSettings[0].Condition != "Host *.example.com" {
 		t.Errorf("for some hosts: %+v", config.HostSettings)
 	}

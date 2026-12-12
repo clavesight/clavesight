@@ -116,6 +116,18 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 		}
 		server.HostKeyAlgorithms = allowedNames(server.HostKeyAlgorithmsSetting, server.HostKeyAlgorithmsSetIn,
 			func(name string) []string { return sshscan.HostKeyAlgorithmPrimitives(name) })
+		server.CiphersSetting, server.CiphersSetIn = config.Ciphers, config.CiphersFile
+		server.MACsSetting, server.MACsSetIn = config.MACs, config.MACsFile
+		if policy != nil && policy.SSHOnCommandLine && configPath == "/etc/ssh/sshd_config" && !sysconfig.SSHCryptoPolicyOptOut(root) {
+			if len(policy.SSHServerCiphers) > 0 {
+				server.CiphersSetting, server.CiphersSetIn = strings.Join(policy.SSHServerCiphers, ","), policy.SSHSettingsFile
+			}
+			if len(policy.SSHServerMACs) > 0 {
+				server.MACsSetting, server.MACsSetIn = strings.Join(policy.SSHServerMACs, ","), policy.SSHSettingsFile
+			}
+		}
+		server.Ciphers = symmetricNames(server.CiphersSetting, sshscan.CipherPrimitives)
+		server.MACs = symmetricNames(server.MACsSetting, sshscan.MACPrimitives)
 		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)
 		server.HostCertificates = readSSHHostCertificates(root, config.HostCertificates, time.Now())
 		if config.TrustedUserCAKeys != "" {
@@ -141,6 +153,24 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 func allowedNames(setting, setIn string, primitives func(string) []string) []Algorithm {
 	names := []Algorithm{}
 	if strings.HasPrefix(setIn, "/etc/crypto-policies/") || strings.HasPrefix(setting, "-") {
+		return names
+	}
+	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
+		}
+	}
+	return names
+}
+
+// symmetricNames lists the names in a Ciphers or MACs setting, leaving out
+// a leading "+" or "^" (names added to the default, or put first). A "-"
+// setting removes names from the default, so it lists none. Unlike the
+// key exchange names, those from the crypto policy are listed here too, as
+// the crypto policy section does not show ciphers and MACs.
+func symmetricNames(setting string, primitives func(string) []string) []Algorithm {
+	names := []Algorithm{}
+	if strings.HasPrefix(setting, "-") {
 		return names
 	}
 	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
