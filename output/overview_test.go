@@ -141,3 +141,62 @@ func TestSummariseHost(t *testing.T) {
 		}
 	}
 }
+
+// TestSummariseClients checks the summary lines of client reports: a
+// client protects its connections only if it offers nothing classical, and
+// an IKE client's additional key exchange counts only if it is required.
+func TestSummariseClients(t *testing.T) {
+	hybrid := tlsscan.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
+	classicalGroup := tlsscan.GroupReport{Name: "x25519", Type: "classical"}
+	tls13 := []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}}
+	withTLS12 := []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}, {Version: "TLS 1.2", Supported: true}}
+	post := tlsscan.SchemeReport{Primitives: []string{"ML-DSA-65"}}
+	classical := tlsscan.SchemeReport{Primitives: []string{"ECDSA", "P-256"}}
+	tlsCases := []struct {
+		name            string
+		report          *tlsscan.ClientReport
+		harvest, status string
+	}{
+		{"nothing offered", &tlsscan.ClientReport{}, "unknown", "unknown"},
+		{"classical only", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{classicalGroup}, ProtocolVersions: tls13}, "exposed", "not yet (no post-quantum"},
+		{"hybrid only, TLS 1.3 only", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{hybrid}, ProtocolVersions: tls13,
+			SignatureSchemes: []tlsscan.SchemeReport{classical}}, "protected", "not yet (only classical certificates accepted)"},
+		{"hybrid, also TLS 1.2", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{hybrid}, ProtocolVersions: withTLS12,
+			SignatureSchemes: []tlsscan.SchemeReport{post, classical}}, "partly protected", "PQC capable"},
+		{"hybrid and classical", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{hybrid, classicalGroup}, ProtocolVersions: tls13}, "partly protected", "not yet"},
+	}
+	for _, c := range tlsCases {
+		got := summariseTLSClient(c.report)
+		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
+			t.Errorf("TLS %s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
+		}
+	}
+
+	mlkem := sshscan.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
+	curve := sshscan.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
+	got := summariseSSHClient(&sshscan.ClientReport{KeyExchange: []sshscan.AlgorithmReport{mlkem, curve}})
+	if !strings.HasPrefix(got.harvest, "partly protected") {
+		t.Errorf("SSH client: got %q", got.harvest)
+	}
+
+	kem := ikescan.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
+	proposal := func(optional bool) ikescan.ClientProposal {
+		return ikescan.ClientProposal{AdditionalKeyExchanges: []ikescan.AdditionalKeyExchange{{Round: 1, Optional: optional, Algorithms: []ikescan.AlgorithmReport{kem}}}}
+	}
+	ikeCases := []struct {
+		name    string
+		report  *ikescan.ClientReport
+		harvest string
+	}{
+		{"required", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{proposal(false)}}, "protected (ML-KEM-768)"},
+		{"optional", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{proposal(true)}}, "partly protected"},
+		{"one proposal without it", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{proposal(false), {}}}, "partly protected"},
+		{"none", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{{}}}, "exposed"},
+		{"IKEv1", &ikescan.ClientReport{Version: "IKEv1"}, "exposed (IKEv1"},
+	}
+	for _, c := range ikeCases {
+		if got := summariseIKEClient(c.report); !strings.HasPrefix(got.harvest, c.harvest) {
+			t.Errorf("IKE %s: got %q, want %q", c.name, got.harvest, c.harvest)
+		}
+	}
+}

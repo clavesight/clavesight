@@ -63,13 +63,15 @@ func TestWriteClientTextTLS(t *testing.T) {
 		"GREASE",
 		"server_name (0), key_share (51)",
 		"client's order of preference",
+		"Harvest now, decrypt later:  protected (X25519MLKEM768)",
+		"Post-quantum status:         not yet (only classical certificates accepted)",
 	} {
 		if !strings.Contains(output, want) {
 			t.Errorf("output lacks %q:\n%s", want, output)
 		}
 	}
 	// The client sent no separate certificate list, so no such section.
-	if strings.Contains(output, "SIGNATURE SCHEMES FOR CERTIFICATES") {
+	if strings.Contains(output, "For certificates") {
 		t.Error("empty certificate signature scheme section shown")
 	}
 }
@@ -86,7 +88,7 @@ func TestWriteClientTextSSHAndFailure(t *testing.T) {
 	}
 	var text bytes.Buffer
 	_ = WriteClientText(&text, report)
-	for _, want := range []string{"SSH-2.0-OpenSSH_10.0", "mlkem768x25519-sha256", "HOST KEY ALGORITHMS ACCEPTED", "kex-strict-c-v00@openssh.com"} {
+	for _, want := range []string{"SSH-2.0-OpenSSH_10.0", "mlkem768x25519-sha256", "HOST KEY ALGORITHMS", "kex-strict-c-v00@openssh.com"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("SSH output lacks %q", want)
 		}
@@ -135,7 +137,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 	}
 	var text bytes.Buffer
 	_ = WriteClientText(&text, report)
-	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSAL 1", "AES-GCM-16 (256-bit key)",
+	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSALS", "Proposal 1", "AES-GCM-16 (256-bit key)",
 		"Additional key exchange 1 (optional):", "ML-KEM-768", "IKE fragmentation", "strongSwan"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("IKE output lacks %q:\n%s", want, text.String())

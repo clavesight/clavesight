@@ -169,7 +169,8 @@ KEY EXCHANGE
     ...
 ```
 
-Two lines at the top of a TLS, SSH or IKE report give the answer at a glance:
+Two lines at the top of every report (a server, a client or a machine) give
+the answer at a glance:
 
 - **Harvest now, decrypt later** is about key exchange only. An attacker can
   record traffic today and decrypt it once a quantum computer exists, unless
@@ -243,8 +244,8 @@ then the sound classical groups, then the weak and obsolete ones. The
 | Option | Output |
 | --- | --- |
 | (none) | A readable text report, as above. |
-| `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. |
-| `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links, so it opens anywhere without a server or internet connection. The words recommended, acceptable and non-compliant are coloured. It holds one report, so use it with one target (to report on many, see the readiness report below). |
+| `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. |
+| `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there. It holds one report, so use it with one target (to report on many, see the readiness report below). |
 | `-json` | The full report as JSON, for other programs to read. |
 | `-cbom` | A CycloneDX 1.6 CBOM: the standard format for an inventory of cryptography. |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
@@ -1007,6 +1008,22 @@ clavesight -listen :8443 -count 0 -site london -output results.jsonl
 
 Clients saved this way appear in the environment CBOM alongside the
 servers.
+
+A client report is laid out like a server's, with the same two lines at
+the top, worked out from what the client offers (the server then picks
+from that offer):
+
+- **Harvest now, decrypt later** is *protected* when the client offers only
+  post-quantum key exchange, *partly protected* when it offers classical
+  key exchange (or TLS 1.2) as well, so that a server without post-quantum
+  support still gets a classical connection, and *exposed* when it offers
+  none. An IKE client counts as protected only if its post-quantum
+  (additional) key exchange is required in every proposal, not optional.
+- **Post-quantum status** asks whether the client also accepts post-quantum
+  certificates (TLS) or host keys (SSH). For IKE it says *not assessed*.
+
+Lists are in the client's order of preference, which a note under each
+heading says.
 
 ---
 
