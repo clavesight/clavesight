@@ -80,7 +80,7 @@ func writeTranscript(text *document, report *listener.Report) {
 	if len(report.StartTLSTranscript) == 0 {
 		return
 	}
-	heading(text, "CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")")
+	section(text, "CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")")
 	for _, said := range report.StartTLSTranscript {
 		line(text, 2, said)
 	}
@@ -117,14 +117,14 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 	summaryLines(text, summariseTLSClient(report))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "PROTOCOL VERSIONS")
+	section(text, "PROTOCOL VERSIONS")
 	rows := [][]string{}
 	for _, version := range report.ProtocolVersions {
 		rows = append(rows, []string{version.Version, classText(version.Classification, version.Reason)})
 	}
 	table(text, 2, rows)
 
-	heading(text, "KEY EXCHANGE")
+	section(text, "KEY EXCHANGE")
 	subheading(text, "Groups")
 	clientOrderNote(text)
 	rows = [][]string{}
@@ -140,7 +140,7 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 	}
 	table(text, 4, rows)
 
-	heading(text, "CIPHER SUITES")
+	section(text, "CIPHER SUITES")
 	clientOrderNote(text)
 	rows = [][]string{{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", "CLASSIFICATION"}}
 	for _, suite := range report.CipherSuites {
@@ -151,7 +151,7 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 	}
 	headedTable(text, 2, rows)
 
-	heading(text, "SIGNATURE SCHEMES")
+	section(text, "SIGNATURE SCHEMES")
 	note(text, clientSignatureNote(report.SignatureSchemes))
 	subheading(text, "For the server's handshake signature")
 	table(text, 4, schemeRows(report.SignatureSchemes))
@@ -162,18 +162,17 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 		table(text, 4, schemeRows(report.CertificateSignatureSchemes))
 	}
 
-	heading(text, "OTHER SIGNALS")
+	section(text, "OTHER SIGNALS")
 	rows = [][]string{}
 	for _, signal := range report.Signals {
 		rows = append(rows, []string{signal})
 	}
 	table(text, 2, rows)
 
-	heading(text, "EXTENSIONS SENT")
+	section(text, "EXTENSIONS SENT")
 	if len(report.Extensions) == 0 {
 		note(text, "(none found)")
 	} else {
-		note(text, "In the order sent.")
 		line(text, 2, strings.Join(report.Extensions, ", "))
 	}
 
@@ -190,7 +189,7 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	summaryLines(text, summariseSSHClient(report))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "KEY EXCHANGE")
+	section(text, "KEY EXCHANGE")
 	clientOrderNote(text)
 	rows := [][]string{}
 	for _, kex := range report.KeyExchange {
@@ -198,7 +197,7 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	}
 	table(text, 2, rows)
 
-	heading(text, "HOST KEY ALGORITHMS")
+	section(text, "HOST KEY ALGORITHMS")
 	note(text, "The kinds of host key the client accepts, in its order of preference.")
 	rows = [][]string{}
 	for _, algorithm := range report.HostKeyAlgorithms {
@@ -206,7 +205,7 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	}
 	table(text, 2, rows)
 
-	heading(text, "PROTOCOL FEATURES SIGNALLED")
+	section(text, "PROTOCOL FEATURES SIGNALLED")
 	rows = [][]string{}
 	for _, marker := range report.ExtensionMarkers {
 		rows = append(rows, []string{marker.Name, marker.Description})
@@ -237,7 +236,7 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	// (additional) key exchange first, then the key exchange, encryption,
 	// PRF and integrity.
 	if len(report.Proposals) > 0 {
-		heading(text, "PROPOSALS")
+		section(text, "PROPOSALS")
 		clientOrderNote(text)
 	}
 	for _, proposal := range report.Proposals {
@@ -270,7 +269,7 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 
 	// IKEv1: one line per transform.
 	if len(report.IKEv1Transforms) > 0 {
-		heading(text, "IKEv1 TRANSFORMS")
+		section(text, "IKEv1 TRANSFORMS")
 		note(text, "In the client's order of preference: encryption, hash, authentication, group.")
 		for _, transform := range report.IKEv1Transforms {
 			line(text, 2, transform)
@@ -278,12 +277,12 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	}
 
 	if report.Version == "IKEv2" {
-		heading(text, "AUTHENTICATION")
+		section(text, "AUTHENTICATION")
 		subheading(text, "Signature hash algorithms")
 		table(text, 4, algorithmRows(report.SignatureHashes))
 	}
 
-	heading(text, "FEATURES ANNOUNCED")
+	section(text, "FEATURES ANNOUNCED")
 	if len(report.Features) == 0 {
 		note(text, "(none found)")
 	}

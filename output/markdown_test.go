@@ -88,7 +88,7 @@ func TestWriteMarkdownTLS(t *testing.T) {
 		"# Clavesight report\n",
 		"- **Target:** example.test port 443 (IP address 192.0.2.1)\n",
 		"- **Policy:** Test policy, version 1 (built-in)\n",
-		"## NON-COMPLIANT FINDINGS\n\n- Certificate key: ECDSA P-256 (moving away from P-256)\n",
+		"## NON-COMPLIANT FINDINGS\n\nEverything the policy does not allow, one line each.\n\n- Certificate key: ECDSA P-256 (moving away from P-256)\n",
 		"## PROTOCOL VERSIONS\n",
 		"| TLS 1.0 | no |  |\n",
 		"| X25519MLKEM768 | hybrid post-quantum | 0x11EC | ✅ recommended |\n",

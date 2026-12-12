@@ -69,8 +69,8 @@ func TestWriteTextTLS(t *testing.T) {
 		"TLS 1.2 and older: DHE prime sizes",
 		"2048 bits  acceptable",
 		"Policy:     Test policy, version 1 (built-in)",
-		"NON-COMPLIANT FINDINGS\n----------------------\n  * Certificate key: ECDSA P-256",
-		"NOT COVERED BY POLICY\n---------------------\n  * Cipher suite: TLS_MYSTERY",
+		"NON-COMPLIANT FINDINGS\n----------------------\n  Everything the policy does not allow, one line each.\n  * Certificate key: ECDSA P-256",
+		"NOT COVERED BY POLICY\n---------------------\n  Items the policy has no rule for, so they are neither compliant nor non-compliant.\n  * Cipher suite: TLS_MYSTERY",
 		"ECDSA P-256 (256 bits) [non-compliant (P-256: moving away from P-256)]",
 		"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256  ECDHE",
 		"ECDSA P-256 (256 bits)",
@@ -223,7 +223,7 @@ func TestWriteTextSSH(t *testing.T) {
 		"mlkem768x25519-sha256  hybrid post-quantum",
 		"RSA 3072 bits",
 		"rsa-sha2-512, rsa-sha2-256",
-		"PROBLEMS\n--------\n  (none)",
+		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)
@@ -260,7 +260,7 @@ func TestWriteTextIKE(t *testing.T) {
 		"3DES                      non-compliant (64-bit block size; deprecated)",
 		"Key exchange:  Curve25519",
 		"PROTOCOL VERSIONS",
-		"KEY EXCHANGE\n------------\n  Additional key exchange (post-quantum)\n    (none found)",
+		"KEY EXCHANGE\n------------\n  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.\n  Additional key exchange (post-quantum)\n    (none found)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)

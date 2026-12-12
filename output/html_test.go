@@ -103,7 +103,7 @@ func TestWriteHTMLTLS(t *testing.T) {
 	for _, want := range []string{
 		"<!DOCTYPE html>", "<title>Clavesight report</title>", "<h1>Clavesight report</h1>",
 		`<tr><th scope="row">Target:</th><td>example.test port 443 (IP address 192.0.2.1)</td></tr>`,
-		"<h2>NON-COMPLIANT FINDINGS</h2>\n<ul>\n<li>Certificate key: ECDSA P-256 (moving away from P-256)</li>\n</ul>",
+		"<h2>NON-COMPLIANT FINDINGS</h2>\n<p class=\"note\">Everything the policy does not allow, one line each.</p>\n<ul>\n<li>Certificate key: ECDSA P-256 (moving away from P-256)</li>\n</ul>",
 		`<tr><td>TLS 1.2</td><td>yes</td><td><span class="fair">acceptable</span></td></tr>`,
 		`<tr><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>`,
 		`<thead><tr><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,

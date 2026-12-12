@@ -111,7 +111,7 @@ func writeReport(text *document, report *scanner.Report) {
 	if report.HTTPS != nil {
 		writeHTTPS(text, report.HTTPS)
 	} else if report.HTTPSNote != "" {
-		heading(text, "HTTPS REQUEST (does the server send visitors elsewhere?)")
+		section(text, "HTTPS REQUEST")
 		table(text, 2, [][]string{{"Not made:", report.HTTPSNote}})
 	}
 	if report.RedirectScan != nil {
@@ -124,7 +124,7 @@ func writeReport(text *document, report *scanner.Report) {
 // writeHTTPS writes the result of the web request made after a TLS scan,
 // including where a redirect points and whether it was scanned.
 func writeHTTPS(text *document, report *httpcheck.Report) {
-	heading(text, "HTTPS REQUEST (does the server send visitors elsewhere?)")
+	section(text, "HTTPS REQUEST")
 	rows := [][]string{
 		{"Requested:", report.Requested},
 		{"Answer:", noneIfEmpty(report.Status)},
@@ -204,7 +204,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	// Protocol versions. Only supported versions are classified. The report
 	// holds them oldest first; they are shown newest first, like the other
 	// sections.
-	heading(text, "PROTOCOL VERSIONS")
+	section(text, "PROTOCOL VERSIONS")
 	rows := [][]string{}
 	for i := len(report.ProtocolVersions) - 1; i >= 0; i-- {
 		version := report.ProtocolVersions[i]
@@ -222,7 +222,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	}
 
 	// Key exchange.
-	heading(text, "KEY EXCHANGE")
+	section(text, "KEY EXCHANGE")
 	if !dtls || len(report.KeyExchange.TLS13Groups) > 0 {
 		subheading(text, name+" 1.3 groups")
 		orderNote(text, report.KeyExchange.TLS13GroupsPreference)
@@ -254,7 +254,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	})
 
 	// Cipher suites, one table per version.
-	heading(text, "CIPHER SUITES")
+	section(text, "CIPHER SUITES")
 	if len(report.CipherSuites) == 0 {
 		note(text, "(none found)")
 	}
@@ -269,7 +269,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	}
 
 	// Signature schemes.
-	heading(text, "SIGNATURE SCHEMES")
+	section(text, "SIGNATURE SCHEMES")
 	note(text, signatureNote(report.SignatureSchemes.TLS13))
 	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
 		subheading(text, name+" 1.3")
@@ -279,7 +279,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	table(text, 4, schemeRows(report.SignatureSchemes.TLS12))
 
 	// Certificates.
-	heading(text, "CERTIFICATES")
+	section(text, "CERTIFICATES")
 	if len(report.Certificates) == 0 {
 		note(text, "(none found)")
 	}
@@ -437,28 +437,28 @@ func writeSSH(text *document, report *sshscan.Report) {
 	// The findings that matter most go first.
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "KEY EXCHANGE")
+	section(text, "KEY EXCHANGE")
 	rows := [][]string{}
 	for _, kex := range report.KeyExchange {
 		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
 	}
 	table(text, 2, rows)
 
-	heading(text, "HOST KEY ALGORITHMS")
+	section(text, "HOST KEY ALGORITHMS")
 	rows = [][]string{}
 	for _, algorithm := range report.HostKeyAlgorithms {
 		rows = append(rows, []string{algorithm.Name, algorithm.Description, classText(algorithm.Classification, algorithm.Reason)})
 	}
 	table(text, 2, rows)
 
-	heading(text, "PROTOCOL FEATURES SIGNALLED")
+	section(text, "PROTOCOL FEATURES SIGNALLED")
 	rows = [][]string{}
 	for _, marker := range report.ExtensionMarkers {
 		rows = append(rows, []string{marker.Name, marker.Description})
 	}
 	table(text, 2, rows)
 
-	heading(text, "HOST KEYS")
+	section(text, "HOST KEYS")
 	if len(report.HostKeys) == 0 {
 		note(text, "(none found)")
 	}
@@ -498,7 +498,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 	summaryLines(text, summariseIKE(report))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "PROTOCOL VERSIONS")
+	section(text, "PROTOCOL VERSIONS")
 	ikev2 := yesNo(report.IKEv2Supported)
 	if report.IKEv2Refused {
 		ikev2 = "answered in IKEv2 but accepted nothing offered: IKEv2 may be switched off, or on with other algorithms"
@@ -510,7 +510,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 
 	// The post-quantum exchange is listed first, as the best comes first
 	// in the other reports.
-	heading(text, "KEY EXCHANGE")
+	section(text, "KEY EXCHANGE")
 	subheading(text, "Additional key exchange (post-quantum)")
 	table(text, 4, algorithmRows(report.PostQuantumKeyExchange))
 	subheading(text, "Diffie-Hellman groups")
@@ -519,7 +519,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 	algorithmSection(text, "PRF (key derivation)", report.PRF)
 	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity)
 
-	heading(text, "AUTHENTICATION")
+	section(text, "AUTHENTICATION")
 	certificates := "no"
 	if report.CertificateRequested {
 		certificates = fmt.Sprintf("yes (%d certificate authorities named)", report.CertificateAuthoritiesRequested)
@@ -528,7 +528,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 	subheading(text, "Signature hash algorithms")
 	table(text, 4, algorithmRows(report.SignatureHashes))
 
-	heading(text, "SERVER'S CHOICE (when offered everything)")
+	section(text, "SERVER'S CHOICE")
 	if report.ServerChoice == nil {
 		note(text, "Not determined: the server did not accept the full offer (see PROBLEMS).")
 	} else {
@@ -541,7 +541,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 		})
 	}
 
-	heading(text, "FEATURES ANNOUNCED")
+	section(text, "FEATURES ANNOUNCED")
 	if len(report.Features) == 0 {
 		note(text, "(none found)")
 	}
@@ -575,8 +575,7 @@ func writeVNC(text *document, report *vncscan.Report, tls *tlsscan.Report) {
 	}
 	writeFindings(text, nonCompliant, notCovered, problems)
 
-	heading(text, "SECURITY TYPES")
-	note(text, "The ways the server offers to log in and protect the session.")
+	section(text, "SECURITY TYPES")
 	rows := [][]string{}
 	for _, t := range report.SecurityTypes {
 		size := ""
@@ -612,7 +611,7 @@ func writeOracle(text *document, report *oraclescan.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ListenerDetected, "Oracle Net"))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "ORACLE NET LISTENER")
+	section(text, "ORACLE NET LISTENER")
 	rows := [][]string{
 		{"Listener found:", yesNo(report.ListenerDetected)},
 		{"Listener reply:", report.ListenerReply},
@@ -638,7 +637,7 @@ func writePPTP(text *document, report *pptpscan.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ServerDetected, "PPTP"))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "PPTP VPN SERVER")
+	section(text, "PPTP VPN SERVER")
 	rows := [][]string{
 		{"Server found:", yesNo(report.ServerDetected)},
 		{"Server reply:", report.ServerReply},
@@ -659,7 +658,7 @@ func writePPTP(text *document, report *pptpscan.Report) {
 
 // algorithmSection writes a heading and a table of classified algorithms.
 func algorithmSection(text *document, title string, algorithms []ikescan.AlgorithmReport) {
-	heading(text, title)
+	section(text, title)
 	table(text, 2, algorithmRows(algorithms))
 }
 
@@ -695,7 +694,7 @@ func policyText(info *scanner.PolicyInfo) string {
 // If the scan had problems, "none" may only mean "none found so far", so
 // the reader is pointed at the problems.
 func writeFindings(text *document, nonCompliant []string, notCovered []string, problems []string) {
-	heading(text, "NON-COMPLIANT FINDINGS")
+	section(text, "NON-COMPLIANT FINDINGS")
 	switch {
 	case len(nonCompliant) == 0 && len(problems) > 0:
 		note(text, "(none found, but the scan had problems: see PROBLEMS below)")
@@ -957,7 +956,8 @@ func oneLine(text string) string {
 }
 
 // writeList writes a section of bullet points, with a sentence under the
-// heading saying what the section covers, if one is given (explain). An
+// heading saying what the section covers: the one given, or else the
+// section's usual one (sectionSentences), if it has one. An
 // empty list is left out, except PROBLEMS, which says "(none)": that the
 // scan had no problems is worth saying.
 func writeList(text *document, title, sentence string, items []string) {
@@ -965,6 +965,9 @@ func writeList(text *document, title, sentence string, items []string) {
 		return
 	}
 	heading(text, title)
+	if sentence == "" {
+		sentence = sectionSentence(title)
+	}
 	if sentence != "" {
 		explain(text, sentence)
 	}
