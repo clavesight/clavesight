@@ -69,7 +69,7 @@ func TestWriteTextTLS(t *testing.T) {
 		"TLS 1.2 and older: DHE prime sizes",
 		"2048 bits  acceptable",
 		"Policy:     Test policy, version 1 (built-in)",
-		"NON-COMPLIANT FINDINGS\n----------------------\n  Everything the policy does not allow, one line each.\n  * Certificate key: ECDSA P-256",
+		"NON-COMPLIANT FINDINGS\n----------------------\n  Everything the policy classifies as non-compliant, with the reason.\n  * Certificate key: ECDSA P-256",
 		"NOT COVERED BY POLICY\n---------------------\n  Items the policy has no rule for, so they are neither compliant nor non-compliant.\n  * Cipher suite: TLS_MYSTERY",
 		"ECDSA P-256 (256 bits) [non-compliant (P-256: moving away from P-256)]",
 		"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256  ECDHE",

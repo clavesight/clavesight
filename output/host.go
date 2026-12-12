@@ -106,7 +106,7 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	writeJava(&text, report.Java, report.PQReadiness)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
-	writeList(&text, "NOTES", "Other things the scan found worth knowing.", readableNotes(report.Notes))
+	writeList(&text, "NOTES", "", readableNotes(report.Notes))
 	writeList(&text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
 
 	return writeOut(w, &text)
