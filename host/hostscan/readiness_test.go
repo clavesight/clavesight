@@ -116,7 +116,7 @@ func TestReadinessDebian(t *testing.T) {
 		Libraries: []Library{
 			{Name: "GnuTLS", UpstreamVersion: "3.8.9", FoundBy: "library folder", Capabilities: []string{"TLS 1.3"}, Primitives: []string{"GnuTLS-without-ML-KEM"}},
 			{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/opt/app/libcrypto.so.1.1", FoundBy: "disk search", Capabilities: []string{"TLS 1.3"}},
-			{Name: "OpenSSL", UpstreamVersion: "3.0.16", FoundBy: "disk search", Description: libfiles.InsideNode},
+			{Name: "OpenSSL", UpstreamVersion: "3.0.16", FoundBy: "disk search", Description: libfiles.InsideNode, Path: "/usr/bin/node"},
 			{Name: "OpenSSL", UpstreamVersion: "1.1.1w", FoundBy: "disk search", Description: libfiles.InsideCryptography},
 			{Name: "LibreSSL", UpstreamVersion: "3.9.2", FoundBy: "library folder", Capabilities: []string{"TLS 1.3"}},
 		},
@@ -129,7 +129,7 @@ func TestReadinessDebian(t *testing.T) {
 	}
 	summariseReadiness(report, nil, nil)
 	r := report.PQReadiness
-	want := "GnuTLS 3.8.9=no; OpenSSL 1.1.1n=no; OpenSSL 3.0.16 (built into Node.js)=no; LibreSSL 3.9.2=no; Go program new (go1.25.3)=yes; Go program old (go1.23.1)=no; " +
+	want := "GnuTLS 3.8.9=no; OpenSSL 1.1.1n (bundled copy)=no; OpenSSL 3.0.16 in node=no; LibreSSL 3.9.2=no; Go program new (go1.25.3)=yes; Go program old (go1.23.1)=no; " +
 		"OpenSSH server 10.0 (package openssh-server)=yes"
 	if got := answers(r); got != want || r.TLS != ReadyPartly || r.SSH != ReadyYes {
 		t.Errorf("\n got %s (TLS %s, SSH %s)\nwant %s", got, r.TLS, r.SSH, want)
@@ -185,7 +185,7 @@ func TestPackageVersionIsLibrarys(t *testing.T) {
 	}
 	report := &Report{Libraries: []Library{{Name: "NSS", FoundBy: "disk search"}}}
 	summariseReadiness(report, nil, nil)
-	if got := answers(report.PQReadiness); got != "NSS=unknown" || report.PQReadiness.TLS != ReadyUnknown {
+	if got := answers(report.PQReadiness); got != "NSS (bundled copy)=unknown" || report.PQReadiness.TLS != ReadyUnknown {
 		t.Errorf("%s %s", got, report.PQReadiness.TLS)
 	}
 }
@@ -207,5 +207,36 @@ func TestReadinessOtherBackEnds(t *testing.T) {
 	}
 	if why := report.PQReadiness.Parts[1].Why; why != "the crypto policy DEFAULT allows GnuTLS no post-quantum TLS group" {
 		t.Errorf("GnuTLS why: %q", why)
+	}
+}
+
+// TestBuiltInNames: a library built into a program is named by its file,
+// with what the program was built from only when that adds something, and
+// the reason says only why (for rustls, which provider decided it).
+func TestBuiltInNames(t *testing.T) {
+	report := &Report{Libraries: []Library{
+		{Name: "BoringSSL", Path: "/opt/google/chrome/chrome", Description: libfiles.InsideChromium,
+			Capabilities: []string{"ML-KEM"}, Primitives: []string{"x"}},
+		{Name: "BoringSSL", Path: "/usr/lib/claude-desktop/claude-desktop", Description: libfiles.InsideElectron + " 45.6.1",
+			Capabilities: []string{"ML-KEM"}, Primitives: []string{"x"}},
+		{Name: "rustls", UpstreamVersion: "0.23.42", Path: "/opt/app/runtime.node",
+			Description: libfiles.InsideRust + ", with ring 0.17.14", Primitives: []string{"x"}},
+		{Name: "OpenSSL", UpstreamVersion: "3.0.16", Path: "/opt/app/server", FoundBy: "disk search", Description: libfiles.InsideNode},
+		{Name: "OpenSSL", UpstreamVersion: "3.1.4", Path: "/usr/share/code/bin/code-tunnel", FoundBy: "disk search", Description: libfiles.InsideProgram},
+	}}
+	summariseReadiness(report, nil, nil)
+	got := []string{}
+	for _, part := range report.PQReadiness.Parts {
+		got = append(got, part.What+" | "+part.Why)
+	}
+	want := []string{
+		"OpenSSL 3.0.16 in server (Node.js) | no ML-KEM before OpenSSL 3.5",
+		"OpenSSL 3.1.4 in code-tunnel | no ML-KEM before OpenSSL 3.5",
+		"BoringSSL in chrome | has ML-KEM",
+		"BoringSSL in claude-desktop (Electron 45.6.1) | has ML-KEM",
+		"rustls 0.23.42 in runtime.node | no ML-KEM, with ring 0.17.14",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

@@ -106,12 +106,46 @@ type PQPart struct {
 	usedFolder bool   // usedFile is a folder: any file in it counts
 }
 
+// bundledMark goes after the name of a library found by the disk search
+// ("NSS 3.125.1 (bundled copy)"): a copy that came with other software,
+// such as Firefox's own NSS, not the system's. It is part of the name, not
+// of the reason, since it says which copy this is, whatever the answer.
+const bundledMark = " (bundled copy)"
+
+// builtInName names a TLS library built into a program's file: "BoringSSL
+// in chrome", "OpenSSL 3.1.4 in code-tunnel". The file's name says which
+// program it is, so what the program was built from is added only when it
+// says something more: an Electron app's own name is not Electron, and
+// Electron's version tells which Chromium it has ("BoringSSL in
+// claude-desktop (Electron 45.6.1)"); a Node.js that is not called "node"
+// is named as Node.js. A Chromium-based browser's name says it already.
+func builtInName(library Library) string {
+	file := filepath.Base(library.Path)
+	name := versionText(library.Name, library.UpstreamVersion) + " in " + file
+	if electron, found := strings.CutPrefix(library.Description, libfiles.InsideElectron+" "); found {
+		name += " (Electron " + electron + ")"
+	}
+	if library.Description == libfiles.InsideNode && file != "node" && file != "node.exe" {
+		name += " (Node.js)"
+	}
+	return name
+}
+
+// rustlsProvider gives the part of a rustls copy's description that
+// decides its answer, its cryptography provider, after the words given:
+// ", through aws-lc-rs 1.17.1" or ", with ring 0.17.14". It is "" for
+// anything that is not rustls.
+func rustlsProvider(library Library, words string) string {
+	provider, found := strings.CutPrefix(library.Description, libfiles.InsideRust+", with ")
+	if !found {
+		return ""
+	}
+	return words + provider
+}
+
 // tlsLibraries are the TLS libraries counted. Libgcrypt, Nettle and liboqs
 // are building blocks, not TLS stacks, and provider modules belong to
 // their OpenSSL.
-// bundledNote marks a library found by the disk search.
-const bundledNote = " (a copy bundled with other software)"
-
 var tlsLibraries = map[string]bool{"OpenSSL": true, "LibreSSL": true, "GnuTLS": true, "NSS": true,
 	"wolfSSL": true, "Mbed TLS": true, "Botan": true}
 
@@ -163,12 +197,12 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 			if inLibraryFolder && followsPolicy(report, library) {
 				part.Why += ", and the crypto policy allows it"
 			}
-			if library.FoundBy == "disk search" {
-				part.Why += bundledNote
-			}
 		}
-		if library.Description == libfiles.InsideNode || library.Description == libfiles.InsideProgram {
-			part.What += " (" + library.Description + ")"
+		switch {
+		case library.Description == libfiles.InsideNode || library.Description == libfiles.InsideProgram:
+			part.What = builtInName(library) // says where it is already
+		case library.FoundBy == "disk search":
+			part.What += bundledMark
 		}
 		r.Parts = append(r.Parts, part)
 	}
@@ -192,15 +226,14 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		if library.Name != "rustls" && library.Name != "BoringSSL" {
 			continue
 		}
-		part := PQPart{Protocol: "TLS", Path: library.Path, usedFile: library.Path,
-			What: versionText(library.Name, library.UpstreamVersion) + " in " + filepath.Base(library.Path)}
+		part := PQPart{Protocol: "TLS", Path: library.Path, usedFile: library.Path, What: builtInName(library)}
 		switch {
 		case slices.Contains(library.Capabilities, "ML-KEM"):
-			part.PostQuantum, part.Why = ReadyYes, "has ML-KEM ("+library.Description+")"
+			part.PostQuantum, part.Why = ReadyYes, "has ML-KEM"+rustlsProvider(library, ", through ")
 		case len(library.Primitives) > 0:
-			part.PostQuantum, part.Why = ReadyNo, "no ML-KEM ("+library.Description+")"
+			part.PostQuantum, part.Why = ReadyNo, "no ML-KEM"+rustlsProvider(library, ", with ")
 		default:
-			part.PostQuantum, part.Why = ReadyUnknown, "cannot tell: "+library.Description
+			part.PostQuantum, part.Why = ReadyUnknown, "cannot tell"+rustlsProvider(library, ": built ")
 		}
 		r.Parts = append(r.Parts, part)
 	}

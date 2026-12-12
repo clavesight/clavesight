@@ -739,7 +739,7 @@ func TestHostNotFromPackage(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{"/opt/app/libcrypto.so.3 (not from a package)", "/opt/soapui/jre (not from a package)",
-		"Note: where \"(not from a package)\" is shown after a path, the system's package manager did not install that file, therefore system updates cannot update it."} {
+		"Note: where \"(not from a package)\" is shown after a path, that file was not installed by the system's package manager, so system updates will not change it."} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}

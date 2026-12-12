@@ -2,15 +2,21 @@
 // so that every report says things the same way.
 package wording
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // Count writes a number with a noun that agrees with it: "1 server",
-// "3 servers", "0 servers". The plural is the noun with "s" added, which
-// is right for every noun clavesight counts; one that is not would need
-// its own case here.
+// "3 servers", "0 servers". The plural is the noun with "s" added, or "es"
+// after a noun ending in "s" ("3 processes"), which is right for every
+// noun clavesight counts; one that is not would need its own case here.
 func Count(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun
+	}
+	if strings.HasSuffix(noun, "s") {
+		return strconv.Itoa(n) + " " + noun + "es"
 	}
 	return strconv.Itoa(n) + " " + noun + "s"
 }

@@ -1081,7 +1081,15 @@ so you know what the rest of the report covers before reading it.
 **TLS and SSH software** is one table of every library and program that
 makes TLS or SSH connections: what it is for (TLS or SSH), whether it can
 use a post-quantum key exchange and the reason, the policy's verdict
-(*compliance*), which running programs use it, and where it is. As in every report, the best
+(*compliance*), which running programs use it, and where it is. A library
+found by the disk search rather than in the system's library folders has
+"(bundled copy)" after its name, for example `NSS 3.125.1 (bundled copy)`
+for Firefox's own NSS: it came with other software, so it is updated with
+that software, not by the system's library updates. A library built into a
+program's own file is named with that file, for example `BoringSSL in chrome`
+or `OpenSSL 3.1.4 in code-tunnel`, with what the program was built from when
+the file's name does not say it: `BoringSSL in claude-desktop (Electron
+45.6.1)`. As in every report, the best
 come first: those that can use post-quantum key exchange, then those not
 known, then those that cannot, and within each the policy's best verdict
 first. Libraries that are not counted in the answers (building blocks

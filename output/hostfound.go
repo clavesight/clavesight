@@ -279,7 +279,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 // 2026-12-11).
 const (
 	notFromPackageMark = " (not from a package)"
-	notFromPackageLine = "Note: where \"(not from a package)\" is shown after a path, the system's package manager did not install that file, therefore system updates cannot update it. It may have been installed by hand, or by other software."
+	notFromPackageLine = "Note: where \"(not from a package)\" is shown after a path, that file was not installed by the system's package manager, so system updates will not change it. It may have come with another program or from another installer (such as pip or a vendor's setup program), or been installed manually."
 )
 
 // markIf gives notFromPackageMark when the file is not from a package.
@@ -315,17 +315,23 @@ func writeRunning(text *document, running *hostscan.RunningPrograms) {
 	if running == nil {
 		return
 	}
-	// Seen counts the programs that could be looked into; Hidden those
+	// Seen counts the processes that could be looked into; Hidden those
 	// that could not (they need root or administrator rights).
 	total := running.Seen + running.Hidden
 	if running.Complete {
-		note(text, fmt.Sprintf("IN USE BY: from all %d programs running during the scan. Where something is in use for TLS or SSH, the copies not in use do not count in the post-quantum answers.", total))
+		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running at the time of the scan. "+
+			"TLS software that no process was using is still listed, but is left out of the post-quantum status at the top of the report, "+
+			"unless no TLS software was in use at all. The same applies to SSH software.",
+			wording.Count(total, "process")))
 	} else {
-		note(text, fmt.Sprintf("IN USE BY: from %d of the %d programs running during the scan; the other %d need root or administrator rights to look into. So something not shown as in use may still be, and every copy found counts in the post-quantum answers.",
-			running.Seen, total, running.Hidden))
+		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running at the time of the scan. "+
+			"clavesight could not look into the other %d because it was not run as root or administrator. "+
+			"Without them, it cannot tell which software is unused, and to be safe, everything listed counts in the post-quantum status at the top of the report. "+
+			"Scan as root or administrator to see every process.",
+			running.Seen, wording.Count(total, "process"), running.Hidden))
 	}
 	if running.Containers > 0 {
-		note(text, fmt.Sprintf("%s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "program"), wording.Were(running.Containers)))
+		note(text, fmt.Sprintf("%s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "process"), wording.Were(running.Containers)))
 	}
 	if len(running.Replaced) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text

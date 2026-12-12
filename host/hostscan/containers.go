@@ -112,7 +112,7 @@ func imageAnswers(parts []PQPart, names *containers.Names, root string) []ImageR
 					part.Path, part.In = "/"+inside, ""
 					// Within its image it is not "bundled": it may well be the
 					// image's own system library.
-					part.Why = strings.Replace(part.Why, bundledNote, "", 1)
+					part.What = strings.TrimSuffix(part.What, bundledMark)
 					own = append(own, part)
 				}
 			}
