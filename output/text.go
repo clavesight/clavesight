@@ -717,7 +717,7 @@ func writeFindings(text *document, compliant []string, nonCompliant []string, no
 		note(text, "(none)")
 	}
 	for _, finding := range compliant {
-		bullet(text, finding)
+		findingBullet(text, compliantLevel(finding), finding)
 	}
 
 	section(text, "NON-COMPLIANT FINDINGS")
@@ -728,7 +728,7 @@ func writeFindings(text *document, compliant []string, nonCompliant []string, no
 		note(text, "(none)")
 	}
 	for _, finding := range nonCompliant {
-		bullet(text, finding)
+		findingBullet(text, levelBad, finding)
 	}
 	// Gaps in the policy are only worth a section when there are some.
 	writeList(text, "NOT COVERED BY POLICY", "", notCovered)
@@ -954,6 +954,67 @@ func bulletAt(text *document, indent int, line string) {
 		return
 	}
 	fmt.Fprintf(text, "%s* %s\n", strings.Repeat(" ", indent), oneLine(plainVerdicts(line)))
+}
+
+// findingBullet writes one line of the findings lists, showing its level
+// (levelGood, levelFair or levelBad) as the host report's tables do:
+//
+//   - plain text: an ordinary bullet, as in every other list;
+//   - Markdown: the level's symbol at the start of the line, so the list
+//     can be read at a glance ("✅ Key exchange: ...");
+//   - a web page: the bullet point in the level's colour, and in a
+//     compliant line the word "recommended" or "acceptable" too.
+//
+// The colour is never the only sign: the section's heading says which
+// list it is, and a compliant line ends with its verdict in words.
+func findingBullet(text *document, level, line string) {
+	switch {
+	case text.html:
+		htmlFindingBullet(text, level, markFindingVerdict(level, line))
+	case text.markdown:
+		fmt.Fprintln(text, "- "+markdownSymbols[level]+" "+markdownVerdicts(line))
+	default:
+		bullet(text, line)
+	}
+}
+
+// compliantLevel is the level of a line of the compliant findings, which
+// ends with its verdict in brackets: "(recommended)", or "(acceptable;
+// reason)" (see policy's compliantLines).
+func compliantLevel(line string) string {
+	if verdictAt(line, policy.Acceptable) >= 0 {
+		return levelFair
+	}
+	return levelGood
+}
+
+// verdictAt is where a findings line's verdict word starts, or -1 if the
+// line has none: the word opens the last brackets, alone or before a
+// reason. Names can have brackets of their own ("secp256r1 (P-256)"), so
+// only one that opens with the verdict counts.
+func verdictAt(line, word string) int {
+	for _, form := range []string{" (" + word + ")", " (" + word + "; "} {
+		if at := strings.LastIndex(line, form); at >= 0 {
+			return at + len(" (")
+		}
+	}
+	return -1
+}
+
+// markFindingVerdict marks the verdict word of a compliant findings line,
+// so the web page colours it as it colours the tables. A non-compliant
+// line has no verdict word (its reason follows the names), so it is left
+// as it is.
+func markFindingVerdict(level, line string) string {
+	word := map[string]string{levelGood: policy.Recommended, levelFair: policy.Acceptable}[level]
+	at := -1
+	if word != "" {
+		at = verdictAt(line, word)
+	}
+	if at < 0 {
+		return line
+	}
+	return line[:at] + markVerdict(level, word) + line[at+len(word):]
 }
 
 // printable replaces control characters with spaces, keeping line breaks.

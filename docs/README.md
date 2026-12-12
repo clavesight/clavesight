@@ -252,8 +252,8 @@ summary to read first: what is already good, then what needs to change.
 | Option | Output |
 | --- | --- |
 | (none) | A readable text report, as above. |
-| `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. |
-| `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there. It holds one report, so use it with one target (to report on many, see the readiness report below). |
+| `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. |
+| `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. It holds one report, so use it with one target (to report on many, see the readiness report below). |
 | `-json` | The full report as JSON, for other programs to read. |
 | `-cbom` | A CycloneDX 1.6 CBOM: the standard format for an inventory of cryptography. |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |

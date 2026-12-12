@@ -54,6 +54,10 @@ li { margin: 0.15rem 0; overflow-wrap: break-word; }
 .good { color: #1a7f37; font-weight: 600; }
 .fair { color: #9a6700; font-weight: 600; }
 .bad, .unknown { color: #cf222e; font-weight: 600; }
+li.mark-good::marker, li.mark-fair::marker, li.mark-bad::marker { font-size: 1.2em; }
+li.mark-good::marker { color: #1a7f37; }
+li.mark-fair::marker { color: #9a6700; }
+li.mark-bad::marker { color: #cf222e; }
 @media (prefers-color-scheme: dark) {
   body { color: #e6edf3; background: #0d1117; }
   h2, th, td, thead th { border-color: #30363d; }
@@ -61,6 +65,9 @@ li { margin: 0.15rem 0; overflow-wrap: break-word; }
   .good { color: #3fb950; }
   .fair { color: #d29922; }
   .bad, .unknown { color: #f85149; }
+  li.mark-good::marker { color: #3fb950; }
+  li.mark-fair::marker { color: #d29922; }
+  li.mark-bad::marker { color: #f85149; }
 }
 </style>
 </head>
@@ -133,6 +140,16 @@ func htmlBullet(text *document, line string) {
 		text.inList = true
 	}
 	fmt.Fprintf(text, "<li>%s</li>\n", htmlText(line))
+}
+
+// htmlFindingBullet is htmlBullet for a finding, whose bullet point is
+// coloured by its level (green, amber or red; see findingBullet).
+func htmlFindingBullet(text *document, level, line string) {
+	if !text.inList {
+		fmt.Fprintln(text, "<ul>")
+		text.inList = true
+	}
+	fmt.Fprintf(text, "<li class=\"mark-%s\">%s</li>\n", htmlClasses[level], htmlText(line))
 }
 
 // htmlTable writes rows as a table. A list of "label: value" rows becomes a
