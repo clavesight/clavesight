@@ -126,13 +126,13 @@ func TestSummariseHost(t *testing.T) {
 		{"old report", nil, "unknown", "unknown"},
 		{"nothing found", &hostscan.PQReadiness{TLS: none, SSH: none}, "unknown (no TLS or SSH software found)", "unknown"},
 		{"all ready, classical certificates", &hostscan.PQReadiness{TLS: yes, SSH: yes, Certificates: no},
-			"protected (TLS yes, SSH yes)", "not yet (certificates are classical)"},
+			"protected (TLS ready, SSH ready)", "not yet (certificates are classical)"},
 		{"all ready, no certificates", &hostscan.PQReadiness{TLS: yes, SSH: none, Certificates: none},
-			"protected (TLS yes)", "PQC safe"},
+			"protected (TLS ready)", "PQC safe"},
 		{"some ready", &hostscan.PQReadiness{TLS: partly, SSH: yes, Certificates: partly},
-			"partly protected (TLS partly, SSH yes)", "PQC capable"},
+			"partly protected (TLS partly, SSH ready)", "PQC capable"},
 		{"none ready", &hostscan.PQReadiness{TLS: no, SSH: no, Certificates: yes},
-			"exposed (TLS no, SSH no)", "not yet (no post-quantum key exchange)"},
+			"exposed (TLS not ready, SSH not ready)", "not yet (no post-quantum key exchange)"},
 	}
 	for _, c := range cases {
 		got := summariseHost(c.readiness)

@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
 )
@@ -145,6 +146,24 @@ func extraReasons(reason string) string {
 		}
 	}
 	return strings.Join(kept, "; ")
+}
+
+// answerText is a post-quantum readiness answer (hostscan.ReadyYes and so
+// on) in the words of every readable report ("ready", "not ready", ...),
+// marked as a verdict: ready is good, partly fair, not ready bad.
+func answerText(answer string) string {
+	word := hostscan.AnswerWord(answer)
+	switch answer {
+	case hostscan.ReadyYes:
+		return markVerdict(levelGood, word)
+	case hostscan.ReadyPartly:
+		return markVerdict(levelFair, word)
+	case hostscan.ReadyNo:
+		return markVerdict(levelBad, word)
+	case hostscan.ReadyUnknown:
+		return markVerdict(levelUnknown, word)
+	}
+	return word
 }
 
 // ---------------------------------------------------------------------------

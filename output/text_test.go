@@ -367,7 +367,7 @@ func TestHostReportLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS yes, SSH no)",
+	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS ready, SSH not ready)",
 		"Post-quantum status:         not yet (certificates are classical)",
 		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
 	last := -1
@@ -664,9 +664,9 @@ func TestHostJavaTables(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	for _, want := range []string{"JAVA          POST-QUANTUM                                        COMPLIANCE",
-		"Java 11.0.20  no (X25519MLKEM768 is not in this Java's TLS code)  non-compliant; also allows: RSA key exchange  /usr/lib/jvm/java-11",
-		"Java 27.0.1   yes (TLS offers ML-KEM)", "recommended", "SUN, SunEC", "TRUST STORE"} {
+	for _, want := range []string{"JAVA          POST-QUANTUM                                               COMPLIANCE",
+		"Java 11.0.20  not ready (X25519MLKEM768 is not in this Java's TLS code)  non-compliant; also allows: RSA key exchange  /usr/lib/jvm/java-11",
+		"Java 27.0.1   ready (TLS offers ML-KEM)", "recommended", "SUN, SunEC", "TRUST STORE"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}

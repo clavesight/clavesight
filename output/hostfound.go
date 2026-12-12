@@ -183,7 +183,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 			}
 		}
 		for _, part := range hostscan.GroupParts(shown) {
-			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, part.PostQuantum, part.Why,
+			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
 				classification(part.Path), part.UsedBy, placeText(part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
@@ -195,7 +195,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 			continue
 		}
 		if report.PQReadiness == nil {
-			rows = append(rows, row{hostscan.ReadyUnknown, []string{strings.TrimSpace(l.Name + " " + l.UpstreamVersion), "", hostscan.ReadyUnknown,
+			rows = append(rows, row{hostscan.ReadyUnknown, []string{strings.TrimSpace(l.Name + " " + l.UpstreamVersion), "", answerText(hostscan.ReadyUnknown),
 				"this report has no readiness answers", classification(l.Path), "", pathText(l.Path)}})
 			continue
 		}

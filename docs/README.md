@@ -1110,13 +1110,15 @@ have no rules yet, so their compliance column says *not assessed*.
 
 **Post-quantum readiness** is worked out as one answer for
 TLS (can this machine's TLS stacks negotiate ML-KEM?) and one for SSH
-(can its SSH use a post-quantum key exchange?), each *yes* (every stack
-found can), *partly* (some can), *no* (none can) or *none found*. Both
+(can its SSH use a post-quantum key exchange?), each *ready* (every stack
+found can), *partly* (some can), *not ready* (none can) or *none found*,
+the same words as the readiness report (the JSON report keeps the short
+values `yes`, `partly`, `no`). Both
 are in brackets on the first summary line, and each stack, with why, is a
 row of *TLS and SSH software* (the JSON report has them under
 `pq_readiness`). For example, on RHEL 9 OpenSSL 3.5 and
 GnuTLS 3.8.10 have ML-KEM, but the DEFAULT crypto policy allows no
-ML-KEM group, so both say "no" for that reason. The answer takes into
+ML-KEM group, so both say "not ready" for that reason. The answer takes into
 account:
 
 - each library's version, and for GnuTLS whether it was built with

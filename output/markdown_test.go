@@ -269,7 +269,7 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"- **System:** Red Hat Enterprise Linux 9.9 (Plow) (rhel)\n",
 		"## TLS AND SSH SOFTWARE\n",
 		"| NAME | FOR | POST-QUANTUM | REASON | COMPLIANCE | IN USE BY | PATH |\n",
-		"| OpenSSL 3.5.9 |  | unknown | this report has no readiness answers | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
+		"| OpenSSL 3.5.9 |  | ❓ **unknown** | this report has no readiness answers | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
 		"## CRYPTO POLICY\n",
 		"### TLS versions (OpenSSL)\n",
 		"| TLS 1.2 | ⚠️ acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",

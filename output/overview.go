@@ -329,7 +329,7 @@ func summariseHost(r *hostscan.PQReadiness) overview {
 			continue
 		}
 		answers = append(answers, protocol.answer)
-		parts = append(parts, protocol.name+" "+protocol.answer)
+		parts = append(parts, protocol.name+" "+hostscan.AnswerWord(protocol.answer))
 	}
 	reason := " (" + strings.Join(parts, ", ") + ")"
 

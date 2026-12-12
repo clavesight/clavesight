@@ -792,7 +792,7 @@ func writeJava(text *document, installations []hostscan.Java, readiness *hostsca
 	if readiness != nil {
 		for _, part := range readiness.Parts {
 			if part.Protocol == "TLS" {
-				answers[part.Path] = withNote(part.PostQuantum, part.Why)
+				answers[part.Path] = withNote(answerText(part.PostQuantum), part.Why)
 				plain[part.Path] = part.PostQuantum
 			}
 		}
@@ -855,7 +855,7 @@ func writeJava(text *document, installations []hostscan.Java, readiness *hostsca
 		}
 		answer := answers[j.Path]
 		if answer == "" {
-			answer = hostscan.ReadyUnknown
+			answer = answerText(hostscan.ReadyUnknown)
 		}
 		row := []string{version, answer, javaPolicy(j), j.Path, packageText}
 		if systemPolicy {
@@ -958,7 +958,7 @@ func writeDiskEncryption(text *document, d *hostscan.DiskEncryption, r *hostscan
 	explain(text, "Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.")
 	rows := [][]string{}
 	if r != nil && r.DataAtRest != "" {
-		rows = append(rows, []string{"Post-quantum (disk unlock):", r.DataAtRest})
+		rows = append(rows, []string{"Post-quantum (disk unlock):", answerText(r.DataAtRest)})
 	}
 	if d.NotChecked != "" {
 		table(text, 2, append(rows, []string{"Not checked:", d.NotChecked}))
@@ -1063,7 +1063,7 @@ func writeCertificates(text *document, certificates []hostscan.MachineCertificat
 			rows = append(rows, []string{"Used by:", s.Service + " (named in " + s.Config + ")" + serviceUseText(s)})
 		}
 		rows = append(rows, []string{"Private key:", c.KeyLocation + providerText(c.KeyProvider)})
-		rows = append(rows, []string{"Post-quantum:", c.PostQuantum + " (" + c.Why + ")"})
+		rows = append(rows, []string{"Post-quantum:", answerText(c.PostQuantum) + " (" + c.Why + ")"})
 		table(text, 4, rows)
 	}
 }
