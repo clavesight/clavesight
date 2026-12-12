@@ -72,6 +72,9 @@ func checkStructure(t *testing.T, bom *BOM) map[string]Component {
 		}
 		if p.ProtocolProperties != nil {
 			check(c.BOMRef, refsOf(p.ProtocolProperties.RelatedCryptographicAssets)...)
+			for _, suite := range p.ProtocolProperties.CipherSuites {
+				check(c.BOMRef+" "+suite.Name, suite.Algorithms...)
+			}
 			if t := p.ProtocolProperties.IKEv2TransformTypes; t != nil {
 				for _, x := range t.Encryption {
 					check(c.BOMRef, x.Algorithm)

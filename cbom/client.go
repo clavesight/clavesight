@@ -134,7 +134,10 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 			if suite.IsTLS13() != isTLS13 {
 				continue
 			}
-			suites = append(suites, CipherSuite{Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID)})
+			suites = append(suites, CipherSuite{
+				Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
+				Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
+			})
 			if suite.Classification != "" {
 				properties = append(properties, Property{"clavesight:cipher-suite", suite.Name + ": " + classText(suite.Classification, suite.Reason)})
 			}

@@ -160,8 +160,8 @@ type hostRoot struct {
 //     machine did not trust it, as with a private CA) is matched with a
 //     host's root by name: the certificate's issuer must be the root's
 //     subject, and, when both have them, its authority key identifier the
-//     root's subject key identifier. The signature cannot be checked (the
-//     results file does not keep whole certificates), and the
+//     root's subject key identifier. The signature is not checked (older
+//     results files do not keep whole certificates), and the
 //     clavesight:issued-by property says so.
 //   - Each host is linked to every root a server's chain leads to that it
 //     trusts: "this chain leads to this root; these machines trust it".

@@ -440,7 +440,10 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 				continue
 			}
 			for _, suite := range listing.Suites {
-				suites = append(suites, CipherSuite{Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID)})
+				suites = append(suites, CipherSuite{
+					Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
+					Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
+				})
 				if suite.Classification != "" {
 					properties = append(properties, Property{"clavesight:cipher-suite", suite.Name + ": " + classText(suite.Classification, suite.Reason)})
 				}

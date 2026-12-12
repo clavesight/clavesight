@@ -257,7 +257,7 @@ summary to read first: what is already good, then what needs to change.
 | `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. The host report starts with a table of contents linking to each section (the links work on GitHub, GitLab and most Markdown viewers). With several targets or clients it is one document, like `-html` (see below). |
 | `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links to anywhere else, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. With several targets (`-targets`) or clients (`-listen -count`), it is one page: an overview table first, with each one's two summary lines and a link to its report, then the reports in the list's order (see [Scanning many servers](#scanning-many-servers)). |
 | `-json` | The full report as JSON, for other programs to read. |
-| `-cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
+| `-cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. For example, each TLS cipher suite points at its parts (its cipher such as AES-128-GCM, its MAC such as HMAC-SHA-1 or, for GCM, CCM and ChaCha20-Poly1305, its key derivation such as HKDF-SHA-256, and RSA key transport when it uses it), so a question such as "which servers still use 3DES?" can be answered from the CBOM; the suite as a whole is rated, not each part. A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
 
 ```sh
@@ -925,7 +925,7 @@ client in the file:
   without a root (typically a private CA the scanning machine does not
   trust), the CBOM looks for the issuer among the roots the host scans
   in the file found, by issuer name and key identifier (the signature
-  cannot be checked from the results file, and the property says so).
+  is not checked, and the property says so).
   A match links the certificate to that root, and each host to the
   roots that scanned servers' chains lead to. This says which machines
   would trust the server, not that they connect to it.

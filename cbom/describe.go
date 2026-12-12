@@ -18,6 +18,7 @@ const (
 	roleEncryption   = "encryption"    // IKE encryption, SSH ciphers
 	roleMAC          = "mac"           // IKE integrity and PRF, SSH MACs
 	roleHash         = "hash"          // IKE signature hashes
+	roleKDF          = "kdf"           // TLS key derivation (HKDF, the TLS 1.2 PRF)
 )
 
 // curveNames gives the CycloneDX name for each elliptic curve primitive.
@@ -111,6 +112,9 @@ func describeAlgorithm(role string, primitives []string, parameterSet string) *A
 	case roleHash:
 		p.Primitive = "hash"
 		p.CryptoFunctions = []string{"digest"}
+	case roleKDF:
+		p.Primitive = "kdf"
+		p.CryptoFunctions = []string{"keyderive"}
 	}
 
 	if contains(primitives, "PKCS1-v1.5") {
@@ -183,10 +187,11 @@ func modeOf(primitives []string) string {
 }
 
 // parameterSetOf finds a parameter set among the primitives: "768" for
-// ML-KEM-768, "65" for ML-DSA-65, "2048" for FFDH-2048.
+// ML-KEM-768, "65" for ML-DSA-65, "2048" for FFDH-2048, and the key size
+// of a block cipher: "128" for AES-128.
 func parameterSetOf(primitives []string) string {
 	for _, primitive := range primitives {
-		for _, prefix := range []string{"ML-KEM-", "ML-DSA-", "FFDH-"} {
+		for _, prefix := range []string{"ML-KEM-", "ML-DSA-", "FFDH-", "AES-", "ARIA-", "Camellia-"} {
 			number := strings.TrimPrefix(primitive, prefix)
 			if number == primitive {
 				continue // not this prefix

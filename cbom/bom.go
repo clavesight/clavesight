@@ -225,6 +225,10 @@ type CipherSuite struct {
 	// Identifiers are the suite's two code bytes, for example
 	// ["0xC0", "0x2F"] for TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256.
 	Identifiers []string `json:"identifiers,omitempty"`
+
+	// Algorithms are the bom-refs of the suite's cipher, MAC or key
+	// derivation, and RSA key transport if it uses it (see suites.go).
+	Algorithms []string `json:"algorithms,omitempty"`
 }
 
 // IKEv2TransformTypes lists the IKEv2 algorithms by transform type. In

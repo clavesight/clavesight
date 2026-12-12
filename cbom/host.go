@@ -719,7 +719,7 @@ func (b *builder) addSChannel(s *hostscan.SChannel) {
 			if !usable(suite) || isTLS13 != (version == "TLS 1.3") {
 				continue
 			}
-			cs := CipherSuite{Name: suite.Name}
+			cs := CipherSuite{Name: suite.Name, Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives)}
 			if _, id, _, found := tlsscan.CipherSuiteByName(suite.Name); found {
 				cs.Identifiers = suiteIdentifiers(fmt.Sprintf("0x%04X", id))
 			}
