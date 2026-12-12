@@ -38,6 +38,16 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 			t.Errorf("the Markdown contains %q unescaped:\n%s", bad, markdown)
 		}
 	}
+	// The only links clavesight writes are the host report's contents,
+	// to a heading of the same page: "](#" and letters, digits and
+	// hyphens. Hostile text has its brackets escaped, so it makes none.
+	ownLink := regexp.MustCompile(`^\]\(#[\p{L}\p{N}_-]+\)`)
+	for _, at := range regexp.MustCompile(`(^|[^\\])\]\(`).FindAllStringIndex(markdown, -1) {
+		start := at[1] - 2 // the "](" itself
+		if !ownLink.MatchString(markdown[start:]) {
+			t.Errorf("a link that is not to a heading of the page: %q", markdown[start:min(start+40, len(markdown))])
+		}
+	}
 	lines := strings.Split(markdown, "\n")
 	for i := 1; i < len(lines); i++ {
 		// Every table has column names, so the row above a table's
@@ -350,5 +360,57 @@ func TestCombinedMarkdown(t *testing.T) {
 	}
 	if strings.Contains(markdown, "# down.example") {
 		t.Error("the failed scan has a report heading")
+	}
+}
+
+// TestHostMarkdownHasContents: the host report's Markdown starts with a
+// list of links to its sections, just before the first one, and each link
+// is the one Markdown viewers make for that heading.
+func TestHostMarkdownHasContents(t *testing.T) {
+	var out strings.Builder
+	report := &hostscan.Report{Mode: "host", DiskSearch: &hostscan.DiskSearch{}, Problems: []string{"something odd"}}
+	if err := WriteHostMarkdown(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	markdown := out.String()
+	checkMarkdownIsSafe(t, markdown)
+	contents := strings.Index(markdown, "**Contents**")
+	first := strings.Index(markdown, "## Disk search\n")
+	if contents < 0 || first < 0 || contents > first {
+		t.Errorf("the contents should come just before the first section:\n%s", markdown)
+	}
+	for _, want := range []string{"- [Disk search](#disk-search)\n", "- [Problems](#problems)\n"} {
+		if !strings.Contains(markdown, want) {
+			t.Errorf("the contents do not have %q:\n%s", want, markdown)
+		}
+	}
+
+	// A server report has none.
+	out.Reset()
+	if err := WriteMarkdown(&out, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "**Contents**") || strings.Contains(out.String(), "](#") {
+		t.Errorf("a server report should have no contents:\n%s", out.String())
+	}
+}
+
+// TestMarkdownAnchor checks the link targets made for headings: small
+// letters, spaces made hyphens, punctuation left out, and a repeated
+// heading numbered as GitHub numbers it.
+func TestMarkdownAnchor(t *testing.T) {
+	text := &document{markdown: true}
+	tests := []struct{ heading, want string }{
+		{"TLS and SSH software", "tls-and-ssh-software"},
+		{".NET Framework", "net-framework"},
+		{"Protocol versions (server / client)", "protocol-versions-server--client"},
+		{"Notes", "notes"},
+		{"Notes", "notes-1"},
+		{"Notes", "notes-2"},
+	}
+	for _, test := range tests {
+		if got := mdAnchor(text, test.heading); got != test.want {
+			t.Errorf("mdAnchor(%q) = %q, want %q", test.heading, got, test.want)
+		}
 	}
 }

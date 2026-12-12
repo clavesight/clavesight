@@ -63,6 +63,12 @@ type document struct {
 	contentsAt int
 	sections   []string
 
+	// For Markdown: the link target of each section in sections, and how
+	// often each link target has been used so far, as a repeated heading
+	// gets "-1", "-2" and so on added (see markdown.go).
+	anchors []string
+	slugs   map[string]int
+
 	// combined is set while the reports of a combined document are
 	// written (combined.go): each is under a heading naming its server or
 	// client, so its own title is left out.
@@ -76,6 +82,9 @@ func writeOut(w io.Writer, text *document) error {
 		return writeHTMLPage(w, text)
 	}
 	out := text.String()
+	if text.markdown && text.contents && text.contentsAt >= 0 && len(text.sections) > 1 {
+		out = out[:text.contentsAt] + mdContents(text.sections, text.anchors) + out[text.contentsAt:]
+	}
 	if text.markdown {
 		// The layout helpers each start and end with a blank line, so a
 		// few places have two or three in a row. Markdown ignores the
@@ -908,7 +917,9 @@ func title(text *document, words string) {
 		return
 	}
 	if text.markdown {
-		fmt.Fprintln(text, "# "+mdtext.Escape(strings.ToUpper(words[:1])+strings.ToLower(words[1:])))
+		capitalised := strings.ToUpper(words[:1]) + strings.ToLower(words[1:])
+		mdAnchor(text, capitalised) // counted, so a section of the same name gets "-1"
+		fmt.Fprintln(text, "# "+mdtext.Escape(capitalised))
 		return
 	}
 	fmt.Fprintln(text, words)

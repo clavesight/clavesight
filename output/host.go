@@ -24,7 +24,8 @@ func WriteHostText(w io.Writer, report *hostscan.Report) error {
 
 // WriteHostMarkdown writes one host report as Markdown.
 func WriteHostMarkdown(w io.Writer, report *hostscan.Report) error {
-	return writeHost(w, report, &document{markdown: true})
+	// The host report is long, so it starts with a table of contents.
+	return writeHost(w, report, &document{markdown: true, contents: true, contentsAt: -1})
 }
 
 // WriteHostHTML writes one host report as a web page.

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/scanner"
@@ -32,7 +33,59 @@ func WriteMarkdown(w io.Writer, report *scanner.Report) error {
 // heading; Markdown has its own mark (#), so there they are in sentence
 // case: "KEY EXCHANGE" becomes "Key exchange" (see sentenceCase).
 func mdHeading(text *document, level int, title string) {
+	anchor := mdAnchor(text, sentenceCase(title))
+	if text.contents && level == 2 {
+		// A section of a report with a table of contents (the host
+		// report): remember it, and where the first one starts, which is
+		// where the contents go (see writeOut).
+		if text.contentsAt < 0 {
+			text.contentsAt = text.Len()
+		}
+		text.sections = append(text.sections, title)
+		text.anchors = append(text.anchors, anchor)
+	}
 	fmt.Fprintf(text, "\n%s %s\n\n", strings.Repeat("#", level), mdtext.Escape(sentenceCase(title)))
+}
+
+// mdAnchor gives the link target that GitHub, GitLab and most other
+// Markdown viewers make for a heading, so the table of contents can link
+// to it: the heading in small letters, with each space made a hyphen and
+// everything but letters, digits, hyphens and underscores left out
+// ("TLS and SSH software" becomes "tls-and-ssh-software"). Each heading
+// must pass through here, in order, because a heading that repeats an
+// earlier one gets "-1" added, then "-2", and so on.
+func mdAnchor(text *document, heading string) string {
+	var slug strings.Builder
+	for _, r := range strings.ToLower(heading) {
+		switch {
+		case r == ' ':
+			slug.WriteRune('-')
+		case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
+			slug.WriteRune(r)
+		}
+	}
+	anchor := slug.String()
+	if text.slugs == nil {
+		text.slugs = map[string]int{}
+	}
+	if used := text.slugs[anchor]; used > 0 {
+		text.slugs[anchor]++
+		return fmt.Sprintf("%s-%d", anchor, used)
+	}
+	text.slugs[anchor] = 1
+	return anchor
+}
+
+// mdContents is the table of contents of a Markdown report: a list of
+// links to its sections, in sentence case as the headings are.
+func mdContents(sections, anchors []string) string {
+	var list strings.Builder
+	list.WriteString("\n**Contents**\n\n")
+	for i, title := range sections {
+		fmt.Fprintf(&list, "- [%s](#%s)\n", mdtext.Escape(sentenceCase(title)), anchors[i])
+	}
+	list.WriteString("\n")
+	return list.String()
 }
 
 // headingWords are the words of the headings that keep capitals of their
