@@ -54,6 +54,14 @@ type document struct {
 	// list), and the title of the page, taken from the report's title.
 	inList    bool
 	pageTitle string
+
+	// For a web page with a table of contents (the long host report):
+	// contents asks for one, contentsAt is where it goes (just before the
+	// first section, or -1 until that is written) and sections are the
+	// section headings, in order, for its links. See html.go.
+	contents   bool
+	contentsAt int
+	sections   []string
 }
 
 // writeOut writes a finished report, with any control characters left in

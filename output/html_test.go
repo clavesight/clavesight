@@ -8,6 +8,7 @@ package output
 
 import (
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -25,16 +26,23 @@ var (
 		"html": true, "head": true, "meta": true, "title": true, "style": true, "body": true,
 		"h1": true, "h2": true, "h3": true, "p": true, "strong": true, "ul": true, "li": true,
 		"table": true, "thead": true, "tbody": true, "tr": true, "th": true, "td": true, "span": true,
+		"nav": true, "a": true, // the host report's table of contents
+		"wbr": true, // where a path in a table may wrap
 	}
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
 		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope"}, "li": {"class"},
+		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
 	}
 	allowedClasses = map[string]bool{
 		"label": true, "note": true, "details": true,
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
+		"contents": true,
 	}
+	// A link may only go to a section of the same page, and a section's id
+	// is only ever a number.
+	ownSection = regexp.MustCompile(`^section-[0-9]+$`)
 )
 
 // checkHTMLIsSafe fails the test if the page holds anything clavesight did
@@ -64,6 +72,12 @@ func checkHTMLIsSafe(t *testing.T, page string) string {
 				}
 				if !found {
 					t.Errorf("<%s> has an attribute clavesight does not write: %s=%q", node.Data, attribute.Key, attribute.Val)
+				}
+				if attribute.Key == "href" && !(strings.HasPrefix(attribute.Val, "#") && ownSection.MatchString(attribute.Val[1:])) {
+					t.Errorf("a link that is not to one of the page's sections: %q", attribute.Val)
+				}
+				if attribute.Key == "id" && !ownSection.MatchString(attribute.Val) {
+					t.Errorf("an id clavesight does not write: %q", attribute.Val)
 				}
 				if attribute.Key == "class" && !allowedClasses[attribute.Val] {
 					t.Errorf("<%s> has a class clavesight does not write: %q", node.Data, attribute.Val)
@@ -176,6 +190,55 @@ func TestHTMLClassificationColour(t *testing.T) {
 	} {
 		if got := htmlText(value); got != want {
 			t.Errorf("htmlText(%q) = %q, want %q", value, got, want)
+		}
+	}
+}
+
+// TestHostPageHasContents: the host report's page starts with a table of
+// contents that links to each section, placed before the first one; a
+// server report's page, which is short, has none.
+func TestHostPageHasContents(t *testing.T) {
+	var page strings.Builder
+	report := &hostscan.Report{Mode: "host", DiskSearch: &hostscan.DiskSearch{}, Problems: []string{"something odd"}}
+	if err := WriteHostHTML(&page, report); err != nil {
+		t.Fatal(err)
+	}
+	text := page.String()
+	checkHTMLIsSafe(t, text)
+	contents := strings.Index(text, `<nav class="contents">`)
+	first := strings.Index(text, `<h2 id="section-1">DISK SEARCH</h2>`)
+	if contents < 0 || first < 0 || contents > first {
+		t.Errorf("the contents should come just before the first section:\n%s", text)
+	}
+	for _, want := range []string{`<a href="#section-1">Disk search</a>`, `<a href="#section-2">`, `<h2 id="section-2">`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the page lacks %q:\n%s", want, text)
+		}
+	}
+
+	page.Reset()
+	if err := WriteHTML(&page, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(page.String(), "<nav") || strings.Contains(page.String(), "<h2 id=") {
+		t.Error("a server report should have no table of contents")
+	}
+}
+
+// TestBreakable checks where a table cell may wrap: after each "/" of a
+// path and inside a long hash, but never inside an ordinary word, and
+// never inside an escaped character such as &amp;.
+func TestBreakable(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"X25519MLKEM768 by default", "X25519MLKEM768 by default"},
+		{"/usr/lib/libssl.so", "/<wbr>usr/<wbr>lib/<wbr>libssl.so"},
+		{"b5d2dfbd1133331d3ff6f9fca1a4d8920d5cbeb9", "b5d2dfbd1133331d3ff6<wbr>f9fca1a4d8920d5cbeb9<wbr>"},
+		{"a&b<c", "a&amp;b&lt;c"},
+		{"mlkem768x25519-sha256", "mlkem768x25519-sha256"},
+	}
+	for _, test := range tests {
+		if got := breakable(test.in); got != test.want {
+			t.Errorf("breakable(%q) = %q, want %q", test.in, got, test.want)
 		}
 	}
 }

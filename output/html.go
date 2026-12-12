@@ -7,8 +7,9 @@ package output
 // call the functions here when the document is set to html.
 //
 // The page is a single file. Its few styles are in the page itself, and it
-// has no script, no images and no links, so it opens anywhere, with no
-// server and no internet connection. It also says so to the browser: the
+// has no script, no images and no links to anywhere else (the host
+// report's table of contents only links to its own sections), so it opens
+// anywhere, with no server and no internet connection. It also says so to the browser: the
 // Content-Security-Policy line forbids everything but those styles, so even
 // a mistake in the escaping below could not run a script or load anything.
 //
@@ -20,6 +21,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"strings"
 
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -33,6 +35,10 @@ func WriteHTML(w io.Writer, report *scanner.Report) error {
 
 // pageStart and pageEnd go around the report. %s in pageStart is the
 // page's title, already escaped.
+//
+// On screen a long path or hash in a table wraps (see breakable). On
+// the narrower printed page "overflow-wrap: anywhere" also lets any long
+// value wrap inside its column, so a wide table fits the paper.
 const pageStart = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -58,7 +64,11 @@ li.mark-good::marker, li.mark-fair::marker, li.mark-bad::marker { font-size: 1.2
 li.mark-good::marker { color: #1a7f37; }
 li.mark-fair::marker { color: #9a6700; }
 li.mark-bad::marker { color: #cf222e; }
-@media (prefers-color-scheme: dark) {
+nav.contents { margin: 1rem 0 1.5rem; }
+nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
+nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
+nav.contents a { color: inherit; }
+@media screen and (prefers-color-scheme: dark) {
   body { color: #e6edf3; background: #0d1117; }
   h2, th, td, thead th { border-color: #30363d; }
   p.note { color: #8b949e; }
@@ -68,6 +78,18 @@ li.mark-bad::marker { color: #cf222e; }
   li.mark-good::marker { color: #3fb950; }
   li.mark-fair::marker { color: #d29922; }
   li.mark-bad::marker { color: #f85149; }
+}
+@media print {
+  @page { size: landscape; margin: 12mm; }
+  body { max-width: none; margin: 0; padding: 0; font-size: 10pt; color: #000; }
+  h1 { margin-top: 0; }
+  h2, h3, p.label { break-after: avoid; }
+  tr, li { break-inside: avoid; }
+  table { font-size: 8.5pt; }
+  td { overflow-wrap: anywhere; }
+  p.note { color: #333; }
+  nav.contents a { text-decoration: none; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 </style>
 </head>
@@ -86,7 +108,11 @@ func writeHTMLPage(w io.Writer, text *document) error {
 	if title == "" {
 		title = "Clavesight report"
 	}
-	page := fmt.Sprintf(pageStart, html.EscapeString(title)) + text.String() + pageEnd
+	body := text.String()
+	if text.contents && text.contentsAt >= 0 && len(text.sections) > 1 {
+		body = body[:text.contentsAt] + contentsList(text.sections) + body[text.contentsAt:]
+	}
+	page := fmt.Sprintf(pageStart, html.EscapeString(title)) + body + pageEnd
 	_, err := io.WriteString(w, printable(page))
 	return err
 }
@@ -104,6 +130,46 @@ func htmlText(value string) string {
 		})
 }
 
+// htmlCell is htmlText for a table cell, with one addition: it marks the
+// places where a long value may wrap (see breakable), so a wide table
+// still fits the window instead of running off the right edge.
+func htmlCell(value string) string {
+	return drawVerdicts(value,
+		func(text string, _ bool) string { return breakable(oneLine(text)) },
+		func(level, word string) string {
+			return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
+		})
+}
+
+// longestUnbroken is how many characters in a row may go without a place
+// to wrap. Ordinary words and names such as X25519MLKEM768 are shorter, so
+// they are never split; a hash or long file name is.
+const longestUnbroken = 20
+
+// breakable escapes text for the page and puts a <wbr> ("a line may break
+// here") after every "/", so a file path wraps at its folders, and inside
+// any run of more than longestUnbroken characters that has no space,
+// hyphen or "/" in it. The browser already wraps at spaces and hyphens.
+func breakable(text string) string {
+	var out, piece strings.Builder
+	run := 0 // characters since the last place the line could wrap
+	for _, r := range text {
+		piece.WriteRune(r)
+		run++
+		if r == ' ' || r == '-' {
+			run = 0
+		}
+		if r == '/' || run >= longestUnbroken {
+			out.WriteString(html.EscapeString(piece.String()))
+			out.WriteString("<wbr>")
+			piece.Reset()
+			run = 0
+		}
+	}
+	out.WriteString(html.EscapeString(piece.String()))
+	return out.String()
+}
+
 // closeList ends the bullet list, if one is open. Every other helper calls
 // it first, so that consecutive bullets are one list.
 func closeList(text *document) {
@@ -114,9 +180,33 @@ func closeList(text *document) {
 }
 
 // htmlHeading writes a heading of the given level (1 is the largest).
+// On a page with a table of contents, each section heading (level 2) gets
+// an id for the contents to link to: "section-1", "section-2" and so on,
+// numbers rather than words, so nothing from the scan goes into one.
 func htmlHeading(text *document, level int, title string) {
 	closeList(text)
+	if text.contents && level == 2 {
+		if text.contentsAt < 0 {
+			text.contentsAt = text.Len()
+		}
+		text.sections = append(text.sections, title)
+		fmt.Fprintf(text, "<h2 id=\"section-%d\">%s</h2>\n", len(text.sections), html.EscapeString(oneLine(title)))
+		return
+	}
 	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, html.EscapeString(oneLine(title)), level)
+}
+
+// contentsList is the table of contents: a link to each section, in the
+// order they come, with their names in sentence case ("Disk search") so
+// the list is easy to read.
+func contentsList(sections []string) string {
+	var list strings.Builder
+	list.WriteString("<nav class=\"contents\">\n<p class=\"label\"><strong>Contents</strong></p>\n<ul>\n")
+	for i, title := range sections {
+		fmt.Fprintf(&list, "<li><a href=\"#section-%d\">%s</a></li>\n", i+1, html.EscapeString(oneLine(sentenceCase(title))))
+	}
+	list.WriteString("</ul>\n</nav>\n")
+	return list.String()
 }
 
 // htmlParagraph writes a paragraph. The class is "label" (bold: it
@@ -185,7 +275,7 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 	for _, row := range rows {
 		fmt.Fprint(text, "<tr>")
 		for _, cell := range row {
-			fmt.Fprintf(text, "<td>%s</td>", htmlText(cell))
+			fmt.Fprintf(text, "<td>%s</td>", htmlCell(cell))
 		}
 		fmt.Fprintln(text, "</tr>")
 	}
