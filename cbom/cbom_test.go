@@ -3,6 +3,7 @@ package cbom
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -152,6 +153,20 @@ func TestTLS(t *testing.T) {
 			SHA256Fingerprint:  "aa11",
 			IssuerFingerprint:  "bb22",
 			IssuerMatch:        tlsscan.IssuerMatchSignature,
+			SerialNumber:       "1234",
+			SubjectKeyID:       "0a0b",
+			Details: tlsscan.CertificateDetails{
+				Version:          3,
+				KeyUsage:         []string{"digitalSignature"},
+				ExtendedKeyUsage: []string{"serverAuth"},
+				Extensions: []tlsscan.ExtensionReport{
+					{OID: "2.5.29.15", Name: "keyUsage", Critical: true},
+					{OID: "2.5.29.17", Name: "subjectAlternativeName"},
+					{OID: "1.3.6.1.5.5.7.1.24", Name: "TLS Feature"},
+				},
+				TBSSHA256: strings.Repeat("cd", 32),
+				DER:       "MIIB",
+			},
 			Chain: []tlsscan.ChainCertReport{{
 				Subject: "CN=Test CA", Issuer: "CN=Test CA",
 				PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
@@ -207,6 +222,26 @@ func TestTLS(t *testing.T) {
 	}
 	if byRef["algorithm:RSA-2048"].CryptoProperties.AlgorithmProperties.Primitive != "pke" {
 		t.Error("RSA key algorithm should be pke")
+	}
+	// The certificate's details: serial number, the hash without the
+	// signature, the extensions in order and the whole certificate.
+	properties := cert.CryptoProperties.CertificateProperties
+	if properties.SerialNumber != "1234" || properties.Fingerprint == nil || properties.Fingerprint.Content != strings.Repeat("cd", 32) {
+		t.Errorf("serial number or fingerprint = %+v", properties)
+	}
+	wantExtensions := []CertificateExtension{
+		{CommonExtensionName: "keyUsage", CommonExtensionValue: "critical; digitalSignature"},
+		{CommonExtensionName: "subjectAlternativeName", CommonExtensionValue: "DNS:server.test"},
+		{CustomExtensionName: "TLS Feature (1.3.6.1.5.5.7.1.24)", CustomExtensionValue: "not decoded: the whole certificate is in the clavesight:certificate-der-base64 property"},
+	}
+	if !reflect.DeepEqual(properties.CertificateExtensions, wantExtensions) {
+		t.Errorf("extensions = %+v", properties.CertificateExtensions)
+	}
+	if property(cert, "clavesight:certificate-der-base64") != "MIIB" {
+		t.Error("the whole certificate is not kept")
+	}
+	if root := byRef["certificate:bb22"]; root.CryptoProperties.CertificateProperties.Fingerprint != nil || len(root.CryptoProperties.CertificateProperties.CertificateExtensions) != 0 {
+		t.Error("a certificate without details should have no fingerprint or extensions")
 	}
 	if root, found := byRef["certificate:bb22"]; !found || property(root, "clavesight:certificate-source") == "" {
 		t.Errorf("root from the trust store missing or not marked: %+v", root)

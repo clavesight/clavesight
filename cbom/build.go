@@ -487,6 +487,11 @@ func (b *builder) addTLSCertificates(certificates []tlsscan.CertificateReport) [
 			issuer:             c.Issuer,
 			notBefore:          c.NotBefore,
 			notAfter:           c.NotAfter,
+			serialNumber:       c.SerialNumber,
+			dnsNames:           c.DNSNames,
+			details:            &c.Details,
+			subjectKeyID:       c.SubjectKeyID,
+			authorityKeyID:     c.AuthorityKeyID,
 			key:                c.PublicKey,
 			signatureAlgorithm: c.SignatureAlgorithm,
 			issuerKey:          c.IssuerKey,
@@ -501,7 +506,12 @@ func (b *builder) addTLSCertificates(certificates []tlsscan.CertificateReport) [
 				name:               certificateName(link.Subject, nil, link.SHA256Fingerprint),
 				subject:            link.Subject,
 				issuer:             link.Issuer,
+				notBefore:          link.NotBefore,
 				notAfter:           link.NotAfter,
+				serialNumber:       link.SerialNumber,
+				details:            &link.Details,
+				subjectKeyID:       link.SubjectKeyID,
+				authorityKeyID:     link.AuthorityKeyID,
 				key:                link.PublicKey,
 				signatureAlgorithm: link.SignatureAlgorithm,
 				issuerKey:          link.IssuerKey,
@@ -520,16 +530,24 @@ func (b *builder) addTLSCertificates(certificates []tlsscan.CertificateReport) [
 // x509Certificate is what is needed to add one certificate component.
 type x509Certificate struct {
 	name, subject, issuer string
-	notBefore, notAfter   time.Time // notBefore is not known for chain certificates
-	key                   tlsscan.PublicKeyReport
-	signatureAlgorithm    string
-	issuerKey             *tlsscan.PublicKeyReport // the key that signed, if known
-	signatureClass        string
-	signatureReason       string
-	fingerprint           string // SHA-256, lower-case hex
-	fromTrustStore        bool   // a root found in the scanning machine's trust store
-	issuerFingerprint     string // the certificate that signed it, if known
-	issuerMatch           string // how that was found (tlsscan.IssuerMatchSignature and so on)
+	notBefore, notAfter   time.Time
+	serialNumber          string   // hexadecimal; empty if not known
+	dnsNames              []string // the names in the subject alternative name
+	subjectKeyID          string   // hexadecimal; empty if not known
+	authorityKeyID        string   // hexadecimal; empty if not known
+	// details holds the extensions, the hash without the signature and
+	// the whole certificate. It is nil where these are not known (the
+	// certificates found by the host scan).
+	details            *tlsscan.CertificateDetails
+	key                tlsscan.PublicKeyReport
+	signatureAlgorithm string
+	issuerKey          *tlsscan.PublicKeyReport // the key that signed, if known
+	signatureClass     string
+	signatureReason    string
+	fingerprint        string // SHA-256, lower-case hex
+	fromTrustStore     bool   // a root found in the scanning machine's trust store
+	issuerFingerprint  string // the certificate that signed it, if known
+	issuerMatch        string // how that was found (tlsscan.IssuerMatchSignature and so on)
 }
 
 // addX509 adds a certificate, its public key and its signature algorithm,
@@ -562,6 +580,19 @@ func (b *builder) addX509(c x509Certificate) string {
 	})
 
 	properties := []Property{}
+	var fingerprint *Hash
+	var extensions []CertificateExtension
+	if c.details != nil {
+		if c.details.TBSSHA256 != "" {
+			fingerprint = &Hash{Algorithm: "SHA-256", Content: c.details.TBSSHA256}
+		}
+		extensions = certificateExtensions(c.details, c.dnsNames, c.subjectKeyID, c.authorityKeyID)
+		// The whole certificate, so that anything not described here can
+		// still be read later without scanning again.
+		if c.details.DER != "" {
+			properties = append(properties, Property{"clavesight:certificate-der-base64", c.details.DER})
+		}
+	}
 	if c.fromTrustStore {
 		properties = append(properties, Property{"clavesight:certificate-source", "root from the scanning machine's trust store; not sent by the server"})
 	}
@@ -582,6 +613,7 @@ func (b *builder) addX509(c x509Certificate) string {
 		CryptoProperties: &CryptoProperties{
 			AssetType: "certificate",
 			CertificateProperties: &CertificateProperties{
+				SerialNumber:      c.serialNumber,
 				SubjectName:       c.subject,
 				IssuerName:        c.issuer,
 				NotValidBefore:    formatTime(c.notBefore),
@@ -589,6 +621,8 @@ func (b *builder) addX509(c x509Certificate) string {
 				CertificateFormat: "X.509",
 
 				RelatedCryptographicAssets: related([]string{keyRef, signatureRef}),
+				Fingerprint:                fingerprint,
+				CertificateExtensions:      extensions,
 			},
 		},
 		Properties: properties,

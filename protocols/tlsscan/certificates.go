@@ -105,6 +105,7 @@ func (c *certificateCollection) reports(hostName string) []CertificateReport {
 			SHA256Fingerprint:  fingerprint,
 			SeenDuring:         c.seenDuring[fingerprint],
 			Chain:              []ChainCertReport{},
+			Details:            DescribeDetails(leaf),
 		}
 		if report.DNSNames == nil {
 			report.DNSNames = []string{}
@@ -134,6 +135,8 @@ func (c *certificateCollection) reports(hostName string) []CertificateReport {
 			report.Chain = append(report.Chain, ChainCertReport{
 				Subject:            DistinguishedName(certificate.Subject),
 				Issuer:             DistinguishedName(certificate.Issuer),
+				SerialNumber:       certificate.SerialNumber.Text(16),
+				NotBefore:          certificate.NotBefore,
 				NotAfter:           certificate.NotAfter,
 				PublicKey:          DescribePublicKey(certificate),
 				SignatureAlgorithm: certificate.SignatureAlgorithm.String(),
@@ -144,6 +147,7 @@ func (c *certificateCollection) reports(hostName string) []CertificateReport {
 				AuthorityKeyID:     keyID(certificate.AuthorityKeyId),
 				SHA256Fingerprint:  sha256Fingerprint(certificate),
 				FromTrustStore:     rootFromStore && certificate == root,
+				Details:            DescribeDetails(certificate),
 			})
 		}
 

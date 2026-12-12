@@ -138,6 +138,7 @@ type AlgorithmProperties struct {
 
 // CertificateProperties describes a certificate.
 type CertificateProperties struct {
+	SerialNumber      string `json:"serialNumber,omitempty"` // hexadecimal
 	SubjectName       string `json:"subjectName,omitempty"`
 	IssuerName        string `json:"issuerName,omitempty"`
 	NotValidBefore    string `json:"notValidBefore,omitempty"` // RFC 3339 date and time
@@ -148,6 +149,16 @@ type CertificateProperties struct {
 	// and the algorithm it was signed with (CycloneDX 1.6 had
 	// subjectPublicKeyRef and signatureAlgorithmRef for these).
 	RelatedCryptographicAssets []RelatedAsset `json:"relatedCryptographicAssets,omitempty"`
+
+	// Fingerprint is, as CycloneDX 1.7 defines it, the hash of the
+	// certificate without its signature (the "to be signed" part). The
+	// usual fingerprint, of the whole certificate, is in the component's
+	// hashes.
+	Fingerprint *Hash `json:"fingerprint,omitempty"`
+
+	// CertificateExtensions lists the certificate's extensions, in the
+	// certificate's own order.
+	CertificateExtensions []CertificateExtension `json:"certificateExtensions,omitempty"`
 }
 
 // RelatedAsset is a link from one cryptographic component to another:

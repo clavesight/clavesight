@@ -191,6 +191,10 @@ type CertificateReport struct {
 	TrustedBySystem   bool              `json:"trusted_by_system_roots"`
 	VerificationError string            `json:"verification_error,omitempty"`
 	Chain             []ChainCertReport `json:"chain"`
+
+	// Details is everything else the certificate says, the certificate
+	// itself included (see certdetails.go).
+	Details CertificateDetails `json:"details"`
 }
 
 // ChainCertReport describes a certificate further up the chain (an
@@ -199,6 +203,8 @@ type CertificateReport struct {
 type ChainCertReport struct {
 	Subject            string          `json:"subject"`
 	Issuer             string          `json:"issuer"`
+	SerialNumber       string          `json:"serial_number"`
+	NotBefore          time.Time       `json:"not_before"`
 	NotAfter           time.Time       `json:"not_after"`
 	PublicKey          PublicKeyReport `json:"public_key"`
 	SignatureAlgorithm string          `json:"signature_algorithm"`
@@ -219,6 +225,9 @@ type ChainCertReport struct {
 	SignatureClass    string `json:"signature_classification,omitempty"`
 	SignatureReason   string `json:"signature_reason,omitempty"`
 	SHA256Fingerprint string `json:"sha256_fingerprint"`
+
+	// Details: see CertificateReport.
+	Details CertificateDetails `json:"details"`
 }
 
 // PublicKeyReport describes a certificate's public key.

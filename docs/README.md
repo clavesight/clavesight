@@ -595,6 +595,38 @@ identifier and the authority key identifier naming its issuer's key. In
 the CBOM, each certificate has a `clavesight:issued-by` property and a
 `dependencies` entry pointing at its issuer.
 
+The JSON report and the CBOM also keep **everything else the
+certificate says**, so it can be looked at later without scanning
+again. That applies to the server's certificate and to each one in its
+chain. The text, Markdown and web reports do not show these details.
+
+- **In the JSON report:** each certificate has a `details` object. It
+  holds the certificate's version; its key usage and extended key usage;
+  its basic constraints (whether it is a certificate authority, and its
+  path length limit); its IP addresses, email addresses and URIs; and
+  where to check it (OCSP servers, issuer certificate addresses, CRL
+  distribution points). It also holds its policies, its Certificate
+  Transparency timestamps (log and time), and the list of its extensions
+  (number, name and whether critical). Last come the SHA-256 hash of the
+  certificate without its signature, and the whole certificate itself
+  (`der_base64`, which `base64 -d` turns back into a file that
+  `openssl x509 -inform der -text` reads). Each certificate in the chain
+  also has its serial number and start date.
+- **In the CBOM:** each certificate has its `serialNumber`, its
+  `fingerprint` (as CycloneDX 1.7 defines it: the SHA-256 hash of the
+  certificate without its signature; the usual fingerprint, of the whole
+  certificate, is in `hashes`) and its `certificateExtensions`, in the
+  certificate's own order. The values are written as OpenSSL writes
+  them, for example `CA:TRUE, pathlen:0` or
+  `DNS:example.com, IP:192.0.2.1`, with the word `critical;` in front of a
+  critical extension. An extension CycloneDX does not name is listed by
+  its name and number, without its value. The whole certificate is in
+  the `clavesight:certificate-der-base64` property, so nothing is lost.
+
+Keeping the whole certificate adds one or two kilobytes per certificate
+to each result, so a results file grows faster than before. The
+certificates found by `clavesight host` do not have these details yet.
+
 The signature on a **self-signed certificate** (a root, or a server
 certificate that signs itself) is not classified: it is trusted because
 it is in a trust store, not because of its signature, so for example a
