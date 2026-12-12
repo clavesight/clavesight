@@ -91,7 +91,7 @@ func writeReport(text *document, report *scanner.Report) {
 			banner(text, "SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)")
 			writeTLS(text, report.TLSStrict)
 		}
-	} else if report.TLS != nil && report.VNC == nil { // VNC writes its own below
+	} else if report.TLS != nil && report.VNC == nil { // VNC writes it with its own, below
 		writeTLS(text, report.TLS)
 	}
 	if report.SSH != nil {
@@ -101,10 +101,7 @@ func writeReport(text *document, report *scanner.Report) {
 		writeIKE(text, report.IKE)
 	}
 	if report.VNC != nil {
-		writeVNC(text, report.VNC)
-		if report.TLS != nil {
-			writeTLS(text, report.TLS)
-		}
+		writeVNC(text, report.VNC, report.TLS)
 	} else if report.Oracle != nil {
 		writeOracle(text, report.Oracle)
 	}
@@ -177,15 +174,33 @@ func isDTLS(report *tlsscan.Report) bool {
 
 // writeTLS writes every section of a TLS report.
 func writeTLS(text *document, report *tlsscan.Report) {
-	if report.ServerNameSent != "" {
-		fmt.Fprintln(text)
-		table(text, 0, [][]string{{"Server name sent:", report.ServerNameSent}})
-	}
+	writeTLSIdentity(text, report, nil)
 
 	// The two summary lines, then the findings that matter most.
 	summaryLines(text, summarise(report))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
+	writeTLSDetails(text, report)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
+}
+
+// writeTLSIdentity writes the identity rows of a TLS report: the server
+// name sent, if any, and any rows of another protocol around it (more).
+func writeTLSIdentity(text *document, report *tlsscan.Report, more [][]string) {
+	rows := more
+	if report != nil && report.ServerNameSent != "" {
+		rows = append(rows, []string{"Server name sent:", report.ServerNameSent})
+	}
+	if len(rows) > 0 {
+		fmt.Fprintln(text)
+		table(text, 0, rows)
+	}
+}
+
+// writeTLSDetails writes the detail sections of a TLS report, from
+// PROTOCOL VERSIONS to CERTIFICATES.
+func writeTLSDetails(text *document, report *tlsscan.Report) {
 	// Protocol versions. Only supported versions are classified. The report
 	// holds them oldest first; they are shown newest first, like the other
 	// sections.
@@ -271,9 +286,6 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	for i, certificate := range report.Certificates {
 		writeCertificate(text, i+1, certificate)
 	}
-
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // writeCertificate writes the details of one certificate and its chain.
@@ -486,7 +498,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 	summaryLines(text, summariseIKE(report))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
-	heading(text, "IKE VERSIONS")
+	heading(text, "PROTOCOL VERSIONS")
 	ikev2 := yesNo(report.IKEv2Supported)
 	if report.IKEv2Refused {
 		ikev2 = "answered in IKEv2 but accepted nothing offered: IKEv2 may be switched off, or on with other algorithms"
@@ -498,8 +510,11 @@ func writeIKE(text *document, report *ikescan.Report) {
 
 	// The post-quantum exchange is listed first, as the best comes first
 	// in the other reports.
-	algorithmSection(text, "POST-QUANTUM KEY EXCHANGE (additional key exchange)", report.PostQuantumKeyExchange)
-	algorithmSection(text, "KEY EXCHANGE (Diffie-Hellman groups)", report.KeyExchange)
+	heading(text, "KEY EXCHANGE")
+	subheading(text, "Additional key exchange (post-quantum)")
+	table(text, 4, algorithmRows(report.PostQuantumKeyExchange))
+	subheading(text, "Diffie-Hellman groups")
+	table(text, 4, algorithmRows(report.KeyExchange))
 	algorithmSection(text, "ENCRYPTION", report.Encryption)
 	algorithmSection(text, "PRF (key derivation)", report.PRF)
 	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity)
@@ -515,7 +530,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 
 	heading(text, "SERVER'S CHOICE (when offered everything)")
 	if report.ServerChoice == nil {
-		note(text, "(not determined)")
+		note(text, "Not determined: the server did not accept the full offer (see PROBLEMS).")
 	} else {
 		c := report.ServerChoice
 		table(text, 2, [][]string{
@@ -542,10 +557,26 @@ func writeIKE(text *document, report *ikescan.Report) {
 // VNC
 // ---------------------------------------------------------------------------
 
-// writeVNC writes a VNC server's security types. Any TLS results follow.
-func writeVNC(text *document, report *vncscan.Report) {
-	writeList(text, "VNC: NON-COMPLIANT FINDINGS", "", report.NonCompliant)
-	heading(text, "VNC SECURITY TYPES (RFB "+report.ProtocolVersion+")")
+// writeVNC writes a VNC server's report: one set of summary lines and
+// findings covering its security types and its TLS (if it offers TLS),
+// then the security types, then the TLS sections.
+func writeVNC(text *document, report *vncscan.Report, tls *tlsscan.Report) {
+	writeTLSIdentity(text, tls, [][]string{{"VNC protocol version:", "RFB " + report.ProtocolVersion}})
+	summaryLines(text, summariseVNC(report, tls))
+
+	// The VNC and TLS findings, notes and problems together.
+	nonCompliant, notCovered := report.NonCompliant, report.NotCoveredByPolicy
+	notes, problems := readableNotes(report.Notes), report.Problems
+	if tls != nil {
+		nonCompliant = append(append([]string{}, nonCompliant...), tls.NonCompliant...)
+		notCovered = append(append([]string{}, notCovered...), tls.NotCoveredByPolicy...)
+		notes = append(append([]string{}, notes...), readableNotes(tls.Notes)...)
+		problems = append(append([]string{}, problems...), tls.Problems...)
+	}
+	writeFindings(text, nonCompliant, notCovered, problems)
+
+	heading(text, "SECURITY TYPES")
+	note(text, "The ways the server offers to log in and protect the session.")
 	rows := [][]string{}
 	for _, t := range report.SecurityTypes {
 		size := ""
@@ -553,10 +584,10 @@ func writeVNC(text *document, report *vncscan.Report) {
 			size = fmt.Sprintf("%d bits", t.KeyBits)
 		}
 		// VeNCrypt and its certificate subtypes (260 to 262) are judged by
-		// the TLS scan; anything else without a verdict is not classified.
-		verdict := "not classified"
-		if (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262) {
-			verdict = "see the TLS results"
+		// the TLS scan; anything else without a verdict is not assessed.
+		verdict := notAssessed("")
+		if vncUsesScannedTLS(t) {
+			verdict = "see the TLS sections below"
 		}
 		if t.Classification != "" {
 			verdict = classText(t.Classification, t.Reason)
@@ -564,8 +595,12 @@ func writeVNC(text *document, report *vncscan.Report) {
 		rows = append(rows, []string{t.Name, size, verdict})
 	}
 	table(text, 2, rows)
-	writeList(text, "VNC NOTES", "", readableNotes(report.Notes))
-	writeList(text, "VNC PROBLEMS", "", report.Problems)
+
+	if tls != nil {
+		writeTLSDetails(text, tls)
+	}
+	writeList(text, "NOTES", "", notes)
+	writeList(text, "PROBLEMS", "", problems)
 }
 
 // ---------------------------------------------------------------------------
@@ -574,6 +609,9 @@ func writeVNC(text *document, report *vncscan.Report) {
 
 // writeOracle writes an Oracle Net (plain port) report.
 func writeOracle(text *document, report *oraclescan.Report) {
+	summaryLines(text, summariseNoPostQuantum(report.ListenerDetected, "Oracle Net"))
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+
 	heading(text, "ORACLE NET LISTENER")
 	rows := [][]string{
 		{"Listener found:", yesNo(report.ListenerDetected)},
@@ -587,7 +625,6 @@ func writeOracle(text *document, report *oraclescan.Report) {
 	}
 	table(text, 2, rows)
 
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 	writeList(text, "NOTES", "", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
@@ -598,6 +635,9 @@ func writeOracle(text *document, report *oraclescan.Report) {
 
 // writePPTP writes a PPTP report.
 func writePPTP(text *document, report *pptpscan.Report) {
+	summaryLines(text, summariseNoPostQuantum(report.ServerDetected, "PPTP"))
+	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+
 	heading(text, "PPTP VPN SERVER")
 	rows := [][]string{
 		{"Server found:", yesNo(report.ServerDetected)},
@@ -613,7 +653,6 @@ func writePPTP(text *document, report *pptpscan.Report) {
 	}
 	table(text, 2, rows)
 
-	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 	writeList(text, "NOTES", "", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }

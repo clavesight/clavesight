@@ -19,6 +19,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/vncscan"
 )
 
 // overview holds the words for the two summary lines.
@@ -54,9 +55,17 @@ func oldVersionAccepted(versions []tlsscan.VersionReport) bool {
 
 // summarise works out the two summary lines for a TLS report.
 func summarise(report *tlsscan.Report) overview {
+	return summariseTLSWith(report, false)
+}
+
+// summariseTLSWith is summarise for a TLS report that is one way into a
+// server among others: otherWays is true when the server also accepts
+// connections that do not go through this TLS (a VNC server's other
+// security types), which count as classical key exchange.
+func summariseTLSWith(report *tlsscan.Report, otherWays bool) overview {
 	names, classicalGroup := postQuantumGroupNames(report.KeyExchange.TLS13Groups)
 	post, classicalScheme := signatureKinds(report.SignatureSchemes.TLS13)
-	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions)
+	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions) || otherWays
 
 	if len(names) == 0 {
 		for _, problem := range report.Problems {
@@ -68,6 +77,45 @@ func summarise(report *tlsscan.Report) overview {
 	}
 
 	return decide(names, classicalAccepted, post, classicalScheme, "certificate is classical")
+}
+
+// summariseVNC works out the two summary lines for a VNC server. Only its
+// security types that use TLS with a certificate (VeNCrypt's X509 types)
+// go through the TLS the scan examined; every other type (no encryption,
+// a password, RSA-AES, anonymous TLS) is a classical way in. A server
+// with no TLS at all is exposed.
+func summariseVNC(report *vncscan.Report, tls *tlsscan.Report) overview {
+	if len(report.SecurityTypes) == 0 {
+		return overview{"unknown (no security types were read)", "unknown"}
+	}
+	if tls == nil {
+		return overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
+	}
+	otherWays := false
+	for _, t := range report.SecurityTypes {
+		if !vncUsesScannedTLS(t) && !(t.ID == 116 || t.ID == 117) {
+			otherWays = true
+		}
+	}
+	return summariseTLSWith(tls, otherWays)
+}
+
+// vncUsesScannedTLS says whether a VNC security type is protected by the
+// TLS the scan examined: VeNCrypt itself (a wrapper around its subtypes)
+// and its subtypes with a certificate (260 to 262). The VeNCrypt markers
+// 116 and 117 of UltraVNC are not ways in at all.
+func vncUsesScannedTLS(t vncscan.TypeReport) bool {
+	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
+}
+
+// summariseNoPostQuantum works out the two summary lines for a protocol
+// that has no post-quantum key exchange at all (Oracle Net's Native
+// Network Encryption, PPTP), once the server has been found.
+func summariseNoPostQuantum(found bool, protocol string) overview {
+	if !found {
+		return overview{"unknown (no " + protocol + " server answered)", "unknown"}
+	}
+	return overview{"exposed (" + protocol + " has no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
 }
 
 // decide turns the facts into the two lines: the post-quantum key exchanges

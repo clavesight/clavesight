@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/protocols/vncscan"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -144,6 +145,7 @@ func TestWriteTextOracle(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
+		"Harvest now, decrypt later:  exposed (Oracle Net has no post-quantum key exchange)",
 		"ORACLE NET LISTENER",
 		"Listener found:    yes",
 		"Listener version:  19.0.0.0.0",
@@ -182,6 +184,7 @@ func TestWriteTextPPTP(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
+		"Harvest now, decrypt later:  exposed (PPTP has no post-quantum key exchange)",
 		"PPTP VPN SERVER",
 		"Server found:       yes",
 		"Vendor:             Linux",
@@ -256,7 +259,8 @@ func TestWriteTextIKE(t *testing.T) {
 		"* Encryption: 3DES (64-bit block size; deprecated)",
 		"3DES                      non-compliant (64-bit block size; deprecated)",
 		"Key exchange:  Curve25519",
-		"POST-QUANTUM KEY EXCHANGE (additional key exchange)\n---------------------------------------------------\n  (none found)",
+		"PROTOCOL VERSIONS",
+		"KEY EXCHANGE\n------------\n  Additional key exchange (post-quantum)\n    (none found)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)
@@ -755,5 +759,79 @@ func TestNewerVersion(t *testing.T) {
 		if got := newerVersion(test.a, test.b); got != test.newer {
 			t.Errorf("newerVersion(%q, %q) = %v", test.a, test.b, got)
 		}
+	}
+}
+
+// TestFindingsBeforeDetail checks that Oracle Net and PPTP reports put
+// their findings before the detail section, as every report does.
+func TestFindingsBeforeDetail(t *testing.T) {
+	for _, report := range []*scanner.Report{
+		{Oracle: &oraclescan.Report{ListenerDetected: true}},
+		{PPTP: &pptpscan.Report{ServerDetected: true}},
+	} {
+		var out bytes.Buffer
+		_ = WriteText(&out, report)
+		text := out.String()
+		findings := strings.Index(text, "NON-COMPLIANT FINDINGS")
+		detail := max(strings.Index(text, "ORACLE NET LISTENER"), strings.Index(text, "PPTP VPN SERVER"))
+		if findings < 0 || findings > detail {
+			t.Errorf("the findings are not before the detail:\n%s", text)
+		}
+	}
+}
+
+// TestWriteTextVNC checks a VNC report: one set of summary lines and
+// findings covering both the security types and the TLS, no "VNC" in the
+// headings, and the security types before the TLS sections.
+func TestWriteTextVNC(t *testing.T) {
+	hybrid := tlsscan.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Classification: "recommended"}
+	tls := &tlsscan.Report{
+		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
+		NonCompliant:     []string{"Certificate key: RSA 2048 bits (RSA: quantum-vulnerable)"},
+		Problems:         []string{},
+	}
+	tls.KeyExchange.TLS13Groups = []tlsscan.GroupReport{hybrid}
+	report := &scanner.Report{
+		Target:   scanner.Target{Host: "desk.test", Port: "5900", IPAddress: "192.0.2.1"},
+		Protocol: scanner.ProtocolVNC,
+		Service:  "VNC",
+		TLS:      tls,
+		VNC: &vncscan.Report{
+			ProtocolVersion: "3.8",
+			SecurityTypes: []vncscan.TypeReport{
+				{ID: 19, Name: "VeNCrypt"},
+				{ID: 262, Name: "VeNCrypt X509Plain", Subtype: true},
+				{ID: 2, Name: "VNC password", Classification: "non-compliant", Reason: "VNC-no-encryption: the session is not encrypted"},
+			},
+			NonCompliant: []string{"Security type: VNC password (the session is not encrypted)"},
+			Problems:     []string{},
+		},
+	}
+	var out bytes.Buffer
+	if err := WriteText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{
+		"VNC protocol version:  RFB 3.8",
+		// The password type is a classical way in, so only partly protected.
+		"Harvest now, decrypt later:  partly protected (X25519MLKEM768; classical key exchange still accepted)",
+		"* Security type: VNC password",
+		"* Certificate key: RSA 2048 bits",
+		"SECURITY TYPES",
+		"VeNCrypt X509Plain    see the TLS sections below",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)
+		}
+	}
+	if strings.Count(text, "Harvest now, decrypt later:") != 1 || strings.Count(text, "NON-COMPLIANT FINDINGS") != 1 {
+		t.Errorf("expected one set of summary lines and findings:\n%s", text)
+	}
+	if strings.Contains(text, "VNC NOTES") || strings.Contains(text, "VNC PROBLEMS") || strings.Contains(text, "VNC: ") {
+		t.Errorf("a heading still names VNC:\n%s", text)
+	}
+	if strings.Index(text, "SECURITY TYPES") > strings.Index(text, "PROTOCOL VERSIONS") {
+		t.Errorf("the security types should come before the TLS sections:\n%s", text)
 	}
 }
