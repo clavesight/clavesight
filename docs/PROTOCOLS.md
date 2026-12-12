@@ -2,14 +2,14 @@
 
 Which protocols clavesight can scan, and how confident we are in each.
 
-Last updated: 2026-12-10.
+Last updated: 2026-12-12.
 
 ## Tested against real servers
 
 | Protocol | What it was tested against |
 | --- | --- |
 | TLS (direct) | OpenSSL test server |
-| SSH | OpenSSH 10.0. Microsoft's OpenSSH for Windows: 9.5 (built into Server 2025 and the Server 2028 preview) offers no post-quantum key exchange; the 10.4 preview from Win32-OpenSSH, with default settings, offers mlkem768x25519-sha256 first and both sntrup761 names. The report matched `ssh -vv` |
+| SSH | OpenSSH 10.0. Ciphers, MACs and compression (read from the same KEXINIT message as the key exchange, so no extra connections) checked on OpenSSH 10.0p2 (Debian 13), 2026-12-12. Microsoft's OpenSSH for Windows: 9.5 (built into Server 2025 and the Server 2028 preview) offers no post-quantum key exchange; the 10.4 preview from Win32-OpenSSH, with default settings, offers mlkem768x25519-sha256 first and both sntrup761 names. The report matched `ssh -vv` |
 | SMTP STARTTLS | Exim, port 25 |
 | RDP | a remote desktop service, port 3389 |
 | HTTPS and IPP printing on a printer (ports 443, 631; ordinary TLS) | HP OfficeJet Pro 6970: TLS 1.0 to 1.2, RSA key exchange only (no forward secrecy), 3DES still accepted, 2048-bit self-signed certificate. The cipher suites matched `openssl s_client`, and 3DES (not in openssl) was confirmed with a separate Go client. Ports 80 and 8080 are plain HTTP and reported as such. No IKE service. The raw printing ports (515, 9100) were deliberately not scanned: a printer may print whatever arrives there |

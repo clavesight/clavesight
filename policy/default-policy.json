@@ -138,6 +138,10 @@
     "HMAC-Tiger":   { "classification": "non-compliant", "reason": "obsolete; deprecated" },
     "DES-MAC":      { "classification": "non-compliant", "reason": "obsolete; deprecated" },
     "KPDK-MD5":     { "classification": "non-compliant", "reason": "obsolete; deprecated" },
+    "HMAC-RIPEMD-160": { "classification": "non-compliant", "reason": "obsolete" },
+    "UMAC-64":      { "classification": "acceptable", "reason": "64-bit tag; HMAC-SHA-256 is preferred" },
+    "UMAC-128":     { "classification": "acceptable", "reason": "not NIST-approved; HMAC-SHA-256 is preferred" },
+    "NULL-MAC":     { "classification": "non-compliant", "reason": "no integrity check at all" },
 
     "AES-128":           { "classification": "acceptable", "reason": "Grover's algorithm halves its strength, so AES-256 is preferred" },
     "AES-192":           { "classification": "acceptable", "reason": "rarely used; AES-128 or AES-256 are preferred" },

@@ -473,7 +473,41 @@ var (
 	sshKexColumns     = []string{"NAME", "TYPE", "ALGORITHM", verdictColumn}
 	sshHostKeyColumns = []string{"NAME", "ALGORITHM", verdictColumn}
 	sshFeatureColumns = []string{"NAME", "MEANING"}
+	sshCipherColumns  = []string{"NAME", "ALGORITHM", verdictColumn}
 )
+
+// writeSSHSymmetric writes the ENCRYPTION, INTEGRITY (MAC) and COMPRESSION
+// sections of an SSH server or client report. An algorithm offered in one
+// direction only says so after its description.
+func writeSSHSymmetric(text *document, encryption, macs, compression []sshscan.AlgorithmReport) {
+	described := func(a sshscan.AlgorithmReport) string {
+		if a.Direction != "" {
+			return a.Description + " (" + a.Direction + ")"
+		}
+		return a.Description
+	}
+
+	section(text, "ENCRYPTION")
+	rows := [][]string{}
+	for _, a := range encryption {
+		rows = append(rows, []string{a.Name, described(a), classText(a.Classification, a.Reason)})
+	}
+	namedTable(text, 2, sshCipherColumns, rows)
+
+	section(text, "INTEGRITY (MAC)")
+	rows = [][]string{}
+	for _, a := range macs {
+		rows = append(rows, []string{a.Name, described(a), classText(a.Classification, a.Reason)})
+	}
+	namedTable(text, 2, sshCipherColumns, rows)
+
+	section(text, "COMPRESSION")
+	rows = [][]string{}
+	for _, a := range compression {
+		rows = append(rows, []string{a.Name, described(a)})
+	}
+	namedTable(text, 2, sshFeatureColumns, rows)
+}
 
 // writeSSH writes every section of an SSH report.
 func writeSSH(text *document, report *sshscan.Report) {
@@ -490,6 +524,8 @@ func writeSSH(text *document, report *sshscan.Report) {
 		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
 	}
 	namedTable(text, 2, sshKexColumns, rows)
+
+	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression)
 
 	section(text, "HOST KEY ALGORITHMS")
 	rows = [][]string{}

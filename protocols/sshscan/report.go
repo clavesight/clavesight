@@ -22,6 +22,13 @@ type Report struct {
 	// key exchange list (these are not algorithms).
 	ExtensionMarkers []AlgorithmReport `json:"extension_markers"`
 
+	// Encryption, MAC and Compression list the ciphers, message
+	// authentication codes and compression methods the server offers, in
+	// its order of preference (see symmetric.go).
+	Encryption  []AlgorithmReport `json:"encryption"`
+	MAC         []AlgorithmReport `json:"mac"`
+	Compression []AlgorithmReport `json:"compression"`
+
 	// HostKeys describes each distinct host key the server holds.
 	HostKeys []HostKeyReport `json:"host_keys"`
 
@@ -43,6 +50,11 @@ type AlgorithmReport struct {
 	Name        string `json:"name"`
 	Type        string `json:"type,omitempty"`
 	Description string `json:"description,omitempty"`
+
+	// Direction is set for a cipher, MAC or compression method offered in
+	// one direction only: "client to server only" or "server to client
+	// only". Empty means both, which is almost always the case.
+	Direction string `json:"direction,omitempty"`
 
 	// Primitives are the building blocks this is made of; Classification
 	// and Reason are filled in from the security policy. Extension

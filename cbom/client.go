@@ -181,10 +181,14 @@ func (b *builder) addSSHClient(report *sshscan.ClientReport) {
 		}))
 	}
 
+	symmetricRefs, symmetricProperties := b.addSSHSymmetric(report.Encryption, report.MAC, report.Compression)
+	refs = append(refs, symmetricRefs...)
+
 	properties := []Property{{"clavesight:role", "client"}, {"clavesight:client-banner", report.ClientBanner}}
 	for _, marker := range report.ExtensionMarkers {
 		properties = append(properties, Property{"clavesight:ssh-feature", marker.Name + ": " + marker.Description})
 	}
+	properties = append(properties, symmetricProperties...)
 
 	version := sshVersion(report.ClientBanner)
 	b.add(Component{

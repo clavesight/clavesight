@@ -455,6 +455,37 @@ func TestApplyTLSClient(t *testing.T) {
 	}
 }
 
+// TestApplySSHSymmetric: an SSH server's ciphers and MACs are rated, and
+// their findings are "Encryption" and "Integrity", as for IKE.
+func TestApplySSHSymmetric(t *testing.T) {
+	report := &sshscan.Report{
+		Encryption: []sshscan.AlgorithmReport{
+			{Name: "aes256-gcm@openssh.com", Primitives: []string{"AES-256", "GCM"}},
+			{Name: "3des-cbc", Primitives: []string{"3DES", "CBC"}},
+		},
+		MAC: []sshscan.AlgorithmReport{
+			{Name: "hmac-sha2-256-etm@openssh.com", Primitives: []string{"HMAC-SHA-256"}},
+			{Name: "umac-64@openssh.com", Primitives: []string{"UMAC-64"}},
+			{Name: "hmac-md5", Primitives: []string{"HMAC-MD5"}},
+		},
+		Compression: []sshscan.AlgorithmReport{{Name: "zlib@openssh.com"}},
+	}
+	Default().ApplySSH(report)
+	if report.Encryption[0].Classification != Recommended || report.Encryption[1].Classification != NonCompliant {
+		t.Errorf("ciphers = %+v", report.Encryption)
+	}
+	if report.MAC[0].Classification != Recommended || report.MAC[1].Classification != Acceptable || report.MAC[2].Classification != NonCompliant {
+		t.Errorf("MACs = %+v", report.MAC)
+	}
+	if report.Compression[0].Classification != "" || len(report.NotCoveredByPolicy) != 0 {
+		t.Errorf("compression should not be rated: %+v, not covered %v", report.Compression, report.NotCoveredByPolicy)
+	}
+	findings := strings.Join(report.NonCompliant, "\n")
+	if !strings.Contains(findings, "Encryption: 3des-cbc") || !strings.Contains(findings, "Integrity: hmac-md5") {
+		t.Errorf("non-compliant = %v", report.NonCompliant)
+	}
+}
+
 func TestApplySSHClient(t *testing.T) {
 	report := &sshscan.ClientReport{
 		KeyExchange:       []sshscan.AlgorithmReport{{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}},

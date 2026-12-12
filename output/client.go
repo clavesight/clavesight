@@ -194,6 +194,8 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	}
 	namedTable(text, 2, sshKexColumns, rows)
 
+	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression)
+
 	section(text, "HOST KEY ALGORITHMS")
 	note(text, "The kinds of host key the client accepts, in its order of preference.")
 	rows = [][]string{}

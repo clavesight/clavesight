@@ -39,6 +39,13 @@ type ClientReport struct {
 	// key exchange list (these are not algorithms).
 	ExtensionMarkers []AlgorithmReport `json:"extension_markers"`
 
+	// Encryption, MAC and Compression list the ciphers, message
+	// authentication codes and compression methods the client offers, in
+	// its order of preference (see symmetric.go).
+	Encryption  []AlgorithmReport `json:"encryption"`
+	MAC         []AlgorithmReport `json:"mac"`
+	Compression []AlgorithmReport `json:"compression"`
+
 	// Compliant summarises everything the security policy classified as
 	// recommended or acceptable, grouped in the same way as NonCompliant.
 	Compliant []string `json:"compliant"`
@@ -64,6 +71,9 @@ func ScanClient(reader *bufio.Reader, writer io.Writer) *ClientReport {
 		KeyExchange:        []AlgorithmReport{},
 		HostKeyAlgorithms:  []AlgorithmReport{},
 		ExtensionMarkers:   []AlgorithmReport{},
+		Encryption:         []AlgorithmReport{},
+		MAC:                []AlgorithmReport{},
+		Compression:        []AlgorithmReport{},
 		NonCompliant:       []string{},
 		NotCoveredByPolicy: []string{},
 		Notes: []string{
@@ -101,5 +111,6 @@ func ScanClient(reader *bufio.Reader, writer io.Writer) *ClientReport {
 		return report
 	}
 	report.KeyExchange, report.HostKeyAlgorithms, report.ExtensionMarkers = describeKexInit(kex)
+	report.Encryption, report.MAC, report.Compression = describeSymmetric(kex)
 	return report
 }

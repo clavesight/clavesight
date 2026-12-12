@@ -38,6 +38,9 @@ func (s *Scanner) Scan() *Report {
 		KeyExchange:        []AlgorithmReport{},
 		HostKeyAlgorithms:  []AlgorithmReport{},
 		ExtensionMarkers:   []AlgorithmReport{},
+		Encryption:         []AlgorithmReport{},
+		MAC:                []AlgorithmReport{},
+		Compression:        []AlgorithmReport{},
 		HostKeys:           []HostKeyReport{},
 		NonCompliant:       []string{},
 		NotCoveredByPolicy: []string{},
@@ -56,6 +59,7 @@ func (s *Scanner) Scan() *Report {
 	}
 
 	report.KeyExchange, report.HostKeyAlgorithms, report.ExtensionMarkers = describeKexInit(kex)
+	report.Encryption, report.MAC, report.Compression = describeSymmetric(kex)
 	// Group exchange is explained only when the server offers it.
 	for _, method := range report.KeyExchange {
 		if strings.HasPrefix(method.Name, "diffie-hellman-group-exchange") {

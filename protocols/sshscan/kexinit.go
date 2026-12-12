@@ -30,12 +30,19 @@ const clientBanner = "SSH-2.0-clavesight\r\n"
 // messageKexInit is the SSH message number of KEXINIT.
 const messageKexInit = 20
 
-// kexInit holds the lists from the server's KEXINIT message that are about
-// asymmetric cryptography. (The message also lists symmetric ciphers, MACs
-// and compression, which we do not need.)
+// kexInit holds the lists from a KEXINIT message: key exchange, host key,
+// then the ciphers, MACs and compression, each given for both directions.
+// (The message ends with two language lists, which are always empty in
+// practice and say nothing about cryptography, so they are not kept.)
 type kexInit struct {
-	KeyExchangeAlgorithms []string
-	HostKeyAlgorithms     []string
+	KeyExchangeAlgorithms     []string
+	HostKeyAlgorithms         []string
+	EncryptionClientToServer  []string
+	EncryptionServerToClient  []string
+	MACClientToServer         []string
+	MACServerToClient         []string
+	CompressionClientToServer []string
+	CompressionServerToClient []string
 }
 
 // readServerHello connects to the server, swaps banners and reads the
@@ -147,8 +154,9 @@ func parseKexInit(payload []byte) (*kexInit, error) {
 	}
 	rest := payload[17:]
 
+	// The eight lists, in the order RFC 4253 gives them.
 	lists := [][]string{}
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 8; i++ {
 		if len(rest) < 4 {
 			return nil, errors.New("the KEXINIT message is too short")
 		}
@@ -160,7 +168,16 @@ func parseKexInit(payload []byte) (*kexInit, error) {
 		rest = rest[4+length:]
 	}
 
-	return &kexInit{KeyExchangeAlgorithms: lists[0], HostKeyAlgorithms: lists[1]}, nil
+	return &kexInit{
+		KeyExchangeAlgorithms:     lists[0],
+		HostKeyAlgorithms:         lists[1],
+		EncryptionClientToServer:  lists[2],
+		EncryptionServerToClient:  lists[3],
+		MACClientToServer:         lists[4],
+		MACServerToClient:         lists[5],
+		CompressionClientToServer: lists[6],
+		CompressionServerToClient: lists[7],
+	}, nil
 }
 
 // splitNameList splits an SSH comma-separated list. An empty string gives

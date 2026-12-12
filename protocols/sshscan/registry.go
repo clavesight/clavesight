@@ -199,7 +199,7 @@ func primitivesForHostKeyAlgorithm(name string) []string {
 // AllPrimitives lists every building block in the tables above. The tests
 // use it to check the built-in policy covers them all.
 func AllPrimitives() []string {
-	all := []string{"GSS-API"}
+	all := append([]string{"GSS-API"}, symmetricPrimitives()...)
 	for _, primitives := range keyExchangePrimitives {
 		all = append(all, primitives...)
 	}
@@ -210,7 +210,8 @@ func AllPrimitives() []string {
 }
 
 // AllAlgorithmNames lists the key exchange and host key algorithm names the
-// tables above know (a certificate form of each host key algorithm too). A
+// tables above know (a certificate form of each host key algorithm too),
+// and the cipher and MAC names of symmetric.go. A
 // server can offer others, which are reported with no building blocks. A
 // policy file's "algorithms" rules are matched against the names, so the
 // policy package uses the list to catch a misspelt one.
@@ -225,5 +226,5 @@ func AllAlgorithmNames() []string {
 			names = append(names, strings.TrimSuffix(name, "@openssh.com")+"-cert-v01@openssh.com")
 		}
 	}
-	return names
+	return append(names, symmetricNames()...)
 }

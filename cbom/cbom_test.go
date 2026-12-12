@@ -350,6 +350,12 @@ func TestSSH(t *testing.T) {
 		},
 		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
 		ExtensionMarkers:  []sshscan.AlgorithmReport{{Name: "ext-info-s", Description: "extension negotiation"}},
+		Encryption: []sshscan.AlgorithmReport{
+			{Name: "aes256-gcm@openssh.com", Primitives: []string{"AES-256", "GCM"}},
+			{Name: "none", Primitives: []string{"NULL-cipher"}, Direction: "server to client only"},
+		},
+		MAC:         []sshscan.AlgorithmReport{{Name: "none", Primitives: []string{"NULL-MAC"}}},
+		Compression: []sshscan.AlgorithmReport{{Name: "zlib@openssh.com", Description: "zlib compression, started only after the user has logged in"}},
 		HostKeys: []sshscan.HostKeyReport{{
 			KeyType: "ssh-ed25519-cert-v01@openssh.com", Algorithm: "Ed25519", Bits: 256,
 			SHA256Fingerprint: "SHA256:abc",
@@ -369,6 +375,17 @@ func TestSSH(t *testing.T) {
 	}
 	if property(protocol, "clavesight:ssh-feature") == "" {
 		t.Error("extension marker not recorded")
+	}
+	// Ciphers and MACs are algorithm components, kept apart even when both
+	// are called "none"; compression and directions are properties.
+	if p := byRef["algorithm:ssh-encryption:aes256-gcm@openssh.com"].CryptoProperties; p == nil || p.AlgorithmProperties.Primitive != "ae" {
+		t.Errorf("aes256-gcm@openssh.com = %+v", byRef["algorithm:ssh-encryption:aes256-gcm@openssh.com"])
+	}
+	if byRef["algorithm:ssh-encryption:none"].BOMRef == "" || byRef["algorithm:ssh-mac:none"].BOMRef == "" {
+		t.Error("the two \"none\" algorithms are not both there")
+	}
+	if property(protocol, "clavesight:ssh-compression") == "" || property(protocol, "clavesight:ssh-encryption-direction") != "none: server to client only" {
+		t.Errorf("protocol properties = %+v", protocol.Properties)
 	}
 	// sntrup761 has no NIST level, so none is given.
 	if level := byRef["algorithm:sntrup761x25519-sha512"].CryptoProperties.AlgorithmProperties.NISTQuantumSecurityLevel; level != nil {

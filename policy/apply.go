@@ -402,6 +402,7 @@ func (p *Policy) ApplySSH(report *sshscan.Report) {
 		verdict := classify(UseEndEntity, "Host key algorithm", a.Name, a.Primitives)
 		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 	}
+	applySSHSymmetric(p, f, report.Encryption, report.MAC)
 	for i := range report.HostKeys {
 		k := &report.HostKeys[i]
 		verdict := classify(UseEndEntity, "Host key", KeyText(k.Algorithm, k.Bits, k.Curve), KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
@@ -421,6 +422,26 @@ func (p *Policy) ApplySSH(report *sshscan.Report) {
 	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.Notes = f.addNotes(report.Notes)
 	report.NotCoveredByPolicy = orEmpty(f.notCovered)
+}
+
+// applySSHSymmetric classifies the ciphers and MACs of an SSH server or
+// client, as "Encryption" and "Integrity" findings (the names IKE uses for
+// the same things). Compression is not cryptography and is not classified.
+func applySSHSymmetric(p *Policy, f *findings, encryption, macs []sshscan.AlgorithmReport) {
+	for _, list := range []struct {
+		category   string
+		algorithms []sshscan.AlgorithmReport
+	}{
+		{"Encryption", encryption},
+		{"Integrity", macs},
+	} {
+		for i := range list.algorithms {
+			a := &list.algorithms[i]
+			verdict := p.ClassifyAs(ProtocolSSH, "", a.Name, a.Primitives)
+			a.Classification, a.Reason = verdict.Classification, verdict.Reason
+			f.note(list.category, a.Name, verdict)
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -490,6 +511,7 @@ func (p *Policy) ApplySSHClient(report *sshscan.ClientReport) {
 		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.note("Host key algorithm", a.Name, verdict)
 	}
+	applySSHSymmetric(p, f, report.Encryption, report.MAC)
 	report.Compliant = orEmpty(f.compliantLines())
 	report.NonCompliant = orEmpty(f.nonCompliantLines())
 	report.Notes = f.addNotes(report.Notes)

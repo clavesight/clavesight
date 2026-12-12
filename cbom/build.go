@@ -656,10 +656,14 @@ func (b *builder) addSSH(report *sshscan.Report) {
 		}
 	}
 
+	symmetricRefs, symmetricProperties := b.addSSHSymmetric(report.Encryption, report.MAC, report.Compression)
+	refs = append(refs, symmetricRefs...)
+
 	properties := []Property{{"clavesight:server-banner", report.ServerBanner}}
 	for _, marker := range report.ExtensionMarkers {
 		properties = append(properties, Property{"clavesight:ssh-feature", marker.Name + ": " + marker.Description})
 	}
+	properties = append(properties, symmetricProperties...)
 
 	version := sshVersion(report.ServerBanner)
 	b.add(Component{
@@ -676,6 +680,43 @@ func (b *builder) addSSH(report *sshscan.Report) {
 		},
 		Properties: properties,
 	})
+}
+
+// addSSHSymmetric adds an algorithm component for each SSH cipher and
+// MAC of a server or client, and returns their bom-refs, with properties
+// for the protocol component: the compression methods (not cryptography,
+// so not components) and any algorithm offered in one direction only.
+// The bom-refs name the kind ("algorithm:ssh-encryption:none"), as SSH
+// uses the name "none" both for no cipher and for no MAC.
+func (b *builder) addSSHSymmetric(encryption, macs, compression []sshscan.AlgorithmReport) ([]string, []Property) {
+	refs := []string{}
+	properties := []Property{}
+	for _, list := range []struct {
+		kind, role string
+		algorithms []sshscan.AlgorithmReport
+	}{
+		{"encryption", roleEncryption, encryption},
+		{"mac", roleMAC, macs},
+	} {
+		for _, a := range list.algorithms {
+			refs = append(refs, b.addAlgorithm(algorithm{
+				ref:  "algorithm:ssh-" + list.kind + ":" + a.Name,
+				name: a.Name, role: list.role, primitives: a.Primitives,
+				classification: a.Classification, reason: a.Reason,
+			}))
+			if a.Direction != "" {
+				properties = append(properties, Property{"clavesight:ssh-" + list.kind + "-direction", a.Name + ": " + a.Direction})
+			}
+		}
+	}
+	for _, a := range compression {
+		value := a.Name + ": " + a.Description
+		if a.Direction != "" {
+			value += " (" + a.Direction + ")"
+		}
+		properties = append(properties, Property{"clavesight:ssh-compression", value})
+	}
+	return refs, properties
 }
 
 // addSSHCertificate adds an OpenSSH host certificate and returns its

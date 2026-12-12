@@ -15,8 +15,8 @@ const (
 	roleSignature    = "signature"     // signature schemes, host key algorithms
 	roleKey          = "key"           // the algorithm of a public key
 	roleKeyTransport = "key transport" // TLS RSA key transport
-	roleEncryption   = "encryption"    // IKE encryption
-	roleMAC          = "mac"           // IKE integrity and PRF
+	roleEncryption   = "encryption"    // IKE encryption, SSH ciphers
+	roleMAC          = "mac"           // IKE integrity and PRF, SSH MACs
 	roleHash         = "hash"          // IKE signature hashes
 )
 
@@ -99,6 +99,8 @@ func describeAlgorithm(role string, primitives []string, parameterSet string) *A
 			p.Primitive = "ae" // authenticated encryption
 		case contains(primitives, "NULL-cipher"):
 			p.Primitive = "other"
+		case contains(primitives, "RC4"):
+			p.Primitive = "stream-cipher"
 		default:
 			p.Primitive = "block-cipher"
 		}

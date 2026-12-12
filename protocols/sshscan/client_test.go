@@ -44,7 +44,11 @@ func TestScanClientWithGoClient(t *testing.T) {
 		config := &ssh.ClientConfig{
 			User:            "test",
 			HostKeyCallback: ssh.InsecureIgnoreHostKey(),
-			Config:          ssh.Config{KeyExchanges: []string{"mlkem768x25519-sha256", "curve25519-sha256", "diffie-hellman-group14-sha256"}},
+			Config: ssh.Config{
+				KeyExchanges: []string{"mlkem768x25519-sha256", "curve25519-sha256", "diffie-hellman-group14-sha256"},
+				Ciphers:      []string{"aes256-gcm@openssh.com", "aes128-ctr"},
+				MACs:         []string{"hmac-sha2-512-etm@openssh.com", "hmac-sha1"},
+			},
 			HostKeyAlgorithms: []string{
 				ssh.KeyAlgoED25519, ssh.KeyAlgoRSASHA256,
 			},
@@ -90,6 +94,22 @@ func TestScanClientWithGoClient(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(markers, ","), "kex-strict-c-v00@openssh.com") {
 		t.Errorf("markers = %v", markers)
+	}
+
+	// The ciphers and MACs, in the client's order.
+	names = []string{}
+	for _, a := range report.Encryption {
+		names = append(names, a.Name)
+	}
+	if strings.Join(names, ",") != "aes256-gcm@openssh.com,aes128-ctr" {
+		t.Errorf("ciphers = %v", names)
+	}
+	names = []string{}
+	for _, a := range report.MAC {
+		names = append(names, a.Name)
+	}
+	if strings.Join(names, ",") != "hmac-sha2-512-etm@openssh.com,hmac-sha1" {
+		t.Errorf("MACs = %v", names)
 	}
 }
 

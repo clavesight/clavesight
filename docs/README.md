@@ -419,7 +419,11 @@ a quantum computer?" as well as "is this still considered sound?". So:
 - **Symmetric cryptography** keeps its ordinary rating, except that AES-128 is
   *acceptable* instead of recommended: Grover's algorithm halves the strength
   of a symmetric key, so AES-256 is preferred. TLS 1.3 requires AES-128 suites,
-  so that is not worse than acceptable.
+  so that is not worse than acceptable. It is rated wherever it appears: TLS
+  cipher suites, IKE's encryption and integrity, and SSH's ciphers and MACs
+  (UMAC-64 and UMAC-128 are acceptable, HMAC-SHA-1, HMAC-MD5 and HMAC-RIPEMD-160
+  non-compliant). SSH compression is listed but not rated: it is not
+  cryptography.
 - Everything deprecated or weak (SHA-1, 3DES, TLS 1.0, RSA key transport,
   RSA of 1024 bits...) is non-compliant, as before.
 
@@ -1019,7 +1023,8 @@ machine's Go programs are cut short after three; the other formats list them all
 
 Listening mode turns the scan round. clavesight waits for clients to
 connect and reports what each one offers in its first message: TLS
-versions, groups, signature schemes and cipher suites, or SSH and IKE
+versions, groups, signature schemes and cipher suites, SSH algorithms
+(key exchange, host keys, ciphers, MACs and compression) or IKE
 algorithms. The connection is then refused, so the client sees a failed
 connection. No data is exchanged and no login is ever accepted.
 
