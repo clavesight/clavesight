@@ -17,7 +17,7 @@ cryptography software brings with it. See
 [Scanning this machine](#scanning-this-machine-clavesight-host).
 
 Reports come as readable text, Markdown, a web page (HTML), JSON, or a
-CycloneDX 1.6 **CBOM** (Cryptography Bill of Materials). Results from many servers, many runs
+CycloneDX 1.7 **CBOM** (Cryptography Bill of Materials). Results from many servers, many runs
 and many machines can be kept in one history file and turned into a
 single CBOM for the whole environment.
 
@@ -257,7 +257,7 @@ summary to read first: what is already good, then what needs to change.
 | `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. The host report starts with a table of contents linking to each section (the links work on GitHub, GitLab and most Markdown viewers). With several targets or clients it is one document, like `-html` (see below). |
 | `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links to anywhere else, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. With several targets (`-targets`) or clients (`-listen -count`), it is one page: an overview table first, with each one's two summary lines and a link to its report, then the reports in the list's order (see [Scanning many servers](#scanning-many-servers)). |
 | `-json` | The full report as JSON, for other programs to read. |
-| `-cbom` | A CycloneDX 1.6 CBOM: the standard format for an inventory of cryptography. |
+| `-cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
 
 ```sh
@@ -1925,7 +1925,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-sni name` | TLS only: the server name to send, and the domain for XMPP (default: the host given, unless it is an IP address). |
 | `-timeout 5s` | How long to wait for each connection and reply. In a list of targets, `timeout=30s` on a line gives that server its own. |
 | `-json` | Print the report as JSON. |
-| `-cbom` | Print the report as a CycloneDX 1.6 CBOM. |
+| `-cbom` | Print the report as a CycloneDX 1.7 CBOM. |
 | `-compact` | With `-json` or `-cbom`: one line instead of indented. |
 | `-policy file` | Classify with this policy file instead of the built-in one. |
 | `-write-policy` | Print the built-in policy and stop. |

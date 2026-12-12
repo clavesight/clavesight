@@ -82,7 +82,7 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
   cases. See [docs/PROTOCOLS.md](docs/PROTOCOLS.md) for what has been tested
   and the known limits.
 - **Five kinds of output:** readable text, Markdown, a web page (HTML), JSON, or a
-  [CycloneDX](https://cyclonedx.org/) 1.6 **CBOM** (Cryptography Bill of
+  [CycloneDX](https://cyclonedx.org/) 1.7 **CBOM** (Cryptography Bill of
   Materials), for one scan or for a whole environment.
 - **Scale:** scan a list of targets, or turn the output of `nmap` into one (ports that
   can misbehave when probed, such as printers, are left out for you to review). Keep the

@@ -318,9 +318,10 @@ func (b *builder) addPublicKey(k publicKey) string {
 			RelatedCryptoMaterialProperties: &RelatedCryptoMaterialProperties{
 				Type:           "public-key",
 				ID:             k.id,
-				AlgorithmRef:   algorithmRef,
 				Size:           k.bits,
 				ExpirationDate: formatTime(k.expires),
+
+				RelatedCryptographicAssets: related([]string{algorithmRef}),
 			},
 		},
 		Properties: classificationProperties(k.classification, k.reason),
@@ -452,11 +453,10 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 			ref = "protocol:" + mode.refPart + ":" + version.Version
 			name = version.Version + " (" + mode.label + ")"
 		}
-		// CycloneDX has a protocol type for TLS but not for DTLS, so DTLS
-		// is "other", named by its own name (the name says what it is).
+		// CycloneDX 1.7 has a protocol type for DTLS as well as TLS.
 		protocolType, protocolVersion := "tls", strings.TrimPrefix(version.Version, "TLS ")
 		if strings.HasPrefix(version.Version, "DTLS ") {
-			protocolType, protocolVersion = "other", strings.TrimPrefix(version.Version, "DTLS ")
+			protocolType, protocolVersion = "dtls", strings.TrimPrefix(version.Version, "DTLS ")
 		}
 		b.add(Component{
 			Type:   "cryptographic-asset",
@@ -465,10 +465,10 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:           protocolType,
-					Version:        protocolVersion,
-					CipherSuites:   suites,
-					CryptoRefArray: refs,
+					Type:                       protocolType,
+					Version:                    protocolVersion,
+					CipherSuites:               suites,
+					RelatedCryptographicAssets: related(refs),
 				},
 			},
 			Properties: properties,
@@ -565,7 +565,7 @@ func (b *builder) addX509(c x509Certificate) string {
 	if c.fromTrustStore {
 		properties = append(properties, Property{"clavesight:certificate-source", "root from the scanning machine's trust store; not sent by the server"})
 	}
-	// CycloneDX 1.6 has no "issued by" field for certificates, so the
+	// CycloneDX 1.7 has no "issued by" field for certificates, so the
 	// link to the issuer's certificate is a dependency, and a property
 	// says how it was found.
 	if c.issuerFingerprint != "" && c.issuerFingerprint != c.fingerprint {
@@ -582,13 +582,13 @@ func (b *builder) addX509(c x509Certificate) string {
 		CryptoProperties: &CryptoProperties{
 			AssetType: "certificate",
 			CertificateProperties: &CertificateProperties{
-				SubjectName:           c.subject,
-				IssuerName:            c.issuer,
-				NotValidBefore:        formatTime(c.notBefore),
-				NotValidAfter:         formatTime(c.notAfter),
-				SignatureAlgorithmRef: signatureRef,
-				SubjectPublicKeyRef:   keyRef,
-				CertificateFormat:     "X.509",
+				SubjectName:       c.subject,
+				IssuerName:        c.issuer,
+				NotValidBefore:    formatTime(c.notBefore),
+				NotValidAfter:     formatTime(c.notAfter),
+				CertificateFormat: "X.509",
+
+				RelatedCryptographicAssets: related([]string{keyRef, signatureRef}),
 			},
 		},
 		Properties: properties,
@@ -673,9 +673,9 @@ func (b *builder) addSSH(report *sshscan.Report) {
 		CryptoProperties: &CryptoProperties{
 			AssetType: "protocol",
 			ProtocolProperties: &ProtocolProperties{
-				Type:           "ssh",
-				Version:        version,
-				CryptoRefArray: refs,
+				Type:                       "ssh",
+				Version:                    version,
+				RelatedCryptographicAssets: related(refs),
 			},
 		},
 		Properties: properties,
@@ -730,12 +730,13 @@ func (b *builder) addSSHCertificate(key sshscan.HostKeyReport, keyRef string) st
 		CryptoProperties: &CryptoProperties{
 			AssetType: "certificate",
 			CertificateProperties: &CertificateProperties{
-				SubjectName:         strings.Join(c.ValidPrincipals, ", "),
-				IssuerName:          "certificate authority key " + c.SigningKeySHA256,
-				NotValidBefore:      onlyIfTime(c.ValidAfter),
-				NotValidAfter:       onlyIfTime(c.ValidBefore),
-				SubjectPublicKeyRef: keyRef,
-				CertificateFormat:   "OpenSSH",
+				SubjectName:       strings.Join(c.ValidPrincipals, ", "),
+				IssuerName:        "certificate authority key " + c.SigningKeySHA256,
+				NotValidBefore:    onlyIfTime(c.ValidAfter),
+				NotValidAfter:     onlyIfTime(c.ValidBefore),
+				CertificateFormat: "OpenSSH",
+
+				RelatedCryptographicAssets: related([]string{keyRef}),
 			},
 		},
 		Properties: append([]Property{{"clavesight:certificate-authority-key", keyAlgorithmName(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)}},
@@ -761,14 +762,7 @@ func sshVersion(banner string) string {
 // accepted algorithms by transform type, and one for IKEv1 if detected.
 func (b *builder) addIKE(report *ikescan.Report) {
 	if report.IKEv2Supported {
-		transforms := &IKEv2TransformTypes{
-			Encryption: b.addIKEAlgorithms("encr", roleEncryption, report.Encryption),
-			PRF:        b.addIKEAlgorithms("prf", roleMAC, report.PRF),
-			Integrity:  b.addIKEAlgorithms("integ", roleMAC, report.Integrity),
-			KeyExchange: append(
-				b.addIKEAlgorithms("ke", roleKeyExchange, report.KeyExchange),
-				b.addIKEAlgorithms("additional-ke", roleKeyExchange, report.PostQuantumKeyExchange)...),
-		}
+		transforms := b.ikeTransforms(report.Encryption, report.PRF, report.Integrity, report.KeyExchange, report.PostQuantumKeyExchange)
 		hashes := b.addIKEAlgorithms("signature-hash", roleHash, report.SignatureHashes)
 
 		properties := []Property{{"clavesight:certificate-requested", fmt.Sprint(report.CertificateRequested)}}
@@ -790,10 +784,10 @@ func (b *builder) addIKE(report *ikescan.Report) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:                "ike",
-					Version:             "2",
-					IKEv2TransformTypes: transforms,
-					CryptoRefArray:      hashes, // the signature hashes
+					Type:                       "ike",
+					Version:                    "2",
+					IKEv2TransformTypes:        transforms,
+					RelatedCryptographicAssets: related(hashes), // the signature hashes
 				},
 			},
 			Properties: properties,
@@ -854,7 +848,7 @@ func (b *builder) addVNC(report *vncscan.Report) {
 		Name:   "VNC (RFB " + report.ProtocolVersion + ")",
 		CryptoProperties: &CryptoProperties{
 			AssetType:          "protocol",
-			ProtocolProperties: &ProtocolProperties{Type: "other", CryptoRefArray: references},
+			ProtocolProperties: &ProtocolProperties{Type: "other", RelatedCryptographicAssets: related(references)},
 		},
 		Properties: properties,
 	})
@@ -893,8 +887,8 @@ func (b *builder) addOracle(report *oraclescan.Report) {
 		CryptoProperties: &CryptoProperties{
 			AssetType: "protocol",
 			ProtocolProperties: &ProtocolProperties{
-				Type:           "other",
-				CryptoRefArray: []string{keyExchange},
+				Type:                       "other",
+				RelatedCryptographicAssets: related([]string{keyExchange}),
 			},
 		},
 		Properties: properties,
@@ -935,6 +929,31 @@ func (b *builder) addPPTP(report *pptpscan.Report) {
 		},
 		Properties: properties,
 	})
+}
+
+// ikeTransforms adds the algorithm components of IKEv2's transform types
+// and returns the list CycloneDX 1.7 wants: for each algorithm a small
+// object with its name (encryption with its key length, key exchange with
+// its group number) and its bom-ref. Additional key exchanges (RFC 9370,
+// the post-quantum ones) go in the key exchange list too.
+func (b *builder) ikeTransforms(encryption, prf, integrity, keyExchange, additional []ikescan.AlgorithmReport) *IKEv2TransformTypes {
+	transforms := &IKEv2TransformTypes{}
+	for i, ref := range b.addIKEAlgorithms("encr", roleEncryption, encryption) {
+		transforms.Encryption = append(transforms.Encryption, IKEv2Encryption{Name: encryption[i].Name, KeyLength: encryption[i].KeyBits, Algorithm: ref})
+	}
+	for i, ref := range b.addIKEAlgorithms("prf", roleMAC, prf) {
+		transforms.PRF = append(transforms.PRF, IKEv2Named{Name: prf[i].Name, Algorithm: ref})
+	}
+	for i, ref := range b.addIKEAlgorithms("integ", roleMAC, integrity) {
+		transforms.Integrity = append(transforms.Integrity, IKEv2Named{Name: integrity[i].Name, Algorithm: ref})
+	}
+	for i, ref := range b.addIKEAlgorithms("ke", roleKeyExchange, keyExchange) {
+		transforms.KeyExchange = append(transforms.KeyExchange, IKEv2KeyExchange{Group: keyExchange[i].ID, Algorithm: ref})
+	}
+	for i, ref := range b.addIKEAlgorithms("additional-ke", roleKeyExchange, additional) {
+		transforms.KeyExchange = append(transforms.KeyExchange, IKEv2KeyExchange{Group: additional[i].ID, Algorithm: ref})
+	}
+	return transforms
 }
 
 // addIKEAlgorithms adds IKE algorithms of one transform type and returns

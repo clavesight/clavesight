@@ -35,7 +35,7 @@ func baseReport() *scanner.Report {
 // bom-refs, and every reference pointing at a component that exists.
 func checkStructure(t *testing.T, bom *BOM) map[string]Component {
 	t.Helper()
-	if bom.BOMFormat != "CycloneDX" || bom.SpecVersion != "1.6" || bom.Version != 1 {
+	if bom.BOMFormat != "CycloneDX" || bom.SpecVersion != "1.7" || bom.Version != 1 {
 		t.Errorf("header = %q %q %d", bom.BOMFormat, bom.SpecVersion, bom.Version)
 	}
 	if !strings.HasPrefix(bom.SerialNumber, "urn:uuid:") || len(bom.SerialNumber) != len("urn:uuid:")+36 {
@@ -64,22 +64,47 @@ func checkStructure(t *testing.T, bom *BOM) map[string]Component {
 			continue
 		}
 		if p.CertificateProperties != nil {
-			check(c.BOMRef, p.CertificateProperties.SignatureAlgorithmRef, p.CertificateProperties.SubjectPublicKeyRef)
+			check(c.BOMRef, refsOf(p.CertificateProperties.RelatedCryptographicAssets)...)
 		}
 		if p.RelatedCryptoMaterialProperties != nil {
-			check(c.BOMRef, p.RelatedCryptoMaterialProperties.AlgorithmRef)
+			check(c.BOMRef, refsOf(p.RelatedCryptoMaterialProperties.RelatedCryptographicAssets)...)
 		}
 		if p.ProtocolProperties != nil {
-			check(c.BOMRef, p.ProtocolProperties.CryptoRefArray...)
+			check(c.BOMRef, refsOf(p.ProtocolProperties.RelatedCryptographicAssets)...)
 			if t := p.ProtocolProperties.IKEv2TransformTypes; t != nil {
-				check(c.BOMRef, t.Encryption...)
-				check(c.BOMRef, t.PRF...)
-				check(c.BOMRef, t.Integrity...)
-				check(c.BOMRef, t.KeyExchange...)
+				for _, x := range t.Encryption {
+					check(c.BOMRef, x.Algorithm)
+				}
+				for _, x := range append(t.PRF, t.Integrity...) {
+					check(c.BOMRef, x.Algorithm)
+				}
+				for _, x := range t.KeyExchange {
+					check(c.BOMRef, x.Algorithm)
+				}
 			}
 		}
 	}
 	return byRef
+}
+
+// refsOf gives the bom-refs of a list of links.
+func refsOf(links []RelatedAsset) []string {
+	refs := []string{}
+	for _, link := range links {
+		refs = append(refs, link.Ref)
+	}
+	return refs
+}
+
+// relatedOfType gives the bom-ref of the first link of a kind
+// ("algorithm", "publicKey" ...), or "".
+func relatedOfType(links []RelatedAsset, kind string) string {
+	for _, link := range links {
+		if link.Type == kind {
+			return link.Ref
+		}
+	}
+	return ""
 }
 
 // property returns the first value of a named property, or "".
@@ -163,7 +188,7 @@ func TestTLS(t *testing.T) {
 		t.Errorf("X25519MLKEM768 = %+v", hybrid)
 	}
 	p256 := byRef["algorithm:secp256r1 (P-256)"].CryptoProperties.AlgorithmProperties
-	if p256.Primitive != "key-agree" || p256.Curve != "nist/P-256" || p256.NISTQuantumSecurityLevel == nil || *p256.NISTQuantumSecurityLevel != 0 {
+	if p256.Primitive != "key-agree" || p256.EllipticCurve != "nist/P-256" || p256.NISTQuantumSecurityLevel == nil || *p256.NISTQuantumSecurityLevel != 0 {
 		t.Errorf("P-256 = %+v", p256)
 	}
 	if byRef["algorithm:DHE 2048-bit prime"].CryptoProperties.AlgorithmProperties.ParameterSetIdentifier != "2048" {
@@ -173,11 +198,11 @@ func TestTLS(t *testing.T) {
 	// The certificate, named by host name, points at its key and
 	// signature algorithm.
 	cert := byRef["certificate:aa11"]
-	if cert.Name != "server.test" || cert.CryptoProperties.CertificateProperties.SubjectPublicKeyRef != "key:aa11" {
+	if cert.Name != "server.test" || relatedOfType(cert.CryptoProperties.CertificateProperties.RelatedCryptographicAssets, "publicKey") != "key:aa11" {
 		t.Errorf("certificate = %+v", cert)
 	}
 	key := byRef["key:aa11"].CryptoProperties.RelatedCryptoMaterialProperties
-	if key.Size != 2048 || key.AlgorithmRef != "algorithm:RSA-2048" {
+	if key.Size != 2048 || relatedOfType(key.RelatedCryptographicAssets, "algorithm") != "algorithm:RSA-2048" {
 		t.Errorf("certificate key = %+v", key)
 	}
 	if byRef["algorithm:RSA-2048"].CryptoProperties.AlgorithmProperties.Primitive != "pke" {
@@ -197,7 +222,7 @@ func TestTLS(t *testing.T) {
 	// made it, and includes its curve; the root's signature on itself
 	// has no issuer key, so it stays a separate component.
 	signed := byRef["algorithm:ECDSA-SHA384 by ECDSA P-384"]
-	if cert.CryptoProperties.CertificateProperties.SignatureAlgorithmRef != "algorithm:ECDSA-SHA384 by ECDSA P-384" ||
+	if relatedOfType(cert.CryptoProperties.CertificateProperties.RelatedCryptographicAssets, "algorithm") != "algorithm:ECDSA-SHA384 by ECDSA P-384" ||
 		property(signed, "clavesight:primitives") != "ECDSA, SHA-384, P-384" {
 		t.Errorf("signature algorithm = %+v", signed)
 	}
@@ -421,6 +446,13 @@ func TestIKE(t *testing.T) {
 	if len(transforms.Encryption) != 2 || len(transforms.PRF) != 1 || len(transforms.Integrity) != 1 || len(transforms.KeyExchange) != 2 {
 		t.Errorf("transforms = %+v", transforms)
 	}
+	// 1.7's transform objects: name and key length, or group number.
+	if e := transforms.Encryption[0]; e.Name != "AES-GCM-16 (256-bit key)" || e.Algorithm != "algorithm:ike-encr:AES-GCM-16 (256-bit key)" {
+		t.Errorf("encryption transform = %+v", e)
+	}
+	if k := transforms.KeyExchange; k[0].Group != 31 || k[1].Group != 36 {
+		t.Errorf("key exchange transforms = %+v", k)
+	}
 	gcm := byRef["algorithm:ike-encr:AES-GCM-16 (256-bit key)"].CryptoProperties.AlgorithmProperties
 	cbc := byRef["algorithm:ike-encr:AES-CBC (256-bit key)"].CryptoProperties.AlgorithmProperties
 	if gcm.Primitive != "ae" || gcm.Mode != "gcm" || cbc.Primitive != "block-cipher" || cbc.Mode != "cbc" {
@@ -481,8 +513,8 @@ func TestTLSClient(t *testing.T) {
 	// TLS 1.3 uses every group; TLS 1.2 only the classical ones.
 	tls13 := byRef["protocol:TLS 1.3"].CryptoProperties.ProtocolProperties
 	tls12 := byRef["protocol:TLS 1.2"].CryptoProperties.ProtocolProperties
-	if len(tls13.CryptoRefArray) != 3 || len(tls12.CryptoRefArray) != 2 {
-		t.Errorf("refs: TLS 1.3 %v, TLS 1.2 %v", tls13.CryptoRefArray, tls12.CryptoRefArray)
+	if len(tls13.RelatedCryptographicAssets) != 3 || len(tls12.RelatedCryptographicAssets) != 2 {
+		t.Errorf("refs: TLS 1.3 %v, TLS 1.2 %v", tls13.RelatedCryptographicAssets, tls12.RelatedCryptographicAssets)
 	}
 	if len(tls13.CipherSuites) != 1 || tls13.CipherSuites[0].Name != "TLS_AES_128_GCM_SHA256" ||
 		len(tls12.CipherSuites) != 1 || tls12.CipherSuites[0].Name != "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" {
@@ -517,7 +549,7 @@ func TestSSHClient(t *testing.T) {
 	bom := BuildClient(report)
 	byRef := checkStructure(t, bom)
 	protocol := byRef["protocol:SSH 2.0"]
-	if protocol.CryptoProperties == nil || len(protocol.CryptoProperties.ProtocolProperties.CryptoRefArray) != 2 {
+	if protocol.CryptoProperties == nil || len(protocol.CryptoProperties.ProtocolProperties.RelatedCryptographicAssets) != 2 {
 		t.Fatalf("SSH protocol component = %+v", protocol)
 	}
 	if property(protocol, "clavesight:client-banner") != "SSH-2.0-OpenSSH_10.0" || property(protocol, "clavesight:role") != "client" {
@@ -549,7 +581,7 @@ func TestIKEClient(t *testing.T) {
 	bom := BuildClient(report)
 	byRef := checkStructure(t, bom)
 	ike := byRef["protocol:IKEv2"].CryptoProperties.ProtocolProperties
-	if ike.Type != "ike" || len(ike.IKEv2TransformTypes.Encryption) != 2 || len(ike.IKEv2TransformTypes.KeyExchange) != 2 || len(ike.CryptoRefArray) != 1 {
+	if ike.Type != "ike" || len(ike.IKEv2TransformTypes.Encryption) != 2 || len(ike.IKEv2TransformTypes.KeyExchange) != 2 || len(ike.RelatedCryptographicAssets) != 1 {
 		t.Errorf("IKEv2 component: %+v / %+v", ike, ike.IKEv2TransformTypes)
 	}
 	if level := byRef["algorithm:ike-additional-ke:ML-KEM-768"].CryptoProperties.AlgorithmProperties.NISTQuantumSecurityLevel; level == nil || *level != 3 {
@@ -799,7 +831,7 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 		t.Error("baseName")
 	}
 	tls13 := byRef["protocol:crypto-policy:TLS 1.3"]
-	if tls13.Name != "TLS 1.3 (allowed by crypto policy DEFAULT)" || len(tls13.CryptoProperties.ProtocolProperties.CryptoRefArray) != 2 {
+	if tls13.Name != "TLS 1.3 (allowed by crypto policy DEFAULT)" || len(tls13.CryptoProperties.ProtocolProperties.RelatedCryptographicAssets) != 2 {
 		t.Errorf("TLS 1.3: %+v", tls13)
 	}
 	if _, found := byRef["protocol:crypto-policy:SSH server"]; !found {
@@ -912,7 +944,7 @@ func TestBuildHostWindows(t *testing.T) {
 	if s := tls13.CryptoProperties.ProtocolProperties.CipherSuites; len(s) != 1 || s[0].Name != "TLS_AES_256_GCM_SHA384" {
 		t.Errorf("TLS 1.3 suites = %+v", s)
 	}
-	for _, ref := range tls13.CryptoProperties.ProtocolProperties.CryptoRefArray {
+	for _, ref := range refsOf(tls13.CryptoProperties.ProtocolProperties.RelatedCryptographicAssets) {
 		if _, found := byRef[ref]; !found {
 			t.Errorf("TLS 1.3 points at missing %q", ref)
 		}
@@ -1198,8 +1230,7 @@ func TestBuildHostMachineCertificates(t *testing.T) {
 	}
 }
 
-// DTLS has no CycloneDX protocol type, so its components are "other", named
-// and versioned as DTLS.
+// DTLS has its own CycloneDX protocol type since 1.7, "dtls".
 func TestDTLS(t *testing.T) {
 	report := baseReport()
 	report.Protocol = scanner.ProtocolDTLS
@@ -1216,7 +1247,7 @@ func TestDTLS(t *testing.T) {
 		t.Fatalf("no DTLS 1.2 component: %v", byRef)
 	}
 	p := c.CryptoProperties.ProtocolProperties
-	if p.Type != "other" || p.Version != "1.2" || len(p.CipherSuites) != 1 {
+	if p.Type != "dtls" || p.Version != "1.2" || len(p.CipherSuites) != 1 {
 		t.Errorf("protocol properties: %+v", p)
 	}
 	if _, found := byRef["protocol:DTLS 1.0"]; found {

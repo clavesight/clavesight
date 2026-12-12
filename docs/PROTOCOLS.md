@@ -281,7 +281,7 @@ tested direct-TLS case. Scan them with the default settings, or with
   the newest result for each server and client. Tested with a list of
   three nginx servers, an OpenSSH server and an unreachable target, plus a
   client from listening mode; the environment CBOM validates against
-  CycloneDX 1.6. Each record says which machine made it (host name plus
+  CycloneDX 1.7 (2026-12-12; 1.6 before). Each record says which machine made it (host name plus
   a hashed machine ID, or `-machine name`), so `localhost` scanned on two
   machines counts as two servers, and so do clients seen by listeners on
   two machines; `-site name` (or `site=`) keeps reused private addresses

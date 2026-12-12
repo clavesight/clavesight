@@ -592,9 +592,9 @@ func (b *builder) addCryptoPolicy(policy *hostscan.CryptoPolicy) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:           "tls",
-					Version:        strings.TrimPrefix(version.Name, "TLS "),
-					CryptoRefArray: tlsRefs,
+					Type:                       "tls",
+					Version:                    strings.TrimPrefix(version.Name, "TLS "),
+					RelatedCryptographicAssets: related(tlsRefs),
 				},
 			},
 			Properties: properties,
@@ -618,9 +618,9 @@ func (b *builder) addCryptoPolicy(policy *hostscan.CryptoPolicy) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:           "ssh",
-					Version:        "2.0",
-					CryptoRefArray: sshRefs,
+					Type:                       "ssh",
+					Version:                    "2.0",
+					RelatedCryptographicAssets: related(sshRefs),
 				},
 			},
 			Properties: source,
@@ -737,10 +737,10 @@ func (b *builder) addSChannel(s *hostscan.SChannel) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:           "tls",
-					Version:        strings.TrimPrefix(version, "TLS "),
-					CipherSuites:   suites,
-					CryptoRefArray: refs,
+					Type:                       "tls",
+					Version:                    strings.TrimPrefix(version, "TLS "),
+					CipherSuites:               suites,
+					RelatedCryptographicAssets: related(refs),
 				},
 			},
 			Properties: properties,
@@ -874,7 +874,7 @@ func (b *builder) addDiskEncryption(d *hostscan.DiskEncryption) {
 			Name:   v.Format + " encrypted volume " + v.Device,
 			CryptoProperties: &CryptoProperties{
 				AssetType:          "protocol",
-				ProtocolProperties: &ProtocolProperties{Type: "other", CryptoRefArray: refs},
+				ProtocolProperties: &ProtocolProperties{Type: "other", RelatedCryptographicAssets: related(refs)},
 			},
 			Properties: properties,
 		})
@@ -930,9 +930,9 @@ func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:           "ssh",
-					Version:        "2.0",
-					CryptoRefArray: refs,
+					Type:                       "ssh",
+					Version:                    "2.0",
+					RelatedCryptographicAssets: related(refs),
 				},
 			},
 			Properties: []Property{{"clavesight:source", strings.Join(server.Files, ", ")}},
@@ -961,9 +961,9 @@ func (b *builder) addSSHClients(clients []hostscan.SSHClient) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:           "ssh",
-					Version:        "2.0",
-					CryptoRefArray: refs,
+					Type:                       "ssh",
+					Version:                    "2.0",
+					RelatedCryptographicAssets: related(refs),
 				},
 			},
 			Properties: []Property{{"clavesight:source", strings.Join(client.Files, ", ")}},

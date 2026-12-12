@@ -2,7 +2,7 @@
 // of Materials): a standard JSON format for listing the cryptography a
 // system uses, which other tools can read.
 //
-// The format is CycloneDX version 1.6. Its specification and schema are at
+// The format is CycloneDX version 1.7. Its specification and schema are at
 // https://cyclonedx.org/specification/overview/ and the cryptography part
 // is described at https://cyclonedx.org/capabilities/cbom/.
 //
@@ -28,13 +28,15 @@
 // This file defines the CycloneDX structures. build.go fills them in.
 package cbom
 
+import "strings"
+
 // SpecVersion is the CycloneDX version produced.
-const SpecVersion = "1.6"
+const SpecVersion = "1.7"
 
 // BOM is a complete CycloneDX document.
 type BOM struct {
 	BOMFormat    string      `json:"bomFormat"`    // always "CycloneDX"
-	SpecVersion  string      `json:"specVersion"`  // "1.6"
+	SpecVersion  string      `json:"specVersion"`  // "1.7"
 	SerialNumber string      `json:"serialNumber"` // a unique "urn:uuid:..." for this document
 	Version      int         `json:"version"`      // revision of this document: always 1
 	Metadata     Metadata    `json:"metadata"`
@@ -50,7 +52,7 @@ type BOM struct {
 type Dependency struct {
 	Ref       string   `json:"ref"`
 	DependsOn []string `json:"dependsOn,omitempty"`
-	// Provides lists what this component implements (CycloneDX 1.6): a
+	// Provides lists what this component implements (since CycloneDX 1.6): a
 	// library pointing at the algorithm components it provides, such as
 	// the hybrid ML-KEM group X25519MLKEM768. CBOM tools can then follow
 	// it to each algorithm's nistQuantumSecurityLevel.
@@ -118,9 +120,10 @@ type AlgorithmProperties struct {
 	// ML-KEM-768 or "2048" for a 2048-bit Diffie-Hellman prime.
 	ParameterSetIdentifier string `json:"parameterSetIdentifier,omitempty"`
 
-	// Curve is the elliptic curve, named as at https://neuromancer.sk/std/
-	// (for example "nist/P-256" or "other/Curve25519").
-	Curve string `json:"curve,omitempty"`
+	// EllipticCurve is the elliptic curve, named as at
+	// https://neuromancer.sk/std/ (for example "nist/P-256" or
+	// "other/Curve25519"). CycloneDX 1.7 checks the name against its list.
+	EllipticCurve string `json:"ellipticCurve,omitempty"`
 
 	Mode            string   `json:"mode,omitempty"`    // "cbc", "gcm", "ccm" ...
 	Padding         string   `json:"padding,omitempty"` // "pkcs1v15" ...
@@ -135,35 +138,73 @@ type AlgorithmProperties struct {
 
 // CertificateProperties describes a certificate.
 type CertificateProperties struct {
-	SubjectName           string `json:"subjectName,omitempty"`
-	IssuerName            string `json:"issuerName,omitempty"`
-	NotValidBefore        string `json:"notValidBefore,omitempty"` // RFC 3339 date and time
-	NotValidAfter         string `json:"notValidAfter,omitempty"`
-	SignatureAlgorithmRef string `json:"signatureAlgorithmRef,omitempty"`
-	SubjectPublicKeyRef   string `json:"subjectPublicKeyRef,omitempty"`
-	CertificateFormat     string `json:"certificateFormat,omitempty"` // "X.509" or "OpenSSH"
+	SubjectName       string `json:"subjectName,omitempty"`
+	IssuerName        string `json:"issuerName,omitempty"`
+	NotValidBefore    string `json:"notValidBefore,omitempty"` // RFC 3339 date and time
+	NotValidAfter     string `json:"notValidAfter,omitempty"`
+	CertificateFormat string `json:"certificateFormat,omitempty"` // "X.509" or "OpenSSH"
+
+	// RelatedCryptographicAssets points at the certificate's public key
+	// and the algorithm it was signed with (CycloneDX 1.6 had
+	// subjectPublicKeyRef and signatureAlgorithmRef for these).
+	RelatedCryptographicAssets []RelatedAsset `json:"relatedCryptographicAssets,omitempty"`
+}
+
+// RelatedAsset is a link from one cryptographic component to another:
+// its bom-ref, and what kind of thing it is ("algorithm", "certificate"
+// or "publicKey"). See related.
+type RelatedAsset struct {
+	Type string `json:"type"`
+	Ref  string `json:"ref"`
+}
+
+// related turns a list of bom-refs into links, working out each one's
+// kind from the start of its bom-ref ("algorithm:...", "certificate:...",
+// "key:...": see build.go), so callers can keep working with plain lists.
+func related(refs []string) []RelatedAsset {
+	if len(refs) == 0 {
+		return nil
+	}
+	links := []RelatedAsset{}
+	for _, ref := range refs {
+		kind := "other"
+		switch {
+		case strings.HasPrefix(ref, "algorithm:"):
+			kind = "algorithm"
+		case strings.HasPrefix(ref, "certificate:"):
+			kind = "certificate"
+		case strings.HasPrefix(ref, "key:"):
+			kind = "publicKey"
+		}
+		links = append(links, RelatedAsset{Type: kind, Ref: ref})
+	}
+	return links
 }
 
 // RelatedCryptoMaterialProperties describes a key.
 type RelatedCryptoMaterialProperties struct {
 	Type           string `json:"type"` // always "public-key" here
 	ID             string `json:"id,omitempty"`
-	AlgorithmRef   string `json:"algorithmRef,omitempty"`
 	Size           int    `json:"size,omitempty"` // in bits
 	ExpirationDate string `json:"expirationDate,omitempty"`
+
+	// RelatedCryptographicAssets points at the key's algorithm (CycloneDX
+	// 1.6 had algorithmRef for it).
+	RelatedCryptographicAssets []RelatedAsset `json:"relatedCryptographicAssets,omitempty"`
 }
 
 // ProtocolProperties describes a protocol version.
 type ProtocolProperties struct {
-	Type                string               `json:"type"` // "tls", "ssh", "ike" or "other"
+	Type                string               `json:"type"` // "tls", "dtls", "ssh", "ike" or "other"
 	Version             string               `json:"version,omitempty"`
 	CipherSuites        []CipherSuite        `json:"cipherSuites,omitempty"`
 	IKEv2TransformTypes *IKEv2TransformTypes `json:"ikev2TransformTypes,omitempty"`
 
-	// CryptoRefArray points at the other cryptographic components this
-	// protocol uses: key exchange groups, signature schemes, certificates
-	// and keys.
-	CryptoRefArray []string `json:"cryptoRefArray,omitempty"`
+	// RelatedCryptographicAssets points at the other cryptographic
+	// components this protocol uses: key exchange groups, signature
+	// schemes, ciphers, certificates and keys (CycloneDX 1.6 had
+	// cryptoRefArray for these). Made from a list of bom-refs by related.
+	RelatedCryptographicAssets []RelatedAsset `json:"relatedCryptographicAssets,omitempty"`
 }
 
 // CipherSuite is one TLS cipher suite.
@@ -175,11 +216,32 @@ type CipherSuite struct {
 	Identifiers []string `json:"identifiers,omitempty"`
 }
 
-// IKEv2TransformTypes lists the IKEv2 algorithms by transform type, each as
-// a bom-ref to an algorithm component.
+// IKEv2TransformTypes lists the IKEv2 algorithms by transform type. In
+// CycloneDX 1.7 each is a small object pointing at its algorithm
+// component (1.6 had only the bom-refs).
 type IKEv2TransformTypes struct {
-	Encryption  []string `json:"encr,omitempty"`  // transform type 1
-	PRF         []string `json:"prf,omitempty"`   // transform type 2
-	Integrity   []string `json:"integ,omitempty"` // transform type 3
-	KeyExchange []string `json:"ke,omitempty"`    // types 4 and 6 (RFC 9370)
+	Encryption  []IKEv2Encryption  `json:"encr,omitempty"`  // transform type 1
+	PRF         []IKEv2Named       `json:"prf,omitempty"`   // transform type 2
+	Integrity   []IKEv2Named       `json:"integ,omitempty"` // transform type 3
+	KeyExchange []IKEv2KeyExchange `json:"ke,omitempty"`    // types 4 and 6 (RFC 9370)
+}
+
+// IKEv2Encryption is one IKEv2 encryption algorithm.
+type IKEv2Encryption struct {
+	Name      string `json:"name,omitempty"`
+	KeyLength int    `json:"keyLength,omitempty"` // in bits, when the algorithm takes one
+	Algorithm string `json:"algorithm"`           // bom-ref of its algorithm component
+}
+
+// IKEv2Named is one IKEv2 PRF or integrity algorithm.
+type IKEv2Named struct {
+	Name      string `json:"name,omitempty"`
+	Algorithm string `json:"algorithm"`
+}
+
+// IKEv2KeyExchange is one IKEv2 key exchange method, with its number
+// ("group") from IANA's list.
+type IKEv2KeyExchange struct {
+	Group     int    `json:"group,omitempty"`
+	Algorithm string `json:"algorithm"`
 }

@@ -153,10 +153,10 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 			CryptoProperties: &CryptoProperties{
 				AssetType: "protocol",
 				ProtocolProperties: &ProtocolProperties{
-					Type:           protocolType,
-					Version:        protocolVersion,
-					CipherSuites:   suites,
-					CryptoRefArray: refs,
+					Type:                       protocolType,
+					Version:                    protocolVersion,
+					CipherSuites:               suites,
+					RelatedCryptographicAssets: related(refs),
 				},
 			},
 			Properties: properties,
@@ -198,9 +198,9 @@ func (b *builder) addSSHClient(report *sshscan.ClientReport) {
 		CryptoProperties: &CryptoProperties{
 			AssetType: "protocol",
 			ProtocolProperties: &ProtocolProperties{
-				Type:           "ssh",
-				Version:        version,
-				CryptoRefArray: refs,
+				Type:                       "ssh",
+				Version:                    version,
+				RelatedCryptographicAssets: related(refs),
 			},
 		},
 		Properties: properties,
@@ -239,18 +239,19 @@ func (b *builder) addIKEClient(report *ikescan.ClientReport) {
 		return
 	}
 
-	// Gather the algorithms of every proposal; addAlgorithm adds each
-	// one only once, and onlyOnce keeps each list free of repeats.
-	transforms := &IKEv2TransformTypes{}
+	// Gather the algorithms of every proposal, each only once, then
+	// describe them as for a server.
+	var encryption, prf, integrity, keyExchange, additional []ikescan.AlgorithmReport
 	for _, proposal := range report.Proposals {
-		transforms.Encryption = onlyOnce(transforms.Encryption, b.addIKEAlgorithms("encr", roleEncryption, proposal.Encryption))
-		transforms.PRF = onlyOnce(transforms.PRF, b.addIKEAlgorithms("prf", roleMAC, proposal.PRF))
-		transforms.Integrity = onlyOnce(transforms.Integrity, b.addIKEAlgorithms("integ", roleMAC, proposal.Integrity))
-		transforms.KeyExchange = onlyOnce(transforms.KeyExchange, b.addIKEAlgorithms("ke", roleKeyExchange, proposal.KeyExchange))
+		encryption = onlyOnce(encryption, proposal.Encryption)
+		prf = onlyOnce(prf, proposal.PRF)
+		integrity = onlyOnce(integrity, proposal.Integrity)
+		keyExchange = onlyOnce(keyExchange, proposal.KeyExchange)
 		for _, round := range proposal.AdditionalKeyExchanges {
-			transforms.KeyExchange = onlyOnce(transforms.KeyExchange, b.addIKEAlgorithms("additional-ke", roleKeyExchange, round.Algorithms))
+			additional = onlyOnce(additional, round.Algorithms)
 		}
 	}
+	transforms := b.ikeTransforms(encryption, prf, integrity, keyExchange, additional)
 	if report.KeyExchangeSent != nil {
 		properties = append(properties, Property{"clavesight:key-exchange-sent", report.KeyExchangeSent.Name})
 	}
@@ -261,20 +262,26 @@ func (b *builder) addIKEClient(report *ikescan.ClientReport) {
 		CryptoProperties: &CryptoProperties{
 			AssetType: "protocol",
 			ProtocolProperties: &ProtocolProperties{
-				Type:                "ike",
-				Version:             "2",
-				IKEv2TransformTypes: transforms,
-				CryptoRefArray:      b.addIKEAlgorithms("signature-hash", roleHash, report.SignatureHashes),
+				Type:                       "ike",
+				Version:                    "2",
+				IKEv2TransformTypes:        transforms,
+				RelatedCryptographicAssets: related(b.addIKEAlgorithms("signature-hash", roleHash, report.SignatureHashes)),
 			},
 		},
 		Properties: properties,
 	})
 }
 
-// onlyOnce adds the new items to a list, leaving out any already in it.
-func onlyOnce(list []string, items []string) []string {
+// onlyOnce adds to list each algorithm of items that is not in it yet (the
+// same name and number), so that algorithms offered in several proposals
+// are listed once.
+func onlyOnce(list []ikescan.AlgorithmReport, items []ikescan.AlgorithmReport) []ikescan.AlgorithmReport {
 	for _, item := range items {
-		if !contains(list, item) {
+		found := false
+		for _, existing := range list {
+			found = found || (existing.Name == item.Name && existing.ID == item.ID)
+		}
+		if !found {
 			list = append(list, item)
 		}
 	}

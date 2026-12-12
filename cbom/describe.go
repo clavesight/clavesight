@@ -64,7 +64,7 @@ func describeAlgorithm(role string, primitives []string, parameterSet string) *A
 	p := &AlgorithmProperties{
 		Primitive:              "unknown",
 		ParameterSetIdentifier: parameterSet,
-		Curve:                  curveOf(primitives),
+		EllipticCurve:          curveOf(primitives),
 		Mode:                   modeOf(primitives),
 	}
 	if p.ParameterSetIdentifier == "" {

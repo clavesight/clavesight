@@ -36,7 +36,7 @@ import (
 func hostCommand(args []string) int {
 	flags := flag.NewFlagSet("clavesight host", flag.ContinueOnError)
 	asJSON := flags.Bool("json", false, "print the report as JSON instead of text")
-	asCBOM := flags.Bool("cbom", false, "print the report as a CycloneDX 1.6 CBOM (Cryptography Bill of Materials) instead of text")
+	asCBOM := flags.Bool("cbom", false, "print the report as a CycloneDX 1.7 CBOM (Cryptography Bill of Materials) instead of text")
 	asMarkdown := flags.Bool("markdown", false, "print the report as Markdown, for a ticket or a wiki, instead of text")
 	asHTML := flags.Bool("html", false, "print the report as one web page instead of text")
 	compact := flags.Bool("compact", false, "with -json or -cbom: print the JSON on one line instead of indented")

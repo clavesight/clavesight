@@ -81,7 +81,7 @@ func netCommand(args []string) {
 	protocol := flag.String("protocol", scanner.ProtocolAuto, "protocol to scan: "+strings.Join(scanner.AllProtocols(), ", ")+
 		"; with -listen: "+strings.Join(listener.AllProtocols(), ", "))
 	asJSON := flag.Bool("json", false, "print the report as JSON instead of text")
-	asCBOM := flag.Bool("cbom", false, "print the report as a CycloneDX 1.6 CBOM (Cryptography Bill of Materials) instead of text")
+	asCBOM := flag.Bool("cbom", false, "print the report as a CycloneDX 1.7 CBOM (Cryptography Bill of Materials) instead of text")
 	asHTML := flag.Bool("html", false, "print the report as one web page: with -from the post-quantum readiness report, otherwise the scan report (one report only)")
 	asCSV := flag.Bool("csv", false, "with -from: print the post-quantum readiness report as CSV, for a spreadsheet")
 	asMarkdown := flag.Bool("markdown", false, "print the report as Markdown, for a ticket or a wiki: with -from the post-quantum readiness report, otherwise the scan report")
