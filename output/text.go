@@ -211,7 +211,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 		version := report.ProtocolVersions[i]
 		rows = append(rows, []string{version.Version, yesNo(version.Supported), classText(version.Classification, version.Reason)})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, []string{"VERSION", "OFFERED", verdictColumn}, rows)
 
 	// A DTLS report is a TLS one with the versions renamed, so its
 	// headings use the DTLS names too, and a DTLS 1.3 section the server
@@ -231,7 +231,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 		for _, group := range report.KeyExchange.TLS13Groups {
 			rows = append(rows, []string{group.Name, group.Type, group.ID, classText(group.Classification, group.Reason)})
 		}
-		table(text, 4, rows)
+		namedTable(text, 4, []string{"NAME", "TYPE", "ID", verdictColumn}, rows)
 	}
 
 	subheading(text, older+": ECDHE curves")
@@ -240,14 +240,14 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	for _, curve := range report.KeyExchange.LegacyECDHECurves {
 		rows = append(rows, []string{curve.Name, curve.ID, classText(curve.Classification, curve.Reason)})
 	}
-	table(text, 4, rows)
+	namedTable(text, 4, []string{"NAME", "ID", verdictColumn}, rows)
 
 	subheading(text, older+": DHE prime sizes")
 	rows = [][]string{}
 	for _, group := range report.KeyExchange.LegacyDHEGroups {
 		rows = append(rows, []string{fmt.Sprintf("%d bits", group.Bits), classText(group.Classification, group.Reason)})
 	}
-	table(text, 4, rows)
+	namedTable(text, 4, []string{"SIZE", verdictColumn}, rows)
 
 	subheading(text, older+": other")
 	table(text, 4, [][]string{
@@ -262,11 +262,11 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	for _, listing := range report.CipherSuites {
 		subheading(text, listing.Version)
 		orderNote(text, listing.Preference)
-		rows = [][]string{{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", "CLASSIFICATION"}}
+		rows = [][]string{}
 		for _, suite := range listing.Suites {
 			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})
 		}
-		headedTable(text, 4, rows)
+		namedTable(text, 4, []string{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", verdictColumn}, rows)
 	}
 
 	// Signature schemes.
@@ -274,10 +274,10 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 	note(text, signatureNote(report.SignatureSchemes.TLS13))
 	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
 		subheading(text, name+" 1.3")
-		table(text, 4, schemeRows(report.SignatureSchemes.TLS13))
+		namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS13))
 	}
 	subheading(text, name+" 1.2")
-	table(text, 4, schemeRows(report.SignatureSchemes.TLS12))
+	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS12))
 
 	// Certificates.
 	section(text, "CERTIFICATES")
@@ -329,12 +329,12 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 			rows = append(rows, []string{
 				subject,
 				describeKey(link.PublicKey) + withClass(link.PublicKey.Classification, link.PublicKey.Reason),
-				"signed using " + signatureDescription(link.SignatureAlgorithm, link.IssuerKey, link.Subject == link.Issuer,
+				signatureDescription(link.SignatureAlgorithm, link.IssuerKey, link.Subject == link.Issuer,
 					link.SignatureClass, link.SignatureReason),
-				"expires " + formatDate(link.NotAfter),
+				formatDate(link.NotAfter),
 			})
 		}
-		table(text, 6, rows)
+		namedTable(text, 6, []string{"CERTIFICATE AUTHORITY", "KEY", "SIGNED USING", "EXPIRES"}, rows)
 	}
 }
 
@@ -432,6 +432,9 @@ func schemeRows(schemes []tlsscan.SchemeReport) [][]string {
 	return rows
 }
 
+// schemeColumns are the column names of a table made by schemeRows.
+var schemeColumns = []string{"NAME", "ID", verdictColumn}
+
 // describeKey describes a certificate key in a few words, for example
 // "RSA 2048 bits" or "ECDSA P-256".
 func describeKey(key tlsscan.PublicKeyReport) string {
@@ -441,6 +444,14 @@ func describeKey(key tlsscan.PublicKeyReport) string {
 // ---------------------------------------------------------------------------
 // SSH
 // ---------------------------------------------------------------------------
+
+// The column names of the SSH tables, shared by the server and client
+// reports.
+var (
+	sshKexColumns     = []string{"NAME", "TYPE", "ALGORITHM", verdictColumn}
+	sshHostKeyColumns = []string{"NAME", "ALGORITHM", verdictColumn}
+	sshFeatureColumns = []string{"NAME", "MEANING"}
+)
 
 // writeSSH writes every section of an SSH report.
 func writeSSH(text *document, report *sshscan.Report) {
@@ -456,21 +467,21 @@ func writeSSH(text *document, report *sshscan.Report) {
 	for _, kex := range report.KeyExchange {
 		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, sshKexColumns, rows)
 
 	section(text, "HOST KEY ALGORITHMS")
 	rows = [][]string{}
 	for _, algorithm := range report.HostKeyAlgorithms {
 		rows = append(rows, []string{algorithm.Name, algorithm.Description, classText(algorithm.Classification, algorithm.Reason)})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, sshHostKeyColumns, rows)
 
 	section(text, "PROTOCOL FEATURES SIGNALLED")
 	rows = [][]string{}
 	for _, marker := range report.ExtensionMarkers {
 		rows = append(rows, []string{marker.Name, marker.Description})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, sshFeatureColumns, rows)
 
 	section(text, "HOST KEYS")
 	if len(report.HostKeys) == 0 {
@@ -526,9 +537,9 @@ func writeIKE(text *document, report *ikescan.Report) {
 	// in the other reports.
 	section(text, "KEY EXCHANGE")
 	subheading(text, "Additional key exchange (post-quantum)")
-	table(text, 4, algorithmRows(report.PostQuantumKeyExchange))
+	namedTable(text, 4, algorithmColumns, algorithmRows(report.PostQuantumKeyExchange))
 	subheading(text, "Diffie-Hellman groups")
-	table(text, 4, algorithmRows(report.KeyExchange))
+	namedTable(text, 4, algorithmColumns, algorithmRows(report.KeyExchange))
 	algorithmSection(text, "ENCRYPTION", report.Encryption)
 	algorithmSection(text, "PRF (key derivation)", report.PRF)
 	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity)
@@ -540,7 +551,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 	}
 	table(text, 2, [][]string{{"Server asks for certificates:", certificates}})
 	subheading(text, "Signature hash algorithms")
-	table(text, 4, algorithmRows(report.SignatureHashes))
+	namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes))
 
 	section(text, "SERVER'S CHOICE")
 	if report.ServerChoice == nil {
@@ -608,7 +619,7 @@ func writeVNC(text *document, report *vncscan.Report, tls *tlsscan.Report) {
 		}
 		rows = append(rows, []string{t.Name, size, verdict})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, []string{"NAME", "KEY SIZE", verdictColumn}, rows)
 
 	if tls != nil {
 		writeTLSDetails(text, tls)
@@ -674,8 +685,11 @@ func writePPTP(text *document, report *pptpscan.Report) {
 // algorithmSection writes a heading and a table of classified algorithms.
 func algorithmSection(text *document, title string, algorithms []ikescan.AlgorithmReport) {
 	section(text, title)
-	table(text, 2, algorithmRows(algorithms))
+	namedTable(text, 2, algorithmColumns, algorithmRows(algorithms))
 }
+
+// algorithmColumns are the column names of a table made by algorithmRows.
+var algorithmColumns = []string{"NAME", verdictColumn}
 
 // algorithmRows turns classified algorithms into table rows.
 func algorithmRows(algorithms []ikescan.AlgorithmReport) [][]string {
@@ -849,6 +863,23 @@ func headedTable(text *document, indent int, rows [][]string) {
 	}
 	table(text, indent, rows)
 }
+
+// namedTable is headedTable for rows with column names given apart from
+// them: the names go over the rows, or "(none found)" is shown alone if
+// there are no rows. Every table of several columns has names, so a
+// reader never has to guess what a column holds (and Markdown, which
+// needs a heading row, never gets an empty one).
+func namedTable(text *document, indent int, names []string, rows [][]string) {
+	if len(rows) == 0 {
+		table(text, indent, nil)
+		return
+	}
+	headedTable(text, indent, append([][]string{names}, rows...))
+}
+
+// verdictColumn is the name of the column that holds the policy's verdict
+// in every table.
+const verdictColumn = "COMPLIANCE"
 
 // title writes the title at the top of a report.
 func title(text *document, words string) {

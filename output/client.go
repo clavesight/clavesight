@@ -122,7 +122,7 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 	for _, version := range report.ProtocolVersions {
 		rows = append(rows, []string{version.Version, classText(version.Classification, version.Reason)})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, []string{"VERSION", verdictColumn}, rows)
 
 	section(text, "KEY EXCHANGE")
 	subheading(text, "Groups")
@@ -131,43 +131,36 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 	for _, group := range report.Groups {
 		rows = append(rows, []string{group.Name, group.Type, group.ID, classText(group.Classification, group.Reason)})
 	}
-	table(text, 4, rows)
+	namedTable(text, 4, []string{"NAME", "TYPE", "ID", verdictColumn}, rows)
 	subheading(text, "Key shares sent")
 	note(text, "TLS 1.3 public keys sent up front, for the groups the client expects the server to choose.")
 	rows = [][]string{}
 	for _, share := range report.KeyShares {
 		rows = append(rows, []string{share.Name, share.ID, fmt.Sprintf("%d bytes", share.KeyBytes)})
 	}
-	table(text, 4, rows)
+	namedTable(text, 4, []string{"NAME", "ID", "KEY SIZE"}, rows)
 
 	section(text, "CIPHER SUITES")
 	clientOrderNote(text)
-	rows = [][]string{{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", "CLASSIFICATION"}}
+	rows = [][]string{}
 	for _, suite := range report.CipherSuites {
 		rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})
 	}
-	if len(rows) == 1 {
-		rows = nil // no column names over "(none found)"
-	}
-	headedTable(text, 2, rows)
+	namedTable(text, 2, []string{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", verdictColumn}, rows)
 
 	section(text, "SIGNATURE SCHEMES")
 	note(text, clientSignatureNote(report.SignatureSchemes))
 	subheading(text, "For the server's handshake signature")
-	table(text, 4, schemeRows(report.SignatureSchemes))
+	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes))
 	// Most clients do not send a separate list for certificates; only
 	// show it if this one did.
 	if len(report.CertificateSignatureSchemes) > 0 {
 		subheading(text, "For certificates")
-		table(text, 4, schemeRows(report.CertificateSignatureSchemes))
+		namedTable(text, 4, schemeColumns, schemeRows(report.CertificateSignatureSchemes))
 	}
 
-	section(text, "OTHER SIGNALS")
-	rows = [][]string{}
-	for _, signal := range report.Signals {
-		rows = append(rows, []string{signal})
-	}
-	table(text, 2, rows)
+	// One thing per line, so a list rather than a table of one column.
+	writeList(text, "OTHER SIGNALS", "", report.Signals)
 
 	section(text, "EXTENSIONS SENT")
 	if len(report.Extensions) == 0 {
@@ -195,7 +188,7 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	for _, kex := range report.KeyExchange {
 		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, sshKexColumns, rows)
 
 	section(text, "HOST KEY ALGORITHMS")
 	note(text, "The kinds of host key the client accepts, in its order of preference.")
@@ -203,14 +196,14 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	for _, algorithm := range report.HostKeyAlgorithms {
 		rows = append(rows, []string{algorithm.Name, algorithm.Description, classText(algorithm.Classification, algorithm.Reason)})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, sshHostKeyColumns, rows)
 
 	section(text, "PROTOCOL FEATURES SIGNALLED")
 	rows = [][]string{}
 	for _, marker := range report.ExtensionMarkers {
 		rows = append(rows, []string{marker.Name, marker.Description})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, sshFeatureColumns, rows)
 
 	writeList(text, "NOTES", "", readableNotes(report.Notes))
 	writeList(text, "PROBLEMS", "", report.Problems)
@@ -243,9 +236,9 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 		subheading(text, fmt.Sprintf("Proposal %d", proposal.Number))
 		rows = [][]string{}
 		for _, round := range proposal.AdditionalKeyExchanges {
-			label := fmt.Sprintf("Additional key exchange %d:", round.Round)
+			label := fmt.Sprintf("Additional key exchange %d", round.Round)
 			if round.Optional {
-				label = fmt.Sprintf("Additional key exchange %d (optional):", round.Round)
+				label = fmt.Sprintf("Additional key exchange %d (optional)", round.Round)
 			}
 			for _, a := range round.Algorithms {
 				rows = append(rows, []string{label, a.Name, classText(a.Classification, a.Reason)})
@@ -261,10 +254,10 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 			{"Integrity", proposal.Integrity},
 		} {
 			for _, a := range list.algorithms {
-				rows = append(rows, []string{list.label + ":", a.Name, classText(a.Classification, a.Reason)})
+				rows = append(rows, []string{list.label, a.Name, classText(a.Classification, a.Reason)})
 			}
 		}
-		table(text, 4, rows)
+		namedTable(text, 4, []string{"PART", "ALGORITHM", verdictColumn}, rows)
 	}
 
 	// IKEv1: one line per transform.
@@ -279,7 +272,7 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	if report.Version == "IKEv2" {
 		section(text, "AUTHENTICATION")
 		subheading(text, "Signature hash algorithms")
-		table(text, 4, algorithmRows(report.SignatureHashes))
+		namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes))
 	}
 
 	section(text, "FEATURES ANNOUNCED")

@@ -175,9 +175,9 @@ func writeHostPackages(text *document, manager string, packages []hostscan.Packa
 	explain(text, "Installed programs that bring cryptography of their own, and so can carry their own copies of libraries.")
 	rows := [][]string{}
 	for _, p := range packages {
-		rows = append(rows, nonEmpty(p.Name, noneIfEmpty(p.Version), p.Publisher))
+		rows = append(rows, []string{p.Name, noneIfEmpty(p.Version), p.Publisher})
 	}
-	table(text, 2, rows)
+	namedTable(text, 2, []string{"NAME", "VERSION", "PUBLISHER"}, rows)
 }
 
 // writeDotNet shows the .NET Framework's TLS settings.
@@ -226,7 +226,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 		}
 		rows = append(rows, []string{server.Name, server.Status, client.Status, classText(classification, reason)})
 	}
-	table(text, 4, rows)
+	namedTable(text, 4, []string{"VERSION", "SERVER", "CLIENT", verdictColumn}, rows)
 	for _, p := range s.Protocols {
 		if !strings.HasPrefix(p.Setting, "Windows default") {
 			line(text, 4, fmt.Sprintf("%s (%s): %s", p.Name, p.Side, p.Setting))
@@ -261,9 +261,9 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 			if e.Classification == "" {
 				classification = notAssessed("")
 			}
-			rows = append(rows, nonEmpty(name, classification, status))
+			rows = append(rows, []string{name, classification, status})
 		}
-		table(text, 4, rows)
+		namedTable(text, 4, []string{"NAME", verdictColumn, "STATUS"}, rows)
 	}
 
 	subheading(text, "Smallest keys accepted")
@@ -275,7 +275,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 		}
 		rows = append(rows, []string{k.Name, fmt.Sprintf("%d bits", k.Bits), k.Setting, classification})
 	}
-	table(text, 4, rows)
+	namedTable(text, 4, []string{"ALGORITHM", "SMALLEST", "SETTING", verdictColumn}, rows)
 	if len(s.OtherSettings) > 0 {
 		subheading(text, "Other SChannel settings (shown, not applied above)")
 		for _, setting := range s.OtherSettings {
@@ -294,7 +294,7 @@ func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
 	for _, f := range w.SystemFiles {
 		rows = append(rows, []string{f.Name, noneIfEmpty(f.Version), f.Role})
 	}
-	table(text, 4, rows)
+	namedTable(text, 4, []string{"FILE", "VERSION", "ROLE"}, rows)
 	subheading(text, "Public-key algorithms CNG offers")
 	byKind := map[string][]string{}
 	kinds := []string{}
@@ -355,7 +355,7 @@ func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 		for _, a := range section.algorithms {
 			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
 		}
-		table(text, 4, rows)
+		namedTable(text, 4, algorithmColumns, rows)
 	}
 }
 
@@ -403,7 +403,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 			rows = append(rows, []string{a.Name + " (host key algorithm)", classText(a.Classification, a.Reason)})
 		}
 		if len(rows) > 0 {
-			table(text, 6, rows)
+			namedTable(text, 6, algorithmColumns, rows)
 		}
 
 		// The host keys themselves.
@@ -422,7 +422,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 		}
 		if len(rows) > 0 {
 			label(text, 4, "Host keys:")
-			table(text, 6, rows)
+			namedTable(text, 6, []string{"FILE", "KEY", verdictColumn}, rows)
 		}
 		if server.HostKeysUnreadable != "" {
 			noteAt(text, 4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
@@ -484,7 +484,7 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
 		}
 		if len(rows) > 0 {
-			table(text, 6, rows)
+			namedTable(text, 6, algorithmColumns, rows)
 		}
 		writeAuthorityKeys(text, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities)
 		if len(client.UserIncludes) > 0 {
@@ -500,7 +500,7 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 				}
 				rows = append(rows, []string{o.File, o.Condition, o.Value, ready})
 			}
-			table(text, 6, rows)
+			namedTable(text, 6, []string{"FILE", "CONDITION", "SETTING", "POST-QUANTUM"}, rows)
 		}
 	}
 }
@@ -696,7 +696,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 	})
 	if len(weak) > 0 {
 		write("Non-compliant root certificates (weak keys, breakable without a quantum computer):",
-			[]string{"ROOT", "KEY", "UNTIL", "COMPLIANCE"}, weak, nil)
+			[]string{"ROOT", "KEY", "UNTIL", verdictColumn}, weak, nil)
 	}
 
 	local := collect(func(root hostscan.TrustedRoot) (bool, string) {
@@ -723,7 +723,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 	if len(missing) > 0 {
 		missingFrom = func(row *rootRow) string { return strings.Join(missing[row.fingerprint], ", ") }
 	}
-	write(title, []string{"ROOT", "KEY", "UNTIL", "COMPLIANCE", "FROM"}, local, missingFrom)
+	write(title, []string{"ROOT", "KEY", "UNTIL", verdictColumn, "FROM"}, local, missingFrom)
 	if len(missing) > 0 && len(local) > 0 {
 		hint := ""
 		if windows {
@@ -828,7 +828,7 @@ func writeJava(text *document, installations []hostscan.Java, readiness *hostsca
 		return j.FollowsCryptoPolicy != "" && j.FollowsCryptoPolicy != "not applicable"
 	})
 
-	header := []string{"JAVA", "POST-QUANTUM", "COMPLIANCE", "PATH", "PACKAGE"}
+	header := []string{"JAVA", "POST-QUANTUM", verdictColumn, "PATH", "PACKAGE"}
 	if systemPolicy {
 		header = append(header, "FOLLOWS SYSTEM CRYPTO POLICY")
 	}
@@ -996,7 +996,7 @@ func writeDiskEncryption(text *document, d *hostscan.DiskEncryption, r *hostscan
 		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", v.Algorithm, v.Cipher, v.KeyBits) + withClass(v.Classification, v.Reason)})
 		table(text, 4, rows)
 		label(text, 4, "Unlocked by:")
-		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", "COMPLIANCE", "DETAIL"}}
+		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", verdictColumn, "DETAIL"}}
 		for _, m := range v.Unlock {
 			// Only a public-key method is judged (a passphrase is not).
 			verdict := ""
@@ -1115,7 +1115,7 @@ func writeAuthorityKeys(text *document, heading string, keys []hostscan.SSHAutho
 		rows = append(rows, []string{who, keyText(key.Kind, key.Bits, "") + ", " + key.SHA256Fingerprint,
 			classText(key.Algorithm.Classification, key.Algorithm.Reason)})
 	}
-	table(text, 6, rows)
+	namedTable(text, 6, []string{"FOR", "KEY", verdictColumn}, rows)
 }
 
 // certificateOwner says whose a certificate is: the account, or the running

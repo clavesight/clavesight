@@ -162,14 +162,16 @@ NON-COMPLIANT FINDINGS
 
 PROTOCOL VERSIONS
 -----------------
-  TLS 1.0  no
+  VERSION  OFFERED  COMPLIANCE
+  TLS 1.3  yes      recommended
+  TLS 1.2  yes      non-compliant (no post-quantum key exchange)
   TLS 1.1  no
-  TLS 1.2  yes  non-compliant (no post-quantum key exchange)
-  TLS 1.3  yes  recommended
+  TLS 1.0  no
 
 KEY EXCHANGE
 ------------
   TLS 1.3 groups
+    NAME               TYPE                                           ID      COMPLIANCE
     X25519MLKEM768     hybrid post-quantum (ML-KEM + elliptic curve)  0x11EC  recommended
     x25519             elliptic curve                                 0x001D  non-compliant (X25519: quantum-vulnerable)
     secp256r1 (P-256)  elliptic curve                                 0x0017  non-compliant (P-256: quantum-vulnerable)

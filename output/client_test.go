@@ -138,7 +138,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 	var text bytes.Buffer
 	_ = WriteClientText(&text, report)
 	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSALS", "Proposal 1", "AES-GCM-16 (256-bit key)",
-		"Additional key exchange 1 (optional):", "ML-KEM-768", "IKE fragmentation", "strongSwan"} {
+		"Additional key exchange 1 (optional)", "ML-KEM-768", "IKE fragmentation", "strongSwan"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("IKE output lacks %q:\n%s", want, text.String())
 		}

@@ -38,7 +38,15 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 			t.Errorf("the Markdown contains %q unescaped:\n%s", bad, markdown)
 		}
 	}
-	for _, line := range strings.Split(markdown, "\n") {
+	lines := strings.Split(markdown, "\n")
+	for i := 1; i < len(lines); i++ {
+		// Every table has column names, so the row above a table's
+		// separator line (|---|) is never empty.
+		if strings.HasPrefix(lines[i], "|---") && regexp.MustCompile(`^\|( +\|)+$`).MatchString(lines[i-1]) {
+			t.Errorf("a table without column names: %q", lines[i-1])
+		}
+	}
+	for _, line := range lines {
 		// A heading must be one of ours: a hash, a space, and no more than
 		// three hashes. Hostile text has its hashes escaped.
 		if strings.HasPrefix(line, "#") && !regexp.MustCompile(`^#{1,3} `).MatchString(line) {
@@ -92,7 +100,7 @@ func TestWriteMarkdownTLS(t *testing.T) {
 		"## Protocol versions\n",
 		"| TLS 1.0 | no |  |\n",
 		"| X25519MLKEM768 | hybrid post-quantum | 0x11EC | ✅ recommended |\n",
-		"| NAME | KEY EXCHANGE | AUTHENTICATION | ID | CLASSIFICATION |\n|---|---|---|---|---|\n",
+		"| NAME | KEY EXCHANGE | AUTHENTICATION | ID | COMPLIANCE |\n|---|---|---|---|---|\n",
 		"| TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 | ECDHE | RSA | 0xC02F |  |\n",
 		"- **Subject:** CN=example.test\n",
 		"- **Trusted:** no: it does not lead to a certificate authority this machine trusts\n",

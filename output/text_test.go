@@ -819,7 +819,7 @@ func TestWriteTextVNC(t *testing.T) {
 		"* Security type: VNC password",
 		"* Certificate key: RSA 2048 bits",
 		"SECURITY TYPES",
-		"VeNCrypt X509Plain    see the TLS sections below",
+		"VeNCrypt X509Plain            see the TLS sections below",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)

@@ -250,7 +250,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 		return policyOrder(rows[i].cells[4]) < policyOrder(rows[j].cells[4])
 	})
 	if len(rows) > 0 {
-		table := [][]string{{"NAME", "FOR", "POST-QUANTUM", "REASON", "COMPLIANCE", "IN USE BY", "PATH"}}
+		table := [][]string{{"NAME", "FOR", "POST-QUANTUM", "REASON", verdictColumn, "IN USE BY", "PATH"}}
 		for _, r := range rows {
 			table = append(table, r.cells)
 		}
@@ -303,7 +303,7 @@ func writeOtherLibraries(text *document, others [][]string) {
 	heading(text, "OTHER CRYPTOGRAPHY LIBRARIES")
 	explain(text, "Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.")
 	sort.SliceStable(others, func(i, j int) bool { return policyOrder(others[i][2]) < policyOrder(others[j][2]) })
-	headedTable(text, 2, append([][]string{{"NAME", "WHAT IT IS", "COMPLIANCE", "PATH"}}, others...))
+	headedTable(text, 2, append([][]string{{"NAME", "WHAT IT IS", verdictColumn, "PATH"}}, others...))
 	if slices.ContainsFunc(others, func(cells []string) bool { return strings.HasSuffix(cells[3], notFromPackageMark) }) {
 		note(text, notFromPackageLine)
 	}
@@ -340,7 +340,7 @@ func writeRunning(text *document, running *hostscan.RunningPrograms) {
 		for _, library := range running.Replaced {
 			rows = append(rows, []string{library.Path, strings.Join(library.Programs, ", ")})
 		}
-		table(text, 4, rows)
+		namedTable(text, 4, []string{"LIBRARY", "STILL USED BY"}, rows)
 	}
 }
 
