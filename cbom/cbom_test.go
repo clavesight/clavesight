@@ -1072,7 +1072,7 @@ func TestReadinessAndProvides(t *testing.T) {
 	}
 	host := *bom.Metadata.Component
 	if property(host, "clavesight:pq-readiness-tls") != "partly" || property(host, "clavesight:pq-readiness-ssh") != "yes" ||
-		property(host, "clavesight:pq-readiness-part") != "TLS: GnuTLS 3.8.9: no (built without ML-KEM) at /opt/old/libgnutls.so.30" {
+		property(host, "clavesight:pq-readiness-part") != "TLS: GnuTLS 3.8.9: not ready (built without ML-KEM) at /opt/old/libgnutls.so.30" {
 		t.Errorf("host properties: %+v", host.Properties)
 	}
 
@@ -1127,7 +1127,7 @@ func TestReadinessAndProvides(t *testing.T) {
 		t.Error("Java's provides kept its one-host ref")
 	}
 	metadata := fmt.Sprint(env.Metadata.Properties)
-	for _, wantText := range []string{"2 host(s): 1 partly, 1 not summarised", "2 host(s): 1 yes, 1 not summarised"} {
+	for _, wantText := range []string{"2 host(s): 1 partly, 1 not summarised", "2 host(s): 1 ready, 1 not summarised"} {
 		if !strings.Contains(metadata, wantText) {
 			t.Errorf("missing %q in %s", wantText, metadata)
 		}

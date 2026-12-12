@@ -1121,8 +1121,9 @@ have no rules yet, so their compliance column says *not assessed*.
 TLS (can this machine's TLS stacks negotiate ML-KEM?) and one for SSH
 (can its SSH use a post-quantum key exchange?), each *ready* (every stack
 found can), *partly* (some can), *not ready* (none can) or *none found*,
-the same words as the readiness report (the JSON report keeps the short
-values `yes`, `partly`, `no`). Both
+the same words as the readiness report and its CSV. The JSON report and
+the readiness report's `-json` use short fixed values for programs:
+`yes`, `partly`, `no`, `unknown` and `none`. Both
 are in brackets on the first summary line, and each stack, with why, is a
 row of *TLS and SSH software* (the JSON report has them under
 `pq_readiness`). For example, on RHEL 9 OpenSSL 3.5 and

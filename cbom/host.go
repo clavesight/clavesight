@@ -316,7 +316,7 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 		if c.Expired {
 			text += "; expired"
 		}
-		text += "; post-quantum: " + c.PostQuantum
+		text += "; post-quantum: " + hostscan.AnswerWord(c.PostQuantum)
 		host.Properties = append(host.Properties, Property{"clavesight:machine-certificate", text})
 	}
 }
@@ -774,7 +774,7 @@ func readinessProperties(r *hostscan.PQReadiness) []Property {
 		properties = append(properties, Property{"clavesight:pq-readiness-data-at-rest", r.DataAtRest})
 	}
 	for _, part := range r.Parts {
-		text := part.Protocol + ": " + part.What + ": " + part.PostQuantum + " (" + part.Why + ")"
+		text := part.Protocol + ": " + part.What + ": " + hostscan.AnswerWord(part.PostQuantum) + " (" + part.Why + ")"
 		if part.Path != "" {
 			text += " at " + part.Path
 		}

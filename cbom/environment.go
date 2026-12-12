@@ -279,7 +279,7 @@ func (b *builder) addProperty(ref string, property Property) {
 }
 
 // readinessTotals counts the hosts by their post-quantum readiness
-// answer, for TLS and for SSH: "TLS: 3 yes, 5 partly, 2 no" is the first
+// answer, for TLS and for SSH: "TLS: 3 ready, 5 partly, 2 not ready" is the first
 // thing someone looking at a whole estate wants. Hosts saved before the
 // summary existed are counted as "not summarised".
 func readinessTotals(hosts []results.Record) []Property {
@@ -299,7 +299,7 @@ func readinessTotals(hosts []results.Record) []Property {
 		parts := []string{}
 		for _, answer := range order {
 			if counts[answer] > 0 {
-				parts = append(parts, fmt.Sprintf("%d %s", counts[answer], answer))
+				parts = append(parts, fmt.Sprintf("%d %s", counts[answer], hostscan.AnswerWord(answer)))
 			}
 		}
 		return fmt.Sprintf("%d host(s): %s", len(hosts), strings.Join(parts, ", "))

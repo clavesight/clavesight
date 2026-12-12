@@ -43,7 +43,7 @@ const (
 	ReadyPartly  = "partly"
 	ReadyNo      = "no"
 	ReadyUnknown = "unknown"
-	ReadyNone    = "none found" // nothing of that kind was found
+	ReadyNone    = "none" // nothing of that kind was found
 )
 
 // AnswerWord is how an answer reads in every readable report (the host
@@ -57,7 +57,7 @@ func AnswerWord(answer string) string {
 	case ReadyNo:
 		return "not ready"
 	case ReadyNone:
-		return "no TLS/SSH"
+		return "none found"
 	}
 	return answer // partly, unknown
 }
