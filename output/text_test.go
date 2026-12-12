@@ -328,7 +328,7 @@ func TestWriteHostText(t *testing.T) {
 		"Red Hat Enterprise Linux 9.9 (Plow) (rhel)", "10.0.0.5, 2001:db8::5", "Administrator:", "no",
 		"TLS AND SSH SOFTWARE", "OpenSSL 3.5.9", "recommended",
 		"FIPS mode:", "Packages from:",
-		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with update-crypto-policies)", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "(not set by the policy: OpenSSL's own default groups apply)",
+		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with update-crypto-policies)", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "Not set by the policy: OpenSSL's own default groups apply.",
 		"rsa_pkcs1_sha1 (legacy)", "non-compliant (SHA-1)",
 		"OPENSSL CONFIGURATION\n---------------------\n  The settings file OpenSSL reads, which can change what the programs using OpenSSL offer.\n  /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
 		"TRUST STORES", "STORE", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "system", "IDENTICAL COPIES", "/etc/pki/tls/cert.pem", "2 expired",

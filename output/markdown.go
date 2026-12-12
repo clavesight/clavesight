@@ -46,7 +46,7 @@ func mdTable(text *document, rows [][]string, headed bool) {
 	if !headed && isLabelled(rows) {
 		fmt.Fprintln(text)
 		for _, row := range rows {
-			fmt.Fprintf(text, "- **%s** %s\n", mdtext.Escape(row[0]), mdtext.Escape(row[1]))
+			fmt.Fprintf(text, "- **%s** %s\n", mdtext.Escape(row[0]), markdownVerdicts(row[1]))
 		}
 		fmt.Fprintln(text)
 		return
@@ -60,7 +60,7 @@ func mdTable(text *document, rows [][]string, headed bool) {
 		cells := make([]string, columns)
 		for i := range cells {
 			if i < len(row) {
-				cells[i] = mdtext.Escape(row[i])
+				cells[i] = markdownVerdicts(row[i])
 			}
 		}
 		fmt.Fprintf(text, "| %s |\n", strings.Join(cells, " | "))

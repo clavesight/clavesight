@@ -46,6 +46,7 @@ var answerOrder = map[string]int{hostscan.ReadyYes: 0, hostscan.ReadyPartly: 1, 
 // policyOrder sorts a COMPLIANCE cell best first: recommended, acceptable,
 // non-compliant, unclassified, then not assessed.
 func policyOrder(cell string) int {
+	cell = plainVerdicts(cell)
 	for i, word := range []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.Unclassified} {
 		if cell == word || strings.HasPrefix(cell, word+" ") || strings.HasPrefix(cell, word+";") {
 			return i
@@ -334,42 +335,6 @@ func writeRunning(text *document, running *hostscan.RunningPrograms) {
 		}
 		table(text, 4, rows)
 	}
-}
-
-// policyColumn is a row's COMPLIANCE column: the classification, the policy's
-// reason where it says more than the REASON column (which already says why
-// there is no post-quantum key exchange), and what else the program allows
-// that the policy does not. For example "non-compliant (end of life
-// upstream since September 2023); also allows: SHA-1 handshake
-// signatures, RSA keys under 2048 bits". Empty if not classified.
-func policyColumn(classification, reason string, also []string) string {
-	if classification == "" {
-		return ""
-	}
-	text := classification
-	if extra := extraReasons(reason); extra != "" {
-		text += " (" + extra + ")"
-	}
-	if len(also) > 0 {
-		text += "; also allows: " + strings.Join(also, ", ")
-	}
-	return text
-}
-
-// extraReasons is a verdict's reason without the names of the policy's
-// rules ("OpenSSL-1.1: ") and without "no post-quantum key exchange", which
-// the REASON column already explains.
-func extraReasons(reason string) string {
-	kept := []string{}
-	for _, part := range strings.Split(reason, "; ") {
-		if _, text, found := strings.Cut(part, ": "); found {
-			part = text
-		}
-		if part != "" && part != policy.NoPostQuantumReason {
-			kept = append(kept, part)
-		}
-	}
-	return strings.Join(kept, "; ")
 }
 
 // tableFindings leaves out of a findings list the lines about libraries and

@@ -62,7 +62,7 @@ func writeClient(w io.Writer, report *listener.Report, doc *document) error {
 		writeIKEClient(&text, report.IKE)
 	default:
 		// The client could not be read at all.
-		writeList(&text, "PROBLEMS", report.Problems)
+		writeList(&text, "PROBLEMS", "", report.Problems)
 	}
 
 	return writeOut(w, &text)
@@ -139,8 +139,8 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport) {
 	heading(text, "EXTENSIONS SENT (in order)")
 	line(text, 2, noneIfEmpty(strings.Join(report.Extensions, ", ")))
 
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // writeSSHClient writes every section of an SSH client report.
@@ -171,8 +171,8 @@ func writeSSHClient(text *document, report *sshscan.ClientReport) {
 	}
 	table(text, 2, rows)
 
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // writeIKEClient writes every section of an IKE (VPN) client report.
@@ -229,8 +229,8 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 	if report.Version == "IKEv2" {
 		algorithmSection(text, "SIGNATURE HASHES", report.SignatureHashes)
 	}
-	writeList(text, "FEATURES ANNOUNCED", report.Features)
-	writeList(text, "VENDOR IDS", report.VendorIDs)
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "FEATURES ANNOUNCED", "", report.Features)
+	writeList(text, "VENDOR IDS", "", report.VendorIDs)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }

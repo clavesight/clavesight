@@ -13,15 +13,13 @@ package output
 // a mistake in the escaping below could not run a script or load anything.
 //
 // Everything that comes from the machine scanned goes through
-// html.EscapeString. The classification words (recommended, acceptable,
-// non-compliant) are coloured, but never by colour alone: the word is still
-// there for anyone who cannot see the colour.
+// html.EscapeString. Verdicts (verdict.go) are coloured, but never by colour
+// alone: the word is still there for anyone who cannot see the colour.
 
 import (
 	"fmt"
 	"html"
 	"io"
-	"strings"
 
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -53,16 +51,16 @@ thead th { border-bottom: 2px solid #c8ccd0; }
 table.details th { font-weight: 600; white-space: nowrap; }
 p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
-.recommended { color: #1a7f37; font-weight: 600; }
-.acceptable { color: #9a6700; font-weight: 600; }
-.non-compliant, .unclassified { color: #cf222e; font-weight: 600; }
+.good { color: #1a7f37; font-weight: 600; }
+.fair { color: #9a6700; font-weight: 600; }
+.bad, .unknown { color: #cf222e; font-weight: 600; }
 @media (prefers-color-scheme: dark) {
   body { color: #e6edf3; background: #0d1117; }
   h2, th, td, thead th { border-color: #30363d; }
   p.note { color: #8b949e; }
-  .recommended { color: #3fb950; }
-  .acceptable { color: #d29922; }
-  .non-compliant, .unclassified { color: #f85149; }
+  .good { color: #3fb950; }
+  .fair { color: #d29922; }
+  .bad, .unknown { color: #f85149; }
 }
 </style>
 </head>
@@ -86,47 +84,17 @@ func writeHTMLPage(w io.Writer, text *document) error {
 	return err
 }
 
-// classWords are the words a classification starts with. A cell that
-// starts with one, followed by nothing, " (" (its reason) or ";" (more
-// after it, as in the host report's COMPLIANCE column: "non-compliant; also
-// allows: ..."), has it coloured. This means a scanned name that happens
-// to begin with the word is coloured too; that changes only its colour.
-var classWords = []string{"recommended", "acceptable", "non-compliant", "unclassified"}
-
-// summaryColours colours the words of the two summary lines at the top of a
-// TLS report, using the same green, amber and red as the classifications.
-// The first match wins, so a longer phrase comes before a shorter one that
-// starts the same way. "not yet" is red when there is no post-quantum key
-// exchange at all, and amber when the key exchange is fine and only the
-// certificate holds it back (match is what the cell must start with, word is
-// the part that is coloured). Like classWords, this colours any cell that
-// starts with the phrase; the word itself is always still there.
-var summaryColours = []struct{ match, word, class string }{
-	{"not yet (no post-quantum", "not yet", "non-compliant"},
-	{"not yet", "not yet", "acceptable"},
-	{"partly protected", "partly protected", "acceptable"},
-	{"protected", "protected", "recommended"},
-	{"exposed", "exposed", "non-compliant"},
-	{"PQC safe", "PQC safe", "recommended"},
-	{"PQC capable", "PQC capable", "recommended"},
-}
-
 // htmlText makes a value from the scan safe to put in the page: control
 // characters and line breaks become spaces, and < > & and quotes are
-// escaped. A classification word at the start is coloured.
+// escaped. A verdict (verdict.go) is coloured.
 func htmlText(value string) string {
-	flat := oneLine(value)
-	for _, word := range classWords {
-		if flat == word || strings.HasPrefix(flat, word+" (") || strings.HasPrefix(flat, word+";") {
-			return `<span class="` + word + `">` + word + `</span>` + html.EscapeString(flat[len(word):])
-		}
-	}
-	for _, colour := range summaryColours {
-		if strings.HasPrefix(flat, colour.match) {
-			return `<span class="` + colour.class + `">` + colour.word + `</span>` + html.EscapeString(flat[len(colour.word):])
-		}
-	}
-	return html.EscapeString(flat)
+	// oneLine is applied to the pieces, not the whole value, as it would
+	// remove the marks.
+	return drawVerdicts(value,
+		func(text string, _ bool) string { return html.EscapeString(oneLine(text)) },
+		func(level, word string) string {
+			return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
+		})
 }
 
 // closeList ends the bullet list, if one is open. Every other helper calls

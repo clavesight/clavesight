@@ -48,7 +48,7 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	}
 	packageManager := report.PackageManager
 	if packageManager == "" {
-		packageManager = "(none found)"
+		packageManager = "(none)"
 	}
 	rows := [][]string{{"Machine:", m.HostName}}
 	if machineID != "" {
@@ -78,12 +78,7 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.
-	sum := summariseHost(report.PQReadiness)
-	fmt.Fprintln(&text)
-	table(&text, 0, [][]string{
-		{"Harvest now, decrypt later:", sum.harvest},
-		{"Post-quantum status:", sum.status},
-	})
+	summaryLines(&text, summariseHost(report.PQReadiness))
 	// For a machine only: what the disk search covered, so the reader knows
 	// what the rest of the report covers before reading it.
 	writeDiskSearch(&text, report.DiskSearch)
@@ -111,8 +106,8 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	writeJava(&text, report.Java, report.PQReadiness)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
-	writeHostList(&text, "NOTES", "Other things the scan found worth knowing.", readableNotes(report.Notes))
-	writeHostList(&text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
+	writeList(&text, "NOTES", "Other things the scan found worth knowing.", readableNotes(report.Notes))
+	writeList(&text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
 
 	return writeOut(w, &text)
 }
@@ -135,8 +130,8 @@ func writeOtherFindings(text *document, report *hostscan.Report) {
 		}
 		return kept
 	}
-	writeHostList(text, "OTHER NON-COMPLIANT FINDINGS", "Non-compliant items not shown in the sections above.", other(report.NonCompliant))
-	writeHostList(text, "NOT COVERED BY POLICY", "Items the policy has no rule for, so they are neither compliant nor non-compliant.", other(report.NotCoveredByPolicy))
+	writeList(text, "OTHER NON-COMPLIANT FINDINGS", "Non-compliant items not shown in the sections above.", other(report.NonCompliant))
+	writeList(text, "NOT COVERED BY POLICY", "Items the policy has no rule for, so they are neither compliant nor non-compliant.", other(report.NotCoveredByPolicy))
 }
 
 // shownInItsSection says whether a finding is shown, with its verdict, in
@@ -158,23 +153,6 @@ func shownInItsSection(finding string) bool {
 		}
 	}
 	return false
-}
-
-// writeHostList writes a list section with the sentence explaining it, as
-// every section of the host report has. PROBLEMS is always written, saying
-// "(none)" when empty; any other empty list is left out.
-func writeHostList(text *document, title, sentence string, items []string) {
-	if len(items) == 0 && title != "PROBLEMS" {
-		return
-	}
-	heading(text, title)
-	explain(text, sentence)
-	if len(items) == 0 {
-		note(text, "(none)")
-	}
-	for _, item := range items {
-		bullet(text, item)
-	}
 }
 
 // writeHostPackages lists, on Windows, the installed programs that bring
@@ -369,7 +347,7 @@ func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 		}
 		subheading(text, section.title)
 		if section.note != "" {
-			line(text, 4, "("+section.note+")")
+			noteAt(text, 4, sentence(section.note))
 			continue
 		}
 		rows := [][]string{}
@@ -446,7 +424,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 			table(text, 6, rows)
 		}
 		if server.HostKeysUnreadable != "" {
-			line(text, 4, "(host keys may be incomplete: could not read "+server.HostKeysUnreadable+")")
+			noteAt(text, 4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
 		}
 
 		writeAuthorityKeys(text, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys)
@@ -687,7 +665,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
 		label(text, 2, title)
 		if len(rows) == 0 {
-			line(text, 4, "(none)")
+			noteAt(text, 4, "(none found)")
 			return
 		}
 		header := append(columns, "IN STORES")
@@ -788,16 +766,6 @@ func systemStoreName(stores []hostscan.TrustStore) string {
 	return "the system store"
 }
 
-// rootVerdict is a root key's classification, with the reason only when it
-// needs attention: every sound root key has the same long reason (no
-// post-quantum roots exist yet), which would only repeat.
-func rootVerdict(classification, reason string) string {
-	if classification == "acceptable" || classification == "recommended" {
-		return classification
-	}
-	return classText(classification, extraReasons(reason))
-}
-
 // writeJava describes the Java installations in one table, one row each:
 // what it is, whether it can use post-quantum key exchange, the policy's
 // verdict (with the weaknesses its settings still allow that the policy
@@ -881,7 +849,7 @@ func writeJava(text *document, installations []hostscan.Java, readiness *hostsca
 		if j.ProvidersNote != "" {
 			providers += " (" + j.ProvidersNote + ")"
 		}
-		trusted := "(none found)"
+		trusted := "(none)"
 		if j.TrustStore != "" {
 			trusted = j.TrustStore
 		}
@@ -949,13 +917,6 @@ func nonEmpty(values ...string) []string {
 		}
 	}
 	return kept
-}
-
-// notAssessed is shown where a classification would be, for something the
-// policy did not judge: "not assessed", with the reason in brackets if
-// there is one, in the same form as classText.
-func notAssessed(reason string) string {
-	return classText("not assessed", reason)
 }
 
 // withNote adds a note in brackets after a value, if there is one.

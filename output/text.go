@@ -183,12 +183,7 @@ func writeTLS(text *document, report *tlsscan.Report) {
 	}
 
 	// The two summary lines, then the findings that matter most.
-	sum := summarise(report)
-	fmt.Fprintln(text)
-	table(text, 0, [][]string{
-		{"Harvest now, decrypt later:", sum.harvest},
-		{"Post-quantum status:", sum.status},
-	})
+	summaryLines(text, summarise(report))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	// Protocol versions. Only supported versions are classified. The report
@@ -277,8 +272,8 @@ func writeTLS(text *document, report *tlsscan.Report) {
 		writeCertificate(text, i+1, certificate)
 	}
 
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // writeCertificate writes the details of one certificate and its chain.
@@ -423,14 +418,9 @@ func describeKey(key tlsscan.PublicKeyReport) string {
 
 // writeSSH writes every section of an SSH report.
 func writeSSH(text *document, report *sshscan.Report) {
-	sum := summariseSSH(report)
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Server banner:", noneIfEmpty(report.ServerBanner)}})
-	fmt.Fprintln(text)
-	table(text, 0, [][]string{
-		{"Harvest now, decrypt later:", sum.harvest},
-		{"Post-quantum status:", sum.status},
-	})
+	summaryLines(text, summariseSSH(report))
 
 	// The findings that matter most go first.
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
@@ -482,8 +472,8 @@ func writeSSH(text *document, report *sshscan.Report) {
 		table(text, 4, rows)
 	}
 
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // ---------------------------------------------------------------------------
@@ -493,12 +483,7 @@ func writeSSH(text *document, report *sshscan.Report) {
 // writeIKE writes every section of an IKE report.
 func writeIKE(text *document, report *ikescan.Report) {
 	// The two summary lines, then the findings that matter most.
-	sum := summariseIKE(report)
-	fmt.Fprintln(text)
-	table(text, 0, [][]string{
-		{"Harvest now, decrypt later:", sum.harvest},
-		{"Post-quantum status:", sum.status},
-	})
+	summaryLines(text, summariseIKE(report))
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	heading(text, "IKE VERSIONS")
@@ -543,14 +528,14 @@ func writeIKE(text *document, report *ikescan.Report) {
 
 	heading(text, "FEATURES ANNOUNCED")
 	if len(report.Features) == 0 {
-		note(text, "(none)")
+		note(text, "(none found)")
 	}
 	for _, feature := range report.Features {
 		bullet(text, feature)
 	}
 
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // ---------------------------------------------------------------------------
@@ -559,7 +544,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 
 // writeVNC writes a VNC server's security types. Any TLS results follow.
 func writeVNC(text *document, report *vncscan.Report) {
-	writeList(text, "VNC: NON-COMPLIANT FINDINGS", report.NonCompliant)
+	writeList(text, "VNC: NON-COMPLIANT FINDINGS", "", report.NonCompliant)
 	heading(text, "VNC SECURITY TYPES (RFB "+report.ProtocolVersion+")")
 	rows := [][]string{}
 	for _, t := range report.SecurityTypes {
@@ -574,16 +559,13 @@ func writeVNC(text *document, report *vncscan.Report) {
 			verdict = "see the TLS results"
 		}
 		if t.Classification != "" {
-			verdict = t.Classification
-			if t.Reason != "" {
-				verdict += " (" + t.Reason + ")"
-			}
+			verdict = classText(t.Classification, t.Reason)
 		}
 		rows = append(rows, []string{t.Name, size, verdict})
 	}
 	table(text, 2, rows)
-	writeList(text, "VNC NOTES", readableNotes(report.Notes))
-	writeList(text, "VNC PROBLEMS", report.Problems)
+	writeList(text, "VNC NOTES", "", readableNotes(report.Notes))
+	writeList(text, "VNC PROBLEMS", "", report.Problems)
 }
 
 // ---------------------------------------------------------------------------
@@ -606,8 +588,8 @@ func writeOracle(text *document, report *oraclescan.Report) {
 	table(text, 2, rows)
 
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // ---------------------------------------------------------------------------
@@ -632,8 +614,8 @@ func writePPTP(text *document, report *pptpscan.Report) {
 	table(text, 2, rows)
 
 	writeFindings(text, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
-	writeList(text, "NOTES", readableNotes(report.Notes))
-	writeList(text, "PROBLEMS", report.Problems)
+	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // algorithmSection writes a heading and a table of classified algorithms.
@@ -685,7 +667,7 @@ func writeFindings(text *document, nonCompliant []string, notCovered []string, p
 		bullet(text, finding)
 	}
 	// Gaps in the policy are only worth a section when there are some.
-	writeList(text, "NOT COVERED BY POLICY", notCovered)
+	writeList(text, "NOT COVERED BY POLICY", "", notCovered)
 }
 
 // readableNotes gives the notes a readable report shows: all of them but
@@ -702,24 +684,6 @@ func readableNotes(notes []string) []string {
 		}
 	}
 	return kept
-}
-
-// classText shows a classification with its reason, for example
-// "non-compliant (SHA-1: SHA-1 is deprecated)". Blank if not classified.
-func classText(classification string, reason string) string {
-	if reason == "" {
-		return classification
-	}
-	return classification + " (" + reason + ")"
-}
-
-// withClass is classText for adding to the end of a value, for example
-// "RSA 2048 bits [acceptable]". Blank if not classified.
-func withClass(classification string, reason string) string {
-	if classification == "" {
-		return ""
-	}
-	return " [" + classText(classification, reason) + "]"
 }
 
 // ---------------------------------------------------------------------------
@@ -796,7 +760,7 @@ func table(text *document, indent int, rows [][]string) {
 	for _, row := range rows {
 		cells := []string{}
 		for _, cell := range row {
-			cells = append(cells, oneLine(cell))
+			cells = append(cells, oneLine(plainVerdicts(cell)))
 		}
 		fmt.Fprintf(columns, "%s%s\n", padding, strings.Join(cells, "\t"))
 	}
@@ -903,7 +867,7 @@ func line(text *document, indent int, words string) {
 		return
 	}
 	if text.markdown {
-		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(words))
+		fmt.Fprintf(text, "\n%s\n", markdownVerdicts(words))
 		return
 	}
 	fmt.Fprintln(text, strings.Repeat(" ", indent)+words)
@@ -916,19 +880,23 @@ func bullet(text *document, line string) {
 		return
 	}
 	if text.markdown {
-		fmt.Fprintln(text, "- "+mdtext.Escape(line))
+		fmt.Fprintln(text, "- "+markdownVerdicts(line))
 		return
 	}
-	fmt.Fprintf(text, "  * %s\n", oneLine(line))
+	fmt.Fprintf(text, "  * %s\n", oneLine(plainVerdicts(line)))
 }
 
 // printable replaces control characters with spaces, keeping line breaks.
 // Names, banners and certificate fields come from the machines scanned
 // (in listening mode, from anyone who connects). Left in, control codes
 // could make the terminal change its title, clear the screen or write
-// over lines of the report.
+// over lines of the report. It also removes any verdict marks left over
+// (verdict.go).
 func printable(text string) string {
 	return strings.Map(func(r rune) rune {
+		if r >= 0xE000 && r <= 0xE002 {
+			return -1 // a verdict mark (verdictStart, verdictSplit, verdictEnd)
+		}
 		if r != '\n' && (r < ' ' || (r >= 0x7f && r < 0xa0)) {
 			return ' '
 		}
@@ -943,17 +911,21 @@ func oneLine(text string) string {
 	return printable(strings.ReplaceAll(text, "\n", " "))
 }
 
-// writeList writes a section of bullet points. Empty lists are left out,
-// except that "no problems" is worth saying.
-func writeList(text *document, title string, items []string) {
-	if len(items) == 0 {
-		if title == "PROBLEMS" {
-			heading(text, title)
-			note(text, "(none)")
-		}
+// writeList writes a section of bullet points, with a sentence under the
+// heading saying what the section covers, if one is given (explain). An
+// empty list is left out, except PROBLEMS, which says "(none)": that the
+// scan had no problems is worth saying.
+func writeList(text *document, title, sentence string, items []string) {
+	if len(items) == 0 && title != "PROBLEMS" {
 		return
 	}
 	heading(text, title)
+	if sentence != "" {
+		explain(text, sentence)
+	}
+	if len(items) == 0 {
+		note(text, "(none)")
+	}
 	for _, item := range items {
 		bullet(text, item)
 	}
@@ -978,7 +950,24 @@ func yesNo(value bool) string {
 	return "no"
 }
 
-// noneIfEmpty shows "(none)" instead of a blank.
+// sentence makes a short explanation into a sentence for a note: a capital
+// first letter and a full stop.
+func sentence(words string) string {
+	if words == "" {
+		return ""
+	}
+	words = strings.ToUpper(words[:1]) + words[1:]
+	if !strings.HasSuffix(words, ".") {
+		words += "."
+	}
+	return words
+}
+
+// noneIfEmpty shows "(none)" instead of a blank. The rule for every report:
+// "(none)" is an empty value (Package: (none)), and also an empty
+// NON-COMPLIANT FINDINGS or PROBLEMS section; "(none found)" is a table,
+// list or section where the scan looked and found nothing (table writes it
+// itself).
 func noneIfEmpty(value string) string {
 	if value == "" {
 		return "(none)"

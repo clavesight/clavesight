@@ -32,7 +32,7 @@ var (
 	}
 	allowedClasses = map[string]bool{
 		"label": true, "note": true, "details": true,
-		"recommended": true, "acceptable": true, "non-compliant": true, "unclassified": true,
+		"good": true, "fair": true, "bad": true, "unknown": true,
 	}
 )
 
@@ -104,8 +104,8 @@ func TestWriteHTMLTLS(t *testing.T) {
 		"<!DOCTYPE html>", "<title>Clavesight report</title>", "<h1>Clavesight report</h1>",
 		`<tr><th scope="row">Target:</th><td>example.test port 443 (IP address 192.0.2.1)</td></tr>`,
 		"<h2>NON-COMPLIANT FINDINGS</h2>\n<ul>\n<li>Certificate key: ECDSA P-256 (moving away from P-256)</li>\n</ul>",
-		`<tr><td>TLS 1.2</td><td>yes</td><td><span class="acceptable">acceptable</span></td></tr>`,
-		`<tr><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="recommended">recommended</span></td></tr>`,
+		`<tr><td>TLS 1.2</td><td>yes</td><td><span class="fair">acceptable</span></td></tr>`,
+		`<tr><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>`,
 		`<thead><tr><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
 		`<th scope="row">Trusted:</th><td>no: x509: certificate signed by unknown authority</td>`,
 		`<h3>TLS 1.2 and older: ECDHE curves</h3>`, `<p class="note">(none found)</p>`,
@@ -156,17 +156,22 @@ func TestHTMLOfEverythingIsSafe(t *testing.T) {
 	}
 }
 
-// TestHTMLClassificationColour: only a classification word at the start of
-// a value is coloured, and the word stays in the text.
+// TestHTMLClassificationColour: only a verdict is coloured (a word made by
+// classText), never the same word in other text, and the word stays in the
+// text.
 func TestHTMLClassificationColour(t *testing.T) {
 	for value, want := range map[string]string{
-		"recommended":                       `<span class="recommended">recommended</span>`,
-		"non-compliant (SHA-1: old)":        `<span class="non-compliant">non-compliant</span> (SHA-1: old)`,
-		"acceptable":                        `<span class="acceptable">acceptable</span>`,
-		"non-compliant; also allows: SHA-1": `<span class="non-compliant">non-compliant</span>; also allows: SHA-1`,
-		"recommendedly not":                 "recommendedly not",
-		"RSA 2048 [acceptable (fine)]":      "RSA 2048 [acceptable (fine)]",
-		"<b>x</b> & \"y\"":                  "&lt;b&gt;x&lt;/b&gt; &amp; &#34;y&#34;",
+		classText("recommended", ""):                         `<span class="good">recommended</span>`,
+		classText("non-compliant", "SHA-1: old"):             `<span class="bad">non-compliant</span> (SHA-1: old)`,
+		classText("acceptable", ""):                          `<span class="fair">acceptable</span>`,
+		classText("unclassified", ""):                        `<span class="unknown">unclassified</span>`,
+		policyColumn("non-compliant", "", []string{"SHA-1"}): `<span class="bad">non-compliant</span>; also allows: SHA-1`,
+		"RSA 2048" + withClass("acceptable", "fine"):         `RSA 2048 [<span class="fair">acceptable</span> (fine)]`,
+		notAssessed(""):                                      "not assessed",
+		"recommended":                                        "recommended",
+		"non-compliant (SHA-1: old)":                         "non-compliant (SHA-1: old)",
+		"<b>x</b> & \"y\"":                                   "&lt;b&gt;x&lt;/b&gt; &amp; &#34;y&#34;",
+		classText("non-compliant", "<b>x</b>"):               `<span class="bad">non-compliant</span> (&lt;b&gt;x&lt;/b&gt;)`,
 	} {
 		if got := htmlText(value); got != want {
 			t.Errorf("htmlText(%q) = %q, want %q", value, got, want)

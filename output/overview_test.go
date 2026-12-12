@@ -50,17 +50,18 @@ func TestSummarise(t *testing.T) {
 // post-quantum key exchange either.
 func TestSummaryColours(t *testing.T) {
 	cases := map[string]string{
-		"protected (X25519MLKEM768)":                   `<span class="recommended">protected</span> (X25519MLKEM768)`,
-		"partly protected (X25519MLKEM768; classical)": `<span class="acceptable">partly protected</span> (X25519MLKEM768; classical)`,
-		"exposed (no post-quantum key exchange)":       `<span class="non-compliant">exposed</span> (no post-quantum key exchange)`,
-		"not yet (certificate is classical)":           `<span class="acceptable">not yet</span> (certificate is classical)`,
-		"not yet (no post-quantum key exchange)":       `<span class="non-compliant">not yet</span> (no post-quantum key exchange)`,
-		"PQC capable (classical still accepted)":       `<span class="recommended">PQC capable</span> (classical still accepted)`,
-		"unknown":                                      `unknown`,
+		"protected (X25519MLKEM768)":                   `<span class="good">protected</span> (X25519MLKEM768)`,
+		"partly protected (X25519MLKEM768; classical)": `<span class="fair">partly protected</span> (X25519MLKEM768; classical)`,
+		"exposed (no post-quantum key exchange)":       `<span class="bad">exposed</span> (no post-quantum key exchange)`,
+		"not yet (certificate is classical)":           `<span class="fair">not yet</span> (certificate is classical)`,
+		"not yet (no post-quantum key exchange)":       `<span class="bad">not yet</span> (no post-quantum key exchange)`,
+		"PQC capable (classical still accepted)":       `<span class="good">PQC capable</span> (classical still accepted)`,
+		"unknown":                                      `<span class="unknown">unknown</span>`,
+		"not assessed (the key is not checked)":        `not assessed (the key is not checked)`,
 	}
 	for in, want := range cases {
-		if got := htmlText(in); got != want {
-			t.Errorf("htmlText(%q) = %q, want %q", in, got, want)
+		if got := htmlText(summaryValue(in)); got != want {
+			t.Errorf("htmlText(summaryValue(%q)) = %q, want %q", in, got, want)
 		}
 	}
 }
