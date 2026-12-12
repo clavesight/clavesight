@@ -89,7 +89,7 @@ func addFinding(list []finding, new finding) []finding {
 // ones first, then the acceptable ones, grouped as nonCompliantLines groups
 // its findings. Each line says which of the two it is, with the reason if
 // the policy gives one: "Key exchange: mlkem768x25519-sha256 (recommended)",
-// "Key exchange (2): sntrup761x25519-sha512, ... (acceptable; sntrup761:
+// "2 key exchanges: sntrup761x25519-sha512, ... (acceptable; sntrup761:
 // post-quantum, but not NIST-standardised)".
 func (f *findings) compliantLines() []string {
 	lines := []string{}
@@ -115,7 +115,7 @@ func (f *findings) compliantLines() []string {
 // nonCompliantLines makes the summary of non-compliant findings. Two or more
 // findings of one category for the same reason become one line, so that a
 // server's thirty cipher suites do not bury the findings that need a
-// different fix: "TLS 1.2 cipher suite (4): TLS_RSA_WITH_AES_256_GCM_SHA384,
+// different fix: "4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384,
 // ... (RSA-key-transport: no forward secrecy; quantum-vulnerable)". The
 // full list stays in the report itself, where each item has its own verdict.
 func (f *findings) nonCompliantLines() []string {
@@ -143,10 +143,39 @@ func groupedLines(list []finding) []string {
 		case len(names) == 1:
 			lines = append(lines, first.line)
 		default:
-			lines = append(lines, fmt.Sprintf("%s (%d): %s (%s)", first.category, len(names), strings.Join(names, ", "), groupReason(first.reason)))
+			// The count goes first, in words a reader needs no key for:
+			// "10 TLS 1.3 key exchange groups: x25519, ... (reason)".
+			line := fmt.Sprintf("%d %s: %s", len(names), pluralCategory(first.category), strings.Join(names, ", "))
+			if reason := groupReason(first.reason); reason != "" {
+				line += " (" + reason + ")"
+			}
+			lines = append(lines, line)
 		}
 	}
 	return lines
+}
+
+// pluralCategory gives a category's name as it reads after a number:
+// "Key exchange" becomes "key exchanges", "TLS 1.2 cipher suite" becomes
+// "TLS 1.2 cipher suites". The first letter goes to lower case unless the
+// name starts with an abbreviation (TLS, IKE, PRF), which keeps its
+// capitals. Most names only need an "s"; the few that do not are listed.
+func pluralCategory(category string) string {
+	irregular := map[string]string{
+		"Encryption":     "encryption algorithms",
+		"Integrity":      "integrity algorithms",
+		"Signature hash": "signature hashes",
+	}
+	if plural, found := irregular[category]; found {
+		return plural
+	}
+	plural := category + "s"
+	// "Key exchange" starts with a capital followed by a small letter, so
+	// it is an ordinary word; "TLS ..." and "PRF" are abbreviations.
+	if len(plural) >= 2 && plural[1] >= 'a' && plural[1] <= 'z' {
+		plural = strings.ToLower(plural[:1]) + plural[1:]
+	}
+	return plural
 }
 
 // groupReason is a finding's reason as a group of findings shares it. The

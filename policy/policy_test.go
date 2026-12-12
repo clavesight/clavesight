@@ -825,8 +825,8 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 	Default().ApplyTLS(report)
 
 	want := []string{
-		"TLS 1.2 cipher suite (2): TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)",
-		"TLS 1.2 cipher suite (2): TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_256_CCM (RSA-key-transport: no forward secrecy; quantum-vulnerable)",
+		"2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)",
+		"2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_256_CCM (RSA-key-transport: no forward secrecy; quantum-vulnerable)",
 	}
 	if !slices.Equal(report.NonCompliant, want) {
 		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.NonCompliant, "\n"), strings.Join(want, "\n"))
@@ -848,7 +848,7 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 	Default().ApplyTLS(report)
 
 	want := []string{
-		"TLS 1.3 cipher suite (2): TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)",
+		"2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)",
 		"TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)",
 	}
 	if !slices.Equal(report.Compliant, want) {
@@ -880,7 +880,7 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 		t.Errorf("each group keeps its own verdict: %+v", groups)
 	}
 	all := strings.Join(report.NonCompliant, "\n")
-	want := "TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (quantum-vulnerable)"
+	want := "2 TLS 1.3 key exchange groups: x25519, secp256r1 (P-256) (quantum-vulnerable)"
 	if !strings.Contains(all, want) {
 		t.Errorf("no grouped line %q in:\n%s", want, all)
 	}
@@ -967,5 +967,23 @@ func TestVersionReasonDoesNotRepeatItsName(t *testing.T) {
 	}
 	if len(report.NonCompliant) != 1 || !strings.Contains(report.NonCompliant[0], "TLS 1.2 (no post-quantum key exchange)") {
 		t.Errorf("non-compliant = %q", report.NonCompliant)
+	}
+}
+
+// TestPluralCategory: a category reads correctly after a number, with
+// abbreviations keeping their capitals and the irregular plurals right.
+func TestPluralCategory(t *testing.T) {
+	for category, want := range map[string]string{
+		"Key exchange":               "key exchanges",
+		"TLS 1.3 key exchange group": "TLS 1.3 key exchange groups",
+		"PRF":                        "PRFs",
+		"IKE version":                "IKE versions",
+		"Integrity":                  "integrity algorithms",
+		"Encryption":                 "encryption algorithms",
+		"Signature hash":             "signature hashes",
+	} {
+		if got := pluralCategory(category); got != want {
+			t.Errorf("pluralCategory(%q) = %q, want %q", category, got, want)
+		}
 	}
 }

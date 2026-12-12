@@ -150,13 +150,13 @@ COMPLIANT FINDINGS
 ------------------
   * Protocol version: TLS 1.3 (recommended)
   * TLS 1.3 key exchange group: X25519MLKEM768 (recommended)
-  * TLS 1.3 cipher suite (2): TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)
+  * 2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)
   * TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
 
 NON-COMPLIANT FINDINGS
 ----------------------
   * Protocol version: TLS 1.2 (no post-quantum key exchange)
-  * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (quantum-vulnerable)
+  * 2 TLS 1.3 key exchange groups: x25519, secp256r1 (P-256) (quantum-vulnerable)
   * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE, ECDSA: quantum-vulnerable; HMAC-SHA-1: deprecated)
   * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA, P-256: quantum-vulnerable)
 
@@ -432,8 +432,9 @@ public-key parts an item uses (ECDHE and RSA, or DHE and RSA) does not split
 a line, since the fix is the same, so the reason is given simply as
 "quantum-vulnerable". A finding that fails for another reason as well (a small
 key, SHA-1, no forward secrecy) is on a line with the others that share that
-reason, apart from the rest, because it needs a different fix; for example
-`TLS 1.2 cipher suite (2): TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
+reason, apart from the rest, because it needs a different fix. A line for
+more than one item starts with how many there are; for example
+`2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
 TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)`.
 Each item in the full report, the JSON and the CBOM still has its own
 verdict.
