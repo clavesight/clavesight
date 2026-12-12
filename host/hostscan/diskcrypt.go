@@ -9,10 +9,10 @@ package hostscan
 import (
 	"errors"
 	"runtime"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/host/diskcrypt"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // EncryptedVolume is one encrypted volume.
@@ -122,7 +122,7 @@ func diskParts(d *DiskEncryption) []PQPart {
 		parts = append(parts, PQPart{Protocol: "Disk", What: "encrypted volumes", PostQuantum: ReadyUnknown, Why: d.NotChecked})
 	}
 	if d.DisksNotReadable > 0 {
-		parts = append(parts, PQPart{Protocol: "Disk", What: strconv.Itoa(d.DisksNotReadable) + " disk(s) not readable",
+		parts = append(parts, PQPart{Protocol: "Disk", What: wording.Count(d.DisksNotReadable, "disk") + " not readable",
 			PostQuantum: ReadyUnknown, Why: "run as root to look for encrypted volumes that are not open"})
 	}
 	return parts

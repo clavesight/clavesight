@@ -107,7 +107,7 @@ func TestWriteHTMLTLS(t *testing.T) {
 		`<tr><td>TLS 1.2</td><td>yes</td><td><span class="fair">acceptable</span></td></tr>`,
 		`<tr><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>`,
 		`<thead><tr><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
-		`<th scope="row">Trusted:</th><td>no: x509: certificate signed by unknown authority</td>`,
+		`<th scope="row">Trusted:</th><td>no: it does not lead to a certificate authority this machine trusts</td>`,
 		`<h3>TLS 1.2 and older: ECDHE curves</h3>`, `<p class="note">(none found)</p>`,
 		"<li>something odd</li>", "</body>\n</html>\n",
 	} {

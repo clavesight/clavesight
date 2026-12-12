@@ -196,7 +196,7 @@ func (s *Scanner) Scan() *Report {
 				"using x25519, P-256, P-384 or P-521 key exchange")
 		}
 		report.Notes = append(report.Notes,
-			"TLS 1.3 signature schemes: the server agreed to proceed using the listed scheme(s). "+
+			"TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. "+
 				"The signature itself is encrypted in TLS 1.3, so it was not verified directly.")
 	}
 	if supported[versionTLS12] {
@@ -249,8 +249,8 @@ func (s *Scanner) Scan() *Report {
 
 	// General notes about what this tool can and cannot see.
 	report.Notes = append(report.Notes,
-		"The line under each cipher suite list says whether the order is the server's own preference or only the order this tool offered them in.",
-		"Only the cipher suites, groups and signature schemes this tool knows about are tested; anything else the server supports is not shown.",
+		"The line under each cipher suite list says whether the order is the server's own preference or only the order clavesight offered them in.",
+		"Only the cipher suites, groups and signature schemes clavesight knows about are tested; anything else the server supports is not shown.",
 		"SSL 2.0 and SSL 3.0 are not tested.")
 
 	report.Problems = s.problems

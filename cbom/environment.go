@@ -39,6 +39,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // BuildEnvironment makes one CBOM from the newest result for each server
@@ -49,7 +50,7 @@ func BuildEnvironment(servers, clients, hosts []results.Record, failed []string,
 		Type:        "application",
 		BOMRef:      "environment",
 		Name:        "environment",
-		Description: fmt.Sprintf("%d server(s), %d client(s) and %d host(s) scanned by clavesight", len(servers), len(clients), len(hosts)),
+		Description: wording.Count(len(servers), "server") + ", " + wording.Count(len(clients), "client") + " and " + wording.Count(len(hosts), "host") + " scanned by clavesight",
 		Properties:  []Property{{"clavesight:results-file", source}},
 	}
 	b := newBuilder(time.Now(), subject)
@@ -302,7 +303,7 @@ func readinessTotals(hosts []results.Record) []Property {
 				parts = append(parts, fmt.Sprintf("%d %s", counts[answer], hostscan.AnswerWord(answer)))
 			}
 		}
-		return fmt.Sprintf("%d host(s): %s", len(hosts), strings.Join(parts, ", "))
+		return wording.Count(len(hosts), "host") + ": " + strings.Join(parts, ", ")
 	}
 	return []Property{
 		{"clavesight:pq-readiness-tls-hosts", count(func(r *hostscan.PQReadiness) string { return r.TLS })},

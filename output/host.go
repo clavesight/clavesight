@@ -14,6 +14,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/policy"
 )
 
 // WriteHostText writes one host report as plain text.
@@ -1038,7 +1039,7 @@ func writeCertificates(text *document, certificates []hostscan.MachineCertificat
 		if c.SelfSigned {
 			rows = append(rows, []string{"Signature:", "self-signed"})
 		} else {
-			rows = append(rows, []string{"Signature:", c.SignatureAlgorithm + withClass(c.SignatureClass, c.SignatureReason)})
+			rows = append(rows, []string{"Signature:", policy.SignatureName(c.SignatureAlgorithm) + withClass(c.SignatureClass, c.SignatureReason)})
 		}
 		for _, link := range c.Chain {
 			what := "intermediate"
@@ -1049,7 +1050,7 @@ func writeCertificates(text *document, certificates []hostscan.MachineCertificat
 			// signature is not relied on; an intermediate's key and
 			// signature are judged here.
 			keyWords := keyText(link.PublicKey.Algorithm, link.PublicKey.Bits, link.PublicKey.Curve)
-			signature := link.SignatureAlgorithm
+			signature := policy.SignatureName(link.SignatureAlgorithm)
 			if !link.Root {
 				keyWords += withClass(link.PublicKey.Classification, link.PublicKey.Reason)
 				signature += withClass(link.SignatureClass, link.SignatureReason)

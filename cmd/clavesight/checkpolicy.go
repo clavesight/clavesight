@@ -9,6 +9,7 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // checkPolicyUse is "clavesight -policy my.json -check-policy results.jsonl":
@@ -45,14 +46,14 @@ func checkPolicyUse(path, site string, pol *policy.Policy) error {
 		hostscan.Reclassify(record.Host, pol)
 	}
 
-	fmt.Printf("Policy %s, checked against the newest results in %s (%d server(s), %d client(s), %d host(s)).\n",
-		pol.Source, path, len(servers), len(clients), len(hosts))
+	fmt.Printf("Policy %s, checked against the newest results in %s (%s, %s, %s).\n",
+		pol.Source, path, wording.Count(len(servers), "server"), wording.Count(len(clients), "client"), wording.Count(len(hosts), "host"))
 	unused := pol.UnusedRules()
 	if len(unused) == 0 {
 		fmt.Println("Every rule in the policy file decided something.")
 		return nil
 	}
-	fmt.Printf("%d rule(s) in the policy file decided nothing:\n", len(unused))
+	fmt.Printf("%s in the policy file decided nothing:\n", wording.Count(len(unused), "rule"))
 	for _, rule := range unused {
 		fmt.Println("  " + rule)
 	}

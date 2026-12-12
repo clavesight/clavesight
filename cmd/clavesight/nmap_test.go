@@ -85,7 +85,7 @@ func TestParseNmapXMLMistakes(t *testing.T) {
 	stopped := nmapSample[:strings.Index(nmapSample, `<host><status state="up"/>
 <address addr="192.0.2.7"`)+40] // nmap stopped part-way through a host
 	tests := map[string]string{
-		stopped:                    "ends early, after 2 host(s)",
+		stopped:                    "ends early, after 2 hosts",
 		"<html><body>hello</body>": "not nmap's output",
 		"<nmaprun><host><status state=\"up\"/><address addr=\"192.0.2.1\" addrtype=\"ipv4\"/></host></nmaprun>": "no open ports",
 		"<nmaprun <<": "not nmap's output",
@@ -145,7 +145,7 @@ func TestConvertNmap(t *testing.T) {
 #   clavesight -targets <this file>
 # Settings can follow the port on a line: protocol=, sni=, site=, openvpn-key=, timeout= and redirect-check=.
 #
-# 4 line(s) below are commented out and marked LEFT OUT: their port or service
+# 4 lines below are commented out and marked LEFT OUT: their port or service
 # can misbehave when probed (printers, industrial and medical equipment).
 # Review them. To scan one, delete the "# " at the start of its line.
 
@@ -166,7 +166,7 @@ func TestConvertNmap(t *testing.T) {
 		t.Errorf("written %d, left out %d, unusable %d", list.Written, list.leftOutTotal(), list.Unusable)
 	}
 	summary := list.Summary("scan.xml")
-	for _, want := range []string{"Wrote 5 target(s) from scan.xml", "4 line(s) were commented out",
+	for _, want := range []string{"Wrote 5 targets from scan.xml", "4 lines were commented out",
 		"industrial control (1), medical equipment (1), printer (2)", `delete the "# "`, "1 entry(ies) were skipped"} {
 		if !strings.Contains(summary, want) {
 			t.Errorf("the summary lacks %q:\n%s", want, summary)

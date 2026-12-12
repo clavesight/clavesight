@@ -31,10 +31,10 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // Kinds of store.
@@ -646,8 +646,5 @@ func contentKey(certificates []*x509.Certificate) string {
 
 // pluralCertificates says "1 certificate" or "3 certificates".
 func pluralCertificates(count int) string {
-	if count == 1 {
-		return "1 certificate"
-	}
-	return strconv.Itoa(count) + " certificates"
+	return wording.Count(count, "certificate")
 }

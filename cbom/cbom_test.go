@@ -1127,7 +1127,7 @@ func TestReadinessAndProvides(t *testing.T) {
 		t.Error("Java's provides kept its one-host ref")
 	}
 	metadata := fmt.Sprint(env.Metadata.Properties)
-	for _, wantText := range []string{"2 host(s): 1 partly, 1 not summarised", "2 host(s): 1 ready, 1 not summarised"} {
+	for _, wantText := range []string{"2 hosts: 1 partly, 1 not summarised", "2 hosts: 1 ready, 1 not summarised"} {
 		if !strings.Contains(metadata, wantText) {
 			t.Errorf("missing %q in %s", wantText, metadata)
 		}

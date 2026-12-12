@@ -95,7 +95,7 @@ func TestWriteMarkdownTLS(t *testing.T) {
 		"| NAME | KEY EXCHANGE | AUTHENTICATION | ID | CLASSIFICATION |\n|---|---|---|---|---|\n",
 		"| TLS\\_ECDHE\\_RSA\\_WITH\\_AES\\_128\\_GCM\\_SHA256 | ECDHE | RSA | 0xC02F |  |\n",
 		"- **Subject:** CN=example.test\n",
-		"- **Trusted:** no: x509: certificate signed by unknown authority\n",
+		"- **Trusted:** no: it does not lead to a certificate authority this machine trusts\n",
 		"### TLS 1.2 and older: ECDHE curves\n\n(none found)\n",
 		"- something odd\n",
 	} {

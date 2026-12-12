@@ -144,13 +144,13 @@ CLAVESIGHT REPORT
 Target:     example.com port 443 (IP address 192.0.2.10)
 Service:    HTTPS (TLS)
 Scanned:    2026-12-06 16:24:19 UTC, took 2.2 seconds
-Policy:     clavesight built-in policy, version 2026-12-11 (built-in)
+Policy:     clavesight built-in policy, version 2026-12-12 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
   * Protocol version: TLS 1.2 (no post-quantum key exchange)
   * TLS 1.3 key exchange group (2): x25519, secp256r1 (P-256) (quantum-vulnerable)
-  * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE, ECDSA: quantum-vulnerable; HMAC-SHA-1: SHA-1 is deprecated)
+  * TLS 1.2 cipher suite: TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (ECDHE, ECDSA: quantum-vulnerable; HMAC-SHA-1: deprecated)
   * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA, P-256: quantum-vulnerable)
 
 PROTOCOL VERSIONS
@@ -418,12 +418,17 @@ findings, and that is the point: they are the places that will need to change.
 
 So that a good server does not show a wall of red beside its one hybrid group,
 the summary at the top of a report puts the findings of one kind that fail
-*only* because they use classical public-key cryptography on one line: every
-x25519 or P-256 group the server also accepts, every ECDHE cipher suite, every
-RSA signature scheme. A finding that fails for another reason as well (a
-small key, SHA-1, no forward secrecy) stays on its own line, because it needs
-a different fix. Each item in the full report, the JSON and the CBOM still
-has its own verdict.
+for the same reason on one line: every x25519 or P-256 group the server also
+accepts, every ECDHE cipher suite, every RSA signature scheme. Which classical
+public-key parts an item uses (ECDHE and RSA, or DHE and RSA) does not split
+a line, since the fix is the same, so the reason is given simply as
+"quantum-vulnerable". A finding that fails for another reason as well (a small
+key, SHA-1, no forward secrecy) is on a line with the others that share that
+reason, apart from the rest, because it needs a different fix; for example
+`TLS 1.2 cipher suite (2): TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
+TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)`.
+Each item in the full report, the JSON and the CBOM still has its own
+verdict.
 Whether a system could move at all is the separate readiness answer (see
 [Post-quantum readiness report](#post-quantum-readiness-report)). If you need
 to accept classical cryptography for now, change the policy (below).
@@ -543,10 +548,11 @@ which the built-in policy accepts:
 }
 ```
 
-A certificate's signature algorithm, such as `ECDSA-SHA256`, does not
+A certificate's signature algorithm, such as ECDSA with SHA-256, does not
 say which curve signed it. clavesight therefore finds the certificate
 that did (by checking the signature), and shows the signature with its
-key, for example `ECDSA-SHA256 by ECDSA P-256`. The signing key itself
+key, for example `ECDSA with SHA-256 by ECDSA P-256` (the CBOM uses the
+shorter `ECDSA-SHA256 by ECDSA P-256`). The signing key itself
 is classified once, on its own certificate under its own role, not again
 in every signature it made: a flagged intermediate is reported once, on its
 own certificate, and not again on each server certificate it signed.
@@ -866,7 +872,7 @@ client in the file:
   behind a load balancer or address translation cannot be matched. The
   metadata counts the servers linked, for example `2 of 5`.
 - **Post-quantum readiness of the hosts:** the metadata counts the hosts
-  by their answer, for example `3 host(s): 2 partly, 1 no` for TLS,
+  by their answer, for example `3 hosts: 2 partly, 1 not ready` for TLS,
   and each host carries its own answer and reasons.
 - **Failures:** targets whose latest scan failed are listed, so gaps are
   visible.

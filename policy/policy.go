@@ -84,19 +84,6 @@ const (
 	ProtocolHost = "host"
 )
 
-// quantumPrimitives lists the primitives that are broken by a quantum
-// computer (Shor's algorithm) and for no other reason: classical public-key
-// cryptography of a size that is otherwise sound. A small key (RSA-1024,
-// FFDH-1024) is not here, because it is weak without a quantum computer too.
-var quantumPrimitives = map[string]bool{
-	"RSA": true, "RSA-2048": true, "RSA-3072": true, "RSA-4096": true,
-	"ECDSA": true, "Ed25519": true, "Ed448": true,
-	"X25519": true, "X448": true, "P-256": true, "P-384": true, "P-521": true,
-	"secp256k1": true, "brainpoolP256r1": true, "brainpoolP384r1": true, "brainpoolP512r1": true,
-	"ECDHE": true, "DHE": true, "FFDH-2048": true, "FFDH-3072": true, "FFDH-4096": true,
-	"FFDH-6144": true, "FFDH-8192": true, "FFDH-server-chosen": true,
-}
-
 // Uses, for the "uses" part of a policy file. Each place that classifies
 // something says which use it is (see apply.go); things with no use, such
 // as cipher suites and protocol versions, follow the general rules only.
@@ -217,12 +204,6 @@ type Policy struct {
 type Verdict struct {
 	Classification string
 	Reason         string
-	// QuantumOnly is true when the algorithm is non-compliant only because
-	// it relies on classical public-key cryptography (see
-	// quantumPrimitives), and for no other reason such as a small key or a
-	// deprecated hash. The summary of non-compliant findings groups these
-	// (see findings.nonCompliantLines).
-	QuantumOnly bool
 }
 
 // DefaultJSON returns the built-in policy file's text.
@@ -510,10 +491,10 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// A rule for this exact algorithm wins.
 	if rule, found := p.Algorithms[protocol][name]; found {
 		p.noteUse("algorithms", protocol, name)
-		return Verdict{rule.Classification, rule.Reason, false}
+		return Verdict{rule.Classification, rule.Reason}
 	}
 	if len(primitives) == 0 {
-		return Verdict{Unclassified, "not covered by the policy", false}
+		return Verdict{Unclassified, "not covered by the policy"}
 	}
 
 	// Otherwise: the worst of the primitives. Unknown primitives are
@@ -532,7 +513,6 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	worst := ""
 	var reasons []primitiveReason
 	unknown := []string{}
-	quantumOnly := true // until a non-compliant primitive has another reason
 	for _, primitive := range primitives {
 		primitiveUse := use
 		if hybrid && !postQuantumKEMs[primitive] {
@@ -542,9 +522,6 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 		if !found {
 			unknown = append(unknown, primitive)
 			continue
-		}
-		if rule.Classification == NonCompliant && !quantumPrimitives[primitive] {
-			quantumOnly = false
 		}
 		switch {
 		case worst == "" || severity(rule.Classification) > severity(worst):
@@ -559,9 +536,9 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// An unknown primitive makes the result "unclassified", unless a
 	// known one already makes it non-compliant.
 	if len(unknown) > 0 && worst != NonCompliant {
-		return Verdict{Unclassified, "not covered by the policy: " + strings.Join(unknown, ", "), false}
+		return Verdict{Unclassified, "not covered by the policy: " + strings.Join(unknown, ", ")}
 	}
-	return Verdict{worst, joinReasons(reasons), worst == NonCompliant && quantumOnly}
+	return Verdict{worst, joinReasons(reasons)}
 }
 
 // ruleFor finds the rule for a primitive used in the given way: the most
@@ -617,12 +594,21 @@ type primitiveReason struct {
 // same reason are kept together, so that an algorithm made of several
 // classical public-key parts says "ECDHE, RSA: classical public-key
 // cryptography: broken by ..." once, not once for each.
+//
+// A primitive that only narrows one already listed for the same reason is
+// left out: an RSA 3072 key has the primitives "RSA" and "RSA-3072", and
+// "RSA, RSA-3072: quantum-vulnerable" would say RSA twice.
 func addReason(reasons []primitiveReason, primitive string, text string) []primitiveReason {
 	if text == "" {
 		return reasons
 	}
 	for i := range reasons {
 		if reasons[i].text == text {
+			for _, listed := range reasons[i].primitives {
+				if strings.HasPrefix(primitive, listed+"-") {
+					return reasons
+				}
+			}
 			reasons[i].primitives = append(reasons[i].primitives, primitive)
 			return reasons
 		}

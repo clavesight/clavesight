@@ -11,6 +11,7 @@ package sshscan
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -42,7 +43,6 @@ func (s *Scanner) Scan() *Report {
 		NotCoveredByPolicy: []string{},
 		Notes: []string{
 			"Algorithms are listed in the order the server gives them. In SSH the client's own order decides which one is used.",
-			"For diffie-hellman-group-exchange methods the server picks the group size during the connection; this tool does not measure it.",
 		},
 	}
 
@@ -56,6 +56,14 @@ func (s *Scanner) Scan() *Report {
 	}
 
 	report.KeyExchange, report.HostKeyAlgorithms, report.ExtensionMarkers = describeKexInit(kex)
+	// Group exchange is explained only when the server offers it.
+	for _, method := range report.KeyExchange {
+		if strings.HasPrefix(method.Name, "diffie-hellman-group-exchange") {
+			report.Notes = append(report.Notes,
+				"For diffie-hellman-group-exchange methods the server picks the group size during the connection; clavesight does not measure it.")
+			break
+		}
+	}
 
 	// Step 2: the host keys themselves.
 	report.HostKeys = s.collectHostKeys(kex.HostKeyAlgorithms)
@@ -104,7 +112,7 @@ func (s *Scanner) collectHostKeys(algorithms []string) []HostKeyReport {
 
 	for _, algorithm := range algorithms {
 		if !contains(usable, algorithm) {
-			s.addProblem(fmt.Sprintf("host key for algorithm %q not fetched: the SSH library used by this tool does not support it", algorithm))
+			s.addProblem(fmt.Sprintf("host key for algorithm %q not fetched: the SSH library clavesight uses does not support it", algorithm))
 			continue
 		}
 

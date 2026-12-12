@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // nmapToListCommand runs "clavesight nmap-to-list" with the arguments after
@@ -125,7 +126,7 @@ func convertNmap(entries []nmapEntry, source string, now time.Time) nmapList {
 	fmt.Fprintln(head, "#   clavesight -targets <this file>")
 	fmt.Fprintln(head, "# Settings can follow the port on a line: protocol=, sni=, site=, openvpn-key=, timeout= and redirect-check=.")
 	if left := list.leftOutTotal(); left > 0 {
-		fmt.Fprintf(head, "#\n# %d line(s) below are commented out and marked LEFT OUT: their port or service\n", left)
+		fmt.Fprintf(head, "#\n# %s below %s commented out and marked LEFT OUT: their port or service\n", wording.Count(left, "line"), wording.Are(left))
 		fmt.Fprintln(head, "# can misbehave when probed (printers, industrial and medical equipment).")
 		fmt.Fprintln(head, "# Review them. To scan one, delete the \"# \" at the start of its line.")
 	}
@@ -161,14 +162,14 @@ func (list nmapList) leftOutTotal() int {
 // warning, if any lines were left out, to review them.
 func (list nmapList) Summary(source string) string {
 	text := &strings.Builder{}
-	fmt.Fprintf(text, "Wrote %d target(s) from %s. Nothing has been scanned.\n", list.Written, source)
+	fmt.Fprintf(text, "Wrote %s from %s. Nothing has been scanned.\n", wording.Count(list.Written, "target"), source)
 	if left := list.leftOutTotal(); left > 0 {
 		kinds := []string{}
 		for kind, count := range list.LeftOut {
 			kinds = append(kinds, fmt.Sprintf("%s (%d)", kind, count))
 		}
 		sort.Strings(kinds)
-		fmt.Fprintf(text, "%d line(s) were commented out, because the port or service can misbehave when probed: %s.\n", left, strings.Join(kinds, ", "))
+		fmt.Fprintf(text, "%s %s commented out, because the port or service can misbehave when probed: %s.\n", wording.Count(left, "line"), wording.Were(left), strings.Join(kinds, ", "))
 		fmt.Fprintln(text, "Review them: search the list for LEFT OUT. To scan one, delete the \"# \" at the start of its line.")
 	}
 	if list.Unusable > 0 {

@@ -301,7 +301,7 @@ func parseServerKeyExchange(message []byte, keyExchange string, version uint16) 
 	case "ECDHE":
 		// curve type (3 = named curve), curve number, public key.
 		if reader.uint8() != 3 {
-			return details, errors.New("server used an unnamed (explicit) curve, which this tool does not decode")
+			return details, errors.New("server used an unnamed (explicit) curve, which clavesight does not decode")
 		}
 		details.Curve = reader.uint16()
 		reader.bytes(int(reader.uint8())) // the public key itself

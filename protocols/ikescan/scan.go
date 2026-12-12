@@ -79,7 +79,7 @@ func (s *Scanner) Scan() *Report {
 		SignatureHashes:        []AlgorithmReport{},
 		Features:               []string{},
 		Notes: []string{
-			"The authentication method (certificate or pre-shared key) and the server's certificate are sent encrypted, so this tool does not see them.",
+			"The authentication method (certificate or pre-shared key) and the server's certificate are sent encrypted, so clavesight does not see them.",
 		},
 	}
 

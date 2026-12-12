@@ -294,11 +294,11 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 
 	trusted := "yes"
 	if !certificate.TrustedBySystem {
-		trusted = "no: " + certificate.VerificationError
+		trusted = "no: " + untrustedReason(certificate.VerificationError)
 	}
 	table(text, 4, [][]string{
-		{"Subject:", certificate.Subject},
-		{"Issuer:", certificate.Issuer},
+		{"Subject:", noneIfEmpty(certificate.Subject)},
+		{"Issuer:", noneIfEmpty(certificate.Issuer)},
 		{"Host names:", noneIfEmpty(strings.Join(certificate.DNSNames, ", "))},
 		{"Valid:", formatDate(certificate.NotBefore) + " to " + formatDate(certificate.NotAfter)},
 		{"Public key:", describeKey(certificate.PublicKey) + withClass(certificate.PublicKey.Classification, certificate.PublicKey.Reason)},
@@ -328,7 +328,7 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 			rows = append(rows, []string{
 				subject,
 				describeKey(link.PublicKey) + withClass(link.PublicKey.Classification, link.PublicKey.Reason),
-				"signed with " + signatureDescription(link.SignatureAlgorithm, link.IssuerKey, link.Subject == link.Issuer,
+				"signed using " + signatureDescription(link.SignatureAlgorithm, link.IssuerKey, link.Subject == link.Issuer,
 					link.SignatureClass, link.SignatureReason),
 				"expires " + formatDate(link.NotAfter),
 			})
@@ -343,12 +343,25 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 // says so.
 func signatureDescription(algorithm string, issuerKey *tlsscan.PublicKeyReport, selfSigned bool, classification, reason string) string {
 	if selfSigned {
-		return algorithm + " (self-signed: the signature is not relied on, so not classified)"
+		return policy.SignatureName(algorithm) + " (self-signed: the signature is not relied on, so not classified)"
 	}
-	if issuerKey != nil && issuerKey.Algorithm != algorithm { // not "ML-DSA-65 by ML-DSA-65"
-		algorithm += " by " + keyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+	return policy.SignatureText(algorithm, issuerKey) + withClass(classification, reason)
+}
+
+// untrustedReason says in plain words why a certificate is not trusted.
+// The reason is Go's error message ("x509: certificate signed by unknown
+// authority"), which the JSON report keeps as it is; the common ones are
+// reworded here, and any other loses only its "x509: " prefix.
+func untrustedReason(goError string) string {
+	switch {
+	case strings.Contains(goError, "signed by unknown authority"):
+		return "it does not lead to a certificate authority this machine trusts"
+	case strings.Contains(goError, "has expired or is not yet valid"):
+		return "it has expired or is not yet valid"
+	case strings.HasPrefix(goError, "x509: certificate is valid for "):
+		return "it is issued for " + strings.TrimPrefix(goError, "x509: certificate is valid for ")
 	}
-	return algorithm + withClass(classification, reason)
+	return strings.TrimPrefix(goError, "x509: ")
 }
 
 // issuerFound says whether, and how, the certificate that signed this
@@ -407,7 +420,7 @@ func signatureNote(tls13 []tlsscan.SchemeReport) string {
 	case post:
 		return "Post-quantum certificate presented."
 	}
-	return "No post-quantum certificate presented, but this does not affect HNDL."
+	return "No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
 }
 
 func schemeRows(schemes []tlsscan.SchemeReport) [][]string {
@@ -419,7 +432,7 @@ func schemeRows(schemes []tlsscan.SchemeReport) [][]string {
 }
 
 // describeKey describes a certificate key in a few words, for example
-// "RSA 2048 bits" or "ECDSA P-256 (256 bits)".
+// "RSA 2048 bits" or "ECDSA P-256".
 func describeKey(key tlsscan.PublicKeyReport) string {
 	return keyText(key.Algorithm, key.Bits, key.Curve)
 }
@@ -848,7 +861,7 @@ func orderNote(text *document, preference string) {
 	case tlsscan.PreferenceServer:
 		note(text, "The server enforces its own order: this is its preference.")
 	case tlsscan.PreferenceClient:
-		note(text, "The server follows the client's order: this app offered best to worst.")
+		note(text, "The server follows the client's order: clavesight offered best to worst.")
 	}
 }
 
@@ -979,15 +992,10 @@ func writeList(text *document, title, sentence string, items []string) {
 	}
 }
 
-// keyText describes a public key in a few words.
+// keyText describes a public key in a few words, the same way as the
+// policy's findings: "RSA 2048 bits", "ECDSA P-256", "Ed25519".
 func keyText(algorithm string, bits int, curve string) string {
-	switch {
-	case curve != "" && bits > 0:
-		return fmt.Sprintf("%s %s (%d bits)", algorithm, curve, bits)
-	case bits > 0:
-		return fmt.Sprintf("%s %d bits", algorithm, bits)
-	}
-	return algorithm
+	return policy.KeyText(algorithm, bits, curve)
 }
 
 // yesNo turns true/false into "yes"/"no".

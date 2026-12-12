@@ -32,7 +32,7 @@ type finding struct {
 	category string
 	name     string
 	line     string // the finding on its own: "category: name (reason)"
-	quantum  bool   // non-compliant only because a quantum computer breaks it
+	reason   string // the reason, for grouping (see groupReason)
 }
 
 // QuantumReason is the reason the built-in policy gives each primitive that
@@ -68,29 +68,25 @@ func (f *findings) note(category string, name string, verdict Verdict) {
 				return
 			}
 		}
-		f.nonCompliant = append(f.nonCompliant, finding{category, name, line, verdict.QuantumOnly})
+		f.nonCompliant = append(f.nonCompliant, finding{category, name, line, verdict.Reason})
 	case Unclassified:
 		f.notCovered = appendOnce(f.notCovered, line)
 	}
 }
 
 // nonCompliantLines makes the summary of non-compliant findings. Two or more
-// findings of one category that are non-compliant only because they use
-// classical public-key cryptography (every x25519 or P-256 group a server
-// accepts next to its ML-KEM one, every ECDHE cipher suite...) become one
-// line, so that they do not bury the findings that need a different fix. The
+// findings of one category for the same reason become one line, so that a
+// server's thirty cipher suites do not bury the findings that need a
+// different fix: "TLS 1.2 cipher suite (4): TLS_RSA_WITH_AES_256_GCM_SHA384,
+// ... (RSA-key-transport: no forward secrecy; quantum-vulnerable)". The
 // full list stays in the report itself, where each item has its own verdict.
 func (f *findings) nonCompliantLines() []string {
 	lines := []string{}
 	for i, first := range f.nonCompliant {
-		if !first.quantum {
-			lines = append(lines, first.line)
-			continue
-		}
 		var names []string
 		isFirst := true
 		for j, other := range f.nonCompliant {
-			if other.quantum && other.category == first.category {
+			if other.category == first.category && groupReason(other.reason) == groupReason(first.reason) {
 				names = append(names, other.name)
 				if j < i {
 					isFirst = false // already reported at its first member
@@ -102,10 +98,27 @@ func (f *findings) nonCompliantLines() []string {
 		case len(names) == 1:
 			lines = append(lines, first.line)
 		default:
-			lines = append(lines, fmt.Sprintf("%s (%d): %s (%s)", first.category, len(names), strings.Join(names, ", "), QuantumReason))
+			lines = append(lines, fmt.Sprintf("%s (%d): %s (%s)", first.category, len(names), strings.Join(names, ", "), groupReason(first.reason)))
 		}
 	}
 	return lines
+}
+
+// groupReason is a finding's reason as a group of findings shares it. The
+// classical public-key parts broken by a quantum computer differ from one
+// item to the next ("ECDHE, RSA: quantum-vulnerable" for one cipher suite,
+// "DHE, RSA: quantum-vulnerable" for the next), so they are named only as
+// QuantumReason; every other reason is kept whole. Two cipher suites that
+// both use HMAC-SHA-1 then share "quantum-vulnerable; HMAC-SHA-1:
+// deprecated", which is true of each of them.
+func groupReason(reason string) string {
+	parts := strings.Split(reason, "; ")
+	for i, part := range parts {
+		if strings.HasSuffix(part, ": "+QuantumReason) {
+			parts[i] = QuantumReason
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 // notePreferredClassicalGroup records a finding if the server enforces its
@@ -215,7 +228,15 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 	}
 	for i := range report.SignatureSchemes.TLS12 {
 		s := &report.SignatureSchemes.TLS12[i]
-		verdict := classify(UseEndEntity, name+" 1.2 signature scheme", s.Name, s.Primitives)
+		// The policy sees the full name, which may say what the scheme
+		// means in TLS 1.2 ("ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with
+		// SHA-256, using the server's P-384 key)"), so that a rule can
+		// tell it from the TLS 1.3 scheme. The finding already says
+		// "TLS 1.2", and the reason names the curve, so it shows the
+		// scheme's own name only.
+		verdict := p.ClassifyAs(ProtocolTLS, UseEndEntity, s.Name, s.Primitives)
+		shortName, _, _ := strings.Cut(s.Name, " (TLS 1.2:")
+		f.note(name+" 1.2 signature scheme", shortName, verdict)
 		s.Classification, s.Reason = verdict.Classification, verdict.Reason
 	}
 
@@ -243,7 +264,7 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 		where := "certificate " + certificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint)
 
 		key := &c.PublicKey
-		verdict := classify(UseEndEntity, "Certificate key", keyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
+		verdict := classify(UseEndEntity, "Certificate key", KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
 			KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 		key.Classification, key.Reason = verdict.Classification, verdict.Reason
 
@@ -266,7 +287,7 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 			}
 
 			key := &link.PublicKey
-			verdict := classify(use, "Certificate key", keyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
+			verdict := classify(use, "Certificate key", KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
 				KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 
@@ -308,14 +329,14 @@ func (p *Policy) ApplySSH(report *sshscan.Report) {
 	}
 	for i := range report.HostKeys {
 		k := &report.HostKeys[i]
-		verdict := classify(UseEndEntity, "Host key", keyText(k.Algorithm, k.Bits, k.Curve), KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		verdict := classify(UseEndEntity, "Host key", KeyText(k.Algorithm, k.Bits, k.Curve), KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 		k.Classification, k.Reason = verdict.Classification, verdict.Reason
 
 		// An OpenSSH host certificate is signed by a certificate
 		// authority's key, which clients trust directly, as a root.
 		if c := k.Certificate; c != nil {
 			verdict := classify(UseCertificateAuthorityRoot, "Host certificate authority key",
-				keyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)+" "+c.SigningKeySHA256,
+				KeyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)+" "+c.SigningKeySHA256,
 				KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))
 			c.SigningKeyClassification, c.SigningKeyReason = verdict.Classification, verdict.Reason
 		}
@@ -663,14 +684,33 @@ func SignedCertificatePrimitives(signatureAlgorithm string, issuerKey *tlsscan.P
 }
 
 // SignatureText names a certificate signature together with the key that
-// made it, if known: for example "ECDSA-SHA256 by ECDSA P-384".
+// made it, if known: for example "ECDSA with SHA-256 by ECDSA P-384".
 func SignatureText(signatureAlgorithm string, issuerKey *tlsscan.PublicKeyReport) string {
+	name := SignatureName(signatureAlgorithm)
 	// Nothing to add when the algorithm already names the key fully
 	// (Ed25519, ML-DSA-65).
-	if issuerKey == nil || keyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve) == signatureAlgorithm {
-		return signatureAlgorithm
+	if issuerKey == nil || KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve) == signatureAlgorithm {
+		return name
 	}
-	return signatureAlgorithm + " by " + keyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+	return name + " by " + KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+}
+
+// SignatureName turns Go's name for a certificate signature algorithm into
+// the words the reports use elsewhere: "SHA256-RSA" becomes "RSA with
+// SHA-256", "ECDSA-SHA384" becomes "ECDSA with SHA-384" and "SHA256-RSAPSS"
+// becomes "RSA-PSS with SHA-256". A name that already says it all
+// ("Ed25519", "ML-DSA-65"), or one not recognised, is kept as it is.
+func SignatureName(name string) string {
+	primitives := CertificateSignaturePrimitives(name)
+	if len(primitives) < 2 {
+		return name
+	}
+	key := primitives[0] // "RSA", "ECDSA" or "DSA"
+	if contains(primitives, "RSA-PSS") {
+		key = "RSA-PSS"
+	}
+	hash := primitives[len(primitives)-1] // "SHA-256", "MD5"...
+	return key + " with " + hash
 }
 
 // contains says whether a list holds an item.
@@ -683,13 +723,15 @@ func contains(list []string, item string) bool {
 	return false
 }
 
-// keyText describes a key in a few words, for example "RSA 2048 bits" or
-// "ECDSA P-256".
-func keyText(algorithm string, bits int, curve string) string {
+// KeyText describes a key in a few words, the same way in every report:
+// "RSA 2048 bits" and "DSA 1024 bits" (the size is what matters for
+// these), "ECDSA P-256" (the curve gives the size) and "Ed25519" or
+// "ML-DSA-65" (the name gives it).
+func KeyText(algorithm string, bits int, curve string) string {
 	switch {
 	case curve != "":
 		return algorithm + " " + curve
-	case bits > 0 && algorithm == "RSA":
+	case bits > 0 && (algorithm == "RSA" || algorithm == "DSA"):
 		return fmt.Sprintf("%s %d bits", algorithm, bits)
 	}
 	return algorithm

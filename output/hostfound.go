@@ -33,6 +33,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // notCounted is the POST-QUANTUM column for a library that is not part of
@@ -324,7 +325,7 @@ func writeRunning(text *document, running *hostscan.RunningPrograms) {
 			running.Seen, total, running.Hidden))
 	}
 	if running.Containers > 0 {
-		note(text, fmt.Sprintf("%d program(s) in containers or sandboxes were not looked into.", running.Containers))
+		note(text, fmt.Sprintf("%s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "program"), wording.Were(running.Containers)))
 	}
 	if len(running.Replaced) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text

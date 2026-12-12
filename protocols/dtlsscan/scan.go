@@ -67,7 +67,7 @@ func (s *Scanner) Scan() *tlsscan.Report {
 	// A server that answered but accepted nothing is not "no DTLS here".
 	if answered.Load() && !anySupported(report) {
 		report.Problems = append(report.Problems, "a DTLS server answered, but it accepted none of the offered versions and cipher suites. "+
-			"It may need DTLS 1.0/1.2 suites this tool does not offer, or a DTLS 1.3 handshake it refused")
+			"It may need DTLS 1.0/1.2 suites clavesight does not offer, or a DTLS 1.3 handshake it refused")
 	}
 
 	// A server whose every cipher suite uses a pre-shared key has no

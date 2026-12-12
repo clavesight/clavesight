@@ -83,7 +83,7 @@ func ScanClient(reader *bufio.Reader, writer io.Writer) *ClientReport {
 	}
 	report.ClientBanner = banner
 	if !strings.HasPrefix(banner, "SSH-2.0-") && !strings.HasPrefix(banner, "SSH-1.99-") {
-		report.Problems = append(report.Problems, "the client only speaks SSH version 1 (banner "+banner+"), which this tool does not decode")
+		report.Problems = append(report.Problems, "the client only speaks SSH version 1 (banner "+banner+"), which clavesight does not decode")
 		return report
 	}
 

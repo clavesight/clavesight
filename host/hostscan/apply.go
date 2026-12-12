@@ -446,12 +446,12 @@ func classify(report *Report, p *policy.Policy) {
 			if cert.Note != "" {
 				continue
 			}
-			key := keyName(cert.KeyKind, cert.Bits)
+			key := policy.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
 			verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, key, cert.Key.Primitives)
 			cert.Key.Classification, cert.Key.Reason = verdict.Classification, verdict.Reason
 			f.note("SSH host certificate "+cert.Path+" key: "+key, verdict)
 
-			authority := keyName(cert.AuthorityKind, cert.AuthorityBits)
+			authority := policy.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
 			verdict = p.ClassifyAs(policy.ProtocolSSH, policy.UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
 			cert.Authority.Classification, cert.Authority.Reason = verdict.Classification, verdict.Reason
 			f.note("SSH host certificate "+cert.Path+" authority key: "+authority, verdict)
@@ -464,7 +464,7 @@ func classify(report *Report, p *policy.Policy) {
 		if key.Note != "" {
 			return
 		}
-		name := keyName(key.Kind, key.Bits)
+		name := policy.KeyText(key.Kind, key.Bits, key.Curve)
 		verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
 		key.Algorithm.Classification, key.Algorithm.Reason = verdict.Classification, verdict.Reason
 		f.note(what+" "+key.File+": "+name, verdict)
@@ -577,13 +577,7 @@ func classifyTrustStores(report *Report, p *policy.Policy, f *findings) {
 // keyText names a key as the network scan does: "RSA 2048 bits",
 // "ECDSA P-256", "Ed25519".
 func keyText(key tlsscan.PublicKeyReport) string {
-	switch {
-	case key.Curve != "":
-		return key.Algorithm + " " + key.Curve
-	case key.Bits > 0 && key.Algorithm == "RSA":
-		return key.Algorithm + " " + strconv.Itoa(key.Bits) + " bits"
-	}
-	return key.Algorithm
+	return policy.KeyText(key.Algorithm, key.Bits, key.Curve)
 }
 
 // classifyCertificates classifies the key and signature of each of the
@@ -627,21 +621,13 @@ func classifyCertificates(report *Report, p *policy.Policy, f *findings) {
 			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 			if !link.Root {
 				f.note("Machine "+where+": "+role+" key "+keyText(*key), verdict)
-				sig := p.ClassifyAs(policy.ProtocolTLS, use, link.SignatureAlgorithm+" on "+role,
+				sig := p.ClassifyAs(policy.ProtocolTLS, use, policy.SignatureName(link.SignatureAlgorithm)+" on "+role,
 					policy.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 				link.SignatureClass, link.SignatureReason = sig.Classification, sig.Reason
-				f.note("Machine "+where+": "+role+" signature "+link.SignatureAlgorithm, sig)
+				f.note("Machine "+where+": "+role+" signature "+policy.SignatureName(link.SignatureAlgorithm), sig)
 			}
 		}
 	}
-}
-
-// keyName writes a key as "RSA 3072" or "Ed25519".
-func keyName(kind string, bits int) string {
-	if bits > 0 {
-		return kind + " " + strconv.Itoa(bits)
-	}
-	return kind
 }
 
 // Reclassify classifies a host report again with a policy; see

@@ -43,6 +43,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/clavesight/clavesight/wording"
 )
 
 // nmapEntry is one open port found by nmap.
@@ -96,7 +98,7 @@ func parseNmapXML(reader io.Reader, name string) ([]nmapEntry, error) {
 			if !sawNmap {
 				return nil, fmt.Errorf("%s: not nmap's output (%v)", name, err)
 			}
-			return nil, fmt.Errorf("%s: nmap's output ends early, after %d host(s) (was nmap stopped?): %v", name, hosts, err)
+			return nil, fmt.Errorf("%s: nmap's output ends early, after %s (was nmap stopped?): %v", name, wording.Count(hosts, "host"), err)
 		}
 		start, isStart := token.(xml.StartElement)
 		if !isStart {
@@ -108,7 +110,7 @@ func parseNmapXML(reader io.Reader, name string) ([]nmapEntry, error) {
 		case "host":
 			var host nmapHost
 			if err := decoder.DecodeElement(&host, &start); err != nil {
-				return nil, fmt.Errorf("%s: nmap's output ends early, after %d host(s) (was nmap stopped?): %v", name, hosts, err)
+				return nil, fmt.Errorf("%s: nmap's output ends early, after %s (was nmap stopped?): %v", name, wording.Count(hosts, "host"), err)
 			}
 			hosts++
 			for _, entry := range nmapEntries(host) {
@@ -126,7 +128,7 @@ func parseNmapXML(reader io.Reader, name string) ([]nmapEntry, error) {
 		return nil, fmt.Errorf("%s: XML, but not nmap's output (no <nmaprun> element)", name)
 	}
 	if len(entries) == 0 {
-		return nil, fmt.Errorf("%s: nmap found no open ports to scan (%d host(s) in its output)", name, hosts)
+		return nil, fmt.Errorf("%s: nmap found no open ports to scan (%s in its output)", name, wording.Count(hosts, "host"))
 	}
 	return entries, nil
 }

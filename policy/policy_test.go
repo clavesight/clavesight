@@ -3,6 +3,7 @@ package policy
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,7 +52,7 @@ func TestClassifyTakesTheWorst(t *testing.T) {
 	}{
 		{[]string{"AES-256", "GCM"}, Recommended, ""},
 		{[]string{"AES-256", "CBC"}, Acceptable, "CBC: "},
-		{[]string{"ECDHE", "RSA", "3DES", "CBC", "HMAC-SHA-1"}, NonCompliant, "3DES: 64-bit block size; deprecated; HMAC-SHA-1: SHA-1 is deprecated"},
+		{[]string{"ECDHE", "RSA", "3DES", "CBC", "HMAC-SHA-1"}, NonCompliant, "3DES: 64-bit block size; deprecated; HMAC-SHA-1: deprecated"},
 		// Unknown primitives make the result unclassified...
 		{[]string{"AES-256", "Mystery-Cipher"}, Unclassified, "not covered by the policy: Mystery-Cipher"},
 		// ...unless something known is already non-compliant.
@@ -261,7 +262,7 @@ func TestSHA1RootAndIntermediates(t *testing.T) {
 	if got := report.Certificates[0].Chain[1].SignatureClass; got != "" {
 		t.Errorf("root's own SHA-1 signature = %q, want not classified", got)
 	}
-	if len(report.NonCompliant) != 1 || !strings.Contains(report.NonCompliant[0], "SHA1-RSA by RSA 4096 bits on intermediate CA certificate CN=Old") {
+	if len(report.NonCompliant) != 1 || !strings.Contains(report.NonCompliant[0], "RSA with SHA-1 by RSA 4096 bits on intermediate CA certificate CN=Old") {
 		t.Errorf("non-compliant = %v", report.NonCompliant)
 	}
 }
@@ -807,6 +808,31 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 	}
 }
 
+// TestFindingsWithOneReasonAreGrouped: cipher suites of one version that
+// share a reason are summarised as one line, even when their classical
+// parts differ (ECDHE, RSA and DHE, RSA); a different reason gets its own
+// line.
+func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
+	suite := func(name string, primitives ...string) tlsscan.CipherSuiteReport {
+		return tlsscan.CipherSuiteReport{Name: name, Primitives: primitives}
+	}
+	report := &tlsscan.Report{CipherSuites: []tlsscan.CipherSuiteListing{{Version: "TLS 1.2", Suites: []tlsscan.CipherSuiteReport{
+		suite("TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA", "ECDHE", "RSA", "AES-256", "CBC", "HMAC-SHA-1"),
+		suite("TLS_DHE_RSA_WITH_AES_256_CBC_SHA", "DHE", "RSA", "AES-256", "CBC", "HMAC-SHA-1"),
+		suite("TLS_RSA_WITH_AES_256_GCM_SHA384", "RSA-key-transport", "RSA", "AES-256", "GCM", "SHA-384"),
+		suite("TLS_RSA_WITH_AES_256_CCM", "RSA-key-transport", "RSA", "AES-256", "CCM", "SHA-256"),
+	}}}}
+	Default().ApplyTLS(report)
+
+	want := []string{
+		"TLS 1.2 cipher suite (2): TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)",
+		"TLS 1.2 cipher suite (2): TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_256_CCM (RSA-key-transport: no forward secrecy; quantum-vulnerable)",
+	}
+	if !slices.Equal(report.NonCompliant, want) {
+		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.NonCompliant, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // TestQuantumOnlyFindingsAreGrouped: findings that are non-compliant only
 // because of classical public-key cryptography are summarised as one line
 // per category, while a finding with another reason (a small key) and a lone
@@ -841,6 +867,19 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 	if !strings.Contains(all, "TLS 1.2 DHE group: 2048-bit prime (FFDH-2048") {
 		t.Errorf("a lone quantum-only finding keeps its own reason:\n%s", all)
 	}
+}
+
+// quantumPrimitives lists the primitives that are broken by a quantum
+// computer (Shor's algorithm) and for no other reason: classical public-key
+// cryptography of a size that is otherwise sound. A small key (RSA-1024,
+// FFDH-1024) is not here, because it is weak without a quantum computer too.
+var quantumPrimitives = map[string]bool{
+	"RSA": true, "RSA-2048": true, "RSA-3072": true, "RSA-4096": true,
+	"ECDSA": true, "Ed25519": true, "Ed448": true,
+	"X25519": true, "X448": true, "P-256": true, "P-384": true, "P-521": true,
+	"secp256k1": true, "brainpoolP256r1": true, "brainpoolP384r1": true, "brainpoolP512r1": true,
+	"ECDHE": true, "DHE": true, "FFDH-2048": true, "FFDH-3072": true, "FFDH-4096": true,
+	"FFDH-6144": true, "FFDH-8192": true, "FFDH-server-chosen": true,
 }
 
 // TestQuantumReasonsAreAlike: every classical public-key primitive is given

@@ -354,13 +354,13 @@ func postQuantumAnswer(c MachineCertificate) (answer, why string) {
 	keyOf := func(k tlsscan.PublicKeyReport) []string { return policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve) }
 	add("key "+keyText(c.PublicKey), keyOf(c.PublicKey))
 	if !c.SelfSigned {
-		add("signature "+c.SignatureAlgorithm, policy.CertificateSignaturePrimitives(c.SignatureAlgorithm))
+		add("signature "+policy.SignatureName(c.SignatureAlgorithm), policy.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 	}
 	for _, link := range c.Chain {
 		name := "issuer " + shortName(link.Subject)
 		add(name+" key "+keyText(link.PublicKey), keyOf(link.PublicKey))
 		if !link.Root {
-			add(name+" signature "+link.SignatureAlgorithm, policy.CertificateSignaturePrimitives(link.SignatureAlgorithm))
+			add(name+" signature "+policy.SignatureName(link.SignatureAlgorithm), policy.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 		}
 	}
 	switch {

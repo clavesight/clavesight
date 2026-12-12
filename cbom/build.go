@@ -554,7 +554,7 @@ func (b *builder) addX509(c x509Certificate) string {
 	// ("ECDSA-SHA256 by ECDSA P-384"), when known, since the algorithm
 	// name alone does not give the curve or key size.
 	signatureRef := b.addAlgorithm(algorithm{
-		name:           policy.SignatureText(c.signatureAlgorithm, c.issuerKey),
+		name:           signatureComponentName(c.signatureAlgorithm, c.issuerKey),
 		role:           roleSignature,
 		primitives:     policy.SignedCertificatePrimitives(c.signatureAlgorithm, c.issuerKey),
 		classification: c.signatureClass,
@@ -979,4 +979,20 @@ func newSerialNumber() string {
 	u[6] = u[6]&0x0f | 0x40 // version 4: random
 	u[8] = u[8]&0x3f | 0x80 // the standard (RFC 9562) variant
 	return fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16])
+}
+
+// signatureComponentName names a certificate signature algorithm in the
+// CBOM: Go's short name, which reads as an identifier, with the key that
+// made it when known ("ECDSA-SHA256 by ECDSA P-384"). The reports use
+// fuller words ("ECDSA with SHA-256", see policy.SignatureText); the CBOM
+// keeps its names unchanged so that they match from one version to the next.
+func signatureComponentName(signatureAlgorithm string, issuerKey *tlsscan.PublicKeyReport) string {
+	if issuerKey == nil {
+		return signatureAlgorithm
+	}
+	key := policy.KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+	if key == signatureAlgorithm { // "Ed25519 by Ed25519" says nothing more
+		return signatureAlgorithm
+	}
+	return signatureAlgorithm + " by " + key
 }

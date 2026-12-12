@@ -43,6 +43,7 @@ import (
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // main picks the kind of scan from the first word on the command line,
@@ -300,7 +301,7 @@ func netCommand(args []string) {
 			fmt.Fprintln(os.Stderr, "error: -html makes one web page, so it needs one target. To report on many, save them with -output and use -from results.jsonl -html")
 			os.Exit(2)
 		}
-		fmt.Fprintf(os.Stderr, "Scanning %d target(s), %d at a time...\n", len(targets), *parallel)
+		fmt.Fprintf(os.Stderr, "Scanning %s, %d at a time...\n", wording.Count(len(targets), "target"), *parallel)
 	} else {
 		host, port, err := hostAndPort(flag.Args())
 		if err != nil {
@@ -398,10 +399,11 @@ func printFromResults(path, site, format string, compact bool) error {
 	if len(servers) == 0 && len(clients) == 0 && len(hosts) == 0 && len(failed) == 0 {
 		return fmt.Errorf("%s has no results in it", path)
 	}
-	fmt.Fprintf(os.Stderr, "%s: %d record(s); newest results for %d server(s), %d client(s) and %d host(s)",
-		path, len(records), len(servers), len(clients), len(hosts))
+	fmt.Fprintf(os.Stderr, "%s: %s; newest results for %s, %s and %s",
+		path, wording.Count(len(records), "record"), wording.Count(len(servers), "server"),
+		wording.Count(len(clients), "client"), wording.Count(len(hosts), "host"))
 	if len(failed) > 0 {
-		fmt.Fprintf(os.Stderr, "; %d target(s) whose latest scan failed", len(failed))
+		fmt.Fprintf(os.Stderr, "; %s whose latest scan failed", wording.Count(len(failed), "target"))
 	}
 	fmt.Fprintln(os.Stderr, ".")
 	if format == "cbom" {
@@ -430,7 +432,7 @@ func listen(address string, options listener.Options, format string, compact boo
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
-		waitingFor = fmt.Sprintf("for %d client(s)", options.Count)
+		waitingFor = "for " + wording.Count(options.Count, "client")
 	}
 
 	// Each report is printed as soon as it is ready.

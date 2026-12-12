@@ -70,7 +70,7 @@ func (s *Scanner) Scan() *Report {
 	report.Primitives = append([]string{}, NNEPrimitives...)
 	report.Notes = append(report.Notes,
 		"Oracle Net on this port does not use TLS. Connections are protected by Oracle's Native Network Encryption (NNE), "+
-			"or not at all. Telling which needs a valid service name, which the scanner does not use.",
+			"or not at all. Telling which needs a valid service name, which clavesight does not use.",
 		"NNE agrees its keys with a classic Diffie-Hellman exchange that is not authenticated (no certificates), "+
 			"so it is open to man-in-the-middle attacks and is not quantum-safe. Oracle offers no post-quantum option for NNE.",
 		"For TLS, Oracle uses a separate TCPS endpoint, often port 2484: scan that too. "+

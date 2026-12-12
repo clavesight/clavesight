@@ -140,7 +140,7 @@ func readClientHello(reader io.Reader) ([]byte, error) {
 		// Very old clients start with an SSL 2.0-style hello, whose
 		// first byte has the top bit set.
 		if len(handshake) == 0 && header[0]&0x80 != 0 {
-			return nil, errors.New("the client sent an old SSL 2.0-style hello, which this tool does not decode; the client is very old or deliberately compatible with SSL 2.0")
+			return nil, errors.New("the client sent an old SSL 2.0-style hello, which clavesight does not decode; the client is very old or deliberately compatible with SSL 2.0")
 		}
 		if header[0] != 22 {
 			return nil, fmt.Errorf("the client did not send a TLS handshake (it starts % x)", header)

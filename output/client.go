@@ -103,7 +103,7 @@ func clientSignatureNote(schemes []tlsscan.SchemeReport) string {
 	case post:
 		return "Only post-quantum certificates accepted."
 	}
-	return "Only classical certificates accepted, but this does not affect HNDL."
+	return "Only classical certificates accepted. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
 }
 
 // writeTLSClient writes every section of a TLS client report, in the same
