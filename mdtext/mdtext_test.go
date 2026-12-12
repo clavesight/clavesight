@@ -38,3 +38,18 @@ func TestEscapeLineStart(t *testing.T) {
 		}
 	}
 }
+
+// TestEscapeUnderscores: an underscore inside a word is left alone, as it
+// cannot start emphasis; one at the edge of a word is escaped.
+func TestEscapeUnderscores(t *testing.T) {
+	for text, want := range map[string]string{
+		"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+		"_start end_ a__b":                      `\_start end\_ a\_\_b`,
+		"_emphasis_":                            `\_emphasis\_`,
+		`a\_b`:                                  `a\\\_b`,
+	} {
+		if got := Escape(text); got != want {
+			t.Errorf("Escape(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

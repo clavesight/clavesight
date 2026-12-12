@@ -10,13 +10,13 @@ package mdtext
 import "strings"
 
 // escaper puts a backslash before each character that Markdown could
-// otherwise act on: emphasis (* _ ~), code (`), links and images ([ ] !),
+// otherwise act on: emphasis (* ~; _ is handled by escapeUnderscores), code (`), links and images ([ ] !),
 // raw HTML and autolinks (< >), tables (|), headings (#) and entities (&).
 // The backslash itself is escaped first. Dots, dashes, colons and
 // parentheses that do nothing in the middle of a line are left alone, so
 // addresses such as 10.0.0.1:443 stay readable in the raw file.
 var escaper = strings.NewReplacer(
-	`\`, `\\`, "`", "\\`", "*", `\*`, "_", `\_`, "~", `\~`,
+	`\`, `\\`, "`", "\\`", "*", `\*`, "~", `\~`,
 	"[", `\[`, "]", `\]`, "!", `\!`, "<", `\<`, ">", `\>`,
 	"|", `\|`, "#", `\#`, "&", `\&`,
 )
@@ -37,7 +37,7 @@ func Escape(text string) string {
 		}
 		return r
 	}, text)
-	flat = escaper.Replace(strings.TrimLeft(flat, " "))
+	flat = escapeUnderscores(escaper.Replace(strings.TrimLeft(flat, " ")))
 
 	if flat != "" && strings.ContainsRune("-+=", rune(flat[0])) {
 		return `\` + flat
@@ -51,4 +51,27 @@ func Escape(text string) string {
 		return flat[:digits] + `\` + flat[digits:]
 	}
 	return flat
+}
+
+// escapeUnderscores puts a backslash before each _ that Markdown could take
+// as emphasis. One between two letters or digits cannot start or end
+// emphasis (the CommonMark rule for _ inside a word), so it is left alone:
+// names such as TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 stay readable in the
+// raw file. Any other _ (at the start or end of a word, or next to another
+// _ or a symbol) is escaped.
+func escapeUnderscores(text string) string {
+	var out strings.Builder
+	for i := 0; i < len(text); i++ {
+		if text[i] == '_' && !(i > 0 && isLetterOrDigit(text[i-1]) && i+1 < len(text) && isLetterOrDigit(text[i+1])) {
+			out.WriteByte('\\')
+		}
+		out.WriteByte(text[i])
+	}
+	return out.String()
+}
+
+// isLetterOrDigit is true for an ASCII letter or digit. Other characters
+// count as not, which only means more underscores are escaped.
+func isLetterOrDigit(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }

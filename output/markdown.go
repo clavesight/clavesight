@@ -28,9 +28,53 @@ func WriteMarkdown(w io.Writer, report *scanner.Report) error {
 }
 
 // mdHeading writes a heading of the given level (1 is the largest). The
-// text report's headings are in capitals; they are kept as they are.
+// text report's headings are in capitals, which is how plain text marks a
+// heading; Markdown has its own mark (#), so there they are in sentence
+// case: "KEY EXCHANGE" becomes "Key exchange" (see sentenceCase).
 func mdHeading(text *document, level int, title string) {
-	fmt.Fprintf(text, "\n%s %s\n\n", strings.Repeat("#", level), mdtext.Escape(title))
+	fmt.Fprintf(text, "\n%s %s\n\n", strings.Repeat("#", level), mdtext.Escape(sentenceCase(title)))
+}
+
+// headingWords are the words of the headings that keep capitals of their
+// own in sentence case: abbreviations, and names with their own spelling.
+var headingWords = map[string]string{
+	"TLS": "TLS", "SSH": "SSH", "IKE": "IKE", "PPTP": "PPTP", "VPN": "VPN",
+	"HTTPS": "HTTPS", "PRF": "PRF", "CNG": "CNG", "IDS": "IDs",
+	".NET": ".NET", "NET": "Net", "ORACLE": "Oracle", "OPENSSL": "OpenSSL",
+	"SCHANNEL": "SChannel", "JAVA": "Java", "WINDOWS": "Windows",
+}
+
+// sentenceCase turns a heading in capitals into sentence case: the first
+// word starts with a capital, the others are in small letters, except the
+// words in headingWords. A heading already in sentence case (with a word
+// all in small letters, such as "TLS 1.3 groups") and any words in brackets (such as "(SMTP)" or "(key
+// derivation)") are left as they are.
+func sentenceCase(title string) string {
+	words, brackets, hasBrackets := strings.Cut(title, " (")
+	list := strings.Fields(words)
+	for _, word := range list {
+		if strings.ToLower(word) == word && strings.ToUpper(word) != word {
+			return title // already written in sentence case
+		}
+	}
+	for i, word := range list {
+		if fixed, found := headingWords[word]; found {
+			list[i] = fixed
+			continue
+		}
+		if strings.ToUpper(word) != word {
+			continue // a word with small letters of its own, such as IKEv1
+		}
+		list[i] = strings.ToLower(word)
+		if i == 0 {
+			list[i] = strings.ToUpper(list[i][:1]) + list[i][1:]
+		}
+	}
+	result := strings.Join(list, " ")
+	if hasBrackets {
+		result += " (" + brackets
+	}
+	return result
 }
 
 // mdTable writes rows as Markdown. A list of "label: value" rows becomes a

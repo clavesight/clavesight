@@ -84,11 +84,11 @@ func writeReport(text *document, report *scanner.Report) {
 		// SQL Server can have two TLS reports, one for each way of
 		// starting TLS, so each gets a banner saying which it is.
 		if report.TLS != nil {
-			banner(text, "SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)")
+			banner(text, "SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)", "SQL Server, usual encryption (TDS 7.x: TLS inside TDS packets)")
 			writeTLS(text, report.TLS)
 		}
 		if report.TLSStrict != nil {
-			banner(text, "SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)")
+			banner(text, "SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)", "SQL Server, strict encryption (TDS 8.0: TLS from the first byte)")
 			writeTLS(text, report.TLSStrict)
 		}
 	} else if report.TLS != nil && report.VNC == nil { // VNC writes it with its own, below
@@ -116,7 +116,8 @@ func writeReport(text *document, report *scanner.Report) {
 	}
 	if report.RedirectScan != nil {
 		next := report.RedirectScan.Target
-		banner(text, fmt.Sprintf("REDIRECT TARGET: %s PORT %s", strings.ToUpper(next.Host), next.Port))
+		banner(text, fmt.Sprintf("REDIRECT TARGET: %s PORT %s", strings.ToUpper(next.Host), next.Port),
+			fmt.Sprintf("Redirect target: %s port %s", next.Host, next.Port))
 		writeReport(text, report.RedirectScan)
 	}
 }
@@ -756,8 +757,10 @@ func readableNotes(notes []string) []string {
 
 // banner writes a heading for a whole part of the report, above the
 // section headings. It is used for reports with more than one part (SQL
-// Server's two ways of starting TLS).
-func banner(text *document, title string) {
+// Server's two ways of starting TLS). It is given twice: in capitals for
+// plain text, which marks headings that way, and in sentence case for
+// Markdown and the web page, which have headings of their own.
+func banner(text *document, capitals, title string) {
 	if text.html {
 		htmlHeading(text, 1, title)
 		return
@@ -766,6 +769,7 @@ func banner(text *document, title string) {
 		mdHeading(text, 1, title)
 		return
 	}
+	title = capitals
 	fmt.Fprintln(text)
 	fmt.Fprintln(text, strings.Repeat("#", len(title)+4))
 	fmt.Fprintln(text, "# "+title+" #")

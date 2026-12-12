@@ -86,7 +86,7 @@ func TestReadinessMarkdown(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"# Clavesight readiness report", "## SERVERS", "## MACHINES", "### box (Debian 13)", "## NOT SCANNED",
+		"# Clavesight readiness report", "## Servers", "## Machines", "### box (Debian 13)", "## Not scanned",
 		"| old.example:443 | HTTPS | ❌ **not ready** |", "| ready.example:443 | HTTPS | ✅ ready |",
 		"- **Post-quantum:** ⚠️ partly",
 	} {

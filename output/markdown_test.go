@@ -88,12 +88,12 @@ func TestWriteMarkdownTLS(t *testing.T) {
 		"# Clavesight report\n",
 		"- **Target:** example.test port 443 (IP address 192.0.2.1)\n",
 		"- **Policy:** Test policy, version 1 (built-in)\n",
-		"## NON-COMPLIANT FINDINGS\n\nEverything the policy classifies as non-compliant, with the reason.\n\n- ❌ Certificate key: ECDSA P-256 (moving away from P-256)\n",
-		"## PROTOCOL VERSIONS\n",
+		"## Non-compliant findings\n\nEverything the policy classifies as non-compliant, with the reason.\n\n- ❌ Certificate key: ECDSA P-256 (moving away from P-256)\n",
+		"## Protocol versions\n",
 		"| TLS 1.0 | no |  |\n",
 		"| X25519MLKEM768 | hybrid post-quantum | 0x11EC | ✅ recommended |\n",
 		"| NAME | KEY EXCHANGE | AUTHENTICATION | ID | CLASSIFICATION |\n|---|---|---|---|---|\n",
-		"| TLS\\_ECDHE\\_RSA\\_WITH\\_AES\\_128\\_GCM\\_SHA256 | ECDHE | RSA | 0xC02F |  |\n",
+		"| TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 | ECDHE | RSA | 0xC02F |  |\n",
 		"- **Subject:** CN=example.test\n",
 		"- **Trusted:** no: it does not lead to a certificate authority this machine trusts\n",
 		"### TLS 1.2 and older: ECDHE curves\n\n(none found)\n",
@@ -156,7 +156,7 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 		t.Fatal(err)
 	}
 	markdown := out.String()
-	if !strings.Contains(markdown, "## HOST KEYS\n") {
+	if !strings.Contains(markdown, "## Host keys\n") {
 		t.Errorf("the SSH sections are missing:\n%s", markdown)
 	}
 	checkMarkdownIsSafe(t, markdown)
@@ -267,19 +267,40 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"# Clavesight host report\n",
 		"- **Machine:** web01\n",
 		"- **System:** Red Hat Enterprise Linux 9.9 (Plow) (rhel)\n",
-		"## TLS AND SSH SOFTWARE\n",
+		"## TLS and SSH software\n",
 		"| NAME | FOR | POST-QUANTUM | REASON | COMPLIANCE | IN USE BY | PATH |\n",
 		"| OpenSSL 3.5.9 |  | ❓ **unknown** | this report has no readiness answers | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
-		"## CRYPTO POLICY\n",
+		"## Crypto policy\n",
 		"### TLS versions (OpenSSL)\n",
 		"| TLS 1.2 | ⚠️ acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",
 		"Not set by the policy.\n",
-		"## OTHER NON-COMPLIANT FINDINGS\n\nNon-compliant items not shown in the sections above.\n\n- Library: OpenSSL 1.0.2\n",
-		"## NOTES\n\nOther things the scan found, which may be worth knowing.\n\n- a note\n",
+		"## Other non-compliant findings\n\nNon-compliant items not shown in the sections above.\n\n- Library: OpenSSL 1.0.2\n",
+		"## Notes\n\nOther things the scan found, which may be worth knowing.\n\n- a note\n",
 	} {
 		if !strings.Contains(markdown, want) {
 			t.Errorf("the Markdown is missing %q\n--- output ---\n%s", want, markdown)
 		}
 	}
 	checkMarkdownIsSafe(t, markdown)
+}
+
+// TestSentenceCase: Markdown headings are in sentence case, with
+// abbreviations and names keeping their own capitals.
+func TestSentenceCase(t *testing.T) {
+	for title, want := range map[string]string{
+		"NON-COMPLIANT FINDINGS":         "Non-compliant findings",
+		"TLS AND SSH SOFTWARE":           "TLS and SSH software",
+		"IKEv1 TRANSFORMS":               "IKEv1 transforms",
+		"VENDOR IDS":                     "Vendor IDs",
+		".NET FRAMEWORK":                 ".NET framework",
+		"ORACLE NET LISTENER":            "Oracle Net listener",
+		"PRF (key derivation)":           "PRF (key derivation)",
+		"CONVERSATION BEFORE TLS (SMTP)": "Conversation before TLS (SMTP)",
+		"SERVER'S CHOICE":                "Server's choice",
+		"TLS 1.3 groups":                 "TLS 1.3 groups",
+	} {
+		if got := sentenceCase(title); got != want {
+			t.Errorf("sentenceCase(%q) = %q, want %q", title, got, want)
+		}
+	}
 }
