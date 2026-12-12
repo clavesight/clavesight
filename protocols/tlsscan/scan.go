@@ -21,6 +21,7 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -208,6 +209,8 @@ func (s *Scanner) Scan() *Report {
 	var chain []*x509.Certificate
 	var version uint16
 	var err error
+	var standard tls.ConnectionState // the ordinary connection, also used in step 6
+	standardWorked := false
 	if s.Datagram {
 		// Certificates of DTLS 1.2 and older came with the cipher suite
 		// scan. DTLS 1.3's are encrypted, so they are not read.
@@ -217,7 +220,8 @@ func (s *Scanner) Scan() *Report {
 		}
 		err = errSkipped
 	} else {
-		chain, version, err = s.fetchCertificatesWithStandardTLS()
+		standard, err = s.fetchCertificatesWithStandardTLS()
+		chain, version, standardWorked = standard.PeerCertificates, standard.Version, err == nil
 	}
 	if err == nil {
 		certificates.add(chain, "standard connection ("+versionName(version)+")")
@@ -245,6 +249,11 @@ func (s *Scanner) Scan() *Report {
 			message += ", so no certificate is included"
 		}
 		s.addProblem(message + ": " + err.Error())
+	}
+
+	// Step 6: session features (JSON and CBOM only).
+	if s.blocked == nil {
+		report.SessionFeatures = s.scanSessionFeatures(newestLegacy, versionAnswers[newestLegacy], report.CipherSuites, standard, standardWorked)
 	}
 
 	// General notes about what this tool can and cannot see.

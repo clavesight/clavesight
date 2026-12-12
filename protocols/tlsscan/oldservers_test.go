@@ -17,7 +17,8 @@ func TestScanRSAKeyExchangeOnlyServer(t *testing.T) {
 	defer server.Close()
 
 	scanner := &Scanner{Address: server.Listener.Addr().String(), Host: "127.0.0.1", Timeout: 5 * time.Second}
-	chain, _, err := scanner.fetchCertificatesWithStandardTLS()
+	state, err := scanner.fetchCertificatesWithStandardTLS()
+	chain := state.PeerCertificates
 	if err != nil || len(chain) == 0 {
 		t.Fatalf("no certificate from an RSA-only server: %v", err)
 	}

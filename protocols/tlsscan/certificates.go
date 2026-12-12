@@ -345,12 +345,14 @@ func sha256Fingerprint(certificate *x509.Certificate) string {
 }
 
 // fetchCertificatesWithStandardTLS makes one normal TLS connection with Go's
-// crypto/tls and returns the certificate chain and the version used.
+// crypto/tls and returns what it agreed (the certificate chain is
+// PeerCertificates, the version Version, and a stapled OCSP response, which
+// Go's client always asks for, OCSPResponse).
 //
 // We turn off certificate checking for this connection, so that we can
 // still report on servers with broken or self-signed certificates. The
 // chain is checked separately afterwards (see verifyChain).
-func (s *Scanner) fetchCertificatesWithStandardTLS() ([]*x509.Certificate, uint16, error) {
+func (s *Scanner) fetchCertificatesWithStandardTLS() (tls.ConnectionState, error) {
 	config := &tls.Config{
 		ServerName:         s.ServerName,
 		InsecureSkipVerify: true, // see the comment above
@@ -361,14 +363,13 @@ func (s *Scanner) fetchCertificatesWithStandardTLS() ([]*x509.Certificate, uint1
 
 	conn, err := s.connect()
 	if err != nil {
-		return nil, 0, err
+		return tls.ConnectionState{}, err
 	}
 	defer conn.Close()
 
 	tlsConn := tls.Client(conn, config)
 	if err := tlsConn.Handshake(); err != nil {
-		return nil, 0, err
+		return tls.ConnectionState{}, err
 	}
-	state := tlsConn.ConnectionState()
-	return state.PeerCertificates, state.Version, nil
+	return tlsConn.ConnectionState(), nil
 }

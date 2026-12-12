@@ -126,6 +126,7 @@ func (s *Scanner) Scan() *tlsscan.Report {
 		hostName = s.Host
 	}
 	report.Certificates = tlsscan.DescribeChain(state.PeerCertificates, hostName, "QUIC handshake")
+	report.SessionFeatures = tlsscan.OneHandshakeFeatures(state)
 
 	// Which services are there? Ask for one at a time: a port can be shared
 	// (IIS and SMB on Windows), and offering all of them shows only one.

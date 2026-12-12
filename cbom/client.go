@@ -64,6 +64,7 @@ func clientComponent(report *listener.Report) *Component {
 		for _, protocol := range report.TLS.ALPNProtocols {
 			properties = append(properties, Property{"clavesight:alpn-protocol", protocol})
 		}
+		properties = append(properties, clientSessionFeatureProperties(report.TLS.SessionFeatures)...)
 	case report.IKE != nil:
 		description = "IKE (IPsec VPN) client, " + report.IKE.Version
 	case report.SSH != nil:

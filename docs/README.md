@@ -270,6 +270,34 @@ clavesight -cbom example.com 443 > example.cbom.json
 Reports go to the screen (standard output). Progress messages and errors
 go to standard error, so they never end up in a saved report.
 
+**Session features (JSON and CBOM only).** For a TLS server the scan
+also records properties of the connection that are not algorithms. They
+are not shown in the readable reports and not rated by the policy:
+
+| Feature | Why it matters |
+| --- | --- |
+| Extended master secret | ties the keys to the whole handshake (stops the "triple handshake" attack) |
+| Secure renegotiation | stops an attacker adding their own data in front of a client's |
+| Encrypt-then-MAC | for CBC suites, checks data before decrypting it (stops padding attacks such as Lucky Thirteen); left out when the server has no CBC suites |
+| Compression | should be `none`: DEFLATE inside TLS leaks secrets (CRIME) |
+| Session tickets | convenient for resuming, but a stolen or never-changed ticket key undoes forward secrecy |
+| OCSP stapling | the server sends a recent "not revoked" answer with its certificate |
+
+All but OCSP stapling belong to TLS 1.2 and older, and are tested with the
+newest of those the server accepts (TLS 1.3 always has the first three,
+forbids compression and hides its tickets). This takes one more
+connection, which offers DEFLATE compression alongside none, and only
+the server's CBC suites when it has any. OCSP stapling comes from the
+ordinary connection the scan makes for the certificate, in any version.
+In JSON they are under `session_features` (`true`/`false`; a feature
+that could not be tested is left out), with `tested_with` and
+`ocsp_tested_with` naming the versions. In the CBOM they are properties
+(`clavesight:extended-master-secret` and so on, `yes` or `no`) of the
+protocol component for that version. For a client in listening mode
+they say what its ClientHello asked for (`offered` or `not offered` in
+the CBOM), including which compression methods it offered. QUIC and VNC
+scans make a single handshake, so they record only OCSP stapling.
+
 ---
 
 ## Protocols

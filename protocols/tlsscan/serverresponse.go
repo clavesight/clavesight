@@ -75,6 +75,15 @@ type serverHello struct {
 	// KeyShareGroup is the TLS 1.3 group the server picked (or, in a
 	// HelloRetryRequest, the group it asks for). Zero if absent.
 	KeyShareGroup uint16
+
+	// CompressionMethod is the compression the server picked: 0 for
+	// none, 1 for DEFLATE.
+	CompressionMethod byte
+
+	// Extensions lists the numbers of the extensions in the ServerHello.
+	// A server only sends back an extension the client asked for, so
+	// each one says "yes, I do that" (see sessionfeatures.go).
+	Extensions []uint16
 }
 
 // serverResponse gathers everything we read from the server.
@@ -216,7 +225,7 @@ func parseServerHello(message []byte) (*serverHello, error) {
 	random := reader.bytes(32)
 	reader.bytes(int(reader.uint8())) // session id: not needed
 	hello.CipherSuite = reader.uint16()
-	reader.uint8() // compression method: not needed
+	hello.CompressionMethod = byte(reader.uint8())
 
 	hello.IsHelloRetryRequest = string(random) == string(helloRetryRequestRandom)
 
@@ -226,6 +235,7 @@ func parseServerHello(message []byte) (*serverHello, error) {
 		for extensions.remaining() > 0 && !extensions.failed {
 			extensionType := extensions.uint16()
 			data := &byteReader{data: extensions.bytes(int(extensions.uint16()))}
+			hello.Extensions = append(hello.Extensions, extensionType)
 
 			switch extensionType {
 			case extensionSupportedVersions:

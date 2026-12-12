@@ -33,6 +33,10 @@ func ConvertToDTLS(report *Report) {
 		versions = append(versions, version)
 	}
 	report.ProtocolVersions = versions
+	if f := report.SessionFeatures; f != nil {
+		f.TestedWith = dtlsNames[f.TestedWith]
+		f.OCSPTestedWith = dtlsNames[f.OCSPTestedWith]
+	}
 	for i := range report.CipherSuites {
 		if name, found := dtlsNames[report.CipherSuites[i].Version]; found {
 			report.CipherSuites[i].Version = name

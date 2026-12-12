@@ -34,7 +34,10 @@ const (
 	extensionSupportedGroups      uint16 = 10
 	extensionECPointFormats       uint16 = 11
 	extensionSignatureAlgorithms  uint16 = 13
+	extensionStatusRequest        uint16 = 5
+	extensionEncryptThenMAC       uint16 = 22
 	extensionExtendedMasterSecret uint16 = 23
+	extensionSessionTicket        uint16 = 35
 	extensionSupportedVersions    uint16 = 43
 	extensionSignatureAlgsCert    uint16 = 50
 	extensionKeyShare             uint16 = 51
@@ -77,6 +80,11 @@ type clientHelloOptions struct {
 	// ALPN names the application protocols wanted (see alpn.go). Empty
 	// sends none, which is normal for a scan.
 	ALPN []string
+
+	// SessionFeatures adds what the session features probe asks about
+	// (see sessionfeatures.go), for TLS 1.2 and older: session tickets,
+	// encrypt-then-MAC, and DEFLATE compression as well as none.
+	SessionFeatures bool
 }
 
 // buildClientHello returns a complete ClientHello record, ready to send.
@@ -109,8 +117,14 @@ func buildClientHello(options clientHelloOptions) []byte {
 	}
 	body = append(body, withLength16(suites)...)
 
-	// Compression methods: only "null" (0), meaning no compression.
-	body = append(body, withLength8([]byte{0})...)
+	// Compression methods: only "null" (0), meaning no compression;
+	// the session features probe also offers DEFLATE (1) first, to see
+	// whether the server would take it.
+	if options.SessionFeatures && !isTLS13 {
+		body = append(body, withLength8([]byte{1, 0})...)
+	} else {
+		body = append(body, withLength8([]byte{0})...)
+	}
 
 	// The extensions.
 	body = append(body, withLength16(buildExtensions(options))...)
@@ -200,6 +214,13 @@ func buildExtensions(options clientHelloOptions) []byte {
 		// "I support this" markers.
 		extensions = append(extensions, extension(extensionExtendedMasterSecret, []byte{})...)
 		extensions = append(extensions, extension(extensionRenegotiationInfo, withLength8([]byte{}))...)
+
+		// The session features probe also asks for a session ticket and
+		// for encrypt-then-MAC (both empty markers).
+		if options.SessionFeatures {
+			extensions = append(extensions, extension(extensionSessionTicket, []byte{})...)
+			extensions = append(extensions, extension(extensionEncryptThenMAC, []byte{})...)
+		}
 	}
 
 	return extensions

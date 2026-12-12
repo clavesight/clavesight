@@ -182,7 +182,11 @@ func parseClientHello(body []byte, report *ClientReport) error {
 	reader.bytes(int(reader.uint8())) // session id
 
 	suites := &byteReader{data: reader.bytes(int(reader.uint16()))}
-	reader.bytes(int(reader.uint8())) // compression methods: always "none" nowadays
+	compression := reader.bytes(int(reader.uint8())) // nearly always only "none" nowadays
+	report.SessionFeatures.Compression = []string{}
+	for _, method := range compression {
+		report.SessionFeatures.Compression = append(report.SessionFeatures.Compression, compressionName(method))
+	}
 	if reader.failed {
 		return errors.New("could not read the client's ClientHello")
 	}
@@ -195,6 +199,7 @@ func parseClientHello(body []byte, report *ClientReport) error {
 		case isGREASE(id):
 			sawGREASE = true
 		case id == suiteEmptyRenegotiationInfo:
+			report.SessionFeatures.SecureRenegotiation = true
 			report.Signals = append(report.Signals, "TLS_EMPTY_RENEGOTIATION_INFO_SCSV (0x00FF): supports secure renegotiation")
 		case id == suiteFallback:
 			report.Signals = append(report.Signals, "TLS_FALLBACK_SCSV (0x5600): this is a retry with older settings after a failed connection")
@@ -260,9 +265,17 @@ func parseClientHello(body []byte, report *ClientReport) error {
 				list := &byteReader{data: data.bytes(int(data.uint16()))}
 				report.CertificateSignatureSchemes = describeOfferedSchemes(readNumbers(list), &sawGREASE)
 			case extensionRenegotiationInfo:
+				report.SessionFeatures.SecureRenegotiation = true
 				report.Signals = append(report.Signals, "renegotiation_info extension: supports secure renegotiation")
 			case extensionExtendedMasterSecret:
+				report.SessionFeatures.ExtendedMasterSecret = true
 				report.Signals = append(report.Signals, "extended_master_secret: protects against the triple handshake attack")
+			case extensionEncryptThenMAC:
+				report.SessionFeatures.EncryptThenMAC = true
+			case extensionSessionTicket:
+				report.SessionFeatures.SessionTickets = true
+			case extensionStatusRequest:
+				report.SessionFeatures.OCSPStapling = true
 			}
 		}
 		if extensions.failed {

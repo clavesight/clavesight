@@ -89,5 +89,6 @@ func OneHandshakeReport(state tls.ConnectionState, serverName, hostName string) 
 		}
 	}
 	report.Certificates = DescribeChain(state.PeerCertificates, hostName, "one handshake")
+	report.SessionFeatures = OneHandshakeFeatures(state)
 	return report
 }

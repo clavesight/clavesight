@@ -289,6 +289,17 @@ tested direct-TLS case. Scan them with the default settings, or with
   CBOM. Tested with a local TLS server scanned as two machines and at two
   sites. The machine ID is read on Linux (tested), Windows and macOS (both
   build, but not yet tried on a real machine).
+- **TLS session features** (extended master secret, secure
+  renegotiation, encrypt-then-MAC, compression, session tickets, OCSP
+  stapling; JSON and CBOM only) take one more connection for TLS 1.2 and
+  older, which offers DEFLATE compression. Tested 2026-12-12 against a
+  local mail server (port 25) and a local RDP server (port 3389), which
+  both do encrypt-then-MAC, and www.google.com, which does not (BoringSSL
+  never added it); none staple OCSP (Google's certificate no longer names
+  an OCSP server); all refuse compression. Go's own server in the tests
+  (with a stapled OCSP response and session tickets). A server that
+  refuses the offer with DEFLATE has no compression, tickets or
+  encrypt-then-MAC in the report.
 - **UDP silence:** an IKE server that ignores unknown peers looks the same as
   a closed or filtered port. The report says "no IKEv2 answer" rather than
   guessing which it is.

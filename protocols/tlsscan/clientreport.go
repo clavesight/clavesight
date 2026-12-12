@@ -55,6 +55,11 @@ type ClientReport struct {
 	// and number. The list is a useful fingerprint of the client software.
 	Extensions []string `json:"extensions"`
 
+	// SessionFeatures are what the client asked for besides algorithms:
+	// extended master secret, secure renegotiation and so on (see
+	// sessionfeatures.go). JSON and CBOM only.
+	SessionFeatures ClientSessionFeatures `json:"session_features"`
+
 	// Compliant summarises everything the security policy classified as
 	// recommended or acceptable, grouped in the same way as NonCompliant.
 	Compliant []string `json:"compliant"`

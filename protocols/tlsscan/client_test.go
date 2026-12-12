@@ -10,6 +10,7 @@ import (
 	"crypto/tls"
 	"io"
 	"net"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -88,6 +89,17 @@ func TestScanClientWithGoClient(t *testing.T) {
 	}
 	if tls13Suites == 0 || tls13Suites == len(report.CipherSuites) {
 		t.Errorf("expected both TLS 1.3 and older suites, got %d of %d TLS 1.3", tls13Suites, len(report.CipherSuites))
+	}
+
+	// Go's client asks for these, offers no compression, does not do
+	// encrypt-then-MAC, and asks for session tickets only when it has a
+	// session cache to keep them in (this one has none).
+	want := ClientSessionFeatures{
+		ExtendedMasterSecret: true, SecureRenegotiation: true, OCSPStapling: true,
+		Compression: []string{"none"},
+	}
+	if !reflect.DeepEqual(report.SessionFeatures, want) {
+		t.Errorf("session features = %+v, want %+v", report.SessionFeatures, want)
 	}
 }
 

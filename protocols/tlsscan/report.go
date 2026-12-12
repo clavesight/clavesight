@@ -15,6 +15,11 @@ type Report struct {
 	CipherSuites     []CipherSuiteListing `json:"cipher_suites"`
 	Certificates     []CertificateReport  `json:"certificates"`
 
+	// SessionFeatures are the properties of the connection that are not
+	// algorithms: extended master secret, secure renegotiation and so on
+	// (see sessionfeatures.go). JSON and CBOM only; nil if not tested.
+	SessionFeatures *SessionFeatures `json:"session_features,omitempty"`
+
 	// Compliant summarises everything the security policy classified as
 	// recommended or acceptable, grouped in the same way as NonCompliant.
 	Compliant []string `json:"compliant"`

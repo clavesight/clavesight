@@ -435,6 +435,7 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 		// because CycloneDX has no place for them in the suite itself.
 		suites := []CipherSuite{}
 		properties := classificationProperties(version.Classification, version.Reason)
+		properties = append(properties, sessionFeatureProperties(report.SessionFeatures, version.Version)...)
 		for _, listing := range report.CipherSuites {
 			if listing.Version != version.Version {
 				continue
