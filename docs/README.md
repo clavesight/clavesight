@@ -254,8 +254,8 @@ summary to read first: what is already good, then what needs to change.
 | Option | Output |
 | --- | --- |
 | (none) | A readable text report, as above. |
-| `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. |
-| `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. It holds one report, so use it with one target (to report on many, see the readiness report below). |
+| `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. With several targets or clients it is one document, like `-html` (see below). |
+| `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links to anywhere else, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. With several targets (`-targets`) or clients (`-listen -count`), it is one page: an overview table first, with each one's two summary lines and a link to its report, then the reports in the list's order (see [Scanning many servers](#scanning-many-servers)). |
 | `-json` | The full report as JSON, for other programs to read. |
 | `-cbom` | A CycloneDX 1.6 CBOM: the standard format for an inventory of cryptography. |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
@@ -753,6 +753,22 @@ clients that make too many. A target that fails does not stop the
 others. At the end, a summary of how many targets were scanned and how
 many failed goes to standard error.
 
+Text reports are printed one after another as each scan finishes. With
+`-html` or `-markdown` the whole list becomes one web page or one Markdown
+document, printed when the last scan has finished:
+
+```sh
+clavesight -targets servers.txt -html > servers.html
+```
+
+It starts with an overview table: one row per target, in the order of the
+list, with its service and its two summary lines (harvest now, decrypt later;
+post-quantum status). On the web page each target links to its full report
+further down. A target that could not be scanned has a row saying why, and
+no report. While the scans run, a line on standard error says which have
+finished. For the readiness of a whole environment over time, save the
+results with `-output` and use `-from` instead (see below).
+
 ### From nmap
 
 clavesight does not search networks for servers itself; nmap does that
@@ -1031,9 +1047,17 @@ Detection of the client's protocol:
 Ports below 1024, such as 443, 22 and 500, need administrator (root)
 rights.
 
-Reports can be printed as text, Markdown (`-markdown`), a web page (`-html`,
-which needs `-count 1`, the default), JSON (`-json`, with `-compact` for one
-line per client) or a CBOM (`-cbom`). They can be added to the results
+Reports can be printed as text, Markdown (`-markdown`), a web page (`-html`),
+JSON (`-json`, with `-compact` for one line per client) or a CBOM (`-cbom`).
+With `-html` or `-markdown` and more than one client, the clients go into one
+page or document, with an overview table first (as for a
+[list of targets](#from-a-list)). It is printed after the last client
+(`-count 3`), or when Ctrl-C is pressed (any `-count`), with the clients seen
+so far:
+
+```sh
+clavesight -listen :8443 -count 0 -html > clients.html   # press Ctrl-C when done
+``` They can be added to the results
 file, labelled with a site:
 
 ```sh
@@ -1908,8 +1932,8 @@ These are the options of the network scan (`clavesight net`, or just
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
 | `-output file` | Add each report to the end of this results file. |
 | `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-cbom` one CBOM of everything. |
-| `-markdown` | Print the report as Markdown: a scan report, a client report (`-listen`), a host report (`clavesight host`), or with `-from` the readiness report. |
-| `-html` | Print the report as one web page: a scan report, a client report (`-listen`, with `-count 1`), a host report (`clavesight host`), or with `-from` the readiness report. One report per page: not with several targets. |
+| `-markdown` | Print the report as Markdown: a scan report, a client report (`-listen`), a host report (`clavesight host`), or with `-from` the readiness report. Several targets or clients make one document, with an overview first. |
+| `-html` | Print the report as one web page: a scan report, a client report (`-listen`), a host report (`clavesight host`), or with `-from` the readiness report. Several targets or clients make one page, with an overview first. |
 | `-csv` | With `-from`: the readiness report as CSV, for a spreadsheet (`-json` gives it as JSON). |
 | `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. In a list of targets, `openvpn-key=file` on a line gives that server its own. |
 | `-site name` | With `-output`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |

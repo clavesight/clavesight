@@ -273,10 +273,12 @@ scan:
 // scanTargets scans every target, at most parallel at a time. template
 // holds the settings from the command line; each target's own settings
 // override them. Each result is passed to done as soon as it is ready
-// (report, or err if the scan could not start). done is never called by
-// two scans at once, so it can print and save without mixing them up.
-func scanTargets(targets []target, template scanner.Options, parallel int, done func(target, *scanner.Report, error)) {
-	work := make(chan target)
+// (report, or err if the scan could not start), with the target's place
+// in the list (0 for the first), so results that finish out of order can
+// be put back in the list's order. done is never called by two scans at
+// once, so it can print and save without mixing them up.
+func scanTargets(targets []target, template scanner.Options, parallel int, done func(int, target, *scanner.Report, error)) {
+	work := make(chan int) // each target's place in the list
 	var finished sync.WaitGroup
 	var oneAtATime sync.Mutex
 
@@ -284,18 +286,19 @@ func scanTargets(targets []target, template scanner.Options, parallel int, done 
 		finished.Add(1)
 		go func() {
 			defer finished.Done()
-			for t := range work {
+			for place := range work {
+				t := targets[place]
 				report, err := scanner.Scan(targetOptions(template, t))
 
 				oneAtATime.Lock()
-				done(t, report, err)
+				done(place, t, report, err)
 				oneAtATime.Unlock()
 			}
 		}()
 	}
 
-	for _, t := range targets {
-		work <- t
+	for place := range targets {
+		work <- place
 	}
 	close(work)
 	finished.Wait()

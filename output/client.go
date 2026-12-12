@@ -34,9 +34,15 @@ func WriteClientHTML(w io.Writer, report *listener.Report) error {
 // be plain text, Markdown or a web page.
 func writeClient(w io.Writer, report *listener.Report, doc *document) error {
 	text := *doc
+	writeClientReport(&text, report)
+	return writeOut(w, &text)
+}
 
-	title(&text, "CLAVESIGHT CLIENT REPORT")
-	table(&text, 0, [][]string{
+// writeClientReport writes one client's report into a document: on its
+// own (writeClient), or as one of several (combined.go).
+func writeClientReport(text *document, report *listener.Report) {
+	title(text, "CLAVESIGHT CLIENT REPORT")
+	table(text, 0, [][]string{
 		{"Client:", fmt.Sprintf("%s port %s", report.Client.IPAddress, report.Client.Port)},
 		{"Listening on:", report.ListeningOn},
 		{"Protocol:", clientProtocolText(report)},
@@ -47,18 +53,16 @@ func writeClient(w io.Writer, report *listener.Report, doc *document) error {
 
 	switch {
 	case report.TLS != nil:
-		writeTLSClient(&text, report.TLS, report)
+		writeTLSClient(text, report.TLS, report)
 	case report.SSH != nil:
-		writeSSHClient(&text, report.SSH)
+		writeSSHClient(text, report.SSH)
 	case report.IKE != nil:
-		writeIKEClient(&text, report.IKE)
+		writeIKEClient(text, report.IKE)
 	default:
 		// The client could not be read at all.
-		writeTranscript(&text, report)
-		writeList(&text, "PROBLEMS", "", report.Problems)
+		writeTranscript(text, report)
+		writeList(text, "PROBLEMS", "", report.Problems)
 	}
-
-	return writeOut(w, &text)
 }
 
 // clientProtocolText names the client's protocol, for example "SSH" or

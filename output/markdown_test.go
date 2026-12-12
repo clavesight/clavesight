@@ -213,6 +213,12 @@ func filledReports(text string) map[string]func(*strings.Builder) error {
 		"host report":   func(out *strings.Builder) error { return WriteHostMarkdown(out, hostReport) },
 		"scan report":   func(out *strings.Builder) error { return WriteMarkdown(out, scanReport) },
 		"client report": func(out *strings.Builder) error { return WriteClientMarkdown(out, clientReport) },
+		"combined servers": func(out *strings.Builder) error {
+			return WriteCombinedMarkdown(out, []Part{{Server: scanReport}, {Name: text, Failure: text}})
+		},
+		"combined clients": func(out *strings.Builder) error {
+			return WriteCombinedMarkdown(out, []Part{{Client: clientReport}, {Client: clientReport}})
+		},
 	}
 }
 
@@ -310,5 +316,39 @@ func TestSentenceCase(t *testing.T) {
 		if got := sentenceCase(title); got != want {
 			t.Errorf("sentenceCase(%q) = %q, want %q", title, got, want)
 		}
+	}
+}
+
+// TestCombinedMarkdown checks the document made for several targets: one
+// title, the overview table, then each report under a heading naming it.
+func TestCombinedMarkdown(t *testing.T) {
+	second := tlsExample()
+	second.Target.Host = "second.example"
+	var out strings.Builder
+	err := WriteCombinedMarkdown(&out, []Part{
+		{Server: tlsExample()},
+		{Name: "down.example port 443", Failure: "connection refused"},
+		{Server: second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	markdown := out.String()
+	checkMarkdownIsSafe(t, markdown)
+	if strings.Count(markdown, "# Clavesight report\n") != 1 {
+		t.Errorf("want one title:\n%s", markdown)
+	}
+	for _, want := range []string{
+		"## Overview",
+		"| TARGET | SERVICE | HARVEST NOW, DECRYPT LATER | POST-QUANTUM STATUS |",
+		"| down.example port 443 | scan failed: connection refused | ❓ **unknown** | ❓ **unknown** |",
+		"\n# second.example port 443\n",
+	} {
+		if !strings.Contains(markdown, want) {
+			t.Errorf("the document does not have %q:\n%s", want, markdown)
+		}
+	}
+	if strings.Contains(markdown, "# down.example") {
+		t.Error("the failed scan has a report heading")
 	}
 }

@@ -29,9 +29,12 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
+	"os/signal"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/clavesight/clavesight/cbom"
@@ -244,10 +247,6 @@ func netCommand(args []string) {
 			fmt.Fprintln(os.Stderr, "error: -count cannot be negative")
 			os.Exit(2)
 		}
-		if format == "html" && *count != 1 {
-			fmt.Fprintln(os.Stderr, "error: -html makes one web page, so with -listen it needs -count 1 (the default)")
-			os.Exit(2)
-		}
 		err = listen(*listenAddress, listener.Options{
 			Protocol: *protocol,
 			Count:    *count,
@@ -297,10 +296,6 @@ func netCommand(args []string) {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			os.Exit(2)
 		}
-		if format == "html" && len(targets) > 1 {
-			fmt.Fprintln(os.Stderr, "error: -html makes one web page, so it needs one target. To report on many, save them with -output and use -from results.jsonl -html")
-			os.Exit(2)
-		}
 		fmt.Fprintf(os.Stderr, "Scanning %s, %d at a time...\n", wording.Count(len(targets), "target"), *parallel)
 	} else {
 		host, port, err := hostAndPort(flag.Args())
@@ -313,10 +308,17 @@ func netCommand(args []string) {
 		*parallel = 1
 	}
 
+	// With -html or -markdown, several targets make one page (or
+	// document): the reports are kept in parts, in the list's order, and
+	// written when every scan has finished.
+	combine := len(targets) > 1 && (format == "html" || format == "markdown")
+	parts := make([]output.Part, len(targets))
+
 	// Run the scans. Each report is printed (and saved, with -output) as
 	// soon as it is ready; a target that fails does not stop the others.
-	printed, failures := 0, 0
-	scanTargets(targets, options, *parallel, func(t target, report *scanner.Report, scanErr error) {
+	printed, failures, finished := 0, 0, 0
+	scanTargets(targets, options, *parallel, func(place int, t target, report *scanner.Report, scanErr error) {
+		finished++
 		targetSite := *site
 		if t.Site != "" {
 			targetSite = t.Site
@@ -324,12 +326,21 @@ func netCommand(args []string) {
 		if scanErr != nil {
 			failures++
 			fmt.Fprintf(os.Stderr, "error: %s: %v\n", targetName(t), scanErr)
+			parts[place] = output.Part{Name: targetName(t), Failure: scanErr.Error()}
 			if err := save(*outputFile, results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
 				failures++
 			}
 			return
 		}
 		printed++
+		if err := save(*outputFile, results.NewServerRecord(report, origin, targetSite)); err != nil {
+			failures++
+		}
+		if combine {
+			parts[place] = output.Part{Server: report}
+			fmt.Fprintf(os.Stderr, "Scanned %s (%d of %d).\n", targetName(t), finished, len(targets))
+			return
+		}
 		if printed > 1 && format != "json" && format != "cbom" {
 			fmt.Println() // a blank line between text reports
 		}
@@ -337,10 +348,14 @@ func netCommand(args []string) {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			failures++
 		}
-		if err := save(*outputFile, results.NewServerRecord(report, origin, targetSite)); err != nil {
+	})
+
+	if combine {
+		if err := printCombined(parts, format); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
 			failures++
 		}
-	})
+	}
 
 	if len(targets) > 1 {
 		fmt.Fprintf(os.Stderr, "Finished: %d scanned, %d failed.\n", printed, len(targets)-printed)
@@ -348,6 +363,16 @@ func netCommand(args []string) {
 	if failures > 0 {
 		os.Exit(1)
 	}
+}
+
+// printCombined prints several reports (servers or clients) as one web
+// page (format html) or one Markdown document (format markdown), starting
+// with an overview table.
+func printCombined(parts []output.Part, format string) error {
+	if format == "html" {
+		return output.WriteCombinedHTML(os.Stdout, parts)
+	}
+	return output.WriteCombinedMarkdown(os.Stdout, parts)
 }
 
 // printServerReport prints one server report in the chosen format: text,
@@ -426,21 +451,31 @@ func printFromResults(path, site, format string, compact bool) error {
 // listen runs listening mode: it waits for clients on address and prints
 // a report on each one as soon as it is ready, in the chosen format. With
 // -json or -cbom each client gets its own JSON document; with -compact
-// that is one line per client (JSON Lines). The protocol and count have
-// already been checked by netCommand.
+// that is one line per client (JSON Lines). With -html or -markdown and
+// more than one client (-count other than 1), the reports are kept and
+// printed together as one page or document when the last client is done,
+// or when Ctrl-C is pressed. The protocol and count have already been
+// checked by netCommand.
 func listen(address string, options listener.Options, format string, compact bool, outputFile string, origin results.Origin, site string) error {
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
 		waitingFor = "for " + wording.Count(options.Count, "client")
 	}
+	combine := options.Count != 1 && (format == "html" || format == "markdown")
+	var parts []output.Part
 
-	// Each report is printed as soon as it is ready.
+	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
 	printReport := func(report *listener.Report) error {
 		printed++
 		if err := save(outputFile, results.NewClientRecord(report, origin, site)); err != nil {
 			return err
+		}
+		if combine {
+			parts = append(parts, output.Part{Client: report})
+			fmt.Fprintf(os.Stderr, "Client %d: %s port %s.\n", printed, report.Client.IPAddress, report.Client.Port)
+			return nil
 		}
 		switch format {
 		case "json":
@@ -460,25 +495,58 @@ func listen(address string, options listener.Options, format string, compact boo
 		return output.WriteClientText(os.Stdout, report)
 	}
 
-	// IKE (VPN) clients use UDP; everything else uses TCP.
+	// Open the socket: IKE (VPN) clients use UDP; everything else TCP.
+	var socket io.Closer
+	var serve func() error
 	_, port, _ := net.SplitHostPort(address)
 	if listener.UsesUDP(options.Protocol, port) {
-		socket, err := net.ListenPacket("udp", address)
+		udp, err := net.ListenPacket("udp", address)
 		if err != nil {
 			return err
 		}
-		defer socket.Close()
-		fmt.Fprintf(os.Stderr, "Listening for IKE (VPN) clients on UDP %s %s...\n", socket.LocalAddr(), waitingFor)
-		return listener.ServeIKE(socket, options, printReport)
-	}
-
-	socket, err := net.Listen("tcp", address)
-	if err != nil {
-		return err
+		socket = udp
+		serve = func() error { return listener.ServeIKE(udp, options, printReport) }
+		fmt.Fprintf(os.Stderr, "Listening for IKE (VPN) clients on UDP %s %s...\n", udp.LocalAddr(), waitingFor)
+	} else {
+		tcp, err := net.Listen("tcp", address)
+		if err != nil {
+			return err
+		}
+		socket = tcp
+		serve = func() error { return listener.Serve(tcp, options, printReport) }
+		fmt.Fprintf(os.Stderr, "Listening on %s %s...\n", tcp.Addr(), waitingFor)
 	}
 	defer socket.Close()
-	fmt.Fprintf(os.Stderr, "Listening on %s %s...\n", socket.Addr(), waitingFor)
-	return listener.Serve(socket, options, printReport)
+
+	if !combine {
+		return serve()
+	}
+
+	// Combining: Ctrl-C stops the wait without ending the program, so the
+	// page can still be written with the clients seen so far. Closing the
+	// socket makes serve return (with an error, which is then expected).
+	var stopped atomic.Bool
+	interrupt := make(chan os.Signal, 1)
+	signal.Notify(interrupt, os.Interrupt)
+	defer signal.Stop(interrupt)
+	go func() {
+		<-interrupt
+		stopped.Store(true)
+		socket.Close()
+	}()
+	err := serve()
+	if stopped.Load() {
+		err = nil
+		fmt.Fprintln(os.Stderr, "Stopped.")
+	}
+	if len(parts) == 0 {
+		fmt.Fprintln(os.Stderr, "No client connected, so there is nothing to report.")
+		return err
+	}
+	if printErr := printCombined(parts, format); printErr != nil && err == nil {
+		err = printErr
+	}
+	return err
 }
 
 // printPolicyWarnings prints anything in the policy file that is probably

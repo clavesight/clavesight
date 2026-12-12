@@ -1,0 +1,204 @@
+package output
+
+// This file writes several reports as one web page or one Markdown
+// document: the servers of a targets list (clavesight -targets), or the
+// clients seen in listening mode (clavesight -listen -count 5). It is
+// only used for -html and -markdown; the text report just prints one
+// report after another, and JSON has one document per report.
+//
+// The document starts with a title and an overview table: one row per
+// server or client, with its two summary lines (harvest now, decrypt
+// later; post-quantum status). On the web page each row links down to
+// that report. Then come the full reports, one after another, each under
+// a heading that names its server or client. A scan that failed has a
+// row in the table, saying why, and no report.
+
+import (
+	"fmt"
+	"html"
+	"io"
+
+	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/scanner"
+)
+
+// Part is one server or client in a combined report. Server or Client
+// holds its report; if both are nil the scan failed, and Name and Failure
+// say which target it was and what went wrong.
+type Part struct {
+	Server  *scanner.Report
+	Client  *listener.Report
+	Name    string // only for a failed scan, for example "example.com port 443"
+	Failure string // only for a failed scan: the error
+}
+
+// WriteCombinedHTML writes several reports as one web page.
+func WriteCombinedHTML(w io.Writer, parts []Part) error {
+	text := document{html: true}
+	writeCombined(&text, parts)
+	return writeOut(w, &text)
+}
+
+// WriteCombinedMarkdown writes several reports as one Markdown document.
+func WriteCombinedMarkdown(w io.Writer, parts []Part) error {
+	text := document{markdown: true}
+	writeCombined(&text, parts)
+	return writeOut(w, &text)
+}
+
+// writeCombined writes the title, the overview table and then each
+// report. The parts are all servers or all clients, as one run of
+// clavesight scans servers or listens for clients, never both.
+func writeCombined(text *document, parts []Part) {
+	clients := false
+	failed := 0
+	for _, part := range parts {
+		clients = clients || part.Client != nil
+		if part.Server == nil && part.Client == nil {
+			failed++
+		}
+	}
+
+	if clients {
+		title(text, "CLAVESIGHT CLIENT REPORT")
+		table(text, 0, [][]string{{"Clients:", fmt.Sprint(len(parts))}})
+	} else {
+		title(text, "CLAVESIGHT REPORT")
+		scanned := fmt.Sprintf("%d scanned", len(parts)-failed)
+		if failed > 0 {
+			scanned += fmt.Sprintf(", %d failed", failed)
+		}
+		table(text, 0, [][]string{{"Targets:", scanned}})
+	}
+
+	// The overview: one row per part, in order.
+	first := "TARGET"
+	second := "SERVICE"
+	if clients {
+		first, second = "CLIENT", "PROTOCOL"
+	}
+	names := []string{first, second, "HARVEST NOW, DECRYPT LATER", "POST-QUANTUM STATUS"}
+	var rows [][]string
+	var linked []bool // whether the row has a report to link to
+	for _, part := range parts {
+		name, kind, sum := partSummary(part)
+		rows = append(rows, []string{name, kind, summaryValue(sum.harvest), summaryValue(sum.status)})
+		linked = append(linked, part.Server != nil || part.Client != nil)
+	}
+	heading(text, "OVERVIEW")
+	if text.html {
+		htmlOverview(text, names, rows, linked)
+	} else {
+		namedTable(text, 0, names, rows)
+	}
+
+	// Then each report in full. Its own title is left out (combined),
+	// as the heading above it names the server or client instead.
+	text.combined = true
+	for number, part := range parts {
+		if part.Server == nil && part.Client == nil {
+			continue
+		}
+		name, _, _ := partSummary(part)
+		partHeading(text, number+1, name)
+		if part.Server != nil {
+			writeReport(text, part.Server)
+		} else {
+			writeClientReport(text, part.Client)
+		}
+	}
+}
+
+// partSummary gives the overview row of a part: its name, its service
+// (servers) or protocol (clients), and its two summary lines.
+func partSummary(part Part) (name, kind string, sum overview) {
+	switch {
+	case part.Server != nil:
+		target := part.Server.Target
+		return target.Host + " port " + target.Port, part.Server.Service, serverSummary(part.Server)
+	case part.Client != nil:
+		client := part.Client.Client
+		return client.IPAddress + " port " + client.Port, clientProtocolText(part.Client), clientSummary(part.Client)
+	}
+	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", status: "unknown"}
+}
+
+// serverSummary gives the summary lines of a server's report: those of
+// the first part of the report that has them, in the order writeReport
+// writes them (for SQL Server with both kinds of encryption, the usual
+// one; for a followed redirect, the server scanned, not the one it
+// points to).
+func serverSummary(report *scanner.Report) overview {
+	switch {
+	case report.VNC != nil:
+		return summariseVNC(report.VNC, report.TLS)
+	case report.TLS != nil:
+		return summarise(report.TLS)
+	case report.TLSStrict != nil:
+		return summarise(report.TLSStrict)
+	case report.SSH != nil:
+		return summariseSSH(report.SSH)
+	case report.IKE != nil:
+		return summariseIKE(report.IKE)
+	case report.Oracle != nil:
+		return summariseNoPostQuantum(report.Oracle.ListenerDetected, "Oracle Net")
+	case report.PPTP != nil:
+		return summariseNoPostQuantum(report.PPTP.ServerDetected, "PPTP")
+	}
+	return overview{harvest: "unknown", status: "unknown"}
+}
+
+// clientSummary gives the summary lines of a client's report, or
+// "unknown" for a client that could not be read.
+func clientSummary(report *listener.Report) overview {
+	switch {
+	case report.TLS != nil:
+		return summariseTLSClient(report.TLS)
+	case report.SSH != nil:
+		return summariseSSHClient(report.SSH)
+	case report.IKE != nil:
+		return summariseIKEClient(report.IKE)
+	}
+	return overview{harvest: "unknown", status: "unknown"}
+}
+
+// partHeading starts one report of a combined document, with the name of
+// its server or client. On the web page it has an id ("part-3"), so the
+// overview table can link to it.
+func partHeading(text *document, number int, name string) {
+	if text.html {
+		closeList(text)
+		fmt.Fprintf(text, "<h1 id=\"part-%d\">%s</h1>\n", number, html.EscapeString(oneLine(name)))
+		return
+	}
+	mdHeading(text, 1, name)
+}
+
+// htmlOverview writes the overview table of the web page. It is the
+// table namedTable would write, except that the first cell of each row is
+// a link to that report, if linked says it has one (a failed scan has
+// none). The rows are in the same order as the parts, so row 3 links to
+// "part-3".
+func htmlOverview(text *document, names []string, rows [][]string, linked []bool) {
+	closeList(text)
+	fmt.Fprintln(text, "<table>")
+	fmt.Fprint(text, "<thead><tr>")
+	for _, name := range names {
+		fmt.Fprintf(text, "<th scope=\"col\">%s</th>", html.EscapeString(oneLine(name)))
+	}
+	fmt.Fprintln(text, "</tr></thead>")
+	fmt.Fprintln(text, "<tbody>")
+	for i, row := range rows {
+		fmt.Fprint(text, "<tr>")
+		for column, cell := range row {
+			if column == 0 && linked[i] {
+				fmt.Fprintf(text, "<td><a href=\"#part-%d\">%s</a></td>", i+1, htmlCell(cell))
+			} else {
+				fmt.Fprintf(text, "<td>%s</td>", htmlCell(cell))
+			}
+		}
+		fmt.Fprintln(text, "</tr>")
+	}
+	fmt.Fprintln(text, "</tbody>")
+	fmt.Fprintln(text, "</table>")
+}

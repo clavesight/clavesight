@@ -33,6 +33,7 @@ var (
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
 		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
+		"h1": {"id"}, // the reports of a combined page
 	}
 	allowedClasses = map[string]bool{
 		"label": true, "note": true, "details": true,
@@ -40,9 +41,10 @@ var (
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true,
 	}
-	// A link may only go to a section of the same page, and a section's id
-	// is only ever a number.
-	ownSection = regexp.MustCompile(`^section-[0-9]+$`)
+	// A link may only go to a section of the same page (the host report's
+	// contents) or a report of the same page (a combined page), and their
+	// ids are only ever a number.
+	ownSection = regexp.MustCompile(`^(section|part)-[0-9]+$`)
 )
 
 // checkHTMLIsSafe fails the test if the page holds anything clavesight did
@@ -149,6 +151,12 @@ func filledHTMLReports(text string) map[string]func(*strings.Builder) error {
 		"host report":   func(out *strings.Builder) error { return WriteHostHTML(out, hostReport) },
 		"scan report":   func(out *strings.Builder) error { return WriteHTML(out, scanReport) },
 		"client report": func(out *strings.Builder) error { return WriteClientHTML(out, clientReport) },
+		"combined servers": func(out *strings.Builder) error {
+			return WriteCombinedHTML(out, []Part{{Server: scanReport}, {Name: text, Failure: text}})
+		},
+		"combined clients": func(out *strings.Builder) error {
+			return WriteCombinedHTML(out, []Part{{Client: clientReport}, {Client: clientReport}})
+		},
 	}
 }
 
@@ -240,5 +248,46 @@ func TestBreakable(t *testing.T) {
 		if got := breakable(test.in); got != test.want {
 			t.Errorf("breakable(%q) = %q, want %q", test.in, got, test.want)
 		}
+	}
+}
+
+// TestCombinedPage checks the page made for several targets: one title,
+// an overview row per target in the list's order, each linking to its
+// report, and a failed scan with a row but no link and no report.
+func TestCombinedPage(t *testing.T) {
+	first := tlsExample()
+	second := tlsExample()
+	second.Target.Host = "second.example"
+	var out strings.Builder
+	err := WriteCombinedHTML(&out, []Part{
+		{Server: first},
+		{Name: "down.example port 443", Failure: "connection refused"},
+		{Server: second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := out.String()
+	checkHTMLIsSafe(t, page)
+	if strings.Count(page, "<h1>Clavesight report</h1>") != 1 {
+		t.Errorf("want one title, got %d:\n%s", strings.Count(page, "<h1>Clavesight report</h1>"), page)
+	}
+	for _, want := range []string{
+		"<th scope=\"row\">Targets:</th><td>2 scanned, 1 failed</td>",
+		`<td><a href="#part-1">` + first.Target.Host + ` port 443</a></td>`,
+		`<td>down.example port 443</td><td>scan failed: connection refused</td>`,
+		`<td><a href="#part-3">second.example port 443</a></td>`,
+		`<h1 id="part-1">` + first.Target.Host + ` port 443</h1>`,
+		`<h1 id="part-3">second.example port 443</h1>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not have %s", want)
+		}
+	}
+	if strings.Contains(page, `id="part-2"`) {
+		t.Error("the failed scan has a report heading")
+	}
+	if strings.Index(page, `id="part-1"`) > strings.Index(page, `id="part-3"`) {
+		t.Error("the reports are not in the list's order")
 	}
 }

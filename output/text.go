@@ -62,6 +62,11 @@ type document struct {
 	contents   bool
 	contentsAt int
 	sections   []string
+
+	// combined is set while the reports of a combined document are
+	// written (combined.go): each is under a heading naming its server or
+	// client, so its own title is left out.
+	combined bool
 }
 
 // writeOut writes a finished report, with any control characters left in
@@ -891,6 +896,9 @@ const verdictColumn = "COMPLIANCE"
 
 // title writes the title at the top of a report.
 func title(text *document, words string) {
+	if text.combined {
+		return
+	}
 	if text.html {
 		capitalised := strings.ToUpper(words[:1]) + strings.ToLower(words[1:])
 		if text.pageTitle == "" {

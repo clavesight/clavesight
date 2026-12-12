@@ -8,7 +8,8 @@ package output
 //
 // The page is a single file. Its few styles are in the page itself, and it
 // has no script, no images and no links to anywhere else (the host
-// report's table of contents only links to its own sections), so it opens
+// report's table of contents and a combined page's overview only link
+// within the page), so it opens
 // anywhere, with no server and no internet connection. It also says so to the browser: the
 // Content-Security-Policy line forbids everything but those styles, so even
 // a mistake in the escaping below could not run a script or load anything.
