@@ -63,6 +63,23 @@ Every report is built in three layers, kept apart on purpose:
    the policy. A policy file can change how findings are coloured, but it
    cannot make a machine look ready when it is not.
 
+Where each layer appears:
+
+| Output | Facts | Policy classifications | Readiness answers |
+|---|---|---|---|
+| Text, Markdown and HTML reports | yes | yes | yes |
+| JSON report and results file | yes | yes, with the name of the policy used | yes (host scans) |
+| CBOM | yes | no | no |
+
+The CBOM holds facts only. It is meant to be passed to other systems, which
+apply their own policy, and a CBOM made from many machines' results would
+otherwise mix the verdicts of whatever policies those scans used. The one
+kind of rating it keeps is each algorithm's strength from published tables:
+`classicalSecurityLevel` (NIST SP 800-57) and `nistQuantumSecurityLevel`
+(FIPS 203 and 204), which are standard CycloneDX fields. Reports made later
+from a results file do not trust the classifications stored in it: the
+readiness answers are worked out again from the facts.
+
 ---
 
 ## Scanning a server over the network
@@ -276,9 +293,12 @@ Settings often say more than versions do.
 - **Trust stores:** the system's list of trusted root certificates, each
   OpenSSL's, each Java's, and lists bundled in applications (Python's
   `certifi`, Node.js, Chromium, some Go programs). Roots added locally or
-  refused are marked. A private certificate authority is known only to the
-  machines that trust it, and its roots let the environment CBOM complete
-  server chains.
+  refused are marked. The text report lists only the roots that need
+  attention or were not supplied with the system; the JSON report and the
+  CBOM have every root, so when a certificate authority is distrusted they
+  show which machines still trust it. A private certificate authority is
+  known only to the machines that trust it, and its roots let the
+  environment CBOM complete server chains.
 - **The machine's own certificates:** those in the usual certificate folders
   and those named in the settings of common services (nginx, Apache,
   Postfix, PostgreSQL and others), and on Windows the machine's certificate
@@ -424,7 +444,11 @@ assemblies. Those are the cases the running check exists to cover.
 - **CBOM:** a CycloneDX Cryptography Bill of Materials, for one report or
   (with `-from`) for the whole environment. It lists all the cryptography
   found, not only what matters for post-quantum, and links server
-  certificate chains to the roots that machines trust.
+  certificate chains to the roots that machines trust. It holds facts
+  only, with no policy classifications or readiness answers (see
+  [Facts, policy and readiness](#facts-policy-and-readiness)). In an
+  environment CBOM, anything found on several machines (an algorithm, a
+  root certificate) is listed once and linked to each of them.
 
 ---
 
