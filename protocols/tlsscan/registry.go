@@ -775,3 +775,27 @@ func AllAlgorithmNames() []string {
 	}
 	return names
 }
+
+// BestFirst lists the names of the versions, cipher suites, groups and
+// signature schemes the tables above know, best first within each kind.
+// The reports use it to put their findings in a fixed order, so that they
+// do not depend on the order a client or server sent. The tables are
+// already best first (the TLS 1.0 to 1.2 suites are sorted by offerRank);
+// the versions are written out here newest first.
+func BestFirst() []string {
+	names := []string{"TLS 1.3", "TLS 1.2", "TLS 1.1", "TLS 1.0", "SSL 3.0", "DTLS 1.3", "DTLS 1.2", "DTLS 1.0"}
+	for _, list := range [][]cipherSuiteInfo{tls13CipherSuites, legacyCipherSuites, pskCipherSuites} {
+		for _, suite := range list {
+			names = append(names, suite.Name)
+		}
+	}
+	for _, list := range [][]groupInfo{tls13Groups, legacyCurves, preStandardGroups} {
+		for _, group := range list {
+			names = append(names, group.Name)
+		}
+	}
+	for _, scheme := range signatureSchemes {
+		names = append(names, scheme.Name)
+	}
+	return names
+}

@@ -481,6 +481,14 @@ the two it is, and why something is only acceptable:
 `TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's
 algorithm halves its strength, so AES-256 is preferred)`. The JSON report has
 both lists, as `compliant` and `non_compliant`.
+
+Both lists are in a fixed order: each kind of thing together (encryption,
+key exchange, cipher suites and so on), and within a kind best first, in
+the order clavesight itself would offer them. They do not follow the order
+the server or client sent, so two reports can be compared line by line.
+That order is a fact about the other side, and the report's detail
+sections keep it: a server's preference where it enforces one, a client's
+offers (such as an IKE client's proposals) as the client sent them.
 Whether a system could move at all is the separate readiness answer (see
 [Post-quantum readiness report](#post-quantum-readiness-report)). If you need
 to accept classical cryptography for now, change the policy (below).

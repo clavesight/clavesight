@@ -9,6 +9,7 @@ package policy
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/clavesight/clavesight/protocols/ikescan"
@@ -26,6 +27,45 @@ type findings struct {
 	nonCompliant []finding
 	notCovered   []string
 	quantum      bool // a verdict gave QuantumReason, so the report needs QuantumNote
+
+	// rank gives each name the scanner knows its place in the scanner's
+	// best-first list (see rankedFindings), so the summary lists are best
+	// first whatever order the client or server sent. Nil for reports
+	// with nothing to put in order: their findings keep the order found.
+	rank map[string]int
+
+	// kinds gives each category its place: the order the categories were
+	// first found in, whatever the verdict. Every summary list uses it, so
+	// the kinds come in the same order in each (see bestFirst).
+	kinds map[string]int
+}
+
+// rankedFindings starts the findings of a report whose scanner has a
+// best-first list of names (ikescan.BestFirst, tlsscan.BestFirst,
+// sshscan.BestFirst). A name listed twice keeps its first place.
+func rankedFindings(bestFirst []string) *findings {
+	f := &findings{rank: map[string]int{}}
+	for i, name := range bestFirst {
+		if _, seen := f.rank[name]; !seen {
+			f.rank[name] = i
+		}
+	}
+	return f
+}
+
+// rankOf gives a name's place in the best-first list. A name with more
+// after it in brackets ("ecdsa_secp256r1_sha256 (TLS 1.2: ...)") is
+// looked up without them. A name not in the list (a certificate, an
+// algorithm the scanner has no table entry for) goes after all the others.
+func (f *findings) rankOf(name string) int {
+	if place, found := f.rank[name]; found {
+		return place
+	}
+	base, _, _ := strings.Cut(name, " (")
+	if place, found := f.rank[base]; found {
+		return place
+	}
+	return len(f.rank)
 }
 
 // finding is one result for the summary lists, kept apart until the summary is made
@@ -35,6 +75,7 @@ type finding struct {
 	name     string
 	line     string // the finding on its own: "category: name (reason)"
 	reason   string // the reason, for grouping (see groupReason)
+	rank     int    // its place in the scanner's best-first list (see rankOf)
 }
 
 // QuantumReason is the reason the built-in policy gives each primitive that
@@ -63,15 +104,27 @@ func (f *findings) note(category string, name string, verdict Verdict) {
 	if strings.Contains(verdict.Reason, QuantumReason) {
 		f.quantum = true
 	}
+	f.noteKind(category)
+	item := finding{category, name, line, verdict.Reason, f.rankOf(name)}
 	switch verdict.Classification {
 	case Recommended:
-		f.recommended = addFinding(f.recommended, finding{category, name, line, verdict.Reason})
+		f.recommended = addFinding(f.recommended, item)
 	case Acceptable:
-		f.acceptable = addFinding(f.acceptable, finding{category, name, line, verdict.Reason})
+		f.acceptable = addFinding(f.acceptable, item)
 	case NonCompliant:
-		f.nonCompliant = addFinding(f.nonCompliant, finding{category, name, line, verdict.Reason})
+		f.nonCompliant = addFinding(f.nonCompliant, item)
 	case Unclassified:
 		f.notCovered = appendOnce(f.notCovered, line)
+	}
+}
+
+// noteKind gives a category its place in f.kinds, if it has none yet.
+func (f *findings) noteKind(category string) {
+	if f.kinds == nil {
+		f.kinds = map[string]int{}
+	}
+	if _, seen := f.kinds[category]; !seen {
+		f.kinds[category] = len(f.kinds)
 	}
 }
 
@@ -105,9 +158,9 @@ func (f *findings) compliantLines() []string {
 			if item.reason != "" {
 				reason += "; " + item.reason
 			}
-			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason})
+			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason, item.rank})
 		}
-		lines = append(lines, groupedLines(labelled)...)
+		lines = append(lines, groupedLines(f.bestFirst(labelled))...)
 	}
 	return lines
 }
@@ -119,12 +172,41 @@ func (f *findings) compliantLines() []string {
 // ... (RSA-key-transport: no forward secrecy; quantum-vulnerable)". The
 // full list stays in the report itself, where each item has its own verdict.
 func (f *findings) nonCompliantLines() []string {
-	return groupedLines(f.nonCompliant)
+	return groupedLines(f.bestFirst(f.nonCompliant))
+}
+
+// bestFirst puts findings in the order the summary lists them: each kind
+// (category) together, the kinds in the order they were first found in the
+// report (f.kinds, the same in every list), and within a kind best first
+// by the scanner's list (see rankOf). Findings
+// that rank the same, such as the certificates, keep the order they were
+// found in. Without this, a client report's findings would follow the
+// client's own order of preference, which is a fact for the report's
+// detail sections but makes the summary hard to read.
+func (f *findings) bestFirst(list []finding) []finding {
+	// Every finding's kind has a place (note and
+	// notePreferredClassicalGroup give it one); this is only a safeguard.
+	kindOf := func(category string) int {
+		if place, found := f.kinds[category]; found {
+			return place
+		}
+		return len(f.kinds)
+	}
+	sorted := append([]finding{}, list...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		a, b := sorted[i], sorted[j]
+		if kindOf(a.category) != kindOf(b.category) {
+			return kindOf(a.category) < kindOf(b.category)
+		}
+		return a.rank < b.rank
+	})
+	return sorted
 }
 
 // groupedLines makes one line for each finding, or for each group of two or
 // more findings of one category that share a reason (see groupReason), in
-// the order the first of each was found.
+// the order of the list (bestFirst): a group goes where its first, and so
+// best, member is.
 func groupedLines(list []finding) []string {
 	lines := []string{}
 	for i, first := range list {
@@ -209,7 +291,9 @@ func (f *findings) notePreferredClassicalGroup(name string, kex tlsscan.KeyExcha
 	for _, group := range groups[1:] {
 		if group.IsPostQuantum() {
 			line := fmt.Sprintf("%s 1.3 key exchange preference: %s is preferred to %s (the server enforces its own order, so a post-quantum client is likely to be given the classical group)", name, groups[0].Name, group.Name)
-			f.nonCompliant = append(f.nonCompliant, finding{category: name + " 1.3 key exchange preference", name: groups[0].Name, line: line})
+			category := name + " 1.3 key exchange preference"
+			f.noteKind(category)
+			f.nonCompliant = append(f.nonCompliant, finding{category: category, name: groups[0].Name, line: line})
 			return
 		}
 	}
@@ -251,7 +335,7 @@ func appendOnce(list []string, item string) []string {
 
 // ApplyTLS classifies everything in a TLS report.
 func (p *Policy) ApplyTLS(report *tlsscan.Report) {
-	f := &findings{}
+	f := rankedFindings(tlsscan.BestFirst())
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
 		if category == "Protocol version" {
@@ -385,7 +469,7 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 
 // ApplySSH classifies everything in an SSH report.
 func (p *Policy) ApplySSH(report *sshscan.Report) {
-	f := &findings{}
+	f := rankedFindings(sshscan.BestFirst())
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolSSH, use, name, primitives)
 		f.note(category, name, verdict)
@@ -454,7 +538,7 @@ func applySSHSymmetric(p *Policy, f *findings, encryption, macs []sshscan.Algori
 
 // ApplyTLSClient classifies everything in a TLS client report.
 func (p *Policy) ApplyTLSClient(report *tlsscan.ClientReport) {
-	f := &findings{}
+	f := rankedFindings(tlsscan.BestFirst())
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
 		if category == "Protocol version" {
@@ -498,7 +582,7 @@ func (p *Policy) ApplyTLSClient(report *tlsscan.ClientReport) {
 
 // ApplySSHClient classifies everything in an SSH client report.
 func (p *Policy) ApplySSHClient(report *sshscan.ClientReport) {
-	f := &findings{}
+	f := rankedFindings(sshscan.BestFirst())
 	for i := range report.KeyExchange {
 		a := &report.KeyExchange[i]
 		verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, a.Name, a.Primitives)
@@ -522,7 +606,7 @@ func (p *Policy) ApplySSHClient(report *sshscan.ClientReport) {
 // client is classified as a whole, as IKEv1 servers are; its offers are
 // only listed.
 func (p *Policy) ApplyIKEClient(report *ikescan.ClientReport) {
-	f := &findings{}
+	f := rankedFindings(ikescan.BestFirst())
 	classify := func(use, category string, a *ikescan.AlgorithmReport) {
 		verdict := p.ClassifyAs(ProtocolIKE, use, a.Name, a.Primitives)
 		a.Classification, a.Reason = verdict.Classification, verdict.Reason
@@ -577,7 +661,7 @@ func (p *Policy) ApplyIKEClient(report *ikescan.ClientReport) {
 
 // ApplyIKE classifies everything in an IKE report.
 func (p *Policy) ApplyIKE(report *ikescan.Report) {
-	f := &findings{}
+	f := rankedFindings(ikescan.BestFirst())
 
 	if report.IKEv1Detected {
 		verdict := p.Classify(ProtocolIKE, "IKEv1", ikescan.IKEv1Primitives)

@@ -273,3 +273,19 @@ func AllAlgorithmNames() []string {
 	}
 	return names
 }
+
+// BestFirst lists the names of the algorithms the tables above know, best
+// first within each kind (encryption, PRF, integrity, key exchange,
+// signature hash). The reports use it to put their findings in a fixed
+// order, so that they do not depend on the order a client or server sent.
+// The tables are already best first, except the signature hashes, which
+// are in number order there.
+func BestFirst() []string {
+	names := []string{}
+	for _, list := range [][]algorithm{encryptionAlgorithms, prfAlgorithms, integrityAlgorithms, postQuantumKeyExchanges, keyExchangeGroups} {
+		for _, a := range list {
+			names = append(names, a.Name)
+		}
+	}
+	return append(names, "SHA2-512", "SHA2-384", "SHA2-256", "Identity (used with Ed25519/Ed448)", "SHA-1")
+}

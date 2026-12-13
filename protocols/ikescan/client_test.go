@@ -149,3 +149,18 @@ func TestScanClientNotIKE(t *testing.T) {
 		}
 	}
 }
+
+// TestBestFirstHasEachNameOnce: a name listed twice would have two places,
+// and the policy would use the first, which may be in the wrong kind.
+func TestBestFirstHasEachNameOnce(t *testing.T) {
+	seen := map[string]bool{}
+	for _, name := range BestFirst() {
+		if seen[name] {
+			t.Errorf("%q is listed twice", name)
+		}
+		seen[name] = true
+	}
+	if len(seen) != len(AllAlgorithmNames()) {
+		t.Errorf("BestFirst has %d names, the tables %d", len(seen), len(AllAlgorithmNames()))
+	}
+}

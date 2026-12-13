@@ -842,7 +842,9 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 // TestFindingsWithOneReasonAreGrouped: cipher suites of one version that
 // share a reason are summarised as one line, even when their classical
 // parts differ (ECDHE, RSA and DHE, RSA); a different reason gets its own
-// line.
+// line. The lines are in the scanner's best-first order (tlsscan's
+// offerRank puts authenticated encryption before forward secrecy), not
+// the order the suites were found in.
 func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 	suite := func(name string, primitives ...string) tlsscan.CipherSuiteReport {
 		return tlsscan.CipherSuiteReport{Name: name, Primitives: primitives}
@@ -856,8 +858,8 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 	Default().ApplyTLS(report)
 
 	want := []string{
-		"2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)",
 		"2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_256_CCM (RSA-key-transport: no forward secrecy; quantum-vulnerable)",
+		"2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)",
 	}
 	if !slices.Equal(report.NonCompliant, want) {
 		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.NonCompliant, "\n"), strings.Join(want, "\n"))
@@ -1016,5 +1018,40 @@ func TestPluralCategory(t *testing.T) {
 		if got := pluralCategory(category); got != want {
 			t.Errorf("pluralCategory(%q) = %q, want %q", category, got, want)
 		}
+	}
+}
+
+// TestClientFindingsAreBestFirst: a client report's findings do not follow
+// the client's own order of preference (strongSwan offers AES-CCM-8 before
+// AES-CCM-12, and its PRFs before its encryption in a later proposal), but
+// the scanner's best-first order, each kind of thing together.
+func TestClientFindingsAreBestFirst(t *testing.T) {
+	algorithm := func(name string, primitives ...string) ikescan.AlgorithmReport {
+		return ikescan.AlgorithmReport{Name: name, Primitives: primitives}
+	}
+	report := &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{
+		{
+			Encryption: []ikescan.AlgorithmReport{algorithm("AES-CBC (256-bit key)", "AES-256", "CBC")},
+			PRF:        []ikescan.AlgorithmReport{algorithm("AES128-XCBC", "AES-XCBC")},
+		},
+		{
+			Encryption: []ikescan.AlgorithmReport{
+				algorithm("AES-CCM-8 (256-bit key)", "AES-256", "CCM-8"),
+				algorithm("AES-CCM-12 (256-bit key)", "AES-256", "CCM-12"),
+				algorithm("AES-CCM-16 (256-bit key)", "AES-256", "CCM"),
+			},
+		},
+	}}
+	Default().ApplyIKEClient(report)
+
+	want := []string{
+		"Encryption: AES-CCM-16 (256-bit key) (acceptable)",
+		"Encryption: AES-CCM-12 (256-bit key) (acceptable; CCM-12: shorter integrity check than standard CCM)",
+		"Encryption: AES-CCM-8 (256-bit key) (acceptable; CCM-8: short integrity check)",
+		"Encryption: AES-CBC (256-bit key) (acceptable; CBC: needs a separate integrity check; AEAD modes are preferred)",
+		"PRF: AES128-XCBC (acceptable)",
+	}
+	if !slices.Equal(report.Compliant, want) {
+		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.Compliant, "\n"), strings.Join(want, "\n"))
 	}
 }
