@@ -36,7 +36,11 @@ package cbom
 // names every one except ChaCha20-Poly1305 and HKDF, which were checked
 // in RFC 8103 and RFC 8619. The tests pin them, so a change shows.
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/clavesight/clavesight/protocols/tlsscan"
+)
 
 // cipherOIDs are the ciphers with a mode, keyed "cipher mode".
 var cipherOIDs = map[string]string{
@@ -121,6 +125,14 @@ var wholeOIDs = map[string]string{
 	"ML-DSA-44":   "2.16.840.1.101.3.4.3.17",
 	"ML-DSA-65":   "2.16.840.1.101.3.4.3.18",
 	"ML-DSA-87":   "2.16.840.1.101.3.4.3.19",
+}
+
+// The twelve SLH-DSA parameter sets are named completely by one primitive
+// too.
+func init() {
+	for oid, name := range tlsscan.SLHDSAByOID {
+		wholeOIDs[name] = oid
+	}
 }
 
 // Other single OIDs.

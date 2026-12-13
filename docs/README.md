@@ -446,7 +446,12 @@ a quantum computer?" as well as "is this still considered sound?". So:
   server that only does TLS 1.2 can never be post-quantum. Only TLS 1.3 (DTLS
   1.3) can. A server that offers both is still marked, because the older
   version stays open to clients (and attackers) that choose it.
-- **Post-quantum algorithms** (ML-KEM, ML-DSA, SLH-DSA) are recommended.
+- **Post-quantum algorithms** (ML-KEM, ML-DSA, SLH-DSA) are recommended,
+  except the lowest signature levels, ML-DSA-44 and the 128-bit SLH-DSA sets
+  (`SLH-DSA-SHA2-128s` and the like), which are acceptable. All twelve
+  SLH-DSA parameter sets are named as OpenSSL names them
+  (`SLH-DSA-SHA2-192f`, `SLH-DSA-SHAKE-256s`...); a policy file that uses
+  SPHINCS+, the pre-standard version, gets a warning.
 - **Symmetric cryptography** keeps its ordinary rating, except that AES-128 is
   *acceptable* instead of recommended: Grover's algorithm halves the strength
   of a symmetric key, so AES-256 is preferred. TLS 1.3 requires AES-128 suites,
@@ -1917,7 +1922,8 @@ are not counted.
   so a policy can refuse P-256 roots, as in the example above; a
   root's signature on itself never is. Post-quantum ML-DSA keys are
   recognised (`ML-DSA-44`, `-65`, `-87`), here and in server
-  certificates. The text report has one table of the stores (how many
+  certificates, and so are SLH-DSA keys and signatures, which Go itself
+  cannot read (named from their OIDs). The text report has one table of the stores (how many
   roots each holds; for a Java list or CA bundle, how many of those the
   system store does not trust, *not in system store*: programs using it
   trust a different list, and an old copy can still trust roots the

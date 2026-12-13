@@ -42,6 +42,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/regularfile"
 	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // Key describes one private key file.
@@ -524,19 +525,13 @@ var algorithms = map[string]string{
 	"2.16.840.1.101.3.4.4.1":  "ML-KEM-512",
 	"2.16.840.1.101.3.4.4.2":  "ML-KEM-768",
 	"2.16.840.1.101.3.4.4.3":  "ML-KEM-1024",
+}
 
-	"2.16.840.1.101.3.4.3.20": "SLH-DSA-SHA2-128s",
-	"2.16.840.1.101.3.4.3.21": "SLH-DSA-SHA2-128f",
-	"2.16.840.1.101.3.4.3.22": "SLH-DSA-SHA2-192s",
-	"2.16.840.1.101.3.4.3.23": "SLH-DSA-SHA2-192f",
-	"2.16.840.1.101.3.4.3.24": "SLH-DSA-SHA2-256s",
-	"2.16.840.1.101.3.4.3.25": "SLH-DSA-SHA2-256f",
-	"2.16.840.1.101.3.4.3.26": "SLH-DSA-SHAKE-128s",
-	"2.16.840.1.101.3.4.3.27": "SLH-DSA-SHAKE-128f",
-	"2.16.840.1.101.3.4.3.28": "SLH-DSA-SHAKE-192s",
-	"2.16.840.1.101.3.4.3.29": "SLH-DSA-SHAKE-192f",
-	"2.16.840.1.101.3.4.3.30": "SLH-DSA-SHAKE-256s",
-	"2.16.840.1.101.3.4.3.31": "SLH-DSA-SHAKE-256f",
+// The twelve SLH-DSA parameter sets, from the certificate reader's table.
+func init() {
+	for oid, name := range tlsscan.SLHDSAByOID {
+		algorithms[oid] = name
+	}
 }
 
 // curve is an elliptic curve's name (as Go names the NIST ones) and size.

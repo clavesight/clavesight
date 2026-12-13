@@ -691,6 +691,38 @@ func TestLoadAcceptsAliases(t *testing.T) {
 	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "use ML-KEM-768 for the standard") {
 		t.Errorf("want a hint about Kyber, got %v", p.Warnings)
 	}
+
+	p, err = Load(write(`{"name": "sphincs", "extends_default": true,
+		"primitives": {"SPHINCS+-SHA2-128s": {"classification": "recommended", "reason": "r"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "SPHINCS+ is the pre-standard version of SLH-DSA") {
+		t.Errorf("want a hint about SPHINCS+, got %v", p.Warnings)
+	}
+}
+
+// TestSLHDSA: the twelve SLH-DSA parameter sets are post-quantum keys and
+// certificate signatures, graded like ML-DSA (the lowest level
+// acceptable), and never taken for classic DSA.
+func TestSLHDSA(t *testing.T) {
+	p := Default()
+	for name, want := range map[string]string{
+		"SLH-DSA-SHA2-128s": Acceptable, "SLH-DSA-SHAKE-128f": Acceptable,
+		"SLH-DSA-SHA2-192f": Recommended, "SLH-DSA-SHAKE-256s": Recommended,
+	} {
+		key := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, KeyPrimitives(name, 0, ""))
+		signature := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, CertificateSignaturePrimitives(name))
+		if key.Classification != want || signature.Classification != want {
+			t.Errorf("%s: key %+v, signature %+v; want %s", name, key, signature, want)
+		}
+		if primitives := CertificateSignaturePrimitives(name); len(primitives) != 1 || primitives[0] != name {
+			t.Errorf("%s: signature primitives %v", name, primitives)
+		}
+		if SignatureName(name) != name {
+			t.Errorf("%s: named %q", name, SignatureName(name))
+		}
+	}
 }
 
 // TestAlgorithmNamesAreDistinct: two names a protocol reports must not be the

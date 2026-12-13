@@ -73,6 +73,10 @@ var preStandardNames = map[string]string{
 // preStandardHint explains why a pre-standard name is not accepted for the
 // final one, or returns "".
 func preStandardHint(name string) string {
+	if strings.HasPrefix(looseName(name), "sphincs") {
+		return "SPHINCS+ is the pre-standard version of SLH-DSA, which differs from the final standard: " +
+			"use the SLH-DSA names (SLH-DSA-SHA2-128s and so on)"
+	}
 	final, found := preStandardNames[looseName(name)]
 	if !found {
 		return ""

@@ -47,3 +47,38 @@ func TestSignatureAlgorithmName(t *testing.T) {
 		t.Errorf("made-up algorithm: got %q", got)
 	}
 }
+
+// TestSLHDSA checks that SLH-DSA, which Go cannot read, is named from its
+// OID: a root with an SLH-DSA-SHA2-128s key that signs itself, and an
+// ML-DSA-65 certificate it signed (both made with OpenSSL 3.5).
+func TestSLHDSA(t *testing.T) {
+	read := func(name string) *x509.Certificate {
+		data, err := os.ReadFile("testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		block, _ := pem.Decode(data)
+		certificate, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return certificate
+	}
+	root := read("slh-dsa-root.pem")
+	if key := DescribePublicKey(root); key.Algorithm != "SLH-DSA-SHA2-128s" {
+		t.Errorf("root's key: %+v", key)
+	}
+	if name := SignatureAlgorithmName(root); name != "SLH-DSA-SHA2-128s" {
+		t.Errorf("root's signature: %q", name)
+	}
+	leaf := read("signed-by-slh-dsa.pem")
+	if key := DescribePublicKey(leaf); key.Algorithm != "ML-DSA-65" {
+		t.Errorf("leaf's key: %+v", key)
+	}
+	if name := SignatureAlgorithmName(leaf); name != "SLH-DSA-SHA2-128s" {
+		t.Errorf("leaf's signature: %q", name)
+	}
+	if len(SLHDSAByOID) != 12 {
+		t.Errorf("%d parameter sets", len(SLHDSAByOID))
+	}
+}

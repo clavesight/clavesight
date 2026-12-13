@@ -22,8 +22,8 @@ package cbom
 //     the level of the size below (4096 bits: 128), as NIST's table does;
 //   - elliptic curves: half the curve size (P-256: 128; P-521: 256; X448
 //     and Ed448: 224);
-//   - ML-KEM and ML-DSA: the level of their NIST category (FIPS 203 and
-//     204): category 1 and 2 are 128, 3 is 192, 5 is 256.
+//   - ML-KEM, ML-DSA and SLH-DSA: the level of their NIST category (FIPS
+//     203, 204 and 205): category 1 and 2 are 128, 3 is 192, 5 is 256.
 //
 // A signature is as strong as the weaker of its key and its hash; a key
 // exchange with a hash in its name (SSH's curve25519-sha256) as its key
@@ -36,6 +36,8 @@ package cbom
 import (
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // cipherFamilies are the cipher primitives' families; the key size is in
@@ -65,6 +67,20 @@ var curveLevels = map[string]int{
 var postQuantumClassical = map[string]int{
 	"ML-KEM-512": 128, "ML-KEM-768": 192, "ML-KEM-1024": 256,
 	"ML-DSA-44": 128, "ML-DSA-65": 192, "ML-DSA-87": 256,
+}
+
+// The twelve SLH-DSA parameter sets: the number in the name is the level
+// ("SLH-DSA-SHA2-192s" is 192), and the NIST category follows from it
+// (FIPS 205: 128 is category 1, 192 is 3, 256 is 5).
+func init() {
+	for _, name := range tlsscan.SLHDSAByOID {
+		for level, category := range map[int]int{128: 1, 192: 3, 256: 5} {
+			if strings.Contains(name, "-"+strconv.Itoa(level)) {
+				postQuantumClassical[name] = level
+				postQuantumLevels[name] = category
+			}
+		}
+	}
 }
 
 // hashLevels are the hashes' strength against collisions.
@@ -150,6 +166,9 @@ func familyOf(role string, primitives []string) string {
 		for _, primitive := range primitives {
 			if strings.HasPrefix(primitive, "ML-DSA") {
 				return "ML-DSA"
+			}
+			if strings.HasPrefix(primitive, "SLH-DSA") {
+				return "SLH-DSA"
 			}
 		}
 	}

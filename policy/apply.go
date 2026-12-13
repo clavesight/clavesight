@@ -809,6 +809,9 @@ func KeyPrimitives(algorithm string, bits int, curve string) []string {
 		// also the key exchange and signature scheme primitives.
 		return []string{algorithm}
 	}
+	if isSLHDSA(algorithm) {
+		return []string{algorithm} // post-quantum; the parameter set is the primitive
+	}
 	return nil // unknown: reported as not covered by the policy
 }
 
@@ -822,6 +825,9 @@ func CertificateSignaturePrimitives(name string) []string {
 	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
 		// Post-quantum; checked before the "DSA" test below, which
 		// would otherwise take it for classic DSA.
+		return []string{name}
+	}
+	if isSLHDSA(name) { // also before the "DSA" test
 		return []string{name}
 	}
 
@@ -916,6 +922,17 @@ func contains(list []string, item string) bool {
 	return false
 }
 
+// isSLHDSA says whether a name is one of the twelve SLH-DSA parameter sets
+// ("SLH-DSA-SHA2-128s").
+func isSLHDSA(name string) bool {
+	for _, known := range tlsscan.SLHDSAByOID {
+		if name == known {
+			return true
+		}
+	}
+	return false
+}
+
 // KeyText describes a key in a few words, the same way in every report:
 // "RSA 2048 bits" and "DSA 1024 bits" (the size is what matters for
 // these), "ECDSA P-256" (the curve gives the size) and "Ed25519" or
@@ -952,6 +969,10 @@ func keyAndCertificatePrimitives() []string {
 	all = append(all, KeyPrimitives("DSA", 0, "")...)
 	for _, name := range []string{"Ed448", "X25519", "X448", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"} {
 		all = append(all, KeyPrimitives(name, 0, "")...)
+	}
+	for _, name := range tlsscan.SLHDSAByOID {
+		all = append(all, KeyPrimitives(name, 0, "")...)
+		all = append(all, CertificateSignaturePrimitives(name)...)
 	}
 	for _, name := range []string{"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"} {
 		all = append(all, KeyPrimitives(name, 0, "")...)

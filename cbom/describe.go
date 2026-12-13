@@ -41,7 +41,8 @@ var curveNames = map[string]string{
 }
 
 // postQuantumLevels gives the NIST post-quantum security category of each
-// standardised post-quantum primitive (FIPS 203 and FIPS 204).
+// standardised post-quantum primitive (FIPS 203 and FIPS 204; SLH-DSA's,
+// FIPS 205, are added in levels.go).
 var postQuantumLevels = map[string]int{
 	"ML-KEM-512":  1,
 	"ML-KEM-768":  3,

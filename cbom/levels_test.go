@@ -43,6 +43,8 @@ func TestFamiliesAndLevels(t *testing.T) {
 		{roleSignature, []string{"RSA", "PKCS1-v1.5", "SHA-1", "RSA-4096"}, "RSASSA-PKCS1", 0},
 		{roleSignature, []string{"Ed25519"}, "EdDSA", 128},
 		{roleSignature, []string{"ML-DSA-65"}, "ML-DSA", 192},
+		{roleSignature, []string{"SLH-DSA-SHAKE-256f"}, "SLH-DSA", 256},
+		{roleKey, []string{"SLH-DSA-SHA2-128s"}, "SLH-DSA", 128},
 		{roleKey, []string{"RSA", "RSA-3072"}, "", 128},
 		{roleKey, []string{"ECDSA", "P-384"}, "ECDSA", 192},
 	}
@@ -54,6 +56,14 @@ func TestFamiliesAndLevels(t *testing.T) {
 		}
 		if family != c.family || level != c.level {
 			t.Errorf("%s %v: family %q level %d, want %q and %d", c.role, c.primitives, family, level, c.family, c.level)
+		}
+	}
+}
+
+func TestSLHDSAQuantumLevel(t *testing.T) {
+	for name, want := range map[string]int{"SLH-DSA-SHA2-128f": 1, "SLH-DSA-SHAKE-192s": 3, "SLH-DSA-SHA2-256s": 5} {
+		if got := quantumLevel([]string{name}); got == nil || *got != want {
+			t.Errorf("%s: %v, want %d", name, got, want)
 		}
 	}
 }

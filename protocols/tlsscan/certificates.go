@@ -286,8 +286,12 @@ func DescribePublicKey(certificate *x509.Certificate) PublicKeyReport {
 	}
 	if certificate.PublicKeyAlgorithm == x509.UnknownPublicKeyAlgorithm {
 		// Go knows nothing about it: name the type by its number (OID)
-		// rather than writing Go's "0".
+		// rather than writing Go's "0". Post-quantum SLH-DSA, which Go
+		// does not read, is named from its OID.
 		if oid, ok := publicKeyOID(certificate.RawSubjectPublicKeyInfo); ok {
+			if name, isSLHDSA := SLHDSAByOID[oid.String()]; isSLHDSA {
+				return PublicKeyReport{Algorithm: name}
+			}
 			return PublicKeyReport{Algorithm: "unknown key type " + oid.String()}
 		}
 		return PublicKeyReport{Algorithm: "unknown key type"}
@@ -321,7 +325,31 @@ func SignatureAlgorithmName(certificate *x509.Certificate) string {
 	if parts.Algorithm.Algorithm.Equal(oidMD2WithRSA) {
 		return "MD2-RSA"
 	}
+	if name, isSLHDSA := SLHDSAByOID[parts.Algorithm.Algorithm.String()]; isSLHDSA {
+		return name
+	}
 	return "unknown signature algorithm " + parts.Algorithm.Algorithm.String()
+}
+
+// SLHDSAByOID names the twelve SLH-DSA parameter sets (FIPS 205,
+// post-quantum hash-based signatures) by their OIDs (RFC 9909), the same
+// for a key and for a signature: "SLH-DSA-SHA2-128s" and so on, as
+// OpenSSL names them. The number is the security level in bits; "s" is
+// small signatures, "f" fast signing. Go cannot read these keys, so they
+// are named from the OID.
+var SLHDSAByOID = map[string]string{
+	"2.16.840.1.101.3.4.3.20": "SLH-DSA-SHA2-128s",
+	"2.16.840.1.101.3.4.3.21": "SLH-DSA-SHA2-128f",
+	"2.16.840.1.101.3.4.3.22": "SLH-DSA-SHA2-192s",
+	"2.16.840.1.101.3.4.3.23": "SLH-DSA-SHA2-192f",
+	"2.16.840.1.101.3.4.3.24": "SLH-DSA-SHA2-256s",
+	"2.16.840.1.101.3.4.3.25": "SLH-DSA-SHA2-256f",
+	"2.16.840.1.101.3.4.3.26": "SLH-DSA-SHAKE-128s",
+	"2.16.840.1.101.3.4.3.27": "SLH-DSA-SHAKE-128f",
+	"2.16.840.1.101.3.4.3.28": "SLH-DSA-SHAKE-192s",
+	"2.16.840.1.101.3.4.3.29": "SLH-DSA-SHAKE-192f",
+	"2.16.840.1.101.3.4.3.30": "SLH-DSA-SHAKE-256s",
+	"2.16.840.1.101.3.4.3.31": "SLH-DSA-SHAKE-256f",
 }
 
 // oidMD2WithRSA is md2WithRSAEncryption (RFC 3279).
