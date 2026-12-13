@@ -25,7 +25,8 @@ clavesight is a single program file with no database and nothing to
 install, so it can be carried on a USB stick or run from a file share.
 
 [PROTOCOLS.md](PROTOCOLS.md) lists which protocols and products have been
-tested, and known limits.
+tested, and known limits. [INTERNALS.md](INTERNALS.md) explains what
+is scanned, how and why.
 
 ---
 
