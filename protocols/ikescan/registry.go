@@ -53,52 +53,58 @@ type algorithm struct {
 // p is shorthand for writing a list of primitives in the tables below.
 func p(primitives ...string) []string { return primitives }
 
-// encryptionAlgorithms are the IKE encryption algorithms we test.
+// encryptionAlgorithms are the IKE encryption algorithms we test, best
+// first, as a careful client would offer them: authenticated encryption
+// (GCM, ChaCha20, CCM) before CBC and counter mode, the obsolete ciphers
+// last, and within each the longest key first (256, 192, 128 bits; the
+// user's choice, 2026-12-13: strength order, as the SSH order has it). A
+// server that follows the client's order therefore shows what such a
+// client is given, and the findings follow this order (BestFirst).
 var encryptionAlgorithms = []algorithm{
-	{ID: 20, KeyBits: 128, Name: "AES-GCM-16 (128-bit key)", Primitives: p("AES-128", "GCM"), AEAD: true},
-	{ID: 20, KeyBits: 192, Name: "AES-GCM-16 (192-bit key)", Primitives: p("AES-192", "GCM"), AEAD: true},
 	{ID: 20, KeyBits: 256, Name: "AES-GCM-16 (256-bit key)", Primitives: p("AES-256", "GCM"), AEAD: true},
+	{ID: 20, KeyBits: 192, Name: "AES-GCM-16 (192-bit key)", Primitives: p("AES-192", "GCM"), AEAD: true},
+	{ID: 20, KeyBits: 128, Name: "AES-GCM-16 (128-bit key)", Primitives: p("AES-128", "GCM"), AEAD: true},
 	{ID: 28, Name: "ChaCha20-Poly1305", Primitives: p("ChaCha20-Poly1305"), AEAD: true},
-	{ID: 19, KeyBits: 128, Name: "AES-GCM-12 (128-bit key)", Primitives: p("AES-128", "GCM-12"), AEAD: true},
-	{ID: 19, KeyBits: 192, Name: "AES-GCM-12 (192-bit key)", Primitives: p("AES-192", "GCM-12"), AEAD: true},
 	{ID: 19, KeyBits: 256, Name: "AES-GCM-12 (256-bit key)", Primitives: p("AES-256", "GCM-12"), AEAD: true},
-	{ID: 18, KeyBits: 128, Name: "AES-GCM-8 (128-bit key)", Primitives: p("AES-128", "GCM-8"), AEAD: true},
-	{ID: 18, KeyBits: 192, Name: "AES-GCM-8 (192-bit key)", Primitives: p("AES-192", "GCM-8"), AEAD: true},
+	{ID: 19, KeyBits: 192, Name: "AES-GCM-12 (192-bit key)", Primitives: p("AES-192", "GCM-12"), AEAD: true},
+	{ID: 19, KeyBits: 128, Name: "AES-GCM-12 (128-bit key)", Primitives: p("AES-128", "GCM-12"), AEAD: true},
 	{ID: 18, KeyBits: 256, Name: "AES-GCM-8 (256-bit key)", Primitives: p("AES-256", "GCM-8"), AEAD: true},
-	{ID: 16, KeyBits: 128, Name: "AES-CCM-16 (128-bit key)", Primitives: p("AES-128", "CCM"), AEAD: true},
-	{ID: 16, KeyBits: 192, Name: "AES-CCM-16 (192-bit key)", Primitives: p("AES-192", "CCM"), AEAD: true},
+	{ID: 18, KeyBits: 192, Name: "AES-GCM-8 (192-bit key)", Primitives: p("AES-192", "GCM-8"), AEAD: true},
+	{ID: 18, KeyBits: 128, Name: "AES-GCM-8 (128-bit key)", Primitives: p("AES-128", "GCM-8"), AEAD: true},
 	{ID: 16, KeyBits: 256, Name: "AES-CCM-16 (256-bit key)", Primitives: p("AES-256", "CCM"), AEAD: true},
-	{ID: 15, KeyBits: 128, Name: "AES-CCM-12 (128-bit key)", Primitives: p("AES-128", "CCM-12"), AEAD: true},
-	{ID: 15, KeyBits: 192, Name: "AES-CCM-12 (192-bit key)", Primitives: p("AES-192", "CCM-12"), AEAD: true},
+	{ID: 16, KeyBits: 192, Name: "AES-CCM-16 (192-bit key)", Primitives: p("AES-192", "CCM"), AEAD: true},
+	{ID: 16, KeyBits: 128, Name: "AES-CCM-16 (128-bit key)", Primitives: p("AES-128", "CCM"), AEAD: true},
 	{ID: 15, KeyBits: 256, Name: "AES-CCM-12 (256-bit key)", Primitives: p("AES-256", "CCM-12"), AEAD: true},
-	{ID: 14, KeyBits: 128, Name: "AES-CCM-8 (128-bit key)", Primitives: p("AES-128", "CCM-8"), AEAD: true},
-	{ID: 14, KeyBits: 192, Name: "AES-CCM-8 (192-bit key)", Primitives: p("AES-192", "CCM-8"), AEAD: true},
+	{ID: 15, KeyBits: 192, Name: "AES-CCM-12 (192-bit key)", Primitives: p("AES-192", "CCM-12"), AEAD: true},
+	{ID: 15, KeyBits: 128, Name: "AES-CCM-12 (128-bit key)", Primitives: p("AES-128", "CCM-12"), AEAD: true},
 	{ID: 14, KeyBits: 256, Name: "AES-CCM-8 (256-bit key)", Primitives: p("AES-256", "CCM-8"), AEAD: true},
+	{ID: 14, KeyBits: 192, Name: "AES-CCM-8 (192-bit key)", Primitives: p("AES-192", "CCM-8"), AEAD: true},
+	{ID: 14, KeyBits: 128, Name: "AES-CCM-8 (128-bit key)", Primitives: p("AES-128", "CCM-8"), AEAD: true},
 	// Camellia in CCM mode (RFC 5529): 27, 26 and 25 have a 16, 12 and
 	// 8-byte integrity check. strongSwan clients offer these by default.
-	{ID: 27, KeyBits: 128, Name: "Camellia-CCM-16 (128-bit key)", Primitives: p("Camellia-128", "CCM"), AEAD: true},
-	{ID: 27, KeyBits: 192, Name: "Camellia-CCM-16 (192-bit key)", Primitives: p("Camellia-192", "CCM"), AEAD: true},
 	{ID: 27, KeyBits: 256, Name: "Camellia-CCM-16 (256-bit key)", Primitives: p("Camellia-256", "CCM"), AEAD: true},
-	{ID: 26, KeyBits: 128, Name: "Camellia-CCM-12 (128-bit key)", Primitives: p("Camellia-128", "CCM-12"), AEAD: true},
-	{ID: 26, KeyBits: 192, Name: "Camellia-CCM-12 (192-bit key)", Primitives: p("Camellia-192", "CCM-12"), AEAD: true},
+	{ID: 27, KeyBits: 192, Name: "Camellia-CCM-16 (192-bit key)", Primitives: p("Camellia-192", "CCM"), AEAD: true},
+	{ID: 27, KeyBits: 128, Name: "Camellia-CCM-16 (128-bit key)", Primitives: p("Camellia-128", "CCM"), AEAD: true},
 	{ID: 26, KeyBits: 256, Name: "Camellia-CCM-12 (256-bit key)", Primitives: p("Camellia-256", "CCM-12"), AEAD: true},
-	{ID: 25, KeyBits: 128, Name: "Camellia-CCM-8 (128-bit key)", Primitives: p("Camellia-128", "CCM-8"), AEAD: true},
-	{ID: 25, KeyBits: 192, Name: "Camellia-CCM-8 (192-bit key)", Primitives: p("Camellia-192", "CCM-8"), AEAD: true},
+	{ID: 26, KeyBits: 192, Name: "Camellia-CCM-12 (192-bit key)", Primitives: p("Camellia-192", "CCM-12"), AEAD: true},
+	{ID: 26, KeyBits: 128, Name: "Camellia-CCM-12 (128-bit key)", Primitives: p("Camellia-128", "CCM-12"), AEAD: true},
 	{ID: 25, KeyBits: 256, Name: "Camellia-CCM-8 (256-bit key)", Primitives: p("Camellia-256", "CCM-8"), AEAD: true},
-	{ID: 12, KeyBits: 128, Name: "AES-CBC (128-bit key)", Primitives: p("AES-128", "CBC")},
-	{ID: 12, KeyBits: 192, Name: "AES-CBC (192-bit key)", Primitives: p("AES-192", "CBC")},
+	{ID: 25, KeyBits: 192, Name: "Camellia-CCM-8 (192-bit key)", Primitives: p("Camellia-192", "CCM-8"), AEAD: true},
+	{ID: 25, KeyBits: 128, Name: "Camellia-CCM-8 (128-bit key)", Primitives: p("Camellia-128", "CCM-8"), AEAD: true},
 	{ID: 12, KeyBits: 256, Name: "AES-CBC (256-bit key)", Primitives: p("AES-256", "CBC")},
-	{ID: 23, KeyBits: 128, Name: "Camellia-CBC (128-bit key)", Primitives: p("Camellia-128", "CBC")},
-	{ID: 23, KeyBits: 192, Name: "Camellia-CBC (192-bit key)", Primitives: p("Camellia-192", "CBC")},
+	{ID: 12, KeyBits: 192, Name: "AES-CBC (192-bit key)", Primitives: p("AES-192", "CBC")},
+	{ID: 12, KeyBits: 128, Name: "AES-CBC (128-bit key)", Primitives: p("AES-128", "CBC")},
 	{ID: 23, KeyBits: 256, Name: "Camellia-CBC (256-bit key)", Primitives: p("Camellia-256", "CBC")},
+	{ID: 23, KeyBits: 192, Name: "Camellia-CBC (192-bit key)", Primitives: p("Camellia-192", "CBC")},
+	{ID: 23, KeyBits: 128, Name: "Camellia-CBC (128-bit key)", Primitives: p("Camellia-128", "CBC")},
 	// Counter mode (RFC 5930 for AES, RFC 5529 for Camellia): strongSwan
 	// clients offer these by default.
-	{ID: 13, KeyBits: 128, Name: "AES-CTR (128-bit key)", Primitives: p("AES-128", "CTR")},
-	{ID: 13, KeyBits: 192, Name: "AES-CTR (192-bit key)", Primitives: p("AES-192", "CTR")},
 	{ID: 13, KeyBits: 256, Name: "AES-CTR (256-bit key)", Primitives: p("AES-256", "CTR")},
-	{ID: 24, KeyBits: 128, Name: "Camellia-CTR (128-bit key)", Primitives: p("Camellia-128", "CTR")},
-	{ID: 24, KeyBits: 192, Name: "Camellia-CTR (192-bit key)", Primitives: p("Camellia-192", "CTR")},
+	{ID: 13, KeyBits: 192, Name: "AES-CTR (192-bit key)", Primitives: p("AES-192", "CTR")},
+	{ID: 13, KeyBits: 128, Name: "AES-CTR (128-bit key)", Primitives: p("AES-128", "CTR")},
 	{ID: 24, KeyBits: 256, Name: "Camellia-CTR (256-bit key)", Primitives: p("Camellia-256", "CTR")},
+	{ID: 24, KeyBits: 192, Name: "Camellia-CTR (192-bit key)", Primitives: p("Camellia-192", "CTR")},
+	{ID: 24, KeyBits: 128, Name: "Camellia-CTR (128-bit key)", Primitives: p("Camellia-128", "CTR")},
 	{ID: 3, Name: "3DES", Primitives: p("3DES")},
 	{ID: 2, Name: "DES", Primitives: p("DES")},
 	{ID: 7, KeyBits: 128, Name: "Blowfish", Primitives: p("Blowfish")},
