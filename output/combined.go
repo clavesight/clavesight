@@ -127,12 +127,16 @@ func partSummary(part Part) (name, kind string, sum overview) {
 // the first part of the report that has them, in the order writeReport
 // writes them (for SQL Server with both kinds of encryption, the usual
 // one; for a followed redirect, the server scanned, not the one it
-// points to).
+// points to). A web server's lines cover the QUIC (HTTP/3) service it
+// advertised as well, if that was scanned (see withQUIC).
 func serverSummary(report *scanner.Report) overview {
 	switch {
 	case report.VNC != nil:
 		return summariseVNC(report.VNC, report.TLS)
 	case report.TLS != nil:
+		if report.QUICScan != nil && report.QUICScan.TLS != nil {
+			return withQUIC(summarise(report.TLS), summarise(report.QUICScan.TLS))
+		}
 		return summarise(report.TLS)
 	case report.TLSStrict != nil:
 		return summarise(report.TLSStrict)

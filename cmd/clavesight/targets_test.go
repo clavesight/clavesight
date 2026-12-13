@@ -118,7 +118,7 @@ func TestParseOpenVPNKeyMistakes(t *testing.T) {
 		"vpn.example.com 1194 openvpn-key=":                      "needs the path of a key file",
 		`vpn.example.com 1194 openvpn-key="/keys/unfinished.key`: "a double quote is not closed",
 		"vpn.example.com 1194 protocol=tls openvpn-key=/k":       "openvpn-key= is for OpenVPN servers, but protocol=tls is set",
-		"vpn.example.com 1194 openvpn-keyfile=/k":                "unknown setting \"openvpn-keyfile\" (use protocol=, sni=, site=, openvpn-key=, timeout= or redirect-check=)",
+		"vpn.example.com 1194 openvpn-keyfile=/k":                "unknown setting \"openvpn-keyfile\" (use protocol=, sni=, site=, openvpn-key=, timeout=, redirect-check= or quic-check=)",
 	}
 	for file, want := range tests {
 		_, err := parseTargets(strings.NewReader(file), "list.txt")
@@ -229,5 +229,25 @@ func TestParseTimeoutAndRedirectCheckMistakes(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "list.txt line 1") {
 			t.Errorf("%q: error %v, want one naming list.txt line 1", line, err)
 		}
+	}
+}
+
+// quic-check= on a line overrides -quic-check for that target only, and
+// takes only on or off.
+func TestParseQUICCheck(t *testing.T) {
+	list := "www.example.com 443 quic-check=off\nshop.example.com 443\n"
+	targets, err := parseTargets(strings.NewReader(list), "list.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := scanner.Options{QUICCheck: scanner.QUICCheckOn}
+	if got := targetOptions(template, targets[0]).QUICCheck; got != scanner.QUICCheckOff {
+		t.Errorf("line 1: quic-check %q, want off", got)
+	}
+	if got := targetOptions(template, targets[1]).QUICCheck; got != scanner.QUICCheckOn {
+		t.Errorf("line 2: quic-check %q, want on", got)
+	}
+	if _, err := parseTargets(strings.NewReader("www.example.com 443 quic-check=auto\n"), "list.txt"); err == nil || !strings.Contains(err.Error(), "quic-check= must be on or off") {
+		t.Errorf("quic-check=auto: got %v", err)
 	}
 }

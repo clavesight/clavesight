@@ -57,6 +57,9 @@ type Report struct {
 	// HTTP3 is set if the server advertises HTTP/3 (which runs over QUIC):
 	// the "Alt-Svc" header it sent, which names the port.
 	HTTP3 string `json:"http3_advertised,omitempty"`
+	// HTTP3Note says whether the advertised QUIC service was scanned, and
+	// if not, why not (filled in by the scanner package).
+	HTTP3Note string `json:"http3_note,omitempty"`
 
 	// Problem says why the check failed, for example because the server
 	// is not a web server.

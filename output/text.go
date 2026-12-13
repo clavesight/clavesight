@@ -114,7 +114,9 @@ func writeReport(text *document, report *scanner.Report) {
 			writeTLS(text, report.TLSStrict)
 		}
 	} else if report.TLS != nil && report.VNC == nil { // VNC writes it with its own, below
-		writeTLS(text, report.TLS)
+		// The summary lines cover the advertised QUIC service too, if it
+		// was scanned (see serverSummary).
+		writeTLSSummarised(text, report.TLS, serverSummary(report))
 	}
 	if report.SSH != nil {
 		writeSSH(text, report.SSH)
@@ -135,6 +137,12 @@ func writeReport(text *document, report *scanner.Report) {
 	} else if report.HTTPSNote != "" {
 		section(text, "HTTPS REQUEST")
 		table(text, 2, [][]string{{"Not made:", report.HTTPSNote}})
+	}
+	if report.QUICScan != nil {
+		quic := report.QUICScan.Target
+		banner(text, fmt.Sprintf("QUIC (HTTP/3): %s UDP PORT %s", strings.ToUpper(quic.Host), quic.Port),
+			fmt.Sprintf("QUIC (HTTP/3): %s UDP port %s", quic.Host, quic.Port))
+		writeReport(text, report.QUICScan)
 	}
 	if report.RedirectScan != nil {
 		next := report.RedirectScan.Target
@@ -160,7 +168,11 @@ func writeHTTPS(text *document, report *httpcheck.Report) {
 		rows = append(rows, []string{"Redirect:", report.RedirectNote})
 	}
 	if report.HTTP3 != "" {
-		rows = append(rows, []string{"HTTP/3:", "advertised (" + report.HTTP3 + "): scan it too with -protocol quic"})
+		advert := "advertised (" + report.HTTP3 + ")"
+		if report.HTTP3Note != "" {
+			advert += ": " + report.HTTP3Note
+		}
+		rows = append(rows, []string{"HTTP/3:", advert})
 	}
 	if report.Problem != "" {
 		rows = append(rows, []string{"Problem:", report.Problem})
@@ -197,10 +209,16 @@ func isDTLS(report *tlsscan.Report) bool {
 
 // writeTLS writes every section of a TLS report.
 func writeTLS(text *document, report *tlsscan.Report) {
+	writeTLSSummarised(text, report, summarise(report))
+}
+
+// writeTLSSummarised is writeTLS with the summary lines given: a web
+// server's lines also cover the QUIC service it advertised.
+func writeTLSSummarised(text *document, report *tlsscan.Report, sum overview) {
 	writeTLSIdentity(text, report, nil)
 
 	// The two summary lines, then the findings that matter most.
-	summaryLines(text, summarise(report))
+	summaryLines(text, sum)
 	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 
 	writeTLSDetails(text, report)

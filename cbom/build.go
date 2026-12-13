@@ -63,8 +63,31 @@ func Build(report *scanner.Report) *BOM {
 		b.addNotes(report.PPTP.Notes, report.PPTP.Problems)
 	}
 
+	b.addQUIC(report)
 	b.addRedirects(report, 1)
 	return b.bom
+}
+
+// addQUIC adds the TLS of the QUIC (HTTP/3) service a web server
+// advertised, if it was scanned (see scanner's http3.go). It gets its own
+// protocol components ("protocol:quic:<host>:<port>:TLS 1.3", named "TLS
+// 1.3 (QUIC on <host> UDP port <port>)"), apart from the TCP ones, and its
+// findings are labelled, as a redirect target's are. Algorithms and
+// certificates it shares with the TCP service are added only once.
+func (b *builder) addQUIC(report *scanner.Report) {
+	quic := report.QUICScan
+	if quic == nil || quic.TLS == nil {
+		return
+	}
+	target := quic.Target
+	mode := tlsMode{
+		refPart: fmt.Sprintf("quic:%s:%s", target.Host, target.Port),
+		label:   fmt.Sprintf("QUIC on %s UDP port %s", target.Host, target.Port),
+	}
+	b.bom.Metadata.Properties = append(b.bom.Metadata.Properties,
+		Property{"clavesight:quic-scan", fmt.Sprintf("%s:%s (IP address %s), advertised by the HTTPS server", target.Host, target.Port, target.IPAddress)})
+	b.addTLS(quic.TLS, mode)
+	b.addNotes(labelled(mode.label, quic.TLS.Notes), labelled(mode.label, quic.TLS.Problems))
 }
 
 // addRedirects records the HTTPS request made after a TLS scan, and, if
@@ -89,6 +112,12 @@ func (b *builder) addRedirects(report *scanner.Report, hop int) {
 	if check.Problem != "" {
 		text += " (" + check.Problem + ")"
 	}
+	if check.HTTP3 != "" {
+		text += ", advertises HTTP/3 (" + check.HTTP3 + ")"
+		if check.HTTP3Note != "" {
+			text += ": " + check.HTTP3Note
+		}
+	}
 	b.bom.Metadata.Properties = append(b.bom.Metadata.Properties, Property{"clavesight:https-check", text})
 
 	next := report.RedirectScan
@@ -104,6 +133,7 @@ func (b *builder) addRedirects(report *scanner.Report, hop int) {
 		Property{"clavesight:redirect-target", fmt.Sprintf("%s:%s (IP address %s)", target.Host, target.Port, target.IPAddress)})
 	b.addTLS(next.TLS, mode)
 	b.addNotes(labelled(mode.label, next.TLS.Notes), labelled(mode.label, next.TLS.Problems))
+	b.addQUIC(next)
 	b.addRedirects(next, hop+1)
 }
 

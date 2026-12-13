@@ -16,12 +16,14 @@ package main
 //	vpn2.example.com 1194 openvpn-key="C:\Keys\Head Office\ta.key"
 //	slow.example.com 443 timeout=30s
 //	vpn.example.com 7443 redirect-check=on
+//	www.example.com 443 quic-check=off
 //
 // A setting given on the line (protocol=, sni=, site=, openvpn-key=,
-// timeout=, redirect-check=) overrides the command-line flag (-protocol,
-// -sni, -site, -openvpn-key, -timeout, -redirect-check) for that target
-// only. timeout= is a length of time such as 10s or 1m30s, more than zero;
-// redirect-check= is auto, on or off. A value with spaces in it is put in double quotes.
+// timeout=, redirect-check=, quic-check=) overrides the command-line flag
+// (-protocol, -sni, -site, -openvpn-key, -timeout, -redirect-check,
+// -quic-check) for that target only. timeout= is a length of time such as
+// 10s or 1m30s, more than zero; redirect-check= is auto, on or off;
+// quic-check= is on or off. A value with spaces in it is put in double quotes.
 // openvpn-key= is for OpenVPN servers that use tls-auth or tls-crypt, each of
 // which has its own key file; a relative path is from the folder clavesight
 // is run in. Each key file is read once, before any scanning starts, so a
@@ -62,6 +64,9 @@ type target struct {
 	// RedirectCheck is from redirect-check= (auto, on or off); "" means:
 	// use the -redirect-check flag.
 	RedirectCheck string
+	// QUICCheck is from quic-check= (on or off); "" means: use the
+	// -quic-check flag.
+	QUICCheck string
 
 	// OpenVPNKeyFile is the path from openvpn-key= and OpenVPNKey the key
 	// read from it (loadTargetKeys). "" and nil mean: use the -openvpn-key flag.
@@ -188,8 +193,15 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 				default:
 					return nil, fmt.Errorf("%s line %d: redirect-check= must be auto, on or off, not %q", name, number, value)
 				}
+			case setting == "quic-check":
+				switch value {
+				case scanner.QUICCheckOn, scanner.QUICCheckOff:
+					t.QUICCheck = value
+				default:
+					return nil, fmt.Errorf("%s line %d: quic-check= must be on or off, not %q", name, number, value)
+				}
 			default:
-				return nil, fmt.Errorf("%s line %d: unknown setting %q (use protocol=, sni=, site=, openvpn-key=, timeout= or redirect-check=)", name, number, setting)
+				return nil, fmt.Errorf("%s line %d: unknown setting %q (use protocol=, sni=, site=, openvpn-key=, timeout=, redirect-check= or quic-check=)", name, number, setting)
 			}
 		}
 		// A key does nothing for any other protocol: say so, as a typo.
@@ -231,6 +243,9 @@ func targetOptions(template scanner.Options, t target) scanner.Options {
 	}
 	if t.RedirectCheck != "" {
 		options.RedirectCheck = t.RedirectCheck
+	}
+	if t.QUICCheck != "" {
+		options.QUICCheck = t.QUICCheck
 	}
 	return options
 }

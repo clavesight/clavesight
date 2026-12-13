@@ -152,15 +152,29 @@ func Build(servers, clients, hosts []results.Record, failed []string, source str
 
 	for _, record := range servers {
 		// A server that redirected to another (-follow-redirects) has the
-		// other's scan inside its report: each gets its own line.
+		// other's scan inside its report, and a web server the scan of the
+		// QUIC (HTTP/3) service it advertised: each gets its own line, so
+		// the readiness report shows which of them needs work.
 		name := results.ServerLabel(record)
-		for server := record.Server; server != nil; server = server.RedirectScan {
+		addLine := func(server *scanner.Report, label string) {
 			item := serverItem(server)
-			item.Name, item.Site, item.Checked = name, record.Site, record.SavedAt
+			item.Name, item.Site, item.Checked = label, record.Site, record.SavedAt
 			target := server.Target
 			local := results.IsLocal(target.Host) || results.IsLocal(target.IPAddress)
 			link(&item, record, target.IPAddress, local, true)
 			report.Servers = append(report.Servers, item)
+		}
+		for server := record.Server; server != nil; server = server.RedirectScan {
+			addLine(server, name)
+			if quic := server.QUICScan; quic != nil {
+				// "www.example.com:443, QUIC on UDP port 443", naming the
+				// host only when the advert pointed to another one.
+				where := "UDP port " + quic.Target.Port
+				if quic.Target.Host != server.Target.Host {
+					where = quic.Target.Host + " " + where
+				}
+				addLine(quic, name+", QUIC on "+where)
+			}
 			if next := server.RedirectScan; next != nil {
 				name = next.Target.Host + ":" + next.Target.Port + " (redirected from " + results.ServerLabel(record) + ")"
 			}

@@ -38,13 +38,14 @@ is scanned, how and why.
 4. [Protocols](#protocols)
 5. [Security policies](#security-policies)
 6. [HTTPS redirects](#https-redirects)
-7. [Scanning many servers](#scanning-many-servers)
-8. [The results file and the environment CBOM](#the-results-file-and-the-environment-cbom)
-9. [Post-quantum readiness report](#post-quantum-readiness-report)
-10. [Listening mode: reporting on clients](#listening-mode-reporting-on-clients)
-11. [Scanning this machine (`clavesight host`)](#scanning-this-machine-clavesight-host)
-12. [All options](#all-options)
-13. [Things to know before scanning](#things-to-know-before-scanning)
+7. [HTTP/3](#http3)
+8. [Scanning many servers](#scanning-many-servers)
+9. [The results file and the environment CBOM](#the-results-file-and-the-environment-cbom)
+10. [Post-quantum readiness report](#post-quantum-readiness-report)
+11. [Listening mode: reporting on clients](#listening-mode-reporting-on-clients)
+12. [Scanning this machine (`clavesight host`)](#scanning-this-machine-clavesight-host)
+13. [All options](#all-options)
+14. [Things to know before scanning](#things-to-know-before-scanning)
 
 ---
 
@@ -368,9 +369,10 @@ Some notes:
   chose. Anonymous TLS types are listed but not examined. A scan makes one
   or two connections, so scanning a server several times in a row can get
   you refused for a while.
-- **QUIC** (HTTP/3, DNS over QUIC, SMB over QUIC) is scanned only when asked
-  for: `clavesight -protocol quic example.com 443`. The HTTPS scan says
-  when a server advertises HTTP/3. The QUIC report shows the certificate and
+- **QUIC** (HTTP/3, DNS over QUIC, SMB over QUIC) is not found by
+  guessing: give `clavesight -protocol quic example.com 443`. A web server
+  that advertises HTTP/3 has its QUIC service scanned as part of the HTTPS
+  scan (see [HTTP/3](#http3)). The QUIC report shows the certificate and
   which of these key exchange groups are accepted: X25519MLKEM768,
   SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, P-256, P-384 and P-521. It
   shows only the cipher suite the server picked, and no signature schemes.
@@ -786,6 +788,43 @@ first one, and in the same CBOM.
 
 ---
 
+## HTTP/3
+
+A web server tells browsers that it also speaks HTTP/3 with an `Alt-Svc`
+header in its answer, such as `Alt-Svc: h3=":443"`. HTTP/3 runs over QUIC
+(on UDP), and QUIC has its own TLS 1.3 handshake, which can offer different
+key exchanges from the ordinary HTTPS one: a browser that has seen the
+header may use either. So when the web request described above finds the
+header, clavesight scans the QUIC service too, as part of the same scan:
+
+- the QUIC report appears after the HTTPS request, under its own banner;
+- the two summary lines at the top cover both. When the two agree, the
+  lines are as for HTTPS alone; when not, each line takes the weaker
+  answer and names both, for example `partly protected (TLS protected,
+  QUIC exposed)`;
+- the readiness report (`-from`) gives the QUIC service a line of its own,
+  `www.example.com:443, QUIC on UDP port 443`, after the server's line;
+- the CBOM holds both, with the QUIC protocol named `TLS 1.3 (QUIC on
+  www.example.com UDP port 443)`.
+
+The server advertises the service itself, so nothing is guessed, and no time
+is spent waiting on a UDP port that may be silent. If the header names
+another server (`h3="quic.example.com:443"`), it is treated like a redirect:
+scanned only with `-follow-redirects`, and only within the same domain.
+Otherwise the report says how to scan it separately.
+
+To leave the QUIC service out:
+
+```sh
+clavesight -quic-check off www.example.com 443
+```
+
+In a list of targets, `quic-check=off` on a line leaves it out for that
+server only. The header is only seen when the web request is made (see
+`-redirect-check` above).
+
+---
+
 ## Scanning many servers
 
 ### From a list
@@ -803,17 +842,19 @@ vpn.example.com 1194 openvpn-key=/etc/keys/vpn.key
 vpn2.example.com 1194 openvpn-key="C:\Keys\Head Office\ta.key"
 slow.example.com 443 timeout=30s
 vpn.example.com 7443 redirect-check=on
+shop.example.com 443 quic-check=off
 ```
 
-The settings `protocol=`, `sni=`, `site=`, `openvpn-key=`, `timeout=` and
-`redirect-check=` apply to that line only, and override the command-line
-options. A value that contains spaces goes in double quotes, as in the
+The settings `protocol=`, `sni=`, `site=`, `openvpn-key=`, `timeout=`,
+`redirect-check=` and `quic-check=` apply to that line only, and override
+the command-line options. A value that contains spaces goes in double quotes, as in the
 `openvpn-key=` line above.
 
 `timeout=` is a length of time above zero, such as `10s` or `1m30s`: give it
 to a slow or distant server without slowing the whole list (`-timeout`).
 `redirect-check=` is `auto`, `on` or `off`, as for `-redirect-check`: use
-`on` for a web server on an unusual port.
+`on` for a web server on an unusual port. `quic-check=` is `on` or `off`, as
+for `-quic-check`.
 
 `openvpn-key=` is for OpenVPN servers that use `tls-auth` or `tls-crypt`,
 each of which has its own key file, so one `-openvpn-key` for the whole run
@@ -2135,7 +2176,8 @@ These are the options of the network scan (`clavesight net`, or just
 | `-version` | Print the version and stop (it must be the only argument). |
 | `-check-policy file` | With `-policy`: list the rules of the policy file that decided nothing for the results in this file (written with `-output`). |
 | `-redirect-check` | TLS only: make the web request that finds HTTPS redirects: `auto` (the default: only on usual web ports such as 443 and 8443), `on` (every port) or `off` (never). In a list of targets, `redirect-check=on` on a line gives that server its own. |
-| `-follow-redirects` | TLS only: also scan where the server redirects HTTPS visitors, within the same domain (up to 3 redirects). |
+| `-follow-redirects` | TLS only: also scan where the server redirects HTTPS visitors, within the same domain (up to 3 redirects). Also lets the QUIC service an `Alt-Svc` header places on another server in the same domain be scanned. |
+| `-quic-check` | TLS only: if the web request finds that the server advertises HTTP/3, scan its QUIC service too: `on` (the default) or `off`. In a list of targets, `quic-check=off` on a line leaves it out for that server. See [HTTP/3](#http3). |
 | `-targets file` | Scan every target in this list. `-` reads standard input. For nmap's output, convert it first with `clavesight nmap-to-list`. |
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
 | `-output file` | Add each report to the end of this results file. |

@@ -659,6 +659,48 @@ func TestFollowedRedirect(t *testing.T) {
 	}
 }
 
+// TestQUICScan: the QUIC (HTTP/3) service a web server advertised gets its
+// own protocol component, apart from the TCP one, and the HTTPS check says
+// it was advertised and scanned.
+func TestQUICScan(t *testing.T) {
+	group := tlsscan.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	tls13 := func() *tlsscan.Report {
+		return &tlsscan.Report{
+			ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
+			KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{group}},
+		}
+	}
+	report := baseReport()
+	report.TLS = tls13()
+	report.HTTPS = &httpcheck.Report{Requested: "https://server.test/", Status: "200 OK",
+		HTTP3: `h3=":443"`, HTTP3Note: "scanned: see the QUIC report"}
+	quic := baseReport()
+	quic.Target = scanner.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"}
+	quic.TLS = tls13()
+	report.QUICScan = quic
+
+	bom := Build(report)
+	components := checkStructure(t, bom)
+	if c, found := components["protocol:quic:server.test:443:TLS 1.3"]; !found || c.Name != "TLS 1.3 (QUIC on server.test UDP port 443)" {
+		t.Errorf("QUIC protocol component: %+v", c)
+	}
+	if _, found := components["protocol:TLS 1.3"]; !found {
+		t.Error("the TCP protocol component is missing")
+	}
+	properties := map[string]bool{}
+	for _, p := range bom.Metadata.Properties {
+		properties[p.Name+"="+p.Value] = true
+	}
+	for _, want := range []string{
+		`clavesight:https-check=https://server.test/: 200 OK, advertises HTTP/3 (h3=":443"): scanned: see the QUIC report`,
+		"clavesight:quic-scan=server.test:443 (IP address 192.0.2.1), advertised by the HTTPS server",
+	} {
+		if !properties[want] {
+			t.Errorf("missing property %q", want)
+		}
+	}
+}
+
 func TestEnvironment(t *testing.T) {
 	x25519 := tlsscan.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
 	tlsServer := func(host string) *scanner.Report {

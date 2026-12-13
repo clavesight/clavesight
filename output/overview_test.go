@@ -204,3 +204,39 @@ func TestSummariseClients(t *testing.T) {
 		}
 	}
 }
+
+// TestWithQUIC: a web server's summary lines cover the QUIC service it
+// advertised. When both agree, the TLS lines stay as they are; when not,
+// the weaker word wins and both are named.
+func TestWithQUIC(t *testing.T) {
+	protected := overview{"protected (X25519MLKEM768)", "PQC safe"}
+	partly := overview{"partly protected (X25519MLKEM768; classical key exchange still accepted)", "not yet (certificate is classical)"}
+	exposed := overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
+	unknown := overview{"unknown (no TLS version was accepted)", "unknown"}
+	cases := []struct {
+		name      string
+		tls, quic overview
+		want      overview
+	}{
+		{"both the same", partly, partly, partly},
+		{"QUIC exposed", protected, exposed, overview{"partly protected (TLS protected, QUIC exposed)", "not yet (TLS PQC safe, QUIC not yet)"}},
+		{"TLS exposed", exposed, partly, overview{"partly protected (TLS exposed, QUIC partly protected)", "not yet (no post-quantum key exchange)"}},
+		{"QUIC unknown", protected, unknown, overview{"partly protected (TLS protected, QUIC unknown)", "unknown (TLS PQC safe, QUIC unknown)"}},
+		{"exposed and unknown", exposed, unknown, overview{"exposed (TLS exposed, QUIC unknown)", "unknown (TLS not yet, QUIC unknown)"}},
+	}
+	for _, c := range cases {
+		if got := withQUIC(c.tls, c.quic); got != c.want {
+			t.Errorf("%s:\n got %+v\nwant %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestSummariseNoAnswer: a TLS report with no version accepted (a QUIC
+// service that did not answer) is unknown, as in the readiness report,
+// not exposed.
+func TestSummariseNoAnswer(t *testing.T) {
+	report := &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3"}}}
+	if got := summarise(report); got.harvest != "unknown (no TLS version was accepted)" || got.status != "unknown" {
+		t.Errorf("got %+v", got)
+	}
+}

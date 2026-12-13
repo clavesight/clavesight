@@ -92,8 +92,9 @@ func netCommand(args []string) {
 	openVPNKeyFile := flag.String("openvpn-key", "", "OpenVPN only: the server's tls-auth or tls-crypt key file, without which such a server does not answer")
 	followRedirects := flag.Bool("follow-redirects", false, "TLS only: if the server redirects HTTPS visitors to another server in the same domain, scan that server too (up to 3 redirects)")
 	redirectCheck := flag.String("redirect-check", "auto", "TLS only: make the web request that finds HTTPS redirects: auto (on usual web ports such as 443 and 8443 only), on (every port) or off (never)")
+	quicCheck := flag.String("quic-check", "on", "TLS only: if the web request finds that the server advertises HTTP/3, scan its QUIC service too: on or off (another server named in the advert is scanned only with -follow-redirects, within the same domain)")
 	count := flag.Int("count", 1, "with -listen: how many clients to report on before stopping (0: until stopped with Ctrl-C)")
-	targetsFile := flag.String("targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by settings such as protocol=..., sni=..., site=..., openvpn-key=..., timeout=... and redirect-check=...); \"-\" reads standard input. To scan what nmap found, first turn its XML output into a list with: clavesight nmap-to-list scan.xml")
+	targetsFile := flag.String("targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by settings such as protocol=..., sni=..., site=..., openvpn-key=..., timeout=..., redirect-check=... and quic-check=...); \"-\" reads standard input. To scan what nmap found, first turn its XML output into a list with: clavesight nmap-to-list scan.xml")
 	parallel := flag.Int("parallel", 4, "with -targets: how many servers to scan at the same time")
 	outputFile := flag.String("output", "", "also add each report to the end of this results file (JSON Lines), keeping a history of every scan; report on it with -from")
 	fromFile := flag.String("from", "", "instead of scanning, read a results file written with -output and report on the newest result for each server, client and host: the post-quantum readiness report (text, or -html, -csv, -json), or with -cbom one environment-wide CBOM")
@@ -140,6 +141,12 @@ func netCommand(args []string) {
 	case scanner.RedirectAuto, scanner.RedirectOn, scanner.RedirectOff:
 	default:
 		fmt.Fprintf(os.Stderr, "error: -redirect-check must be auto, on or off, not %q\n", *redirectCheck)
+		os.Exit(2)
+	}
+	switch *quicCheck {
+	case scanner.QUICCheckOn, scanner.QUICCheckOff:
+	default:
+		fmt.Fprintf(os.Stderr, "error: -quic-check must be on or off, not %q\n", *quicCheck)
 		os.Exit(2)
 	}
 
@@ -229,8 +236,8 @@ func netCommand(args []string) {
 
 	// Listening mode: report on clients instead of scanning a server.
 	if *listenAddress != "" {
-		if len(flag.Args()) > 0 || *serverName != "" || *followRedirects || *redirectCheck != "auto" || *targetsFile != "" {
-			fmt.Fprintln(os.Stderr, "error: with -listen, give no host or port to scan, and no -sni, -follow-redirects, -redirect-check or -targets")
+		if len(flag.Args()) > 0 || *serverName != "" || *followRedirects || *redirectCheck != "auto" || *quicCheck != "on" || *targetsFile != "" {
+			fmt.Fprintln(os.Stderr, "error: with -listen, give no host or port to scan, and no -sni, -follow-redirects, -redirect-check, -quic-check or -targets")
 			os.Exit(2)
 		}
 		// Check the protocol and count before taking the port, so a
@@ -277,6 +284,7 @@ func netCommand(args []string) {
 
 		FollowRedirects: *followRedirects,
 		RedirectCheck:   *redirectCheck,
+		QUICCheck:       *quicCheck,
 		OpenVPNKey:      openVPNKey,
 	}
 

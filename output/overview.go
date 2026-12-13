@@ -17,6 +17,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
@@ -68,15 +69,80 @@ func summariseTLSWith(report *tlsscan.Report, otherWays bool) overview {
 	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions) || otherWays
 
 	if len(names) == 0 {
+		// The same cases the readiness report calls unknown (see
+		// estate's tlsAnswer), so the two never disagree.
 		for _, problem := range report.Problems {
 			if strings.Contains(problem, "SCAN STOPPED EARLY") {
 				return overview{"unknown (the scan stopped early)", "unknown"}
 			}
+			if strings.HasPrefix(problem, quicscan.UnansweredPostQuantum) {
+				return overview{"unknown (the post-quantum offers got no answer over QUIC)", "unknown"}
+			}
+		}
+		if !anyVersionAccepted(report.ProtocolVersions) {
+			return overview{"unknown (no TLS version was accepted)", "unknown"}
 		}
 		return overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
 	}
 
 	return decide(names, classicalAccepted, post, classicalScheme, "certificate is classical")
+}
+
+// anyVersionAccepted says whether the server accepted any version at all.
+func anyVersionAccepted(versions []tlsscan.VersionReport) bool {
+	for _, version := range versions {
+		if version.Supported {
+			return true
+		}
+	}
+	return false
+}
+
+// withQUIC combines a web server's summary lines with those of the QUIC
+// (HTTP/3) service it advertised. A browser may use either, so both
+// count: if the two agree, the TLS lines stay as they are; if not, each
+// line takes the weaker word and names both, as the host report does
+// ("partly protected (TLS protected, QUIC exposed)").
+//
+// "Harvest now, decrypt later" mixes as the host report's answers do:
+// protected only if both are, partly protected if either is protected
+// or partly, exposed if both are exposed (an unknown QUIC answer leaves
+// the TLS one partly standing: "partly protected (TLS protected, QUIC
+// unknown)"). "Post-quantum status" takes the weaker of the two, unknown
+// counting as the weakest, as nothing can be claimed for it.
+func withQUIC(tls, quic overview) overview {
+	tlsHarvest, quicHarvest := firstWord(tls.harvest), firstWord(quic.harvest)
+	tlsStatus, quicStatus := firstWord(tls.status), firstWord(quic.status)
+
+	// A line whose verdict is the same for both stays as the TLS one.
+	result := tls
+	if tlsHarvest != quicHarvest {
+		switch {
+		case tlsHarvest == "exposed" && quicHarvest == "unknown",
+			quicHarvest == "exposed" && tlsHarvest == "unknown":
+			result.harvest = "exposed"
+		default:
+			result.harvest = "partly protected"
+		}
+		result.harvest += " (TLS " + tlsHarvest + ", QUIC " + quicHarvest + ")"
+	}
+	if tlsStatus != quicStatus {
+		rank := map[string]int{"PQC safe": 3, "PQC capable": 2, "not yet": 1, "unknown": 0}
+		weaker := tlsStatus
+		if rank[quicStatus] < rank[tlsStatus] {
+			weaker = quicStatus
+		}
+		result.status = weaker + " (TLS " + tlsStatus + ", QUIC " + quicStatus + ")"
+	}
+	return result
+}
+
+// firstWord gives a summary line's verdict without its reason: "partly
+// protected (X25519MLKEM768; ...)" becomes "partly protected", "PQC
+// capable (classical still accepted)" becomes "PQC capable".
+func firstWord(line string) string {
+	word, _, _ := strings.Cut(line, " (")
+	return word
 }
 
 // summariseVNC works out the two summary lines for a VNC server. Only its

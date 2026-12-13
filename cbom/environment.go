@@ -220,7 +220,8 @@ func keyIDMatch(authorityKeyID, subjectKeyID string) (string, bool) {
 }
 
 // serverCertificates lists every certificate report in a server report:
-// both SQL Server modes, and the servers HTTPS redirects led to.
+// both SQL Server modes, the QUIC service an HTTPS server advertised, and
+// the servers HTTPS redirects led to.
 func serverCertificates(report *scanner.Report) []tlsscan.CertificateReport {
 	if report == nil {
 		return nil
@@ -231,6 +232,7 @@ func serverCertificates(report *scanner.Report) []tlsscan.CertificateReport {
 			list = append(list, tls.Certificates...)
 		}
 	}
+	list = append(list, serverCertificates(report.QUICScan)...)
 	return append(list, serverCertificates(report.RedirectScan)...)
 }
 

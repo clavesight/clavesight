@@ -39,6 +39,8 @@ func testReport() *Report {
 		server("ssh.example", "192.0.2.5", scanner.Report{SSH: hostile}),
 		server("front.example", "192.0.2.6", scanner.Report{TLS: ready,
 			RedirectScan: &scanner.Report{TLS: old, Target: scanner.Target{Host: "back.example", Port: "443"}}}),
+		server("web.example", "192.0.2.7", scanner.Report{TLS: ready,
+			QUICScan: &scanner.Report{TLS: old, Target: scanner.Target{Host: "web.example", Port: "8443", IPAddress: "192.0.2.7"}}}),
 	}
 	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostscan.Report{
 		Machine: hostscan.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
@@ -59,10 +61,21 @@ func TestBuild(t *testing.T) {
 	for name, want := range map[string]string{
 		"ready.example:443": Yes, "draft.example:443": No, "=old.example:443": No,
 		"sql.example:443": Partly, "ssh.example:443": Yes, "front.example:443": Yes, "back.example:443": No,
+		// A web server and the QUIC service it advertised: a line each.
+		"web.example:443": Yes,
 	} {
 		if got[name] != want {
 			t.Errorf("%s: %q, want %q", name, got[name], want)
 		}
+	}
+	quicLine := false
+	for _, item := range report.Servers {
+		if item.Name == "web.example:443, QUIC on UDP port 8443" {
+			quicLine = item.Answer == No
+		}
+	}
+	if !quicLine {
+		t.Error("the QUIC service should have its own line, not ready")
 	}
 	if report.Servers[0].Answer != No {
 		t.Error("the servers that are not ready should come first")

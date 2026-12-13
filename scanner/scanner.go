@@ -150,6 +150,11 @@ type Options struct {
 	// RedirectOff.
 	RedirectCheck string
 
+	// QUICCheck says whether to scan the QUIC (HTTP/3) service an HTTPS
+	// server advertises (see http3.go): QUICCheckOn (or empty) or
+	// QUICCheckOff.
+	QUICCheck string
+
 	// OpenVPNKey is the shared key of an OpenVPN server that uses tls-auth
 	// or tls-crypt (the -openvpn-key option). Other targets ignore it.
 	OpenVPNKey *openvpn.Key
@@ -179,6 +184,8 @@ type Options struct {
 // that other server, if it was scanned (Options.FollowRedirects). The
 // request is made only on usual web ports unless Options.RedirectCheck
 // says otherwise; HTTPSNote says when it was left out for that reason.
+// QUICScan is the full report on the QUIC (HTTP/3) service the server
+// advertised in that answer, if it was scanned (see http3.go).
 type Report struct {
 	Target              Target             `json:"target"`
 	Protocol            string             `json:"protocol"`
@@ -197,6 +204,7 @@ type Report struct {
 	HTTPS               *httpcheck.Report  `json:"https_check,omitempty"`
 	HTTPSNote           string             `json:"https_check_note,omitempty"`
 	RedirectScan        *Report            `json:"redirect_scan,omitempty"`
+	QUICScan            *Report            `json:"quic_scan,omitempty"`
 	Policy              *PolicyInfo        `json:"policy"`
 }
 
@@ -325,6 +333,7 @@ func Scan(options Options) (*Report, error) {
 		// elsewhere: check (see redirect.go).
 		if report.StartTLS == "" && acceptedAnyVersion(report.TLS) {
 			checkHTTPS(report, options, address)
+			checkHTTP3(report, options)
 		}
 	case ProtocolSSH:
 		s := &sshscan.Scanner{Address: address, Timeout: options.Timeout}
@@ -638,5 +647,8 @@ func Reclassify(report *Report, pol *policy.Policy) {
 	}
 	if report.RedirectScan != nil {
 		Reclassify(report.RedirectScan, pol)
+	}
+	if report.QUICScan != nil {
+		Reclassify(report.QUICScan, pol)
 	}
 }

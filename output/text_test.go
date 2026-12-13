@@ -301,6 +301,48 @@ func TestWriteTextRedirect(t *testing.T) {
 	}
 }
 
+// TestWriteTextQUIC: the QUIC (HTTP/3) service a web server advertised is
+// written after the HTTPS request, under its own banner, and the summary
+// lines at the top cover both (here the TCP side has a post-quantum group
+// and the QUIC side none).
+func TestWriteTextQUIC(t *testing.T) {
+	version := []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}}
+	tcp := &tlsscan.Report{ProtocolVersions: version}
+	tcp.KeyExchange.TLS13Groups = []tlsscan.GroupReport{{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}}
+	quic := &tlsscan.Report{ProtocolVersions: version}
+	quic.KeyExchange.TLS13Groups = []tlsscan.GroupReport{{Name: "x25519", Type: "classical"}}
+	report := &scanner.Report{
+		Target:  scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
+		Service: "HTTPS (TLS)",
+		Policy:  &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		TLS:     tcp,
+		HTTPS: &httpcheck.Report{Requested: "https://www.example.test/", Status: "200 OK",
+			HTTP3: `h3=":443"; ma=86400`, HTTP3Note: "scanned: see the QUIC report"},
+		QUICScan: &scanner.Report{
+			Target:            scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
+			Service:           "QUIC (HTTP/3)",
+			ProtocolDetection: "advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",
+			Policy:            &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+			TLS:               quic,
+		},
+	}
+	var out bytes.Buffer
+	if err := WriteText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{
+		"partly protected (TLS protected, QUIC exposed)",
+		`advertised (h3=":443"; ma=86400): scanned: see the QUIC report`,
+		"QUIC (HTTP/3): WWW.EXAMPLE.TEST UDP PORT 443",
+		"advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("text lacks %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestWriteHostText(t *testing.T) {
 	report := &hostscan.Report{Mode: "host",
 		Machine: hostscan.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
