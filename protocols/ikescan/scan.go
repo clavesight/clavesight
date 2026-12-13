@@ -38,6 +38,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 )
 
@@ -192,28 +193,63 @@ func (s *Scanner) scanIKEv2(report *Report) {
 	s.realOffer(report, supportedGroups)
 }
 
+// realOfferGroups is how many groups realOffer tries at most. One is
+// usually enough; the others are for a server that refuses its first
+// group once it is given a real key (see realOffer).
+const realOfferGroups = 3
+
 // realOffer sends a genuine offer of everything, with a real public key for
 // a group the server accepts, and records what comes back.
+//
+// The earlier tests send a dummy key, and a server that likes the offer
+// but not the key's group says so (INVALID_KE_PAYLOAD) without looking
+// further. A server can agree to a group and still be unable to use it:
+// strongSwan in FIPS mode lists Curve25519 but cannot make an X25519 key,
+// and answers a real offer with NO_PROPOSAL_CHOSEN. So if the first
+// accepted group is refused, the next one is tried, up to realOfferGroups,
+// and a note says which groups failed.
 func (s *Scanner) realOffer(report *Report, supportedGroups []uint16) {
-	group, keyData := realKeyExchange(supportedGroups)
-	if keyData == nil {
+	var response *ikeResponse
+	refused := []string{}
+	tried := 0
+	for _, group := range supportedGroups {
+		keyData := realKey(group)
+		if keyData == nil {
+			continue // a group we cannot make a key for
+		}
+		if tried == realOfferGroups {
+			break
+		}
+		tried++
+
+		key := keyExchangeChoice{group, keyData}
+		proposals := allProposals([]uint16{group}, nil)
+		answer, err := s.send(proposals, key)
+		if err == nil && answer.Chosen == nil {
+			// The server may insist on a post-quantum key exchange as well.
+			answer, err = s.send(withPostQuantum(proposals), key)
+		}
+		if err != nil {
+			s.addProblem("the full offer got no answer: " + err.Error())
+			return
+		}
+		if answer.Chosen != nil {
+			response = answer
+			break
+		}
+		refused = append(refused, nameOf(keyExchangeGroups, transform{Type: transformKeyExchange, ID: group}))
+	}
+
+	if tried == 0 {
 		s.addProblem("could not make a key for any accepted group, so the server's own choice and announced features were not checked")
 		return
 	}
-
-	proposals := allProposals([]uint16{group}, nil)
-	response, err := s.send(proposals, keyExchangeChoice{group, keyData})
-	if err == nil && response.Chosen == nil {
-		// The server may insist on a post-quantum key exchange as well.
-		response, err = s.send(withPostQuantum(proposals), keyExchangeChoice{group, keyData})
-	}
-	if err != nil {
-		s.addProblem("the full offer got no answer: " + err.Error())
-		return
-	}
-	if response.Chosen == nil {
+	if response == nil {
 		s.addProblem("the server did not accept the full offer, so its own choice and announced features were not checked")
 		return
+	}
+	if len(refused) > 0 {
+		report.Notes = append(report.Notes, refusedGroupsNote(refused))
 	}
 
 	// What did the server pick?
@@ -350,31 +386,50 @@ const madeUpExchange = 60000
 // privateUseGroup is a group number reserved for private use (RFC 7296).
 const privateUseGroup = 1024
 
+// refusedGroupsNote says which groups the server agreed to but then
+// refused a genuine key for (see realOffer).
+func refusedGroupsNote(groups []string) string {
+	if len(groups) == 1 {
+		return "The server accepts " + groups[0] + " when offered, but refused a genuine key for it, so a client that offers only that group cannot connect (strongSwan in FIPS mode does this with Curve25519)."
+	}
+	return "The server accepts " + strings.Join(groups, ", ") + " when offered, but refused a genuine key for each, so a client that offers only those groups cannot connect (strongSwan in FIPS mode does this with Curve25519)."
+}
+
 // realKeyExchange makes a genuine public value for the first group in the
 // list we can make one for. It returns a nil value if there is none.
 func realKeyExchange(groups []uint16) (uint16, []byte) {
 	for _, group := range groups {
-		switch group {
-		case 31: // Curve25519
-			if key, err := ecdh.X25519().GenerateKey(rand.Reader); err == nil {
-				return group, key.PublicKey().Bytes()
-			}
-		case 19, 20, 21: // NIST curves: IKE sends x and y without the leading 0x04
-			curves := map[uint16]ecdh.Curve{19: ecdh.P256(), 20: ecdh.P384(), 21: ecdh.P521()}
-			if key, err := curves[group].GenerateKey(rand.Reader); err == nil {
-				return group, key.PublicKey().Bytes()[1:]
-			}
-		case 2, 5, 14, 15, 16, 17, 18:
-			// For these MODP groups any value between 1 and the prime
-			// is a valid public value, and the primes start with 64 one
-			// bits, so a random value with the top bit cleared will do.
-			data := make([]byte, keyExchangeSize(group))
-			_, _ = rand.Read(data)
-			data[0] &= 0x7f
+		if data := realKey(group); data != nil {
 			return group, data
 		}
 	}
 	return 0, nil
+}
+
+// realKey makes a genuine public value for one group, or returns nil if
+// we cannot make one for it (Curve448 and the Brainpool curves, which Go's
+// standard library does not have).
+func realKey(group uint16) []byte {
+	switch group {
+	case 31: // Curve25519
+		if key, err := ecdh.X25519().GenerateKey(rand.Reader); err == nil {
+			return key.PublicKey().Bytes()
+		}
+	case 19, 20, 21: // NIST curves: IKE sends x and y without the leading 0x04
+		curves := map[uint16]ecdh.Curve{19: ecdh.P256(), 20: ecdh.P384(), 21: ecdh.P521()}
+		if key, err := curves[group].GenerateKey(rand.Reader); err == nil {
+			return key.PublicKey().Bytes()[1:]
+		}
+	case 2, 5, 14, 15, 16, 17, 18:
+		// For these MODP groups any value between 1 and the prime
+		// is a valid public value, and the primes start with 64 one
+		// bits, so a random value with the top bit cleared will do.
+		data := make([]byte, keyExchangeSize(group))
+		_, _ = rand.Read(data)
+		data[0] &= 0x7f
+		return data
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------

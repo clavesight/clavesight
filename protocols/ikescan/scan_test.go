@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,11 @@ type serverPolicy struct {
 	// ignoreAdditional accepts offers whatever post-quantum exchange they
 	// name, as Windows does.
 	ignoreAdditional bool
+
+	// unusableGroups are agreed to in the offer but refused once a key for
+	// them is sent (NO_PROPOSAL_CHOSEN), as strongSwan in FIPS mode does
+	// with Curve25519.
+	unusableGroups []uint16
 }
 
 // supports reports whether the policy includes a transform.
@@ -192,6 +198,9 @@ func (p serverPolicy) answer(request []byte) []byte {
 		group := chosen[transformKeyExchange].ID
 		if group != keyGroup {
 			return reply(spi, payload{payloadNotify, notifyBody(notifyInvalidKEPayload, binary.BigEndian.AppendUint16(nil, group))})
+		}
+		if containsID(p.unusableGroups, group) {
+			return reply(spi, payload{payloadNotify, notifyBody(notifyNoProposalChosen, nil)})
 		}
 
 		// A full, successful reply.
@@ -421,5 +430,32 @@ func TestIKEv1OnlyServer(t *testing.T) {
 	}
 	if !report.IKEv1Detected {
 		t.Error("IKEv1 not detected")
+	}
+}
+
+// TestServerRefusingItsFirstGroup: a server that agrees to Curve25519 but
+// cannot use it (strongSwan in FIPS mode) refuses the full offer made with
+// it. The scan then tries the next group, so the server's choice is still
+// found, and a note says which group failed.
+func TestServerRefusingItsFirstGroup(t *testing.T) {
+	address := startServer(t, serverPolicy{
+		encryption:      []transform{{transformEncryption, 20, 256}},
+		prf:             []uint16{6},
+		groups:          []uint16{31, 19},
+		unusableGroups:  []uint16{31},
+		signatureHashes: []uint16{2},
+	})
+
+	report := (&Scanner{Address: address, Timeout: time.Second}).Scan()
+
+	if len(report.Problems) != 0 {
+		t.Errorf("unexpected problems: %v", report.Problems)
+	}
+	checkNames(t, "key exchange", report.KeyExchange, []string{"Curve25519", "ECP-256 (NIST P-256)"})
+	if report.ServerChoice == nil || report.ServerChoice.KeyExchange != "ECP-256 (NIST P-256)" {
+		t.Errorf("server choice = %+v", report.ServerChoice)
+	}
+	if !slices.Contains(report.Notes, refusedGroupsNote([]string{"Curve25519"})) {
+		t.Errorf("notes = %q", report.Notes)
 	}
 }
