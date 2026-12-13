@@ -526,6 +526,9 @@ func classify(report *Report, p *policy.Policy) {
 		for i := range server.UserCAKeys {
 			classifyAuthority(&server.UserCAKeys[i], "SSH user certificate authority key in")
 		}
+		if server.AuthorizedKeys != nil {
+			classifyAuthorizedKeys(server.AuthorizedKeys, p, f)
+		}
 	}
 	for _, client := range report.SSHClients {
 		for i := range client.HostAuthorities {
@@ -879,4 +882,85 @@ func classifySSHSymmetric(p *policy.Policy, f *findings, ciphersSetIn, who strin
 			f.note(list.setIn+" allows "+who+" "+list.what+": "+algorithm.Name, verdict)
 		}
 	}
+}
+
+// classifyAuthorizedKeys judges the keys that can log in
+// (authorizedkeys.go). On a fresh scan it first sorts every key read: a
+// key the policy rejects for a reason other than being quantum-vulnerable
+// is "poor" and listed by user; the others are only counted by kind. Then
+// it classifies what is listed. A report read back from a file has no
+// keys left to sort, so its lists are classified again as they are.
+func classifyAuthorizedKeys(a *AuthorizedKeys, p *policy.Policy, f *findings) {
+	judge := func(use, algorithm string, bits int, curve string) policy.Verdict {
+		return p.ClassifyAs(policy.ProtocolSSH, use, policy.KeyText(algorithm, bits, curve),
+			policy.KeyPrimitives(algorithm, bits, curve))
+	}
+	if a.all != nil {
+		ordinary := []authorizedKey{}
+		poor := map[string]int{} // user, file and kind: place in a.Poor
+		a.Poor, a.Authorities = nil, nil
+		for _, k := range a.all {
+			text := policy.KeyText(k.algorithm, k.bits, k.curve)
+			if k.authority {
+				a.Authorities = append(a.Authorities, AuthorizedAuthority{User: k.user, File: k.file, Line: k.line,
+					Key: text, Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
+				continue
+			}
+			ordinary = append(ordinary, k)
+			if !isPoorKey(judge(policy.UseEndEntity, k.algorithm, k.bits, k.curve)) {
+				continue
+			}
+			id := k.user + "\x00" + k.file + "\x00" + text
+			i, seen := poor[id]
+			if !seen {
+				i = len(a.Poor)
+				poor[id] = i
+				a.Poor = append(a.Poor, PoorAuthorizedKeys{User: k.user, File: k.file, Key: text,
+					Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
+			}
+			a.Poor[i].Lines = append(a.Poor[i].Lines, k.line)
+		}
+		a.Kinds = kindsOf(ordinary, policy.KeyText)
+	}
+	for i := range a.Kinds {
+		kind := &a.Kinds[i]
+		verdict := judge(policy.UseEndEntity, kind.Algorithm, kind.Bits, kind.Curve)
+		kind.Classification, kind.Reason = verdict.Classification, verdict.Reason
+	}
+	for i := range a.Poor {
+		k := &a.Poor[i]
+		verdict := judge(policy.UseEndEntity, k.Algorithm, k.Bits, k.Curve)
+		k.Classification, k.Reason = verdict.Classification, verdict.Reason
+		f.noteAbout("SSH authorized keys of "+k.User+" in "+k.File, "key "+k.Key, verdict)
+	}
+	for i := range a.Authorities {
+		k := &a.Authorities[i]
+		verdict := judge(policy.UseCertificateAuthorityRoot, k.Algorithm, k.Bits, k.Curve)
+		k.Classification, k.Reason = verdict.Classification, verdict.Reason
+		f.noteAbout("SSH authorized keys of "+k.User+" in "+k.File, "certificate authority key "+k.Key, verdict)
+	}
+}
+
+// isPoorKey says whether a key's verdict rejects it for a reason other
+// than being quantum-vulnerable: a reason of the policy's own ("RSA key
+// too small", "deprecated"), or a kind of key the policy does not know.
+// The reasons of the primitives are joined as "RSA: quantum-vulnerable;
+// RSA-1024: RSA key too small".
+func isPoorKey(verdict policy.Verdict) bool {
+	switch verdict.Classification {
+	case policy.Unclassified:
+		return true
+	case policy.NonCompliant:
+	default:
+		return false
+	}
+	for _, part := range strings.Split(verdict.Reason, "; ") {
+		if _, text, found := strings.Cut(part, ": "); found {
+			part = text
+		}
+		if part != policy.QuantumReason {
+			return true
+		}
+	}
+	return false
 }

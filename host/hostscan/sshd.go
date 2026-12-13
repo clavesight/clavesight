@@ -116,6 +116,10 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 		}
 		server.HostKeyAlgorithms = allowedNames(server.HostKeyAlgorithmsSetting, server.HostKeyAlgorithmsSetIn,
 			func(name string) []string { return sshscan.HostKeyAlgorithmPrimitives(name) })
+		server.AuthorizedKeys = readAuthorizedKeys(root, config.AuthorizedKeysFile, config.AuthorizedKeysCommand)
+		if config.Unreadable != "" && config.AuthorizedKeysFile == "" {
+			server.AuthorizedKeys.Files += " (sshd's default, assumed: " + config.Unreadable + " could not be read)"
+		}
 		server.CiphersSetting, server.CiphersSetIn = config.Ciphers, config.CiphersFile
 		server.MACsSetting, server.MACsSetIn = config.MACs, config.MACsFile
 		if policy != nil && policy.SSHOnCommandLine && configPath == "/etc/ssh/sshd_config" && !sysconfig.SSHCryptoPolicyOptOut(root) {

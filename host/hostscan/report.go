@@ -364,6 +364,9 @@ type SSHServer struct {
 	// HostCertificates are the OpenSSH certificates the HostCertificate
 	// lines name: a host key signed by a certificate authority's key.
 	HostCertificates []SSHHostCertificate `json:"host_certificates,omitempty"`
+	// AuthorizedKeys sums up the users' keys that can log in
+	// (authorizedkeys.go): only poor keys are listed by user.
+	AuthorizedKeys *AuthorizedKeys `json:"authorized_keys,omitempty"`
 	// HostKeysUnreadable names a file that could not be read, so the list
 	// of host keys may be incomplete.
 	HostKeysUnreadable string `json:"host_keys_unreadable,omitempty"`

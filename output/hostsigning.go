@@ -1,7 +1,9 @@
 package output
 
-// The host report's software-signing keys (host/hostscan/signingkeys.go):
-// the keys the package managers trust, and Secure Boot's.
+// The host report's long-lived keys: the software-signing keys
+// (host/hostscan/signingkeys.go: the package managers', Secure Boot's and
+// the kernel's), and the keys that can log in to the SSH server
+// (authorizedkeys.go).
 
 import (
 	"fmt"
@@ -191,4 +193,59 @@ func writeKernelKeys(text *document, k *hostscan.KernelKeysReport) {
 	if len(notes) > 0 {
 		note(text, strings.Join(notes, "; ")+".")
 	}
+}
+
+// writeAuthorizedKeys shows the keys that can log in to an SSH server:
+// the poor ones by user, the rest only counted.
+func writeAuthorizedKeys(text *document, a *hostscan.AuthorizedKeys) {
+	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
+		return
+	}
+	label(text, 4, "Keys that can log in (authorized keys):")
+	counts := []string{}
+	for _, kind := range a.Kinds {
+		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
+	}
+	summary := howMany(a.Keys, "key", "keys") + " for " + howMany(a.Users, "user", "users")
+	if len(counts) > 0 {
+		summary += ": " + strings.Join(counts, ", ")
+	}
+	line(text, 6, summary+". Files: "+a.Files+".")
+	if len(a.Poor) > 0 {
+		rows := [][]string{}
+		for _, k := range a.Poor {
+			lines := []string{}
+			for _, n := range k.Lines {
+				lines = append(lines, fmt.Sprint(n))
+			}
+			rows = append(rows, []string{k.User, fmt.Sprintf("%d × %s", len(k.Lines), k.Key),
+				k.File + " (line " + strings.Join(lines, ", ") + ")", classText(k.Classification, extraReasons(k.Reason))})
+		}
+		namedTable(text, 6, []string{"USER", "POOR KEYS", "WHERE", verdictColumn}, rows)
+	}
+	if len(a.Authorities) > 0 {
+		rows := [][]string{}
+		for _, k := range a.Authorities {
+			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), rootVerdict(k.Classification, k.Reason)})
+		}
+		label(text, 6, "Certificate authorities trusted for logging in (cert-authority lines):")
+		namedTable(text, 8, []string{"USER", "AUTHORITY KEY", "WHERE", verdictColumn}, rows)
+	}
+	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
+		"every SSH key in use today is quantum-vulnerable, and OpenSSH has no post-quantum key type for logging in yet"}
+	if a.NotRead > 0 {
+		notes = append(notes, "the key files of "+howMany(a.NotRead, "user", "users")+" could not be read (run as root)")
+	}
+	if a.Command != "" {
+		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
+	}
+	noteAt(text, 6, strings.Join(notes, "; ")+".")
+}
+
+// howMany writes a count with the right word after it: "1 user", "3 users".
+func howMany(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

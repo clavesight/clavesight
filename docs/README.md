@@ -1793,6 +1793,29 @@ one can sign a certificate that lets someone in. Host keys, certificates
 and authority keys do not change the readiness answer, which comes from key exchange: no OpenSSH
 release has post-quantum host keys yet.
 
+**Keys that can log in.** The `authorized_keys` files that sshd reads are
+read for every user: the files `AuthorizedKeysFile` names (with `%h`, `%u`
+and `%%`; by default `.ssh/authorized_keys` and `.ssh/authorized_keys2` in
+each home folder, root's included). On Windows, the administrators' shared
+file `administrators_authorized_keys` is read as well. One line counts
+every key by kind (for example "8 keys for 3 users: 3 ECDSA P-384, 2 RSA
+1024 bits, 1 Ed25519, 1 DSA"). After that, only the *poor* keys are listed,
+by user: keys the policy rejects for a reason other than being
+quantum-vulnerable, such as RSA of 1024 bits or DSA. Each is shown with its
+file and line numbers. Every SSH key in use today is quantum-vulnerable and
+OpenSSH has no post-quantum key type for logging in yet, so Ed25519 and RSA
+of 2048 bits or more are only counted. A key line with the `cert-authority`
+option trusts an authority to sign user certificates; such lines are
+always listed and classified as root keys. The comment at the end of a key
+line (often an e-mail address) is not kept. An `AuthorizedKeysCommand` is
+named but never run. Other users' files can only be read as root; without
+it, the report says how many users' files could not be read. When
+`sshd_config` itself cannot be read, sshd's default files are assumed and
+the report says so. In JSON this is `authorized_keys` under the SSH server;
+in the CBOM it is the server's properties `clavesight:ssh-authorized-keys`,
+`clavesight:ssh-poor-authorized-keys` and
+`clavesight:ssh-authorized-authority`.
+
 `Ciphers` and `MACs` are read the same way as `KexAlgorithms` (included
 files, the first value winning, `+`, `-` and `^` changes, and the crypto
 policy on RHEL 8). The report shows each setting and the file it is in, or

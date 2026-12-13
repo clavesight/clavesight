@@ -56,6 +56,13 @@ type SSHDConfig struct {
 	// user certificates sshd accepts ("" if not set).
 	TrustedUserCAKeys string
 
+	// AuthorizedKeysFile is the list of each user's files of keys that
+	// may log in, as written ("" if not set: sshd's default,
+	// ".ssh/authorized_keys .ssh/authorized_keys2"). AuthorizedKeysCommand
+	// is a program sshd asks for more keys ("" or "none" if not set).
+	AuthorizedKeysFile    string
+	AuthorizedKeysCommand string
+
 	// HostKeys are the files named by HostKey lines, in order. Empty means
 	// none were named, so sshd looks for its default files.
 	HostKeys []string
@@ -129,6 +136,14 @@ func (c *SSHDConfig) read(root, path string, depth int) error {
 		case "trustedusercakeys":
 			if value != "" && c.TrustedUserCAKeys == "" && c.Unreadable == "" {
 				c.TrustedUserCAKeys = value
+			}
+		case "authorizedkeysfile":
+			if value != "" && c.AuthorizedKeysFile == "" && c.Unreadable == "" {
+				c.AuthorizedKeysFile = value
+			}
+		case "authorizedkeyscommand":
+			if value != "" && c.AuthorizedKeysCommand == "" && c.Unreadable == "" {
+				c.AuthorizedKeysCommand = value
 			}
 		case "hostkey":
 			if value != "" {

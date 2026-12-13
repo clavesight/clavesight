@@ -1191,9 +1191,42 @@ func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
 					RelatedCryptographicAssets: related(refs),
 				},
 			},
-			Properties: []Property{{"clavesight:source", strings.Join(server.Files, ", ")}},
+			Properties: append([]Property{{"clavesight:source", strings.Join(server.Files, ", ")}},
+				authorizedKeyProperties(server.AuthorizedKeys)...),
 		})
 	}
+}
+
+// authorizedKeyProperties says what can log in to an SSH server, as the
+// report does: the keys counted by kind
+// (clavesight:ssh-authorized-keys), and only the poor ones by user
+// (clavesight:ssh-poor-authorized-keys) and the certificate authorities
+// (clavesight:ssh-authorized-authority).
+func authorizedKeyProperties(a *hostscan.AuthorizedKeys) []Property {
+	if a == nil || (a.Keys == 0 && a.NotRead == 0) {
+		return nil
+	}
+	counts := []string{}
+	for _, kind := range a.Kinds {
+		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
+	}
+	summary := howMany(a.Keys, "key", "keys") + " for " + howMany(a.Users, "user", "users")
+	if len(counts) > 0 {
+		summary += ": " + strings.Join(counts, ", ")
+	}
+	if a.NotRead > 0 {
+		summary += "; the files of " + howMany(a.NotRead, "user", "users") + " not read"
+	}
+	properties := []Property{{"clavesight:ssh-authorized-keys", summary}}
+	for _, k := range a.Poor {
+		properties = append(properties, Property{"clavesight:ssh-poor-authorized-keys",
+			fmt.Sprintf("%s: %d %s in %s", k.User, len(k.Lines), k.Key, k.File)})
+	}
+	for _, k := range a.Authorities {
+		properties = append(properties, Property{"clavesight:ssh-authorized-authority",
+			fmt.Sprintf("%s: %s in %s line %d", k.User, k.Key, k.File, k.Line)})
+	}
+	return properties
 }
 
 // addSSHClients adds, for each OpenSSH client, a protocol component pointing
@@ -1269,4 +1302,12 @@ func inContainer(c hostscan.MachineCertificate) string {
 		return ""
 	}
 	return ", in " + c.Container
+}
+
+// howMany writes a count with the right word after it: "1 user", "3 users".
+func howMany(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

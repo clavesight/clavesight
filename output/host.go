@@ -153,7 +153,7 @@ func writeOtherFindings(text *document, report *hostscan.Report) {
 // policy step writes (host/hostscan/apply.go).
 func shownInItsSection(finding string) bool {
 	for _, start := range []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ",
-		"SSH host certificate authority key in ", "Trusted root CA ", "Machine certificate ", "Certificate file ", "Certificate in Windows store ", "Private key file ", "Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures", "Disk encryption: ", "Disk unlock: ",
+		"SSH host certificate authority key in ", "SSH authorized keys of ", "Trusted root CA ", "Machine certificate ", "Certificate file ", "Certificate in Windows store ", "Private key file ", "Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures", "Disk encryption: ", "Disk unlock: ",
 		"Crypto policy ", "SChannel"} {
 		if strings.HasPrefix(finding, start) {
 			return true
@@ -442,6 +442,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 		}
 
 		writeAuthorityKeys(text, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys)
+		writeAuthorizedKeys(text, server.AuthorizedKeys)
 
 		// The host certificates (HostCertificate lines).
 		for _, cert := range server.HostCertificates {
