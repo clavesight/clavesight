@@ -306,9 +306,10 @@ func summariseIKEClient(report *ikescan.ClientReport) overview {
 // machine's post-quantum readiness answers (hostscan/readiness.go). A machine
 // is many programs rather than one connection, so the words mean:
 //
-//   - "Harvest now, decrypt later" combines the TLS and SSH answers:
+//   - "Harvest now, decrypt later" combines the TLS, SSH and VPN answers:
 //     protected when every TLS and SSH stack found can use a post-quantum
-//     key exchange, partly protected when some can, exposed when none can.
+//     key exchange (and every VPN connection requires one), partly
+//     protected when some can, exposed when none can.
 //   - "Post-quantum status" adds the machine's own certificates: PQC safe
 //     when the key exchange is protected and every certificate is
 //     post-quantum (or there are none), PQC capable when some post-quantum
@@ -324,7 +325,7 @@ func summariseHost(r *hostscan.PQReadiness) overview {
 
 	// The answers that count: a protocol with nothing found is left out.
 	answers, parts := []string{}, []string{}
-	for _, protocol := range []struct{ name, answer string }{{"TLS", r.TLS}, {"SSH", r.SSH}} {
+	for _, protocol := range []struct{ name, answer string }{{"TLS", r.TLS}, {"SSH", r.SSH}, {"VPN", r.VPN}} {
 		if protocol.answer == "" || protocol.answer == hostscan.ReadyNone {
 			continue
 		}
@@ -336,7 +337,7 @@ func summariseHost(r *hostscan.PQReadiness) overview {
 	var harvest string
 	switch {
 	case len(answers) == 0:
-		return overview{"unknown (no TLS or SSH software found)", "unknown"}
+		return overview{"unknown (no TLS, SSH or VPN software found)", "unknown"}
 	case allAre(answers, hostscan.ReadyYes):
 		harvest = "protected" + reason
 	case slices.Contains(answers, hostscan.ReadyYes) || slices.Contains(answers, hostscan.ReadyPartly):

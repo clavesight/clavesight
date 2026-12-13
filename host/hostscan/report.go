@@ -86,6 +86,10 @@ type Report struct {
 	// this is not looked for (anything but Linux and Windows).
 	DiskEncryption *DiskEncryption `json:"disk_encryption,omitempty"`
 
+	// VPN is what the machine's VPN settings say (vpn.go): strongSwan,
+	// Libreswan and WireGuard. nil where none were found, and on Windows.
+	VPN *VPNSettings `json:"vpn,omitempty"`
+
 	// Libraries lists the cryptographic libraries found, sorted by name.
 	Libraries []Library `json:"libraries"`
 

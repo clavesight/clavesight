@@ -48,6 +48,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/java"
+	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
@@ -88,6 +89,9 @@ func BuildHost(report *hostscan.Report) *BOM {
 	}
 	if report.DiskEncryption != nil {
 		b.addDiskEncryption(report.DiskEncryption)
+	}
+	if report.VPN != nil {
+		b.addVPN(report.VPN)
 	}
 	b.addProvides(report)
 	b.addTrustStores(report)
@@ -800,6 +804,9 @@ func readinessProperties(r *hostscan.PQReadiness) []Property {
 	if r.DataAtRest != "" {
 		properties = append(properties, Property{"clavesight:pq-readiness-data-at-rest", r.DataAtRest})
 	}
+	if r.VPN != "" {
+		properties = append(properties, Property{"clavesight:pq-readiness-vpn", r.VPN})
+	}
 	for _, part := range r.Parts {
 		text := part.Protocol + ": " + part.What + ": " + hostscan.AnswerWord(part.PostQuantum) + " (" + part.Why + ")"
 		if part.Path != "" {
@@ -899,6 +906,82 @@ func (b *builder) addDiskEncryption(d *hostscan.DiskEncryption) {
 			Type:   "cryptographic-asset",
 			BOMRef: "protocol:disk:" + v.Device,
 			Name:   v.Format + " encrypted volume " + v.Device,
+			CryptoProperties: &CryptoProperties{
+				AssetType:          "protocol",
+				ProtocolProperties: &ProtocolProperties{Type: "other", RelatedCryptographicAssets: related(refs)},
+			},
+			Properties: properties,
+		})
+	}
+}
+
+// addVPN adds a protocol component for each IPsec connection and WireGuard
+// tunnel in the machine's VPN settings, pointing at the key exchanges it
+// allows. An IPsec key exchange is the same component a network scan of
+// IKE gives (ML-KEM as an additional key exchange, as the scan tests it).
+// The proposals as written are kept in a property, so nothing is lost.
+func (b *builder) addVPN(v *hostscan.VPNSettings) {
+	for _, c := range v.IPsec {
+		classical, mlkem := []ikescan.AlgorithmReport{}, []ikescan.AlgorithmReport{}
+		for _, a := range c.KeyExchange {
+			if a.ID >= 35 && a.ID <= 37 {
+				mlkem = append(mlkem, a)
+			} else {
+				classical = append(classical, a)
+			}
+		}
+		transforms := b.ikeTransforms(nil, nil, nil, classical, mlkem)
+		refs := []string{}
+		for _, k := range transforms.KeyExchange {
+			refs = append(refs, k.Algorithm)
+		}
+		properties := []Property{{"clavesight:source", c.File}, {"clavesight:ike-version", c.IKEVersion},
+			{"clavesight:ike-proposals", c.Proposals}}
+		if c.Proposals == "" {
+			properties[2].Value = "not set: " + c.Software + "'s default proposals"
+		}
+		if c.ProposalsSetIn != "" && c.ProposalsSetIn != c.File {
+			properties = append(properties, Property{"clavesight:ike-proposals-set-in", c.ProposalsSetIn})
+		}
+		for _, esp := range c.ESPProposals {
+			properties = append(properties, Property{"clavesight:esp-proposals", esp})
+		}
+		properties = append(properties, Property{"clavesight:pq-readiness", hostscan.AnswerWord(c.PostQuantum) + " (" + c.Why + ")"})
+		version := "2"
+		if c.IKEVersion == "IKEv1" {
+			version = "1"
+		}
+		protocol := &ProtocolProperties{Type: "ike", Version: version, RelatedCryptographicAssets: related(refs)}
+		if version == "2" && len(transforms.KeyExchange) > 0 {
+			protocol.IKEv2TransformTypes = transforms
+		}
+		b.add(Component{
+			Type:   "cryptographic-asset",
+			BOMRef: "protocol:ipsec:" + c.File + ":" + c.Name,
+			Name:   c.Software + " connection " + c.Name,
+			CryptoProperties: &CryptoProperties{
+				AssetType:          "protocol",
+				ProtocolProperties: protocol,
+			},
+			Properties: properties,
+		})
+	}
+	for _, t := range v.WireGuard {
+		refs := []string{}
+		for _, a := range t.KeyExchange {
+			refs = append(refs, b.addAlgorithm(algorithm{name: a.Name, role: roleKeyExchange, primitives: a.Primitives,
+				classification: a.Classification, reason: a.Reason}))
+		}
+		properties := []Property{{"clavesight:source", t.File + " (" + t.Source + ")"},
+			{"clavesight:wireguard-peers", strconv.Itoa(t.Peers)},
+			{"clavesight:wireguard-peers-with-preshared-key", strconv.Itoa(t.PeersWithPresharedKey)}}
+		if t.PostQuantum != "" {
+			properties = append(properties, Property{"clavesight:pq-readiness", hostscan.AnswerWord(t.PostQuantum) + " (" + t.Why + ")"})
+		}
+		b.add(Component{
+			Type:   "cryptographic-asset",
+			BOMRef: "protocol:wireguard:" + t.File,
+			Name:   "WireGuard tunnel " + t.Name,
 			CryptoProperties: &CryptoProperties{
 				AssetType:          "protocol",
 				ProtocolProperties: &ProtocolProperties{Type: "other", RelatedCryptographicAssets: related(refs)},

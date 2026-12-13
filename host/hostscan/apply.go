@@ -439,6 +439,27 @@ func classify(report *Report, p *policy.Policy) {
 		classifySSHSymmetric(p, f, client.CiphersSetIn, "SSH client", client.Ciphers, client.MACsSetIn, client.MACs)
 	}
 
+	// What the VPN settings allow (vpn.go): IPsec key exchanges by the IKE
+	// rules, and WireGuard's X25519.
+	if report.VPN != nil {
+		for _, c := range report.VPN.IPsec {
+			for i := range c.KeyExchange {
+				algorithm := &c.KeyExchange[i]
+				verdict := p.ClassifyAs(policy.ProtocolIKE, policy.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+				algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
+				f.note(c.ProposalsSetIn+" allows "+c.Software+" key exchange: "+algorithm.Name, verdict)
+			}
+		}
+		for _, t := range report.VPN.WireGuard {
+			for i := range t.KeyExchange {
+				algorithm := &t.KeyExchange[i]
+				verdict := p.ClassifyAs(policy.ProtocolIKE, policy.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+				algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
+				f.note(t.File+" uses WireGuard key exchange: "+algorithm.Name, verdict)
+			}
+		}
+	}
+
 	// Host certificates: the host key inside is an end-entity key, and the
 	// certificate authority's key that signed it is trusted directly by
 	// clients, so it is classified as a root.

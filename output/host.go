@@ -15,6 +15,7 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/truststore"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // WriteHostText writes one host report as plain text.
@@ -95,6 +96,7 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	}
 	writeSSHServers(&text, report.SSHServers)
 	writeSSHClients(&text, report.SSHClients)
+	writeVPN(&text, report.VPN, report.PQReadiness)
 	if report.SChannel != nil {
 		writeSChannel(&text, report.SChannel)
 	}
@@ -509,6 +511,62 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 			}
 			namedTable(text, 6, []string{"FILE", "CONDITION", "SETTING", "POST-QUANTUM"}, rows)
 		}
+	}
+}
+
+// writeVPN lists the IPsec connections and WireGuard tunnels found in the
+// machine's VPN settings, and whether each protects recorded traffic.
+func writeVPN(text *document, v *hostscan.VPNSettings, r *hostscan.PQReadiness) {
+	if v == nil {
+		return
+	}
+	heading(text, "VPN SETTINGS")
+	explain(text, "The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would keep recorded traffic secret from a quantum computer.")
+	if r != nil && r.VPN != "" {
+		table(text, 2, [][]string{{"Post-quantum (VPN):", answerText(r.VPN)}})
+	}
+	for _, c := range v.IPsec {
+		subheading(text, c.Software+" connection "+c.Name)
+		proposals := c.Proposals
+		if proposals == "" {
+			proposals = "not set: " + c.Software + "'s default proposals apply"
+		}
+		rows := [][]string{{"File:", c.File}, {"IKE version:", c.IKEVersion}, {"IKE proposals:", proposals}}
+		if c.ProposalsSetIn != "" && c.ProposalsSetIn != c.File {
+			rows = append(rows, []string{"Set in:", c.ProposalsSetIn})
+		}
+		for _, esp := range c.ESPProposals {
+			rows = append(rows, []string{"ESP proposals:", esp})
+		}
+		rows = append(rows, []string{"Post-quantum:", answerText(c.PostQuantum) + " (" + c.Why + ")"})
+		table(text, 4, rows)
+		rows = [][]string{}
+		for _, a := range c.KeyExchange {
+			rows = append(rows, []string{a.Name + " (key exchange)", classText(a.Classification, a.Reason)})
+		}
+		if len(rows) > 0 {
+			namedTable(text, 6, algorithmColumns, rows)
+		}
+	}
+	for _, t := range v.WireGuard {
+		subheading(text, "WireGuard tunnel "+t.Name)
+		peers := wording.Count(t.Peers, "peer") + ", " + strconv.Itoa(t.PeersWithPresharedKey) + " with a pre-shared key"
+		if t.PeersKeyElsewhere > 0 {
+			peers += ", " + strconv.Itoa(t.PeersKeyElsewhere) + " with one kept outside the file"
+		}
+		rows := [][]string{{"File:", t.File + " (" + t.Source + ")"}, {"Peers:", peers}}
+		if t.PostQuantum != "" {
+			rows = append(rows, []string{"Post-quantum:", answerText(t.PostQuantum) + " (" + t.Why + ")"})
+		}
+		table(text, 4, rows)
+		rows = [][]string{}
+		for _, a := range t.KeyExchange {
+			rows = append(rows, []string{a.Name + " (key exchange)", classText(a.Classification, a.Reason)})
+		}
+		namedTable(text, 6, algorithmColumns, rows)
+	}
+	if len(v.NotRead) > 0 {
+		line(text, 2, "Not readable (run as root to read them): "+strings.Join(v.NotRead, ", "))
 	}
 }
 

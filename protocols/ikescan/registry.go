@@ -21,6 +21,8 @@ package ikescan
 // blocks (see the policy package); nothing here decides what is or is not
 // compliant.
 
+import "fmt"
+
 // Transform types.
 const (
 	transformEncryption  = 1
@@ -181,6 +183,18 @@ func findAlgorithm(list []algorithm, id uint16, keyBits uint16) (algorithm, bool
 		}
 	}
 	return algorithm{}, false
+}
+
+// DescribeKeyExchange names an IKEv2 key exchange (a Diffie-Hellman group
+// or ML-KEM) by its IANA number, with its primitives, as a scan reports it.
+// The host scan uses it for key exchanges named in VPN settings files. An
+// unknown number gives "unknown (ID n)" and no primitives.
+func DescribeKeyExchange(id int) AlgorithmReport {
+	all := append(append([]algorithm{}, keyExchangeGroups...), postQuantumKeyExchanges...)
+	if a, found := findAlgorithm(all, uint16(id), 0); found {
+		return describe(a)
+	}
+	return AlgorithmReport{Name: fmt.Sprintf("unknown (ID %d)", id), ID: id}
 }
 
 // keyExchangeSize returns the public value size for a group, or 0 if the

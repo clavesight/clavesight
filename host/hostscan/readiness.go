@@ -76,6 +76,13 @@ type PQReadiness struct {
 	// not looked for.
 	DataAtRest string `json:"data_at_rest,omitempty"`
 
+	// VPN answers for the machine's VPN settings (vpn.go): "yes" means
+	// every IPsec connection requires ML-KEM and every WireGuard tunnel
+	// has a pre-shared key on every peer. It counts towards "harvest now,
+	// decrypt later" with TLS and SSH, as it is the same question. ""
+	// where no VPN settings were found.
+	VPN string `json:"vpn,omitempty"`
+
 	// Certificates answers for the machine's own certificates
 	// (certificates.go): "yes" means every certificate's key, signature
 	// and chain is post-quantum. It is separate from TLS and SSH, and
@@ -87,7 +94,7 @@ type PQReadiness struct {
 // PQPart is one TLS or SSH stack and whether it can use post-quantum key
 // exchange.
 type PQPart struct {
-	Protocol    string `json:"protocol"` // "TLS", "SSH" or "Disk"
+	Protocol    string `json:"protocol"` // "TLS", "SSH", "VPN", "Disk" or "Certificate"
 	What        string `json:"what"`     // for example "OpenSSL 3.5.9"
 	Path        string `json:"path,omitempty"`
 	PostQuantum string `json:"post_quantum"` // ReadyYes, ReadyNo or ReadyUnknown
@@ -322,6 +329,10 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 	if report.DiskEncryption != nil {
 		r.Parts = append(r.Parts, diskParts(report.DiskEncryption)...)
 		r.DataAtRest = overall(r.Parts, "Disk", false)
+	}
+	if report.VPN != nil {
+		r.Parts = append(r.Parts, vpnParts(report.VPN)...)
+		r.VPN = overall(r.Parts, "VPN", false)
 	}
 	if len(report.Certificates) > 0 {
 		r.Parts = append(r.Parts, certificateParts(report.Certificates)...)

@@ -142,6 +142,9 @@ func writeReadinessMachine(text *document, item estate.Item) {
 	if item.TLS != "" {
 		rows = append(rows, []string{"TLS:", answerText(item.TLS)}, []string{"SSH:", answerText(item.SSH)})
 	}
+	if item.VPN != "" {
+		rows = append(rows, []string{"VPN:", answerText(item.VPN)})
+	}
 	if item.DataAtRest != "" {
 		rows = append(rows, []string{"Data at rest:", answerText(item.DataAtRest)})
 	}

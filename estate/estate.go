@@ -57,10 +57,12 @@ type Item struct {
 	Service string `json:"service"` // for a machine, its operating system
 	Answer  string `json:"answer"`  // Yes, Partly, No, Unknown or None
 
-	// TLS and SSH are a machine's two answers. DataAtRest (encrypted disks)
-	// is shown beside them but does not change Answer.
+	// TLS, SSH and VPN are a machine's answers about key exchange (VPN
+	// only where VPN settings were found). DataAtRest (encrypted disks) is
+	// shown beside them but does not change Answer.
 	TLS        string `json:"tls,omitempty"`
 	SSH        string `json:"ssh,omitempty"`
+	VPN        string `json:"vpn,omitempty"`
 	DataAtRest string `json:"data_at_rest,omitempty"`
 
 	// Reasons say why. For a machine they are the parts that are not
@@ -278,8 +280,8 @@ func machineItem(record results.Record) Item {
 		item.Reasons = []string{"scanned by an older version of clavesight: run \"clavesight host\" there again"}
 		return item
 	}
-	item.TLS, item.SSH, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.DataAtRest
-	item.Answer = combine(readiness.TLS, readiness.SSH)
+	item.TLS, item.SSH, item.VPN, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.VPN, readiness.DataAtRest
+	item.Answer = combine(readiness.TLS, readiness.SSH, readiness.VPN)
 
 	// What is in use first, listening before the rest; unused finds last.
 	rank := map[string]int{hostscan.UseListening: 0, hostscan.UseRunning: 1, "": 2, hostscan.UseNotSeen: 3}
@@ -333,9 +335,11 @@ func certificateLine(part hostscan.PQPart) string {
 	return line
 }
 
-// combine makes one answer from a machine's TLS and SSH answers.
-func combine(tls, ssh string) string {
-	has := func(answer string) bool { return tls == answer || ssh == answer }
+// combine makes one answer from a machine's TLS, SSH and VPN answers (an
+// image has TLS and SSH only). An empty answer, or "none", counts for
+// nothing.
+func combine(answers ...string) string {
+	has := func(answer string) bool { return slices.Contains(answers, answer) }
 	switch {
 	case has(Partly) || (has(Yes) && has(No)):
 		return Partly

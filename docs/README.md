@@ -1048,7 +1048,7 @@ machine and client, and lists them as **not ready**, **partly**,
   or for SSH also sntrup761). Oracle Net without TLS and PPTP never are.
   SQL Server is "partly" if only one of its two modes is.
 - **Machines** (from `clavesight host`): the host scan's own answer for
-  its TLS and SSH software, naming each part that is not ready: what is
+  its TLS and SSH software and its VPN settings, naming each part that is not ready: what is
   in use (listening first) before what is only on the disk.
 - **Clients** (from listening mode): ready if they offer one.
 - **Not scanned**: targets whose latest scan failed.
@@ -1060,7 +1060,7 @@ together, so "not ready" can be followed to the old software behind it
 In the text and Markdown reports, servers, clients and container images
 are a table each (name, service, post-quantum answer, reason, and the
 machine it runs on with that machine's answer); each machine has a short
-block of its own: its answers for TLS, SSH and data at rest, the servers
+block of its own: its answers for TLS, SSH, VPN and data at rest, the servers
 it runs, why it is not ready, and its certificates. In Markdown the
 answers have the same symbols as the verdicts of a scan report (✅ ready,
 ⚠️ partly, ❌ **not ready**, ❓ **unknown**); on the web page they are
@@ -1074,7 +1074,9 @@ scan) under it: the machine's certificates answer, and a line for each
 certificate with its key and chain answer and the service that uses it,
 running or not. These never change a machine's answer or its reasons. The
 text and Markdown reports list the first five certificates; the other formats list
-them all (`certificates` and `certificate_lines` in CSV and JSON).
+them all (`certificates` and `certificate_lines` in CSV and JSON). The
+VPN answer is the last CSV column (`vpn`), so the columns before it stay
+where they were.
 
 The web page is a single file that opens in any browser without a server
 or internet connection. You can search it, filter by answer or site, and
@@ -1180,9 +1182,9 @@ covers. Unlike a server report, each finding is shown beside what it
 judges rather than in a list of findings (see below). For a machine the
 summary lines are its post-quantum readiness answers (described below).
 **Harvest now, decrypt later** is *protected* when every TLS and SSH
-stack found can use a post-quantum key exchange, *partly protected* when
-some can and *exposed* when none can, with the TLS and SSH answers in
-brackets. **Post-quantum status** also looks at the machine's own
+stack found can use a post-quantum key exchange (and every VPN connection
+requires one), *partly protected* when some can and *exposed* when none
+can, with the TLS, SSH and VPN answers in brackets. **Post-quantum status** also looks at the machine's own
 certificates: *PQC safe* (protected, and every certificate post-quantum
 or none found), *PQC capable* (some post-quantum, classical still in
 use) or *not yet*, with the reason in brackets. The answer for encrypted
@@ -1573,6 +1575,52 @@ hosts each line names. They are listed and classified as root keys like the
 server's user authorities; plain host keys and `@revoked` lines are left out.
 Users' own `known_hosts` files are not read.
 
+**VPN settings** (Linux and FreeBSD) give the machine a **VPN** answer of
+its own, beside TLS and SSH. A network scan sees a VPN only where it
+listens; a gateway or laptop that only connects out shows nothing to it,
+yet its traffic can be recorded just the same. Only files are read: no
+program is run, and private keys are never read, only whether a setting
+is there. The VPN SETTINGS section lists each connection or tunnel, the
+file it is in and its answer:
+
+- **strongSwan** (`swanctl.conf` and its `conf.d` folder in
+  `/etc/swanctl`, `/etc/strongswan/swanctl` or `/usr/local/etc/swanctl`,
+  and the older `ipsec.conf`) and **Libreswan** (`ipsec.conf` and what it
+  includes, such as `/etc/ipsec.d/*.conf` and, on Red Hat systems, the
+  crypto policy's settings). A connection is *ready* only if every IKE
+  proposal it allows **requires** ML-KEM, for example strongSwan's
+  `ecp256-ke1_mlkem768` or Libreswan's `;addke1=ml_kem_768`. ML-KEM that is
+  only optional (`ke1_none`, `+none`, or alongside a classical choice) is
+  *not ready*, as a peer without it is still accepted. So is a connection
+  with no proposals of its own: neither program's default proposals
+  include ML-KEM (checked with strongSwan 6.0.6 and Libreswan 5.4.2), and
+  neither does Red Hat's crypto policy for Libreswan. Also *not ready*:
+  IKEv1; a connection that accepts IKEv1 as well as IKEv2; strongSwan's
+  `ipsec.conf` with an `ike=` list that does not end with `!` (strongSwan
+  then adds its default proposals); and Libreswan in FIPS mode, which
+  refuses ML-KEM and does not load the connection (strongSwan in FIPS mode
+  accepts it). For Libreswan the installed version counts too: ML-KEM came
+  in 5.4, and 5.4 and 5.4.1 let a peer skip an additional key exchange
+  (CVE-2026-115846, fixed in 5.4.2). The key exchanges a connection names
+  are classified by the policy, like a network scan's. The ESP (traffic)
+  proposals are listed but do not change the answer: the traffic's keys
+  come from the IKE exchange.
+- **WireGuard** (wg-quick's `/etc/wireguard/*.conf` or
+  `/usr/local/etc/wireguard`, systemd-networkd's `.netdev` files and
+  NetworkManager's connections). WireGuard always uses X25519, which a
+  quantum computer could break, so a tunnel is *ready* only if every peer
+  has a **pre-shared key**, which is mixed into the keys. This holds only
+  if the pre-shared key was itself shared safely, which the files cannot
+  show. A key that NetworkManager keeps outside the file (with an agent)
+  gives *unknown*. A key added after start-up (`wg set`, a `PostUp`
+  command) is not seen.
+
+These files are usually readable by root only. Without root, a folder or
+file that cannot be read makes the VPN answer *unknown*, and says so.
+NetworkManager keeps every connection root-only, network cards included,
+so those are only mentioned in a note and do not change the answer.
+Windows is not looked at yet (its WireGuard keeps its settings encrypted).
+
 It is worked out from facts only, so a policy file does not change it.
 Libgcrypt, Nettle and liboqs are building blocks, not TLS stacks, and
 are not counted.
@@ -1638,6 +1686,10 @@ are not counted.
   "loaded automatically". Any other OpenSSL 3 (one built by hand, or
   brought by other software) ignores FIPS mode, and a note says so
   unless its `openssl.cnf` switches the `fips` provider on;
+- **VPN settings** (Linux and FreeBSD): each strongSwan and Libreswan
+  connection, with its IKE proposals and whether they require ML-KEM, and
+  each WireGuard tunnel, with whether every peer has a pre-shared key (see
+  "VPN settings" above);
 - the **trust stores** (Linux, FreeBSD, Windows and Java): the lists of
   root certificate authorities (CAs) the machine trusts. These are the system's own store
   (`/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` on the Red Hat
@@ -1977,7 +2029,12 @@ cryptography `application` components.
 
 The post-quantum readiness summary is in `clavesight:` properties of the
 machine (`clavesight:pq-readiness-tls`, `clavesight:pq-readiness-ssh`,
-and one `clavesight:pq-readiness-part` per stack). CycloneDX has no
+`clavesight:pq-readiness-vpn` where VPN settings were found, and one
+`clavesight:pq-readiness-part` per stack). Each IPsec connection is an
+`ike` protocol component pointing at the key exchanges it names (the same
+components a network scan of IKE gives), with its proposals as written in
+properties; each WireGuard tunnel is a protocol component pointing at
+X25519. CycloneDX has no
 field for this, so other tools show these as plain name/value pairs, or
 ignore them. For tools that read CBOMs, each library, Java and Go
 program that implements a post-quantum key exchange also has the
