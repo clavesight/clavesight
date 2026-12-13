@@ -114,6 +114,7 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	writeKeyFiles(&text, report.KeyFiles)
 	writeSigningKeys(&text, report)
 	writeSecureBoot(&text, report.SecureBoot)
+	writeKernelKeys(&text, report.KernelKeys)
 	writeJava(&text, report.Java, report.PQReadiness)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
@@ -152,7 +153,7 @@ func writeOtherFindings(text *document, report *hostscan.Report) {
 // policy step writes (host/hostscan/apply.go).
 func shownInItsSection(finding string) bool {
 	for _, start := range []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ",
-		"SSH host certificate authority key in ", "Trusted root CA ", "Machine certificate ", "Certificate file ", "Certificate in Windows store ", "Private key file ", "Package signing key (", "Secure Boot ", "Disk encryption: ", "Disk unlock: ",
+		"SSH host certificate authority key in ", "Trusted root CA ", "Machine certificate ", "Certificate file ", "Certificate in Windows store ", "Private key file ", "Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures", "Disk encryption: ", "Disk unlock: ",
 		"Crypto policy ", "SChannel"} {
 		if strings.HasPrefix(finding, start) {
 			return true

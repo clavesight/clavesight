@@ -150,3 +150,45 @@ func trustedByText(sources []hostscan.KeySource) string {
 	}
 	return strings.Join(parts, "; ")
 }
+
+// writeKernelKeys shows how the Linux kernel checks its modules, and the
+// keys it trusts.
+func writeKernelKeys(text *document, k *hostscan.KernelKeysReport) {
+	if k == nil {
+		return
+	}
+	heading(text, "KERNEL MODULE SIGNING")
+	explain(text, "How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into "+
+		"the kernel, added later, the Machine Owner Keys (.machine), the firmware's (.platform) and those for file "+
+		"signatures (.ima). A key that signs modules can put code into the running kernel. The kernel does not show "+
+		"the size of its RSA keys.")
+	signatures := "Module signatures: " + k.ModuleSignatures
+	if k.RequiredBy != "" {
+		signatures += " (by " + k.RequiredBy + ")"
+	}
+	if k.Hash != "" {
+		signatures += "; signed with " + k.Hash + ": " + classText(k.HashClassification, extraReasons(k.HashReason))
+	}
+	line(text, 2, signatures+" (kernel "+k.Kernel+")")
+	if len(k.Keys) > 0 {
+		rows := [][]string{}
+		for _, key := range k.Keys {
+			algorithm := keyText(key.Algorithm, key.Bits, key.Curve)
+			if key.Algorithm == "RSA" && key.Bits == 0 {
+				algorithm += " (size not shown by the kernel)"
+			}
+			rows = append(rows, []string{key.Keyring, key.Name, algorithm, signingVerdict(key.Classification, key.Reason)})
+		}
+		namedTable(text, 2, []string{"KEYRING", "NAME", "KEY", verdictColumn}, rows)
+	}
+	notes := []string{}
+	if k.Refused > 0 {
+		notes = append(notes, fmt.Sprintf("%d keys or hashes refused (.blacklist)", k.Refused))
+	}
+	if k.Note != "" {
+		notes = append(notes, k.Note)
+	}
+	if len(notes) > 0 {
+		note(text, strings.Join(notes, "; ")+".")
+	}
+}

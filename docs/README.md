@@ -1644,11 +1644,32 @@ starts with BIOS has no Secure Boot, which the report says. On FreeBSD
 the report says whether the machine starts with BIOS or UEFI, but does
 not read the keys yet.
 
-In JSON they are `software_signing_keys` (with `unsigned_repositories`)
-and `secure_boot`. In a CBOM each OpenPGP key is a `public-key` component
-and each Secure Boot certificate a certificate component, with
-`clavesight:software-signing-key`, `clavesight:secure-boot` and
-`clavesight:secure-boot-key` properties of the host saying where each is.
+**Kernel module signing (Linux).** **KERNEL MODULE SIGNING** says
+whether the kernel requires the modules (drivers) it loads to be signed,
+and the keys it trusts for that. A key that signs modules can put code
+into the running kernel. Signatures are "required" when the kernel was
+built to require them (`CONFIG_MODULE_SIG_FORCE`), when started with
+`module.sig_enforce=1`, or under lockdown (which Secure Boot usually turns
+on); "checked, not required" when an unsigned module still loads (it
+marks the kernel "tainted"); or "not checked". The hash the modules are
+signed with (`CONFIG_MODULE_SIG_HASH`, from the kernel's build settings
+in `/boot`) is graded by the policy. As root, the keys in the kernel's
+keyrings are listed: built into the kernel (`.builtin_trusted_keys`),
+added later (`.secondary_trusted_keys`), the Machine Owner Keys shim
+passes on (`.machine`), the firmware's (`.platform`) and those for file
+signatures (`.ima`); refused entries (`.blacklist`) are counted. The
+kernel names each key and its kind, but not the size of an RSA key, which
+it will not show even to root; such a key is graded as RSA alone, like
+package-signing keys. Without root the settings are shown and the report
+says the keys need root.
+
+In JSON they are `software_signing_keys` (with `unsigned_repositories`),
+`secure_boot` and `kernel_keys`. In a CBOM each OpenPGP key and kernel
+key is a `public-key` component and each Secure Boot certificate a
+certificate component, with `clavesight:software-signing-key`,
+`clavesight:secure-boot`, `clavesight:secure-boot-key`,
+`clavesight:kernel-module-signing` and `clavesight:kernel-key` properties
+of the host saying where each is.
 
 **TPM.** On Linux, Windows and FreeBSD the report names the security chip: version,
 maker, vendor string (the nearest thing to a model) and firmware. It is for

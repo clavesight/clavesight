@@ -6,7 +6,9 @@
 //     fingerprints (pkg.go);
 //   - Secure Boot's keys: the firmware's lists of trusted certificates and
 //     keys (PK, KEK, db), the refused list (dbx), and shim's Machine Owner
-//     Keys on Linux (secureboot*.go, efi.go).
+//     Keys on Linux (secureboot*.go, efi.go);
+//   - the Linux kernel's keys for modules and file signatures, and
+//     whether module signatures are required (kernel*.go).
 //
 // Whoever has the private part of one of these keys can make the machine
 // install or boot software of their choosing, and the keys live for years:

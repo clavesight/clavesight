@@ -101,6 +101,7 @@ func BuildHost(report *hostscan.Report) *BOM {
 	b.addKeyFiles(report.KeyFiles)
 	b.addSigningKeys(report.SigningKeys)
 	b.addSecureBoot(report.SecureBoot)
+	b.addKernelKeys(report.KernelKeys)
 	b.addNotes(report.Notes, report.Problems)
 	return b.bom
 }
@@ -514,6 +515,35 @@ func (b *builder) addSecureBoot(s *hostscan.SecureBootReport) {
 			text += "; owner " + k.Owner
 		}
 		host.Properties = append(host.Properties, Property{"clavesight:secure-boot-key", text})
+	}
+}
+
+// addKernelKeys adds how Linux checks its modules
+// (clavesight:kernel-module-signing) and the keys in its keyrings, each
+// as a public key, said on the machine with its keyring
+// (clavesight:kernel-key). The kernel does not show their sizes.
+func (b *builder) addKernelKeys(k *hostscan.KernelKeysReport) {
+	if k == nil {
+		return
+	}
+	host := b.bom.Metadata.Component
+	text := "kernel " + k.Kernel + ": module signatures " + k.ModuleSignatures
+	if k.RequiredBy != "" {
+		text += " (by " + k.RequiredBy + ")"
+	}
+	if k.Hash != "" {
+		text += "; hash " + k.Hash
+	}
+	if k.Note != "" {
+		text += "; " + k.Note
+	}
+	host.Properties = append(host.Properties, Property{"clavesight:kernel-module-signing", text})
+	for _, key := range k.Keys {
+		ref := b.addPublicKey(publicKey{
+			ref: "kernel-key:" + key.Keyring + ":" + key.KeyID, name: key.Name, id: key.KeyID,
+			algorithm: key.Algorithm, bits: key.Bits, curve: key.Curve,
+		})
+		host.Properties = append(host.Properties, Property{"clavesight:kernel-key", ref + " in " + key.Keyring})
 	}
 }
 

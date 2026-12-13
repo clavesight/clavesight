@@ -706,6 +706,38 @@ func classifyFiles(report *Report, p *policy.Policy, f *findings) {
 			classifySecureBootKey(&report.SecureBoot.Keys[i], p, f)
 		}
 	}
+	if report.KernelKeys != nil {
+		classifyKernelKeys(report.KernelKeys, p, f)
+	}
+}
+
+// classifyKernelKeys classifies the kernel's trusted keys as
+// "software-signing" keys, and the hash its modules are signed with. An
+// RSA key whose size is not known (the kernel does not show it) is
+// judged as RSA only.
+func classifyKernelKeys(k *KernelKeysReport, p *policy.Policy, f *findings) {
+	if k.Hash != "" {
+		verdict := p.Classify(policy.ProtocolTLS, k.Hash, []string{k.Hash})
+		k.HashClassification, k.HashReason = verdict.Classification, verdict.Reason
+		f.noteAbout("Kernel module signatures", "hash "+k.Hash, verdict)
+	}
+	for i := range k.Keys {
+		key := &k.Keys[i]
+		primitives := policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve)
+		if key.Algorithm == "RSA" && key.Bits == 0 {
+			primitives = []string{"RSA"}
+		}
+		text := policy.KeyText(key.Algorithm, key.Bits, key.Curve)
+		verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+KernelKeyItem(*key), primitives)
+		key.Classification, key.Reason = verdict.Classification, verdict.Reason
+		f.noteAbout(KernelKeyItem(*key), "key "+text, verdict)
+	}
+}
+
+// KernelKeyItem names a kernel key in the findings ("Kernel key in
+// .builtin_trusted_keys (AlmaLinux kernel signing key)").
+func KernelKeyItem(k KernelKey) string {
+	return "Kernel key in " + k.Keyring + " (" + k.Name + ")"
 }
 
 // classifySigningKey classifies a package-signing key as a

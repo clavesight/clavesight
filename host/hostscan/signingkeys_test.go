@@ -134,3 +134,50 @@ func TestSecureBoot(t *testing.T) {
 		t.Errorf("BIOS: %+v", got)
 	}
 }
+
+func TestKernelKeysReport(t *testing.T) {
+	read := &signingkeys.KernelKeys{Release: "6.12.0", Settings: true, ModuleSigning: true, Hash: "sha1",
+		Lockdown: "integrity", Refused: 3, Keys: []signingkeys.KernelKey{
+			{Keyring: ".builtin_trusted_keys", Name: "Distribution kernel signing key", Algorithm: "RSA"},
+			{Keyring: ".builtin_trusted_keys", Name: "Old key", Algorithm: "ECDSA", Curve: "P-192"},
+			{Keyring: ".secondary_trusted_keys", Name: "Post-quantum key", Algorithm: "ML-DSA-65"},
+		}}
+	report := &Report{KernelKeys: kernelKeysReport(read)}
+	classify(report, policy.Default())
+	k := report.KernelKeys
+	if k.ModuleSignatures != "required" || k.RequiredBy != "lockdown (integrity)" || k.Hash != "SHA-1" ||
+		k.HashClassification != policy.NonCompliant || k.Refused != 3 {
+		t.Errorf("report: %+v", k)
+	}
+	if k.Keys[1].Bits != 192 {
+		t.Errorf("a curve gives the size: %+v", k.Keys[1])
+	}
+	for i, want := range []string{policy.Acceptable, policy.NonCompliant, policy.Recommended} {
+		if k.Keys[i].Classification != want {
+			t.Errorf("key %d (%s %d): %s, want %s", i, k.Keys[i].Algorithm, k.Keys[i].Bits, k.Keys[i].Classification, want)
+		}
+	}
+
+	for _, c := range []struct {
+		read *signingkeys.KernelKeys
+		want string
+	}{
+		{&signingkeys.KernelKeys{Settings: true, ModuleSigning: true}, "checked, not required"},
+		{&signingkeys.KernelKeys{Settings: true, ModuleSigning: true, Forced: true, SigEnforce: true}, "required"},
+		{&signingkeys.KernelKeys{Settings: true, ModuleSigning: true, SigEnforce: true}, "required"},
+		{&signingkeys.KernelKeys{Settings: true}, "not checked"},
+		{&signingkeys.KernelKeys{}, "not known"},
+	} {
+		if got := kernelKeysReport(c.read).ModuleSignatures; got != c.want {
+			t.Errorf("%+v: got %q, want %q", c.read, got, c.want)
+		}
+	}
+	if got := kernelKeysReport(&signingkeys.KernelKeys{Forced: true, SigEnforce: true, Settings: true}).RequiredBy; got != "the kernel's build (CONFIG_MODULE_SIG_FORCE)" {
+		t.Errorf("required by: %q", got)
+	}
+	for in, want := range map[string]string{"sha512": "SHA-512", "sha256": "SHA-256", "sha3-256": "SHA3-256", "sha1": "SHA-1"} {
+		if got := hashName(in); got != want {
+			t.Errorf("hashName(%q) = %q", in, got)
+		}
+	}
+}

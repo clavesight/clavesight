@@ -173,6 +173,9 @@ type Report struct {
 	SigningKeys          []SigningKey      `json:"software_signing_keys,omitempty"`
 	UnsignedRepositories []string          `json:"unsigned_repositories,omitempty"`
 	SecureBoot           *SecureBootReport `json:"secure_boot,omitempty"`
+	// KernelKeys is how Linux checks the modules it loads, and the keys
+	// its keyrings trust (signingkeys.go).
+	KernelKeys *KernelKeysReport `json:"kernel_keys,omitempty"`
 
 	// Java lists the Java installations found, with the security
 	// settings in force for each.

@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -143,6 +144,9 @@ func collectSigningKeys(report *Report, root string, now time.Time) {
 	}
 	report.SigningKeys = signingKeysFrom(root, keyrings, now)
 
+	if report.Machine.OS == "linux" {
+		report.KernelKeys = kernelKeysReport(signingkeys.ReadKernelKeys(root))
+	}
 	if system := report.Machine.OS; system == "linux" || system == "windows" || system == "freebsd" {
 		report.SecureBoot = secureBootFrom(signingkeys.ReadSecureBoot(root), now)
 	}
@@ -305,4 +309,97 @@ func joinNote(note, more string) string {
 		return more
 	}
 	return note + "; " + more
+}
+
+// KernelKeysReport is how the Linux kernel checks the modules (drivers)
+// it loads, and the keys it trusts for that.
+type KernelKeysReport struct {
+	Kernel string `json:"kernel"`
+	// ModuleSignatures is "required", "checked, not required" (an
+	// unsigned module still loads, and marks the kernel "tainted"), "not
+	// checked" or "not known"; RequiredBy says what makes them required.
+	ModuleSignatures string `json:"module_signatures"`
+	RequiredBy       string `json:"required_by,omitempty"`
+	// Hash is the hash the kernel's own modules were signed with
+	// ("SHA-512"), classified by the policy.
+	Hash               string `json:"hash,omitempty"`
+	HashClassification string `json:"hash_classification,omitempty"`
+	HashReason         string `json:"hash_reason,omitempty"`
+
+	Keys []KernelKey `json:"keys,omitempty"`
+	// Refused counts the entries in the kernel's .blacklist keyring.
+	Refused int    `json:"refused,omitempty"`
+	Note    string `json:"note,omitempty"`
+}
+
+// KernelKey is one key in a kernel keyring, graded as a
+// "software-signing" key.
+type KernelKey struct {
+	// Keyring is ".builtin_trusted_keys" (built into the kernel),
+	// ".secondary_trusted_keys" (added later), ".machine" (Machine Owner
+	// Keys), ".platform" (the firmware's) or ".ima" (file signatures).
+	Keyring string `json:"keyring"`
+	Name    string `json:"name"`
+	KeyID   string `json:"key_id,omitempty"`
+	// Bits is 0 for RSA: the kernel does not show its size.
+	Algorithm      string `json:"algorithm"`
+	Bits           int    `json:"bits,omitempty"`
+	Curve          string `json:"curve,omitempty"`
+	Classification string `json:"classification,omitempty"`
+	Reason         string `json:"reason,omitempty"`
+}
+
+// kernelKeysReport turns what was read into the report's form.
+func kernelKeysReport(read *signingkeys.KernelKeys) *KernelKeysReport {
+	if read == nil {
+		return nil
+	}
+	r := &KernelKeysReport{Kernel: read.Release, Refused: read.Refused, Note: read.NotRead}
+	required := []string{}
+	if read.Forced {
+		required = append(required, "the kernel's build (CONFIG_MODULE_SIG_FORCE)")
+	}
+	if read.SigEnforce && !read.Forced { // the build setting also shows as sig_enforce
+		required = append(required, "module.sig_enforce")
+	}
+	if read.Lockdown == "integrity" || read.Lockdown == "confidentiality" {
+		required = append(required, "lockdown ("+read.Lockdown+")")
+	}
+	switch {
+	case len(required) > 0:
+		r.ModuleSignatures, r.RequiredBy = "required", strings.Join(required, ", ")
+	case !read.Settings:
+		r.ModuleSignatures = "not known"
+	case read.ModuleSigning:
+		r.ModuleSignatures = "checked, not required"
+	default:
+		r.ModuleSignatures = "not checked"
+	}
+	if read.Hash != "" {
+		r.Hash = hashName(read.Hash)
+	}
+	for _, k := range read.Keys {
+		r.Keys = append(r.Keys, KernelKey{Keyring: k.Keyring, Name: k.Name, KeyID: k.KeyID,
+			Algorithm: k.Algorithm, Bits: curveBits(k.Curve), Curve: k.Curve})
+	}
+	return r
+}
+
+// curveBits is a NIST curve's size, from its name ("P-384": 384).
+func curveBits(curve string) int {
+	bits, _ := strconv.Atoi(strings.TrimPrefix(curve, "P-"))
+	return bits
+}
+
+// hashName turns the kernel's hash names ("sha512", "sha3-256") into
+// the policy's ("SHA-512", "SHA3-256").
+func hashName(name string) string {
+	upper := strings.ToUpper(name)
+	if strings.HasPrefix(upper, "SHA3") {
+		return upper
+	}
+	if rest, found := strings.CutPrefix(upper, "SHA"); found && !strings.HasPrefix(rest, "-") {
+		return "SHA-" + rest
+	}
+	return upper
 }
