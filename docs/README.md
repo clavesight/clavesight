@@ -1438,8 +1438,10 @@ where its private key is, which service uses it and whether it was running.
 maker, vendor string (the nearest thing to a model) and firmware. It is for
 information and changes no answer; it is also in the readiness report
 (`tpm` in CSV and JSON). On Linux, a TPM 2.0's maker and firmware need root.
-FreeBSD needs root, and its `tpm` driver loaded (`kldload tpm`): without
-it no TPM line appears, even if the machine has a chip.
+FreeBSD needs root, and its `tpm` driver loaded (`kldload tpm`; it is not
+loaded by default). Without it the report says that a TPM is attached but
+could not be asked, if the machine's firmware lists one (as shown by
+FreeBSD's `devinfo`).
 clavesight only reads these properties; it does not list or use keys.
 
 **Disk encryption** (LUKS on Linux, BitLocker on Windows). The report lists each encrypted

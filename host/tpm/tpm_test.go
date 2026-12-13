@@ -47,3 +47,17 @@ func TestParse12(t *testing.T) {
 		t.Errorf("%v %+v", err, info)
 	}
 }
+
+// devinfo's list shows a TPM no driver has taken, by its firmware name.
+func TestDevinfoListsTPM(t *testing.T) {
+	withTPM := "nexus0\n  acpi0\n    unknown pnpinfo _HID=PNP0C31 _UID=1 _CID=none at handle=\\_SB_.PCI0.S08_.TPM_\n"
+	if !devinfoListsTPM(withTPM) {
+		t.Error("the TPM was not seen")
+	}
+	if !devinfoListsTPM("    unknown pnpinfo _HID=MSFT0101 _UID=1 _CID=none at handle=\\_SB_.TPM\n") {
+		t.Error("the TPM 2.0 was not seen")
+	}
+	if devinfoListsTPM("    atkbdc0 <Keyboard controller (i8042)> pnpinfo _HID=PNP0303 _UID=0 _CID=none\n") {
+		t.Error("a keyboard was taken for a TPM")
+	}
+}

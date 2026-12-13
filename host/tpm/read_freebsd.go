@@ -3,8 +3,11 @@
 package tpm
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"time"
 )
 
 // Read describes the TPM, or returns nil if there is no TPM device (the
@@ -19,6 +22,12 @@ func Read(root string) *Info {
 		}
 	}
 	if device == "" {
+		// No device: either there is no TPM, or FreeBSD's tpm driver is
+		// not loaded (it is not by default), which only the firmware's
+		// list of devices shows.
+		if (root == "/" || root == "") && tpmWithoutDriver() {
+			return &Info{Version: "unknown", Note: "a TPM is attached, but FreeBSD's tpm driver is not loaded, so it could not be asked; load it with kldload tpm"}
+		}
 		return nil
 	}
 	info := &Info{Version: "2.0"}
@@ -31,4 +40,14 @@ func Read(root string) *Info {
 		return old
 	}
 	return &Info{Version: "unknown", Note: notAskedNote("it could not be asked", err)}
+}
+
+// tpmWithoutDriver asks FreeBSD's own devinfo program (always at
+// /usr/sbin/devinfo; no root needed) whether the firmware lists a TPM. It
+// only lists devices. Any failure counts as no.
+func tpmWithoutDriver() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "/usr/sbin/devinfo", "-v").Output()
+	return err == nil && devinfoListsTPM(string(output))
 }
