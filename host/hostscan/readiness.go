@@ -272,7 +272,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		case java.PrimitiveBCTLSFirst:
 			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 first by default"
 		case java.PrimitiveBCTLSLater:
-			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 by default, but after the classical groups: used only when the server prefers it"
+			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 by default, after the classical groups"
 		case java.PrimitiveBCTLSWithout:
 			part.PostQuantum, part.Why = ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)"
 			if strings.Contains(JavaLibraryPart(l), "fips") {
