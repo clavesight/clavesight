@@ -1,0 +1,152 @@
+package output
+
+// The host report's software-signing keys (host/hostscan/signingkeys.go):
+// the keys the package managers trust, and Secure Boot's.
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/clavesight/clavesight/host/hostscan"
+)
+
+// writeSigningKeys lists the package-signing keys.
+func writeSigningKeys(text *document, report *hostscan.Report) {
+	if len(report.SigningKeys) == 0 && len(report.UnsignedRepositories) == 0 {
+		return
+	}
+	heading(text, "PACKAGE-SIGNING KEYS")
+	explain(text, "The keys the package manager trusts to sign the packages it installs. Whoever holds one can have "+
+		"software of their choosing installed, and they last for years. Only the publisher (the distribution or "+
+		"vendor) can replace one with a post-quantum key. Expired and revoked keys are listed but not judged.")
+	rows := [][]string{}
+	for _, k := range report.SigningKeys {
+		key := "not known: " + k.NotRead
+		if k.Algorithm != "" {
+			key = keyText(k.Algorithm, k.Bits, k.Curve)
+			if k.NotRead != "" {
+				key += " (" + k.NotRead + ")"
+			}
+		}
+		name := k.Name
+		if k.Subkey {
+			name = "signing subkey of " + name
+		}
+		expires := "never"
+		switch {
+		case k.Algorithm == "":
+			expires = ""
+		case !k.Expires.IsZero():
+			expires = formatDate(k.Expires)
+		}
+		verdict := signingVerdict(k.Classification, k.Reason)
+		switch {
+		case k.Revoked:
+			verdict = notAssessed("revoked")
+		case k.Expired:
+			verdict = notAssessed("expired")
+			expires += " (expired)"
+		}
+		rows = append(rows, []string{k.Manager, key, name, shortFingerprint(k.Fingerprint), expires, trustedByText(k.TrustedBy), verdict})
+	}
+	namedTable(text, 2, []string{"MANAGER", "KEY", "NAME", "KEY ID", "EXPIRES", "FOUND IN", verdictColumn}, rows)
+	if len(report.UnsignedRepositories) > 0 {
+		note(text, "Repositories whose packages are not checked at all (no signature_type): "+
+			strings.Join(report.UnsignedRepositories, ", ")+".")
+	}
+}
+
+// writeSecureBoot lists Secure Boot's state and keys.
+func writeSecureBoot(text *document, s *hostscan.SecureBootReport) {
+	if s == nil {
+		return
+	}
+	heading(text, "SECURE BOOT")
+	explain(text, "The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK "+
+		"(may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's Machine Owner Keys "+
+		"(MokListRT). The firmware does not check end dates, so certificates past theirs still work, and are judged.")
+	state := "Secure Boot: " + s.State
+	if s.Note != "" {
+		state += " (" + s.Note + ")"
+	}
+	line(text, 2, state)
+	if len(s.Keys) > 0 {
+		rows := [][]string{}
+		for _, k := range s.Keys {
+			subject, key, validTo, verdict := "not read: "+k.NotRead, "", "", ""
+			if k.NotRead == "" {
+				subject = commonNameOf(k.Subject)
+				if k.Kind == "RSA-2048" {
+					subject = "a bare RSA key, no certificate"
+				}
+				key = keyText(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve)
+				if !k.NotAfter.IsZero() {
+					validTo = formatDate(k.NotAfter)
+					if k.PastNotAfter {
+						validTo += " (passed)"
+					}
+				}
+				verdict = signingVerdict(k.PublicKey.Classification, k.PublicKey.Reason)
+			}
+			rows = append(rows, []string{k.Variable, k.Owner, subject, key, validTo, verdict})
+		}
+		namedTable(text, 2, []string{"LIST", "OWNER", "SUBJECT", "KEY", "VALID TO", verdictColumn}, rows)
+	}
+	counts := []string{}
+	if s.AllowedHashes > 0 {
+		counts = append(counts, fmt.Sprintf("%d boot programs allowed by their hash (db)", s.AllowedHashes))
+	}
+	if s.RefusedHashes > 0 {
+		counts = append(counts, fmt.Sprintf("%d boot programs refused by their hash (dbx)", s.RefusedHashes))
+	}
+	if s.RefusedCertificates > 0 {
+		counts = append(counts, fmt.Sprintf("%d certificates refused (dbx)", s.RefusedCertificates))
+	}
+	if len(counts) > 0 {
+		note(text, strings.Join(counts, "; ")+".")
+	}
+}
+
+// signingVerdict is a signing key's classification. Like a root's, the
+// reason is shown only when it needs attention: every sound key has the
+// same long reason (the publisher must move).
+func signingVerdict(classification, reason string) string {
+	if classification == "" {
+		return ""
+	}
+	return rootVerdict(classification, reason)
+}
+
+// shortFingerprint is the last 16 hexadecimal digits of an OpenPGP
+// fingerprint (the "long key ID" gpg shows), or the whole of a shorter
+// one.
+func shortFingerprint(fingerprint string) string {
+	if len(fingerprint) == 40 { // OpenPGP version 4
+		return fingerprint[24:]
+	}
+	if len(fingerprint) == 64 && strings.ToUpper(fingerprint) == fingerprint { // OpenPGP version 6: the first 16
+		return fingerprint[:16]
+	}
+	if len(fingerprint) > 16 { // pkg's SHA-256 fingerprint
+		return fingerprint[:16] + "…"
+	}
+	return fingerprint
+}
+
+// trustedByText says where a key was found, and for which repositories.
+func trustedByText(sources []hostscan.KeySource) string {
+	parts := []string{}
+	for _, s := range sources {
+		part := s.File
+		switch {
+		case s.AllRepositories && len(s.Repositories) == 0:
+			part += " (global; no repository uses it)"
+		case s.AllRepositories:
+			part += " (global: " + strings.Join(s.Repositories, ", ") + ")"
+		case len(s.Repositories) > 0:
+			part += " (" + strings.Join(s.Repositories, ", ") + ")"
+		}
+		parts = append(parts, part)
+	}
+	return strings.Join(parts, "; ")
+}

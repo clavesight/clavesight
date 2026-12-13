@@ -181,3 +181,28 @@ func parseRPMList(output, distro string) []Package {
 	}
 	return list
 }
+
+// ImportedKeys returns the OpenPGP keys rpm checks package signatures
+// with, ASCII-armoured, one after the other. Up to rpm 4.20 each
+// imported key is a "gpg-pubkey" pseudo-package whose description is the
+// key ("rpm -q gpg-pubkey"); rpm 6 keeps them in a key store of its own,
+// listed by "rpmkeys --export", which is tried when the first way gives
+// nothing. No keys gives an empty answer, not an error.
+func (r *RPM) ImportedKeys() ([]byte, error) {
+	output, err := run(r.program, "-q", "gpg-pubkey", "--queryformat", "%{DESCRIPTION}\n")
+	if errors.Is(err, errExitCode) { // "package gpg-pubkey is not installed"
+		output, err = nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("rpm -q gpg-pubkey: %v", err)
+	}
+	if len(output) > 0 {
+		return output, nil
+	}
+	if rpmkeys := findProgram("rpmkeys"); rpmkeys != "" {
+		if exported, err := run(rpmkeys, "--export"); err == nil {
+			return exported, nil
+		}
+	}
+	return nil, nil
+}

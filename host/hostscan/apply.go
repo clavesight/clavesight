@@ -698,6 +698,71 @@ func classifyFiles(report *Report, p *policy.Policy, f *findings) {
 	for i := range report.KeyFiles {
 		classifyKeyFile(&report.KeyFiles[i], p, f)
 	}
+	for i := range report.SigningKeys {
+		classifySigningKey(&report.SigningKeys[i], p, f)
+	}
+	if report.SecureBoot != nil {
+		for i := range report.SecureBoot.Keys {
+			classifySecureBootKey(&report.SecureBoot.Keys[i], p, f)
+		}
+	}
+}
+
+// classifySigningKey classifies a package-signing key as a
+// "software-signing" key. Expired and revoked keys sign nothing the
+// machine accepts and are not classified.
+func classifySigningKey(k *SigningKey, p *policy.Policy, f *findings) {
+	if k.Algorithm == "" || k.Expired || k.Revoked {
+		return
+	}
+	text := policy.KeyText(k.Algorithm, k.Bits, k.Curve)
+	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" "+SigningKeyItem(*k),
+		policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+	k.Classification, k.Reason = verdict.Classification, verdict.Reason
+	f.noteAbout(SigningKeyItem(*k), "key "+text, verdict)
+}
+
+// classifySecureBootKey classifies a Secure Boot key, past its end date
+// or not: firmware does not check dates. Only the key is classified: the
+// certificate is trusted because it is in the variable, not because of
+// its signature, as for a root.
+func classifySecureBootKey(k *SecureBootKey, p *policy.Policy, f *findings) {
+	if k.PublicKey == nil {
+		return
+	}
+	text := keyText(*k.PublicKey)
+	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+SecureBootKeyItem(*k),
+		policy.KeyPrimitives(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve))
+	k.PublicKey.Classification, k.PublicKey.Reason = verdict.Classification, verdict.Reason
+	f.noteAbout(SecureBootKeyItem(*k), "key "+text, verdict)
+}
+
+// SigningKeyItem names a package-signing key in the findings ("Package
+// signing key (apt) 6ED0E7B82643E131 (Debian Archive Automatic Signing
+// Key...)").
+func SigningKeyItem(k SigningKey) string {
+	id := k.Fingerprint
+	if len(id) > 16 {
+		id = id[len(id)-16:]
+	}
+	if id == "" && len(k.TrustedBy) > 0 {
+		id = k.TrustedBy[0].File
+	}
+	item := "Package signing key (" + k.Manager + ") " + id
+	if k.Name != "" {
+		item += " (" + k.Name + ")"
+	}
+	return item
+}
+
+// SecureBootKeyItem names a Secure Boot key in the findings ("Secure
+// Boot db key (Microsoft Windows Production PCA 2011)").
+func SecureBootKeyItem(k SecureBootKey) string {
+	name := shortName(k.Subject)
+	if name == "" {
+		name = k.Kind + " key " + k.SHA256Fingerprint[:min(16, len(k.SHA256Fingerprint))]
+	}
+	return "Secure Boot " + k.Variable + " key (" + name + ")"
 }
 
 // classifyCertificateFile classifies one certificate found in a file or a

@@ -1087,3 +1087,38 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.Compliant, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// Software-signing keys (package-signing and Secure Boot keys) are
+// graded like roots: sound classical keys are acceptable, since only
+// their publisher can replace them; weak ones stay non-compliant.
+// OpenPGP's composite keys are judged by their post-quantum half.
+func TestSoftwareSigning(t *testing.T) {
+	p := Default()
+	cases := []struct {
+		algorithm string
+		bits      int
+		curve     string
+		want      string
+	}{
+		{"RSA", 4096, "", Acceptable},
+		{"RSA", 2048, "", Acceptable},
+		{"RSA", 1024, "", NonCompliant},
+		{"DSA", 1024, "", NonCompliant},
+		{"ECDSA", 256, "P-256", Acceptable},
+		{"ECDSA", 256, "brainpoolP256r1", Acceptable},
+		{"Ed25519", 256, "", Acceptable},
+		{"ML-DSA-65+Ed25519", 0, "", Recommended},
+		{"ML-DSA-87+Ed448", 0, "", Recommended},
+		{"SLH-DSA-SHAKE-256s", 0, "", Recommended},
+	}
+	for _, c := range cases {
+		got := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, "key", KeyPrimitives(c.algorithm, c.bits, c.curve))
+		if got.Classification != c.want {
+			t.Errorf("%s %d %s: got %s (%s), want %s", c.algorithm, c.bits, c.curve, got.Classification, got.Reason, c.want)
+		}
+	}
+	// Elsewhere an RSA key is still non-compliant.
+	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", KeyPrimitives("RSA", 4096, "")); got.Classification != NonCompliant {
+		t.Errorf("an RSA server key: %s", got.Classification)
+	}
+}

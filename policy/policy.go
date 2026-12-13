@@ -118,6 +118,12 @@ const (
 	// KEM (see postQuantumKEMs); the general rules for such a primitive
 	// are in force everywhere else, so a plain X25519 still fails.
 	UseHybridClassical = "hybrid-classical"
+	// UseSoftwareSigning: a key the machine trusts to sign the software
+	// it installs or starts: package-signing keys (apt, rpm) and Secure
+	// Boot's keys. Like a root's key, only its publisher (the
+	// distribution, Microsoft, the firmware maker) can replace it with a
+	// post-quantum one.
+	UseSoftwareSigning = "software-signing"
 )
 
 // postQuantumKEMs lists the primitives that make a key exchange a hybrid
@@ -138,7 +144,7 @@ var postQuantumKEMs = map[string]bool{
 // policyUses lists the use names allowed in the "uses" part of a policy
 // file.
 var policyUses = []string{UseKeyExchange, UseEndEntity, UseCertificateAuthority,
-	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate, UseHybridClassical}
+	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate, UseHybridClassical, UseSoftwareSigning}
 
 // useParent gives the more general use whose rules apply when a specific
 // use has no rule for a primitive.

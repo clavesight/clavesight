@@ -120,7 +120,8 @@ func Scan(options Options) *Report {
 		collectDiskEncryption(report, options.root) // diskcrypt.go
 	}
 	collectPackages(report)
-	collectVPN(report, options.root) // vpn.go: needs FIPS mode and Libreswan's package
+	collectSigningKeys(report, options.root, started) // signingkeys.go: needs the package manager
+	collectVPN(report, options.root)                  // vpn.go: needs FIPS mode and Libreswan's package
 	// The security chip, only on the real machine.
 	if options.root == "/" || options.root == "" {
 		report.TPM = tpm.Read(options.root)

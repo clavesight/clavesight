@@ -165,6 +165,15 @@ type Report struct {
 	StoreCertificates        []CertificateFile `json:"store_certificates,omitempty"`
 	StoreCertificatesLeftOut []StoreLeftOut    `json:"store_certificates_left_out,omitempty"`
 
+	// SigningKeys are the keys the package managers trust to sign
+	// packages (apt, rpm, FreeBSD's pkg), and UnsignedRepositories the
+	// repositories whose packages are not checked at all (pkg only).
+	// SecureBoot is Secure Boot's state and keys. Both are graded as
+	// "software-signing" keys (signingkeys.go).
+	SigningKeys          []SigningKey      `json:"software_signing_keys,omitempty"`
+	UnsignedRepositories []string          `json:"unsigned_repositories,omitempty"`
+	SecureBoot           *SecureBootReport `json:"secure_boot,omitempty"`
+
 	// Java lists the Java installations found, with the security
 	// settings in force for each.
 	Java []Java `json:"java"`

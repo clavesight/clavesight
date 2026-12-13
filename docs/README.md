@@ -579,6 +579,7 @@ these uses:
 | `certificate-authority-root` | the key in a root certificate (self-signed, whether the server sent it or it came from the trust store), and OpenSSH certificate authority keys |
 | `certificate-authority-intermediate` | the key in an intermediate certificate and the signature on it (a cross-signed root that a server sends in its chain counts as an intermediate there) |
 | `hybrid-classical` | the classical half (X25519, P-256 and so on) of a hybrid key exchange such as X25519MLKEM768, which the built-in policy accepts (see above). Used only when the key exchange also contains ML-KEM or sntrup761 |
+| `software-signing` | the keys a machine trusts to sign the software it installs or starts: package-signing keys (apt, rpm, FreeBSD's pkg) and Secure Boot's keys (host scan). Like a root's key, only its publisher can replace it, so the built-in policy accepts RSA of 2048 bits or more and elliptic curves here |
 
 The most specific rule wins: a rule under `certificate-authority-root`
 applies to roots, then one under `certificate-authority`, then the
@@ -1585,6 +1586,69 @@ component and each key a `private-key` component (its kind and size, and
 for SSH keys the public key's fingerprint), with `clavesight:certificate-file`
 and `clavesight:key-file` properties of the host saying where each is
 (`clavesight:store-certificate` for a Windows store).
+
+**Package-signing keys.** The keys the package manager trusts to sign
+the packages it installs, in **PACKAGE-SIGNING KEYS**. Whoever holds one
+can have software of their choosing installed, and they last for years,
+so they are among the first keys a quantum computer would be turned on.
+Only their publisher (the distribution or vendor) can replace them, so
+the built-in policy grades them like root CAs (the `software-signing`
+use): RSA of 2048 bits or more and elliptic curves are acceptable,
+smaller or older keys (RSA 1024, DSA) non-compliant, post-quantum keys
+recommended.
+
+- **apt** (Debian, Ubuntu): the keyrings each repository names
+  (`signed-by` in `/etc/apt/sources.list` and `sources.list.d/*.list`,
+  `Signed-By:` in `.sources` files, including a key written out in the
+  file), and the global keyrings (`/etc/apt/trusted.gpg`,
+  `/etc/apt/trusted.gpg.d/`), which apt uses for repositories that name
+  none. Other files in `/usr/share/keyrings` are not trusted unless a
+  repository names them (Debian keeps its retired keys there).
+- **rpm** (Red Hat family, SUSE): the keys imported into rpm's database,
+  asked of rpm itself, and the key files the enabled repositories name
+  (`gpgkey=file://...` in `/etc/yum.repos.d` or `/etc/zypp/repos.d`, with
+  `$releasever` and the like filled in), which dnf imports when first
+  needed. Keys named by web address are not fetched.
+- **pkg** (FreeBSD): each enabled repository's trusted keys. FreeBSD's own
+  repositories keep only a SHA-256 fingerprint of their key on the machine
+  (the repository sends the key itself), so its kind cannot be told and
+  the row says so. A repository with no `signature_type` is not checked at
+  all, and is named under the table.
+
+The keys are OpenPGP keys, read by clavesight itself: each key's
+algorithm and size or curve, fingerprint, name, expiry and revocation,
+including the post-quantum OpenPGP algorithms (ML-DSA-65+Ed25519,
+ML-DSA-87+Ed448, SLH-DSA; a composite key is graded by its ML-DSA half).
+A signing subkey is listed on its own row; encryption subkeys are left
+out. Nothing is verified. A key found in several files is one row, with
+every file and the repositories each is used for. Expired and revoked
+keys are listed but not judged. A GnuPG "keybox" file, which apt does
+not accept either, is listed as not read.
+
+**Secure Boot.** On Linux and Windows, **SECURE BOOT** gives Secure Boot's
+state (on, off, or setup mode, in which any program can enrol keys) and
+the keys the firmware trusts: PK (the platform key, usually the maker's),
+KEK (the keys that may change the lists), db (boot software must be
+signed by one of these) and, on Linux, shim's Machine Owner Keys
+(`MokListRT`, which include the distribution's own). The refused list
+(dbx) is counted, not listed: it is mostly hashes of known-bad boot
+programs. The keys are graded like package-signing keys. Firmware has no
+trusted clock and does not check end dates, so a certificate past its
+end date still works and is still graded, marked "(passed)". Microsoft's
+2011 certificates passed their end dates in 2026; the report notes when
+they are trusted without their 2023 replacements, as boot software
+Microsoft signs from now on will not then start. On Linux the variables
+are read from `/sys/firmware/efi/efivars` (most can be read without
+root); on Windows reading them needs administrator rights. A machine that
+starts with BIOS has no Secure Boot, which the report says. On FreeBSD
+the report says whether the machine starts with BIOS or UEFI, but does
+not read the keys yet.
+
+In JSON they are `software_signing_keys` (with `unsigned_repositories`)
+and `secure_boot`. In a CBOM each OpenPGP key is a `public-key` component
+and each Secure Boot certificate a certificate component, with
+`clavesight:software-signing-key`, `clavesight:secure-boot` and
+`clavesight:secure-boot-key` properties of the host saying where each is.
 
 **TPM.** On Linux, Windows and FreeBSD the report names the security chip: version,
 maker, vendor string (the nearest thing to a model) and firmware. It is for

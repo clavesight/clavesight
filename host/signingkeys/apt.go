@@ -1,0 +1,245 @@
+package signingkeys
+
+// apt (Debian, Ubuntu and their family) checks each repository's index
+// with OpenPGP keys. Which keys it trusts for a repository:
+//
+//   - the keyrings the repository names itself, with "signed-by" in a
+//     one-line source (/etc/apt/sources.list, sources.list.d/*.list) or
+//     "Signed-By:" in a newer .sources file, where the key can also be
+//     written out in the file itself;
+//   - otherwise, every keyring in /etc/apt/trusted.gpg and
+//     /etc/apt/trusted.gpg.d/ (the older, global way).
+//
+// The other files in /usr/share/keyrings are not trusted unless a
+// repository names them: Debian keeps there, for example, the keys it no
+// longer uses (debian-archive-removed-keys.gpg).
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Keyring is a place a package manager takes trusted signing keys from.
+type Keyring struct {
+	// Manager is "apt", "rpm" or "pkg".
+	Manager string
+	// Path is the keyring file as the machine names it, "rpm database"
+	// for rpm's imported keys, or for an apt key written out in a source
+	// file "key written in FILE".
+	Path string
+	// Repositories are the repositories that use it ("https://deb.debian.org/debian
+	// trixie", or an rpm or pkg repository's name). For apt's global
+	// keyrings these are the repositories that name no keyring of their
+	// own, and AllRepositories is true.
+	Repositories    []string
+	AllRepositories bool
+	// Inline holds a key written out in a source file; other keyrings
+	// are read from Path.
+	Inline []byte
+	// Fingerprint is set for FreeBSD pkg's trusted keys (pkg.go): their
+	// files hold no key, only its SHA-256 fingerprint.
+	Fingerprint string
+}
+
+// aptSource is one repository line or stanza.
+type aptSource struct {
+	name     string   // URI and suite
+	signedBy []string // keyring files named
+	inline   []byte   // a key written in the file
+	file     string
+}
+
+// AptKeyrings lists the keyrings apt trusts and the repositories each is
+// used for. root is "/" (or a folder of test files).
+func AptKeyrings(root string) []Keyring {
+	sources := []aptSource{}
+	sources = append(sources, readOneLineSources(root, "/etc/apt/sources.list")...)
+	listFiles, _ := filepath.Glob(filepath.Join(root, "etc/apt/sources.list.d/*.list"))
+	for _, file := range listFiles {
+		sources = append(sources, readOneLineSources(root, machinePath(root, file))...)
+	}
+	stanzaFiles, _ := filepath.Glob(filepath.Join(root, "etc/apt/sources.list.d/*.sources"))
+	for _, file := range stanzaFiles {
+		sources = append(sources, readStanzaSources(root, machinePath(root, file))...)
+	}
+
+	keyrings := []Keyring{}
+	named := map[string]int{} // a keyring file's place in keyrings
+	withoutKeyring := []string{}
+	for _, source := range sources {
+		switch {
+		case source.inline != nil:
+			keyrings = append(keyrings, Keyring{Manager: "apt", Path: "key written in " + source.file,
+				Repositories: []string{source.name}, Inline: source.inline})
+		case len(source.signedBy) > 0:
+			for _, path := range source.signedBy {
+				i, seen := named[path]
+				if !seen {
+					keyrings = append(keyrings, Keyring{Manager: "apt", Path: path})
+					i = len(keyrings) - 1
+					named[path] = i
+				}
+				keyrings[i].Repositories = appendNew(keyrings[i].Repositories, source.name)
+			}
+		default:
+			withoutKeyring = appendNew(withoutKeyring, source.name)
+		}
+	}
+
+	global := []string{}
+	if exists(filepath.Join(root, "etc/apt/trusted.gpg")) {
+		global = append(global, "/etc/apt/trusted.gpg")
+	}
+	for _, pattern := range []string{"*.gpg", "*.asc"} {
+		files, _ := filepath.Glob(filepath.Join(root, "etc/apt/trusted.gpg.d", pattern))
+		for _, file := range files {
+			global = append(global, machinePath(root, file))
+		}
+	}
+	sort.Strings(global)
+	for _, path := range global {
+		keyrings = append(keyrings, Keyring{Manager: "apt", Path: path, Repositories: withoutKeyring, AllRepositories: true})
+	}
+	return keyrings
+}
+
+// readOneLineSources reads a one-line source file:
+//
+//	deb [arch=amd64 signed-by=/usr/share/keyrings/x.gpg] https://example.com/apt stable main
+func readOneLineSources(root, path string) []aptSource {
+	data, err := os.ReadFile(filepath.Join(root, path))
+	if err != nil {
+		return nil
+	}
+	sources := []aptSource{}
+	for _, line := range strings.Split(string(data), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		fields := strings.Fields(line)
+		if len(fields) < 3 || (fields[0] != "deb" && fields[0] != "deb-src") {
+			continue
+		}
+		fields = fields[1:]
+		source := aptSource{file: path}
+		if strings.HasPrefix(fields[0], "[") {
+			// The options run to the "]", which may be in a later field.
+			options := []string{}
+			for len(fields) > 0 {
+				option := strings.Trim(fields[0], "[]")
+				end := strings.HasSuffix(fields[0], "]")
+				fields = fields[1:]
+				if option != "" {
+					options = append(options, option)
+				}
+				if end {
+					break
+				}
+			}
+			for _, option := range options {
+				if value, found := strings.CutPrefix(option, "signed-by="); found {
+					source.signedBy = keyringPaths(value)
+				}
+			}
+		}
+		if len(fields) < 2 {
+			continue
+		}
+		source.name = fields[0] + " " + fields[1]
+		sources = append(sources, source)
+	}
+	return sources
+}
+
+// readStanzaSources reads a .sources file: stanzas of "Field: value"
+// lines, separated by blank lines. A value can go on over lines that
+// start with a space; a line of just " ." is a blank line inside it
+// (how a key written in the file keeps its blank line).
+func readStanzaSources(root, path string) []aptSource {
+	data, err := os.ReadFile(filepath.Join(root, path))
+	if err != nil {
+		return nil
+	}
+	sources := []aptSource{}
+	fields := map[string]string{}
+	last := ""
+	finish := func() {
+		if len(fields) > 0 && !strings.EqualFold(fields["enabled"], "no") && fields["uris"] != "" {
+			suites := strings.Fields(fields["suites"])
+			for _, uri := range strings.Fields(fields["uris"]) {
+				source := aptSource{file: path, name: uri}
+				if len(suites) > 0 {
+					source.name += " " + suites[0]
+				}
+				signedBy := strings.TrimSpace(fields["signed-by"])
+				if strings.Contains(signedBy, "BEGIN PGP") {
+					source.inline = []byte(signedBy)
+				} else {
+					source.signedBy = keyringPaths(signedBy)
+				}
+				sources = append(sources, source)
+			}
+		}
+		fields, last = map[string]string{}, ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		switch {
+		case strings.HasPrefix(line, "#"):
+		case strings.TrimSpace(line) == "":
+			finish()
+		case (line[0] == ' ' || line[0] == '\t') && last != "":
+			text := strings.TrimSpace(line)
+			if text == "." {
+				text = ""
+			}
+			fields[last] += "\n" + text
+		default:
+			name, value, found := strings.Cut(line, ":")
+			if found {
+				last = strings.ToLower(strings.TrimSpace(name))
+				fields[last] = strings.TrimSpace(value)
+			}
+		}
+	}
+	finish()
+	return sources
+}
+
+// keyringPaths splits a signed-by value into keyring files. It can also
+// hold key fingerprints, which name no file and are left out (the keys
+// they name are then looked for in the global keyrings).
+func keyringPaths(value string) []string {
+	paths := []string{}
+	for _, part := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
+		if strings.HasPrefix(part, "/") {
+			paths = append(paths, part)
+		}
+	}
+	return paths
+}
+
+// machinePath turns a path under root back into the machine's own name
+// for it ("/etc/apt/trusted.gpg").
+func machinePath(root, path string) string {
+	relative, err := filepath.Rel(root, path)
+	if err != nil {
+		return path
+	}
+	return "/" + filepath.ToSlash(relative)
+}
+
+// exists says whether a file is there.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// appendNew adds a value to a list unless it is already in it.
+func appendNew(list []string, value string) []string {
+	for _, v := range list {
+		if v == value {
+			return list
+		}
+	}
+	return append(list, value)
+}

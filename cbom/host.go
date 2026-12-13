@@ -99,6 +99,8 @@ func BuildHost(report *hostscan.Report) *BOM {
 	b.addCertificateFiles(report.CertificateFiles)
 	b.addCertificateFiles(report.StoreCertificates)
 	b.addKeyFiles(report.KeyFiles)
+	b.addSigningKeys(report.SigningKeys)
+	b.addSecureBoot(report.SecureBoot)
 	b.addNotes(report.Notes, report.Problems)
 	return b.bom
 }
@@ -412,6 +414,106 @@ func (b *builder) addKeyFiles(keys []hostscan.KeyFile) {
 			text += ": the kind of key is not known without the password"
 		}
 		host.Properties = append(host.Properties, Property{"clavesight:key-file", text})
+	}
+}
+
+// addSigningKeys adds the keys the package managers trust to sign
+// packages, each as a public key, and says on the machine where each was
+// found (clavesight:software-signing-key). A FreeBSD pkg key, of which
+// only a fingerprint is kept, is a property only.
+func (b *builder) addSigningKeys(keys []hostscan.SigningKey) {
+	host := b.bom.Metadata.Component
+	for _, k := range keys {
+		places := []string{}
+		for _, source := range k.TrustedBy {
+			place := source.File
+			if len(source.Repositories) > 0 {
+				place += " (for " + strings.Join(source.Repositories, ", ") + ")"
+			}
+			places = append(places, place)
+		}
+		text := k.Manager + " key in " + strings.Join(places, "; ")
+		if k.Algorithm != "" {
+			name := k.Name
+			if name == "" {
+				name = k.Fingerprint
+			}
+			if k.Subkey {
+				name = "signing subkey of " + name
+			}
+			id := k.Fingerprint
+			if id == "" { // a pkg "pubkey" file: named by its file
+				id = k.TrustedBy[0].File
+			}
+			ref := b.addPublicKey(publicKey{
+				ref:  "signing-key:" + k.Manager + ":" + id,
+				name: name, id: k.Fingerprint,
+				algorithm: k.Algorithm, bits: k.Bits, curve: k.Curve, expires: k.Expires,
+			})
+			text = ref + ": " + text
+		} else if k.Fingerprint != "" {
+			text += ", SHA-256 fingerprint " + k.Fingerprint
+		}
+		switch {
+		case k.Revoked:
+			text += "; revoked"
+		case k.Expired:
+			text += "; expired"
+		case k.NotRead != "":
+			text += "; kind of key not known: " + k.NotRead
+		}
+		host.Properties = append(host.Properties, Property{"clavesight:software-signing-key", text})
+	}
+}
+
+// addSecureBoot adds Secure Boot's state (clavesight:secure-boot) and its
+// certificates and bare keys, each said on the machine with the list it
+// is in (clavesight:secure-boot-key).
+func (b *builder) addSecureBoot(s *hostscan.SecureBootReport) {
+	if s == nil {
+		return
+	}
+	host := b.bom.Metadata.Component
+	state := s.State
+	if s.Note != "" {
+		state += " (" + s.Note + ")"
+	}
+	if s.RefusedHashes > 0 || s.RefusedCertificates > 0 {
+		state += fmt.Sprintf("; refused (dbx): %d hashes, %d certificates", s.RefusedHashes, s.RefusedCertificates)
+	}
+	host.Properties = append(host.Properties, Property{"clavesight:secure-boot", state})
+	for _, k := range s.Keys {
+		text := ""
+		switch {
+		case k.NotRead != "":
+			text = k.Variable + ": not read: " + k.NotRead
+		case k.Kind == "RSA-2048":
+			ref := b.addPublicKey(publicKey{
+				ref: "secure-boot-key:" + k.SHA256Fingerprint, name: "Secure Boot " + k.Variable + " RSA key",
+				id: k.SHA256Fingerprint, algorithm: "RSA", bits: k.PublicKey.Bits,
+			})
+			text = ref + " in " + k.Variable
+		default:
+			ref := b.addX509(x509Certificate{
+				name:               certificateName(k.Subject, nil, k.SHA256Fingerprint),
+				subject:            k.Subject,
+				issuer:             k.Issuer,
+				notBefore:          k.NotBefore,
+				notAfter:           k.NotAfter,
+				serialNumber:       k.SerialNumber,
+				key:                *k.PublicKey,
+				signatureAlgorithm: k.SignatureAlgorithm,
+				fingerprint:        k.SHA256Fingerprint,
+			})
+			text = ref + " in " + k.Variable
+			if k.PastNotAfter {
+				text += "; past its end date (firmware does not check)"
+			}
+		}
+		if k.Owner != "" {
+			text += "; owner " + k.Owner
+		}
+		host.Properties = append(host.Properties, Property{"clavesight:secure-boot-key", text})
 	}
 }
 

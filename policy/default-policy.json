@@ -211,6 +211,21 @@
       "P-384":           { "classification": "recommended" },
       "P-521":           { "classification": "recommended" },
       "ECDHE":           { "classification": "recommended" }
+    },
+    "software-signing": {
+      "RSA":             { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "RSA-2048":        { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "RSA-3072":        { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "RSA-4096":        { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "ECDSA":           { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "P-256":           { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "P-384":           { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "P-521":           { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "brainpoolP256r1": { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "brainpoolP384r1": { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "brainpoolP512r1": { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "Ed25519":         { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" },
+      "Ed448":           { "classification": "acceptable", "reason": "the publisher (the distribution, vendor or firmware maker) must move to a post-quantum key, not you" }
     }
   }
 }
