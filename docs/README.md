@@ -1242,7 +1242,30 @@ What each can do is read from its class files whether or not anything
 uses it, as for every other library; for Bouncy Castle only `bcprov` (or
 `bc-fips`) holds the algorithms, and the other parts use them. These are not counted in
 the answers because a Java program does its TLS through its Java
-installation, which is counted, unless it chooses otherwise. Like
+installation, which is counted, unless it chooses otherwise.
+
+The exception is **Bouncy Castle's TLS part** (`bctls`, or the FIPS
+edition `bctls-fips`): a whole TLS stack that a Java program can use
+instead of Java's own, so it is a row of this table, named "Bouncy
+Castle TLS", and counts in the TLS answer. It is judged on what its
+class files hold, not its version:
+
+| Found | Answer | Rule (built-in verdict) |
+|---|---|---|
+| `X25519MLKEM768` first in its default list (1.87 and later) | ready | `Bouncy-Castle-TLS-with-ML-KEM` (recommended) |
+| `X25519MLKEM768` in its default list after the classical groups (1.81 to 1.86) | ready | `Bouncy-Castle-TLS-ML-KEM-after-classical` (acceptable) |
+| no `X25519MLKEM768` (1.80 and older), or the FIPS edition | not ready | `Bouncy-Castle-TLS-without-ML-KEM` (non-compliant) |
+
+Versions 1.81 to 1.86 offer `X25519MLKEM768` by default but last, with
+only an x25519 key share, so a client gets ML-KEM only from a server that
+prefers it (OpenSSL 3.5 does, asking for it with a HelloRetryRequest).
+A server following the client's order gives x25519. As a server, every
+version from 1.81 follows the client's order, so a client that offers
+ML-KEM first gets it. The FIPS edition names the group but, with
+`bc-fips` (2.1.3, which has no ML-KEM), offers none. A program that sets
+its own list (`jdk.tls.namedGroups`, or in its code) is not seen.
+
+Like
 Libgcrypt, Bouncy Castle's algorithms part is judged on whether it has
 ML-KEM, read from its class files rather than its version:
 `Bouncy-Castle-with-ML-KEM` (recommended) or
@@ -1916,7 +1939,8 @@ offers ML-KEM by default and non-compliant if it offers nothing
 post-quantum; one offering the pre-standard Kyber draft (Go 1.23) is
 non-compliant, as Kyber draft is in a network scan. GnuTLS, NSS,
 Libgcrypt and libssh are classified by version too (see above), and
-Bouncy Castle's `bcprov` on having ML-KEM; Nettle and liboqs are listed
+Bouncy Castle's `bcprov` on having ML-KEM and `bctls` on what its TLS
+offers by default (see above); Nettle and liboqs are listed
 but not assessed. A policy file can change this (the `host` section of
 `algorithms`, or the `OpenSSL-…` and `Java-…` primitives).
 
@@ -1967,7 +1991,9 @@ for what software brings with it, outside the system's own folders:
   files, including archives inside archives, such as a web application's
   `WEB-INF/lib`): Bouncy Castle, Conscrypt, Netty tcnative, Amazon
   Corretto Crypto Provider and Tink, with their version and, from their
-  class files, whether they have ML-KEM, ML-DSA or SLH-DSA. A copy renamed
+  class files, whether they have ML-KEM, ML-DSA or SLH-DSA (for Bouncy
+  Castle's TLS part, also whether its TLS offers `X25519MLKEM768`, and
+  where in its default list). A copy renamed
   inside another program ("shaded") is found when its original package
   path is kept;
 - **Go programs**, which carry their own TLS rather than the system's.

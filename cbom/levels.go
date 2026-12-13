@@ -162,7 +162,7 @@ func keyExchangeParts(primitives []string) []string {
 	parts := []string{}
 	for _, primitive := range primitives {
 		if strings.HasPrefix(primitive, "ML-KEM") || strings.HasPrefix(primitive, "FFDH") ||
-			curveLevels[primitive] > 0 || primitive == "sntrup761" || primitive == "Kyber-draft" {
+			curveLevels[primitive] > 0 || primitive == "sntrup761" || primitive == "Kyber-draft" || primitive == "Pre-standard-ML-KEM" {
 			parts = append(parts, primitive)
 		}
 	}

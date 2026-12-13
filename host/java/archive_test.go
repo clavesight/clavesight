@@ -80,3 +80,53 @@ func TestScanArchive(t *testing.T) {
 		t.Error("a damaged archive gave no error")
 	}
 }
+
+// TestBouncyCastleTLS checks that Bouncy Castle's TLS part is read for
+// the hybrid group and its place in the default list, as the real jars
+// hold them (bctls.go): absent (1.80), offered after the classical groups
+// (1.81 to 1.86), offered first (1.87), and the FIPS edition, whose
+// manifest also says "bctls" and which offers no ML-KEM.
+func TestBouncyCastleTLS(t *testing.T) {
+	manifest := func(version string) []byte {
+		return []byte("Manifest-Version: 1.0\r\nBundle-SymbolicName: bctls\r\nBundle-Version: " + version + "\r\n\r\n")
+	}
+	// Made-up class files holding only the bytes that matter.
+	groupsWithout := []byte("\x00\x0cMLKEM768\x00\x06x25519")
+	groupsWith := []byte("\x00\x0eX25519MLKEM768\x00\x06x25519")
+	defaultsClassicalFirst := []byte{0x59, 0x03, 0x10, 0x1D, 0x4F}    // dup, iconst_0, bipush 29, iastore
+	defaultsHybridFirst := []byte{0x59, 0x03, 0x11, 0x11, 0xEC, 0x4F} // dup, iconst_0, sipush 4588, iastore
+	jar := func(version string, groups, defaults []byte, multiRelease bool) []byte {
+		files := map[string][]byte{"META-INF/MANIFEST.MF": manifest(version)}
+		prefix := ""
+		if multiRelease {
+			prefix = "META-INF/versions/9/" // only the Java 9 copy is read here
+		}
+		files[prefix+"org/bouncycastle/tls/NamedGroup.class"] = groups
+		files[prefix+"org/bouncycastle/jsse/provider/NamedGroupInfo.class"] = defaults
+		return makeZip(t, files)
+	}
+	tests := []struct {
+		name, version string
+		jar           []byte
+		artifact      string
+		want          []string
+	}{
+		{"1.80", "1.80", jar("1.80", groupsWithout, defaultsClassicalFirst, false), "bctls", []string{CapabilityBCTLS}},
+		{"1.84", "1.84", jar("1.84", groupsWith, defaultsClassicalFirst, false), "bctls", []string{CapabilityBCTLS, CapabilityBCTLSHybridLater}},
+		{"1.87", "1.87", jar("1.87", groupsWith, defaultsHybridFirst, true), "bctls", []string{CapabilityBCTLS, CapabilityBCTLSHybridFirst}},
+		{"FIPS", "2.1.25", jar("2.1.25", groupsWith, defaultsClassicalFirst, false), "bctls-fips", []string{CapabilityBCTLS}},
+		{"not TLS", "1.87", makeZip(t, map[string][]byte{"META-INF/MANIFEST.MF": manifest("1.87")}), "bctls", []string{}},
+	}
+	for _, test := range tests {
+		path := filepath.Join(t.TempDir(), "bctls.jar")
+		os.WriteFile(path, test.jar, 0o644)
+		found, err := ScanArchive(path, path)
+		if err != nil || len(found) != 1 {
+			t.Fatalf("%s: %v %v", test.name, found, err)
+		}
+		l := found[0]
+		if l.Artifact != test.artifact || l.Version != test.version || strings.Join(l.Capabilities, "|") != strings.Join(test.want, "|") {
+			t.Errorf("%s: got %s %s %q, want %s %s %q", test.name, l.Artifact, l.Version, l.Capabilities, test.artifact, test.version, test.want)
+		}
+	}
+}

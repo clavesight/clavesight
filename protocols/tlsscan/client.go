@@ -417,9 +417,10 @@ func describeOfferedSuite(id uint16) CipherSuiteReport {
 }
 
 // describeOfferedGroup describes a key exchange group a client offered.
-// The TLS 1.3 table is checked first, then the older curves.
+// The TLS 1.3 table is checked first, then the older curves, then the
+// numbers ML-KEM had before it was standardised.
 func describeOfferedGroup(id uint16) GroupReport {
-	for _, table := range [][]groupInfo{tls13Groups, legacyCurves} {
+	for _, table := range [][]groupInfo{tls13Groups, legacyCurves, preStandardGroups} {
 		for _, group := range table {
 			if group.ID == id {
 				return GroupReport{ID: hexID(id), Name: group.Name, Type: group.Type, Primitives: group.Primitives}

@@ -3,8 +3,10 @@ package hostscan
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
 )
 
@@ -90,5 +92,44 @@ func TestClassifyBouncyCastle(t *testing.T) {
 	old := report.JavaLibraries[1]
 	if item := JavaLibraryItem(old) + " (" + old.Reason + ")"; !slices.Contains(report.NonCompliant, item) {
 		t.Errorf("findings %q lack %q", report.NonCompliant, item)
+	}
+}
+
+// TestBouncyCastleTLSPart checks that Bouncy Castle's TLS part counts in
+// the TLS answer and is judged by the policy on what its TLS offers by
+// default (java/bctls.go), and that the other parts stay out of the answer.
+func TestBouncyCastleTLSPart(t *testing.T) {
+	report := &Report{JavaLibraries: []JavaLibrary{
+		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bctls.jar",
+			Capabilities: []string{"ML-KEM", java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}},
+		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.84", Archive: "/b.jar", Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridLater}},
+		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.80", Archive: "/c.jar", Capabilities: []string{java.CapabilityBCTLS}},
+		{Name: "Bouncy Castle", Artifact: "bctls-fips", Version: "2.1.25", Archive: "/d.jar", Capabilities: []string{java.CapabilityBCTLS}},
+		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", Capabilities: []string{"ML-KEM"}},
+	}}
+	summariseReadiness(report, nil, nil)
+	classify(report, policy.Default())
+
+	got := []string{}
+	for _, part := range report.PQReadiness.Parts {
+		got = append(got, part.What+" "+part.Path+" "+part.PostQuantum)
+	}
+	want := []string{
+		"Bouncy Castle TLS 1.87 (bctls) /opt/shop.war!WEB-INF/lib/bctls.jar yes",
+		"Bouncy Castle TLS 1.84 (bctls) /b.jar yes",
+		"Bouncy Castle TLS 1.80 (bctls) /c.jar no",
+		"Bouncy Castle TLS 2.1.25 (bctls-fips) /d.jar no",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("parts:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if report.PQReadiness.TLS != ReadyPartly {
+		t.Errorf("TLS answer %q, want partly", report.PQReadiness.TLS)
+	}
+	verdicts := []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.NonCompliant, policy.Recommended}
+	for i, l := range report.JavaLibraries {
+		if l.Classification != verdicts[i] {
+			t.Errorf("%s (%s): got %q, want %q", l.Version, l.Artifact, l.Classification, verdicts[i])
+		}
 	}
 }

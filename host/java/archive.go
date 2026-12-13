@@ -92,13 +92,17 @@ type javaLibrary struct {
 // pqCapabilities are the post-quantum class name markers.
 var pqCapabilities = map[string]string{"mlkem": "ML-KEM", "mldsa": "ML-DSA", "slhdsa": "SLH-DSA"}
 
+// bouncyCastle is Bouncy Castle's name in the table, for the checks
+// that apply to it alone (bctls.go).
+const bouncyCastle = "Bouncy Castle"
+
 // javaLibraries is the table, checked against the real jars from Maven
 // Central (December 2026) where marked.
 var javaLibraries = []javaLibrary{
 	// Bouncy Castle: bcprov (the provider), bctls (TLS), bcpkix, bcutil,
 	// bc-fips (the FIPS edition, "bcfips"). Checked: bcprov-jdk18on 1.87,
 	// bctls-jdk18on 1.87, bcprov-jdk15on 1.70, bc-fips 2.1.3.
-	{name: "Bouncy Castle", groups: []string{"org.bouncycastle"},
+	{name: bouncyCastle, groups: []string{"org.bouncycastle"},
 		bundles: []string{"bcprov", "bctls", "bcpkix", "bcutil", "bcfips", "bctls-fips", "bcpkix-fips", "bcpg", "bcmail", "bcjmail"},
 		files: []string{"bcprov-*.jar", "bctls-*.jar", "bcpkix-*.jar", "bcutil-*.jar", "bc-fips-*.jar", "bctls-fips-*.jar", "bcpkix-fips-*.jar",
 			"bcmail-*.jar", "bcjmail-*.jar", "bcpg-*.jar"},
@@ -143,6 +147,7 @@ type archiveFacts struct {
 	classFolders map[string]bool // table entries whose class files are present
 	topLevel     map[string]bool // … at the top of the archive, not moved (shaded) under another package
 	capabilities map[string]bool // capability markers found in class names
+	bcTLS        bcTLSFacts      // Bouncy Castle's TLS classes (bctls.go)
 	nested       []*zip.File     // archives inside it
 }
 
@@ -163,6 +168,7 @@ func scanZip(r *zip.Reader, archivePath, inside, fileName string, depth int) []A
 		case IsArchive(name) && depth < maxArchiveDepth:
 			facts.nested = append(facts.nested, f)
 		case strings.HasSuffix(name, ".class"):
+			readBCTLSClass(f, name, &facts.bcTLS) // only two of Bouncy Castle's classes are read
 			for i, library := range javaLibraries {
 				if strings.Contains(name, library.classes) {
 					facts.classFolders[javaLibraries[i].name] = true
@@ -242,6 +248,13 @@ func identify(facts archiveFacts, archivePath, inside, fileName string) []Archiv
 			if facts.capabilities[marker] && library.capabilities[marker] != "" {
 				result.Capabilities = append(result.Capabilities, library.capabilities[marker])
 			}
+		}
+		if library.name == bouncyCastle {
+			// The FIPS edition's manifest says "bctls", like the other.
+			if result.Artifact == "bctls" && isBCTLSFIPS(result.Artifact, result.Version) {
+				result.Artifact = "bctls-fips"
+			}
+			result.Capabilities = append(result.Capabilities, bcTLSCapabilities(facts.bcTLS, strings.Contains(result.Artifact, "fips"))...)
 		}
 		found = append(found, result)
 	}

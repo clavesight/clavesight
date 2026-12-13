@@ -243,7 +243,9 @@ finds:
   Go version, whether it uses TLS, and any settings that undo Go's
   post-quantum defaults;
 - **Java installations** and **cryptography libraries inside Java archives**
-  (Bouncy Castle and others, including archives inside archives);
+  (Bouncy Castle and others, including archives inside archives). Bouncy
+  Castle's TLS part counts as a TLS stack: two of its class files say
+  whether it offers `X25519MLKEM768`, and whether first;
 - **SSH clients** with their own cryptography, such as PuTTY and WinSCP;
 - **.NET programs** whose target framework or settings keep them below
   TLS 1.3.

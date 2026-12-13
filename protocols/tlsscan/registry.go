@@ -376,6 +376,7 @@ const (
 	groupHybridPQ        = "hybrid post-quantum (ML-KEM + elliptic curve)"
 	groupPostQuantum     = "post-quantum (ML-KEM only)"
 	groupObsoleteDraftPQ = "obsolete draft post-quantum hybrid"
+	groupPreStandardPQ   = "ML-KEM under a pre-standard number"
 )
 
 // tls13Groups are the groups we test for TLS 1.3. They are offered in this
@@ -420,6 +421,26 @@ var legacyCurves = []groupInfo{
 	{0x0016, "secp256k1", groupEllipticCurve, []string{"secp256k1"}},
 	{0x0015, "secp224r1", groupEllipticCurve, []string{"P-224"}},
 	{0x0013, "secp192r1", groupEllipticCurve, []string{"P-192"}},
+}
+
+// preStandardGroups are numbers some software gave pure ML-KEM before
+// IANA assigned 0x0200-0x0202. They are never offered by the scan (no
+// server is expected to choose them), only named when a client offers
+// one, so it is classified rather than "unknown": a server that knows
+// only the standard numbers will not choose them, so the client gets no
+// post-quantum key exchange from them. They are not counted as
+// post-quantum, like the Kyber draft.
+var preStandardGroups = []groupInfo{
+	// Bouncy Castle 1.80 and older (org.bouncycastle.tls.NamedGroup):
+	// the numbers spell the size. 1.81 moved to IANA's numbers.
+	{0x0512, "MLKEM512 (pre-standard number)", groupPreStandardPQ, []string{"Pre-standard-ML-KEM"}},
+	{0x0768, "MLKEM768 (pre-standard number)", groupPreStandardPQ, []string{"Pre-standard-ML-KEM"}},
+	{0x1024, "MLKEM1024 (pre-standard number)", groupPreStandardPQ, []string{"Pre-standard-ML-KEM"}},
+	// The Open Quantum Safe project's numbers, used by older releases
+	// of its OpenSSL provider and kept by Bouncy Castle as OQS_mlkem*.
+	{0x0247, "OQS mlkem512 (pre-standard number)", groupPreStandardPQ, []string{"Pre-standard-ML-KEM"}},
+	{0x0248, "OQS mlkem768 (pre-standard number)", groupPreStandardPQ, []string{"Pre-standard-ML-KEM"}},
+	{0x0249, "OQS mlkem1024 (pre-standard number)", groupPreStandardPQ, []string{"Pre-standard-ML-KEM"}},
 }
 
 // Group numbers we need to refer to by name in the code.
@@ -718,7 +739,7 @@ func AllPrimitives() []string {
 	for _, suite := range pskCipherSuites {
 		all = append(all, cipherSuitePrimitives(suite)...)
 	}
-	for _, group := range append(append([]groupInfo{}, tls13Groups...), legacyCurves...) {
+	for _, group := range append(append(append([]groupInfo{}, tls13Groups...), legacyCurves...), preStandardGroups...) {
 		all = append(all, group.Primitives...)
 	}
 	for _, scheme := range signatureSchemes {
@@ -744,7 +765,7 @@ func AllAlgorithmNames() []string {
 			names = append(names, suite.Name)
 		}
 	}
-	for _, list := range [][]groupInfo{tls13Groups, legacyCurves} {
+	for _, list := range [][]groupInfo{tls13Groups, legacyCurves, preStandardGroups} {
 		for _, group := range list {
 			names = append(names, group.Name)
 		}

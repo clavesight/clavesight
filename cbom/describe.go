@@ -55,9 +55,10 @@ var postQuantumLevels = map[string]int{
 // that may still resist quantum attack (or are unknown), so no level is
 // given at all rather than 0.
 var unratedPrimitives = map[string]bool{
-	"sntrup761":   true, // post-quantum, but not NIST-standardised
-	"Kyber-draft": true, // pre-standard version of ML-KEM
-	"GSS-API":     true, // Kerberos: depends on what Kerberos uses
+	"sntrup761":           true, // post-quantum, but not NIST-standardised
+	"Kyber-draft":         true, // pre-standard version of ML-KEM
+	"Pre-standard-ML-KEM": true, // ML-KEM under a number from before IANA's
+	"GSS-API":             true, // Kerberos: depends on what Kerberos uses
 }
 
 // describeAlgorithm fills in CycloneDX's algorithm properties.
@@ -136,7 +137,7 @@ func describeAlgorithm(role string, primitives []string, parameterSet string) *A
 // anything post-quantum, including hybrids.
 func isKEM(primitives []string) bool {
 	for _, primitive := range primitives {
-		if strings.HasPrefix(primitive, "ML-KEM") || primitive == "Kyber-draft" || primitive == "sntrup761" {
+		if strings.HasPrefix(primitive, "ML-KEM") || primitive == "Kyber-draft" || primitive == "Pre-standard-ML-KEM" || primitive == "sntrup761" {
 			return true
 		}
 	}

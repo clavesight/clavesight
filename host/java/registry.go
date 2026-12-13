@@ -58,11 +58,21 @@ const (
 	PrimitiveBouncyCastleNoPQ = "Bouncy-Castle-without-ML-KEM"
 )
 
+// The policy's rule names for Bouncy Castle's TLS part (bctls, or
+// bctls-fips), which is a TLS stack of its own and counts in the TLS
+// answer (see bctls.go for what each version does).
+const (
+	PrimitiveBCTLSFirst   = "Bouncy-Castle-TLS-with-ML-KEM"            // X25519MLKEM768 offered first (1.87 and later)
+	PrimitiveBCTLSLater   = "Bouncy-Castle-TLS-ML-KEM-after-classical" // offered after the classical groups (1.81 to 1.86)
+	PrimitiveBCTLSWithout = "Bouncy-Castle-TLS-without-ML-KEM"         // not offered (1.80 and older, the FIPS edition)
+)
+
 // AllPrimitives lists every primitive this package can give, so the
 // policy tests can check that the built-in policy classifies them all.
 func AllPrimitives() []string {
 	return []string{primitiveJava7, primitiveJava8, primitiveJava9, primitiveJava24, primitiveJava27, primitiveFIPSNSS, primitiveTLSMLKEMOff,
-		primitiveTLSMLKEMBackport, PrimitiveBouncyCastlePQ, PrimitiveBouncyCastleNoPQ}
+		primitiveTLSMLKEMBackport, PrimitiveBouncyCastlePQ, PrimitiveBouncyCastleNoPQ,
+		PrimitiveBCTLSFirst, PrimitiveBCTLSLater, PrimitiveBCTLSWithout}
 }
 
 // version is a Java version split into the numbers that matter.

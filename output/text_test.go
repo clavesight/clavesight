@@ -6,6 +6,7 @@ package output
 import (
 	"bytes"
 	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
 	"strings"
 	"testing"
@@ -472,7 +473,8 @@ func TestSignatureNote(t *testing.T) {
 // counted are a section of their own near the end, OTHER CRYPTOGRAPHY
 // LIBRARIES, best first by the policy's verdict. A library inside a Java archive is named with its part
 // ("bcprov", also from "org.bouncycastle:bcpkix-jdk18on"), with what the
-// part is. DISK SEARCH comes
+// part is; Bouncy Castle's TLS part is a TLS stack, in the table, not
+// among the others. DISK SEARCH comes
 // straight after the summary lines, and the other findings near the end.
 // It also checks that a Linux machine's locally added roots are not said
 // to come from group policy.
@@ -485,9 +487,12 @@ func TestHostCryptographyFound(t *testing.T) {
 		GoPrograms: []hostscan.GoProgram{{Path: "/usr/bin/quiet", GoVersion: "go1.27.4"}},
 		JavaLibraries: []hostscan.JavaLibrary{
 			{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.80", Archive: "/usr/share/java/bcprov-1.80.jar", Classification: "recommended"},
-			{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcpkix-jdk18on", Version: "1.80", Archive: "/opt/app/bcpkix.jar"}},
+			{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcpkix-jdk18on", Version: "1.80", Archive: "/opt/app/bcpkix.jar"},
+			{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/app/shop.war", Inside: "WEB-INF/lib/bctls.jar",
+				Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}, Classification: "recommended"}},
 		PQReadiness: &hostscan.PQReadiness{TLS: hostscan.ReadyPartly, SSH: hostscan.ReadyNone, Parts: []hostscan.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 3.5.9", Path: "/usr/lib/libcrypto.so.3", PostQuantum: hostscan.ReadyYes, Why: "has ML-KEM"},
+			{Protocol: "TLS", What: "Bouncy Castle TLS 1.87 (bctls)", Path: "/opt/app/shop.war!WEB-INF/lib/bctls.jar", PostQuantum: hostscan.ReadyYes, Why: "offers X25519MLKEM768 first by default"},
 			{Protocol: "TLS", What: "Java 17.0.19", Path: "/usr/lib/jvm/java-17", PostQuantum: hostscan.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
 		TrustStores: []hostscan.TrustStore{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1,
 			Roots: []hostscan.TrustedRoot{{Subject: "CN=Our Root", Source: hostscan.SourceAddedLocally, AddedFrom: "/usr/local/share/ca-certificates",
@@ -500,7 +505,7 @@ func TestHostCryptographyFound(t *testing.T) {
 	}
 	text := out.String()
 	order := []string{"Policy:", "Post-quantum status:", "DISK SEARCH", "Searched:", "TLS AND SSH SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
-		"OpenSSL 3.5.9", "Java 17.0.19",
+		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "recommended", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
 		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.\n", "NAME", "WHAT IT IS",
 		"Libgcrypt 1.11.0", "can do: ML-KEM", "recommended",
@@ -519,6 +524,11 @@ func TestHostCryptographyFound(t *testing.T) {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("%q should not be in:\n%s", unwanted, text)
 		}
+	}
+	// Bouncy Castle's TLS part is counted, so it is not repeated among the
+	// other libraries.
+	if strings.Count(text, "shop.war!WEB-INF/lib/bctls.jar") != 1 {
+		t.Errorf("bctls should be listed once, in TLS AND SSH SOFTWARE:\n%s", text)
 	}
 }
 

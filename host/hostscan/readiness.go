@@ -260,6 +260,28 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		r.Parts = append(r.Parts, part)
 	}
 
+	// Bouncy Castle's TLS part, found inside Java archives (java/bctls.go).
+	for _, l := range report.JavaLibraries {
+		if !IsBouncyCastleTLS(l) {
+			continue
+		}
+		part := PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + JavaLibraryPart(l) + ")",
+			Path: JavaLibraryPath(l), usedFile: l.Archive}
+		primitive := BouncyCastleTLSPrimitive(l)
+		switch primitive {
+		case java.PrimitiveBCTLSFirst:
+			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 first by default"
+		case java.PrimitiveBCTLSLater:
+			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 by default, but after the classical groups: used only when the server prefers it"
+		case java.PrimitiveBCTLSWithout:
+			part.PostQuantum, part.Why = ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)"
+			if strings.Contains(JavaLibraryPart(l), "fips") {
+				part.Why = "the FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM"
+			}
+		}
+		r.Parts = append(r.Parts, part)
+	}
+
 	// .NET Framework programs that will not use TLS 1.3: one entry each.
 	for _, d := range report.DotNetPrograms {
 		r.Parts = append(r.Parts, PQPart{Protocol: "TLS", What: ".NET Framework program " + filepath.Base(d.Path),

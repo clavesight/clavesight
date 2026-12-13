@@ -218,3 +218,24 @@ func TestIsGREASE(t *testing.T) {
 		}
 	}
 }
+
+// TestPreStandardGroupNames checks that the numbers ML-KEM had before
+// IANA's are named when a client offers them (Bouncy Castle 1.80 offered
+// MLKEM768 as 0x0768), are not counted as post-quantum, and are never
+// offered by the scan itself.
+func TestPreStandardGroupNames(t *testing.T) {
+	group := describeOfferedGroup(0x0768)
+	if group.Name != "MLKEM768 (pre-standard number)" || group.IsPostQuantum() || len(group.Primitives) != 1 || group.Primitives[0] != "Pre-standard-ML-KEM" {
+		t.Errorf("0x0768 gave %+v", group)
+	}
+	if group := describeOfferedGroup(0x0201); group.Name != "MLKEM768" || !group.IsPostQuantum() {
+		t.Errorf("the standard number 0x0201 gave %+v", group)
+	}
+	for _, pre := range preStandardGroups {
+		for _, offered := range groupIDs(tls13Groups) {
+			if pre.ID == offered {
+				t.Errorf("%s is offered by the scan", pre.Name)
+			}
+		}
+	}
+}

@@ -61,6 +61,9 @@
     "Go-TLS-ML-KEM":          { "classification": "recommended" },
     "Bouncy-Castle-without-ML-KEM": { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
     "Bouncy-Castle-with-ML-KEM":    { "classification": "recommended" },
+    "Bouncy-Castle-TLS-with-ML-KEM":            { "classification": "recommended" },
+    "Bouncy-Castle-TLS-ML-KEM-after-classical": { "classification": "acceptable",    "reason": "offers X25519MLKEM768 only after the classical groups, so only a server that prefers it uses it" },
+    "Bouncy-Castle-TLS-without-ML-KEM":         { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
 
     "X25519":          { "classification": "non-compliant", "reason": "quantum-vulnerable" },
     "X448":            { "classification": "non-compliant", "reason": "quantum-vulnerable" },
@@ -93,6 +96,7 @@
     "ML-KEM-1024": { "classification": "recommended" },
     "sntrup761":   { "classification": "acceptable",    "reason": "post-quantum, but not NIST-standardised" },
     "Kyber-draft": { "classification": "non-compliant", "reason": "obsolete pre-standard draft of ML-KEM" },
+    "Pre-standard-ML-KEM": { "classification": "non-compliant", "reason": "ML-KEM under a pre-standard group number, which servers that know only the standard number will not choose" },
     "GSS-API":     { "classification": "acceptable",    "reason": "strength depends on the Kerberos setup, which is not assessed" },
 
     "ECDHE":             { "classification": "non-compliant", "reason": "quantum-vulnerable" },

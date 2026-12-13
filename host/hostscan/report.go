@@ -839,8 +839,9 @@ type JavaLibrary struct {
 	Capabilities []string `json:"capabilities"`
 
 	// Classification and Reason: the policy's verdict, for Bouncy
-	// Castle's algorithms part (bcprov, bc-fips) only; empty for the
-	// other parts, which use those algorithms, and other libraries.
+	// Castle's algorithms part (bcprov, bc-fips) and TLS part (bctls,
+	// bctls-fips) only; empty for the other parts, which use those
+	// algorithms, and other libraries.
 	Classification string `json:"classification,omitempty"`
 	Reason         string `json:"reason,omitempty"`
 }

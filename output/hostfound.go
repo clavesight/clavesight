@@ -149,6 +149,11 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 	for _, d := range report.DotNetPrograms {
 		verdicts[d.Path] = policyColumn(d.Classification, d.Reason, nil)
 	}
+	for _, l := range report.JavaLibraries {
+		if hostscan.IsBouncyCastleTLS(l) && l.Classification != "" {
+			verdicts[hostscan.JavaLibraryPath(l)] = policyColumn(l.Classification, l.Reason, nil)
+		}
+	}
 	for _, server := range report.SSHServers {
 		if server.Classification != "" {
 			verdicts[server.Path] = policyColumn(server.Classification, server.Reason, nil)
@@ -215,6 +220,9 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 			strings.Join(about, "; "), classification(l.Path), pathText(l.Path)})
 	}
 	for _, l := range report.JavaLibraries {
+		if counted[hostscan.JavaLibraryPath(l)] {
+			continue // Bouncy Castle's TLS part, in the table above
+		}
 		about := "inside a Java archive"
 		if part := bouncyCastleParts[hostscan.JavaLibraryPart(l)]; part != "" && l.Name == "Bouncy Castle" {
 			about += "; " + part
@@ -222,10 +230,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 		if len(l.Capabilities) > 0 {
 			about += "; can do: " + strings.Join(l.Capabilities, ", ")
 		}
-		where := l.Archive
-		if l.Inside != "" {
-			where += "!" + l.Inside
-		}
+		where := hostscan.JavaLibraryPath(l)
 		// The part as well as the name: one library is often several
 		// archives ("Bouncy Castle 1.80 (bcprov)", "... (bcpkix)").
 		name := strings.TrimSpace(l.Name + " " + l.Version)

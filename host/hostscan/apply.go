@@ -220,13 +220,38 @@ func JavaLibraryPart(l JavaLibrary) string {
 	return part
 }
 
+// JavaLibraryPath gives where a library inside a Java archive is: the
+// archive on disk, then "!" and the path within it, if it is inside
+// another archive ("/opt/shop.war!WEB-INF/lib/bctls.jar").
+func JavaLibraryPath(l JavaLibrary) string {
+	if l.Inside != "" {
+		return l.Archive + "!" + l.Inside
+	}
+	return l.Archive
+}
+
 // JavaLibraryItem names a library inside a Java archive in the findings.
 func JavaLibraryItem(l JavaLibrary) string {
-	where := l.Archive
-	if l.Inside != "" {
-		where += "!" + l.Inside
+	return strings.TrimSpace(l.Name+" "+l.Version) + " (" + JavaLibraryPart(l) + ", " + JavaLibraryPath(l) + ")"
+}
+
+// IsBouncyCastleTLS says whether a library inside a Java archive is
+// Bouncy Castle's TLS part (bctls, bctls-fips, or a bundle or shaded copy
+// that holds its TLS code): a TLS stack, counted in the TLS answer.
+func IsBouncyCastleTLS(l JavaLibrary) bool {
+	return l.Name == "Bouncy Castle" && slices.Contains(l.Capabilities, java.CapabilityBCTLS)
+}
+
+// BouncyCastleTLSPrimitive gives Bouncy Castle's TLS part its policy
+// primitive, from what its class files hold (java/bctls.go).
+func BouncyCastleTLSPrimitive(l JavaLibrary) string {
+	switch {
+	case slices.Contains(l.Capabilities, java.CapabilityBCTLSHybridFirst):
+		return java.PrimitiveBCTLSFirst
+	case slices.Contains(l.Capabilities, java.CapabilityBCTLSHybridLater):
+		return java.PrimitiveBCTLSLater
 	}
-	return strings.TrimSpace(l.Name+" "+l.Version) + " (" + JavaLibraryPart(l) + ", " + where + ")"
+	return java.PrimitiveBCTLSWithout
 }
 
 // GoItem names a Go program in the findings.
@@ -391,17 +416,22 @@ func classify(report *Report, p *policy.Policy) {
 		}
 	}
 
-	// Bouncy Castle's algorithms part, judged on having ML-KEM's classes.
-	// The other parts (bcpkix, bcmail, ...) hold no algorithms of their
-	// own, and the other libraries found in archives have no rules yet.
+	// Bouncy Castle's algorithms part, judged on having ML-KEM's classes,
+	// and its TLS part, judged on what its TLS offers by default. The
+	// other parts (bcpkix, bcmail, ...) hold no algorithms of their own,
+	// and the other libraries found in archives have no rules yet.
 	for i := range report.JavaLibraries {
 		l := &report.JavaLibraries[i]
-		if part := JavaLibraryPart(*l); l.Name != "Bouncy Castle" || (part != "bcprov" && part != "bc-fips") {
+		var primitive string
+		switch part := JavaLibraryPart(*l); {
+		case IsBouncyCastleTLS(*l):
+			primitive = BouncyCastleTLSPrimitive(*l)
+		case l.Name != "Bouncy Castle" || (part != "bcprov" && part != "bc-fips"):
 			continue
-		}
-		primitive := java.PrimitiveBouncyCastleNoPQ
-		if slices.Contains(l.Capabilities, "ML-KEM") {
+		case slices.Contains(l.Capabilities, "ML-KEM"):
 			primitive = java.PrimitiveBouncyCastlePQ
+		default:
+			primitive = java.PrimitiveBouncyCastleNoPQ
 		}
 		verdict := p.Classify(policy.ProtocolHost, l.Name, []string{primitive})
 		l.Classification, l.Reason = verdict.Classification, verdict.Reason
