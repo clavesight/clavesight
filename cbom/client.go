@@ -25,17 +25,16 @@ func BuildClient(report *listener.Report) *BOM {
 	switch {
 	case report.TLS != nil:
 		b.addTLSClient(report.TLS)
-		b.addFindings(report.TLS.NonCompliant, report.TLS.NotCoveredByPolicy, report.TLS.Notes, report.TLS.Problems)
+		b.addNotes(report.TLS.Notes, report.TLS.Problems)
 	case report.SSH != nil:
 		b.addSSHClient(report.SSH)
-		b.addFindings(report.SSH.NonCompliant, report.SSH.NotCoveredByPolicy, report.SSH.Notes, report.SSH.Problems)
+		b.addNotes(report.SSH.Notes, report.SSH.Problems)
 	case report.IKE != nil:
 		b.addIKEClient(report.IKE)
-		b.addFindings(report.IKE.NonCompliant, report.IKE.NotCoveredByPolicy, report.IKE.Notes, report.IKE.Problems)
+		b.addNotes(report.IKE.Notes, report.IKE.Problems)
 	default:
-		b.addFindings(nil, nil, nil, report.Problems)
+		b.addNotes(nil, report.Problems)
 	}
-	b.addPolicy(report.Policy)
 	return b.bom
 }
 
@@ -93,7 +92,7 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 	for _, g := range report.Groups {
 		ref := b.addAlgorithm(algorithm{
 			name: g.Name, role: roleKeyExchange, primitives: g.Primitives,
-			classification: g.Classification, reason: g.Reason, ianaID: g.ID,
+			ianaID: g.ID,
 		})
 		allGroups = append(allGroups, ref)
 		if g.Type == "elliptic curve" || g.Type == "finite-field Diffie-Hellman" {
@@ -105,7 +104,7 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 		for _, s := range list {
 			ref := b.addAlgorithm(algorithm{
 				name: s.Name, role: roleSignature, primitives: s.Primitives,
-				classification: s.Classification, reason: s.Reason, ianaID: s.ID,
+				ianaID: s.ID,
 			})
 			if !contains(schemes, ref) {
 				schemes = append(schemes, ref)
@@ -130,7 +129,6 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 		// older versions.
 		suites := []CipherSuite{}
 		properties := []Property{{"clavesight:role", "client"}}
-		properties = append(properties, classificationProperties(version.Classification, version.Reason)...)
 		for _, suite := range report.CipherSuites {
 			if suite.IsTLS13() != isTLS13 {
 				continue
@@ -139,9 +137,6 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 				Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
 				Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
 			})
-			if suite.Classification != "" {
-				properties = append(properties, Property{"clavesight:cipher-suite", suite.Name + ": " + classText(suite.Classification, suite.Reason)})
-			}
 		}
 
 		// CycloneDX's protocol types include "tls" but not SSL 3.0 or
@@ -175,13 +170,11 @@ func (b *builder) addSSHClient(report *sshscan.ClientReport) {
 	for _, kex := range report.KeyExchange {
 		refs = append(refs, b.addAlgorithm(algorithm{
 			name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
-			classification: kex.Classification, reason: kex.Reason,
 		}))
 	}
 	for _, a := range report.HostKeyAlgorithms {
 		refs = append(refs, b.addAlgorithm(algorithm{
 			name: a.Name, role: roleSignature, primitives: a.Primitives,
-			classification: a.Classification, reason: a.Reason,
 		}))
 	}
 
@@ -214,7 +207,7 @@ func (b *builder) addSSHClient(report *sshscan.ClientReport) {
 // addIKEClient adds a protocol component for the IKE version the client
 // offered. For IKEv2 it lists every algorithm from all the proposals, by
 // transform type, as the server CBOM does; for IKEv1 the component only
-// carries the classification and the offers, as text.
+// carries the offers, as text.
 func (b *builder) addIKEClient(report *ikescan.ClientReport) {
 	properties := []Property{{"clavesight:role", "client"}}
 	for _, feature := range report.Features {
@@ -225,7 +218,6 @@ func (b *builder) addIKEClient(report *ikescan.ClientReport) {
 	}
 
 	if report.Version == "IKEv1" {
-		properties = append(properties, classificationProperties(report.IKEv1Class, report.IKEv1Reason)...)
 		for _, transform := range report.IKEv1Transforms {
 			properties = append(properties, Property{"clavesight:ikev1-transform", transform})
 		}

@@ -9,7 +9,7 @@ package cbom
 //     openssl.cnf facts are its properties.
 //   - Each cryptographic library found is a component of type "library",
 //     with its version, its package identifier (purl) if it came from a
-//     package, and its classification. bom-ref "library:<path>@<version>",
+//     package, and its primitives. bom-ref "library:<path>@<version>",
 //     so the same library at the same version on two machines is one
 //     component in an environment CBOM.
 //   - Other cryptography packages are "library" components too, with
@@ -48,6 +48,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/java"
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
@@ -96,8 +97,7 @@ func BuildHost(report *hostscan.Report) *BOM {
 	b.addProvides(report)
 	b.addTrustStores(report)
 	b.addMachineCertificates(report.Certificates)
-	b.addFindings(report.NonCompliant, report.NotCoveredByPolicy, report.Notes, report.Problems)
-	b.addPolicy(report.Policy)
+	b.addNotes(report.Notes, report.Problems)
 	return b.bom
 }
 
@@ -129,7 +129,6 @@ func hostComponent(report *hostscan.Report) *Component {
 	if report.TPM != nil {
 		properties = append(properties, Property{"clavesight:tpm", report.TPM.String()})
 	}
-	properties = append(properties, readinessProperties(report.PQReadiness)...)
 	if d := report.DotNet; d != nil {
 		for _, s := range d.Settings {
 			properties = append(properties, Property{"clavesight:dotnet-framework", fmt.Sprintf(
@@ -215,10 +214,12 @@ func hostComponent(report *hostscan.Report) *Component {
 
 // addTrustStores describes the trust stores on the host component (one
 // clavesight:trust-store property each, and the refused CAs), and adds a
-// certificate component for each root that needs attention (non-compliant,
-// not covered by the policy, or not a CA) or was added locally. The rest
-// are left out: they are long lists, mostly the same on every machine, and
-// the JSON report has them all.
+// certificate component for each root that needs attention (a key below
+// NIST's minimum strength of 112 bits or of unknown strength, or not a CA)
+// or was added locally. The rest are left out: they are long lists, mostly
+// the same on every machine, and the JSON report has them all. The choice
+// uses NIST's strength table (levels.go), not the security policy, so the
+// CBOM stays free of the policy's opinions.
 //
 // The certificate component holds only facts about the certificate, so
 // the environment CBOM can share it between hosts (and, later, with the
@@ -239,7 +240,7 @@ func (b *builder) addTrustStores(report *hostscan.Report) {
 
 		for _, root := range store.Roots {
 			key := root.PublicKey
-			attention := key.Classification == "non-compliant" || key.Classification == "unclassified" || root.NotACA
+			attention := weakOrUnknownKey(key) || root.NotACA
 			if !attention && root.Source == hostscan.SourceDistribution {
 				continue
 			}
@@ -274,8 +275,7 @@ func (b *builder) addTrustStores(report *hostscan.Report) {
 // kind a server's chain gives, so the environment CBOM shares a certificate
 // between the machine that holds it and the server that sends it). A host
 // property for each says where it is, where its private key is, which
-// service uses it and whether that service was running. For information:
-// nothing here changes a readiness answer.
+// service uses it and whether that service was running.
 func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertificate) {
 	host := b.bom.Metadata.Component
 	for _, c := range certificates {
@@ -297,8 +297,6 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 			key:                c.PublicKey,
 			signatureAlgorithm: c.SignatureAlgorithm,
 			issuerKey:          c.IssuerKey,
-			signatureClass:     c.SignatureClass,
-			signatureReason:    c.SignatureReason,
 			fingerprint:        c.SHA256Fingerprint,
 			issuerFingerprint:  issuer,
 			issuerMatch:        "found in this machine's certificate stores",
@@ -323,8 +321,6 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 				key:                key,
 				signatureAlgorithm: link.SignatureAlgorithm,
 				issuerKey:          nextKey(c.Chain, i, &key, link.Root),
-				signatureClass:     link.SignatureClass,
-				signatureReason:    link.SignatureReason,
 				fingerprint:        link.SHA256Fingerprint,
 				issuerFingerprint:  next,
 				issuerMatch:        "found in this machine's certificate stores",
@@ -370,8 +366,14 @@ func providerSuffix(provider string) string {
 	return ", " + provider
 }
 
-// rootCertificate describes a trusted root for addX509. Its signature is
-// left unclassified: a root's own signature is not relied on.
+// weakOrUnknownKey says whether a key's classical strength (NIST SP 800-57,
+// see levels.go) is below 112 bits, the least NIST allows, or not known.
+func weakOrUnknownKey(key tlsscan.PublicKeyReport) bool {
+	level := classicalLevel(roleKey, policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+	return level == nil || *level < 112
+}
+
+// rootCertificate describes a trusted root for addX509.
 func rootCertificate(root hostscan.TrustedRoot) x509Certificate {
 	key := root.PublicKey
 	return x509Certificate{
@@ -426,7 +428,6 @@ func libraryComponent(library hostscan.Library) Component {
 	if text := linkedByText(library.LinkedBy); text != "" {
 		properties = append(properties, Property{"clavesight:linked-by", text})
 	}
-	properties = append(properties, classificationProperties(library.Classification, library.Reason)...)
 
 	// The ref includes the package version where there is one, since that
 	// is the more exact (RHEL changes the package without changing the
@@ -477,7 +478,6 @@ func javaComponent(j hostscan.Java) Component {
 	if len(j.Primitives) > 0 {
 		properties = append(properties, Property{"clavesight:primitives", strings.Join(j.Primitives, ", ")})
 	}
-	properties = append(properties, classificationProperties(j.Classification, j.Reason)...)
 	for _, file := range j.SettingsFiles {
 		properties = append(properties, Property{"clavesight:settings-file", file})
 	}
@@ -491,9 +491,6 @@ func javaComponent(j hostscan.Java) Component {
 		text := check.Name + ": " + check.Status
 		if check.Detail != "" {
 			text += " (" + check.Detail + ")"
-		}
-		if check.Classification != "" {
-			text += "; " + check.Classification
 		}
 		properties = append(properties, Property{"clavesight:check", text})
 	}
@@ -541,12 +538,8 @@ func goComponent(g hostscan.GoProgram) Component {
 	if len(g.Primitives) > 0 {
 		properties = append(properties, Property{"clavesight:primitives", strings.Join(g.Primitives, ", ")})
 	}
-	properties = append(properties, classificationProperties(g.Classification, g.Reason)...)
 	for _, check := range g.Checks {
 		text := check.Name + ": " + check.Status + " (" + check.Setting + ")"
-		if check.Classification != "" {
-			text += "; " + check.Classification
-		}
 		properties = append(properties, Property{"clavesight:check", text})
 	}
 	purl := ""
@@ -571,7 +564,6 @@ func dotNetComponent(d hostscan.DotNetProgram) Component {
 		{"clavesight:built-for", ".NET Framework " + d.Target},
 		{"clavesight:why", d.Why},
 	}
-	properties = append(properties, classificationProperties(d.Classification, d.Reason)...)
 	return Component{
 		Type:       "application",
 		BOMRef:     "dotnet:" + d.Path,
@@ -625,15 +617,13 @@ func (b *builder) addCryptoPolicy(policy *hostscan.CryptoPolicy) {
 
 	tlsRefs := []string{}
 	for _, g := range policy.TLSGroups {
-		tlsRefs = append(tlsRefs, b.addAlgorithm(algorithm{name: g.Name, role: roleKeyExchange, primitives: g.Primitives,
-			classification: g.Classification, reason: g.Reason}))
+		tlsRefs = append(tlsRefs, b.addAlgorithm(algorithm{name: g.Name, role: roleKeyExchange, primitives: g.Primitives}))
 	}
 	for _, s := range policy.TLSSignatureSchemes {
-		tlsRefs = append(tlsRefs, b.addAlgorithm(algorithm{name: s.Name, role: roleSignature, primitives: s.Primitives,
-			classification: s.Classification, reason: s.Reason}))
+		tlsRefs = append(tlsRefs, b.addAlgorithm(algorithm{name: s.Name, role: roleSignature, primitives: s.Primitives}))
 	}
 	for _, version := range policy.TLSVersions {
-		properties := append(classificationProperties(version.Classification, version.Reason), source...)
+		properties := append([]Property{}, source...)
 		if policy.TLSGroupsNote != "" {
 			properties = append(properties, Property{"clavesight:note", "groups " + policy.TLSGroupsNote})
 		}
@@ -655,12 +645,10 @@ func (b *builder) addCryptoPolicy(policy *hostscan.CryptoPolicy) {
 
 	sshRefs := []string{}
 	for _, kex := range policy.SSHServerKeyExchange {
-		sshRefs = append(sshRefs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
-			classification: kex.Classification, reason: kex.Reason}))
+		sshRefs = append(sshRefs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives}))
 	}
 	for _, key := range policy.SSHServerHostKeys {
-		sshRefs = append(sshRefs, b.addAlgorithm(algorithm{name: key.Name, role: roleSignature, primitives: key.Primitives,
-			classification: key.Classification, reason: key.Reason}))
+		sshRefs = append(sshRefs, b.addAlgorithm(algorithm{name: key.Name, role: roleSignature, primitives: key.Primitives}))
 	}
 	if len(sshRefs) > 0 {
 		b.add(Component{
@@ -733,36 +721,31 @@ func (b *builder) addSChannel(s *hostscan.SChannel) {
 	refs := []string{}
 	for _, g := range s.Groups {
 		if usable(g) {
-			refs = append(refs, b.addAlgorithm(algorithm{name: g.Name, role: roleKeyExchange, primitives: g.Primitives,
-				classification: g.Classification, reason: g.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: g.Name, role: roleKeyExchange, primitives: g.Primitives}))
 		}
 	}
 	for _, scheme := range s.SignatureSchemes {
 		if usable(scheme) {
-			refs = append(refs, b.addAlgorithm(algorithm{name: scheme.Name, role: roleSignature, primitives: scheme.Primitives,
-				classification: scheme.Classification, reason: scheme.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: scheme.Name, role: roleSignature, primitives: scheme.Primitives}))
 		}
 	}
 
 	// The versions on for either side, in order, with what each side has.
 	sides := map[string][]string{}
 	order := []string{}
-	classification := map[string]hostscan.SChannelEntry{}
 	for _, p := range s.Protocols {
 		if !usable(p) || !strings.HasPrefix(p.Name, "TLS ") {
 			continue
 		}
 		if sides[p.Name] == nil {
 			order = append(order, p.Name)
-			classification[p.Name] = p
 		}
 		sides[p.Name] = append(sides[p.Name], p.Side+": "+p.Status+" ("+p.Setting+")")
 	}
 	source := Property{"clavesight:source", "SChannel settings in the registry (Windows build " + fmt.Sprint(s.WindowsBuild) + ")"}
 	for _, version := range order {
 		suites := []CipherSuite{}
-		v := classification[version]
-		properties := append(classificationProperties(v.Classification, v.Reason), source)
+		properties := []Property{source}
 		for _, side := range sides[version] {
 			properties = append(properties, Property{"clavesight:schannel-side", side})
 		}
@@ -776,11 +759,9 @@ func (b *builder) addSChannel(s *hostscan.SChannel) {
 				cs.Identifiers = suiteIdentifiers(fmt.Sprintf("0x%04X", id))
 			}
 			suites = append(suites, cs)
-			text := classText(suite.Classification, suite.Reason)
 			if suite.Status != "enabled" {
-				text += "; " + suite.Status
+				properties = append(properties, Property{"clavesight:cipher-suite", suite.Name + ": " + suite.Status})
 			}
-			properties = append(properties, Property{"clavesight:cipher-suite", suite.Name + ": " + text})
 		}
 		b.add(Component{
 			Type:   "cryptographic-asset",
@@ -808,49 +789,6 @@ func orNoneText(value string) string {
 	return value
 }
 
-// readinessProperties describes the post-quantum readiness summary: the
-// answer for TLS and for SSH, and one property per part. CycloneDX has no
-// field for this, so these are clavesight's own properties; the standard
-// way for a CBOM tool to reach the same answer is to follow each library's
-// "provides" links to algorithms and their nistQuantumSecurityLevel (see
-// addProvides), which cannot show FIPS mode or the crypto policy.
-func readinessProperties(r *hostscan.PQReadiness) []Property {
-	if r == nil {
-		return nil
-	}
-	properties := []Property{{"clavesight:pq-readiness-tls", r.TLS}, {"clavesight:pq-readiness-ssh", r.SSH}}
-	if r.Certificates != "" {
-		properties = append(properties, Property{"clavesight:pq-readiness-certificates", r.Certificates})
-	}
-	if r.DataAtRest != "" {
-		properties = append(properties, Property{"clavesight:pq-readiness-data-at-rest", r.DataAtRest})
-	}
-	if r.VPN != "" {
-		properties = append(properties, Property{"clavesight:pq-readiness-vpn", r.VPN})
-	}
-	for _, part := range r.Parts {
-		text := part.Protocol + ": " + part.What + ": " + hostscan.AnswerWord(part.PostQuantum) + " (" + part.Why + ")"
-		if part.Path != "" {
-			text += " at " + part.Path
-		}
-		if part.In != "" {
-			text += " in " + part.In
-		}
-		if part.Use != "" {
-			text += " [" + part.Use
-			if part.UsedBy != "" {
-				text += ": " + part.UsedBy
-			}
-			text += "]"
-		}
-		properties = append(properties, Property{"clavesight:pq-readiness-part", text})
-	}
-	for _, image := range r.Images {
-		properties = append(properties, Property{"clavesight:pq-readiness-image", image.Name + ": TLS " + image.TLS + ", SSH " + image.SSH})
-	}
-	return properties
-}
-
 // The post-quantum key exchanges a component can provide. Only the one
 // every such TLS stack has is claimed (X25519MLKEM768: OpenSSL 3.5,
 // LibreSSL 4.3, GnuTLS 3.8.8, NSS 3.105, Java 27, Go 1.24), and for libssh 0.12 its two
@@ -863,7 +801,7 @@ var (
 // addProvides links each library, Java and Go program that implements a
 // post-quantum key exchange to that algorithm's component, with the
 // standard CycloneDX "provides". It says what the component can do, not
-// whether the machine lets it (that is the readiness summary's job).
+// whether the machine lets it (that is the readiness report's job).
 func (b *builder) addProvides(report *hostscan.Report) {
 	tlsGroups := func() []string {
 		refs := []string{}
@@ -906,8 +844,7 @@ func (b *builder) addDiskEncryption(d *hostscan.DiskEncryption) {
 	for _, v := range d.Volumes {
 		refs := []string{}
 		if v.Algorithm != "" {
-			refs = append(refs, b.addAlgorithm(algorithm{name: v.Algorithm, role: roleEncryption, primitives: v.Primitives,
-				classification: v.Classification, reason: v.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: v.Algorithm, role: roleEncryption, primitives: v.Primitives}))
 		}
 		properties := []Property{}
 		for _, m := range v.Unlock {
@@ -967,7 +904,6 @@ func (b *builder) addVPN(v *hostscan.VPNSettings) {
 		for _, esp := range c.ESPProposals {
 			properties = append(properties, Property{"clavesight:esp-proposals", esp})
 		}
-		properties = append(properties, Property{"clavesight:pq-readiness", hostscan.AnswerWord(c.PostQuantum) + " (" + c.Why + ")"})
 		version := "2"
 		if c.IKEVersion == "IKEv1" {
 			version = "1"
@@ -990,15 +926,11 @@ func (b *builder) addVPN(v *hostscan.VPNSettings) {
 	for _, t := range v.WireGuard {
 		refs := []string{}
 		for _, a := range t.KeyExchange {
-			refs = append(refs, b.addAlgorithm(algorithm{name: a.Name, role: roleKeyExchange, primitives: a.Primitives,
-				classification: a.Classification, reason: a.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: a.Name, role: roleKeyExchange, primitives: a.Primitives}))
 		}
 		properties := []Property{{"clavesight:source", t.File + " (" + t.Source + ")"},
 			{"clavesight:wireguard-peers", strconv.Itoa(t.Peers)},
 			{"clavesight:wireguard-peers-with-preshared-key", strconv.Itoa(t.PeersWithPresharedKey)}}
-		if t.PostQuantum != "" {
-			properties = append(properties, Property{"clavesight:pq-readiness", hostscan.AnswerWord(t.PostQuantum) + " (" + t.Why + ")"})
-		}
 		b.add(Component{
 			Type:   "cryptographic-asset",
 			BOMRef: "protocol:wireguard:" + t.File,
@@ -1019,12 +951,10 @@ func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
 	for _, server := range servers {
 		refs := []string{}
 		for _, kex := range server.KeyExchange {
-			refs = append(refs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
-				classification: kex.Classification, reason: kex.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives}))
 		}
 		for _, key := range server.HostKeyAlgorithms {
-			refs = append(refs, b.addAlgorithm(algorithm{name: key.Name, role: roleSignature, primitives: key.Primitives,
-				classification: key.Classification, reason: key.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: key.Name, role: roleSignature, primitives: key.Primitives}))
 		}
 		refs = append(refs, b.addHostSSHSymmetric(server.Ciphers, server.MACs)...)
 		for _, key := range server.HostKeys {
@@ -1038,8 +968,7 @@ func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
 			if key.Curve != "" {
 				name += " " + key.Curve
 			}
-			refs = append(refs, b.addAlgorithm(algorithm{name: name, role: roleSignature, primitives: key.Algorithm.Primitives,
-				classification: key.Algorithm.Classification, reason: key.Algorithm.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: name, role: roleSignature, primitives: key.Algorithm.Primitives}))
 		}
 		refs = append(refs, b.addAuthorityKeys(server.UserCAKeys)...)
 		for _, cert := range server.HostCertificates {
@@ -1048,9 +977,9 @@ func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
 			}
 			refs = append(refs,
 				b.addAlgorithm(algorithm{name: keyAlgorithmName(cert.KeyKind, cert.Bits, cert.Curve), role: roleSignature,
-					primitives: cert.Key.Primitives, classification: cert.Key.Classification, reason: cert.Key.Reason}),
+					primitives: cert.Key.Primitives}),
 				b.addAlgorithm(algorithm{name: keyAlgorithmName(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve), role: roleSignature,
-					primitives: cert.Authority.Primitives, classification: cert.Authority.Classification, reason: cert.Authority.Reason}))
+					primitives: cert.Authority.Primitives}))
 		}
 		if len(refs) == 0 {
 			continue
@@ -1079,8 +1008,7 @@ func (b *builder) addSSHClients(clients []hostscan.SSHClient) {
 	for _, client := range clients {
 		refs := []string{}
 		for _, kex := range client.KeyExchange {
-			refs = append(refs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
-				classification: kex.Classification, reason: kex.Reason}))
+			refs = append(refs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives}))
 		}
 		refs = append(refs, b.addHostSSHSymmetric(client.Ciphers, client.MACs)...)
 		refs = append(refs, b.addAuthorityKeys(client.HostAuthorities)...)
@@ -1120,7 +1048,6 @@ func (b *builder) addHostSSHSymmetric(ciphers, macs []hostscan.Algorithm) []stri
 			refs = append(refs, b.addAlgorithm(algorithm{
 				ref:  "algorithm:ssh-" + list.kind + ":" + a.Name,
 				name: a.Name, role: list.role, primitives: a.Primitives,
-				classification: a.Classification, reason: a.Reason,
 			}))
 		}
 	}
@@ -1136,7 +1063,7 @@ func (b *builder) addAuthorityKeys(keys []hostscan.SSHAuthorityKey) []string {
 			continue
 		}
 		refs = append(refs, b.addAlgorithm(algorithm{name: keyAlgorithmName(key.Kind, key.Bits, key.Curve), role: roleSignature,
-			primitives: key.Algorithm.Primitives, classification: key.Algorithm.Classification, reason: key.Algorithm.Reason}))
+			primitives: key.Algorithm.Primitives}))
 	}
 	return refs
 }

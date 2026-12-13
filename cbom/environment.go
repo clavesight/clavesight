@@ -14,15 +14,13 @@ package cbom
 //     machine scanned with "clavesight host" becomes a component of type
 //     "operating-system", with bom-ref "host:<key>" (results.HostKey). Its name
 //     says the same for people ("localhost:443 on server1"). Its
-//     findings, notes, policy and scan time, which are in the document's
+//     notes and scan time, which are in the document's
 //     metadata in a one-server CBOM, become properties of that component,
 //     with the machine and site it was scanned from.
 //   - Protocol components belong to one server, so each gets the server's
 //     name in its bom-ref ("protocol:<host>:<port>:TLS 1.3") and its name.
 //   - Algorithms, certificates and keys are shared: an algorithm used by
 //     200 servers, or a certificate used on several hosts, appears once.
-//     (If two reports were classified by different policies, the first
-//     one's classification of a shared algorithm is kept.)
 //   - The "dependencies" section links each server or client to its
 //     protocol components, which in turn point at the algorithms and
 //     certificates they use.
@@ -30,7 +28,6 @@ package cbom
 //     scan shows which that is (linkhosts.go).
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -66,7 +63,6 @@ func BuildEnvironment(servers, clients, hosts []results.Record, failed []string,
 	}
 	b.linkHosts(servers, clients, hosts)
 	b.linkRoots(servers, hosts)
-	b.bom.Metadata.Properties = append(b.bom.Metadata.Properties, readinessTotals(hosts)...)
 	for _, failure := range failed {
 		b.bom.Metadata.Properties = append(b.bom.Metadata.Properties, Property{"clavesight:failed-target", failure})
 	}
@@ -78,7 +74,7 @@ func BuildEnvironment(servers, clients, hosts []results.Record, failed []string,
 // added to the names of its protocol components.
 func (b *builder) addPart(part *BOM, ref string, label string, record results.Record) {
 	// The server itself, with the one-server CBOM's metadata properties
-	// (findings, notes, policy) moved onto it.
+	// (notes and problems) moved onto it.
 	subject := *part.Metadata.Component
 	subject.BOMRef = ref
 	subject.Name = label
@@ -277,36 +273,4 @@ func (b *builder) addProperty(ref string, property Property) {
 		}
 	}
 	b.bom.Components[i].Properties = append(b.bom.Components[i].Properties, property)
-}
-
-// readinessTotals counts the hosts by their post-quantum readiness
-// answer, for TLS and for SSH: "TLS: 3 ready, 5 partly, 2 not ready" is the first
-// thing someone looking at a whole estate wants. Hosts saved before the
-// summary existed are counted as "not summarised".
-func readinessTotals(hosts []results.Record) []Property {
-	if len(hosts) == 0 {
-		return nil
-	}
-	order := []string{hostscan.ReadyYes, hostscan.ReadyPartly, hostscan.ReadyNo, hostscan.ReadyUnknown, hostscan.ReadyNone, "not summarised"}
-	count := func(answer func(*hostscan.PQReadiness) string) string {
-		counts := map[string]int{}
-		for _, record := range hosts {
-			if record.Host.PQReadiness == nil {
-				counts["not summarised"]++
-			} else {
-				counts[answer(record.Host.PQReadiness)]++
-			}
-		}
-		parts := []string{}
-		for _, answer := range order {
-			if counts[answer] > 0 {
-				parts = append(parts, fmt.Sprintf("%d %s", counts[answer], hostscan.AnswerWord(answer)))
-			}
-		}
-		return wording.Count(len(hosts), "host") + ": " + strings.Join(parts, ", ")
-	}
-	return []Property{
-		{"clavesight:pq-readiness-tls-hosts", count(func(r *hostscan.PQReadiness) string { return r.TLS })},
-		{"clavesight:pq-readiness-ssh-hosts", count(func(r *hostscan.PQReadiness) string { return r.SSH })},
-	}
 }

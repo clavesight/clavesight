@@ -258,7 +258,7 @@ summary to read first: what is already good, then what needs to change.
 | `-markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. The host report starts with a table of contents linking to each section (the links work on GitHub, GitLab and most Markdown viewers). With several targets or clients it is one document, like `-html` (see below). |
 | `-html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links to anywhere else, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. With several targets (`-targets`) or clients (`-listen -count`), it is one page: an overview table first, with each one's two summary lines and a link to its report, then the reports in the list's order (see [Scanning many servers](#scanning-many-servers)). |
 | `-json` | The full report as JSON, for other programs to read. |
-| `-cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. For example, each TLS cipher suite points at its parts (its cipher such as AES-128-GCM, its MAC such as HMAC-SHA-1 or, for GCM, CCM and ChaCha20-Poly1305, its key derivation such as HKDF-SHA-256, and RSA key transport when it uses it), so a question such as "which servers still use 3DES?" can be answered from the CBOM; the suite as a whole is rated, not each part. Each algorithm and key also has its registered object identifier (`oid`, such as 2.16.840.1.101.3.4.1.46 for AES-256-GCM) where one names it exactly; where none does (hybrid groups such as X25519MLKEM768, elliptic curve Diffie-Hellman, AES in CTR mode, shortened MACs such as hmac-sha1-96, OpenSSH's own chacha20-poly1305) it is left out rather than guessed. Each algorithm has its strength against today's computers (`classicalSecurityLevel`, in bits, from NIST SP 800-57 Part 1: 112 for 3DES and RSA 2048, 128 for AES-128, P-256 and ML-KEM-512, 256 for AES-256; a signature takes the weaker of its key and hash, a hybrid key exchange the stronger of its parts) and its family (`algorithmFamily`, such as AES, SHA-2, ECDH, ML-KEM, HMAC or HKDF, from CycloneDX's list). The level is left out where NIST gives none or the algorithm is broken (MD5, SHA-1, RC4) and for MACs and key derivations; the family is left out where CycloneDX's list has none (RSA, hybrid groups). A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
+| `-cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. For example, each TLS cipher suite points at its parts (its cipher such as AES-128-GCM, its MAC such as HMAC-SHA-1 or, for GCM, CCM and ChaCha20-Poly1305, its key derivation such as HKDF-SHA-256, and RSA key transport when it uses it), so a question such as "which servers still use 3DES?" can be answered from the CBOM. The CBOM holds facts only: what was found, and each algorithm's strength from published tables (below). The policy's verdicts (acceptable, non-compliant ...) and the post-quantum readiness answers are opinions, so they are in the reports (text, JSON, HTML) and not in the CBOM: a system that reads the CBOM can apply its own policy, and a CBOM made from scans run with different policies is not a mixture of their verdicts. Each algorithm and key also has its registered object identifier (`oid`, such as 2.16.840.1.101.3.4.1.46 for AES-256-GCM) where one names it exactly; where none does (hybrid groups such as X25519MLKEM768, elliptic curve Diffie-Hellman, AES in CTR mode, shortened MACs such as hmac-sha1-96, OpenSSH's own chacha20-poly1305) it is left out rather than guessed. Each public-key algorithm has its strength against a quantum computer (`nistQuantumSecurityLevel`: 0 for RSA, elliptic curves and Diffie-Hellman, which a quantum computer could break, and the NIST category from FIPS 203 and 204 for ML-KEM, ML-DSA and hybrids with them). Each algorithm has its strength against today's computers (`classicalSecurityLevel`, in bits, from NIST SP 800-57 Part 1: 112 for 3DES and RSA 2048, 128 for AES-128, P-256 and ML-KEM-512, 256 for AES-256; a signature takes the weaker of its key and hash, a hybrid key exchange the stronger of its parts) and its family (`algorithmFamily`, such as AES, SHA-2, ECDH, ML-KEM, HMAC or HKDF, from CycloneDX's list). The level is left out where NIST gives none or the algorithm is broken (MD5, SHA-1, RC4) and for MACs and key derivations; the family is left out where CycloneDX's list has none (RSA, hybrid groups). A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
 | `-compact` | With `-json` or `-cbom`: the JSON on one line instead of indented. |
 
 ```sh
@@ -1801,8 +1801,11 @@ are not counted.
   OpenSSL has no default CAs at all. **Disabled root certificates** (Red Hat's
   blocklist, Debian's `!` lines in `/etc/ca-certificates.conf`,
   FreeBSD's untrusted folders, Windows' `Disallowed` stores and
-  Microsoft's list of distrusted certificates) are counted. In the CBOM, the roots
-  listed in the text become certificate components, and each store is
+  Microsoft's list of distrusted certificates) are counted. In the CBOM,
+  roots added locally, roots that are not CA certificates and roots whose
+  key is below NIST's 112 bits or of unknown strength become certificate
+  components (the rest are left out: long lists, mostly the same on every
+  machine; the JSON report has them all), and each store is
   summarised in a `clavesight:trust-store` property of the host;
 - **Java** (every system): each installation found through `JAVA_HOME`,
   the usual Java folders (`/usr/lib/jvm`, `/opt`, `/usr/java`,
@@ -2055,25 +2058,24 @@ components (CNG's algorithm list is a property of
 `bcryptprimitives.dll`), and installed programs with their own
 cryptography `application` components.
 
-The post-quantum readiness summary is in `clavesight:` properties of the
-machine (`clavesight:pq-readiness-tls`, `clavesight:pq-readiness-ssh`,
-`clavesight:pq-readiness-vpn` where VPN settings were found, and one
-`clavesight:pq-readiness-part` per stack, with whether it was in use,
-needed by programs on the disk, or neither). A library that programs need
+The post-quantum readiness answers are not in the CBOM, which holds facts
+only: they are in the text, JSON and HTML reports, and in the readiness
+report made with `-from`. A library that programs need
 has `clavesight:linked-by` with how many and the first ten; the JSON report
 has them all. Each IPsec connection is an
 `ike` protocol component pointing at the key exchanges it names (the same
 components a network scan of IKE gives), with its proposals as written in
 properties; each WireGuard tunnel is a protocol component pointing at
-X25519. CycloneDX has no
-field for this, so other tools show these as plain name/value pairs, or
+X25519, with how many of its peers have a preshared key. CycloneDX has no
+field for these, so other tools show them as plain name/value pairs, or
 ignore them. For tools that read CBOMs, each library, Java and Go
 program that implements a post-quantum key exchange also has the
 standard CycloneDX `provides` link to that algorithm (X25519MLKEM768, or
 for libssh mlkem768x25519-sha256 and sntrup761x25519-sha512), whose
 `nistQuantumSecurityLevel` such a tool can read. `provides` says what a
-library can do; only the readiness properties can say that FIPS mode or
-the crypto policy stops it.
+library can do; whether FIPS mode or the crypto policy stops it is in the
+machine's properties (`clavesight:fips-mode`, `clavesight:crypto-policy`)
+and in the crypto policy's protocol components.
 
 ---
 

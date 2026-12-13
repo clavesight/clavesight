@@ -196,9 +196,6 @@ func TestTLS(t *testing.T) {
 	if len(suites) != 1 || strings.Join(suites[0].Identifiers, ",") != "0xC0,0x2F" {
 		t.Errorf("TLS 1.2 suites = %+v", suites)
 	}
-	if property(tls12, "clavesight:classification") != "acceptable" {
-		t.Errorf("TLS 1.2 classification not recorded: %+v", tls12.Properties)
-	}
 
 	// The hybrid group is a KEM at NIST level 3; P-256 is classical (0).
 	hybrid := byRef["algorithm:X25519MLKEM768"].CryptoProperties.AlgorithmProperties
@@ -268,9 +265,7 @@ func TestTLS(t *testing.T) {
 		t.Error("the root's own signature algorithm is missing")
 	}
 
-	if !hasProperty(bom.Metadata.Properties, "clavesight:non-compliant") || !hasProperty(bom.Metadata.Properties, "clavesight:policy") {
-		t.Errorf("metadata properties = %+v", bom.Metadata.Properties)
-	}
+	noVerdicts(t, bom)
 
 	// 0 must appear in the JSON, not be dropped as "empty".
 	data, err := json.Marshal(bom)
@@ -325,15 +320,7 @@ func TestSQLServerBothModes(t *testing.T) {
 		t.Errorf("x25519 appears %d times, want 1", count)
 	}
 
-	foundFinding := false
-	for _, p := range bom.Metadata.Properties {
-		if p.Name == "clavesight:non-compliant" && p.Value == "SQL Server TDS 7.x: something old" {
-			foundFinding = true
-		}
-	}
-	if !foundFinding {
-		t.Errorf("labelled finding missing from %v", bom.Metadata.Properties)
-	}
+	noVerdicts(t, bom)
 }
 
 func TestOracle(t *testing.T) {
@@ -497,7 +484,7 @@ func TestIKE(t *testing.T) {
 		t.Errorf("encryption = %+v / %+v", gcm, cbc)
 	}
 	ikev1 := byRef["protocol:IKEv1"]
-	if ikev1.CryptoProperties == nil || property(ikev1, "clavesight:classification") != "non-compliant" {
+	if ikev1.CryptoProperties == nil || ikev1.Description != "IKEv1 is enabled" {
 		t.Errorf("IKEv1 component = %+v", ikev1)
 	}
 }
@@ -569,10 +556,7 @@ func TestTLSClient(t *testing.T) {
 		t.Errorf("X25519MLKEM768 level = %v", level)
 	}
 
-	data, _ := json.Marshal(bom)
-	if !strings.Contains(string(data), "Protocol version: SSL 3.0") {
-		t.Error("finding not recorded")
-	}
+	noVerdicts(t, bom)
 }
 
 func TestSSHClient(t *testing.T) {
@@ -629,7 +613,7 @@ func TestIKEClient(t *testing.T) {
 	v1 := baseClientReport()
 	v1.IKE = &ikescan.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant", IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}}
 	byRef = checkStructure(t, BuildClient(v1))
-	if c := byRef["protocol:IKEv1"]; property(c, "clavesight:classification") != "non-compliant" || property(c, "clavesight:ikev1-transform") == "" {
+	if c := byRef["protocol:IKEv1"]; property(c, "clavesight:ikev1-transform") == "" {
 		t.Errorf("IKEv1 component: %+v", c)
 	}
 }
@@ -668,7 +652,6 @@ func TestFollowedRedirect(t *testing.T) {
 		"clavesight:https-check=https://server.test/: 302 Found, redirects to https://gw.server.test/ (found in a meta refresh tag in the page) (scanned: see the redirect target's report)",
 		"clavesight:https-check=https://gw.server.test/: 200 OK",
 		"clavesight:redirect-target=gw.server.test:443 (IP address 192.0.2.2)",
-		"clavesight:non-compliant=redirect target gw.server.test port 443: TLS 1.2 is old",
 	} {
 		if !properties[want] {
 			t.Errorf("missing property %q", want)
@@ -745,11 +728,11 @@ func TestEnvironment(t *testing.T) {
 	}
 
 	a := byRef["server:a.example:443"]
-	if property(a, "clavesight:non-compliant") != "a.example finding" || property(a, "clavesight:scanned-from") != "laptop" ||
-		property(a, "clavesight:saved-at") != "2026-12-06T10:00:00Z" || property(a, "clavesight:policy") != "Test policy" ||
+	if property(a, "clavesight:scanned-from") != "laptop" || property(a, "clavesight:saved-at") != "2026-12-06T10:00:00Z" ||
 		property(a, "clavesight:machine-id") != "0123456789abcdef (from system)" {
 		t.Errorf("server properties: %+v", a.Properties)
 	}
+	noVerdicts(t, bom)
 
 	// Every server and client is in the dependencies, each pointing at
 	// components that exist.
@@ -846,17 +829,18 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 	checkStructure(t, &crypto) // every protocol points at algorithms that exist
 
 	library := byRef["library:/usr/lib64/libcrypto.so.3.5.9@1:3.5.9-1.el9_9"]
-	if library.Type != "library" || library.Version != "3.5.9" || library.Purl == "" || property(library, "clavesight:classification") != "recommended" {
+	if library.Type != "library" || library.Version != "3.5.9" || library.Purl == "" {
 		t.Errorf("library: %+v", library)
 	}
+	noVerdicts(t, bom)
 	if p := byRef["package:pkg:rpm/redhat/crypto-policies@20260714-1.el9?arch=noarch"]; p.Name != "crypto-policies" || p.Purl == "" {
 		t.Errorf("package: %+v", p)
 	}
 	java := byRef["java:/usr/lib/jvm/java-21-openjdk@1:21.0.13.1.2-1.2.el9"]
-	if java.Type != "framework" || java.Version != "21.0.13.1" || java.Purl == "" || property(java, "clavesight:check") != "TLS 1.0: allowed; non-compliant" {
+	if java.Type != "framework" || java.Version != "21.0.13.1" || java.Purl == "" || property(java, "clavesight:check") != "TLS 1.0: allowed" {
 		t.Errorf("Java: %+v", java)
 	}
-	if g := byRef["go:/usr/bin/docker@go1.24.4"]; g.Type != "application" || g.Name != "docker" || property(g, "clavesight:check") != "3DES cipher suites: allowed (tls3des=1); non-compliant" {
+	if g := byRef["go:/usr/bin/docker@go1.24.4"]; g.Type != "application" || g.Name != "docker" || property(g, "clavesight:check") != "3DES cipher suites: allowed (tls3des=1)" {
 		t.Errorf("Go program: %+v", g)
 	}
 	if j := byRef["jar:/opt/shop.war!WEB-INF/lib/bcprov.jar@1.87"]; j.Type != "library" || j.Purl != "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87" {
@@ -1011,8 +995,9 @@ func keys(byRef map[string]Component) []string {
 	return list
 }
 
-// TestBuildHostTrustStores checks that only the roots needing attention,
-// or added locally, become certificate components, and that the host
+// TestBuildHostTrustStores checks that only the roots needing attention
+// (here a key below NIST's 112 bits, whatever the policy said of it), or
+// added locally, become certificate components, and that the host
 // depends on them in the environment CBOM.
 func TestBuildHostTrustStores(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1022,7 +1007,9 @@ func TestBuildHostTrustStores(t *testing.T) {
 			Source:    hostscan.SourceDistribution}
 	}
 	fine := root("CN=Fine Root", strings.Repeat("a", 64), "recommended")
-	bad := root("CN=P-256 Root", strings.Repeat("b", 64), "non-compliant")
+	bad := root("CN=RSA 1024 Root", strings.Repeat("b", 64), "recommended")
+	bad.PublicKey = tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 1024, Classification: "recommended"}
+	fine.PublicKey.Classification = "non-compliant" // the policy's verdict no longer decides
 	local := root("CN=Corporate Root", strings.Repeat("c", 64), "recommended")
 	local.Source, local.AddedFrom = hostscan.SourceAddedLocally, "/etc/pki/ca-trust/source/anchors/corp.pem"
 	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
@@ -1135,9 +1122,10 @@ func TestLinkRoots(t *testing.T) {
 	}
 }
 
-// TestReadinessAndProvides checks the post-quantum readiness properties
-// and the standard "provides" links, in a host CBOM and in the
-// environment CBOM.
+// TestReadinessAndProvides checks that the post-quantum readiness answers
+// (opinions) are left out, and that the standard "provides" links, from
+// which a reader can work out readiness itself, are there, in a host CBOM
+// and in the environment CBOM.
 func TestReadinessAndProvides(t *testing.T) {
 	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
 		Machine: hostscan.Machine{HostName: "web01", OS: "linux", MachineID: "5555555555555555"},
@@ -1157,11 +1145,7 @@ func TestReadinessAndProvides(t *testing.T) {
 	for _, c := range bom.Components {
 		byRef[c.BOMRef] = c
 	}
-	host := *bom.Metadata.Component
-	if property(host, "clavesight:pq-readiness-tls") != "partly" || property(host, "clavesight:pq-readiness-ssh") != "yes" ||
-		property(host, "clavesight:pq-readiness-part") != "TLS: GnuTLS 3.8.9: not ready (built without ML-KEM) at /opt/old/libgnutls.so.30" {
-		t.Errorf("host properties: %+v", host.Properties)
-	}
+	noVerdicts(t, bom)
 
 	provides := map[string]string{}
 	for _, dependency := range bom.Dependencies {
@@ -1194,7 +1178,7 @@ func TestReadinessAndProvides(t *testing.T) {
 	}
 
 	// The environment CBOM: Java's provides follow its per-host ref, and
-	// the metadata counts the hosts by their answer.
+	// the hosts are not counted by their readiness answer.
 	old := *report
 	old.PQReadiness = nil
 	hosts := []results.Record{
@@ -1213,10 +1197,21 @@ func TestReadinessAndProvides(t *testing.T) {
 	if _, found := envProvides[javaRef]; found {
 		t.Error("Java's provides kept its one-host ref")
 	}
-	metadata := fmt.Sprint(env.Metadata.Properties)
-	for _, wantText := range []string{"2 hosts: 1 partly, 1 not summarised", "2 hosts: 1 ready, 1 not summarised"} {
-		if !strings.Contains(metadata, wantText) {
-			t.Errorf("missing %q in %s", wantText, metadata)
+	noVerdicts(t, env)
+}
+
+// noVerdicts checks that a CBOM holds no opinions: none of the security
+// policy's verdicts, no policy name and no post-quantum readiness answers.
+func noVerdicts(t *testing.T, bom *BOM) {
+	t.Helper()
+	data, err := json.Marshal(bom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, opinion := range []string{"clavesight:classification", "clavesight:non-compliant", "clavesight:not-covered-by-policy",
+		`"clavesight:policy`, "clavesight:pq-readiness"} {
+		if strings.Contains(string(data), opinion) {
+			t.Errorf("the CBOM has %s", opinion)
 		}
 	}
 }

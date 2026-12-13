@@ -20,10 +20,6 @@ package cbom
 //
 // The key exchange groups and signature schemes are not repeated here:
 // the protocol component already points at them.
-//
-// These components are not classified one by one: the policy rates the
-// suite as a whole, and that rating is in the protocol component's
-// clavesight:cipher-suite property.
 
 import "strings"
 

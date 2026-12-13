@@ -32,41 +32,38 @@ func Build(report *scanner.Report) *BOM {
 		// are added only once.
 		if report.TLS != nil {
 			b.addTLS(report.TLS, sqlServerTDS7)
-			b.addFindings(labelled(sqlServerTDS7.label, report.TLS.NonCompliant), labelled(sqlServerTDS7.label, report.TLS.NotCoveredByPolicy),
-				labelled(sqlServerTDS7.label, report.TLS.Notes), labelled(sqlServerTDS7.label, report.TLS.Problems))
+			b.addNotes(labelled(sqlServerTDS7.label, report.TLS.Notes), labelled(sqlServerTDS7.label, report.TLS.Problems))
 		}
 		if report.TLSStrict != nil {
 			b.addTLS(report.TLSStrict, sqlServerTDS8)
-			b.addFindings(labelled(sqlServerTDS8.label, report.TLSStrict.NonCompliant), labelled(sqlServerTDS8.label, report.TLSStrict.NotCoveredByPolicy),
-				labelled(sqlServerTDS8.label, report.TLSStrict.Notes), labelled(sqlServerTDS8.label, report.TLSStrict.Problems))
+			b.addNotes(labelled(sqlServerTDS8.label, report.TLSStrict.Notes), labelled(sqlServerTDS8.label, report.TLSStrict.Problems))
 		}
 	// VNC comes before TLS: a VNC server may have a TLS report as well.
 	case report.VNC != nil:
 		b.addVNC(report.VNC)
-		b.addFindings(report.VNC.NonCompliant, report.VNC.NotCoveredByPolicy, report.VNC.Notes, report.VNC.Problems)
+		b.addNotes(report.VNC.Notes, report.VNC.Problems)
 		if report.TLS != nil {
 			b.addTLS(report.TLS, tlsMode{})
-			b.addFindings(report.TLS.NonCompliant, report.TLS.NotCoveredByPolicy, report.TLS.Notes, report.TLS.Problems)
+			b.addNotes(report.TLS.Notes, report.TLS.Problems)
 		}
 	case report.TLS != nil:
 		b.addTLS(report.TLS, tlsMode{})
-		b.addFindings(report.TLS.NonCompliant, report.TLS.NotCoveredByPolicy, report.TLS.Notes, report.TLS.Problems)
+		b.addNotes(report.TLS.Notes, report.TLS.Problems)
 	case report.SSH != nil:
 		b.addSSH(report.SSH)
-		b.addFindings(report.SSH.NonCompliant, report.SSH.NotCoveredByPolicy, report.SSH.Notes, report.SSH.Problems)
+		b.addNotes(report.SSH.Notes, report.SSH.Problems)
 	case report.IKE != nil:
 		b.addIKE(report.IKE)
-		b.addFindings(report.IKE.NonCompliant, report.IKE.NotCoveredByPolicy, report.IKE.Notes, report.IKE.Problems)
+		b.addNotes(report.IKE.Notes, report.IKE.Problems)
 	case report.Oracle != nil:
 		b.addOracle(report.Oracle)
-		b.addFindings(report.Oracle.NonCompliant, report.Oracle.NotCoveredByPolicy, report.Oracle.Notes, report.Oracle.Problems)
+		b.addNotes(report.Oracle.Notes, report.Oracle.Problems)
 	case report.PPTP != nil:
 		b.addPPTP(report.PPTP)
-		b.addFindings(report.PPTP.NonCompliant, report.PPTP.NotCoveredByPolicy, report.PPTP.Notes, report.PPTP.Problems)
+		b.addNotes(report.PPTP.Notes, report.PPTP.Problems)
 	}
 
 	b.addRedirects(report, 1)
-	b.addPolicy(report.Policy)
 	return b.bom
 }
 
@@ -106,8 +103,7 @@ func (b *builder) addRedirects(report *scanner.Report, hop int) {
 	b.bom.Metadata.Properties = append(b.bom.Metadata.Properties,
 		Property{"clavesight:redirect-target", fmt.Sprintf("%s:%s (IP address %s)", target.Host, target.Port, target.IPAddress)})
 	b.addTLS(next.TLS, mode)
-	b.addFindings(labelled(mode.label, next.TLS.NonCompliant), labelled(mode.label, next.TLS.NotCoveredByPolicy),
-		labelled(mode.label, next.TLS.Notes), labelled(mode.label, next.TLS.Problems))
+	b.addNotes(labelled(mode.label, next.TLS.Notes), labelled(mode.label, next.TLS.Problems))
 	b.addRedirects(next, hop+1)
 }
 
@@ -134,19 +130,6 @@ func newBuilder(timestamp time.Time, subject *Component) *builder {
 		},
 		index: map[string]int{},
 	}
-}
-
-// addPolicy records which security policy classified the results.
-func (b *builder) addPolicy(info *scanner.PolicyInfo) {
-	if info == nil {
-		return
-	}
-	properties := []Property{{"clavesight:policy", info.Name}}
-	if info.Version != "" {
-		properties = append(properties, Property{"clavesight:policy-version", info.Version})
-	}
-	properties = append(properties, Property{"clavesight:policy-source", info.Source})
-	b.bom.Metadata.Properties = append(b.bom.Metadata.Properties, properties...)
 }
 
 // builder collects components, making sure each bom-ref is added only once.
@@ -216,14 +199,15 @@ func targetComponent(report *scanner.Report) *Component {
 	}
 }
 
-// addFindings records the scan's policy findings, notes and problems.
-func (b *builder) addFindings(nonCompliant, notCovered, notes, problems []string) {
+// addNotes records the scan's notes and problems: facts about the scan,
+// such as a server that closed the connection. The policy's findings
+// (non-compliant, not covered) are opinions and are left to the reports:
+// the CBOM holds facts only, so whoever reads it can apply their own policy.
+func (b *builder) addNotes(notes, problems []string) {
 	lists := []struct {
 		name  string
 		items []string
 	}{
-		{"clavesight:non-compliant", nonCompliant},
-		{"clavesight:not-covered-by-policy", notCovered},
 		{"clavesight:note", notes},
 		{"clavesight:problem", problems},
 	}
@@ -240,14 +224,12 @@ func (b *builder) addFindings(nonCompliant, notCovered, notes, problems []string
 
 // algorithm is what is needed to add one algorithm component.
 type algorithm struct {
-	ref            string // bom-ref; if empty, made from the name
-	name           string
-	role           string // what it is used for: see describe.go
-	primitives     []string
-	parameterSet   string
-	classification string
-	reason         string
-	ianaID         string // the number the protocol uses for it, if any
+	ref          string // bom-ref; if empty, made from the name
+	name         string
+	role         string // what it is used for: see describe.go
+	primitives   []string
+	parameterSet string
+	ianaID       string // the number the protocol uses for it, if any
 }
 
 // addAlgorithm adds an algorithm component and returns its bom-ref.
@@ -256,18 +238,12 @@ func (b *builder) addAlgorithm(a algorithm) string {
 		a.ref = "algorithm:" + a.name
 	}
 
-	// Already added? An earlier copy may lack a classification (a root
-	// certificate's own signature is not classified, for example), so
-	// fill that in if this copy has one.
-	if position, found := b.index[a.ref]; found {
-		existing := &b.bom.Components[position]
-		if !hasProperty(existing.Properties, "clavesight:classification") {
-			existing.Properties = append(existing.Properties, classificationProperties(a.classification, a.reason)...)
-		}
+	// Already added? Then the first copy is kept.
+	if _, found := b.index[a.ref]; found {
 		return a.ref
 	}
 
-	properties := classificationProperties(a.classification, a.reason)
+	properties := []Property{}
 	described := describeAlgorithm(a.role, a.primitives, a.parameterSet)
 	if a.role == roleKDF && strings.HasPrefix(a.name, "HKDF-") {
 		described.AlgorithmFamily = "HKDF" // the TLS 1.2 PRF has the same primitives, and no family
@@ -293,26 +269,22 @@ func (b *builder) addAlgorithm(a algorithm) string {
 
 // publicKey is what is needed to add one public key component.
 type publicKey struct {
-	ref            string
-	name           string
-	id             string // a fingerprint, if there is one
-	algorithm      string // "RSA", "ECDSA", "Ed25519" ...
-	bits           int
-	curve          string
-	classification string
-	reason         string
-	expires        time.Time
+	ref       string
+	name      string
+	id        string // a fingerprint, if there is one
+	algorithm string // "RSA", "ECDSA", "Ed25519" ...
+	bits      int
+	curve     string
+	expires   time.Time
 }
 
 // addPublicKey adds a public key and its algorithm, and returns the key's
 // bom-ref.
 func (b *builder) addPublicKey(k publicKey) string {
 	algorithmRef := b.addAlgorithm(algorithm{
-		name:           keyAlgorithmName(k.algorithm, k.bits, k.curve),
-		role:           roleKey,
-		primitives:     policy.KeyPrimitives(k.algorithm, k.bits, k.curve),
-		classification: k.classification,
-		reason:         k.reason,
+		name:       keyAlgorithmName(k.algorithm, k.bits, k.curve),
+		role:       roleKey,
+		primitives: policy.KeyPrimitives(k.algorithm, k.bits, k.curve),
 	})
 	return b.add(Component{
 		Type:   "cryptographic-asset",
@@ -330,7 +302,6 @@ func (b *builder) addPublicKey(k publicKey) string {
 				RelatedCryptographicAssets: related([]string{algorithmRef}),
 			},
 		},
-		Properties: classificationProperties(k.classification, k.reason),
 	})
 }
 
@@ -387,23 +358,22 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 	for _, g := range report.KeyExchange.TLS13Groups {
 		tls13 = append(tls13, b.addAlgorithm(algorithm{
 			name: g.Name, role: roleKeyExchange, primitives: g.Primitives,
-			classification: g.Classification, reason: g.Reason, ianaID: g.ID,
+			ianaID: g.ID,
 		}))
 	}
 	for _, g := range report.KeyExchange.LegacyECDHECurves {
 		older = append(older, b.addAlgorithm(algorithm{
 			name: g.Name, role: roleKeyExchange, primitives: g.Primitives,
-			classification: g.Classification, reason: g.Reason, ianaID: g.ID,
+			ianaID: g.ID,
 		}))
 	}
 	for _, g := range report.KeyExchange.LegacyDHEGroups {
 		older = append(older, b.addAlgorithm(algorithm{
 			name: fmt.Sprintf("DHE %d-bit prime", g.Bits), role: roleKeyExchange, primitives: g.Primitives,
-			parameterSet: fmt.Sprint(g.Bits), classification: g.Classification, reason: g.Reason,
-		}))
+			parameterSet: fmt.Sprint(g.Bits)}))
 	}
 	if report.KeyExchange.LegacyRSAKeyTransport {
-		// Not classified on its own: the cipher suites that use it are.
+		// Used by the older cipher suites whose names start TLS_RSA_WITH_.
 		older = append(older, b.addAlgorithm(algorithm{
 			name: "RSA key transport", role: roleKeyTransport, primitives: []string{"RSA-key-transport"},
 		}))
@@ -411,13 +381,13 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 	for _, s := range report.SignatureSchemes.TLS13 {
 		tls13 = append(tls13, b.addAlgorithm(algorithm{
 			name: s.Name, role: roleSignature, primitives: s.Primitives,
-			classification: s.Classification, reason: s.Reason, ianaID: s.ID,
+			ianaID: s.ID,
 		}))
 	}
 	for _, s := range report.SignatureSchemes.TLS12 {
 		older = append(older, b.addAlgorithm(algorithm{
 			name: s.Name, role: roleSignature, primitives: s.Primitives,
-			classification: s.Classification, reason: s.Reason, ianaID: s.ID,
+			ianaID: s.ID,
 		}))
 	}
 
@@ -437,11 +407,9 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 		}
 		refs = append(refs, certificates...)
 
-		// Its cipher suites. Their classifications go in properties,
-		// because CycloneDX has no place for them in the suite itself.
+		// Its cipher suites, and the session features as properties.
 		suites := []CipherSuite{}
-		properties := classificationProperties(version.Classification, version.Reason)
-		properties = append(properties, sessionFeatureProperties(report.SessionFeatures, version.Version)...)
+		properties := sessionFeatureProperties(report.SessionFeatures, version.Version)
 		for _, listing := range report.CipherSuites {
 			if listing.Version != version.Version {
 				continue
@@ -451,9 +419,6 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 					Name: suite.Name, Identifiers: suiteIdentifiers(suite.ID),
 					Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives),
 				})
-				if suite.Classification != "" {
-					properties = append(properties, Property{"clavesight:cipher-suite", suite.Name + ": " + classText(suite.Classification, suite.Reason)})
-				}
 			}
 		}
 
@@ -505,8 +470,6 @@ func (b *builder) addTLSCertificates(certificates []tlsscan.CertificateReport) [
 			key:                c.PublicKey,
 			signatureAlgorithm: c.SignatureAlgorithm,
 			issuerKey:          c.IssuerKey,
-			signatureClass:     c.SignatureClass,
-			signatureReason:    c.SignatureReason,
 			fingerprint:        c.SHA256Fingerprint,
 			issuerFingerprint:  c.IssuerFingerprint,
 			issuerMatch:        c.IssuerMatch,
@@ -525,8 +488,6 @@ func (b *builder) addTLSCertificates(certificates []tlsscan.CertificateReport) [
 				key:                link.PublicKey,
 				signatureAlgorithm: link.SignatureAlgorithm,
 				issuerKey:          link.IssuerKey,
-				signatureClass:     link.SignatureClass,
-				signatureReason:    link.SignatureReason,
 				fingerprint:        link.SHA256Fingerprint,
 				fromTrustStore:     link.FromTrustStore,
 				issuerFingerprint:  link.IssuerFingerprint,
@@ -572,12 +533,10 @@ type x509Certificate struct {
 	key                tlsscan.PublicKeyReport
 	signatureAlgorithm string
 	issuerKey          *tlsscan.PublicKeyReport // the key that signed, if known
-	signatureClass     string
-	signatureReason    string
-	fingerprint        string // SHA-256, lower-case hex
-	fromTrustStore     bool   // a root found in the scanning machine's trust store
-	issuerFingerprint  string // the certificate that signed it, if known
-	issuerMatch        string // how that was found (tlsscan.IssuerMatchSignature and so on)
+	fingerprint        string                   // SHA-256, lower-case hex
+	fromTrustStore     bool                     // a root found in the scanning machine's trust store
+	issuerFingerprint  string                   // the certificate that signed it, if known
+	issuerMatch        string                   // how that was found (tlsscan.IssuerMatchSignature and so on)
 }
 
 // addX509 adds a certificate, its public key and its signature algorithm,
@@ -602,24 +561,20 @@ func (b *builder) addX509(c x509Certificate) string {
 	}
 
 	keyRef := b.addPublicKey(publicKey{
-		ref:            "key:" + c.fingerprint,
-		name:           "public key of certificate " + c.name,
-		algorithm:      c.key.Algorithm,
-		bits:           c.key.Bits,
-		curve:          c.key.Curve,
-		classification: c.key.Classification,
-		reason:         c.key.Reason,
-		expires:        c.notAfter,
+		ref:       "key:" + c.fingerprint,
+		name:      "public key of certificate " + c.name,
+		algorithm: c.key.Algorithm,
+		bits:      c.key.Bits,
+		curve:     c.key.Curve,
+		expires:   c.notAfter,
 	})
 	// The signature algorithm is named with the key that made it
 	// ("ECDSA-SHA256 by ECDSA P-384"), when known, since the algorithm
 	// name alone does not give the curve or key size.
 	signatureRef := b.addAlgorithm(algorithm{
-		name:           signatureComponentName(c.signatureAlgorithm, c.issuerKey),
-		role:           roleSignature,
-		primitives:     policy.SignedCertificatePrimitives(c.signatureAlgorithm, c.issuerKey),
-		classification: c.signatureClass,
-		reason:         c.signatureReason,
+		name:       signatureComponentName(c.signatureAlgorithm, c.issuerKey),
+		role:       roleSignature,
+		primitives: policy.SignedCertificatePrimitives(c.signatureAlgorithm, c.issuerKey),
 	})
 
 	fingerprint, extensions, properties := certificateDetailParts(c)
@@ -694,25 +649,21 @@ func (b *builder) addSSH(report *sshscan.Report) {
 	for _, kex := range report.KeyExchange {
 		refs = append(refs, b.addAlgorithm(algorithm{
 			name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
-			classification: kex.Classification, reason: kex.Reason,
 		}))
 	}
 	for _, a := range report.HostKeyAlgorithms {
 		refs = append(refs, b.addAlgorithm(algorithm{
 			name: a.Name, role: roleSignature, primitives: a.Primitives,
-			classification: a.Classification, reason: a.Reason,
 		}))
 	}
 	for _, key := range report.HostKeys {
 		keyRef := b.addPublicKey(publicKey{
-			ref:            "key:" + key.SHA256Fingerprint,
-			name:           "SSH host key (" + key.KeyType + ")",
-			id:             key.SHA256Fingerprint,
-			algorithm:      key.Algorithm,
-			bits:           key.Bits,
-			curve:          key.Curve,
-			classification: key.Classification,
-			reason:         key.Reason,
+			ref:       "key:" + key.SHA256Fingerprint,
+			name:      "SSH host key (" + key.KeyType + ")",
+			id:        key.SHA256Fingerprint,
+			algorithm: key.Algorithm,
+			bits:      key.Bits,
+			curve:     key.Curve,
 		})
 		refs = append(refs, keyRef)
 		if key.Certificate != nil {
@@ -766,7 +717,6 @@ func (b *builder) addSSHSymmetric(encryption, macs, compression []sshscan.Algori
 			refs = append(refs, b.addAlgorithm(algorithm{
 				ref:  "algorithm:ssh-" + list.kind + ":" + a.Name,
 				name: a.Name, role: list.role, primitives: a.Primitives,
-				classification: a.Classification, reason: a.Reason,
 			}))
 			if a.Direction != "" {
 				properties = append(properties, Property{"clavesight:ssh-" + list.kind + "-direction", a.Name + ": " + a.Direction})
@@ -803,8 +753,7 @@ func (b *builder) addSSHCertificate(key sshscan.HostKeyReport, keyRef string) st
 				RelatedCryptographicAssets: related([]string{keyRef}),
 			},
 		},
-		Properties: append([]Property{{"clavesight:certificate-authority-key", keyAlgorithmName(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)}},
-			prefixed("clavesight:certificate-authority-key-", classificationProperties(c.SigningKeyClassification, c.SigningKeyReason))...),
+		Properties: []Property{{"clavesight:certificate-authority-key", keyAlgorithmName(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)}},
 	})
 }
 
@@ -868,7 +817,6 @@ func (b *builder) addIKE(report *ikescan.Report) {
 				AssetType:          "protocol",
 				ProtocolProperties: &ProtocolProperties{Type: "ike", Version: "1"},
 			},
-			Properties: classificationProperties(report.IKEv1Class, report.IKEv1Reason),
 		})
 	}
 }
@@ -887,11 +835,7 @@ func (b *builder) addVNC(report *vncscan.Report) {
 	references := []string{}
 	properties := []Property{}
 	for _, t := range report.SecurityTypes {
-		text := t.Name
-		if t.Classification != "" {
-			text += ": " + t.Classification + " (" + t.Reason + ")"
-		}
-		properties = append(properties, Property{"clavesight:vnc-security-type", text})
+		properties = append(properties, Property{"clavesight:vnc-security-type", t.Name})
 		if t.KeyBits == 0 {
 			continue
 		}
@@ -903,7 +847,6 @@ func (b *builder) addVNC(report *vncscan.Report) {
 			ref:  "algorithm:vnc:" + name,
 			name: name,
 			role: roleKeyExchange, primitives: t.Primitives,
-			classification: t.Classification, reason: t.Reason,
 		}))
 	}
 	b.add(Component{
@@ -935,11 +878,9 @@ func (b *builder) addOracle(report *oraclescan.Report) {
 		ref:  "algorithm:oracle-nne-dh",
 		name: "Diffie-Hellman (Oracle Native Network Encryption, unauthenticated)",
 		role: roleKeyExchange, primitives: report.Primitives,
-		classification: report.Classification, reason: report.Reason,
 	})
 
-	properties := classificationProperties(report.Classification, report.Reason)
-	properties = append(properties, Property{"clavesight:listener-reply", report.ListenerReply})
+	properties := []Property{{"clavesight:listener-reply", report.ListenerReply}}
 	if report.ListenerVersion != "" {
 		properties = append(properties, Property{"clavesight:listener-version", report.ListenerVersion})
 	}
@@ -965,14 +906,13 @@ func (b *builder) addOracle(report *oraclescan.Report) {
 
 // addPPTP adds a protocol component for PPTP, if a server was found. PPTP
 // has no public-key algorithms, so the component points at nothing; it is
-// there so the inventory lists the server and its classification.
+// there so the inventory lists the server.
 // CycloneDX has no protocol type for PPTP, so it is "other".
 func (b *builder) addPPTP(report *pptpscan.Report) {
 	if !report.ServerDetected {
 		return
 	}
-	properties := classificationProperties(report.Classification, report.Reason)
-	properties = append(properties, Property{"clavesight:server-reply", report.ServerReply})
+	properties := []Property{{"clavesight:server-reply", report.ServerReply}}
 	for _, detail := range []struct{ name, value string }{
 		{"clavesight:host-name", report.HostName},
 		{"clavesight:vendor", report.Vendor},
@@ -1028,7 +968,7 @@ func (b *builder) addIKEAlgorithms(kind string, role string, algorithms []ikesca
 	for _, a := range algorithms {
 		refs = append(refs, b.addAlgorithm(algorithm{
 			ref: "algorithm:ike-" + kind + ":" + a.Name, name: a.Name, role: role, primitives: a.Primitives,
-			classification: a.Classification, reason: a.Reason, ianaID: fmt.Sprint(a.ID),
+			ianaID: fmt.Sprint(a.ID),
 		}))
 	}
 	return refs
@@ -1038,27 +978,6 @@ func (b *builder) addIKEAlgorithms(kind string, role string, algorithms []ikesca
 // Small helpers
 // ---------------------------------------------------------------------------
 
-// classificationProperties records a policy classification as properties.
-func classificationProperties(classification string, reason string) []Property {
-	properties := []Property{}
-	if classification != "" {
-		properties = append(properties, Property{"clavesight:classification", classification})
-	}
-	if reason != "" {
-		properties = append(properties, Property{"clavesight:classification-reason", reason})
-	}
-	return properties
-}
-
-// prefixed renames "clavesight:x" properties to prefix + "x".
-func prefixed(prefix string, properties []Property) []Property {
-	result := []Property{}
-	for _, property := range properties {
-		result = append(result, Property{prefix + strings.TrimPrefix(property.Name, "clavesight:"), property.Value})
-	}
-	return result
-}
-
 // hasProperty says whether a property with this name is in the list.
 func hasProperty(properties []Property, name string) bool {
 	for _, p := range properties {
@@ -1067,14 +986,6 @@ func hasProperty(properties []Property, name string) bool {
 		}
 	}
 	return false
-}
-
-// classText shows a classification with its reason in brackets.
-func classText(classification string, reason string) string {
-	if reason == "" {
-		return classification
-	}
-	return classification + " (" + reason + ")"
 }
 
 // formatTime formats a time as RFC 3339, or "" if it is not known.
