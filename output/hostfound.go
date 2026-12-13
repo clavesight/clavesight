@@ -27,6 +27,7 @@ package output
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -185,7 +186,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 		}
 		for _, part := range hostscan.GroupParts(shown) {
 			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
-				classification(part.Path), part.UsedBy, placeText(part) + markIf(notFromPackage[part.Path])}})
+				classification(part.Path), usedByText(part.PQPart, report.DiskSearch), placeText(part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
 
@@ -259,7 +260,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 	if slices.ContainsFunc(rows, func(r row) bool { return strings.HasSuffix(r.cells[6], notFromPackageMark) }) {
 		note(text, notFromPackageLine)
 	}
-	writeRunning(text, report.Running)
+	writeRunning(text, report.Running, report.DiskSearch)
 	if r := report.PQReadiness; r != nil && len(r.Images) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
 		label(text, 2, "Container images, each on its own:")
@@ -309,9 +310,33 @@ func writeOtherLibraries(text *document, others [][]string) {
 	}
 }
 
+// usedByText is the IN USE BY cell of one part: the programs running it
+// (and the ports they listen on), or for a library nothing was running,
+// the programs on the disk that need it. "nothing found needs it" is said
+// only when the whole disk was searched for programs.
+func usedByText(part hostscan.PQPart, search *hostscan.DiskSearch) string {
+	switch part.Use {
+	case hostscan.UseLinked:
+		return "not running; needed by " + part.UsedBy
+	case hostscan.UseNotSeen:
+		if search != nil && search.WholeDisk && search.LinkFiles > 0 && isLibraryPart(part) {
+			return "not running; no program found needs it"
+		}
+		return "not running"
+	}
+	return part.UsedBy
+}
+
+// isLibraryPart says whether a part is a library file, which programs can
+// need, rather than a program, a folder (Java) or settings.
+func isLibraryPart(part hostscan.PQPart) bool {
+	name := strings.ToLower(filepath.Base(part.Path))
+	return strings.Contains(name, ".so") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, ".dylib")
+}
+
 // writeRunning says how complete the IN USE BY column is, and lists the
 // libraries updated on disk whose old copy is still running.
-func writeRunning(text *document, running *hostscan.RunningPrograms) {
+func writeRunning(text *document, running *hostscan.RunningPrograms, search *hostscan.DiskSearch) {
 	if running == nil {
 		return
 	}
@@ -321,7 +346,8 @@ func writeRunning(text *document, running *hostscan.RunningPrograms) {
 	if running.Complete {
 		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running at the time of the scan. "+
 			"TLS software that no process was using is still listed, but is left out of the post-quantum status at the top of the report, "+
-			"unless no TLS software was in use at all. The same applies to SSH software.",
+			"unless no TLS software was in use at all, or programs on the disk need it (\"not running; needed by\"): "+
+			"they can be started at any time. The same applies to SSH software.",
 			wording.Count(total, "process")))
 	} else {
 		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running at the time of the scan. "+

@@ -241,6 +241,13 @@ type Library struct {
 	Capabilities []string `json:"capabilities"`
 	Primitives   []string `json:"primitives"`
 
+	// LinkedBy are the programs, and modules such as Python's _ssl, that
+	// use this library file, directly or through other libraries, as
+	// their files say (package linking). Libraries opened while a
+	// program runs (plugins) are not seen this way. Empty if none, or if
+	// the disk search did not run.
+	LinkedBy []string `json:"linked_by,omitempty"`
+
 	Classification string `json:"classification,omitempty"`
 	Reason         string `json:"reason,omitempty"`
 }
@@ -851,6 +858,15 @@ type DiskSearch struct {
 	FoldersNotRead  int      `json:"folders_not_read"`
 	NotReadExamples []string `json:"not_read_examples"`
 	ArchivesNotRead int      `json:"archives_not_read"`
+
+	// LinkFiles is how many programs and libraries were read for the
+	// libraries they need (package linking), LinkSeconds how long finding
+	// those libraries took after the search, and WholeDisk whether the
+	// whole machine was searched: only then does a library that nothing
+	// links mean anything.
+	LinkFiles   int     `json:"link_files"`
+	LinkSeconds float64 `json:"link_seconds"` // finding the libraries, after the search
+	WholeDisk   bool    `json:"whole_disk"`
 }
 
 // DiskEncryption is what was found of encrypted volumes.

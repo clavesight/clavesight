@@ -53,6 +53,39 @@ func TestMarkUse(t *testing.T) {
 	}
 }
 
+// A library nothing runs but a program on the disk needs is "linked", and
+// still counts; one nothing needs does not.
+func TestLinkedCounts(t *testing.T) {
+	parts := []PQPart{
+		{Protocol: "TLS", PostQuantum: ReadyYes, usedFile: "/lib/libcrypto.so.3"},
+		{Protocol: "TLS", PostQuantum: ReadyNo, usedFile: "/lib/libcrypto.so.1.1"},
+		{Protocol: "TLS", PostQuantum: ReadyNo, usedFile: "/lib/libcrypto.so.1.0.2"},
+	}
+	report := &Report{Machine: Machine{Administrator: "yes"}, Libraries: []Library{
+		{Path: "/lib/libcrypto.so.3"},
+		{Path: "/lib/libcrypto.so.1.1", LinkedBy: []string{"/usr/bin/backup", "/usr/lib/python2.7/_ssl.so"}},
+		{Path: "/lib/libcrypto.so.1.0.2"},
+	}}
+	markUse(report, parts, running.Result{Processes: []running.Process{
+		{Program: "/usr/sbin/web", Files: []string{"/lib/libcrypto.so.3"}},
+	}})
+	for i, want := range []string{UseRunning, UseLinked, UseNotSeen} {
+		if parts[i].Use != want {
+			t.Errorf("part %d: %q, want %q", i, parts[i].Use, want)
+		}
+	}
+	if parts[1].UsedBy != "_ssl.so, backup" {
+		t.Errorf("linked by: %q", parts[1].UsedBy)
+	}
+	// 1.1 is needed, so it counts; 1.0.2 is not.
+	if got := overall(parts, "TLS", true); got != ReadyPartly {
+		t.Errorf("TLS: %s", got)
+	}
+	if got := overall([]PQPart{parts[0], parts[2]}, "TLS", true); got != ReadyYes {
+		t.Errorf("TLS without the linked one: %s", got)
+	}
+}
+
 // An old copy that can be read is judged by what it can do; one that cannot
 // stays unknown.
 func TestReplacedCopyIsRead(t *testing.T) {

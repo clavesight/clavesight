@@ -1049,7 +1049,8 @@ machine and client, and lists them as **not ready**, **partly**,
   SQL Server is "partly" if only one of its two modes is.
 - **Machines** (from `clavesight host`): the host scan's own answer for
   its TLS and SSH software and its VPN settings, naming each part that is not ready: what is
-  in use (listening first) before what is only on the disk.
+  in use (listening first), then what programs on the disk need, before
+  what is only on the disk.
 - **Clients** (from listening mode): ready if they offer one.
 - **Not scanned**: targets whose latest scan failed.
 
@@ -1197,7 +1198,8 @@ so you know what the rest of the report covers before reading it.
 **TLS and SSH software** is one table of every library and program that
 makes TLS or SSH connections: what it is for (TLS or SSH), whether it can
 use a post-quantum key exchange and the reason, the policy's verdict
-(*compliance*), which running programs use it, and where it is. A library
+(*compliance*), which running programs use it (or, if none, which programs
+on the disk need it), and where it is. A library
 found by the disk search rather than in the system's library folders has
 "(bundled copy)" after its name, for example `NSS 3.125.1 (bundled copy)`
 for Firefox's own NSS: it came with other software, so it is updated with
@@ -1277,10 +1279,27 @@ time: which of those libraries, Java installations and Go programs they
 have loaded, and which of them listen for connections (TCP). The report
 lists them, and:
 
+- **Which programs need each library.** Every program and library says
+  in its own file which libraries it needs, and the system's loader finds
+  them in a fixed order of folders. The disk search reads those lists (it
+  never runs the program, as `ldd` can) and so knows, for a library that no
+  running program has loaded, which programs on the disk would load it: a
+  stopped service, a nightly job, a tool. The IN USE BY column then says
+  "not running; needed by curl, wget and 40 more", and the JSON report has
+  the full list (`linked_by`). A library that nothing runs and no program
+  needs says "not running; no program found needs it", after a search of
+  the whole machine. Chains are followed (curl needs libcurl, which needs
+  libssl, which needs libcrypto), and so are modules that programs load as
+  they run, such as Python's `_ssl` module. Not seen: libraries a program
+  opens by name while it runs (plugins, `dlopen`), programs with everything
+  built in (Go and Rust, usually), and anything inside containers, snaps
+  and Flatpak applications, which have their own libraries.
 - **Run it as root or administrator** to see every program. Then, where
-  something is in use for TLS (or SSH), finds that are *not* running do
-  not count in that answer: an old library left on the disk does not turn
-  a ready machine into "partly". They are still listed.
+  something is in use for TLS (or SSH), finds that no running program uses
+  and no program on the disk needs do not count in that answer: an old
+  library left on the disk does not turn a ready machine into "partly".
+  They are still listed. A library that programs on the disk need counts,
+  even if none was running: they can be started at any time.
 - Without those rights, or if nothing for that protocol is running, every
   find counts.
 - A library updated on disk but still loaded in its old form is listed
@@ -1292,7 +1311,8 @@ lists them, and:
 - SSH server settings and .NET always count.
 
 It is a snapshot. What is running is certainly used; what is not running
-may still be, by a nightly job or a command typed now and then. Programs
+may still be, by a nightly job or a command typed now and then, which is
+why a library that programs on the disk need still counts. Programs
 in containers are not looked into, and files in container images always
 count. Only program paths and port numbers are recorded, never command
 lines. This works on Linux, Windows and FreeBSD.
@@ -1958,7 +1978,8 @@ area or a database's data, separated by commas:
 in it (no wildcards). The report lists what was left out, and notes a
 folder that does not exist on that machine, so a mistyped one is noticed.
 Anything in a folder left out is not seen, so the readiness answer does not
-cover it. `-search-path` does the opposite: only the folders named are
+cover it, and programs there are not counted among those that need a
+library. `-search-path` does the opposite: only the folders named are
 searched. Using both, the search covers the `-search-path` folders less
 anything `-skip-path` names: skipping always wins, also for a folder
 holding a search folder. Neither changes the checks of the system's own folders.
@@ -2034,7 +2055,10 @@ cryptography `application` components.
 The post-quantum readiness summary is in `clavesight:` properties of the
 machine (`clavesight:pq-readiness-tls`, `clavesight:pq-readiness-ssh`,
 `clavesight:pq-readiness-vpn` where VPN settings were found, and one
-`clavesight:pq-readiness-part` per stack). Each IPsec connection is an
+`clavesight:pq-readiness-part` per stack, with whether it was in use,
+needed by programs on the disk, or neither). A library that programs need
+has `clavesight:linked-by` with how many and the first ten; the JSON report
+has them all. Each IPsec connection is an
 `ike` protocol component pointing at the key exchanges it names (the same
 components a network scan of IKE gives), with its proposals as written in
 properties; each WireGuard tunnel is a protocol component pointing at

@@ -101,8 +101,8 @@ type PQPart struct {
 	Why         string `json:"why"`
 
 	// Use says whether it was in use during the scan (UseListening,
-	// UseRunning, UseNotSeen, or "" if that cannot be told), and UsedBy
-	// by which programs (inuse.go).
+	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told),
+	// and UsedBy by which programs (inuse.go).
 	Use    string `json:"use,omitempty"`
 	UsedBy string `json:"used_by,omitempty"`
 
@@ -533,11 +533,13 @@ func schannelPart(s *SChannel) PQPart {
 //
 // If every running program was seen (complete) and some part of this
 // protocol is in use, parts not seen in use do not count: an old library
-// left on the disk does not spoil the answer of a machine whose running
-// software is ready. Otherwise every part counts.
+// left on the disk, that nothing runs and no program needs, does not spoil
+// the answer of a machine whose software is ready. A library that programs
+// on the disk need ("linked") counts, as they can be started at any time.
+// Otherwise every part counts.
 func overall(parts []PQPart, protocol string, complete bool) string {
 	someInUse := slices.ContainsFunc(parts, func(p PQPart) bool {
-		return p.Protocol == protocol && (p.Use == UseListening || p.Use == UseRunning)
+		return p.Protocol == protocol && (p.Use == UseListening || p.Use == UseRunning || p.Use == UseLinked)
 	})
 	yes, no, unknown := 0, 0, 0
 	for _, part := range parts {

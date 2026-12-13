@@ -108,6 +108,7 @@ func Scan(options Options) *Report {
 	}
 	defer func() { release() }()                                                        // also if the scan fails part-way
 	collectDisk(report, options.root, starts, options.SkipPaths, options.IncludeCaches) // disksearch.go
+	report.DiskSearch.WholeDisk = len(options.SearchPaths) == 0
 	// The trust stores (truststore.go), after the Java installations
 	// (also those the disk search found), whose own lists are among them;
 	// a root is expired if it was when the scan started.

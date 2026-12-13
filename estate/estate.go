@@ -284,7 +284,7 @@ func machineItem(record results.Record) Item {
 	item.Answer = combine(readiness.TLS, readiness.SSH, readiness.VPN)
 
 	// What is in use first, listening before the rest; unused finds last.
-	rank := map[string]int{hostscan.UseListening: 0, hostscan.UseRunning: 1, "": 2, hostscan.UseNotSeen: 3}
+	rank := map[string]int{hostscan.UseListening: 0, hostscan.UseRunning: 1, hostscan.UseLinked: 2, "": 3, hostscan.UseNotSeen: 4}
 	parts := slices.Clone(readiness.Parts)
 	sort.SliceStable(parts, func(i, j int) bool { return rank[parts[i].Use] < rank[parts[j].Use] })
 
@@ -309,6 +309,8 @@ func machineItem(record results.Record) Item {
 			switch part.Use {
 			case hostscan.UseListening, hostscan.UseRunning:
 				reason += " [in use: " + part.UsedBy + "]"
+			case hostscan.UseLinked:
+				reason += " [not running; needed by " + part.UsedBy + "]"
 			case hostscan.UseNotSeen:
 				reason += " [on disk, not running]"
 			}

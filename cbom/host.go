@@ -391,6 +391,24 @@ func rootCertificate(root hostscan.TrustedRoot) x509Certificate {
 }
 
 // libraryComponent describes one library found.
+// linkedByText is how many programs and modules need a library, with the first
+// ten: "3 programs or modules: /usr/bin/curl, ...". A popular library can
+// have hundreds, so the full list is left to the JSON report.
+func linkedByText(paths []string) string {
+	if len(paths) == 0 {
+		return ""
+	}
+	shown := paths
+	if len(shown) > 10 {
+		shown = shown[:10]
+	}
+	text := strconv.Itoa(len(paths)) + " programs or modules: " + strings.Join(shown, ", ")
+	if len(paths) > len(shown) {
+		text += ", ..."
+	}
+	return text
+}
+
 func libraryComponent(library hostscan.Library) Component {
 	version := library.UpstreamVersion
 	purl := ""
@@ -404,6 +422,9 @@ func libraryComponent(library hostscan.Library) Component {
 	}
 	if len(library.Primitives) > 0 {
 		properties = append(properties, Property{"clavesight:primitives", strings.Join(library.Primitives, ", ")})
+	}
+	if text := linkedByText(library.LinkedBy); text != "" {
+		properties = append(properties, Property{"clavesight:linked-by", text})
 	}
 	properties = append(properties, classificationProperties(library.Classification, library.Reason)...)
 

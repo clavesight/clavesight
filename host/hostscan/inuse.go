@@ -6,12 +6,15 @@ package hostscan
 // Only parts that are a file or folder can be marked: a library, a Go
 // program, a Java installation. Each is "listening" (a program using it
 // accepts connections from other machines), "running" (a program using it
-// is running) or "not seen". Parts that are settings (SSH server
+// is running), "linked" (nothing using it is running, but programs on the
+// disk need it: a stopped service, a nightly job, a tool; see package
+// linking) or "not seen". Parts that are settings (SSH server
 // configuration, .NET) are left unmarked, and always count.
 //
 // "Not seen" lowers a part's weight only when the whole picture was seen
 // (as root or administrator) and something else for the same protocol is
-// in use; overall (readiness.go) applies that.
+// in use; overall (readiness.go) applies that. "Linked" counts as in use:
+// the programs can be started at any time.
 
 import (
 	"path/filepath"
@@ -29,6 +32,7 @@ import (
 const (
 	UseListening = "listening"
 	UseRunning   = "running"
+	UseLinked    = "linked"
 	UseNotSeen   = "not seen"
 )
 
@@ -184,6 +188,8 @@ func markUse(report *Report, parts []PQPart, result running.Result) []PQPart {
 			part.Use, part.UsedBy = UseListening, total.describe()
 		case len(total.programs) > 0:
 			part.Use, part.UsedBy = UseRunning, total.describe()
+		case len(linkedBy(report, part.usedFile)) > 0:
+			part.Use, part.UsedBy = UseLinked, describeNames(linkedBy(report, part.usedFile))
 		default:
 			lower := strings.ToLower(part.usedFile)
 			if !slices.ContainsFunc(containerStorage, func(folder string) bool { return strings.Contains(lower, folder) }) {
@@ -192,6 +198,29 @@ func markUse(report *Report, parts []PQPart, result running.Result) []PQPart {
 		}
 	}
 	return append(parts, old...)
+}
+
+// linkedBy gives the programs and modules on the disk that need a
+// library file: its LinkedBy, filled in by the disk search
+// (disksearch.go). Other parts (programs, folders) give nothing.
+func linkedBy(report *Report, path string) []string {
+	for _, library := range report.Libraries {
+		if library.Path == path {
+			return library.LinkedBy
+		}
+	}
+	return nil
+}
+
+// describeNames is, for example, "curl, wget and 40 more": the names of
+// the first few files.
+func describeNames(paths []string) string {
+	names := map[string]bool{}
+	for _, path := range paths {
+		names[filepath.Base(path)] = true
+	}
+	u := &usage{programs: names, ports: map[int]bool{}}
+	return u.describe()
 }
 
 // replacedStacks are the TLS and SSH libraries, by the start of their file

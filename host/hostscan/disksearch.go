@@ -18,6 +18,9 @@ package hostscan
 //     lists of trusted CAs that programs carry, such as Python's certifi
 //     (package truststore).
 //
+// Every program and library is also read for the libraries it needs
+// (package linking), to say which programs use each cryptography library.
+//
 // What was already found in the usual places is not repeated.
 
 import (
@@ -27,6 +30,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/disksearch"
@@ -34,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/host/goprog"
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/libfiles"
+	"github.com/clavesight/clavesight/host/linking"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/host/truststore"
 )
@@ -67,6 +72,7 @@ func collectDisk(report *Report, root string, starts, exclude []string, includeC
 	}
 
 	names := containers.Read(root) // for Java inside containers
+	links := linking.New(root, libfiles.Folders(root), isCryptoFamily)
 
 	visit := func(path string, entry fs.DirEntry) {
 		full := inRoot(root, path)
@@ -184,6 +190,12 @@ func collectDisk(report *Report, root string, starts, exclude []string, includeC
 			}
 		}
 
+		// The libraries each program and library needs (package linking).
+		if info, err := entry.Info(); err == nil && info.Mode().IsRegular() &&
+			linking.MayLink(name, info.Mode().Perm()&0o111 != 0) && !ownLibraries(path) {
+			links.Add(full)
+		}
+
 		// CA bundles that programs carry (truststore.AddBundles). Those in
 		// containers are not read.
 		if entry.Type().IsRegular() && truststore.MayBeBundle(path) && containers.Top(path) == "" {
@@ -241,10 +253,19 @@ func collectDisk(report *Report, root string, starts, exclude []string, includeC
 			"This is the 32-bit clavesight on 64-bit Windows: during the disk search Windows shows it SysWOW64 in place of System32, so System32 is not searched. Use the 64-bit clavesight.exe for a complete disk search.")
 	}
 	summary := disksearch.Walk(root, starts, exclude, includeCaches, visit)
+	linkStarted := time.Now()
+	links.Finish()
+	for i, library := range report.Libraries {
+		if library.Path != "" {
+			report.Libraries[i].LinkedBy = links.LinkedBy(library.Path)
+		}
+	}
+	linkSeconds := time.Since(linkStarted).Seconds()
 	report.DiskSearch = &DiskSearch{
 		Started: summary.Started, Skipped: summary.Skipped,
 		Folders: summary.Folders, Files: summary.Files, Seconds: summary.Seconds,
 		FoldersNotRead: summary.NotRead, NotReadExamples: summary.Examples, ArchivesNotRead: archivesNotRead,
+		LinkFiles: links.Files, LinkSeconds: linkSeconds,
 	}
 	if summary.NotRead > 0 {
 		report.Notes = append(report.Notes,
@@ -259,6 +280,39 @@ func inContainer(names *containers.Names, root, path string) func(string) string
 		return view.Locate
 	}
 	return nil
+}
+
+// companionLibraries are the other files of the cryptography libraries
+// that come with them, by the start of their names: OpenSSL's libssl,
+// NSS's libssl3, libsmime3 and the rest, GnuTLS's extras, Mbed TLS's TLS
+// and certificate parts. They need their library, but are part of it, not
+// a separate user of it.
+var companionLibraries = []string{"libssl", "libsmime3", "libnssutil3", "libsoftokn3", "libfreebl", "libnssdbm3",
+	"libnssckbi", "libgnutls", "libmbedtls", "libmbedx509", "libwolfssl", "libssh"}
+
+// isCryptoFamily says whether a file name is a cryptography library or one
+// of its companions (package linking does not count these as users).
+func isCryptoFamily(name string) bool {
+	if libfiles.MatchesName(name) {
+		return true
+	}
+	for _, prefix := range companionLibraries {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// ownLibraries says whether a file is in a place with its own set of
+// libraries, which the machine's loader does not see: containers, snaps
+// and Flatpak applications. A program there that needs libcrypto.so.3
+// gets its own copy, so linking it to this machine's would be wrong;
+// such files are not read for links.
+func ownLibraries(path string) bool {
+	slashed := filepath.ToSlash(path)
+	return containers.Top(path) != "" || strings.HasPrefix(slashed, "/snap/") ||
+		strings.Contains(slashed, "/flatpak/")
 }
 
 // mayEmbed says whether a file may have OpenSSL built in.
