@@ -40,6 +40,55 @@ const (
 // password.
 var errEncrypted = errors.New("its certificates are encrypted with a password, which is not guessed")
 
+// ErrEncrypted is errEncrypted, for ReadKeystore's callers.
+var ErrEncrypted = errEncrypted
+
+// Keystore is what a JKS or PKCS #12 file holds, for the inventory of
+// certificate files: every certificate, trusted ones and private keys'
+// chains alike, and how many private keys (not read: they are encrypted,
+// and only counted).
+type Keystore struct {
+	Format       string // "JKS", "JCEKS" or "PKCS #12"
+	Certificates []*x509.Certificate
+	PrivateKeys  int
+}
+
+// ReadKeystore reads a JKS or PKCS #12 file for the inventory. A PKCS #12
+// file whose certificates are encrypted gives ErrEncrypted.
+func ReadKeystore(data []byte) (Keystore, error) {
+	var contents keystoreContents
+	var format string
+	var err error
+	switch {
+	case len(data) >= 4 && binary.BigEndian.Uint32(data) == 0xFEEDFEED:
+		format = "JKS"
+		contents, err = readJKS(data)
+	case len(data) >= 4 && binary.BigEndian.Uint32(data) == 0xCECECECE:
+		format = "JCEKS"
+		contents, err = readJKS(data)
+	case len(data) > 0 && data[0] == 0x30:
+		format = "PKCS #12"
+		contents, err = readPKCS12(data)
+		if err == nil && len(contents.trusted)+len(contents.others) == 0 && contents.encrypted {
+			err = errEncrypted
+		}
+	default:
+		return Keystore{}, fmt.Errorf("neither JKS nor PKCS #12")
+	}
+	all := append(append([]*x509.Certificate{}, contents.trusted...), contents.others...)
+	return Keystore{Format: format, Certificates: all, PrivateKeys: contents.keys}, err
+}
+
+// keystoreContents is what readJKS and readPKCS12 find: the certificates
+// marked trusted, the others (private keys' chains), the number of private
+// keys, and whether some parts were encrypted.
+type keystoreContents struct {
+	trusted, others []*x509.Certificate
+	keys            int
+	encrypted       bool
+	unreadable      []string // certificates that could not be read (PKCS #12)
+}
+
 // AddJavaStore reads a Java installation's trust store and adds it as a
 // store used by that installation (home). Java uses
 // lib/security/jssecacerts instead of cacerts when it exists (Java 8 JDKs
@@ -173,11 +222,19 @@ func (j *jksReader) text() string {
 // Only trusted certificates (tag 2) are returned: a private key's chain
 // is not trusted by being there.
 func parseJKS(data []byte) ([]*x509.Certificate, error) {
+	contents, err := readJKS(data)
+	return contents.trusted, err
+}
+
+// readJKS reads a JKS or JCEKS keystore's entries (see parseJKS): the
+// trusted certificates, and the chains of the private keys.
+func readJKS(data []byte) (keystoreContents, error) {
+	var contents keystoreContents
 	j := &jksReader{data: data}
 	j.uint32() // magic
 	version := j.uint32()
 	if version != 1 && version != 2 {
-		return nil, fmt.Errorf("unknown JKS version %d", version)
+		return contents, fmt.Errorf("unknown JKS version %d", version)
 	}
 	certificate := func() []byte {
 		if version == 2 {
@@ -186,7 +243,6 @@ func parseJKS(data []byte) ([]*x509.Certificate, error) {
 		return j.take(int(j.uint32()))
 	}
 
-	certificates := []*x509.Certificate{}
 	unreadable := []string{}
 	count := j.uint32()
 	for i := uint32(0); i < count && j.err == nil; i++ {
@@ -194,10 +250,14 @@ func parseJKS(data []byte) ([]*x509.Certificate, error) {
 		alias := j.text()
 		j.take(8) // date added
 		switch tag {
-		case 1: // a private key and its chain: skipped
+		case 1: // a private key (skipped: encrypted) and its chain
+			contents.keys++
 			j.take(int(j.uint32()))
 			for chain := j.uint32(); chain > 0 && j.err == nil; chain-- {
-				certificate()
+				der := certificate()
+				if parsed, err := x509.ParseCertificate(der); j.err == nil && err == nil {
+					contents.others = append(contents.others, parsed)
+				}
 			}
 		case 2:
 			der := certificate()
@@ -209,15 +269,15 @@ func parseJKS(data []byte) ([]*x509.Certificate, error) {
 				unreadable = append(unreadable, fmt.Sprintf("%s (%v)", alias, err))
 				continue
 			}
-			certificates = append(certificates, parsed)
+			contents.trusted = append(contents.trusted, parsed)
 		default: // a JCEKS secret key is a serialised Java object, which cannot be skipped
-			return certificates, fmt.Errorf("entry %d is not a certificate (type %d); the rest was not read", i+1, tag)
+			return contents, fmt.Errorf("entry %d is not a certificate (type %d); the rest was not read", i+1, tag)
 		}
 	}
 	if j.err == nil && len(unreadable) > 0 {
-		return certificates, &partError{unreadable}
+		return contents, &partError{unreadable}
 	}
-	return certificates, j.err
+	return contents, j.err
 }
 
 // partError means some certificates could not be read; the others were.
@@ -229,10 +289,12 @@ func (e *partError) Error() string {
 
 // PKCS #12 object identifiers.
 var (
-	oidData          = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}
-	oidEncryptedData = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 6}
-	oidCertBag       = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 12, 10, 1, 3}
-	oidX509Cert      = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 22, 1}
+	oidData           = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}
+	oidEncryptedData  = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 6}
+	oidCertBag        = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 12, 10, 1, 3}
+	oidKeyBag         = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 12, 10, 1, 1}
+	oidShroudedKeyBag = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 12, 10, 1, 2}
+	oidX509Cert       = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 22, 1}
 	// Java marks the certificates it trusts with this attribute (its
 	// value lists the uses; "any" for cacerts).
 	oidJavaTrusted = asn1.ObjectIdentifier{2, 16, 840, 1, 113894, 746875, 1, 1}
@@ -250,74 +312,100 @@ var (
 // only those are returned (the others belong to a private key's chain);
 // otherwise all are.
 func parsePKCS12(data []byte) ([]*x509.Certificate, error) {
-	pfx, err := children(data, 1)
+	contents, err := readPKCS12(data)
 	if err != nil {
 		return nil, err
+	}
+	var partly error
+	if len(contents.unreadable) > 0 {
+		partly = &partError{contents.unreadable}
+	}
+	if len(contents.trusted) > 0 {
+		return contents.trusted, partly
+	}
+	if len(contents.others) == 0 && contents.encrypted {
+		return nil, errEncrypted
+	}
+	return contents.others, partly
+}
+
+// readPKCS12 reads a PKCS #12 file's parts that are not encrypted (see
+// parsePKCS12), and counts its private keys.
+func readPKCS12(data []byte) (keystoreContents, error) {
+	var contents keystoreContents
+	pfx, err := children(data, 1)
+	if err != nil {
+		return contents, err
 	}
 	fields, err := children(pfx[0].Bytes, 2)
 	if err != nil {
-		return nil, err
+		return contents, err
 	}
-	contents, err := dataContent(fields[1])
+	authSafe, err := dataContent(fields[1])
 	if err != nil {
-		return nil, err
+		return contents, err
 	}
-	safes, err := children(contents, 0) // the AuthenticatedSafe sequence
+	safes, err := children(authSafe, 0) // the AuthenticatedSafe sequence
 	if err != nil || len(safes) == 0 {
-		return nil, errors.New("no contents")
+		return contents, errors.New("no contents")
 	}
 	parts, err := children(safes[0].Bytes, 0)
 	if err != nil {
-		return nil, err
+		return contents, err
 	}
 
-	trusted, others := []*x509.Certificate{}, []*x509.Certificate{}
-	unreadable := []string{}
-	encrypted := false
 	for _, part := range parts {
 		safeContents, err := dataContent(part)
 		if errors.Is(err, errEncrypted) {
-			encrypted = true
+			contents.encrypted = true
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return contents, err
 		}
 		bags, err := children(safeContents, 1)
 		if err != nil {
-			return nil, err
+			return contents, err
 		}
 		list, err := children(bags[0].Bytes, 0)
 		if err != nil {
-			return nil, err
+			return contents, err
 		}
 		for _, bag := range list {
+			if isKeyBag(bag) {
+				contents.keys++
+				continue
+			}
 			certificate, isTrusted, err := certificateBag(bag)
 			if err != nil { // one bad certificate does not spoil the rest
-				unreadable = append(unreadable, err.Error())
+				contents.unreadable = append(contents.unreadable, err.Error())
 				continue
 			}
 			if certificate == nil {
-				continue // a key, or something else
+				continue // something else
 			}
 			if isTrusted {
-				trusted = append(trusted, certificate)
+				contents.trusted = append(contents.trusted, certificate)
 			} else {
-				others = append(others, certificate)
+				contents.others = append(contents.others, certificate)
 			}
 		}
 	}
-	var partly error
-	if len(unreadable) > 0 {
-		partly = &partError{unreadable}
+	return contents, nil
+}
+
+// isKeyBag says whether a SafeBag holds a private key (a keyBag or a
+// pkcs8ShroudedKeyBag). The key itself is not read.
+func isKeyBag(bag asn1.RawValue) bool {
+	fields, err := children(bag.Bytes, 2)
+	if err != nil {
+		return false
 	}
-	if len(trusted) > 0 {
-		return trusted, partly
+	var bagID asn1.ObjectIdentifier
+	if _, err := asn1.Unmarshal(fields[0].FullBytes, &bagID); err != nil {
+		return false
 	}
-	if len(others) == 0 && encrypted {
-		return nil, errEncrypted
-	}
-	return others, partly
+	return bagID.Equal(oidKeyBag) || bagID.Equal(oidShroudedKeyBag)
 }
 
 // dataContent returns what a "data" ContentInfo holds: the bytes of its

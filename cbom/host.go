@@ -96,6 +96,9 @@ func BuildHost(report *hostscan.Report) *BOM {
 	b.addProvides(report)
 	b.addTrustStores(report)
 	b.addMachineCertificates(report.Certificates)
+	b.addCertificateFiles(report.CertificateFiles)
+	b.addCertificateFiles(report.StoreCertificates)
+	b.addKeyFiles(report.KeyFiles)
 	b.addNotes(report.Notes, report.Problems)
 	return b.bom
 }
@@ -343,6 +346,72 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 		}
 		text += "; post-quantum: " + hostscan.AnswerWord(c.PostQuantum)
 		host.Properties = append(host.Properties, Property{"clavesight:machine-certificate", text})
+	}
+}
+
+// addCertificateFiles adds the certificates found in files by the disk
+// search, or in the machine's other Windows certificate stores, and says
+// on the machine where each is (clavesight:certificate-file, or
+// clavesight:store-certificate). Their issuers are not looked for: they
+// are an inventory.
+func (b *builder) addCertificateFiles(files []hostscan.CertificateFile) {
+	host := b.bom.Metadata.Component
+	for _, c := range files {
+		text := ""
+		if c.NotRead != "" {
+			text = c.Path + " (" + c.Owner + ", " + c.Format + "): not read: " + c.NotRead
+		} else {
+			ref := b.addX509(x509Certificate{
+				name:               certificateName(c.Subject, nil, c.SHA256Fingerprint),
+				subject:            c.Subject,
+				issuer:             c.Issuer,
+				notBefore:          c.NotBefore,
+				notAfter:           c.NotAfter,
+				serialNumber:       c.SerialNumber,
+				key:                *c.PublicKey,
+				signatureAlgorithm: c.SignatureAlgorithm,
+				fingerprint:        c.SHA256Fingerprint,
+			})
+			text = ref + " in " + c.Path + " (" + c.Owner + ", " + c.Format + ")"
+			if c.Store != "" {
+				text = ref + " in Windows store " + c.Store + " (" + c.Path + ")"
+			}
+			if c.Expired {
+				text += "; expired"
+			}
+		}
+		if c.PrivateKey != "" {
+			text += "; private key: " + c.PrivateKey
+		}
+		name := "clavesight:certificate-file"
+		if c.Store != "" {
+			name = "clavesight:store-certificate"
+		}
+		host.Properties = append(host.Properties, Property{name, text})
+	}
+}
+
+// addKeyFiles adds the private key files found by the disk search, from
+// their public part (the secret is never read): the kind of key, its
+// size, and for SSH keys the public key's fingerprint.
+func (b *builder) addKeyFiles(keys []hostscan.KeyFile) {
+	host := b.bom.Metadata.Component
+	for _, k := range keys {
+		text := k.Path + " (" + k.Owner + ", " + k.Format
+		if k.Encrypted != "" {
+			text += ", password: " + k.Encrypted
+		}
+		text += ")"
+		if k.Algorithm != "" && !strings.HasPrefix(k.Algorithm, "not known") {
+			ref := b.addPublicKey(publicKey{
+				ref: "private-key:" + k.Path, name: k.Path, id: k.SHA256Fingerprint,
+				algorithm: k.Algorithm, bits: k.Bits, curve: k.Curve, private: true,
+			})
+			text = ref + " in " + text
+		} else {
+			text += ": the kind of key is not known without the password"
+		}
+		host.Properties = append(host.Properties, Property{"clavesight:key-file", text})
 	}
 }
 

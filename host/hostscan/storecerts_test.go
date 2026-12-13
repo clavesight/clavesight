@@ -1,0 +1,44 @@
+package hostscan
+
+import (
+	"crypto/x509"
+	"testing"
+	"time"
+
+	"github.com/clavesight/clavesight/host/certificates"
+	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/policy"
+)
+
+func TestStoreCertificates(t *testing.T) {
+	intermediate, _, _ := testCertificate(t, "Issuing CA")
+	trustedRoot, _, _ := testCertificate(t, "Trusted Root")
+	machine, _, _ := testCertificate(t, "web.example")
+	found := []certificates.StoreCertificate{
+		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\REQUEST`, Name: "Certificate Enrollment Requests",
+			Certificate: intermediate, Key: certificates.KeySoftware, Provider: "Microsoft Software Key Storage Provider"},
+		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\SmartCardRoot`, Name: "Smart Card Trusted Roots", Certificate: trustedRoot, Key: certificates.KeyNone},
+		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\TrustedPeople`, Name: "Trusted People", Certificate: machine, Key: certificates.KeyNone},
+		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\CA`, Name: "Intermediate Certification Authorities", NotRead: "could not read the certificate"},
+	}
+	report := &Report{Certificates: []MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
+	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedRoot}}}}
+	addStoreCertificates(report, found, trusted, time.Now())
+	classify(report, policy.Default())
+
+	if len(report.StoreCertificates) != 2 || report.StoreCertificates[1].NotRead == "" {
+		t.Fatalf("listed: %+v", report.StoreCertificates)
+	}
+	c := report.StoreCertificates[0]
+	if c.Store != "Certificate Enrollment Requests" || c.Format != "Windows certificate store" || c.Owner != "machine" ||
+		c.PrivateKey != certificates.KeySoftware+" (Microsoft Software Key Storage Provider)" || c.PublicKey.Classification == "" {
+		t.Errorf("entry: %+v", c)
+	}
+	if len(report.StoreCertificatesLeftOut) != 2 || report.StoreCertificatesLeftOut[0].Reason != leftTrusted ||
+		report.StoreCertificatesLeftOut[1].Reason != leftMachine {
+		t.Errorf("left out: %+v", report.StoreCertificatesLeftOut)
+	}
+	if CertificateFileItem(c) != "Certificate in Windows store Certificate Enrollment Requests (Issuing CA)" {
+		t.Errorf("item: %s", CertificateFileItem(c))
+	}
+}

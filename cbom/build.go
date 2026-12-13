@@ -306,6 +306,7 @@ type publicKey struct {
 	bits      int
 	curve     string
 	expires   time.Time
+	private   bool // a private key file (described from its public part)
 }
 
 // addPublicKey adds a public key and its algorithm, and returns the key's
@@ -324,7 +325,7 @@ func (b *builder) addPublicKey(k publicKey) string {
 			AssetType: "related-crypto-material",
 			OID:       keyOID(policy.KeyPrimitives(k.algorithm, k.bits, k.curve)),
 			RelatedCryptoMaterialProperties: &RelatedCryptoMaterialProperties{
-				Type:           "public-key",
+				Type:           materialType(k.private),
 				ID:             k.id,
 				Size:           k.bits,
 				ExpirationDate: formatTime(k.expires),
@@ -333,6 +334,14 @@ func (b *builder) addPublicKey(k publicKey) string {
 			},
 		},
 	})
+}
+
+// materialType is CycloneDX's name for a public or a private key.
+func materialType(private bool) string {
+	if private {
+		return "private-key"
+	}
+	return "public-key"
 }
 
 // keyAlgorithmName names a key's algorithm, for example "RSA-2048" or

@@ -887,3 +887,33 @@ func TestWriteTextVNC(t *testing.T) {
 		t.Errorf("the security types should come before the TLS sections:\n%s", text)
 	}
 }
+
+func TestHostCertificateAndKeyFiles(t *testing.T) {
+	key := &tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "non-compliant", Reason: "RSA, RSA-2048: quantum-vulnerable"}
+	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: "web01"},
+		CertificateFiles: []hostscan.CertificateFile{
+			{Path: "/etc/app/server.crt", Owner: "machine", Format: "PEM", Subject: "CN=app.example,O=Example", PublicKey: key,
+				SignatureAlgorithm: "SHA256-RSA", SignatureClass: "non-compliant", SignatureReason: "RSA, PKCS1-v1.5, SHA-256: quantum-vulnerable",
+				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), PrivateKey: "key file next to it: server.key"},
+		},
+		KeyFiles: []hostscan.KeyFile{{Path: "/home/alice/.ssh/id_rsa", Owner: "user alice", Format: "OpenSSH", Algorithm: "RSA",
+			Bits: 3072, Encrypted: "yes", Classification: "non-compliant", Reason: "RSA, RSA-3072: quantum-vulnerable"}},
+		FilesLeftOut: []hostscan.FilesLeftOut{{Reason: "in test and example folders", Files: 12}},
+		NonCompliant: []string{"Certificate file /etc/app/server.crt (app.example): key RSA 2048 bits, signature RSA with SHA-256 (quantum-vulnerable)"},
+		Problems:     []string{}}
+	var out strings.Builder
+	if err := WriteHostText(&out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{"CERTIFICATE FILES", "app.example", "key file next to it: server.key", "2030-01-01",
+		"PRIVATE KEY FILES", "/home/alice/.ssh/id_rsa", "user alice", "RSA 3072 bits",
+		"Certificate and key files left out: 12 in test and example folders."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "OTHER NON-COMPLIANT FINDINGS") {
+		t.Error("the certificate file's finding is repeated among the other findings")
+	}
+}

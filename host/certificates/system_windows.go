@@ -78,3 +78,9 @@ func ReadSystem() *Result {
 	}
 	return result
 }
+
+// ReadOtherSystemStores reads the machine's other certificate stores (see
+// ReadOtherStores).
+func ReadOtherSystemStores() ([]StoreCertificate, []string) {
+	return ReadOtherStores(rootRegistry{root: registry.LOCAL_MACHINE})
+}

@@ -1335,3 +1335,56 @@ func TestDTLS(t *testing.T) {
 		t.Error("a component for an unsupported version")
 	}
 }
+
+func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
+	fingerprint := strings.Repeat("4", 64)
+	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC),
+		Machine: hostscan.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "5555555555555555", MachineIDSource: "system"},
+		CertificateFiles: []hostscan.CertificateFile{
+			{Path: "/home/alice/app/server.crt", Owner: "user alice", Format: "PEM", Subject: "CN=app.example", Issuer: "CN=app.example",
+				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SelfSigned: true, SHA256Fingerprint: fingerprint,
+				PublicKey: &tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}, SignatureAlgorithm: "ECDSA-SHA256",
+				PrivateKey: "key file next to it: server.key"},
+			{Path: "/srv/store.p12", Owner: "machine", Format: "PKCS #12", NotRead: "its certificates are encrypted with a password, which is not guessed"},
+		},
+		StoreCertificates: []hostscan.CertificateFile{
+			{Path: `HKLM\SOFTWARE\Microsoft\SystemCertificates\CA`, Owner: "machine", Format: "Windows certificate store",
+				Store: "Intermediate Certification Authorities", Subject: "CN=Issuing CA", Issuer: "CN=Root", CA: true,
+				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SHA256Fingerprint: strings.Repeat("5", 64),
+				PublicKey: &tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048}, SignatureAlgorithm: "SHA256-RSA"},
+		},
+		KeyFiles: []hostscan.KeyFile{
+			{Path: "/home/alice/.ssh/id_ed25519", Owner: "user alice", Format: "SSH", Algorithm: "Ed25519", SSHType: "ssh-ed25519",
+				SHA256Fingerprint: "SHA256:abc", DescribedFrom: "/home/alice/.ssh/id_ed25519.pub"},
+			{Path: "/srv/secret.p8", Owner: "machine", Format: "PKCS #8", Encrypted: "yes"},
+		}}
+	bom := BuildHost(report)
+	checkStructure(t, bom)
+	refs := map[string]Component{}
+	for _, c := range bom.Components {
+		refs[c.BOMRef] = c
+	}
+	if _, found := refs["certificate:"+fingerprint]; !found {
+		t.Error("no certificate component")
+	}
+	key, found := refs["private-key:/home/alice/.ssh/id_ed25519"]
+	if !found || key.CryptoProperties.RelatedCryptoMaterialProperties.Type != "private-key" ||
+		key.CryptoProperties.RelatedCryptoMaterialProperties.ID != "SHA256:abc" {
+		t.Errorf("key component: %+v", key)
+	}
+	texts := []string{}
+	for _, p := range bom.Metadata.Component.Properties {
+		if p.Name == "clavesight:certificate-file" || p.Name == "clavesight:key-file" || p.Name == "clavesight:store-certificate" {
+			texts = append(texts, p.Value)
+		}
+	}
+	joined := strings.Join(texts, "\n")
+	for _, want := range []string{"certificate:" + fingerprint + " in /home/alice/app/server.crt (user alice, PEM); private key: key file next to it: server.key",
+		"/srv/store.p12 (machine, PKCS #12): not read", "private-key:/home/alice/.ssh/id_ed25519 in /home/alice/.ssh/id_ed25519 (user alice, SSH)",
+		"/srv/secret.p8 (machine, PKCS #8, password: yes): the kind of key is not known",
+		"certificate:" + strings.Repeat("5", 64) + ` in Windows store Intermediate Certification Authorities (HKLM\SOFTWARE\Microsoft\SystemCertificates\CA)`} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("no %q in:\n%s", want, joined)
+		}
+	}
+}

@@ -94,19 +94,12 @@ func Read(registry Registry, hive, owner string) *Result {
 		key := systemCertificates + `\` + store
 		for _, thumbprint := range registry.SubKeys(key + `\Certificates`) {
 			place := hive + `\` + key + `\Certificates\` + thumbprint
-			blob, ok := registry.Binary(key+`\Certificates\`+thumbprint, "Blob")
-			if !ok {
+			certificate, properties, problem := readBlob(registry, key+`\Certificates\`+thumbprint, place)
+			if problem != "" {
+				result.Problems = append(result.Problems, problem)
 				continue
 			}
-			properties := truststore.BlobProperties(blob)
-			der := properties[truststore.PropCertificate]
-			if der == nil {
-				result.Problems = append(result.Problems, "no certificate in "+place)
-				continue
-			}
-			certificate, err := x509.ParseCertificate(der)
-			if err != nil {
-				result.Problems = append(result.Problems, "could not read the certificate in "+place+": "+err.Error())
+			if certificate == nil {
 				continue
 			}
 			own := Own{

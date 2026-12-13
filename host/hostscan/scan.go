@@ -113,7 +113,9 @@ func Scan(options Options) *Report {
 	// (also those the disk search found), whose own lists are among them;
 	// a root is expired if it was when the scan started.
 	trusted := collectTrustStores(report, options.root, libraries, started)
-	collectCertificates(report, options.root, trusted, started) // certificates.go
+	collectCertificates(report, options.root, trusted, started)     // certificates.go
+	collectCertificateFiles(report, options.root, trusted, started) // diskcerts.go: needs both
+	collectStoreCertificates(report, trusted, started)              // storecerts.go: Windows only
 	if (runtime.GOOS == "linux" && options.root == "/") || (runtime.GOOS == "windows" && options.root == "") {
 		collectDiskEncryption(report, options.root) // diskcrypt.go
 	}

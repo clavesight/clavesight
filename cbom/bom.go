@@ -14,7 +14,8 @@
 //	protocol                 TLS 1.2, TLS 1.3, SSH 2.0, IKEv2 ...
 //	algorithm                x25519, ecdsa_secp256r1_sha256, AES-GCM ...
 //	certificate              each X.509 certificate the server sent
-//	related-crypto-material  each public key (certificate keys, SSH host keys)
+//	related-crypto-material  each public key (certificate keys, SSH host keys),
+//	                         and private key files (from their public part)
 //
 // Components point at each other by their "bom-ref" (an identifier unique
 // within the file): a protocol lists the algorithms it offers, a certificate
@@ -214,7 +215,7 @@ func related(refs []string) []RelatedAsset {
 
 // RelatedCryptoMaterialProperties describes a key.
 type RelatedCryptoMaterialProperties struct {
-	Type           string `json:"type"` // always "public-key" here
+	Type           string `json:"type"` // "public-key", or "private-key" for a key file
 	ID             string `json:"id,omitempty"`
 	Size           int    `json:"size,omitempty"` // in bits
 	ExpirationDate string `json:"expirationDate,omitempty"`

@@ -568,6 +568,7 @@ func classify(report *Report, p *policy.Policy) {
 
 	classifyTrustStores(report, p, f)
 	classifyCertificates(report, p, f)
+	classifyFiles(report, p, f)
 
 	report.NonCompliant = append(report.NonCompliant, f.nonCompliant.lines()...)
 	if f.quantum && !slices.Contains(report.Notes, policy.QuantumNote) {
@@ -681,6 +682,80 @@ func classifyCertificates(report *Report, p *policy.Policy, f *findings) {
 			}
 		}
 	}
+}
+
+// classifyFiles classifies the certificates and private keys found in
+// files (diskcerts.go). A certificate's key is judged by its role (a
+// self-signed CA is a root, another CA an intermediate, the rest
+// end-entities), and its signature too unless it is self-signed. Expired
+// certificates are listed and not judged, as the machine's are.
+func classifyFiles(report *Report, p *policy.Policy, f *findings) {
+	for _, list := range [][]CertificateFile{report.CertificateFiles, report.StoreCertificates} {
+		for i := range list {
+			classifyCertificateFile(&list[i], p, f)
+		}
+	}
+	for i := range report.KeyFiles {
+		classifyKeyFile(&report.KeyFiles[i], p, f)
+	}
+}
+
+// classifyCertificateFile classifies one certificate found in a file or a
+// Windows store (see classifyFiles).
+func classifyCertificateFile(c *CertificateFile, p *policy.Policy, f *findings) {
+	if c.PublicKey == nil || c.Expired {
+		return
+	}
+	use, role := policy.UseEndEntity, "certificate "
+	switch {
+	case c.CA && c.SelfSigned:
+		use, role = policy.UseCertificateAuthorityRoot, "root CA certificate "
+	case c.CA:
+		use, role = policy.UseCertificateAuthorityIntermediate, "intermediate CA certificate "
+	}
+	item := CertificateFileItem(*c)
+	key := c.PublicKey
+	verdict := p.ClassifyAs(policy.ProtocolTLS, use, keyText(*key)+" in "+role+c.Subject,
+		policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+	key.Classification, key.Reason = verdict.Classification, verdict.Reason
+	f.noteAbout(item, "key "+keyText(*key), verdict)
+	if !c.SelfSigned {
+		verdict = p.ClassifyAs(policy.ProtocolTLS, use, policy.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
+			policy.CertificateSignaturePrimitives(c.SignatureAlgorithm))
+		c.SignatureClass, c.SignatureReason = verdict.Classification, verdict.Reason
+		f.noteAbout(item, "signature "+policy.SignatureName(c.SignatureAlgorithm), verdict)
+	}
+}
+
+// classifyKeyFile classifies one private key file.
+func classifyKeyFile(k *KeyFile, p *policy.Policy, f *findings) {
+	if k.Algorithm == "" || strings.HasPrefix(k.Algorithm, "not known") {
+		return // encrypted PKCS #8: the kind of key is not known
+	}
+	protocol := policy.ProtocolTLS
+	if k.SSHType != "" {
+		protocol = policy.ProtocolSSH
+	}
+	text := policy.KeyText(k.Algorithm, k.Bits, k.Curve)
+	verdict := p.ClassifyAs(protocol, policy.UseEndEntity, text+" in key file "+k.Path,
+		policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+	k.Classification, k.Reason = verdict.Classification, verdict.Reason
+	f.noteAbout(KeyFileItem(*k), "key "+text, verdict)
+}
+
+// CertificateFileItem names a certificate found in a file in the findings
+// ("Certificate file /etc/app/server.crt (www.example.com)"); the host
+// report shows these in their own section (output/host.go).
+func CertificateFileItem(c CertificateFile) string {
+	if c.Store != "" {
+		return "Certificate in Windows store " + c.Store + " (" + shortName(c.Subject) + ")"
+	}
+	return "Certificate file " + c.Path + " (" + shortName(c.Subject) + ")"
+}
+
+// KeyFileItem names a private key file in the findings.
+func KeyFileItem(k KeyFile) string {
+	return "Private key file " + k.Path
 }
 
 // Reclassify classifies a host report again with a policy; see

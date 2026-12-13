@@ -804,6 +804,10 @@ func KeyPrimitives(algorithm string, bits int, curve string) []string {
 		return []string{"DSA"}
 	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
 		return []string{algorithm} // post-quantum; also the TLS scheme primitives
+	case "Ed448", "X25519", "X448", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024":
+		// Found as private key files on disk (the host scan's inventory);
+		// also the key exchange and signature scheme primitives.
+		return []string{algorithm}
 	}
 	return nil // unknown: reported as not covered by the policy
 }
@@ -946,6 +950,9 @@ func keyAndCertificatePrimitives() []string {
 	}
 	all = append(all, KeyPrimitives("Ed25519", 0, "")...)
 	all = append(all, KeyPrimitives("DSA", 0, "")...)
+	for _, name := range []string{"Ed448", "X25519", "X448", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"} {
+		all = append(all, KeyPrimitives(name, 0, "")...)
+	}
 	for _, name := range []string{"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"} {
 		all = append(all, KeyPrimitives(name, 0, "")...)
 		all = append(all, CertificateSignaturePrimitives(name)...)

@@ -55,6 +55,12 @@ type Report struct {
 	containerRuns map[string]*running.Result
 	// rubyCerts are the certificate files of RubyGems' ssl_certs folders.
 	rubyCerts []string
+	// inventoryFiles are the certificate and private key files the disk
+	// search found (read later, by diskcerts.go, once the trust stores and
+	// the machine's certificates are known), and inventoryLeftOut counts
+	// those left out by where they are.
+	inventoryFiles   []string
+	inventoryLeftOut map[string]int
 
 	// Mode is always "host", so JSON readers can tell these reports from
 	// server reports and client reports ("client").
@@ -141,6 +147,23 @@ type Report struct {
 	// post-quantum (certificates.go).
 	Certificates []MachineCertificate `json:"certificates,omitempty"`
 	RefusedCAs   []RefusedCAs         `json:"refused_cas"`
+
+	// CertificateFiles and KeyFiles are the certificates and private keys
+	// the disk search found in files, an inventory beyond what the
+	// machine presents; FilesLeftOut counts the files left out, by why
+	// (diskcerts.go). Private keys are described from their public part
+	// only.
+	CertificateFiles []CertificateFile `json:"certificate_files,omitempty"`
+	KeyFiles         []KeyFile         `json:"key_files,omitempty"`
+	FilesLeftOut     []FilesLeftOut    `json:"certificate_files_left_out,omitempty"`
+
+	// StoreCertificates are the certificates in the machine's other
+	// Windows certificate stores (Intermediate Certification
+	// Authorities, Trusted Publishers...), the same inventory; those
+	// listed elsewhere in the report are counted in
+	// StoreCertificatesLeftOut (storecerts.go).
+	StoreCertificates        []CertificateFile `json:"store_certificates,omitempty"`
+	StoreCertificatesLeftOut []StoreLeftOut    `json:"store_certificates_left_out,omitempty"`
 
 	// Java lists the Java installations found, with the security
 	// settings in force for each.

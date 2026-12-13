@@ -45,3 +45,14 @@ func ParsePublicKeyFile(data []byte) (report HostKeyReport, ok bool) {
 	}
 	return describeHostKey(key), true
 }
+
+// ParsePublicKeyBlob describes a public key in SSH's binary form, as
+// OpenSSH and PuTTY private key files keep it in clear beside the private
+// part. ok is false if the bytes are not a key.
+func ParsePublicKeyBlob(blob []byte) (report HostKeyReport, ok bool) {
+	key, err := ssh.ParsePublicKey(blob)
+	if err != nil {
+		return HostKeyReport{}, false
+	}
+	return describeHostKey(key), true
+}

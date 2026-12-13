@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,10 +19,15 @@ type fakeRegistry map[string][]byte
 
 func (r fakeRegistry) SubKeys(key string) []string {
 	names := []string{}
+	seen := map[string]bool{}
 	prefix := key + `\`
 	for k := range r {
 		if len(k) > len(prefix) && k[:len(prefix)] == prefix {
-			names = append(names, k[len(prefix):])
+			name, _, _ := strings.Cut(k[len(prefix):], `\`) // the next part only, as Windows gives it
+			if !seen[name] {
+				seen[name] = true
+				names = append(names, name)
+			}
 		}
 	}
 	return names
@@ -118,5 +124,52 @@ func TestRead(t *testing.T) {
 	}
 	if keys[KeySoftware] != 1 || keys[KeyNone] != 2 {
 		t.Errorf("keys: %v", keys)
+	}
+}
+
+func TestReadOtherStores(t *testing.T) {
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "store.example.test"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
+	der, _ := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	software, _ := hex.DecodeString(softwareProvider)
+	r := fakeRegistry{
+		systemCertificates + `\CA\Certificates\AAAA`:                            property(32, der),
+		systemCertificates + `\TrustedPublisher\Certificates\BBBB`:              property(32, der),
+		systemCertificates + `\REQUEST\Certificates\CCCC`:                       append(property(2, software), property(32, der)...),
+		systemCertificates + `\MY\Certificates\DDDD`:                            property(32, der), // read elsewhere
+		systemCertificates + `\ROOT\Certificates\EEEE`:                          property(32, der), // read elsewhere
+		systemCertificates + `\Disallowed\Certificates\FFFF`:                    property(32, der), // read elsewhere
+		`SOFTWARE\Policies\Microsoft\SystemCertificates\EFS\Certificates\GGGG`:  property(32, der),
+		`SOFTWARE\Policies\Microsoft\SystemCertificates\Root\Certificates\HHHH`: property(32, der), // read elsewhere
+		`SOFTWARE\Microsoft\EnterpriseCertificates\NTAuth\Certificates\IIII`:    property(32, der),
+		servicesKey + `\NTDS\SystemCertificates\My\Certificates\JJJJ`:           property(32, der),
+		systemCertificates + `\CA\Certificates\KKKK`:                            property(32, []byte("not a certificate")),
+	}
+	found, problems := ReadOtherStores(r)
+	names := []string{}
+	for _, c := range found {
+		if c.NotRead != "" {
+			continue
+		}
+		names = append(names, c.Name)
+		if c.Name == "Certificate Enrollment Requests" && c.Key != KeySoftware {
+			t.Errorf("request's key: %q", c.Key)
+		}
+	}
+	want := "Intermediate Certification Authorities, Certificate Enrollment Requests, Trusted Publishers, " +
+		"Encrypting File System recovery agents (group policy), NTAuth (CAs trusted for smart card logon) (Active Directory), " +
+		"Personal (service NTDS)"
+	if strings.Join(names, ", ") != want {
+		t.Errorf("stores:\n%s\nwant\n%s", strings.Join(names, ", "), want)
+	}
+	notRead := 0
+	for _, c := range found {
+		if c.NotRead != "" {
+			notRead++
+		}
+	}
+	if len(problems) != 0 || notRead != 1 {
+		t.Errorf("problems %v, %d not read", problems, notRead)
 	}
 }

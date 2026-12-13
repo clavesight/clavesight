@@ -109,6 +109,9 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
 	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows")
 	writeCertificates(&text, report.Certificates)
+	writeCertificateFiles(&text, report)
+	writeStoreCertificates(&text, report)
+	writeKeyFiles(&text, report.KeyFiles)
 	writeJava(&text, report.Java, report.PQReadiness)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
@@ -143,11 +146,11 @@ func writeOtherFindings(text *document, report *hostscan.Report) {
 // shownInItsSection says whether a finding is shown, with its verdict, in
 // the section about it: the SSH settings, host keys and certificate
 // authority keys, the trust stores' roots, the machine's certificates, the
-// disks, the crypto policy and SChannel. The beginnings are those the
+// certificate and key files, the disks, the crypto policy and SChannel. The beginnings are those the
 // policy step writes (host/hostscan/apply.go).
 func shownInItsSection(finding string) bool {
 	for _, start := range []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ",
-		"SSH host certificate authority key in ", "Trusted root CA ", "Machine certificate ", "Disk encryption: ", "Disk unlock: ",
+		"SSH host certificate authority key in ", "Trusted root CA ", "Machine certificate ", "Certificate file ", "Certificate in Windows store ", "Private key file ", "Disk encryption: ", "Disk unlock: ",
 		"Crypto policy ", "SChannel"} {
 		if strings.HasPrefix(finding, start) {
 			return true

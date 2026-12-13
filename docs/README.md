@@ -1481,8 +1481,9 @@ uses, the key's algorithm and size, the signature algorithm, and where the
 none on this machine, the software key store, the TPM, a smart card, or
 another provider. On Linux and FreeBSD it is whether a key file sits next to
 the certificate under the usual names (`privkey.pem`, `<name>.key`,
-`<name>-key.pem`, or the same names in the `private` folder). clavesight
-never opens a private key file: it only checks that the file exists. (Where
+`<name>-key.pem`, or the same names in the `private` folder). For a machine
+certificate clavesight never opens the private key file: it only checks that
+the file exists. (Where
 one file holds both, as HAProxy's bundles and Postfix's `chain_files` do, it
 is read for the certificates only; private key blocks are not decoded, kept
 or shown.)
@@ -1506,6 +1507,78 @@ CBOM they are certificate components with the issuers found above them (a
 certificate that a server sends and a machine holds is one component), and
 a `clavesight:machine-certificate` property of the host says where each is,
 where its private key is, which service uses it and whether it was running.
+
+**Certificate and key files.** Beyond what the machine presents, the disk
+search makes an inventory of the certificates and private keys kept in
+files anywhere on the machine, users' home folders included (a file there is
+marked as that user's, "user alice"; elsewhere "machine"). The report lists
+them in two sections, **CERTIFICATE FILES** and **PRIVATE KEY FILES**, one
+row each, with the policy's verdict. They do not change the machine's
+Certificates answer, which is about what it presents.
+
+- **Certificate files** are those named `.pem`, `.crt`, `.cer`, `.cert` or
+  `.der` (PEM or DER) and the keystores `.p12`, `.pfx`, `.jks` and
+  `.keystore` (PKCS #12, JKS), up to 1 MB. Each certificate shows its
+  subject, key, signature, expiry and where its private key is: in the same
+  file, in the keystore, or a key file next to it (`server.key` beside
+  `server.crt`, `web-key.pem` beside `web-cert.pem`, `privkey.pem` beside
+  `fullchain.pem`). A keystore whose certificates are encrypted with a
+  password is listed as not read: passwords are not guessed. A file's
+  issuers are not looked for, and an expired certificate is listed and not
+  judged.
+- **Left out**, and counted under the table by why: files in test and
+  example folders (`test`, `tests`, `testdata`, `fixtures`, `examples`,
+  `samples`, `demos` and the like), in documentation folders
+  (`/usr/share/doc`), in language package folders (`node_modules`,
+  `site-packages`, `dist-packages`, `vendor`, `gems`) and inside container
+  images; CA lists the trust stores already read; CA bundles (more than 20
+  certificates); copies of certificates in the trust stores; and the
+  machine's own certificates and their key files, which are listed under
+  MACHINE CERTIFICATES.
+- **Private keys are described from their public part only.** The secret
+  part of a key is never read. A key file (`.key`, `.p8`, `.pk8`, `.ppk`,
+  SSH keys named `id_*`, or a `.pem` or `.der` that holds a key) is read a
+  byte at a time, and reading stops before the secret: the PEM label and
+  headers; for PKCS #1 RSA and DSA the size, from the public modulus that
+  comes first; for PKCS #8 the algorithm (RSA, ECDSA and its curve, Ed25519,
+  ML-DSA, ML-KEM, SLH-DSA...), which comes before the key; for an EC key
+  in OpenSSL's own form (SEC1) the curve, from the length of the whole
+  key, without reading any of it; for OpenSSH's and PuTTY's formats the
+  public key, which they keep in clear. Whether a password protects the
+  key is shown too; for an encrypted PKCS #8 file that is all that can be
+  known. An SSH key with its `.pub` file beside it is described from the
+  `.pub`, without opening the key file. A key with a certificate beside it
+  is shown with the certificate; SSH servers' host keys are shown with the
+  server. The operating system reads whole disk blocks, so a key file's
+  bytes pass through its file cache in any case; clavesight only asks for
+  the bytes it needs. A `.pem` file that holds certificates as well as a
+  key (key first or last) is read through for its certificates: the key's
+  lines are passed over, neither decoded nor kept.
+
+**Windows certificate stores.** On Windows the same inventory covers the
+machine's other certificate stores, in a section of its own, **WINDOWS
+CERTIFICATE STORES**: every store of the machine that no other section
+reads (Personal, Web Hosting and Remote Desktop are under MACHINE
+CERTIFICATES; the root and untrusted stores under TRUST STORES). That takes
+in Intermediate Certification Authorities, Trusted Publishers, Trusted
+People, Certificate Enrollment Requests, Test Roots, Preview Build Roots and
+the rest, the stores set by group policy (such as the Encrypting File
+System and BitLocker recovery agents) and those published in Active
+Directory (such as NTAuth, the CAs trusted for smart card logon), and each
+service's own stores. Each certificate shows its store as Windows names it
+and, if the machine holds its private key, which key store has it.
+Certificates already listed elsewhere are counted under the table, and a
+certificate Go cannot read (a few very old ones) is listed as not read.
+Users' own stores are not read: most keys worth a user's protecting are on
+a smart card or similar.
+
+In JSON they are `certificate_files`, `key_files` and
+`certificate_files_left_out`, and `store_certificates` and
+`store_certificates_left_out`. In a CBOM each certificate is a certificate
+component and each key a `private-key` component (its kind and size, and
+for SSH keys the public key's fingerprint), with `clavesight:certificate-file`
+and `clavesight:key-file` properties of the host saying where each is
+(`clavesight:store-certificate` for a Windows store).
 
 **TPM.** On Linux, Windows and FreeBSD the report names the security chip: version,
 maker, vendor string (the nearest thing to a model) and firmware. It is for
@@ -2045,6 +2118,8 @@ for what software brings with it, outside the system's own folders:
   where in its default list). A copy renamed
   inside another program ("shaded") is found when its original package
   path is kept;
+- **certificate and private key files**, for the inventory described
+  under *Certificate and key files* above;
 - **Go programs**, which carry their own TLS rather than the system's.
   For each: the Go version, whether it uses TLS at all, Go's FIPS module
   if built in, and the TLS defaults recorded in the program. A program

@@ -16,7 +16,9 @@ package hostscan
 //     (package goprog);
 //   - files named like a CA bundle (cacert.pem, ca-bundle.crt...): the
 //     lists of trusted CAs that programs carry, such as Python's certifi
-//     (package truststore).
+//     (package truststore);
+//   - certificate and private key files (.pem, .crt, .p12, .key, id_rsa...):
+//     the inventory of certificates and keys on disk (diskcerts.go).
 //
 // Every program and library is also read for the libraries it needs
 // (package linking), to say which programs use each cryptography library.
@@ -200,6 +202,12 @@ func collectDisk(report *Report, root string, starts, exclude []string, includeC
 		// containers are not read.
 		if entry.Type().IsRegular() && truststore.MayBeBundle(path) && containers.Top(path) == "" {
 			report.caBundles = append(report.caBundles, path)
+		}
+
+		// Certificate and private key files, for the inventory
+		// (diskcerts.go): read once the trust stores are known.
+		if entry.Type().IsRegular() && mayBeInventoryFile(path) {
+			addInventoryFile(report, path)
 		}
 
 		// RubyGems' own certificates for rubygems.org, one file each.
