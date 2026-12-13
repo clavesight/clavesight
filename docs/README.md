@@ -1537,8 +1537,9 @@ Certificates answer, which is about what it presents.
   (`/usr/share/doc`), in language package folders (`node_modules`,
   `site-packages`, `dist-packages`, `vendor`, `gems`) and inside container
   images; CA lists the trust stores already read; CA bundles (more than 20
-  certificates); copies of certificates in the trust stores; and the
-  machine's own certificates and their key files, which are listed under
+  certificates); copies of certificates in the trust stores; copies of
+  CAs refused on purpose (such as FreeBSD's `/usr/share/certs/untrusted`),
+  which are counted under REFUSED CAS; and the machine's own certificates and their key files, which are listed under
   MACHINE CERTIFICATES.
 - **Private keys are described from their public part only.** The secret
   part of a key is never read. A key file (`.key`, `.p8`, `.pk8`, `.ppk`,

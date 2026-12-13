@@ -136,6 +136,9 @@ func TestRead(t *testing.T) {
 	if strings.Join(got, ",") != "/etc/pki/ca-trust/source/blocklist=1,/etc/ca-certificates.conf=2" {
 		t.Errorf("refused: %v", got)
 	}
+	if !strings.HasSuffix(result.RefusedCAs[Fingerprint(&x509.Certificate{Raw: refused})], "blocklist/bad.pem") {
+		t.Errorf("refused CAs: %v", result.RefusedCAs)
+	}
 }
 
 func TestReadNothing(t *testing.T) {

@@ -61,7 +61,7 @@ func addStoreCertificates(report *Report, found []certificates.StoreCertificate,
 		entry.FriendlyName = s.FriendlyName
 		report.StoreCertificates = append(report.StoreCertificates, entry)
 	}
-	for _, reason := range []string{leftTrusted, leftMachine} {
+	for _, reason := range []string{leftTrusted, leftMachine, leftRefused} {
 		if left[reason] > 0 {
 			report.StoreCertificatesLeftOut = append(report.StoreCertificatesLeftOut, StoreLeftOut{Reason: reason, Certificates: left[reason]})
 		}
@@ -73,6 +73,11 @@ func addStoreCertificates(report *Report, found []certificates.StoreCertificate,
 func knownCertificates(report *Report, trusted *truststore.Result) map[string]string {
 	known := map[string]string{}
 	if trusted != nil {
+		// Refused CAs first, so that a CA both refused and still in a
+		// trust store is counted with the trust store.
+		for fingerprint := range trusted.RefusedCAs {
+			known[fingerprint] = leftRefused
+		}
 		for _, store := range trusted.Stores {
 			for _, c := range store.Certificates {
 				known[truststore.Fingerprint(c)] = leftTrusted

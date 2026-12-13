@@ -117,6 +117,7 @@ const (
 	leftBundles    = "CA bundles (more than 20 certificates)"
 	leftTrusted    = "copies of certificates in the trust stores"
 	leftMachine    = "the machine's own certificates, listed with them"
+	leftRefused    = "CAs refused on purpose, counted with the trust stores"
 	leftDocs       = "in documentation folders"
 	leftTests      = "in test and example folders"
 	leftPackages   = "in language package folders (node_modules, site-packages, vendor...)"
@@ -124,7 +125,7 @@ const (
 	leftUnreadable = "could not be read (run as administrator, root)"
 )
 
-var leftOutOrder = []string{leftTrustLists, leftBundles, leftTrusted, leftMachine, leftDocs, leftTests,
+var leftOutOrder = []string{leftTrustLists, leftBundles, leftTrusted, leftMachine, leftRefused, leftDocs, leftTests,
 	leftPackages, leftContainers, leftUnreadable}
 
 // testFolders and packageFolders are folder names whose certificates and
@@ -314,10 +315,13 @@ func collectCertificateFiles(report *Report, root string, trusted *truststore.Re
 			listed++
 		}
 		if listed == 0 { // every one is listed elsewhere
-			if reasons[leftMachine] {
+			switch {
+			case reasons[leftMachine]:
 				countLeftOut(report, leftMachine)
-			} else {
+			case reasons[leftTrusted]:
 				countLeftOut(report, leftTrusted)
+			default:
+				countLeftOut(report, leftRefused)
 			}
 		}
 	}

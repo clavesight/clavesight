@@ -66,6 +66,8 @@ func TestCertificateFiles(t *testing.T) {
 	write("app/many.pem", bundle)
 	trustedCert, trustedPEM, _ := testCertificate(t, "trusted root")
 	write("app/copy-of-root.crt", trustedPEM)
+	refusedCert, refusedPEM, _ := testCertificate(t, "refused root")
+	write("app/untrusted/refused.pem", refusedPEM) // like FreeBSD's /usr/share/certs/untrusted
 	public, _, _ := ed25519.GenerateKey(rand.Reader)
 	sshPublic, _ := ssh.NewPublicKey(public)
 	write("app/.ssh/id_ed25519", []byte("never opened"))
@@ -82,7 +84,8 @@ func TestCertificateFiles(t *testing.T) {
 		}
 		return nil
 	})
-	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}}}
+	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}},
+		RefusedCAs: map[string]string{truststore.Fingerprint(refusedCert): "/etc/ssl/untrusted/refused.pem"}}
 	collectCertificateFiles(report, "/", trusted, time.Now())
 	classify(report, policy.Default())
 
@@ -119,7 +122,8 @@ func TestCertificateFiles(t *testing.T) {
 	for _, l := range report.FilesLeftOut {
 		left[l.Reason] = l.Files
 	}
-	if left[leftTests] != 1 || left[leftPackages] != 1 || left[leftBundles] != 1 || left[leftTrusted] != 1 {
+	if left[leftTests] != 1 || left[leftPackages] != 1 || left[leftBundles] != 1 || left[leftTrusted] != 1 ||
+		left[leftRefused] != 1 {
 		t.Errorf("left out: %+v", report.FilesLeftOut)
 	}
 }

@@ -364,6 +364,10 @@ type Result struct {
 	// local folder to the file it was found in.
 	AddedLocally map[string]string
 	Refused      []Refused
+	// RefusedCAs maps the SHA-256 fingerprint of each CA found in a
+	// refused folder to the file it was found in, so the disk search
+	// does not list these CAs again as the machine's own certificates.
+	RefusedCAs map[string]string
 	// Notes explain the results (Windows: Microsoft's root program list).
 	Notes []string
 	// Problems are files that could not be read; the reading carries on.
@@ -374,7 +378,7 @@ type Result struct {
 // under ("/", or a folder of sample files in tests). openSSLDirs are the
 // OPENSSLDIR folders of the OpenSSL libraries found.
 func Read(root string, openSSLDirs []string) *Result {
-	result := &Result{AddedLocally: map[string]string{}}
+	result := &Result{AddedLocally: map[string]string{}, RefusedCAs: map[string]string{}}
 
 	for _, system := range systemStores {
 		certificates, ok := result.readFile(root, system.path)
@@ -402,8 +406,11 @@ func Read(root string, openSSLDirs []string) *Result {
 	}
 	for _, refused := range refusedFolders {
 		count := 0
-		for _, certificates := range result.readFolder(root, refused) {
+		for file, certificates := range result.readFolder(root, refused) {
 			count += len(certificates)
+			for _, certificate := range certificates {
+				result.RefusedCAs[Fingerprint(certificate)] = file
+			}
 		}
 		if count > 0 {
 			result.Refused = append(result.Refused, Refused{Path: refused.path, Count: count, Note: refused.note})
