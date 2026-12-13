@@ -48,7 +48,6 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/java"
-	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
@@ -214,17 +213,20 @@ func hostComponent(report *hostscan.Report) *Component {
 
 // addTrustStores describes the trust stores on the host component (one
 // clavesight:trust-store property each, and the refused CAs), and adds a
-// certificate component for each root that needs attention (a key below
-// NIST's minimum strength of 112 bits or of unknown strength, or not a CA)
-// or was added locally. The rest are left out: they are long lists, mostly
-// the same on every machine, and the JSON report has them all. The choice
-// uses NIST's strength table (levels.go), not the security policy, so the
-// CBOM stays free of the policy's opinions.
+// certificate component for every trusted root. All of them, not only the
+// weak ones: an inventory must answer questions such as "which machines
+// still trust this CA?" when a CA is distrusted. In an environment CBOM
+// each root is one component, shared by every host that trusts it, so the
+// long lists cost little there.
 //
 // The certificate component holds only facts about the certificate, so
-// the environment CBOM can share it between hosts (and, later, with the
-// servers whose chains lead to it); which store holds it on this machine
-// goes in a clavesight:trusted-root property of the host.
+// the environment CBOM can share it between hosts and with the servers
+// whose chains lead to it. A root with something more to say on this
+// machine (added locally, from Group Policy, trusted only for some uses,
+// not a CA) also gets a clavesight:trusted-root property of the host,
+// naming its store. A plain root from the operating system's list gets
+// none: hundreds of identical lines would say nothing the host's
+// dependencies do not, and the JSON report says which stores hold it.
 func (b *builder) addTrustStores(report *hostscan.Report) {
 	host := b.bom.Metadata.Component
 	for _, store := range report.TrustStores {
@@ -239,12 +241,11 @@ func (b *builder) addTrustStores(report *hostscan.Report) {
 		host.Properties = append(host.Properties, Property{"clavesight:trust-store", text})
 
 		for _, root := range store.Roots {
-			key := root.PublicKey
-			attention := weakOrUnknownKey(key) || root.NotACA
-			if !attention && root.Source == hostscan.SourceDistribution {
+			ref := b.addX509(rootCertificate(root))
+			plain := root.Source == hostscan.SourceDistribution && len(root.TrustedFor) == 0 && len(root.Limits) == 0 && !root.NotACA
+			if plain {
 				continue
 			}
-			ref := b.addX509(rootCertificate(root))
 			text := ref + " in " + store.Path
 			switch root.Source {
 			case hostscan.SourceAddedLocally:
@@ -364,13 +365,6 @@ func providerSuffix(provider string) string {
 		return ""
 	}
 	return ", " + provider
-}
-
-// weakOrUnknownKey says whether a key's classical strength (NIST SP 800-57,
-// see levels.go) is below 112 bits, the least NIST allows, or not known.
-func weakOrUnknownKey(key tlsscan.PublicKeyReport) bool {
-	level := classicalLevel(roleKey, policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-	return level == nil || *level < 112
 }
 
 // rootCertificate describes a trusted root for addX509.

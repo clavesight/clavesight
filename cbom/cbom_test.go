@@ -1024,10 +1024,13 @@ func TestBuildHostTrustStores(t *testing.T) {
 	for _, c := range bom.Components {
 		refs[c.BOMRef] = true
 	}
-	if refs["certificate:"+fine.SHA256Fingerprint] || !refs["certificate:"+bad.SHA256Fingerprint] || !refs["certificate:"+local.SHA256Fingerprint] {
+	if !refs["certificate:"+fine.SHA256Fingerprint] || !refs["certificate:"+bad.SHA256Fingerprint] || !refs["certificate:"+local.SHA256Fingerprint] {
 		t.Errorf("certificate components: %v", refs)
 	}
 	host := fmt.Sprint(bom.Metadata.Component.Properties)
+	if strings.Count(host, "clavesight:trusted-root") != 1 {
+		t.Errorf("want one clavesight:trusted-root property (the root added locally): %s", host)
+	}
 	for _, want := range []string{
 		"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (system): 3 roots, 1 added locally, 2 expired and 0 not self-signed left out; same list at /etc/pki/tls/cert.pem",
 		"certificate:" + local.SHA256Fingerprint + " in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem; added locally from /etc/pki/ca-trust/source/anchors/corp.pem",
@@ -1115,9 +1118,12 @@ func TestLinkRoots(t *testing.T) {
 	if got := dependsOn[hostRef]; !slices.Contains(got, corpRef) || !slices.Contains(got, publicRef) {
 		t.Errorf("host depends on %v", got)
 	}
+	// Every root the host trusts is listed and linked to it, used by a
+	// server or not; the root with the same name but another key is not
+	// taken as leaf A's issuer (checked above: leaf A depends on corp only).
 	for _, root := range []hostscan.TrustedRoot{other, unused} {
-		if _, found := byRef["certificate:"+root.SHA256Fingerprint]; found {
-			t.Errorf("%s added, but no server uses it", root.Subject)
+		if got := dependsOn[hostRef]; !slices.Contains(got, "certificate:"+root.SHA256Fingerprint) {
+			t.Errorf("host does not depend on %s (%v)", root.Subject, got)
 		}
 	}
 }

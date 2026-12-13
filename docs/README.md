@@ -1802,11 +1802,14 @@ are not counted.
   blocklist, Debian's `!` lines in `/etc/ca-certificates.conf`,
   FreeBSD's untrusted folders, Windows' `Disallowed` stores and
   Microsoft's list of distrusted certificates) are counted. In the CBOM,
-  roots added locally, roots that are not CA certificates and roots whose
-  key is below NIST's 112 bits or of unknown strength become certificate
-  components (the rest are left out: long lists, mostly the same on every
-  machine; the JSON report has them all), and each store is
-  summarised in a `clavesight:trust-store` property of the host;
+  every trusted root is a certificate component that the machine depends
+  on, so when a certificate authority is distrusted the CBOM shows which
+  machines still trust it. A root added locally, from Group Policy,
+  trusted only for some uses or not a CA certificate also has a
+  `clavesight:trusted-root` property of the machine naming its store, and
+  each store is summarised in a `clavesight:trust-store` property. This
+  makes a host CBOM a few hundred KB larger; in an environment CBOM each
+  root is listed once, however many machines trust it;
 - **Java** (every system): each installation found through `JAVA_HOME`,
   the usual Java folders (`/usr/lib/jvm`, `/opt`, `/usr/java`,
   `/Library/Java/JavaVirtualMachines`, `C:\Program Files` and so on) and,

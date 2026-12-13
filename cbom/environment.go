@@ -28,7 +28,6 @@ package cbom
 //     scan shows which that is (linkhosts.go).
 
 import (
-	"slices"
 	"strings"
 	"time"
 
@@ -143,12 +142,6 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 	}
 }
 
-// hostRoot is a root found by host scans, and the hosts that trust it.
-type hostRoot struct {
-	root  hostscan.TrustedRoot
-	hosts []string // host bom-refs
-}
-
 // linkRoots connects the servers' certificate chains with the roots the
 // host scans found:
 //
@@ -159,25 +152,21 @@ type hostRoot struct {
 //     root's subject key identifier. The signature is not checked (older
 //     results files do not keep whole certificates), and the
 //     clavesight:issued-by property says so.
-//   - Each host is linked to every root a server's chain leads to that it
-//     trusts: "this chain leads to this root; these machines trust it".
-//     Trust belongs to the client: this says nothing about whether the
-//     host connects to the server.
+//
+// Each host already depends on every root it trusts (its host CBOM lists
+// them all; see addTrustStores and addPart), so a reader can go from a
+// server's chain to its root and on to the machines that trust it. Trust
+// belongs to the client: that says nothing about whether the machine
+// connects to the server.
 func (b *builder) linkRoots(servers, hosts []results.Record) {
-	roots := map[string]*hostRoot{} // by SHA-256 fingerprint
+	roots := map[string]hostscan.TrustedRoot{} // by SHA-256 fingerprint
 	bySubject := map[string][]string{}
 	for _, record := range hosts {
-		hostRef := "host:" + results.HostKey(record)
 		for _, store := range record.Host.TrustStores {
 			for _, root := range store.Roots {
-				found := roots[root.SHA256Fingerprint]
-				if found == nil {
-					found = &hostRoot{root: root}
-					roots[root.SHA256Fingerprint] = found
+				if _, found := roots[root.SHA256Fingerprint]; !found {
+					roots[root.SHA256Fingerprint] = root
 					bySubject[root.Subject] = append(bySubject[root.Subject], root.SHA256Fingerprint)
-				}
-				if !slices.Contains(found.hosts, hostRef) {
-					found.hosts = append(found.hosts, hostRef)
 				}
 			}
 		}
@@ -186,12 +175,6 @@ func (b *builder) linkRoots(servers, hosts []results.Record) {
 		return
 	}
 
-	reached := []string{} // root fingerprints the servers' chains lead to, in order
-	reach := func(fingerprint string) {
-		if roots[fingerprint] != nil && !slices.Contains(reached, fingerprint) {
-			reached = append(reached, fingerprint)
-		}
-	}
 	for _, record := range servers {
 		for _, certificate := range serverCertificates(record.Server) {
 			links := []chainLink{{certificate.Subject, certificate.Issuer, certificate.SHA256Fingerprint,
@@ -200,29 +183,20 @@ func (b *builder) linkRoots(servers, hosts []results.Record) {
 				links = append(links, chainLink{link.Subject, link.Issuer, link.SHA256Fingerprint, link.IssuerFingerprint, link.AuthorityKeyID})
 			}
 			for _, link := range links {
-				reach(link.fingerprint) // a root sent, or added from the scanning machine's store
 				if link.subject == link.issuer || link.issuerFingerprint != "" {
 					continue // self-signed, or its issuer is known
 				}
 				for _, fingerprint := range bySubject[link.issuer] {
-					match, ok := keyIDMatch(link.authorityKeyID, roots[fingerprint].root.SubjectKeyID)
+					match, ok := keyIDMatch(link.authorityKeyID, roots[fingerprint].SubjectKeyID)
 					if !ok {
 						continue
 					}
-					rootRef := b.addX509(rootCertificate(roots[fingerprint].root))
+					rootRef := b.addX509(rootCertificate(roots[fingerprint]))
 					ref := "certificate:" + link.fingerprint
 					b.dependsOn(ref, rootRef)
 					b.addProperty(ref, Property{"clavesight:issued-by", rootRef + " (" + match + "; a root found by a host scan)"})
-					reach(fingerprint)
 				}
 			}
-		}
-	}
-
-	for _, fingerprint := range reached {
-		ref := b.addX509(rootCertificate(roots[fingerprint].root))
-		for _, hostRef := range roots[fingerprint].hosts {
-			b.dependsOn(hostRef, ref)
 		}
 	}
 }
