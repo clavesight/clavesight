@@ -22,7 +22,7 @@ func Read(root string) *Info {
 	case "2":
 		info := &Info{Version: "2.0"}
 		if err := ask(filepath.Join(root, "dev/tpmrm0"), command20, parse20, info); err != nil {
-			info.Note = "its maker and firmware could not be read (run as root): " + err.Error()
+			info.Note = notAskedNote("its maker and firmware could not be read", err)
 		}
 		return info
 	case "1":

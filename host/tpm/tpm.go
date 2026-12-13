@@ -14,6 +14,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strconv"
 	"strings"
 )
@@ -96,4 +97,15 @@ func text(raw []byte) string {
 		}
 	}
 	return strings.Join(strings.Fields(string(kept)), " ")
+}
+
+// notAskedNote is the note for a chip that could not be asked: what
+// happened and the error, with "(run as root)" only where the system
+// refused access. Other errors (a chip that stops answering, say) would not
+// be helped by root, so saying so would mislead.
+func notAskedNote(what string, err error) string {
+	if errors.Is(err, fs.ErrPermission) {
+		return what + " (run as root): " + err.Error()
+	}
+	return what + ": " + err.Error()
 }

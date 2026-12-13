@@ -30,5 +30,5 @@ func Read(root string) *Info {
 	if ask(device, command12, parse12, old) == nil {
 		return old
 	}
-	return &Info{Version: "unknown", Note: "it could not be asked (run as root): " + err.Error()}
+	return &Info{Version: "unknown", Note: notAskedNote("it could not be asked", err)}
 }

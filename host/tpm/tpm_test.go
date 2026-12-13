@@ -2,8 +2,21 @@ package tpm
 
 import (
 	"encoding/binary"
+	"io"
+	"os"
 	"testing"
 )
+
+// "(run as root)" is said only where access was refused.
+func TestNotAskedNote(t *testing.T) {
+	refused := &os.PathError{Op: "open", Path: "/dev/tpmrm0", Err: os.ErrPermission}
+	if got, want := notAskedNote("it could not be read", refused), "it could not be read (run as root): open /dev/tpmrm0: permission denied"; got != want {
+		t.Errorf("refused: %q, want %q", got, want)
+	}
+	if got, want := notAskedNote("it could not be read", io.EOF), "it could not be read: EOF"; got != want {
+		t.Errorf("EOF: %q, want %q", got, want)
+	}
+}
 
 func TestParse20(t *testing.T) {
 	reply := []byte{0x80, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 8}
