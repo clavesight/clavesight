@@ -1613,7 +1613,11 @@ file it is in and its answer:
   if the pre-shared key was itself shared safely, which the files cannot
   show. A key that NetworkManager keeps outside the file (with an agent)
   gives *unknown*. A key added after start-up (`wg set`, a `PostUp`
-  command) is not seen.
+  command) is not seen. This matters for tools that make WireGuard
+  post-quantum by agreeing a fresh pre-shared key while the tunnel runs,
+  such as Rosenpass or Mullvad's quantum-resistant tunnels: the key is
+  never written to a file, so such a tunnel is reported *not ready* even
+  though it is protected. Check those tunnels by hand.
 
 These files are usually readable by root only. Without root, a folder or
 file that cannot be read makes the VPN answer *unknown*, and says so.
