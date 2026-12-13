@@ -74,6 +74,17 @@ var encryptionAlgorithms = []algorithm{
 	{ID: 14, KeyBits: 128, Name: "AES-CCM-8 (128-bit key)", Primitives: p("AES-128", "CCM-8"), AEAD: true},
 	{ID: 14, KeyBits: 192, Name: "AES-CCM-8 (192-bit key)", Primitives: p("AES-192", "CCM-8"), AEAD: true},
 	{ID: 14, KeyBits: 256, Name: "AES-CCM-8 (256-bit key)", Primitives: p("AES-256", "CCM-8"), AEAD: true},
+	// Camellia in CCM mode (RFC 5529): 27, 26 and 25 have a 16, 12 and
+	// 8-byte integrity check. strongSwan clients offer these by default.
+	{ID: 27, KeyBits: 128, Name: "Camellia-CCM-16 (128-bit key)", Primitives: p("Camellia-128", "CCM"), AEAD: true},
+	{ID: 27, KeyBits: 192, Name: "Camellia-CCM-16 (192-bit key)", Primitives: p("Camellia-192", "CCM"), AEAD: true},
+	{ID: 27, KeyBits: 256, Name: "Camellia-CCM-16 (256-bit key)", Primitives: p("Camellia-256", "CCM"), AEAD: true},
+	{ID: 26, KeyBits: 128, Name: "Camellia-CCM-12 (128-bit key)", Primitives: p("Camellia-128", "CCM-12"), AEAD: true},
+	{ID: 26, KeyBits: 192, Name: "Camellia-CCM-12 (192-bit key)", Primitives: p("Camellia-192", "CCM-12"), AEAD: true},
+	{ID: 26, KeyBits: 256, Name: "Camellia-CCM-12 (256-bit key)", Primitives: p("Camellia-256", "CCM-12"), AEAD: true},
+	{ID: 25, KeyBits: 128, Name: "Camellia-CCM-8 (128-bit key)", Primitives: p("Camellia-128", "CCM-8"), AEAD: true},
+	{ID: 25, KeyBits: 192, Name: "Camellia-CCM-8 (192-bit key)", Primitives: p("Camellia-192", "CCM-8"), AEAD: true},
+	{ID: 25, KeyBits: 256, Name: "Camellia-CCM-8 (256-bit key)", Primitives: p("Camellia-256", "CCM-8"), AEAD: true},
 	{ID: 12, KeyBits: 128, Name: "AES-CBC (128-bit key)", Primitives: p("AES-128", "CBC")},
 	{ID: 12, KeyBits: 192, Name: "AES-CBC (192-bit key)", Primitives: p("AES-192", "CBC")},
 	{ID: 12, KeyBits: 256, Name: "AES-CBC (256-bit key)", Primitives: p("AES-256", "CBC")},

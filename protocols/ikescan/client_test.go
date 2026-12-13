@@ -90,11 +90,32 @@ func TestScanClientNATTraversalMarker(t *testing.T) {
 	}
 }
 
+// TestDescribeCamelliaCCM checks the Camellia-CCM IDs strongSwan clients
+// offer by default (25, 26 and 27), which were once reported as "unknown".
+func TestDescribeCamelliaCCM(t *testing.T) {
+	cases := []struct {
+		id         uint16
+		name       string
+		primitives string
+	}{
+		{25, "Camellia-CCM-8 (256-bit key)", "Camellia-256,CCM-8"},
+		{26, "Camellia-CCM-12 (256-bit key)", "Camellia-256,CCM-12"},
+		{27, "Camellia-CCM-16 (256-bit key)", "Camellia-256,CCM"},
+	}
+	for _, c := range cases {
+		got := describeTransform(encryptionAlgorithms, transform{Type: transformEncryption, ID: c.id, KeyBits: 256})
+		if got.Name != c.name || strings.Join(got.Primitives, ",") != c.primitives {
+			t.Errorf("ID %d: %+v", c.id, got)
+		}
+	}
+}
+
 func TestDescribeTransformOtherKeyLength(t *testing.T) {
-	// The table has Camellia with 128- and 256-bit keys, not 192.
-	camellia := describeTransform(encryptionAlgorithms, transform{Type: transformEncryption, ID: 23, KeyBits: 192})
-	if camellia.Name != "Camellia-CBC (192-bit key)" || strings.Join(camellia.Primitives, ",") != "Camellia-192,CBC" {
-		t.Errorf("Camellia 192: %+v", camellia)
+	// A key length the table does not list (Camellia-CBC with a 512-bit
+	// key is not real; it only shows the name and primitives are adjusted).
+	camellia := describeTransform(encryptionAlgorithms, transform{Type: transformEncryption, ID: 23, KeyBits: 512})
+	if camellia.Name != "Camellia-CBC (512-bit key)" || strings.Join(camellia.Primitives, ",") != "Camellia-512,CBC" {
+		t.Errorf("Camellia 512: %+v", camellia)
 	}
 	unknown := describeTransform(prfAlgorithms, transform{Type: transformPRF, ID: 99})
 	if unknown.Name != "unknown (ID 99)" || len(unknown.Primitives) != 0 {
