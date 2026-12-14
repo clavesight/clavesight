@@ -452,9 +452,9 @@ func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, fai
 	report := estate.Build(servers, clients, hosts, failed, source)
 	switch format {
 	case "html":
-		return estate.WriteHTML(w, report)
+		return output.WriteReadinessHTML(w, report)
 	case "csv":
-		return estate.WriteCSV(w, report)
+		return output.WriteReadinessCSV(w, report)
 	case "markdown":
 		return output.WriteReadinessMarkdown(w, report)
 	case "json":

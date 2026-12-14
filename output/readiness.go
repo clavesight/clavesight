@@ -3,8 +3,9 @@ package output
 // This file writes the post-quantum readiness report of a whole
 // environment (clavesight -from results.jsonl) as plain text or Markdown,
 // with the same layout helpers as every other report. The report itself is
-// built by package estate (estate.Build); the web page with its site filter
-// and the CSV are written there too, as they are laid out differently.
+// built by package estate (estate.Build). The web page with its site filter
+// (readiness_html.go) and the CSV (readiness_csv.go) are laid out
+// differently, so they have files of their own.
 //
 // Layout (the user's choice, 2026-12-12): servers, clients and container
 // images are one table each, one row per item; each machine has a small

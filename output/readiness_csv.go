@@ -1,7 +1,7 @@
-package estate
+package output
 
-// This file lays the report out as CSV, one line per server, machine,
-// client or failed target, for a spreadsheet. It is read by people, so the
+// This file lays the readiness report out as CSV, one line per server,
+// machine, client or failed target, for a spreadsheet. It is read by people, so the
 // answers are in the words of the readable reports ("ready", "not ready":
 // hostscan.AnswerWord), not the JSON's short values.
 
@@ -10,11 +10,12 @@ import (
 	"io"
 	"strings"
 
+	"github.com/clavesight/clavesight/estate"
 	"github.com/clavesight/clavesight/host/hostscan"
 )
 
-// WriteCSV writes the report as CSV.
-func WriteCSV(w io.Writer, report *Report) error {
+// WriteReadinessCSV writes the readiness report as CSV.
+func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 	out := csv.NewWriter(w)
 	write := func(cells ...string) {
 		for i := range cells {
@@ -23,12 +24,12 @@ func WriteCSV(w io.Writer, report *Report) error {
 		out.Write(cells) // any error is returned by out.Error below
 	}
 	write("kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn")
-	rows := func(kind string, items []Item) {
+	rows := func(kind string, items []estate.Item) {
 		for _, item := range items {
-			write(kind, word(item.Answer), item.Name, item.Site, item.Service, word(item.TLS), word(item.SSH), word(item.DataAtRest),
-				strings.Join(item.Reasons, "; "), item.RunsOn, word(item.RunsOnAnswer),
+			write(kind, answerCell(item.Answer), item.Name, item.Site, item.Service, answerCell(item.TLS), answerCell(item.SSH), answerCell(item.DataAtRest),
+				strings.Join(item.Reasons, "; "), item.RunsOn, answerCell(item.RunsOnAnswer),
 				strings.Join(item.Serves, "; "), item.Checked.Format("2006-01-02T15:04:05Z07:00"), item.TPM,
-				word(item.Certificates), strings.Join(item.CertificateLines, "; "), word(item.VPN))
+				answerCell(item.Certificates), strings.Join(item.CertificateLines, "; "), answerCell(item.VPN))
 		}
 	}
 	rows("server", report.Servers)
@@ -36,15 +37,15 @@ func WriteCSV(w io.Writer, report *Report) error {
 	rows("client", report.Clients)
 	rows("image", report.Images)
 	for _, target := range report.NotScanned {
-		write("not scanned", word(Unknown), target, "", "", "", "", "", "", "", "", "", "", "", "", "")
+		write("not scanned", answerCell(estate.Unknown), target, "", "", "", "", "", "", "", "", "", "", "", "", "")
 	}
 	out.Flush()
 	return out.Error()
 }
 
-// word is an answer in the readable reports' words; an empty answer (not
+// answerCell is an answer in the readable reports' words; an empty answer (not
 // applicable) stays empty.
-func word(answer string) string {
+func answerCell(answer string) string {
 	if answer == "" {
 		return ""
 	}
