@@ -30,6 +30,7 @@ package hostscan
 import (
 	"time"
 
+	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/tpm"
 	"github.com/clavesight/clavesight/policy"
@@ -737,6 +738,10 @@ type OpenSSLConfig struct {
 	// TLSv1.3"), which add to or change the crypto policy's.
 	Settings []string `json:"settings"`
 }
+
+// JavaTLSMLKEM is the capability of a Java whose TLS offers ML-KEM, for the
+// CBOM.
+const JavaTLSMLKEM = java.CapabilityTLSMLKEM
 
 // Java is one Java installation and its security settings, read from its
 // files without running it (see package host/java).

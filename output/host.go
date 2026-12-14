@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/host/truststore"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/wording"
 )
@@ -862,7 +861,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 func systemStoreName(stores []hostscan.TrustStore) string {
 	paths := []string{}
 	for _, store := range stores {
-		if store.Kind == truststore.KindSystem {
+		if store.Kind == hostscan.TrustStoreSystem {
 			paths = append(paths, store.Path)
 		}
 	}

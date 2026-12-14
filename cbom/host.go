@@ -47,7 +47,6 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
@@ -1035,7 +1034,7 @@ func (b *builder) addProvides(report *hostscan.Report) {
 		}
 	}
 	for _, j := range report.Java {
-		if slices.Contains(j.Capabilities, java.CapabilityTLSMLKEM) {
+		if slices.Contains(j.Capabilities, hostscan.JavaTLSMLKEM) {
 			b.provides(javaComponent(j).BOMRef, tlsGroups()...)
 		}
 	}

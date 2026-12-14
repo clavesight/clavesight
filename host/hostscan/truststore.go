@@ -33,6 +33,10 @@ import (
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
+// TrustStoreSystem is the Kind of the system's own trust store, for the
+// reports.
+const TrustStoreSystem = truststore.KindSystem
+
 // TrustStore is one list of trusted CAs.
 type TrustStore struct {
 	// Kind is "system" (the system's own store, or on Windows one of the
