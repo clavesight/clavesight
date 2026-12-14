@@ -30,6 +30,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
@@ -227,13 +228,14 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 				}
 				rsaBits = int(bits)
 			}
-			entry.KeyBits = rsaBits
+			entry = withKeySize(entry, rsaBits, certinfo.KeyPrimitives("RSA", rsaBits, ""))
 		case vncreport.TypeApple:
 			// A generator, then the length of the prime in bytes.
 			if length, err := s.readNumber(number, readAppleLength); err != nil {
 				problem("could not read the " + entry.Name + " group: " + err.Error())
 			} else {
-				entry.KeyBits = int(length) * 8
+				bits := int(length) * 8
+				entry = withKeySize(entry, bits, []string{tlsreport.FFDHPrimitive(bits)})
 			}
 		}
 		report.SecurityTypes = append(report.SecurityTypes, entry)
@@ -317,4 +319,18 @@ func readReason(r io.Reader) string {
 		return "no reason given"
 	}
 	return string(text)
+}
+
+// withKeySize records the size of the key or group a security type uses,
+// where the server revealed it: the number of bits, and the building block
+// for that size, which the policy judges along with the type's own. A size
+// that could not be read (0) changes nothing.
+func withKeySize(entry vncreport.TypeReport, bits int, size []string) vncreport.TypeReport {
+	if bits == 0 {
+		return entry
+	}
+	entry.KeyBits = bits
+	// A new list: the type's own is shared with the registry's table.
+	entry.Primitives = append(slices.Clone(entry.Primitives), size...)
+	return entry
 }

@@ -5,6 +5,7 @@ import (
 	"github.com/clavesight/clavesight/report/vncreport"
 	"io"
 	"net"
+	"slices"
 	"testing"
 	"time"
 )
@@ -81,6 +82,14 @@ func TestScanListsTypes(t *testing.T) {
 		if got := report.SecurityTypes[i]; got.Name != w.name || got.KeyBits != w.bits {
 			t.Errorf("type %d = %+v, want %+v", i, got, w)
 		}
+	}
+	// The scanner gives the size of a key or group as a building block too,
+	// so that a policy can judge it.
+	if got := report.SecurityTypes[3].Primitives; !slices.Contains(got, "RSA-2048") {
+		t.Errorf("RSA-AES primitives = %v", got)
+	}
+	if got := report.SecurityTypes[4].Primitives; !slices.Contains(got, "FFDH-1024") {
+		t.Errorf("Apple Diffie-Hellman primitives = %v", got)
 	}
 }
 

@@ -18,7 +18,7 @@ type TypeReport struct {
 	Name    string `json:"name"`
 	Subtype bool   `json:"vencrypt_subtype,omitempty"`
 	// KeyBits is the size of the server's RSA key, or of Apple's
-	// Diffie-Hellman group.
+	// Diffie-Hellman group. The scanner adds that size to Primitives.
 	KeyBits    int      `json:"key_bits,omitempty"`
 	Primitives []string `json:"primitives,omitempty"`
 }

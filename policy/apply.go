@@ -703,20 +703,12 @@ func (p *Policy) ApplyIKE(report *ikereport.Report) *judgement.Report {
 // VNC
 // ---------------------------------------------------------------------------
 
-// ApplyVNC classifies a VNC server's security types. The key size, where the
-// server revealed it, is added to the type's building blocks. A type with no
+// ApplyVNC classifies a VNC server's security types. A type with no
 // building blocks (VeNCrypt with a certificate) is judged by the TLS scan.
 func (p *Policy) ApplyVNC(report *vncreport.Report) *judgement.Report {
 	f := &findings{judged: &judgement.Report{}}
 	for i := range report.SecurityTypes {
 		t := &report.SecurityTypes[i]
-		if t.KeyBits > 0 {
-			size := certinfo.KeyPrimitives("RSA", t.KeyBits, "")
-			if t.Name == "Apple Diffie-Hellman" {
-				size = []string{tlsreport.FFDHPrimitive(t.KeyBits)}
-			}
-			t.Primitives = append(append([]string{}, t.Primitives...), size...)
-		}
 		if len(t.Primitives) == 0 {
 			continue
 		}
