@@ -19,8 +19,8 @@ import (
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/quicscan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -210,7 +210,7 @@ func decide(names []string, classicalAccepted, postSig, classicalSig bool, class
 
 // summariseSSH works out the two summary lines for an SSH report. SSH has
 // no post-quantum host keys yet, but they are looked for all the same.
-func summariseSSH(report *sshscan.Report) overview {
+func summariseSSH(report *sshreport.Report) overview {
 	names, classicalAccepted := []string{}, false
 	for _, kex := range report.KeyExchange {
 		if pqc.HasKEM(kex.Primitives) {
@@ -292,7 +292,7 @@ func summariseTLSClient(report *tlsscan.ClientReport) overview {
 }
 
 // summariseSSHClient works out the two summary lines for an SSH client.
-func summariseSSHClient(report *sshscan.ClientReport) overview {
+func summariseSSHClient(report *sshreport.ClientReport) overview {
 	names, classicalAccepted := []string{}, false
 	for _, kex := range report.KeyExchange {
 		if pqc.HasKEM(kex.Primitives) {

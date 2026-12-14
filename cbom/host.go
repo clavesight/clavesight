@@ -49,8 +49,8 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/wording"
 )
 
@@ -1029,7 +1029,7 @@ func (b *builder) addProvides(report *hostscan.Report) {
 		case "libssh":
 			refs := []string{}
 			for _, name := range providedSSHKex {
-				refs = append(refs, b.addAlgorithm(algorithm{name: name, role: roleKeyExchange, primitives: sshscan.KeyExchangePrimitives(name)}))
+				refs = append(refs, b.addAlgorithm(algorithm{name: name, role: roleKeyExchange, primitives: sshreport.KeyExchangePrimitives(name)}))
 			}
 			b.provides(libraryComponent(library).BOMRef, refs...)
 		}

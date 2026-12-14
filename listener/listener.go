@@ -38,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -128,19 +129,19 @@ type Options struct {
 type Report struct {
 	// Mode is always "client", so JSON readers can tell these reports
 	// from server scans.
-	Mode               string                `json:"mode"`
-	ListeningOn        string                `json:"listening_on"`
-	Client             Client                `json:"client"`
-	Protocol           string                `json:"protocol,omitempty"`
-	StartTLS           string                `json:"starttls,omitempty"`
-	ProtocolDetection  string                `json:"protocol_detection"`
-	ConnectedAt        time.Time             `json:"connected_at"`
-	StartTLSTranscript []string              `json:"starttls_transcript,omitempty"`
-	TLS                *tlsscan.ClientReport `json:"tls,omitempty"`
-	SSH                *sshscan.ClientReport `json:"ssh,omitempty"`
-	IKE                *ikescan.ClientReport `json:"ike,omitempty"`
-	Problems           []string              `json:"problems"`
-	Policy             *policy.Info          `json:"policy"`
+	Mode               string                  `json:"mode"`
+	ListeningOn        string                  `json:"listening_on"`
+	Client             Client                  `json:"client"`
+	Protocol           string                  `json:"protocol,omitempty"`
+	StartTLS           string                  `json:"starttls,omitempty"`
+	ProtocolDetection  string                  `json:"protocol_detection"`
+	ConnectedAt        time.Time               `json:"connected_at"`
+	StartTLSTranscript []string                `json:"starttls_transcript,omitempty"`
+	TLS                *tlsscan.ClientReport   `json:"tls,omitempty"`
+	SSH                *sshreport.ClientReport `json:"ssh,omitempty"`
+	IKE                *ikescan.ClientReport   `json:"ike,omitempty"`
+	Problems           []string                `json:"problems"`
+	Policy             *policy.Info            `json:"policy"`
 }
 
 // Client says where a connection came from.

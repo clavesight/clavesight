@@ -15,8 +15,8 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -160,13 +160,13 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 	report := &scanner.Report{
 		Target:  scanner.Target{Host: "ssh.test", Port: "22", IPAddress: "192.0.2.2"},
 		Service: "SSH",
-		SSH: &sshscan.Report{
+		SSH: &sshreport.Report{
 			ServerBanner:      hostile,
 			NonCompliant:      []string{hostile},
-			KeyExchange:       []sshscan.AlgorithmReport{{Name: hostile, Description: hostile, Classification: "recommended", Reason: hostile}},
-			HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: hostile}},
-			ExtensionMarkers:  []sshscan.AlgorithmReport{{Name: hostile, Description: hostile}},
-			HostKeys:          []sshscan.HostKeyReport{{KeyType: hostile, Algorithm: hostile, SHA256Fingerprint: hostile, UsedFor: []string{hostile}}},
+			KeyExchange:       []sshreport.AlgorithmReport{{Name: hostile, Description: hostile, Classification: "recommended", Reason: hostile}},
+			HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: hostile}},
+			ExtensionMarkers:  []sshreport.AlgorithmReport{{Name: hostile, Description: hostile}},
+			HostKeys:          []sshreport.HostKeyReport{{KeyType: hostile, Algorithm: hostile, SHA256Fingerprint: hostile, UsedFor: []string{hostile}}},
 			Notes:             []string{hostile},
 			Problems:          []string{hostile},
 		},

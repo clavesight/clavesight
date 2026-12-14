@@ -17,8 +17,8 @@ import (
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/packages"
 	"github.com/clavesight/clavesight/host/sysconfig"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // readsLibraryFolders says whether this system's library folders are
@@ -328,11 +328,11 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 		described.Files = append(described.Files, policy.SSHSettingsFile)
 		for _, name := range policy.SSHServerKeyExchange {
 			described.SSHServerKeyExchange = append(described.SSHServerKeyExchange,
-				Algorithm{Name: name, Primitives: orEmpty(sshscan.KeyExchangePrimitives(name))})
+				Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 		for _, name := range policy.SSHServerHostKeys {
 			described.SSHServerHostKeys = append(described.SSHServerHostKeys,
-				Algorithm{Name: name, Primitives: orEmpty(sshscan.HostKeyAlgorithmPrimitives(name))})
+				Algorithm{Name: name, Primitives: orEmpty(sshreport.HostKeyAlgorithmPrimitives(name))})
 		}
 	}
 
@@ -363,14 +363,14 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 		described.Files = append(described.Files, policy.LibsshSettingsFile)
 		for _, name := range policy.LibsshKeyExchange {
 			described.LibsshKeyExchange = append(described.LibsshKeyExchange,
-				Algorithm{Name: name, Primitives: orEmpty(sshscan.KeyExchangePrimitives(name))})
+				Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 	}
 	if policy.SSHClientSettingsFile != "" {
 		described.Files = append(described.Files, policy.SSHClientSettingsFile)
 		for _, name := range policy.SSHClientKeyExchange {
 			described.SSHClientKeyExchange = append(described.SSHClientKeyExchange,
-				Algorithm{Name: name, Primitives: orEmpty(sshscan.KeyExchangePrimitives(name))})
+				Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 	}
 	return described

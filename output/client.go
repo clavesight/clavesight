@@ -11,8 +11,8 @@ import (
 
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // WriteClientText writes one client report as plain text.
@@ -180,7 +180,7 @@ func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listene
 
 // writeSSHClient writes every section of an SSH client report, in the same
 // order and under the same names as an SSH server report (writeSSH).
-func writeSSHClient(text *document, report *sshscan.ClientReport) {
+func writeSSHClient(text *document, report *sshreport.ClientReport) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Client banner:", noneIfEmpty(report.ClientBanner)}})
 	summaryLines(text, summariseSSHClient(report))

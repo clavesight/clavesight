@@ -23,7 +23,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/sysconfig"
-	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // sshClientPlace is where one OpenSSH client keeps its settings, and where
@@ -85,11 +85,11 @@ func collectSSHClients(report *Report, root string) {
 		}
 		// The names the file itself allows. Those from the crypto policy
 		// are already listed and classified there.
-		client.KeyExchange = allowedNames(client.KexSetting, client.KexSetIn, sshscan.KeyExchangePrimitives)
+		client.KeyExchange = allowedNames(client.KexSetting, client.KexSetIn, sshreport.KeyExchangePrimitives)
 		client.CiphersSetting, client.CiphersSetIn = config.Ciphers, config.CiphersFile
 		client.MACsSetting, client.MACsSetIn = config.MACs, config.MACsFile
-		client.Ciphers = symmetricNames(client.CiphersSetting, sshscan.CipherPrimitives)
-		client.MACs = symmetricNames(client.MACsSetting, sshscan.MACPrimitives)
+		client.Ciphers = symmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
+		client.MACs = symmetricNames(client.MACsSetting, sshreport.MACPrimitives)
 		for _, other := range config.HostSettings {
 			client.Overrides = append(client.Overrides, SSHClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,

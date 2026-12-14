@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/report/sshreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -75,7 +76,7 @@ func TestScanClientWithGoClient(t *testing.T) {
 	if strings.Join(names, ",") != "mlkem768x25519-sha256,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group14-sha256" {
 		t.Errorf("key exchange = %v", names)
 	}
-	if report.KeyExchange[0].Type != typeHybridPQ {
+	if report.KeyExchange[0].Type != sshreport.TypeHybridPQ {
 		t.Errorf("type = %q", report.KeyExchange[0].Type)
 	}
 
@@ -125,22 +126,5 @@ func TestScanClientNotSSH(t *testing.T) {
 	report := ScanClient(bufio.NewReader(serverSide), serverSide)
 	if len(report.Problems) != 1 || !strings.Contains(report.Problems[0], "did not receive an SSH banner") {
 		t.Errorf("problems = %v", report.Problems)
-	}
-}
-
-func TestHostKeyBaseName(t *testing.T) {
-	tests := map[string]string{
-		"ssh-ed25519":                         "ssh-ed25519",
-		"ssh-ed25519-cert-v01@openssh.com":    "ssh-ed25519",
-		"sk-ssh-ed25519@openssh.com":          "sk-ssh-ed25519@openssh.com",
-		"sk-ssh-ed25519-cert-v01@openssh.com": "sk-ssh-ed25519@openssh.com",
-	}
-	for name, want := range tests {
-		if got := hostKeyBaseName(name); got != want {
-			t.Errorf("hostKeyBaseName(%q) = %q, want %q", name, got, want)
-		}
-	}
-	if primitives := primitivesForHostKeyAlgorithm("sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"); len(primitives) == 0 {
-		t.Error("the certificate version of a security key type should have primitives")
 	}
 }

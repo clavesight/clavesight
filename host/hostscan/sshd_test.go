@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/sysconfig"
-	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -74,11 +74,11 @@ func TestSSHDCiphersAndMACs(t *testing.T) {
 		t.Errorf("MACs: %q in %q", config.MACs, config.MACsFile)
 	}
 
-	ciphers := symmetricNames(config.Ciphers, sshscan.CipherPrimitives)
+	ciphers := symmetricNames(config.Ciphers, sshreport.CipherPrimitives)
 	if len(ciphers) != 2 || ciphers[0].Name != "aes256-gcm@openssh.com" || strings.Join(ciphers[0].Primitives, ",") != "AES-256,GCM" {
 		t.Errorf("ciphers listed: %+v", ciphers)
 	}
-	if macs := symmetricNames(config.MACs, sshscan.MACPrimitives); len(macs) != 0 {
+	if macs := symmetricNames(config.MACs, sshreport.MACPrimitives); len(macs) != 0 {
 		t.Errorf("a removal list should list nothing: %+v", macs)
 	}
 }

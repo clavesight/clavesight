@@ -1,4 +1,4 @@
-package sshscan
+package sshreport
 
 import (
 	"slices"

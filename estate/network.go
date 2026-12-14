@@ -11,8 +11,8 @@ import (
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/quicscan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -28,7 +28,7 @@ func postQuantumGroups(groups []tlsscan.GroupReport) []string {
 }
 
 // postQuantumSSH names the post-quantum key exchanges in an SSH list.
-func postQuantumSSH(algorithms []sshscan.AlgorithmReport) []string {
+func postQuantumSSH(algorithms []sshreport.AlgorithmReport) []string {
 	names := []string{}
 	for _, algorithm := range algorithms {
 		if pqc.HasKEM(algorithm.Primitives) {
@@ -100,7 +100,7 @@ func vncAnswer(report *vncreport.Report, throughTLS *tlsscan.Report) (answer, wh
 }
 
 // sshAnswer answers for an SSH server's key exchange list.
-func sshAnswer(algorithms []sshscan.AlgorithmReport) (answer, why string) {
+func sshAnswer(algorithms []sshreport.AlgorithmReport) (answer, why string) {
 	if names := postQuantumSSH(algorithms); len(names) > 0 {
 		return Yes, "offers " + strings.Join(names, ", ")
 	}

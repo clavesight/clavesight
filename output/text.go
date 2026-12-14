@@ -21,12 +21,12 @@ import (
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -498,8 +498,8 @@ var (
 // writeSSHSymmetric writes the ENCRYPTION, INTEGRITY (MAC) and COMPRESSION
 // sections of an SSH server or client report. An algorithm offered in one
 // direction only says so after its description.
-func writeSSHSymmetric(text *document, encryption, macs, compression []sshscan.AlgorithmReport) {
-	described := func(a sshscan.AlgorithmReport) string {
+func writeSSHSymmetric(text *document, encryption, macs, compression []sshreport.AlgorithmReport) {
+	described := func(a sshreport.AlgorithmReport) string {
 		if a.Direction != "" {
 			return a.Description + " (" + a.Direction + ")"
 		}
@@ -529,7 +529,7 @@ func writeSSHSymmetric(text *document, encryption, macs, compression []sshscan.A
 }
 
 // writeSSH writes every section of an SSH report.
-func writeSSH(text *document, report *sshscan.Report) {
+func writeSSH(text *document, report *sshreport.Report) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Server banner:", noneIfEmpty(report.ServerBanner)}})
 	summaryLines(text, summariseSSH(report))

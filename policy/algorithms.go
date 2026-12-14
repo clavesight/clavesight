@@ -26,8 +26,8 @@ import (
 	"sort"
 
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -46,7 +46,7 @@ func knownAlgorithmNames(protocol string) []string {
 	case ProtocolTLS:
 		return tlsscan.AllAlgorithmNames()
 	case ProtocolSSH:
-		return sshscan.AllAlgorithmNames()
+		return sshreport.AllAlgorithmNames()
 	case ProtocolIKE:
 		return ikescan.AllAlgorithmNames()
 	case ProtocolVNC:

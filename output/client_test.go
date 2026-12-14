@@ -11,8 +11,8 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // baseClientReport is the part of a client report every test shares.
@@ -79,11 +79,11 @@ func TestWriteClientTextTLS(t *testing.T) {
 func TestWriteClientTextSSHAndFailure(t *testing.T) {
 	report := baseClientReport()
 	report.Protocol = "ssh"
-	report.SSH = &sshscan.ClientReport{
+	report.SSH = &sshreport.ClientReport{
 		ClientBanner:      "SSH-2.0-OpenSSH_10.0",
-		KeyExchange:       []sshscan.AlgorithmReport{{Name: "mlkem768x25519-sha256", Classification: "recommended"}},
-		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519"}},
-		ExtensionMarkers:  []sshscan.AlgorithmReport{{Name: "kex-strict-c-v00@openssh.com", Description: "strict kex"}},
+		KeyExchange:       []sshreport.AlgorithmReport{{Name: "mlkem768x25519-sha256", Classification: "recommended"}},
+		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519"}},
+		ExtensionMarkers:  []sshreport.AlgorithmReport{{Name: "kex-strict-c-v00@openssh.com", Description: "strict kex"}},
 		Problems:          []string{},
 	}
 	var text bytes.Buffer

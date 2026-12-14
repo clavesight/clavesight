@@ -11,8 +11,8 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -36,7 +36,7 @@ func TestAppendAndRead(t *testing.T) {
 	file.Close()
 	Append(path, NewErrorRecord("b.example", "22", errors.New("connection refused"), laptop, ""))
 	Append(path, NewClientRecord(&listener.Report{Client: listener.Client{IPAddress: "192.0.2.9"}, Protocol: "ssh",
-		SSH: &sshscan.ClientReport{ClientBanner: "SSH-2.0-OpenSSH_10.0"}}, laptop, "leeds"))
+		SSH: &sshreport.ClientReport{ClientBanner: "SSH-2.0-OpenSSH_10.0"}}, laptop, "leeds"))
 
 	records, warnings, err := Read(path)
 	if err != nil {

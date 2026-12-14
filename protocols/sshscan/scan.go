@@ -11,6 +11,7 @@ package sshscan
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"strings"
 	"time"
 )
@@ -29,19 +30,19 @@ type Scanner struct {
 
 // Scan scans the server and returns the report. Problems along the way are
 // listed in the report's "problems" field rather than stopping the scan.
-func (s *Scanner) Scan() *Report {
+func (s *Scanner) Scan() *sshreport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
 
-	report := &Report{
-		KeyExchange:        []AlgorithmReport{},
-		HostKeyAlgorithms:  []AlgorithmReport{},
-		ExtensionMarkers:   []AlgorithmReport{},
-		Encryption:         []AlgorithmReport{},
-		MAC:                []AlgorithmReport{},
-		Compression:        []AlgorithmReport{},
-		HostKeys:           []HostKeyReport{},
+	report := &sshreport.Report{
+		KeyExchange:        []sshreport.AlgorithmReport{},
+		HostKeyAlgorithms:  []sshreport.AlgorithmReport{},
+		ExtensionMarkers:   []sshreport.AlgorithmReport{},
+		Encryption:         []sshreport.AlgorithmReport{},
+		MAC:                []sshreport.AlgorithmReport{},
+		Compression:        []sshreport.AlgorithmReport{},
+		HostKeys:           []sshreport.HostKeyReport{},
 		NonCompliant:       []string{},
 		NotCoveredByPolicy: []string{},
 		Notes: []string{
@@ -83,25 +84,25 @@ func (s *Scanner) Scan() *Report {
 // report's algorithm lists: key exchange methods, host key algorithms and
 // extension markers (which appear in the key exchange list but are not
 // algorithms). It is used for servers and, in listening mode, clients.
-func describeKexInit(kex *kexInit) (keyExchange, hostKeyAlgorithms, markers []AlgorithmReport) {
-	keyExchange, hostKeyAlgorithms, markers = []AlgorithmReport{}, []AlgorithmReport{}, []AlgorithmReport{}
+func describeKexInit(kex *kexInit) (keyExchange, hostKeyAlgorithms, markers []sshreport.AlgorithmReport) {
+	keyExchange, hostKeyAlgorithms, markers = []sshreport.AlgorithmReport{}, []sshreport.AlgorithmReport{}, []sshreport.AlgorithmReport{}
 	for _, name := range kex.KeyExchangeAlgorithms {
-		if description, isMarker := extensionMarkers[name]; isMarker {
-			markers = append(markers, AlgorithmReport{Name: name, Description: description})
+		if description, isMarker := sshreport.ExtensionMarker(name); isMarker {
+			markers = append(markers, sshreport.AlgorithmReport{Name: name, Description: description})
 			continue
 		}
-		keyExchange = append(keyExchange, AlgorithmReport{
+		keyExchange = append(keyExchange, sshreport.AlgorithmReport{
 			Name:        name,
-			Type:        keyExchangeType(name),
-			Description: keyExchangeDetails[name],
-			Primitives:  primitivesForKeyExchange(name),
+			Type:        sshreport.KeyExchangeType(name),
+			Description: sshreport.KeyExchangeDescription(name),
+			Primitives:  sshreport.KeyExchangePrimitives(name),
 		})
 	}
 	for _, name := range kex.HostKeyAlgorithms {
-		hostKeyAlgorithms = append(hostKeyAlgorithms, AlgorithmReport{
+		hostKeyAlgorithms = append(hostKeyAlgorithms, sshreport.AlgorithmReport{
 			Name:        name,
-			Description: describeHostKeyAlgorithm(name),
-			Primitives:  primitivesForHostKeyAlgorithm(name),
+			Description: sshreport.DescribeHostKeyAlgorithm(name),
+			Primitives:  sshreport.HostKeyAlgorithmPrimitives(name),
 		})
 	}
 	return keyExchange, hostKeyAlgorithms, markers
@@ -110,8 +111,8 @@ func describeKexInit(kex *kexInit) (keyExchange, hostKeyAlgorithms, markers []Al
 // collectHostKeys fetches the key behind each host key algorithm. Several
 // algorithms often share one key (RSA in particular), so each distinct key
 // is reported once, with the list of algorithms it serves.
-func (s *Scanner) collectHostKeys(algorithms []string) []HostKeyReport {
-	keys := []HostKeyReport{}
+func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport {
+	keys := []sshreport.HostKeyReport{}
 	usable := libraryHostKeyAlgorithms()
 
 	for _, algorithm := range algorithms {

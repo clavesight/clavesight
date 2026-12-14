@@ -1,4 +1,4 @@
-package sshscan
+package sshreport
 
 // This file describes SSH algorithm names in plain words.
 //
@@ -9,16 +9,17 @@ package sshscan
 
 import "strings"
 
-// Key exchange types used in the report.
+// Key exchange types: the values of AlgorithmReport.Type for a key
+// exchange (see KeyExchangeType).
 const (
-	typeHybridPQ      = "hybrid post-quantum (post-quantum + elliptic curve)"
-	typePostQuantum   = "post-quantum"
-	typeEllipticCurve = "elliptic curve Diffie-Hellman"
-	typeFiniteField   = "finite-field Diffie-Hellman"
-	typeGroupExchange = "finite-field Diffie-Hellman, group chosen by server"
-	typeGSSAPI        = "GSS-API (for example Kerberos)"
-	typeRSA           = "RSA key transport"
-	typeUnknown       = "unknown"
+	TypeHybridPQ      = "hybrid post-quantum (post-quantum + elliptic curve)"
+	TypePostQuantum   = "post-quantum"
+	TypeEllipticCurve = "elliptic curve Diffie-Hellman"
+	TypeFiniteField   = "finite-field Diffie-Hellman"
+	TypeGroupExchange = "finite-field Diffie-Hellman, group chosen by server"
+	TypeGSSAPI        = "GSS-API (for example Kerberos)"
+	TypeRSA           = "RSA key transport"
+	TypeUnknown       = "unknown"
 )
 
 // keyExchangeDetails gives extra detail for well-known key exchange names.
@@ -56,26 +57,26 @@ var extensionMarkers = map[string]string{
 	"kex-strict-c-v00@openssh.com": "client supports strict key exchange (protection against the Terrapin attack)",
 }
 
-// keyExchangeType says what kind of key exchange an algorithm name is.
-func keyExchangeType(name string) string {
+// KeyExchangeType says what kind of key exchange an algorithm name is.
+func KeyExchangeType(name string) string {
 	switch {
 	case strings.Contains(name, "mlkem") || strings.Contains(name, "sntrup") || strings.Contains(name, "kyber"):
 		if strings.Contains(name, "x25519") || strings.Contains(name, "nistp") {
-			return typeHybridPQ
+			return TypeHybridPQ
 		}
-		return typePostQuantum
+		return TypePostQuantum
 	case strings.HasPrefix(name, "curve25519") || strings.HasPrefix(name, "curve448") || strings.HasPrefix(name, "ecdh-"):
-		return typeEllipticCurve
+		return TypeEllipticCurve
 	case strings.HasPrefix(name, "diffie-hellman-group-exchange"):
-		return typeGroupExchange
+		return TypeGroupExchange
 	case strings.HasPrefix(name, "diffie-hellman-group"):
-		return typeFiniteField
+		return TypeFiniteField
 	case strings.HasPrefix(name, "gss-"):
-		return typeGSSAPI
+		return TypeGSSAPI
 	case strings.HasPrefix(name, "rsa"):
-		return typeRSA
+		return TypeRSA
 	}
-	return typeUnknown
+	return TypeUnknown
 }
 
 // certificateSuffix marks OpenSSH certificate versions of host key types.
@@ -110,16 +111,16 @@ func hostKeyBaseName(name string) string {
 	return base
 }
 
-// describeHostKeyAlgorithm returns a plain description of a host key
+// DescribeHostKeyAlgorithm returns a plain description of a host key
 // algorithm name.
-func describeHostKeyAlgorithm(name string) string {
+func DescribeHostKeyAlgorithm(name string) string {
 	base := hostKeyBaseName(name)
 	description, known := hostKeyAlgorithmDetails[base]
 	if !known {
 		if strings.HasPrefix(base, "x509v3-") {
 			description = "X.509 certificate (" + strings.TrimPrefix(base, "x509v3-") + ")"
 		} else {
-			description = typeUnknown
+			description = TypeUnknown
 		}
 	}
 	if base != name {
@@ -227,4 +228,18 @@ func AllAlgorithmNames() []string {
 		}
 	}
 	return append(names, symmetricNames()...)
+}
+
+// KeyExchangeDescription gives extra detail about a well-known key exchange
+// name, or "" for others.
+func KeyExchangeDescription(name string) string {
+	return keyExchangeDetails[name]
+}
+
+// ExtensionMarker says whether a name in the key exchange list is not a key
+// exchange at all but a marker that turns on a protocol extension (such as
+// "ext-info-c" or the strict key exchange marker), and if so what it does.
+func ExtensionMarker(name string) (description string, isMarker bool) {
+	description, isMarker = extensionMarkers[name]
+	return description, isMarker
 }

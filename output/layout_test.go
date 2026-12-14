@@ -12,10 +12,10 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -59,13 +59,13 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 	tlsClient := baseClientReport()
 	tlsClient.TLS = &tlsscan.ClientReport{Problems: []string{}}
 	sshClient := baseClientReport()
-	sshClient.SSH = &sshscan.ClientReport{Problems: []string{}}
+	sshClient.SSH = &sshreport.ClientReport{Problems: []string{}}
 	ikeClient := baseClientReport()
 	ikeClient.IKE = &ikescan.ClientReport{Version: "IKEv2", Problems: []string{}}
 
 	reports := map[string]string{
 		"TLS server": server(scanner.Report{TLS: tls}),
-		"SSH server": server(scanner.Report{SSH: &sshscan.Report{Problems: []string{}}}),
+		"SSH server": server(scanner.Report{SSH: &sshreport.Report{Problems: []string{}}}),
 		"IKE server": server(scanner.Report{IKE: &ikescan.Report{Problems: []string{}}}),
 		"VNC server": server(scanner.Report{VNC: &vncreport.Report{Problems: []string{}}, TLS: tls}),
 		"Oracle Net": server(scanner.Report{Oracle: &oraclereport.Report{ListenerDetected: true}}),

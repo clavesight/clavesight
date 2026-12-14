@@ -25,11 +25,11 @@ import (
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
@@ -57,7 +57,7 @@ var serverSamples = []serverSample{
 		r.TLSStrict = oldTLS()
 	}},
 	{"SSH", "diffie-hellman-group1-sha1", func(r *scanner.Report) {
-		r.SSH = &sshscan.Report{KeyExchange: []sshscan.AlgorithmReport{oldSSHKeyExchange()}}
+		r.SSH = &sshreport.Report{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}
 	}},
 	{"IKE", "MODP-1024", func(r *scanner.Report) {
 		r.IKE = &ikescan.Report{IKEv2Supported: true, KeyExchange: []ikescan.AlgorithmReport{oldIKEGroup()}}
@@ -93,8 +93,8 @@ func oldTLS() *tlsscan.Report {
 		{Version: "TLS 1.0", Supported: true, Primitives: []string{"TLS 1.0"}}}}
 }
 
-func oldSSHKeyExchange() sshscan.AlgorithmReport {
-	return sshscan.AlgorithmReport{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}
+func oldSSHKeyExchange() sshreport.AlgorithmReport {
+	return sshreport.AlgorithmReport{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}
 }
 
 func oldIKEGroup() ikescan.AlgorithmReport {
@@ -180,7 +180,7 @@ var clientSamples = []clientSample{
 		r.TLS = &tlsscan.ClientReport{ProtocolVersions: oldTLS().ProtocolVersions}
 	}},
 	{"SSH", "diffie-hellman-group1-sha1", func(r *listener.Report) {
-		r.SSH = &sshscan.ClientReport{KeyExchange: []sshscan.AlgorithmReport{oldSSHKeyExchange()}}
+		r.SSH = &sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}
 	}},
 	{"IKE", "MODP-1024", func(r *listener.Report) {
 		r.IKE = &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{

@@ -14,11 +14,11 @@ import (
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -204,10 +204,10 @@ func TestWriteTextSSH(t *testing.T) {
 	report := &scanner.Report{
 		Target:   scanner.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolSSH,
-		SSH: &sshscan.Report{
+		SSH: &sshreport.Report{
 			ServerBanner: "SSH-2.0-OpenSSH_10.0",
-			KeyExchange:  []sshscan.AlgorithmReport{{Name: "mlkem768x25519-sha256", Type: "hybrid post-quantum", Description: "ML-KEM-768 combined with X25519"}},
-			HostKeys: []sshscan.HostKeyReport{{
+			KeyExchange:  []sshreport.AlgorithmReport{{Name: "mlkem768x25519-sha256", Type: "hybrid post-quantum", Description: "ML-KEM-768 combined with X25519"}},
+			HostKeys: []sshreport.HostKeyReport{{
 				KeyType: "ssh-rsa", Algorithm: "RSA", Bits: 3072,
 				SHA256Fingerprint: "SHA256:abc", UsedFor: []string{"rsa-sha2-512", "rsa-sha2-256"},
 			}},
@@ -435,7 +435,7 @@ func TestWriteTextRemovesControlCharacters(t *testing.T) {
 		Target:   scanner.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolSSH,
 		Policy:   &policy.Info{Name: "Test policy"},
-		SSH: &sshscan.Report{
+		SSH: &sshreport.Report{
 			ServerBanner: "SSH-2.0-Evil\x1b]0;title\x07\x1b[2J\u009b31m",
 			Problems:     []string{"first line\n  * a line of its own"},
 		},

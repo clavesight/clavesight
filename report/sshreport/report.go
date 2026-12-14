@@ -1,4 +1,4 @@
-package sshscan
+package sshreport
 
 // This file defines the shape of the SSH scan results. The structures here
 // are turned straight into JSON: the `json:"..."` tags give each field its

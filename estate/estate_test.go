@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -30,7 +30,7 @@ func testReport() *Report {
 	ready := tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768")
 	draft := tlsReport("TLS 1.3", "X25519Kyber768Draft00", "Kyber-draft")
 	// Names come from the machines scanned, so they may be hostile.
-	hostile := &sshscan.Report{KeyExchange: []sshscan.AlgorithmReport{{Name: "<script>alert(1)</script>\x1b[2J", Primitives: []string{"ML-KEM-768"}}}}
+	hostile := &sshreport.Report{KeyExchange: []sshreport.AlgorithmReport{{Name: "<script>alert(1)</script>\x1b[2J", Primitives: []string{"ML-KEM-768"}}}}
 	servers := []results.Record{
 		server("ready.example", "192.0.2.1", scanner.Report{TLS: ready}),
 		server("draft.example", "192.0.2.2", scanner.Report{TLS: draft}),

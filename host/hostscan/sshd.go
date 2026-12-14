@@ -18,6 +18,7 @@ import (
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // sshdPlace is where one OpenSSH server keeps its settings, and where its
@@ -111,12 +112,12 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 			for _, name := range strings.Split(strings.TrimLeft(server.KexSetting, "+^"), ",") {
 				if name = strings.TrimSpace(name); name != "" {
 					server.KeyExchange = append(server.KeyExchange,
-						Algorithm{Name: name, Primitives: orEmpty(sshscan.KeyExchangePrimitives(name))})
+						Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 				}
 			}
 		}
 		server.HostKeyAlgorithms = allowedNames(server.HostKeyAlgorithmsSetting, server.HostKeyAlgorithmsSetIn,
-			func(name string) []string { return sshscan.HostKeyAlgorithmPrimitives(name) })
+			func(name string) []string { return sshreport.HostKeyAlgorithmPrimitives(name) })
 		server.AuthorizedKeys = readAuthorizedKeys(root, config.AuthorizedKeysFile, config.AuthorizedKeysCommand)
 		if config.Unreadable != "" && config.AuthorizedKeysFile == "" {
 			server.AuthorizedKeys.Files += " (sshd's default, assumed: " + config.Unreadable + " could not be read)"
@@ -131,8 +132,8 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 				server.MACsSetting, server.MACsSetIn = strings.Join(policy.SSHServerMACs, ","), policy.SSHSettingsFile
 			}
 		}
-		server.Ciphers = symmetricNames(server.CiphersSetting, sshscan.CipherPrimitives)
-		server.MACs = symmetricNames(server.MACsSetting, sshscan.MACPrimitives)
+		server.Ciphers = symmetricNames(server.CiphersSetting, sshreport.CipherPrimitives)
+		server.MACs = symmetricNames(server.MACsSetting, sshreport.MACPrimitives)
 		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)
 		server.HostCertificates = readSSHHostCertificates(root, config.HostCertificates, time.Now())
 		if config.TrustedUserCAKeys != "" {
@@ -362,7 +363,7 @@ var defaultPQKex = []struct {
 
 // isPQKex says whether a key exchange name is a post-quantum one.
 func isPQKex(name string) bool {
-	return pqc.HasKEM(sshscan.KeyExchangePrimitives(name))
+	return pqc.HasKEM(sshreport.KeyExchangePrimitives(name))
 }
 
 // kexAnswer judges a KexAlgorithms setting. version is the server's ("" if

@@ -9,12 +9,12 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
@@ -683,7 +683,7 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 
 // addSSH adds one protocol component for SSH, with its key exchange
 // methods, host key algorithms and host keys.
-func (b *builder) addSSH(report *sshscan.Report) {
+func (b *builder) addSSH(report *sshreport.Report) {
 	refs := []string{}
 	for _, kex := range report.KeyExchange {
 		refs = append(refs, b.addAlgorithm(algorithm{
@@ -742,12 +742,12 @@ func (b *builder) addSSH(report *sshscan.Report) {
 // so not components) and any algorithm offered in one direction only.
 // The bom-refs name the kind ("algorithm:ssh-encryption:none"), as SSH
 // uses the name "none" both for no cipher and for no MAC.
-func (b *builder) addSSHSymmetric(encryption, macs, compression []sshscan.AlgorithmReport) ([]string, []Property) {
+func (b *builder) addSSHSymmetric(encryption, macs, compression []sshreport.AlgorithmReport) ([]string, []Property) {
 	refs := []string{}
 	properties := []Property{}
 	for _, list := range []struct {
 		kind, role string
-		algorithms []sshscan.AlgorithmReport
+		algorithms []sshreport.AlgorithmReport
 	}{
 		{"encryption", roleEncryption, encryption},
 		{"mac", roleMAC, macs},
@@ -774,7 +774,7 @@ func (b *builder) addSSHSymmetric(encryption, macs, compression []sshscan.Algori
 
 // addSSHCertificate adds an OpenSSH host certificate and returns its
 // bom-ref.
-func (b *builder) addSSHCertificate(key sshscan.HostKeyReport, keyRef string) string {
+func (b *builder) addSSHCertificate(key sshreport.HostKeyReport, keyRef string) string {
 	c := key.Certificate
 	return b.add(Component{
 		Type:   "cryptographic-asset",

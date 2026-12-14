@@ -15,10 +15,10 @@ import (
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -29,7 +29,7 @@ func TestDefaultPolicyCoversEverything(t *testing.T) {
 	p := Default()
 
 	used := map[string]bool{}
-	for _, list := range [][]string{tlsscan.AllPrimitives(), sshscan.AllPrimitives(), ikescan.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
+	for _, list := range [][]string{tlsscan.AllPrimitives(), sshreport.AllPrimitives(), ikescan.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
 		for _, primitive := range list {
 			used[primitive] = true
 			if _, found := p.Primitives[primitive]; !found {
@@ -272,9 +272,9 @@ func TestSHA1RootAndIntermediates(t *testing.T) {
 // OpenSSH host certificate is classified as a certificate authority key.
 func TestSSHCertificateAuthorityKey(t *testing.T) {
 	p := classicalPolicy(t, noP256CAPolicy)
-	report := &sshscan.Report{HostKeys: []sshscan.HostKeyReport{{
+	report := &sshreport.Report{HostKeys: []sshreport.HostKeyReport{{
 		Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
-		Certificate: &sshscan.CertificateReport{SigningKeyAlgorithm: "ECDSA", SigningKeyBits: 256, SigningKeyCurve: "P-256", SigningKeySHA256: "SHA256:ca"},
+		Certificate: &sshreport.CertificateReport{SigningKeyAlgorithm: "ECDSA", SigningKeyBits: 256, SigningKeyCurve: "P-256", SigningKeySHA256: "SHA256:ca"},
 	}}}
 	p.ApplySSH(report)
 	key := report.HostKeys[0]
@@ -459,17 +459,17 @@ func TestApplyTLSClient(t *testing.T) {
 // TestApplySSHSymmetric: an SSH server's ciphers and MACs are rated, and
 // their findings are "Encryption" and "Integrity", as for IKE.
 func TestApplySSHSymmetric(t *testing.T) {
-	report := &sshscan.Report{
-		Encryption: []sshscan.AlgorithmReport{
+	report := &sshreport.Report{
+		Encryption: []sshreport.AlgorithmReport{
 			{Name: "aes256-gcm@openssh.com", Primitives: []string{"AES-256", "GCM"}},
 			{Name: "3des-cbc", Primitives: []string{"3DES", "CBC"}},
 		},
-		MAC: []sshscan.AlgorithmReport{
+		MAC: []sshreport.AlgorithmReport{
 			{Name: "hmac-sha2-256-etm@openssh.com", Primitives: []string{"HMAC-SHA-256"}},
 			{Name: "umac-64@openssh.com", Primitives: []string{"UMAC-64"}},
 			{Name: "hmac-md5", Primitives: []string{"HMAC-MD5"}},
 		},
-		Compression: []sshscan.AlgorithmReport{{Name: "zlib@openssh.com"}},
+		Compression: []sshreport.AlgorithmReport{{Name: "zlib@openssh.com"}},
 	}
 	Default().ApplySSH(report)
 	if report.Encryption[0].Classification != Recommended || report.Encryption[1].Classification != NonCompliant {
@@ -488,9 +488,9 @@ func TestApplySSHSymmetric(t *testing.T) {
 }
 
 func TestApplySSHClient(t *testing.T) {
-	report := &sshscan.ClientReport{
-		KeyExchange:       []sshscan.AlgorithmReport{{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}},
-		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
+	report := &sshreport.ClientReport{
+		KeyExchange:       []sshreport.AlgorithmReport{{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}},
+		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
 	}
 	classicalDefault().ApplySSHClient(report)
 	if report.KeyExchange[0].Classification != NonCompliant || report.HostKeyAlgorithms[0].Classification != Recommended {

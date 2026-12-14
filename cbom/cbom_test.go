@@ -14,11 +14,11 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -393,24 +393,24 @@ func TestPPTP(t *testing.T) {
 
 func TestSSH(t *testing.T) {
 	report := baseReport()
-	report.SSH = &sshscan.Report{
+	report.SSH = &sshreport.Report{
 		ServerBanner: "SSH-2.0-Test_1.0",
-		KeyExchange: []sshscan.AlgorithmReport{
+		KeyExchange: []sshreport.AlgorithmReport{
 			{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519", "SHA-256"}},
 			{Name: "sntrup761x25519-sha512", Primitives: []string{"sntrup761", "X25519", "SHA-512"}},
 		},
-		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
-		ExtensionMarkers:  []sshscan.AlgorithmReport{{Name: "ext-info-s", Description: "extension negotiation"}},
-		Encryption: []sshscan.AlgorithmReport{
+		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
+		ExtensionMarkers:  []sshreport.AlgorithmReport{{Name: "ext-info-s", Description: "extension negotiation"}},
+		Encryption: []sshreport.AlgorithmReport{
 			{Name: "aes256-gcm@openssh.com", Primitives: []string{"AES-256", "GCM"}},
 			{Name: "none", Primitives: []string{"NULL-cipher"}, Direction: "server to client only"},
 		},
-		MAC:         []sshscan.AlgorithmReport{{Name: "none", Primitives: []string{"NULL-MAC"}}},
-		Compression: []sshscan.AlgorithmReport{{Name: "zlib@openssh.com", Description: "zlib compression, started only after the user has logged in"}},
-		HostKeys: []sshscan.HostKeyReport{{
+		MAC:         []sshreport.AlgorithmReport{{Name: "none", Primitives: []string{"NULL-MAC"}}},
+		Compression: []sshreport.AlgorithmReport{{Name: "zlib@openssh.com", Description: "zlib compression, started only after the user has logged in"}},
+		HostKeys: []sshreport.HostKeyReport{{
 			KeyType: "ssh-ed25519-cert-v01@openssh.com", Algorithm: "Ed25519", Bits: 256,
 			SHA256Fingerprint: "SHA256:abc",
-			Certificate: &sshscan.CertificateReport{
+			Certificate: &sshreport.CertificateReport{
 				KeyID: "host1", ValidPrincipals: []string{"server.test"},
 				ValidAfter: "2026-01-01T00:00:00Z", ValidBefore: "no end limit",
 				SigningKeyAlgorithm: "Ed25519", SigningKeySHA256: "SHA256:ca",
@@ -563,11 +563,11 @@ func TestTLSClient(t *testing.T) {
 func TestSSHClient(t *testing.T) {
 	report := baseClientReport()
 	report.Protocol = "ssh"
-	report.SSH = &sshscan.ClientReport{
+	report.SSH = &sshreport.ClientReport{
 		ClientBanner:      "SSH-2.0-OpenSSH_10.0",
-		KeyExchange:       []sshscan.AlgorithmReport{{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519", "SHA-256"}}},
-		HostKeyAlgorithms: []sshscan.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
-		ExtensionMarkers:  []sshscan.AlgorithmReport{{Name: "kex-strict-c-v00@openssh.com", Description: "strict kex"}},
+		KeyExchange:       []sshreport.AlgorithmReport{{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519", "SHA-256"}}},
+		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
+		ExtensionMarkers:  []sshreport.AlgorithmReport{{Name: "kex-strict-c-v00@openssh.com", Description: "strict kex"}},
 	}
 	bom := BuildClient(report)
 	byRef := checkStructure(t, bom)

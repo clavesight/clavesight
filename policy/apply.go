@@ -15,10 +15,10 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -470,8 +470,8 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 // ---------------------------------------------------------------------------
 
 // ApplySSH classifies everything in an SSH report.
-func (p *Policy) ApplySSH(report *sshscan.Report) {
-	f := rankedFindings(sshscan.BestFirst())
+func (p *Policy) ApplySSH(report *sshreport.Report) {
+	f := rankedFindings(sshreport.BestFirst())
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolSSH, use, name, primitives)
 		f.note(category, name, verdict)
@@ -513,10 +513,10 @@ func (p *Policy) ApplySSH(report *sshscan.Report) {
 // applySSHSymmetric classifies the ciphers and MACs of an SSH server or
 // client, as "Encryption" and "Integrity" findings (the names IKE uses for
 // the same things). Compression is not cryptography and is not classified.
-func applySSHSymmetric(p *Policy, f *findings, encryption, macs []sshscan.AlgorithmReport) {
+func applySSHSymmetric(p *Policy, f *findings, encryption, macs []sshreport.AlgorithmReport) {
 	for _, list := range []struct {
 		category   string
-		algorithms []sshscan.AlgorithmReport
+		algorithms []sshreport.AlgorithmReport
 	}{
 		{"Encryption", encryption},
 		{"Integrity", macs},
@@ -583,8 +583,8 @@ func (p *Policy) ApplyTLSClient(report *tlsscan.ClientReport) {
 }
 
 // ApplySSHClient classifies everything in an SSH client report.
-func (p *Policy) ApplySSHClient(report *sshscan.ClientReport) {
-	f := rankedFindings(sshscan.BestFirst())
+func (p *Policy) ApplySSHClient(report *sshreport.ClientReport) {
+	f := rankedFindings(sshreport.BestFirst())
 	for i := range report.KeyExchange {
 		a := &report.KeyExchange[i]
 		verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, a.Name, a.Primitives)

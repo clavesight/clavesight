@@ -43,6 +43,7 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/regularfile"
 	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // Key describes one private key file.
@@ -683,7 +684,7 @@ func parsePuTTY(f *fileBytes) (Key, error) {
 }
 
 // fromSSH turns the SSH scan's description of a public key into a Key.
-func fromSSH(report sshscan.HostKeyReport) Key {
+func fromSSH(report sshreport.HostKeyReport) Key {
 	algorithm := report.Algorithm
 	if algorithm == "ssh-dss" {
 		algorithm = "DSA"

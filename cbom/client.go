@@ -15,8 +15,8 @@ import (
 
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // BuildClient makes a CycloneDX CBOM from one client report.
@@ -165,7 +165,7 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 
 // addSSHClient adds one protocol component for SSH, pointing at the key
 // exchange methods and host key algorithms the client offered.
-func (b *builder) addSSHClient(report *sshscan.ClientReport) {
+func (b *builder) addSSHClient(report *sshreport.ClientReport) {
 	refs := []string{}
 	for _, kex := range report.KeyExchange {
 		refs = append(refs, b.addAlgorithm(algorithm{

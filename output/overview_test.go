@@ -6,8 +6,8 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/sshreport"
 )
 
 // TestSummarise checks the two summary lines for the cases that matter:
@@ -70,21 +70,21 @@ func TestSummaryColours(t *testing.T) {
 // post-quantum key exchange, a hybrid one with classical ones as well, and
 // a hybrid one on its own. The host keys decide the second line.
 func TestSummariseSSH(t *testing.T) {
-	hybrid := sshscan.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
-	classical := sshscan.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
-	hostKey := sshscan.AlgorithmReport{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}
+	hybrid := sshreport.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
+	classical := sshreport.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
+	hostKey := sshreport.AlgorithmReport{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}
 	cases := []struct {
 		name            string
-		kex             []sshscan.AlgorithmReport
+		kex             []sshreport.AlgorithmReport
 		harvest, status string
 	}{
-		{"classical only", []sshscan.AlgorithmReport{classical}, "exposed", "not yet (no post-quantum"},
-		{"hybrid and classical", []sshscan.AlgorithmReport{hybrid, classical}, "partly protected", "not yet (host key is classical)"},
-		{"hybrid only", []sshscan.AlgorithmReport{hybrid}, "protected", "not yet (host key is classical)"},
+		{"classical only", []sshreport.AlgorithmReport{classical}, "exposed", "not yet (no post-quantum"},
+		{"hybrid and classical", []sshreport.AlgorithmReport{hybrid, classical}, "partly protected", "not yet (host key is classical)"},
+		{"hybrid only", []sshreport.AlgorithmReport{hybrid}, "protected", "not yet (host key is classical)"},
 		{"nothing read", nil, "unknown", "unknown"},
 	}
 	for _, c := range cases {
-		got := summariseSSH(&sshscan.Report{KeyExchange: c.kex, HostKeyAlgorithms: []sshscan.AlgorithmReport{hostKey}})
+		got := summariseSSH(&sshreport.Report{KeyExchange: c.kex, HostKeyAlgorithms: []sshreport.AlgorithmReport{hostKey}})
 		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
 			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
 		}
@@ -176,9 +176,9 @@ func TestSummariseClients(t *testing.T) {
 		}
 	}
 
-	mlkem := sshscan.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
-	curve := sshscan.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
-	got := summariseSSHClient(&sshscan.ClientReport{KeyExchange: []sshscan.AlgorithmReport{mlkem, curve}})
+	mlkem := sshreport.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
+	curve := sshreport.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
+	got := summariseSSHClient(&sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{mlkem, curve}})
 	if !strings.HasPrefix(got.harvest, "partly protected") {
 		t.Errorf("SSH client: got %q", got.harvest)
 	}

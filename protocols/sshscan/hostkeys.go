@@ -17,6 +17,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/clavesight/clavesight/report/sshreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -77,8 +78,8 @@ func libraryHostKeyAlgorithms() []string {
 // describeHostKey fills in a report for one host key. For an OpenSSH
 // certificate it describes the key inside the certificate and adds the
 // certificate's details.
-func describeHostKey(key ssh.PublicKey) HostKeyReport {
-	report := HostKeyReport{
+func describeHostKey(key ssh.PublicKey) sshreport.HostKeyReport {
+	report := sshreport.HostKeyReport{
 		KeyType:           key.Type(),
 		SHA256Fingerprint: ssh.FingerprintSHA256(key),
 		UsedFor:           []string{},
@@ -94,8 +95,8 @@ func describeHostKey(key ssh.PublicKey) HostKeyReport {
 }
 
 // describeCertificate reports the details of an OpenSSH host certificate.
-func describeCertificate(certificate *ssh.Certificate) *CertificateReport {
-	report := &CertificateReport{
+func describeCertificate(certificate *ssh.Certificate) *sshreport.CertificateReport {
+	report := &sshreport.CertificateReport{
 		KeyID:            certificate.KeyId,
 		Serial:           certificate.Serial,
 		ValidPrincipals:  certificate.ValidPrincipals,

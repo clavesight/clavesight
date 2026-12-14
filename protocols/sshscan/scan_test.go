@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/report/sshreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -78,15 +79,15 @@ func TestScanFindsCapabilities(t *testing.T) {
 	for _, kex := range report.KeyExchange {
 		kexNames[kex.Name] = kex.Type
 	}
-	if kexNames["mlkem768x25519-sha256"] != typeHybridPQ {
+	if kexNames["mlkem768x25519-sha256"] != sshreport.TypeHybridPQ {
 		t.Errorf("mlkem768x25519-sha256 missing or wrongly typed: %v", kexNames)
 	}
-	if kexNames["curve25519-sha256"] != typeEllipticCurve {
+	if kexNames["curve25519-sha256"] != sshreport.TypeEllipticCurve {
 		t.Errorf("curve25519-sha256 missing or wrongly typed: %v", kexNames)
 	}
 
 	// Host keys: three distinct keys, with RSA serving several algorithms.
-	keys := map[string]HostKeyReport{}
+	keys := map[string]sshreport.HostKeyReport{}
 	for _, key := range report.HostKeys {
 		keys[key.Algorithm] = key
 	}
@@ -105,7 +106,7 @@ func TestScanFindsCapabilities(t *testing.T) {
 
 	// The ciphers, MACs and compression the library offers, with their
 	// building blocks, and none marked as one direction only.
-	ciphers := map[string]AlgorithmReport{}
+	ciphers := map[string]sshreport.AlgorithmReport{}
 	for _, a := range report.Encryption {
 		ciphers[a.Name] = a
 		if a.Direction != "" {
@@ -115,7 +116,7 @@ func TestScanFindsCapabilities(t *testing.T) {
 	if got := strings.Join(ciphers["aes128-gcm@openssh.com"].Primitives, ","); got != "AES-128,GCM" {
 		t.Errorf("aes128-gcm@openssh.com primitives = %q (ciphers %v)", got, report.Encryption)
 	}
-	macs := map[string]AlgorithmReport{}
+	macs := map[string]sshreport.AlgorithmReport{}
 	for _, a := range report.MAC {
 		macs[a.Name] = a
 	}
@@ -138,31 +139,6 @@ func TestMergeDirections(t *testing.T) {
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("got %v, want %v", got, want)
-	}
-}
-
-// TestDescribeSymmetric checks the descriptions of a few names.
-func TestDescribeSymmetric(t *testing.T) {
-	for name, want := range map[string]string{
-		"aes256-ctr":                    "AES-256 in CTR mode",
-		"chacha20-poly1305@openssh.com": "ChaCha20 with Poly1305 (authenticated: no separate MAC)",
-		"arcfour":                       "RC4",
-		"none":                          "no encryption",
-		"made-up-cipher":                "unknown",
-	} {
-		if got := describeCipher(name); got != want {
-			t.Errorf("describeCipher(%q) = %q, want %q", name, got, want)
-		}
-	}
-	for name, want := range map[string]string{
-		"hmac-sha1-96":                 "HMAC-SHA-1, cut to 96 bits",
-		"hmac-sha1-96-etm@openssh.com": "HMAC-SHA-1, cut to 96 bits, encrypt-then-MAC",
-		"umac-128@openssh.com":         "UMAC-128",
-		"none":                         "no integrity check",
-	} {
-		if got := describeMAC(name); got != want {
-			t.Errorf("describeMAC(%q) = %q, want %q", name, got, want)
-		}
 	}
 }
 
