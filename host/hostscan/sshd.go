@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/regularfile"
 	"github.com/clavesight/clavesight/host/sysconfig"
-	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 )
@@ -290,7 +290,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []SSHHo
 		}
 		c := report.Certificate
 		cert.Type, cert.KeyKind, cert.Bits, cert.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
-		cert.Key = Algorithm{Name: report.KeyType, Primitives: orEmpty(policy.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
+		cert.Key = Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
 		cert.KeyID, cert.Serial, cert.ValidAfter, cert.ValidBefore = c.KeyID, c.Serial, c.ValidAfter, c.ValidBefore
 		cert.Principals = c.ValidPrincipals
 		if end, err := time.Parse(time.RFC3339, c.ValidBefore); err == nil && end.Before(now) {
@@ -299,7 +299,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []SSHHo
 		cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve, cert.AuthoritySHA256 =
 			c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve, c.SigningKeySHA256
 		cert.Authority = Algorithm{Name: c.SigningKeyType,
-			Primitives: orEmpty(policy.KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))}
+			Primitives: orEmpty(certinfo.KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))}
 		found = append(found, cert)
 	}
 	return found
@@ -343,7 +343,7 @@ func readSSHHostKeys(root, configFolder string, named []string) []SSHHostKey {
 		keys = append(keys, SSHHostKey{
 			Path: path, Type: report.KeyType, Kind: report.Algorithm, Bits: report.Bits, Curve: report.Curve,
 			SHA256Fingerprint: report.SHA256Fingerprint,
-			Algorithm:         Algorithm{Name: report.KeyType, Primitives: orEmpty(policy.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))},
+			Algorithm:         Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))},
 		})
 	}
 	return keys
@@ -518,7 +518,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []SSHAuthorityKey {
 		}
 		authority.Type, authority.Kind, authority.Bits, authority.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
 		authority.SHA256Fingerprint = report.SHA256Fingerprint
-		authority.Algorithm = Algorithm{Name: report.KeyType, Primitives: orEmpty(policy.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
+		authority.Algorithm = Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
 		keys = append(keys, authority)
 	}
 	return keys

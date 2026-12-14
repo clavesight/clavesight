@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/policy"
 	"golang.org/x/crypto/ssh"
 )
@@ -116,7 +117,7 @@ func TestIsPoorKey(t *testing.T) {
 		bits      int
 		poor      bool
 	}{{"RSA", 1024, true}, {"RSA", 2048, false}, {"RSA", 4096, false}, {"Ed25519", 256, false}, {"DSA", 1024, true}, {"unknown", 0, true}} {
-		verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, "key", policy.KeyPrimitives(c.algorithm, c.bits, ""))
+		verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, "key", certinfo.KeyPrimitives(c.algorithm, c.bits, ""))
 		if got := isPoorKey(verdict); got != c.poor {
 			t.Errorf("%s %d: poor %v (%s: %s)", c.algorithm, c.bits, got, verdict.Classification, verdict.Reason)
 		}

@@ -246,7 +246,7 @@ func oidOf(role, name string, primitives []string) string {
 }
 
 // keyOID gives the OID of a public key's algorithm, from its primitives
-// (see policy.KeyPrimitives): RSA, ECDSA (an elliptic curve key, the curve
+// (see certinfo.KeyPrimitives): RSA, ECDSA (an elliptic curve key, the curve
 // given separately), DSA, or one named by one primitive (Ed25519, ML-DSA).
 func keyOID(primitives []string) string {
 	switch {

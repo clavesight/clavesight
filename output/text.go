@@ -385,9 +385,9 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 // says so.
 func signatureDescription(algorithm string, issuerKey *certinfo.PublicKeyReport, selfSigned bool, classification, reason string) string {
 	if selfSigned {
-		return policy.SignatureName(algorithm) + " (self-signed: the signature is not relied on, so not classified)"
+		return certinfo.SignatureName(algorithm) + " (self-signed: the signature is not relied on, so not classified)"
 	}
-	return policy.SignatureText(algorithm, issuerKey) + withClass(classification, reason)
+	return certinfo.SignatureText(algorithm, issuerKey) + withClass(classification, reason)
 }
 
 // untrustedReason says in plain words why a certificate is not trusted.
@@ -1186,7 +1186,7 @@ func writeList(text *document, title, sentence string, items []string) {
 // keyText describes a public key in a few words, the same way as the
 // policy's findings: "RSA 2048 bits", "ECDSA P-256", "Ed25519".
 func keyText(algorithm string, bits int, curve string) string {
-	return policy.KeyText(algorithm, bits, curve)
+	return certinfo.KeyText(algorithm, bits, curve)
 }
 
 // yesNo turns true/false into "yes"/"no".

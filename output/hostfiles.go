@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/policy"
 )
 
 // writeCertificateFiles lists the certificates found in files.
@@ -81,7 +81,7 @@ func certificateCells(c hostscan.CertificateFile) []string {
 	}
 	signature := "self-signed"
 	if !c.SelfSigned {
-		signature = policy.SignatureName(c.SignatureAlgorithm)
+		signature = certinfo.SignatureName(c.SignatureAlgorithm)
 	}
 	validTo := formatDate(c.NotAfter)
 	if c.Expired {

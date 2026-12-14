@@ -499,12 +499,12 @@ func classify(report *Report, p *policy.Policy) {
 			if cert.Note != "" {
 				continue
 			}
-			key := policy.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
+			key := certinfo.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
 			verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, key, cert.Key.Primitives)
 			cert.Key.Classification, cert.Key.Reason = verdict.Classification, verdict.Reason
 			f.note("SSH host certificate "+cert.Path+" key: "+key, verdict)
 
-			authority := policy.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
+			authority := certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
 			verdict = p.ClassifyAs(policy.ProtocolSSH, policy.UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
 			cert.Authority.Classification, cert.Authority.Reason = verdict.Classification, verdict.Reason
 			f.note("SSH host certificate "+cert.Path+" authority key: "+authority, verdict)
@@ -517,7 +517,7 @@ func classify(report *Report, p *policy.Policy) {
 		if key.Note != "" {
 			return
 		}
-		name := policy.KeyText(key.Kind, key.Bits, key.Curve)
+		name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
 		verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
 		key.Algorithm.Classification, key.Algorithm.Reason = verdict.Classification, verdict.Reason
 		f.note(what+" "+key.File+": "+name, verdict)
@@ -615,7 +615,7 @@ func classifyTrustStores(report *Report, p *policy.Policy, f *findings) {
 			// Named as the network scan names a root's key.
 			verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseCertificateAuthorityRoot,
 				keyText(*key)+" in root CA certificate "+rootName(*root),
-				policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 			fingerprint := root.SHA256Fingerprint
 			if _, seen := verdicts[fingerprint]; !seen {
@@ -634,7 +634,7 @@ func classifyTrustStores(report *Report, p *policy.Policy, f *findings) {
 // keyText names a key as the network scan does: "RSA 2048 bits",
 // "ECDSA P-256", "Ed25519".
 func keyText(key certinfo.PublicKeyReport) string {
-	return policy.KeyText(key.Algorithm, key.Bits, key.Curve)
+	return certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
 }
 
 // classifyCertificates classifies the key and signature of each of the
@@ -654,15 +654,15 @@ func classifyCertificates(report *Report, p *policy.Policy, f *findings) {
 
 		key := &c.PublicKey
 		verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseEndEntity, keyText(*key)+" in "+where,
-			policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 		key.Classification, key.Reason = verdict.Classification, verdict.Reason
 		f.note("Machine "+where+": key "+keyText(*key), verdict)
 
 		if !c.SelfSigned {
-			verdict = p.ClassifyAs(policy.ProtocolTLS, policy.UseEndEntity, policy.SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
-				policy.CertificateSignaturePrimitives(c.SignatureAlgorithm))
+			verdict = p.ClassifyAs(policy.ProtocolTLS, policy.UseEndEntity, certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
+				certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 			c.SignatureClass, c.SignatureReason = verdict.Classification, verdict.Reason
-			f.note("Machine "+where+": signature "+policy.SignatureText(c.SignatureAlgorithm, c.IssuerKey), verdict)
+			f.note("Machine "+where+": signature "+certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey), verdict)
 		}
 
 		for j := range c.Chain {
@@ -674,14 +674,14 @@ func classifyCertificates(report *Report, p *policy.Policy, f *findings) {
 			role += link.Subject
 			key := &link.PublicKey
 			verdict := p.ClassifyAs(policy.ProtocolTLS, use, keyText(*key)+" in "+role,
-				policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 			if !link.Root {
 				f.note("Machine "+where+": "+role+" key "+keyText(*key), verdict)
-				sig := p.ClassifyAs(policy.ProtocolTLS, use, policy.SignatureName(link.SignatureAlgorithm)+" on "+role,
-					policy.CertificateSignaturePrimitives(link.SignatureAlgorithm))
+				sig := p.ClassifyAs(policy.ProtocolTLS, use, certinfo.SignatureName(link.SignatureAlgorithm)+" on "+role,
+					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 				link.SignatureClass, link.SignatureReason = sig.Classification, sig.Reason
-				f.note("Machine "+where+": "+role+" signature "+policy.SignatureName(link.SignatureAlgorithm), sig)
+				f.note("Machine "+where+": "+role+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), sig)
 			}
 		}
 	}
@@ -726,11 +726,11 @@ func classifyKernelKeys(k *KernelKeysReport, p *policy.Policy, f *findings) {
 	}
 	for i := range k.Keys {
 		key := &k.Keys[i]
-		primitives := policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve)
+		primitives := certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve)
 		if key.Algorithm == "RSA" && key.Bits == 0 {
 			primitives = []string{"RSA"}
 		}
-		text := policy.KeyText(key.Algorithm, key.Bits, key.Curve)
+		text := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
 		verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+KernelKeyItem(*key), primitives)
 		key.Classification, key.Reason = verdict.Classification, verdict.Reason
 		f.noteAbout(KernelKeyItem(*key), "key "+text, verdict)
@@ -750,9 +750,9 @@ func classifySigningKey(k *SigningKey, p *policy.Policy, f *findings) {
 	if k.Algorithm == "" || k.Expired || k.Revoked {
 		return
 	}
-	text := policy.KeyText(k.Algorithm, k.Bits, k.Curve)
+	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
 	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" "+SigningKeyItem(*k),
-		policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 	k.Classification, k.Reason = verdict.Classification, verdict.Reason
 	f.noteAbout(SigningKeyItem(*k), "key "+text, verdict)
 }
@@ -767,7 +767,7 @@ func classifySecureBootKey(k *SecureBootKey, p *policy.Policy, f *findings) {
 	}
 	text := keyText(*k.PublicKey)
 	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+SecureBootKeyItem(*k),
-		policy.KeyPrimitives(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve))
+		certinfo.KeyPrimitives(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve))
 	k.PublicKey.Classification, k.PublicKey.Reason = verdict.Classification, verdict.Reason
 	f.noteAbout(SecureBootKeyItem(*k), "key "+text, verdict)
 }
@@ -816,14 +816,14 @@ func classifyCertificateFile(c *CertificateFile, p *policy.Policy, f *findings) 
 	item := CertificateFileItem(*c)
 	key := c.PublicKey
 	verdict := p.ClassifyAs(policy.ProtocolTLS, use, keyText(*key)+" in "+role+c.Subject,
-		policy.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+		certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 	key.Classification, key.Reason = verdict.Classification, verdict.Reason
 	f.noteAbout(item, "key "+keyText(*key), verdict)
 	if !c.SelfSigned {
-		verdict = p.ClassifyAs(policy.ProtocolTLS, use, policy.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
-			policy.CertificateSignaturePrimitives(c.SignatureAlgorithm))
+		verdict = p.ClassifyAs(policy.ProtocolTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
+			certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 		c.SignatureClass, c.SignatureReason = verdict.Classification, verdict.Reason
-		f.noteAbout(item, "signature "+policy.SignatureName(c.SignatureAlgorithm), verdict)
+		f.noteAbout(item, "signature "+certinfo.SignatureName(c.SignatureAlgorithm), verdict)
 	}
 }
 
@@ -836,9 +836,9 @@ func classifyKeyFile(k *KeyFile, p *policy.Policy, f *findings) {
 	if k.SSHType != "" {
 		protocol = policy.ProtocolSSH
 	}
-	text := policy.KeyText(k.Algorithm, k.Bits, k.Curve)
+	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
 	verdict := p.ClassifyAs(protocol, policy.UseEndEntity, text+" in key file "+k.Path,
-		policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 	k.Classification, k.Reason = verdict.Classification, verdict.Reason
 	f.noteAbout(KeyFileItem(*k), "key "+text, verdict)
 }
@@ -892,15 +892,15 @@ func classifySSHSymmetric(p *policy.Policy, f *findings, ciphersSetIn, who strin
 // keys left to sort, so its lists are classified again as they are.
 func classifyAuthorizedKeys(a *AuthorizedKeys, p *policy.Policy, f *findings) {
 	judge := func(use, algorithm string, bits int, curve string) policy.Verdict {
-		return p.ClassifyAs(policy.ProtocolSSH, use, policy.KeyText(algorithm, bits, curve),
-			policy.KeyPrimitives(algorithm, bits, curve))
+		return p.ClassifyAs(policy.ProtocolSSH, use, certinfo.KeyText(algorithm, bits, curve),
+			certinfo.KeyPrimitives(algorithm, bits, curve))
 	}
 	if a.all != nil {
 		ordinary := []authorizedKey{}
 		poor := map[string]int{} // user, file and kind: place in a.Poor
 		a.Poor, a.Authorities = nil, nil
 		for _, k := range a.all {
-			text := policy.KeyText(k.algorithm, k.bits, k.curve)
+			text := certinfo.KeyText(k.algorithm, k.bits, k.curve)
 			if k.authority {
 				a.Authorities = append(a.Authorities, AuthorizedAuthority{User: k.user, File: k.file, Line: k.line,
 					Key: text, Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
@@ -920,7 +920,7 @@ func classifyAuthorizedKeys(a *AuthorizedKeys, p *policy.Policy, f *findings) {
 			}
 			a.Poor[i].Lines = append(a.Poor[i].Lines, k.line)
 		}
-		a.Kinds = kindsOf(ordinary, policy.KeyText)
+		a.Kinds = kindsOf(ordinary, certinfo.KeyText)
 	}
 	for i := range a.Kinds {
 		kind := &a.Kinds[i]

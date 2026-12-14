@@ -33,7 +33,6 @@ import (
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/truststore"
-	"github.com/clavesight/clavesight/policy"
 )
 
 // MachineCertificate is one certificate the machine holds for its own use.
@@ -380,16 +379,16 @@ func postQuantumAnswer(c MachineCertificate) (answer, why string) {
 			parts = append(parts, what+" not recognised")
 		}
 	}
-	keyOf := func(k certinfo.PublicKeyReport) []string { return policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve) }
+	keyOf := func(k certinfo.PublicKeyReport) []string { return certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve) }
 	add("key "+keyText(c.PublicKey), keyOf(c.PublicKey))
 	if !c.SelfSigned {
-		add("signature "+policy.SignatureName(c.SignatureAlgorithm), policy.CertificateSignaturePrimitives(c.SignatureAlgorithm))
+		add("signature "+certinfo.SignatureName(c.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 	}
 	for _, link := range c.Chain {
 		name := "issuer " + shortName(link.Subject)
 		add(name+" key "+keyText(link.PublicKey), keyOf(link.PublicKey))
 		if !link.Root {
-			add(name+" signature "+policy.SignatureName(link.SignatureAlgorithm), policy.CertificateSignaturePrimitives(link.SignatureAlgorithm))
+			add(name+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 		}
 	}
 	switch {

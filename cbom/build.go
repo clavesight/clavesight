@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
@@ -316,7 +315,7 @@ func (b *builder) addPublicKey(k publicKey) string {
 	algorithmRef := b.addAlgorithm(algorithm{
 		name:       keyAlgorithmName(k.algorithm, k.bits, k.curve),
 		role:       roleKey,
-		primitives: policy.KeyPrimitives(k.algorithm, k.bits, k.curve),
+		primitives: certinfo.KeyPrimitives(k.algorithm, k.bits, k.curve),
 	})
 	return b.add(Component{
 		Type:   "cryptographic-asset",
@@ -324,7 +323,7 @@ func (b *builder) addPublicKey(k publicKey) string {
 		Name:   k.name,
 		CryptoProperties: &CryptoProperties{
 			AssetType: "related-crypto-material",
-			OID:       keyOID(policy.KeyPrimitives(k.algorithm, k.bits, k.curve)),
+			OID:       keyOID(certinfo.KeyPrimitives(k.algorithm, k.bits, k.curve)),
 			RelatedCryptoMaterialProperties: &RelatedCryptoMaterialProperties{
 				Type:           materialType(k.private),
 				ID:             k.id,
@@ -614,7 +613,7 @@ func (b *builder) addX509(c x509Certificate) string {
 	signatureRef := b.addAlgorithm(algorithm{
 		name:       signatureComponentName(c.signatureAlgorithm, c.issuerKey),
 		role:       roleSignature,
-		primitives: policy.SignedCertificatePrimitives(c.signatureAlgorithm, c.issuerKey),
+		primitives: certinfo.SignedCertificatePrimitives(c.signatureAlgorithm, c.issuerKey),
 	})
 
 	fingerprint, extensions, properties := certificateDetailParts(c)
@@ -1059,13 +1058,13 @@ func newSerialNumber() string {
 // signatureComponentName names a certificate signature algorithm in the
 // CBOM: Go's short name, which reads as an identifier, with the key that
 // made it when known ("ECDSA-SHA256 by ECDSA P-384"). The reports use
-// fuller words ("ECDSA with SHA-256", see policy.SignatureText); the CBOM
+// fuller words ("ECDSA with SHA-256", see certinfo.SignatureText); the CBOM
 // keeps its names unchanged so that they match from one version to the next.
 func signatureComponentName(signatureAlgorithm string, issuerKey *certinfo.PublicKeyReport) string {
 	if issuerKey == nil {
 		return signatureAlgorithm
 	}
-	key := policy.KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+	key := certinfo.KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
 	if key == signatureAlgorithm { // "Ed25519 by Ed25519" says nothing more
 		return signatureAlgorithm
 	}

@@ -209,8 +209,8 @@ func TestRootAndIntermediateUses(t *testing.T) {
 		"certificate-authority-intermediate": {"P-256": {"classification": "non-compliant", "reason": "new intermediates must be P-384"}}}}`
 	p := classicalPolicy(t, content)
 
-	rsa2048 := KeyPrimitives("RSA", 2048, "")
-	p256 := KeyPrimitives("ECDSA", 256, "P-256")
+	rsa2048 := certinfo.KeyPrimitives("RSA", 2048, "")
+	p256 := certinfo.KeyPrimitives("ECDSA", 256, "P-256")
 	tests := []struct {
 		use        string
 		primitives []string
@@ -712,16 +712,16 @@ func TestSLHDSA(t *testing.T) {
 		"SLH-DSA-SHA2-128s": Acceptable, "SLH-DSA-SHAKE-128f": Acceptable,
 		"SLH-DSA-SHA2-192f": Recommended, "SLH-DSA-SHAKE-256s": Recommended,
 	} {
-		key := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, KeyPrimitives(name, 0, ""))
-		signature := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, CertificateSignaturePrimitives(name))
+		key := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, certinfo.KeyPrimitives(name, 0, ""))
+		signature := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, certinfo.CertificateSignaturePrimitives(name))
 		if key.Classification != want || signature.Classification != want {
 			t.Errorf("%s: key %+v, signature %+v; want %s", name, key, signature, want)
 		}
-		if primitives := CertificateSignaturePrimitives(name); len(primitives) != 1 || primitives[0] != name {
+		if primitives := certinfo.CertificateSignaturePrimitives(name); len(primitives) != 1 || primitives[0] != name {
 			t.Errorf("%s: signature primitives %v", name, primitives)
 		}
-		if SignatureName(name) != name {
-			t.Errorf("%s: named %q", name, SignatureName(name))
+		if certinfo.SignatureName(name) != name {
+			t.Errorf("%s: named %q", name, certinfo.SignatureName(name))
 		}
 	}
 }
@@ -1113,13 +1113,13 @@ func TestSoftwareSigning(t *testing.T) {
 		{"SLH-DSA-SHAKE-256s", 0, "", Recommended},
 	}
 	for _, c := range cases {
-		got := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, "key", KeyPrimitives(c.algorithm, c.bits, c.curve))
+		got := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, "key", certinfo.KeyPrimitives(c.algorithm, c.bits, c.curve))
 		if got.Classification != c.want {
 			t.Errorf("%s %d %s: got %s (%s), want %s", c.algorithm, c.bits, c.curve, got.Classification, got.Reason, c.want)
 		}
 	}
 	// Elsewhere an RSA key is still non-compliant.
-	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", KeyPrimitives("RSA", 4096, "")); got.Classification != NonCompliant {
+	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", certinfo.KeyPrimitives("RSA", 4096, "")); got.Classification != NonCompliant {
 		t.Errorf("an RSA server key: %s", got.Classification)
 	}
 }

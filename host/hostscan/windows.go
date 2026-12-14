@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/host/wincrypto"
-	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
@@ -108,7 +108,7 @@ func describeSChannel(s *sysconfig.SChannel) *SChannel {
 		case strings.HasPrefix(size.Name, "Diffie-Hellman") && usable("TLS_DHE_"):
 			keySize.Primitives = []string{tlsscan.FFDHPrimitive(size.Bits)}
 		case strings.HasPrefix(size.Name, "RSA") && usable("TLS_RSA_"):
-			keySize.Primitives = policy.KeyPrimitives("RSA", size.Bits, "")
+			keySize.Primitives = certinfo.KeyPrimitives("RSA", size.Bits, "")
 		}
 		described.KeySizes = append(described.KeySizes, keySize)
 	}

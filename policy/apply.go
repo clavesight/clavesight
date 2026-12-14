@@ -424,13 +424,13 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 		where := "certificate " + certificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint)
 
 		key := &c.PublicKey
-		verdict := classify(UseEndEntity, "Certificate key", KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
-			KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+		verdict := classify(UseEndEntity, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
+			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 		key.Classification, key.Reason = verdict.Classification, verdict.Reason
 
 		if c.Subject != c.Issuer {
-			verdict = classify(UseEndEntity, "Certificate signature", SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
-				CertificateSignaturePrimitives(c.SignatureAlgorithm))
+			verdict = classify(UseEndEntity, "Certificate signature", certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
+				certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 			c.SignatureClass, c.SignatureReason = verdict.Classification, verdict.Reason
 		}
 
@@ -447,13 +447,13 @@ func (p *Policy) ApplyTLS(report *tlsscan.Report) {
 			}
 
 			key := &link.PublicKey
-			verdict := classify(use, "Certificate key", KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
-				KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+			verdict := classify(use, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
+				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 
 			if !isRoot {
-				verdict = classify(use, "Certificate signature", SignatureText(link.SignatureAlgorithm, link.IssuerKey)+" on "+where,
-					CertificateSignaturePrimitives(link.SignatureAlgorithm))
+				verdict = classify(use, "Certificate signature", certinfo.SignatureText(link.SignatureAlgorithm, link.IssuerKey)+" on "+where,
+					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 				link.SignatureClass, link.SignatureReason = verdict.Classification, verdict.Reason
 			}
 		}
@@ -491,15 +491,15 @@ func (p *Policy) ApplySSH(report *sshscan.Report) {
 	applySSHSymmetric(p, f, report.Encryption, report.MAC)
 	for i := range report.HostKeys {
 		k := &report.HostKeys[i]
-		verdict := classify(UseEndEntity, "Host key", KeyText(k.Algorithm, k.Bits, k.Curve), KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		verdict := classify(UseEndEntity, "Host key", certinfo.KeyText(k.Algorithm, k.Bits, k.Curve), certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 		k.Classification, k.Reason = verdict.Classification, verdict.Reason
 
 		// An OpenSSH host certificate is signed by a certificate
 		// authority's key, which clients trust directly, as a root.
 		if c := k.Certificate; c != nil {
 			verdict := classify(UseCertificateAuthorityRoot, "Host certificate authority key",
-				KeyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)+" "+c.SigningKeySHA256,
-				KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))
+				certinfo.KeyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)+" "+c.SigningKeySHA256,
+				certinfo.KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))
 			c.SigningKeyClassification, c.SigningKeyReason = verdict.Classification, verdict.Reason
 		}
 	}
@@ -709,7 +709,7 @@ func (p *Policy) ApplyVNC(report *vncscan.Report) {
 	for i := range report.SecurityTypes {
 		t := &report.SecurityTypes[i]
 		if t.KeyBits > 0 {
-			size := KeyPrimitives("RSA", t.KeyBits, "")
+			size := certinfo.KeyPrimitives("RSA", t.KeyBits, "")
 			if t.Name == "Apple Diffie-Hellman" {
 				size = []string{tlsscan.FFDHPrimitive(t.KeyBits)}
 			}
@@ -776,185 +776,8 @@ func (p *Policy) ApplyPPTP(report *pptpscan.Report) {
 }
 
 // ---------------------------------------------------------------------------
-// Primitives for keys and certificate signatures
+// Helpers for the above
 // ---------------------------------------------------------------------------
-
-// KeyPrimitives gives the building blocks of a public key (in a certificate
-// or an SSH host key). RSA keys are grouped by size, rounded down to a
-// standard size: a 3000-bit key counts as "RSA-2048".
-func KeyPrimitives(algorithm string, bits int, curve string) []string {
-	switch algorithm {
-	case "RSA":
-		switch {
-		case bits >= 4096:
-			return []string{"RSA", "RSA-4096"}
-		case bits >= 3072:
-			return []string{"RSA", "RSA-3072"}
-		case bits >= 2048:
-			return []string{"RSA", "RSA-2048"}
-		case bits >= 1024:
-			return []string{"RSA", "RSA-1024"}
-		}
-		return []string{"RSA", "RSA-below-1024"}
-	case "ECDSA":
-		// Go names curves "P-256", "P-384" and so on, which are also
-		// the primitive names.
-		return []string{"ECDSA", curve}
-	case "Ed25519":
-		return []string{"Ed25519"}
-	case "DSA", "ssh-dss":
-		return []string{"DSA"}
-	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
-		return []string{algorithm} // post-quantum; also the TLS scheme primitives
-	case "ML-DSA-65+Ed25519", "ML-DSA-87+Ed448":
-		// OpenPGP's composite signing keys (the host scan's
-		// software-signing keys): a signature needs both halves, so it
-		// stays safe while ML-DSA holds; the classical half is not judged
-		// on its own, as in a hybrid key exchange.
-		before, _, _ := strings.Cut(algorithm, "+")
-		return []string{before}
-	case "Ed448", "X25519", "X448", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024":
-		// Found as private key files on disk (the host scan's inventory);
-		// also the key exchange and signature scheme primitives.
-		return []string{algorithm}
-	}
-	if isSLHDSA(algorithm) {
-		return []string{algorithm} // post-quantum; the parameter set is the primitive
-	}
-	return nil // unknown: reported as not covered by the policy
-}
-
-// CertificateSignaturePrimitives gives the building blocks of a certificate
-// signature algorithm, as Go names them: for example "SHA256-RSA",
-// "ECDSA-SHA384", "SHA256-RSAPSS" or "Ed25519".
-func CertificateSignaturePrimitives(name string) []string {
-	switch name {
-	case "Ed25519":
-		return []string{"Ed25519"}
-	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
-		// Post-quantum; checked before the "DSA" test below, which
-		// would otherwise take it for classic DSA.
-		return []string{name}
-	}
-	if isSLHDSA(name) { // also before the "DSA" test
-		return []string{name}
-	}
-
-	primitives := []string{}
-	switch {
-	case strings.Contains(name, "RSAPSS"):
-		primitives = append(primitives, "RSA", "RSA-PSS")
-	case strings.Contains(name, "ECDSA"):
-		primitives = append(primitives, "ECDSA")
-	case strings.Contains(name, "DSA"):
-		primitives = append(primitives, "DSA")
-	case strings.Contains(name, "RSA"):
-		primitives = append(primitives, "RSA", "PKCS1-v1.5")
-	}
-	switch {
-	case strings.Contains(name, "MD2"):
-		primitives = append(primitives, "MD2")
-	case strings.Contains(name, "MD5"):
-		primitives = append(primitives, "MD5")
-	case strings.Contains(name, "SHA1"):
-		primitives = append(primitives, "SHA-1")
-	case strings.Contains(name, "SHA256"):
-		primitives = append(primitives, "SHA-256")
-	case strings.Contains(name, "SHA384"):
-		primitives = append(primitives, "SHA-384")
-	case strings.Contains(name, "SHA512"):
-		primitives = append(primitives, "SHA-512")
-	}
-	if len(primitives) < 2 {
-		return nil // not recognised: reported as not covered by the policy
-	}
-	return primitives
-}
-
-// SignedCertificatePrimitives describes the signature on a certificate in
-// full, for the CBOM: the signature algorithm's building blocks (see
-// CertificateSignaturePrimitives) plus the size or curve of the key that
-// made it, when the issuer's certificate is known. The name
-// "ECDSA-SHA256" does not say which curve signed; the issuer's key does.
-// It is not used for classification: the issuer's key is classified on
-// the issuer's own certificate, under its own role.
-func SignedCertificatePrimitives(signatureAlgorithm string, issuerKey *certinfo.PublicKeyReport) []string {
-	primitives := CertificateSignaturePrimitives(signatureAlgorithm)
-	if primitives == nil || issuerKey == nil {
-		return primitives
-	}
-	for _, primitive := range KeyPrimitives(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve) {
-		if !contains(primitives, primitive) {
-			primitives = append(primitives, primitive)
-		}
-	}
-	return primitives
-}
-
-// SignatureText names a certificate signature together with the key that
-// made it, if known: for example "ECDSA with SHA-256 by ECDSA P-384".
-func SignatureText(signatureAlgorithm string, issuerKey *certinfo.PublicKeyReport) string {
-	name := SignatureName(signatureAlgorithm)
-	// Nothing to add when the algorithm already names the key fully
-	// (Ed25519, ML-DSA-65).
-	if issuerKey == nil || KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve) == signatureAlgorithm {
-		return name
-	}
-	return name + " by " + KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
-}
-
-// SignatureName turns Go's name for a certificate signature algorithm into
-// the words the reports use elsewhere: "SHA256-RSA" becomes "RSA with
-// SHA-256", "ECDSA-SHA384" becomes "ECDSA with SHA-384" and "SHA256-RSAPSS"
-// becomes "RSA-PSS with SHA-256". A name that already says it all
-// ("Ed25519", "ML-DSA-65"), or one not recognised, is kept as it is.
-func SignatureName(name string) string {
-	primitives := CertificateSignaturePrimitives(name)
-	if len(primitives) < 2 {
-		return name
-	}
-	key := primitives[0] // "RSA", "ECDSA" or "DSA"
-	if contains(primitives, "RSA-PSS") {
-		key = "RSA-PSS"
-	}
-	hash := primitives[len(primitives)-1] // "SHA-256", "MD5"...
-	return key + " with " + hash
-}
-
-// contains says whether a list holds an item.
-func contains(list []string, item string) bool {
-	for _, existing := range list {
-		if existing == item {
-			return true
-		}
-	}
-	return false
-}
-
-// isSLHDSA says whether a name is one of the twelve SLH-DSA parameter sets
-// ("SLH-DSA-SHA2-128s").
-func isSLHDSA(name string) bool {
-	for _, known := range certinfo.SLHDSAByOID {
-		if name == known {
-			return true
-		}
-	}
-	return false
-}
-
-// KeyText describes a key in a few words, the same way in every report:
-// "RSA 2048 bits" and "DSA 1024 bits" (the size is what matters for
-// these), "ECDSA P-256" (the curve gives the size) and "Ed25519" or
-// "ML-DSA-65" (the name gives it).
-func KeyText(algorithm string, bits int, curve string) string {
-	switch {
-	case curve != "":
-		return algorithm + " " + curve
-	case bits > 0 && (algorithm == "RSA" || algorithm == "DSA"):
-		return fmt.Sprintf("%s %d bits", algorithm, bits)
-	}
-	return algorithm
-}
 
 // orEmpty turns a nil list into an empty one, so the JSON shows [] rather
 // than null.
@@ -969,28 +792,28 @@ func orEmpty(list []string) []string {
 func keyAndCertificatePrimitives() []string {
 	all := []string{}
 	for _, bits := range []int{512, 1024, 2048, 3072, 4096} {
-		all = append(all, KeyPrimitives("RSA", bits, "")...)
+		all = append(all, certinfo.KeyPrimitives("RSA", bits, "")...)
 	}
 	for _, curve := range []string{"P-224", "P-256", "P-384", "P-521"} {
-		all = append(all, KeyPrimitives("ECDSA", 0, curve)...)
+		all = append(all, certinfo.KeyPrimitives("ECDSA", 0, curve)...)
 	}
-	all = append(all, KeyPrimitives("Ed25519", 0, "")...)
-	all = append(all, KeyPrimitives("DSA", 0, "")...)
+	all = append(all, certinfo.KeyPrimitives("Ed25519", 0, "")...)
+	all = append(all, certinfo.KeyPrimitives("DSA", 0, "")...)
 	for _, name := range []string{"Ed448", "X25519", "X448", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"} {
-		all = append(all, KeyPrimitives(name, 0, "")...)
+		all = append(all, certinfo.KeyPrimitives(name, 0, "")...)
 	}
 	for _, name := range certinfo.SLHDSAByOID {
-		all = append(all, KeyPrimitives(name, 0, "")...)
-		all = append(all, CertificateSignaturePrimitives(name)...)
+		all = append(all, certinfo.KeyPrimitives(name, 0, "")...)
+		all = append(all, certinfo.CertificateSignaturePrimitives(name)...)
 	}
 	for _, name := range []string{"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"} {
-		all = append(all, KeyPrimitives(name, 0, "")...)
-		all = append(all, CertificateSignaturePrimitives(name)...)
+		all = append(all, certinfo.KeyPrimitives(name, 0, "")...)
+		all = append(all, certinfo.CertificateSignaturePrimitives(name)...)
 	}
 	for _, name := range []string{"MD2-RSA", "MD5-RSA", "SHA1-RSA", "SHA256-RSA", "SHA384-RSA", "SHA512-RSA",
 		"DSA-SHA1", "DSA-SHA256", "ECDSA-SHA1", "ECDSA-SHA256", "ECDSA-SHA384", "ECDSA-SHA512",
 		"SHA256-RSAPSS", "SHA384-RSAPSS", "SHA512-RSAPSS", "Ed25519"} {
-		all = append(all, CertificateSignaturePrimitives(name)...)
+		all = append(all, certinfo.CertificateSignaturePrimitives(name)...)
 	}
 	return all
 }
