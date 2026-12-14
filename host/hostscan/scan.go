@@ -91,7 +91,7 @@ func Scan(options Options) *Report {
 	// What one part finds for a later part to read (collection.go).
 	found := newCollection()
 	libraries := collectLibraries(report, options.root)
-	collectConfiguration(report, options.root, libraries)
+	collectConfiguration(report, options.root, libraries, found)
 	collectWindows(report) // windows.go; nothing on other systems
 	collectDotNet(report)  // dotnet.go; nothing on other systems
 	collectWinHTTP(report) // dotnet.go; nothing on other systems
@@ -132,7 +132,8 @@ func Scan(options Options) *Report {
 	renameMounted(report, mounted)                         // containers.go: before naming
 	release()
 	release = func() {}
-	nameContainers(report, options.root) // containers.go
+	nameContainers(report, options.root)                     // containers.go
+	sortAuthorizedKeys(found.authorizedKeys, options.Policy) // apply.go: needs the policy
 	classify(report, options.Policy)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()

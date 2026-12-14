@@ -42,6 +42,12 @@ type collection struct {
 	// certificates were read (certificates.go), by the container's name,
 	// so a certificate there can say whether its service runs.
 	containerRuns map[string]*running.Result
+
+	// authorizedKeys keeps every key read from each SSH server's
+	// authorized keys files (authorizedkeys.go), for sortAuthorizedKeys
+	// (apply.go) to sort once the policy is known. The report keeps only
+	// the sorted lists: a report read back from a file has no keys.
+	authorizedKeys map[*AuthorizedKeys][]authorizedKey
 }
 
 // newCollection makes an empty collection, its maps ready to fill.
@@ -49,5 +55,6 @@ func newCollection() *collection {
 	return &collection{
 		inventoryLeftOut: map[string]int{},
 		containerRuns:    map[string]*running.Result{},
+		authorizedKeys:   map[*AuthorizedKeys][]authorizedKey{},
 	}
 }

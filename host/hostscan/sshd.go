@@ -71,7 +71,7 @@ func programOf(command string) string {
 
 // collectSSHServers finds each sshd, and reads its version and settings.
 // policy is the crypto policy as read (nil without one).
-func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPolicy) {
+func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPolicy, found *collection) {
 	for _, place := range sshdPlaces() {
 		program, version, windowsBuild := "", "", false
 		for _, path := range place.programs {
@@ -118,7 +118,9 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 		}
 		server.HostKeyAlgorithms = allowedNames(server.HostKeyAlgorithmsSetting, server.HostKeyAlgorithmsSetIn,
 			func(name string) []string { return sshreport.HostKeyAlgorithmPrimitives(name) })
-		server.AuthorizedKeys = readAuthorizedKeys(root, config.AuthorizedKeysFile, config.AuthorizedKeysCommand)
+		authorized, keys := readAuthorizedKeys(root, config.AuthorizedKeysFile, config.AuthorizedKeysCommand)
+		server.AuthorizedKeys = authorized
+		found.authorizedKeys[authorized] = keys
 		if config.Unreadable != "" && config.AuthorizedKeysFile == "" {
 			server.AuthorizedKeys.Files += " (sshd's default, assumed: " + config.Unreadable + " could not be read)"
 		}
@@ -469,10 +471,10 @@ func sshServerParts(report *Report) (parts []PQPart, ok bool) {
 		if server.Unreadable != "" {
 			return nil, false
 		}
-		part := PQPart{Protocol: "SSH", What: versionText("OpenSSH server", version), Path: server.Path}
+		part := PQPart{Protocol: "SSH", What: VersionText("OpenSSH server", version), Path: server.Path}
 		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
-			part.What = versionText("Windows OpenSSH server", version)
+			part.What = VersionText("Windows OpenSSH server", version)
 			part.PostQuantum, part.Why = windowsKexAnswer(server.KexSetting, version)
 		}
 		if server.KexSetIn != "" {

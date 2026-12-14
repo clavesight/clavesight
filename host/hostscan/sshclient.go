@@ -127,10 +127,10 @@ func sshClientParts(report *Report) []PQPart {
 		if client.Unreadable != "" {
 			continue
 		}
-		part := PQPart{Protocol: "SSH", What: versionText("OpenSSH client", client.Version), Path: client.Path}
+		part := PQPart{Protocol: "SSH", What: VersionText("OpenSSH client", client.Version), Path: client.Path}
 		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
 		if client.WindowsBuild {
-			part.What = versionText("Windows OpenSSH client", client.Version)
+			part.What = VersionText("Windows OpenSSH client", client.Version)
 			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)
 		}
 		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")

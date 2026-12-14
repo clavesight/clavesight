@@ -60,8 +60,9 @@ func TestAuthorizedKeys(t *testing.T) {
 	put("home/carol/.ssh/authorized_keys", authorizedLine(t, caPublic, `cert-authority,principals="carol"`, "company CA")+
 		"not a key at all\n")
 
-	a := readAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "")
+	a, keys := readAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "")
 	report := &Report{SSHServers: []SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
+	sortAuthorizedKeys(map[*AuthorizedKeys][]authorizedKey{a: keys}, policy.Default())
 	classify(report, policy.Default())
 
 	if a.Users != 3 || a.Keys != 6 {
@@ -101,11 +102,11 @@ func TestAuthorizedKeys(t *testing.T) {
 	// can read anything).
 	if os.Geteuid() != 0 {
 		os.Chmod(filepath.Join(root, "home/alice/.ssh/authorized_keys"), 0)
-		if a := readAuthorizedKeys(root, "", ""); a.NotRead != 1 {
+		if a, _ := readAuthorizedKeys(root, "", ""); a.NotRead != 1 {
 			t.Errorf("not read: %d", a.NotRead)
 		}
 	}
-	if a := readAuthorizedKeys(root, "none", "/usr/bin/fetch-keys %u"); a.Keys != 0 || a.Command != "/usr/bin/fetch-keys %u" {
+	if a, _ := readAuthorizedKeys(root, "none", "/usr/bin/fetch-keys %u"); a.Keys != 0 || a.Command != "/usr/bin/fetch-keys %u" {
 		t.Errorf("AuthorizedKeysFile none: %+v", a)
 	}
 }

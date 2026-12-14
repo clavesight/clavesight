@@ -155,7 +155,7 @@ func markUse(report *Report, parts []PQPart, result running.Result) []PQPart {
 				Use: UseRunning, UsedBy: u.describe()}
 			if readFrom := copies[path]; readFrom != "" {
 				if found, ok, err := libfiles.IdentifyRunning(path, readFrom); err == nil && ok && (found.Version != "" || judgedByFile[found.Name]) {
-					part.What = "old " + versionText(found.Name, found.Version) + " still running"
+					part.What = "old " + VersionText(found.Name, found.Version) + " still running"
 					if slices.Contains(found.Capabilities, "ML-KEM") {
 						part.PostQuantum, part.Why = ReadyYes, "the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it"
 					} else {

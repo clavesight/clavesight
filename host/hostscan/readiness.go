@@ -129,7 +129,7 @@ const bundledMark = " (bundled copy)"
 // is named as Node.js. A Chromium-based browser's name says it already.
 func builtInName(library Library) string {
 	file := filepath.Base(library.Path)
-	name := versionText(library.Name, library.UpstreamVersion) + " in " + file
+	name := VersionText(library.Name, library.UpstreamVersion) + " in " + file
 	if electron, found := strings.CutPrefix(library.Description, libfiles.InsideElectron+" "); found {
 		name += " (Electron " + electron + ")"
 	}
@@ -184,7 +184,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		if !tlsLibraries[library.Name] || library.Description == libfiles.InsideCryptography || library.Description == libfiles.InsideNoTLS {
 			continue
 		}
-		part := PQPart{Protocol: "TLS", What: versionText(library.Name, library.UpstreamVersion), Path: library.Path, usedFile: library.Path}
+		part := PQPart{Protocol: "TLS", What: VersionText(library.Name, library.UpstreamVersion), Path: library.Path, usedFile: library.Path}
 		found, known := byPath[library.Path]
 		// Copies found by the disk search are bundled with other software:
 		// they follow neither the crypto policy nor (as far as is known)
@@ -220,7 +220,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 			continue
 		}
 		part := PQPart{Protocol: "SSH", Path: library.Path, usedFile: library.Path, PostQuantum: ReadyNo,
-			What: versionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
+			What: VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
 			Why:  "this client has no post-quantum key exchange"}
 		if len(library.Capabilities) > 0 {
 			part.PostQuantum, part.Why = ReadyYes, "has "+strings.Join(library.Capabilities, " and ")+" key exchange"
@@ -246,7 +246,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 	}
 
 	for _, j := range report.Java {
-		part := PQPart{Protocol: "TLS", What: versionText("Java", j.Version), Path: j.Path, usedFile: j.Path, usedFolder: true}
+		part := PQPart{Protocol: "TLS", What: VersionText("Java", j.Version), Path: j.Path, usedFile: j.Path, usedFolder: true}
 		switch {
 		case slices.Contains(j.Capabilities, java.CapabilityTLSMLKEM):
 			part.PostQuantum, part.Why = ReadyYes, "TLS offers X25519MLKEM768"
@@ -327,7 +327,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		if library.Name != "libssh" {
 			continue
 		}
-		part := PQPart{Protocol: "SSH", What: versionText("libssh", library.UpstreamVersion), Path: library.Path, usedFile: library.Path}
+		part := PQPart{Protocol: "SSH", What: VersionText("libssh", library.UpstreamVersion), Path: library.Path, usedFile: library.Path}
 		switch {
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
 			part.PostQuantum, part.Why = ReadyNo, "libssh has post-quantum key exchange only from 0.12"
@@ -587,8 +587,8 @@ func overall(parts []PQPart, protocol string, complete bool) string {
 	return ReadyUnknown
 }
 
-// versionText is "OpenSSL 3.5.9", or the name alone without a version.
-func versionText(name, version string) string {
+// VersionText is "OpenSSL 3.5.9", or the name alone without a version.
+func VersionText(name, version string) string {
 	if version == "" {
 		return name
 	}

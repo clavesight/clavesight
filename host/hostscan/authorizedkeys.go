@@ -52,11 +52,6 @@ type AuthorizedKeys struct {
 	// NotRead counts the users whose files could not be read (most
 	// often: not run as root, as home folders are private).
 	NotRead int `json:"not_read,omitempty"`
-
-	// all keeps every key read, for the policy step (apply.go), which
-	// decides which are poor. It is not saved: a report read back from a
-	// file keeps only the poor keys found when it was made.
-	all []authorizedKey
 }
 
 // AuthorizedKeyKind is how many keys there are of one kind.
@@ -117,8 +112,10 @@ type userHome struct{ name, home string }
 const defaultAuthorizedKeysFile = ".ssh/authorized_keys .ssh/authorized_keys2"
 
 // readAuthorizedKeys reads every user's authorized keys files, as the
-// server's settings name them.
-func readAuthorizedKeys(root, setting, command string) *AuthorizedKeys {
+// server's settings name them. It returns the counts for the report, and
+// every key read, which sortAuthorizedKeys (apply.go) sorts into the
+// report's lists once the policy is known.
+func readAuthorizedKeys(root, setting, command string) (*AuthorizedKeys, []authorizedKey) {
 	result := &AuthorizedKeys{Files: setting, Kinds: []AuthorizedKeyKind{}}
 	if setting == "" {
 		result.Files = defaultAuthorizedKeysFile
@@ -128,6 +125,7 @@ func readAuthorizedKeys(root, setting, command string) *AuthorizedKeys {
 	}
 	users, notRead := map[string]bool{}, map[string]bool{}
 	seen := map[string]bool{}
+	var all []authorizedKey
 	readFile := func(user, path string) {
 		if seen[path] {
 			return
@@ -140,7 +138,7 @@ func readAuthorizedKeys(root, setting, command string) *AuthorizedKeys {
 			notRead[user] = true
 		case len(keys) > 0:
 			users[user] = true
-			result.all = append(result.all, keys...)
+			all = append(all, keys...)
 		}
 	}
 	if !strings.EqualFold(result.Files, "none") {
@@ -155,8 +153,8 @@ func readAuthorizedKeys(root, setting, command string) *AuthorizedKeys {
 	if runtime.GOOS == "windows" && root == "" {
 		readFile("administrators", filepath.Join(os.Getenv("ProgramData"), "ssh", "administrators_authorized_keys"))
 	}
-	result.Users, result.Keys, result.NotRead = len(users), len(result.all), len(notRead)
-	return result
+	result.Users, result.Keys, result.NotRead = len(users), len(all), len(notRead)
+	return result, all
 }
 
 // authorizedKeysPath turns one AuthorizedKeysFile entry into a user's

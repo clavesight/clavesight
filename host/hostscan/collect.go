@@ -207,7 +207,7 @@ func toPackage(p packages.Package) *Package {
 
 // collectConfiguration reads FIPS mode, the crypto policy and each
 // OpenSSL's openssl.cnf.
-func collectConfiguration(report *Report, root string, libraries []libfiles.Found) {
+func collectConfiguration(report *Report, root string, libraries []libfiles.Found, found *collection) {
 	report.FIPSMode = sysconfig.FIPSUnknown
 	switch runtime.GOOS {
 	case "linux":
@@ -228,8 +228,8 @@ func collectConfiguration(report *Report, root string, libraries []libfiles.Foun
 	if policy != nil {
 		report.CryptoPolicy = describeCryptoPolicy(policy)
 	}
-	collectSSHServers(report, root, policy) // sshd.go
-	collectSSHClients(report, root)         // sshclient.go
+	collectSSHServers(report, root, policy, found) // sshd.go
+	collectSSHClients(report, root)                // sshclient.go
 
 	// Each OpenSSL names the folder of its openssl.cnf; several versions
 	// often share one. users lists the libraries for each folder.

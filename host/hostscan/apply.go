@@ -175,13 +175,13 @@ func JavaItem(j Java) string {
 // OpenSSHServerItem names an OpenSSH server in the findings, by its
 // sshd_config.
 func OpenSSHServerItem(s SSHServer) string {
-	return versionText("OpenSSH server", s.Version) + " (" + s.Path + ")"
+	return VersionText("OpenSSH server", s.Version) + " (" + s.Path + ")"
 }
 
 // OpenSSHClientItem names an OpenSSH client in the findings, by its
 // ssh_config.
 func OpenSSHClientItem(c SSHClient) string {
-	return versionText("OpenSSH client", c.Version) + " (" + c.Path + ")"
+	return VersionText("OpenSSH client", c.Version) + " (" + c.Path + ")"
 }
 
 // opensshPrimitive gives the policy rule name for the OpenSSH server or
@@ -947,22 +947,19 @@ func classifySSHSymmetric(p *policy.Policy, f *findings, ciphersSetIn, who strin
 	}
 }
 
-// classifyAuthorizedKeys judges the keys that can log in
-// (authorizedkeys.go). On a fresh scan it first sorts every key read: a
-// key the policy rejects for a reason other than being quantum-vulnerable
-// is "poor" and listed by user; the others are only counted by kind. Then
-// it classifies what is listed. A report read back from a file has no
-// keys left to sort, so its lists are classified again as they are.
-func classifyAuthorizedKeys(a *AuthorizedKeys, p *policy.Policy, f *findings) {
-	judge := func(use, algorithm string, bits int, curve string) policy.Verdict {
-		return p.ClassifyAs(policy.ProtocolSSH, use, certinfo.KeyText(algorithm, bits, curve),
-			certinfo.KeyPrimitives(algorithm, bits, curve))
-	}
-	if a.all != nil {
+// sortAuthorizedKeys sorts every key a fresh scan read (authorizedkeys.go)
+// into each SSH server's report: a key the policy rejects for a reason
+// other than being quantum-vulnerable is "poor" and listed by user; a
+// certificate authority is listed; the others are only counted by kind.
+// classifyAuthorizedKeys then classifies what is listed. A report read back
+// from a file has no keys left to sort, so only its lists are classified
+// again.
+func sortAuthorizedKeys(keysOf map[*AuthorizedKeys][]authorizedKey, p *policy.Policy) {
+	for a, keys := range keysOf {
 		ordinary := []authorizedKey{}
 		poor := map[string]int{} // user, file and kind: place in a.Poor
 		a.Poor, a.Authorities = nil, nil
-		for _, k := range a.all {
+		for _, k := range keys {
 			text := certinfo.KeyText(k.algorithm, k.bits, k.curve)
 			if k.authority {
 				a.Authorities = append(a.Authorities, AuthorizedAuthority{User: k.user, File: k.file, Line: k.line,
@@ -970,7 +967,7 @@ func classifyAuthorizedKeys(a *AuthorizedKeys, p *policy.Policy, f *findings) {
 				continue
 			}
 			ordinary = append(ordinary, k)
-			if !isPoorKey(judge(policy.UseEndEntity, k.algorithm, k.bits, k.curve)) {
+			if !isPoorKey(judgeLoginKey(p, k.algorithm, k.bits, k.curve)) {
 				continue
 			}
 			id := k.user + "\x00" + k.file + "\x00" + text
@@ -984,6 +981,21 @@ func classifyAuthorizedKeys(a *AuthorizedKeys, p *policy.Policy, f *findings) {
 			a.Poor[i].Lines = append(a.Poor[i].Lines, k.line)
 		}
 		a.Kinds = kindsOf(ordinary, certinfo.KeyText)
+	}
+}
+
+// judgeLoginKey is the policy's verdict on a key that can log in.
+func judgeLoginKey(p *policy.Policy, algorithm string, bits int, curve string) policy.Verdict {
+	return p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, certinfo.KeyText(algorithm, bits, curve),
+		certinfo.KeyPrimitives(algorithm, bits, curve))
+}
+
+// classifyAuthorizedKeys classifies the lists sortAuthorizedKeys made of
+// the keys that can log in.
+func classifyAuthorizedKeys(a *AuthorizedKeys, p *policy.Policy, f *findings) {
+	judge := func(use, algorithm string, bits int, curve string) policy.Verdict {
+		return p.ClassifyAs(policy.ProtocolSSH, use, certinfo.KeyText(algorithm, bits, curve),
+			certinfo.KeyPrimitives(algorithm, bits, curve))
 	}
 	for i := range a.Kinds {
 		kind := &a.Kinds[i]
