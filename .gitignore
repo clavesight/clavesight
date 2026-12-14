@@ -15,6 +15,9 @@
 # Scan results and reports: they describe real systems
 *.jsonl
 *.cbom.json
+# except the results file from each release, which the tests read; they
+# describe the test machines only (see results/testdata/README.md)
+!results/testdata/*.jsonl
 
 # Editor and operating system
 *.code-workspace
