@@ -242,9 +242,9 @@ func IsBouncyCastleTLS(l JavaLibrary) bool {
 	return l.Name == "Bouncy Castle" && slices.Contains(l.Capabilities, java.CapabilityBCTLS)
 }
 
-// BouncyCastleTLSPrimitive gives Bouncy Castle's TLS part its policy
+// bouncyCastleTLSPrimitive gives Bouncy Castle's TLS part its policy
 // primitive, from what its class files hold (java/bctls.go).
-func BouncyCastleTLSPrimitive(l JavaLibrary) string {
+func bouncyCastleTLSPrimitive(l JavaLibrary) string {
 	switch {
 	case slices.Contains(l.Capabilities, java.CapabilityBCTLSHybridFirst):
 		return java.PrimitiveBCTLSFirst
@@ -264,10 +264,38 @@ func DotNetItem(d DotNetProgram) string {
 	return ".NET Framework program " + d.Path + " (" + d.Why + ")"
 }
 
-// classify applies the policy to the whole report.
+// classify applies the policy to the whole report, one subject at a time. The
+// order of the calls is the order of the findings in the report.
 func classify(report *Report, p *policy.Policy) {
 	f := &findings{}
 
+	classifyLibraries(report, p, f)
+	classifyDiskEncryption(report, p, f)
+	classifyJava(report, p, f)
+	classifyDotNetPrograms(report, p, f)
+	classifyGoPrograms(report, p, f)
+	classifyCryptoPolicy(report, p, f)
+	classifySSHServers(report, p, f)
+	classifyJavaLibraries(report, p, f)
+	classifyOpenSSH(report, p, f)
+	classifySSHClients(report, p, f)
+	classifyVPN(report, p, f)
+	classifySSHHostCertificates(report, p, f)
+	classifySSHTrustedKeys(report, p, f)
+	classifySChannelSettings(report, p, f)
+	classifyTrustStores(report, p, f)
+	classifyCertificates(report, p, f)
+	classifyFiles(report, p, f)
+
+	report.NonCompliant = append(report.NonCompliant, f.nonCompliant.lines()...)
+	if f.quantum && !slices.Contains(report.Notes, policy.QuantumNote) {
+		report.Notes = append(report.Notes, policy.QuantumNote)
+	}
+	report.NotCoveredByPolicy = append(report.NotCoveredByPolicy, f.notCovered.lines()...)
+}
+
+// classifyLibraries classifies the cryptography libraries.
+func classifyLibraries(report *Report, p *policy.Policy, f *findings) {
 	// Libraries. Only those with primitives are classified: for the
 	// others (GnuTLS, NSS and so on) the built-in policy has no version
 	// rules yet, and saying "unclassified" for each would only be noise.
@@ -280,7 +308,11 @@ func classify(report *Report, p *policy.Policy) {
 		library.Classification, library.Reason = verdict.Classification, verdict.Reason
 		f.note(LibraryItem(*library), verdict)
 	}
+}
 
+// classifyDiskEncryption classifies encrypted volumes and how they are
+// unlocked.
+func classifyDiskEncryption(report *Report, p *policy.Policy, f *findings) {
 	// Encrypted volumes: the data cipher, and the public-key algorithm of
 	// an unlock method (a curve, or RSA).
 	if report.DiskEncryption != nil {
@@ -302,7 +334,10 @@ func classify(report *Report, p *policy.Policy) {
 			}
 		}
 	}
+}
 
+// classifyJava classifies each Java installation.
+func classifyJava(report *Report, p *policy.Policy, f *findings) {
 	// Java: the version, and every weakness its settings do not fully
 	// refuse.
 	for i := range report.Java {
@@ -327,7 +362,10 @@ func classify(report *Report, p *policy.Policy) {
 			f.noteAbout(where, what, verdict)
 		}
 	}
+}
 
+// classifyDotNetPrograms classifies .NET Framework programs.
+func classifyDotNetPrograms(report *Report, p *policy.Policy, f *findings) {
 	// .NET Framework programs that stay below TLS 1.3.
 	for i := range report.DotNetPrograms {
 		d := &report.DotNetPrograms[i]
@@ -335,7 +373,10 @@ func classify(report *Report, p *policy.Policy) {
 		d.Classification, d.Reason = verdict.Classification, verdict.Reason
 		f.note(DotNetItem(*d), verdict)
 	}
+}
 
+// classifyGoPrograms classifies Go programs.
+func classifyGoPrograms(report *Report, p *policy.Policy, f *findings) {
 	// Go programs found by the disk search: what their TLS offers by
 	// default, and each older behaviour they still allow.
 	for i := range report.GoPrograms {
@@ -356,7 +397,10 @@ func classify(report *Report, p *policy.Policy) {
 			f.noteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
 		}
 	}
+}
 
+// classifyCryptoPolicy classifies what the crypto policy allows.
+func classifyCryptoPolicy(report *Report, p *policy.Policy, f *findings) {
 	// The crypto policy's algorithms, as the network scan classifies
 	// them.
 	if c := report.CryptoPolicy; c != nil {
@@ -385,7 +429,11 @@ func classify(report *Report, p *policy.Policy) {
 			}
 		}
 	}
+}
 
+// classifySSHServers classifies what each sshd_config allows, and the
+// server's host keys.
+func classifySSHServers(report *Report, p *policy.Policy, f *findings) {
 	// What sshd_config itself allows.
 	for _, server := range report.SSHServers {
 		for i := range server.KeyExchange {
@@ -415,7 +463,10 @@ func classify(report *Report, p *policy.Policy) {
 			f.note("SSH server host key "+key.Path+": "+name, verdict)
 		}
 	}
+}
 
+// classifyJavaLibraries classifies the libraries found in Java archives.
+func classifyJavaLibraries(report *Report, p *policy.Policy, f *findings) {
 	// Bouncy Castle's algorithms part, judged on having ML-KEM's classes,
 	// and its TLS part, judged on what its TLS offers by default. The
 	// other parts (bcpkix, bcmail, ...) hold no algorithms of their own,
@@ -425,7 +476,7 @@ func classify(report *Report, p *policy.Policy) {
 		var primitive string
 		switch part := JavaLibraryPart(*l); {
 		case IsBouncyCastleTLS(*l):
-			primitive = BouncyCastleTLSPrimitive(*l)
+			primitive = bouncyCastleTLSPrimitive(*l)
 		case l.Name != "Bouncy Castle" || (part != "bcprov" && part != "bc-fips"):
 			continue
 		case slices.Contains(l.Capabilities, "ML-KEM"):
@@ -437,7 +488,10 @@ func classify(report *Report, p *policy.Policy) {
 		l.Classification, l.Reason = verdict.Classification, verdict.Reason
 		f.note(JavaLibraryItem(*l), verdict)
 	}
+}
 
+// classifyOpenSSH classifies the OpenSSH servers and clients themselves.
+func classifyOpenSSH(report *Report, p *policy.Policy, f *findings) {
 	// OpenSSH itself, judged on the key exchanges it really uses: its
 	// built-in list, or what its settings make of it. Without this, an
 	// sshd_config that sets nothing would leave sshd unjudged.
@@ -457,7 +511,10 @@ func classify(report *Report, p *policy.Policy) {
 			f.note(OpenSSHClientItem(*client), verdict)
 		}
 	}
+}
 
+// classifySSHClients classifies what each ssh_config allows.
+func classifySSHClients(report *Report, p *policy.Policy, f *findings) {
 	// What ssh_config itself allows.
 	for _, client := range report.SSHClients {
 		for i := range client.KeyExchange {
@@ -468,7 +525,10 @@ func classify(report *Report, p *policy.Policy) {
 		}
 		classifySSHSymmetric(p, f, client.CiphersSetIn, "SSH client", client.Ciphers, client.MACsSetIn, client.MACs)
 	}
+}
 
+// classifyVPN classifies what the VPN settings allow.
+func classifyVPN(report *Report, p *policy.Policy, f *findings) {
 	// What the VPN settings allow (vpn.go): IPsec key exchanges by the IKE
 	// rules, and WireGuard's X25519.
 	if report.VPN != nil {
@@ -489,7 +549,10 @@ func classify(report *Report, p *policy.Policy) {
 			}
 		}
 	}
+}
 
+// classifySSHHostCertificates classifies SSH host certificates.
+func classifySSHHostCertificates(report *Report, p *policy.Policy, f *findings) {
 	// Host certificates: the host key inside is an end-entity key, and the
 	// certificate authority's key that signed it is trusted directly by
 	// clients, so it is classified as a root.
@@ -510,21 +573,16 @@ func classify(report *Report, p *policy.Policy) {
 			f.note("SSH host certificate "+cert.Path+" authority key: "+authority, verdict)
 		}
 	}
+}
 
+// classifySSHTrustedKeys classifies the keys sshd and ssh trust: certificate
+// authorities and authorized keys.
+func classifySSHTrustedKeys(report *Report, p *policy.Policy, f *findings) {
 	// Authority keys sshd and ssh trust to sign certificates: clients and
 	// users are let in on their strength, so they are roots.
-	classifyAuthority := func(key *SSHAuthorityKey, what string) {
-		if key.Note != "" {
-			return
-		}
-		name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
-		verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
-		key.Algorithm.Classification, key.Algorithm.Reason = verdict.Classification, verdict.Reason
-		f.note(what+" "+key.File+": "+name, verdict)
-	}
 	for _, server := range report.SSHServers {
 		for i := range server.UserCAKeys {
-			classifyAuthority(&server.UserCAKeys[i], "SSH user certificate authority key in")
+			classifySSHAuthority(&server.UserCAKeys[i], p, f, "SSH user certificate authority key in")
 		}
 		if server.AuthorizedKeys != nil {
 			classifyAuthorizedKeys(server.AuthorizedKeys, p, f)
@@ -532,10 +590,25 @@ func classify(report *Report, p *policy.Policy) {
 	}
 	for _, client := range report.SSHClients {
 		for i := range client.HostAuthorities {
-			classifyAuthority(&client.HostAuthorities[i], "SSH host certificate authority key in")
+			classifySSHAuthority(&client.HostAuthorities[i], p, f, "SSH host certificate authority key in")
 		}
 	}
+}
 
+// classifySSHAuthority classifies one certificate authority key. what says
+// what trusts it, for the finding.
+func classifySSHAuthority(key *SSHAuthorityKey, p *policy.Policy, f *findings, what string) {
+	if key.Note != "" {
+		return
+	}
+	name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
+	verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
+	key.Algorithm.Classification, key.Algorithm.Reason = verdict.Classification, verdict.Reason
+	f.note(what+" "+key.File+": "+name, verdict)
+}
+
+// classifySChannelSettings classifies what Windows' SChannel allows.
+func classifySChannelSettings(report *Report, p *policy.Policy, f *findings) {
 	// SChannel: every protocol version, suite, group and signature scheme
 	// that can be used, as the network scan classifies them, and the
 	// smallest keys accepted where suites using them are on.
@@ -568,16 +641,6 @@ func classify(report *Report, p *policy.Policy) {
 			f.noteAbout("SChannel", "accepts keys down to "+strconv.Itoa(k.Bits)+" bits for "+k.Name+" ("+k.Setting+")", verdict)
 		}
 	}
-
-	classifyTrustStores(report, p, f)
-	classifyCertificates(report, p, f)
-	classifyFiles(report, p, f)
-
-	report.NonCompliant = append(report.NonCompliant, f.nonCompliant.lines()...)
-	if f.quantum && !slices.Contains(report.Notes, policy.QuantumNote) {
-		report.Notes = append(report.Notes, policy.QuantumNote)
-	}
-	report.NotCoveredByPolicy = append(report.NotCoveredByPolicy, f.notCovered.lines()...)
 }
 
 // classifySChannel classifies one SChannel entry that can be used:
@@ -731,15 +794,15 @@ func classifyKernelKeys(k *KernelKeysReport, p *policy.Policy, f *findings) {
 			primitives = []string{"RSA"}
 		}
 		text := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
-		verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+KernelKeyItem(*key), primitives)
+		verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+kernelKeyItem(*key), primitives)
 		key.Classification, key.Reason = verdict.Classification, verdict.Reason
-		f.noteAbout(KernelKeyItem(*key), "key "+text, verdict)
+		f.noteAbout(kernelKeyItem(*key), "key "+text, verdict)
 	}
 }
 
-// KernelKeyItem names a kernel key in the findings ("Kernel key in
+// kernelKeyItem names a kernel key in the findings ("Kernel key in
 // .builtin_trusted_keys (AlmaLinux kernel signing key)").
-func KernelKeyItem(k KernelKey) string {
+func kernelKeyItem(k KernelKey) string {
 	return "Kernel key in " + k.Keyring + " (" + k.Name + ")"
 }
 
@@ -751,10 +814,10 @@ func classifySigningKey(k *SigningKey, p *policy.Policy, f *findings) {
 		return
 	}
 	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
-	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" "+SigningKeyItem(*k),
+	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" "+signingKeyItem(*k),
 		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 	k.Classification, k.Reason = verdict.Classification, verdict.Reason
-	f.noteAbout(SigningKeyItem(*k), "key "+text, verdict)
+	f.noteAbout(signingKeyItem(*k), "key "+text, verdict)
 }
 
 // classifySecureBootKey classifies a Secure Boot key, past its end date
@@ -766,16 +829,16 @@ func classifySecureBootKey(k *SecureBootKey, p *policy.Policy, f *findings) {
 		return
 	}
 	text := keyText(*k.PublicKey)
-	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+SecureBootKeyItem(*k),
+	verdict := p.ClassifyAs(policy.ProtocolTLS, policy.UseSoftwareSigning, text+" in "+secureBootKeyItem(*k),
 		certinfo.KeyPrimitives(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve))
 	k.PublicKey.Classification, k.PublicKey.Reason = verdict.Classification, verdict.Reason
-	f.noteAbout(SecureBootKeyItem(*k), "key "+text, verdict)
+	f.noteAbout(secureBootKeyItem(*k), "key "+text, verdict)
 }
 
-// SigningKeyItem names a package-signing key in the findings ("Package
+// signingKeyItem names a package-signing key in the findings ("Package
 // signing key (apt) 6ED0E7B82643E131 (Debian Archive Automatic Signing
 // Key...)").
-func SigningKeyItem(k SigningKey) string {
+func signingKeyItem(k SigningKey) string {
 	id := k.Fingerprint
 	if len(id) > 16 {
 		id = id[len(id)-16:]
@@ -790,9 +853,9 @@ func SigningKeyItem(k SigningKey) string {
 	return item
 }
 
-// SecureBootKeyItem names a Secure Boot key in the findings ("Secure
+// secureBootKeyItem names a Secure Boot key in the findings ("Secure
 // Boot db key (Microsoft Windows Production PCA 2011)").
-func SecureBootKeyItem(k SecureBootKey) string {
+func secureBootKeyItem(k SecureBootKey) string {
 	name := shortName(k.Subject)
 	if name == "" {
 		name = k.Kind + " key " + k.SHA256Fingerprint[:min(16, len(k.SHA256Fingerprint))]
@@ -813,7 +876,7 @@ func classifyCertificateFile(c *CertificateFile, p *policy.Policy, f *findings) 
 	case c.CA:
 		use, role = policy.UseCertificateAuthorityIntermediate, "intermediate CA certificate "
 	}
-	item := CertificateFileItem(*c)
+	item := certificateFileItem(*c)
 	key := c.PublicKey
 	verdict := p.ClassifyAs(policy.ProtocolTLS, use, keyText(*key)+" in "+role+c.Subject,
 		certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
@@ -840,21 +903,21 @@ func classifyKeyFile(k *KeyFile, p *policy.Policy, f *findings) {
 	verdict := p.ClassifyAs(protocol, policy.UseEndEntity, text+" in key file "+k.Path,
 		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 	k.Classification, k.Reason = verdict.Classification, verdict.Reason
-	f.noteAbout(KeyFileItem(*k), "key "+text, verdict)
+	f.noteAbout(keyFileItem(*k), "key "+text, verdict)
 }
 
-// CertificateFileItem names a certificate found in a file in the findings
+// certificateFileItem names a certificate found in a file in the findings
 // ("Certificate file /etc/app/server.crt (www.example.com)"); the host
 // report shows these in their own section (output/host.go).
-func CertificateFileItem(c CertificateFile) string {
+func certificateFileItem(c CertificateFile) string {
 	if c.Store != "" {
 		return "Certificate in Windows store " + c.Store + " (" + shortName(c.Subject) + ")"
 	}
 	return "Certificate file " + c.Path + " (" + shortName(c.Subject) + ")"
 }
 
-// KeyFileItem names a private key file in the findings.
-func KeyFileItem(k KeyFile) string {
+// keyFileItem names a private key file in the findings.
+func keyFileItem(k KeyFile) string {
 	return "Private key file " + k.Path
 }
 

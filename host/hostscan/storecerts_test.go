@@ -38,7 +38,7 @@ func TestStoreCertificates(t *testing.T) {
 		report.StoreCertificatesLeftOut[1].Reason != leftMachine {
 		t.Errorf("left out: %+v", report.StoreCertificatesLeftOut)
 	}
-	if CertificateFileItem(c) != "Certificate in Windows store Certificate Enrollment Requests (Issuing CA)" {
-		t.Errorf("item: %s", CertificateFileItem(c))
+	if certificateFileItem(c) != "Certificate in Windows store Certificate Enrollment Requests (Issuing CA)" {
+		t.Errorf("item: %s", certificateFileItem(c))
 	}
 }

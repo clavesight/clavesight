@@ -268,7 +268,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		}
 		part := PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + JavaLibraryPart(l) + ")",
 			Path: JavaLibraryPath(l), usedFile: l.Archive}
-		primitive := BouncyCastleTLSPrimitive(l)
+		primitive := bouncyCastleTLSPrimitive(l)
 		switch primitive {
 		case java.PrimitiveBCTLSFirst:
 			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 first by default"
