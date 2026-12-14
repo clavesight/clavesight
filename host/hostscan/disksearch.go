@@ -46,14 +46,14 @@ import (
 )
 
 // collectDisk runs the disk search and adds what it finds to the report.
-func collectDisk(report *Report, root string, starts, exclude []string, includeCaches bool) {
+func collectDisk(report *Report, found *collection, root string, starts, exclude []string, includeCaches bool) {
 	for _, path := range exclude {
 		if _, err := os.Stat(inRoot(root, path)); errors.Is(err, fs.ErrNotExist) {
 			report.Notes = append(report.Notes, "-skip-path: "+path+" does not exist on this machine.")
 		}
 	}
 
-	d := newDiskVisitor(report, root)
+	d := newDiskVisitor(report, found, root)
 
 	if libfiles.Uses32BitView() {
 		report.Notes = append(report.Notes,
@@ -85,6 +85,7 @@ func collectDisk(report *Report, root string, starts, exclude []string, includeC
 // file. What it finds goes straight into the report.
 type diskVisitor struct {
 	report *Report
+	found  *collection // files noted for later parts of the scan
 	root   string
 	fipsOn bool
 
@@ -101,9 +102,10 @@ type diskVisitor struct {
 
 // newDiskVisitor gets ready to search, knowing what was already found in the
 // usual places.
-func newDiskVisitor(report *Report, root string) *diskVisitor {
+func newDiskVisitor(report *Report, found *collection, root string) *diskVisitor {
 	d := &diskVisitor{
 		report:          report,
+		found:           found,
 		root:            root,
 		fipsOn:          report.FIPSMode == sysconfig.FIPSOn,
 		seenLibraries:   map[string]bool{},
@@ -225,7 +227,7 @@ func (d *diskVisitor) readEmbedded(path, full string) bool {
 	inside, _ := libfiles.MayEmbed(path)
 	if inside == libfiles.InsideNode && containers.Top(path) == "" && !d.seenLibraries["node-list:"+real] {
 		d.seenLibraries["node-list:"+real] = true
-		d.report.nodeLists = append(d.report.nodeLists, path)
+		d.found.nodeLists = append(d.found.nodeLists, path)
 	}
 	f, found, err := libfiles.IdentifyEmbedded(real, inside)
 	if err != nil {
@@ -293,7 +295,7 @@ func (d *diskVisitor) readProgram(path, full string) bool {
 		program.Path = path
 		d.report.GoPrograms = append(d.report.GoPrograms, goProgramFrom(program))
 		if program.RootList && containers.Top(path) == "" {
-			d.report.goRootLists = append(d.report.goRootLists, path)
+			d.found.goRootLists = append(d.found.goRootLists, path)
 		}
 	}
 	return true
@@ -316,16 +318,16 @@ func (d *diskVisitor) collectForLater(path string, entry fs.DirEntry) {
 	// CA bundles that programs carry (truststore.AddBundles). Those in
 	// containers are not read.
 	if truststore.MayBeBundle(path) && containers.Top(path) == "" {
-		d.report.caBundles = append(d.report.caBundles, path)
+		d.found.caBundles = append(d.found.caBundles, path)
 	}
 	// Certificate and private key files, for the inventory (diskcerts.go):
 	// read once the trust stores are known.
 	if mayBeInventoryFile(path) {
-		addInventoryFile(d.report, path)
+		addInventoryFile(d.found, path)
 	}
 	// RubyGems' own certificates for rubygems.org, one file each.
 	if truststore.IsRubyGemsCertificate(path) && containers.Top(path) == "" {
-		d.report.rubyCerts = append(d.report.rubyCerts, path)
+		d.found.rubyCerts = append(d.found.rubyCerts, path)
 	}
 }
 
@@ -372,7 +374,7 @@ func (d *diskVisitor) readBuiltIn(path, full, name string, entry fs.DirEntry) {
 		f.Path = path
 		d.addLibrary(f)
 		if f.Description == libfiles.InsideChromium && containers.Top(path) == "" {
-			d.report.chromiumLists = append(d.report.chromiumLists, path)
+			d.found.chromiumLists = append(d.found.chromiumLists, path)
 		}
 	}
 }

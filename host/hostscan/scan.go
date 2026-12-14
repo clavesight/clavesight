@@ -88,6 +88,8 @@ func Scan(options Options) *Report {
 
 	// The parts, in order (collect.go), then the policy's verdicts
 	// (apply.go).
+	// What one part finds for a later part to read (collection.go).
+	found := newCollection()
 	libraries := collectLibraries(report, options.root)
 	collectConfiguration(report, options.root, libraries)
 	collectWindows(report) // windows.go; nothing on other systems
@@ -100,16 +102,16 @@ func Scan(options Options) *Report {
 	if options.root == "/" && len(starts) == 0 {
 		starts, mounted, release = mountContainers(report)
 	}
-	defer func() { release() }()                                                        // also if the scan fails part-way
-	collectDisk(report, options.root, starts, options.SkipPaths, options.IncludeCaches) // disksearch.go
+	defer func() { release() }()                                                               // also if the scan fails part-way
+	collectDisk(report, found, options.root, starts, options.SkipPaths, options.IncludeCaches) // disksearch.go
 	report.DiskSearch.WholeDisk = len(options.SearchPaths) == 0
 	// The trust stores (truststore.go), after the Java installations
 	// (also those the disk search found), whose own lists are among them;
 	// a root is expired if it was when the scan started.
-	trusted := collectTrustStores(report, options.root, libraries, started)
-	collectCertificates(report, options.root, trusted, started)     // certificates.go
-	collectCertificateFiles(report, options.root, trusted, started) // diskcerts.go: needs both
-	collectStoreCertificates(report, trusted, started)              // storecerts.go: Windows only
+	trusted := collectTrustStores(report, found, options.root, libraries, started)
+	collectCertificates(report, found, options.root, trusted, started)     // certificates.go
+	collectCertificateFiles(report, found, options.root, trusted, started) // diskcerts.go: needs both
+	collectStoreCertificates(report, trusted, started)                     // storecerts.go: Windows only
 	if (runtime.GOOS == "linux" && options.root == "/") || (runtime.GOOS == "windows" && options.root == "") {
 		collectDiskEncryption(report, options.root) // diskcrypt.go
 	}
@@ -125,8 +127,9 @@ func Scan(options Options) *Report {
 	if options.root == "/" || options.root == "" {
 		processes = collectRunning(report)
 	}
-	summariseReadiness(report, libraries, processes) // readiness.go: needs the packages
-	renameMounted(report, mounted)                   // containers.go: before naming
+	markServiceUse(report, found.containerRuns, processes) // certificates.go: whether each certificate's service runs
+	summariseReadiness(report, libraries, processes)       // readiness.go: needs the packages and the above
+	renameMounted(report, mounted)                         // containers.go: before naming
 	release()
 	release = func() {}
 	nameContainers(report, options.root) // containers.go

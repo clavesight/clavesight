@@ -148,7 +148,7 @@ func mayBeInventoryFile(path string) bool {
 // addInventoryFile is called by the disk search for a file whose name
 // suits the inventory: it is kept for reading later, or counted as left
 // out by where it is.
-func addInventoryFile(report *Report, path string) {
+func addInventoryFile(found *collection, path string) {
 	reason := ""
 	switch {
 	case truststore.MayBeBundle(path) || truststore.IsRubyGemsCertificate(path):
@@ -159,18 +159,15 @@ func addInventoryFile(report *Report, path string) {
 		reason = leftOutByFolder(path)
 	}
 	if reason != "" {
-		countLeftOut(report, reason)
+		countLeftOut(found, reason)
 		return
 	}
-	report.inventoryFiles = append(report.inventoryFiles, path)
+	found.inventoryFiles = append(found.inventoryFiles, path)
 }
 
 // countLeftOut counts a file left out.
-func countLeftOut(report *Report, reason string) {
-	if report.inventoryLeftOut == nil {
-		report.inventoryLeftOut = map[string]int{}
-	}
-	report.inventoryLeftOut[reason]++
+func countLeftOut(found *collection, reason string) {
+	found.inventoryLeftOut[reason]++
 }
 
 // leftOutByFolder says why a file is left out by the folders it is in, or
@@ -223,7 +220,7 @@ func fileOwner(path string) string {
 
 // collectCertificateFiles reads the files the disk search kept, now that
 // the trust stores and the machine's certificates are known.
-func collectCertificateFiles(report *Report, root string, trusted *truststore.Result, now time.Time) {
+func collectCertificateFiles(report *Report, found *collection, root string, trusted *truststore.Result, now time.Time) {
 	known := knownCertificates(report, trusted) // fingerprint: why it is left out
 	// The machine's certificates' key files (on Linux and FreeBSD the
 	// provider is the key file's path): shown with them already.
@@ -234,7 +231,7 @@ func collectCertificateFiles(report *Report, root string, trusted *truststore.Re
 		}
 	}
 
-	paths := append([]string{}, report.inventoryFiles...)
+	paths := append([]string{}, found.inventoryFiles...)
 	sort.Strings(paths)
 	pairs := keyPairs(paths)
 
@@ -256,7 +253,7 @@ func collectCertificateFiles(report *Report, root string, trusted *truststore.Re
 			case err == nil:
 				key = &described
 			case errors.Is(err, os.ErrPermission):
-				countLeftOut(report, leftUnreadable)
+				countLeftOut(found, leftUnreadable)
 				continue
 			case keyfiles.MayBeKey(path):
 				continue // not a key in a known form
@@ -280,12 +277,12 @@ func collectCertificateFiles(report *Report, root string, trusted *truststore.Re
 		}
 		switch {
 		case errors.Is(err, os.ErrPermission):
-			countLeftOut(report, leftUnreadable)
+			countLeftOut(found, leftUnreadable)
 			continue
 		case err != nil:
 			continue // no certificate in it
 		case file.Bundle:
-			countLeftOut(report, leftBundles)
+			countLeftOut(found, leftBundles)
 			continue
 		case file.Encrypted:
 			report.CertificateFiles = append(report.CertificateFiles, CertificateFile{
@@ -317,17 +314,17 @@ func collectCertificateFiles(report *Report, root string, trusted *truststore.Re
 		if listed == 0 { // every one is listed elsewhere
 			switch {
 			case reasons[leftMachine]:
-				countLeftOut(report, leftMachine)
+				countLeftOut(found, leftMachine)
 			case reasons[leftTrusted]:
-				countLeftOut(report, leftTrusted)
+				countLeftOut(found, leftTrusted)
 			default:
-				countLeftOut(report, leftRefused)
+				countLeftOut(found, leftRefused)
 			}
 		}
 	}
 
 	for _, reason := range leftOutOrder {
-		if count := report.inventoryLeftOut[reason]; count > 0 {
+		if count := found.inventoryLeftOut[reason]; count > 0 {
 			report.FilesLeftOut = append(report.FilesLeftOut, FilesLeftOut{Reason: reason, Files: count})
 		}
 	}

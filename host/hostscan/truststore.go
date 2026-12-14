@@ -174,7 +174,7 @@ const (
 // collectTrustStores reads the trust stores: on Windows the registry's,
 // elsewhere the files of the system's store and of each OpenSSL. It returns
 // what it read, for finding the issuers of the machine's own certificates.
-func collectTrustStores(report *Report, root string, libraries []libfiles.Found, now time.Time) *truststore.Result {
+func collectTrustStores(report *Report, found *collection, root string, libraries []libfiles.Found, now time.Time) *truststore.Result {
 	var read *truststore.Result
 	var folders []string
 	var users map[string][]string
@@ -192,11 +192,11 @@ func collectTrustStores(report *Report, root string, libraries []libfiles.Found,
 	for _, j := range report.Java {
 		read.AddJavaStore(root, j.Path, inContainer(names, root, j.Path))
 	}
-	read.AddBundles(root, report.caBundles) // found by the disk search
-	read.AddNodeLists(root, report.nodeLists)
-	read.AddGoLists(root, report.goRootLists)
-	read.AddChromiumLists(root, report.chromiumLists)
-	read.AddRubyGems(root, report.rubyCerts)
+	read.AddBundles(root, found.caBundles) // found by the disk search
+	read.AddNodeLists(root, found.nodeLists)
+	read.AddGoLists(root, found.goRootLists)
+	read.AddChromiumLists(root, found.chromiumLists)
+	read.AddRubyGems(root, found.rubyCerts)
 	read.MarkLinks(root) // which other names are links, which copies
 	addTrustStores(report, read, folders, users, now)
 	return read

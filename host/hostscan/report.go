@@ -31,7 +31,6 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/java"
-	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/tpm"
 	"github.com/clavesight/clavesight/policy"
 )
@@ -39,30 +38,6 @@ import (
 // Report is the result of scanning one machine. Its JSON form is what
 // "clavesight host -json" prints and what the results file stores.
 type Report struct {
-	// caBundles are the CA bundle files the disk search found (read later,
-	// with the trust stores).
-	caBundles []string
-	// nodeLists are the Node.js programs the disk search found, which carry
-	// a list of root certificates of their own.
-	nodeLists []string
-	// goRootLists are the Go programs the disk search found that carry
-	// Go's fallback list of root certificates.
-	goRootLists []string
-	// chromiumLists are the programs the disk search found with Chromium's
-	// own list of root certificates in them.
-	chromiumLists []string
-	// containerRuns are the programs running in each container whose
-	// certificates were read, by the container's name.
-	containerRuns map[string]*running.Result
-	// rubyCerts are the certificate files of RubyGems' ssl_certs folders.
-	rubyCerts []string
-	// inventoryFiles are the certificate and private key files the disk
-	// search found (read later, by diskcerts.go, once the trust stores and
-	// the machine's certificates are known), and inventoryLeftOut counts
-	// those left out by where they are.
-	inventoryFiles   []string
-	inventoryLeftOut map[string]int
-
 	// Mode is always "host", so JSON readers can tell these reports from
 	// server reports and client reports ("client").
 	Mode string `json:"mode"`

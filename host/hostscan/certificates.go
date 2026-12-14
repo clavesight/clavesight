@@ -138,7 +138,7 @@ type CertificateLink struct {
 // collectCertificates reads the machine's own certificates: on Windows the
 // registry's stores, elsewhere the usual certificate files under root.
 // trusted is what the trust stores held, for finding issuers.
-func collectCertificates(report *Report, root string, trusted *truststore.Result, now time.Time) {
+func collectCertificates(report *Report, found *collection, root string, trusted *truststore.Result, now time.Time) {
 	var read *certificates.Result
 	pool := []*x509.Certificate{}
 	if runtime.GOOS == "windows" {
@@ -153,7 +153,7 @@ func collectCertificates(report *Report, root string, trusted *truststore.Result
 	}
 	report.Problems = append(report.Problems, read.Problems...)
 	report.Certificates = describeCertificates(read, now)
-	collectContainerCertificates(report, root, pool, now)
+	collectContainerCertificates(report, found, root, pool, now)
 }
 
 // collectContainerCertificates does the same inside each running container
@@ -163,12 +163,12 @@ func collectCertificates(report *Report, root string, trusted *truststore.Result
 // sharing its file system, and the ports of its network), so a certificate
 // says whether its service runs. The chain is followed through the host's
 // certificates only: a container's own trust store is not read.
-func collectContainerCertificates(report *Report, root string, pool []*x509.Certificate, now time.Time) {
+func collectContainerCertificates(report *Report, found *collection, root string, pool []*x509.Certificate, now time.Time) {
 	if runtime.GOOS != "linux" || root != "/" {
 		return
 	}
-	found := containers.FindRunning()
-	for _, container := range found {
+	runningContainers := containers.FindRunning()
+	for _, container := range runningContainers {
 		read := certificates.ReadFiles(container.Root, pool)
 		for _, problem := range read.Problems {
 			report.Problems = append(report.Problems, container.Name+": "+problem)
@@ -179,14 +179,11 @@ func collectContainerCertificates(report *Report, root string, pool []*x509.Cert
 		}
 		report.Certificates = append(report.Certificates, entries...)
 		if processes, err := running.ReadContainer(container.Pid); err == nil {
-			if report.containerRuns == nil {
-				report.containerRuns = map[string]*running.Result{}
-			}
-			report.containerRuns[container.Name] = &processes
+			found.containerRuns[container.Name] = &processes
 		}
 	}
-	if len(found) > 0 {
-		report.Notes = append(report.Notes, "Running containers found: "+strconv.Itoa(len(found))+
+	if len(runningContainers) > 0 {
+		report.Notes = append(report.Notes, "Running containers found: "+strconv.Itoa(len(runningContainers))+
 			". Their own certificates and the services' certificates in them are read as the container sees them "+
 			"(see Container); stopped containers and images are not.")
 	}
@@ -480,14 +477,14 @@ func bestUse(services []CertificateService) string {
 // whether it was running: a process of the service's program is (and on
 // which ports it listens). processes is nil when running programs were not
 // read. "Not seen" means something only if everything could be seen.
-func markServiceUse(report *Report, hostProcesses *running.Result) {
+func markServiceUse(report *Report, containerRuns map[string]*running.Result, hostProcesses *running.Result) {
 	hostComplete := hostProcesses != nil && report.Machine.Administrator == "yes" && hostProcesses.Hidden == 0
 	for i := range report.Certificates {
 		// A certificate in a container is judged by what runs in that
 		// container.
 		processes, complete := hostProcesses, hostComplete
 		if name := report.Certificates[i].Container; name != "" {
-			processes = report.containerRuns[name]
+			processes = containerRuns[name]
 			complete = processes != nil && processes.Hidden == 0
 		}
 		if processes == nil {

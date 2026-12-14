@@ -172,7 +172,6 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 	for _, f := range libraries {
 		byPath[f.Path] = f
 	}
-	markServiceUse(report, processes) // certificates.go
 	r := &PQReadiness{Parts: []PQPart{}}
 	policyTLS, policyTLSWhy := policyAllows(report.CryptoPolicy, "TLS")
 	policySSH, policySSHWhy := policyAllows(report.CryptoPolicy, "SSH")

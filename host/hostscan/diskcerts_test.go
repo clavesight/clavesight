@@ -78,15 +78,16 @@ func TestCertificateFiles(t *testing.T) {
 
 	report := &Report{Certificates: []MachineCertificate{{SHA256Fingerprint: "elsewhere",
 		KeyLocation: certificates.KeyFile, KeyProvider: machineKeyPath}}}
+	found := newCollection()
 	filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
 		if err == nil && entry.Type().IsRegular() && mayBeInventoryFile(path) {
-			addInventoryFile(report, path)
+			addInventoryFile(found, path)
 		}
 		return nil
 	})
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}},
 		RefusedCAs: map[string]string{truststore.Fingerprint(refusedCert): "/etc/ssl/untrusted/refused.pem"}}
-	collectCertificateFiles(report, "/", trusted, time.Now())
+	collectCertificateFiles(report, found, "/", trusted, time.Now())
 	classify(report, policy.Default())
 
 	byPath := map[string][]CertificateFile{}
