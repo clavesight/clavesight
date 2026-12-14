@@ -17,7 +17,7 @@ import (
 //     as Java 18 and later ship cacerts;
 //   - keytool-pkcs12-password: PKCS #12 with keytool's defaults, whose
 //     certificates are encrypted with the password.
-func readTestdata(t *testing.T, name string) []byte {
+func readTestdata(t testing.TB, name string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {

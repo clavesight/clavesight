@@ -16,7 +16,7 @@ import (
 )
 
 // newRoot makes a self-signed P-256 root certificate (DER).
-func newRoot(t *testing.T, name string) []byte {
+func newRoot(t testing.TB, name string) []byte {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

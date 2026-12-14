@@ -15,7 +15,7 @@ import (
 )
 
 // certPEM makes a certificate (a CA, or not) and returns it as PEM.
-func certPEM(t *testing.T, name string, ca bool) []byte {
+func certPEM(t testing.TB, name string, ca bool) []byte {
 	t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	template := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: name},
