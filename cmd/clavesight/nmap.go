@@ -10,7 +10,8 @@ package main
 // What is taken from nmap's output:
 //
 //   - Only open ports. Closed and filtered ports are skipped.
-//   - Every open TCP port. Of UDP ports, only 443 (QUIC, for HTTP/3), 1194
+//   - Every open TCP port. Of UDP ports, only 443 (QUIC, for HTTP/3; if
+//     QUIC does not answer, the scan tries DTLS there too), 1194
 //     (OpenVPN) and 500 and 4500 (IKE, for IPsec VPNs), which may be
 //     "open|filtered": an IKE server that ignores strangers looks the same
 //     as a filtered port, and clavesight can report on that itself. Other

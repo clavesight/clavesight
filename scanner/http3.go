@@ -65,6 +65,7 @@ func checkHTTP3(report *Report, options Options) {
 
 	next := options
 	next.Protocol = ProtocolQUIC
+	next.advertisedQUIC = true
 	next.Port = port
 	if host != options.Host {
 		next.Host = host

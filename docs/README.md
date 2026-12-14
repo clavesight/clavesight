@@ -377,7 +377,16 @@ Some notes:
   SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, P-256, P-384 and P-521. It
   shows only the cipher suite the server picked, and no signature schemes.
   The service is named after the protocols the server accepts; a port can
-  have several (IIS and SMB over QUIC on Windows).
+  have several (IIS and SMB over QUIC on Windows). If nothing answers as
+  QUIC, one DTLS hello is sent to the same port, because UDP 443 is used
+  for DTLS too (a TURN relay for video calls, for example). If a DTLS
+  server answers, the port is scanned as DTLS and the report says why; if
+  not, the report says neither answered. An SSL VPN's DTLS channel
+  (Cisco AnyConnect, ocserv, Fortinet) answers only clients that have
+  logged in, so it stays silent: its keys are agreed over TLS on the VPN's
+  TCP port, which is the one to scan. The DTLS check costs one more wait
+  for the timeout, and only on a silent port. QUIC advertised by a web
+  server is not checked for DTLS.
   If ML-KEM offers get no answer, readiness is "unknown": a server or
   firewall may be mishandling their larger first message (for nginx, check
   that `listen ... quic` has `reuseport`).
@@ -809,7 +818,11 @@ header, clavesight scans the QUIC service too, as part of the same scan:
   answer and names both, for example `partly protected (TLS protected,
   QUIC exposed)`;
 - the readiness report (`-from`) gives the QUIC service a line of its own,
-  `www.example.com:443, QUIC on UDP port 443`, after the server's line;
+  `www.example.com:443, QUIC on UDP port 443`, after the server's line.
+  If the same QUIC service was also scanned on its own (a
+  `protocol=quic` line, as `nmap-to-list` writes for UDP port 443), only
+  that scan's line is shown, so the service is not listed twice. The
+  results file keeps both scans, as they were made;
 - the CBOM holds both, with the QUIC protocol named `TLS 1.3 (QUIC on
   www.example.com UDP port 443)`.
 
@@ -920,7 +933,8 @@ below): `nmap ... -oX - | clavesight nmap-to-list - | clavesight -targets -`.
 What goes into the list:
 
 - **Which ports:** every open TCP port. QUIC on UDP port 443 (written with
-  `protocol=quic`), and IKE on UDP ports 500 and 4500 and OpenVPN on UDP
+  `protocol=quic`; if QUIC does not answer there, the scan tries DTLS),
+  and IKE on UDP ports 500 and 4500 and OpenVPN on UDP
   1194, are included too; that needs an nmap UDP scan (`-sU`, as
   administrator).
 - **Which name:** if you gave nmap host names, those names are used, so

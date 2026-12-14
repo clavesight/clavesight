@@ -74,6 +74,10 @@ type Scanner struct {
 	// Applications is filled in by Scan: the protocols the server speaks
 	// inside QUIC ("h3", "doq", "smb"). Empty if there was no handshake.
 	Applications []string
+
+	// NoAnswer is set by Scan when nothing answered at all, so the caller
+	// can try something else on the port (UDP 443 may be DTLS, not QUIC).
+	NoAnswer bool
 }
 
 // Scan scans the server and returns the report. Problems are listed in the
@@ -108,6 +112,7 @@ func (s *Scanner) Scan() *tlsscan.Report {
 	if err != nil {
 		report := tlsscan.NewTLS13Report(s.ServerName, false)
 		if errors.Is(err, context.DeadlineExceeded) {
+			s.NoAnswer = true
 			report.Problems = append(report.Problems, "no QUIC answer: the server may not offer QUIC on this port, or UDP may be blocked on the way")
 		} else {
 			problem := "the server answered but the QUIC handshake failed: " + err.Error()

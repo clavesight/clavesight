@@ -142,3 +142,29 @@ func TestCertificatesAreInformation(t *testing.T) {
 		}
 	}
 }
+
+func TestQUICScannedTwiceHasOneLine(t *testing.T) {
+	// A list made by nmap-to-list has both "web.example 443" (whose web
+	// server advertises HTTP/3, so its QUIC is scanned too) and
+	// "web.example 443 protocol=quic". The QUIC service gets one line.
+	ready := tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768")
+	advertised := &scanner.Report{Protocol: scanner.ProtocolQUIC, TLS: ready,
+		Target: scanner.Target{Host: "web.example", Port: "443", IPAddress: "192.0.2.7"}}
+	servers := []results.Record{
+		server("web.example", "192.0.2.7", scanner.Report{Protocol: scanner.ProtocolTLS, TLS: ready, QUICScan: advertised}),
+		server("web.example", "192.0.2.7", scanner.Report{Protocol: scanner.ProtocolQUIC, TLS: ready}),
+	}
+	names := []string{}
+	for _, item := range Build(servers, nil, nil, nil, "results.jsonl").Servers {
+		names = append(names, item.Name)
+	}
+	if len(names) != 2 || strings.Count(strings.Join(names, "|"), "QUIC") != 1 {
+		t.Errorf("lines: %q, want the TCP server and one QUIC line", names)
+	}
+
+	// On another site it is another service, so both stay.
+	servers[1].Site = "london"
+	if count := len(Build(servers, nil, nil, nil, "results.jsonl").Servers); count != 3 {
+		t.Errorf("%d lines, want 3 when the separate scan is of another site", count)
+	}
+}

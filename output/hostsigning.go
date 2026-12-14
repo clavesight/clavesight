@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // writeSigningKeys lists the package-signing keys.
@@ -206,7 +207,7 @@ func writeAuthorizedKeys(text *document, a *hostscan.AuthorizedKeys) {
 	for _, kind := range a.Kinds {
 		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
 	}
-	summary := howMany(a.Keys, "key", "keys") + " for " + howMany(a.Users, "user", "users")
+	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
 	if len(counts) > 0 {
 		summary += ": " + strings.Join(counts, ", ")
 	}
@@ -234,18 +235,10 @@ func writeAuthorizedKeys(text *document, a *hostscan.AuthorizedKeys) {
 	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
 		"every SSH key in use today is quantum-vulnerable, and OpenSSH has no post-quantum key type for logging in yet"}
 	if a.NotRead > 0 {
-		notes = append(notes, "the key files of "+howMany(a.NotRead, "user", "users")+" could not be read (run as root)")
+		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
 	}
 	if a.Command != "" {
 		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
 	}
 	noteAt(text, 6, strings.Join(notes, "; ")+".")
-}
-
-// howMany writes a count with the right word after it: "1 user", "3 users".
-func howMany(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
 }

@@ -141,8 +141,10 @@ func listLine(entry nmapEntry) string {
 	if strings.Contains(entry.Host, ":") { // an IPv6 address
 		line = "[" + entry.Host + "]:" + entry.Port
 	}
-	// UDP 443 is HTTP/3, which has a protocol of its own. (IKE and OpenVPN
-	// on UDP are recognised from their ports.)
+	// UDP 443 is usually HTTP/3, which has a protocol of its own. If QUIC
+	// does not answer, the scan tries DTLS on the port itself (see
+	// scanner/dtlsinstead.go). (IKE and OpenVPN on UDP are recognised from
+	// their ports.)
 	if entry.Transport == "udp" && entry.Port == "443" {
 		line += " protocol=" + scanner.ProtocolQUIC
 	}

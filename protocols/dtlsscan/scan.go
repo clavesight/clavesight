@@ -18,6 +18,7 @@
 package dtlsscan
 
 import (
+	"crypto/tls"
 	"net"
 	"sync/atomic"
 	"time"
@@ -82,6 +83,41 @@ func (s *Scanner) Scan() *tlsscan.Report {
 				"which this scan cannot see (its length and how it is shared decide how strong it is).")
 	}
 	return report
+}
+
+// Answers sends one DTLS 1.2 ClientHello and says whether anything DTLS
+// came back: a ServerHello, a request for a cookie or even a refusal (an
+// alert). It costs one timeout when nothing is there, where a full scan
+// of a silent port waits once for every check. It is used before scanning
+// a UDP port that was expected to be QUIC but did not answer as QUIC.
+//
+// The ClientHello is Go's own (crypto/tls), passed through the same
+// translating connection the scan uses (conn.go). No handshake is
+// completed: the connection refuses everything after the ClientHello.
+func (s *Scanner) Answers() bool {
+	if s.Timeout == 0 {
+		s.Timeout = 5 * time.Second
+	}
+	udp, err := net.DialTimeout("udp", s.Address, s.Timeout)
+	if err != nil {
+		return false
+	}
+	defer udp.Close()
+	var answered atomic.Bool
+	var roundTrip atomic.Int64
+	translated := newConn(udp, &answered, &roundTrip)
+	serverName := s.ServerName
+	if serverName == "" && net.ParseIP(s.Host) == nil {
+		serverName = s.Host
+	}
+	client := tls.Client(translated, &tls.Config{
+		ServerName:         serverName,
+		InsecureSkipVerify: true,             // nothing is trusted or sent; only "did it answer?" matters
+		MaxVersion:         tls.VersionTLS12, // DTLS 1.2, which almost every DTLS server speaks
+	})
+	_ = client.SetDeadline(time.Now().Add(s.Timeout))
+	_ = client.Handshake() // it always fails: only the answer matters
+	return answered.Load()
 }
 
 // onlyPlainPSK is true if the server accepted cipher suites and every one is

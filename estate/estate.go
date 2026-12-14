@@ -150,6 +150,17 @@ func Build(servers, clients, hosts []results.Record, failed []string, source str
 		}
 	}
 
+	// QUIC services scanned on their own (a "protocol=quic" line, often
+	// written by nmap-to-list for UDP port 443). The same service may also
+	// have been scanned because a web server advertised it; that copy is
+	// then left out below, so each QUIC service has one line.
+	scannedOnItsOwn := map[string]bool{}
+	for _, record := range servers {
+		if record.Server.Protocol == scanner.ProtocolQUIC {
+			scannedOnItsOwn[results.ServerKey(record)] = true
+		}
+	}
+
 	for _, record := range servers {
 		// A server that redirected to another (-follow-redirects) has the
 		// other's scan inside its report, and a web server the scan of the
@@ -166,7 +177,7 @@ func Build(servers, clients, hosts []results.Record, failed []string, source str
 		}
 		for server := record.Server; server != nil; server = server.RedirectScan {
 			addLine(server, name)
-			if quic := server.QUICScan; quic != nil {
+			if quic := server.QUICScan; quic != nil && !alsoOnItsOwn(record, quic, scannedOnItsOwn) {
 				// "www.example.com:443, QUIC on UDP port 443", naming the
 				// host only when the advert pointed to another one.
 				where := "UDP port " + quic.Target.Port
@@ -367,4 +378,13 @@ func combine(answers ...string) string {
 		return Yes
 	}
 	return None
+}
+
+// alsoOnItsOwn says whether a QUIC scan made because a web server
+// advertised it is the same service as one scanned on its own: the same
+// host, port, server name sent, site and machine (results.ServerKey).
+func alsoOnItsOwn(record results.Record, quic *scanner.Report, scannedOnItsOwn map[string]bool) bool {
+	copied := record
+	copied.Server = quic
+	return scannedOnItsOwn[results.ServerKey(copied)]
 }

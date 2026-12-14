@@ -51,6 +51,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/wording"
 )
 
 // BuildHost makes a CycloneDX CBOM from one host report.
@@ -1210,12 +1211,12 @@ func authorizedKeyProperties(a *hostscan.AuthorizedKeys) []Property {
 	for _, kind := range a.Kinds {
 		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
 	}
-	summary := howMany(a.Keys, "key", "keys") + " for " + howMany(a.Users, "user", "users")
+	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
 	if len(counts) > 0 {
 		summary += ": " + strings.Join(counts, ", ")
 	}
 	if a.NotRead > 0 {
-		summary += "; the files of " + howMany(a.NotRead, "user", "users") + " not read"
+		summary += "; the files of " + wording.Count(a.NotRead, "user") + " not read"
 	}
 	properties := []Property{{"clavesight:ssh-authorized-keys", summary}}
 	for _, k := range a.Poor {
@@ -1302,12 +1303,4 @@ func inContainer(c hostscan.MachineCertificate) string {
 		return ""
 	}
 	return ", in " + c.Container
-}
-
-// howMany writes a count with the right word after it: "1 user", "3 users".
-func howMany(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
 }

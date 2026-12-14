@@ -461,3 +461,25 @@ func TestSilenceIsAskedAgain(t *testing.T) {
 		t.Errorf("cipher suites: %+v problems: %v", report.CipherSuites, report.Problems)
 	}
 }
+
+func TestAnswers(t *testing.T) {
+	// A DTLS server answers.
+	address := startStandIn(t)
+	if !(&Scanner{Address: address, Host: "127.0.0.1", Timeout: 2 * time.Second}).Answers() {
+		t.Error("the stand-in server did not count as answering")
+	}
+
+	// A UDP port where something listens but never replies.
+	silent, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	started := time.Now()
+	if (&Scanner{Address: silent.LocalAddr().String(), Host: "127.0.0.1", Timeout: 300 * time.Millisecond}).Answers() {
+		t.Error("a silent port counted as answering")
+	}
+	if taken := time.Since(started); taken > 2*time.Second {
+		t.Errorf("a silent port took %v, not about one timeout", taken)
+	}
+}

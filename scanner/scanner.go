@@ -162,6 +162,11 @@ type Options struct {
 	// visited lists the servers ("host port") already scanned in a chain
 	// of redirects. It is used only inside this package.
 	visited []string
+
+	// advertisedQUIC is set when the QUIC scan was asked for by a web
+	// server's HTTP/3 advert (http3.go). Such a port is known to be QUIC,
+	// so silence there is not followed by a DTLS check (see dtlsinstead.go).
+	advertisedQUIC bool
 }
 
 // Report is the complete result of scanning one server. Normally exactly
@@ -353,6 +358,10 @@ func Scan(options Options) (*Report, error) {
 	case ProtocolQUIC:
 		s := &quicscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 		report.TLS = s.Scan()
+		if s.NoAnswer && !options.advertisedQUIC {
+			// Nothing spoke QUIC: perhaps it is DTLS (see dtlsInstead).
+			dtlsInstead(report, options, address)
+		}
 		options.Policy.ApplyTLS(report.TLS)
 		// Say what actually answered, rather than guessing from the port.
 		names := []string{}
