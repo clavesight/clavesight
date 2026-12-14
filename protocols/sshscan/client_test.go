@@ -17,7 +17,7 @@ import (
 // loopbackPair returns the two ends of a real local TCP connection. (A
 // net.Pipe would not do: it has no buffer, so both sides sending their
 // banners at once would wait for each other for ever.)
-func loopbackPair(t *testing.T) (net.Conn, net.Conn) {
+func loopbackPair(t testing.TB) (net.Conn, net.Conn) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

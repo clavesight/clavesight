@@ -19,7 +19,7 @@ import (
 
 // loopbackPair returns the two ends of a local TCP connection. (net.Pipe
 // would not do: it has no buffer, and both sides sometimes write at once.)
-func loopbackPair(t *testing.T) (net.Conn, net.Conn) {
+func loopbackPair(t testing.TB) (net.Conn, net.Conn) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
