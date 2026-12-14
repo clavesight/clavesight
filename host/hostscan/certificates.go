@@ -28,12 +28,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/certificates"
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/truststore"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // MachineCertificate is one certificate the machine holds for its own use.
@@ -61,22 +61,22 @@ type MachineCertificate struct {
 
 	// SerialNumber (hexadecimal), the DNS names, the key identifiers (hex)
 	// and Details (everything else the certificate says, the whole
-	// certificate included; see tlsscan.CertificateDetails), as for a
+	// certificate included; see certinfo.CertificateDetails), as for a
 	// server's certificate. JSON and CBOM only.
-	SerialNumber   string                     `json:"serial_number"`
-	DNSNames       []string                   `json:"dns_names,omitempty"`
-	SubjectKeyID   string                     `json:"subject_key_id,omitempty"`
-	AuthorityKeyID string                     `json:"authority_key_id,omitempty"`
-	Details        tlsscan.CertificateDetails `json:"details"`
+	SerialNumber   string                      `json:"serial_number"`
+	DNSNames       []string                    `json:"dns_names,omitempty"`
+	SubjectKeyID   string                      `json:"subject_key_id,omitempty"`
+	AuthorityKeyID string                      `json:"authority_key_id,omitempty"`
+	Details        certinfo.CertificateDetails `json:"details"`
 
 	// PublicKey and the signature are classified separately. A
 	// self-signed certificate's signature is not classified: nothing
 	// relies on it.
-	PublicKey          tlsscan.PublicKeyReport  `json:"public_key"`
-	SignatureAlgorithm string                   `json:"signature_algorithm"`
-	IssuerKey          *tlsscan.PublicKeyReport `json:"issuer_key,omitempty"`
-	SignatureClass     string                   `json:"signature_classification,omitempty"`
-	SignatureReason    string                   `json:"signature_reason,omitempty"`
+	PublicKey          certinfo.PublicKeyReport  `json:"public_key"`
+	SignatureAlgorithm string                    `json:"signature_algorithm"`
+	IssuerKey          *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
+	SignatureClass     string                    `json:"signature_classification,omitempty"`
+	SignatureReason    string                    `json:"signature_reason,omitempty"`
 
 	// Chain is the issuers above it found in the machine's stores, nearest
 	// first, up to a root. ChainComplete says the last one is a root.
@@ -117,23 +117,23 @@ type CertificateService struct {
 
 // CertificateLink is one issuer above a machine certificate.
 type CertificateLink struct {
-	Subject            string                  `json:"subject"`
-	SHA256Fingerprint  string                  `json:"sha256_fingerprint"`
-	Root               bool                    `json:"root,omitempty"`
-	PublicKey          tlsscan.PublicKeyReport `json:"public_key"`
-	SignatureAlgorithm string                  `json:"signature_algorithm"`
-	SignatureClass     string                  `json:"signature_classification,omitempty"`
-	SignatureReason    string                  `json:"signature_reason,omitempty"`
+	Subject            string                   `json:"subject"`
+	SHA256Fingerprint  string                   `json:"sha256_fingerprint"`
+	Root               bool                     `json:"root,omitempty"`
+	PublicKey          certinfo.PublicKeyReport `json:"public_key"`
+	SignatureAlgorithm string                   `json:"signature_algorithm"`
+	SignatureClass     string                   `json:"signature_classification,omitempty"`
+	SignatureReason    string                   `json:"signature_reason,omitempty"`
 
 	// The rest of the certificate, as for MachineCertificate. JSON and
 	// CBOM only.
-	Issuer         string                     `json:"issuer"`
-	SerialNumber   string                     `json:"serial_number"`
-	NotBefore      time.Time                  `json:"not_before"`
-	NotAfter       time.Time                  `json:"not_after"`
-	SubjectKeyID   string                     `json:"subject_key_id,omitempty"`
-	AuthorityKeyID string                     `json:"authority_key_id,omitempty"`
-	Details        tlsscan.CertificateDetails `json:"details"`
+	Issuer         string                      `json:"issuer"`
+	SerialNumber   string                      `json:"serial_number"`
+	NotBefore      time.Time                   `json:"not_before"`
+	NotAfter       time.Time                   `json:"not_after"`
+	SubjectKeyID   string                      `json:"subject_key_id,omitempty"`
+	AuthorityKeyID string                      `json:"authority_key_id,omitempty"`
+	Details        certinfo.CertificateDetails `json:"details"`
 }
 
 // collectCertificates reads the machine's own certificates: on Windows the
@@ -219,13 +219,13 @@ func describeCertificatesIn(read *certificates.Result, now time.Time, container 
 			Uses: certificateUses(c), NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
 			SelfSigned:        isSelfSigned(c),
 			SHA256Fingerprint: truststore.Fingerprint(c), SHA1Thumbprint: own.Thumbprint,
-			PublicKey: tlsscan.DescribePublicKey(c), SignatureAlgorithm: tlsscan.SignatureAlgorithmName(c),
+			PublicKey: certinfo.DescribePublicKey(c), SignatureAlgorithm: certinfo.SignatureAlgorithmName(c),
 			KeyLocation: own.Key, KeyProvider: own.Provider,
 			Chain: []CertificateLink{}, UsedBy: []CertificateService{},
 
 			SerialNumber: c.SerialNumber.Text(16), DNSNames: c.DNSNames,
 			SubjectKeyID: hex.EncodeToString(c.SubjectKeyId), AuthorityKeyID: hex.EncodeToString(c.AuthorityKeyId),
-			Details: tlsscan.DescribeDetails(c),
+			Details: certinfo.DescribeDetails(c),
 		}
 		for _, use := range own.Services {
 			entry.UsedBy = append(entry.UsedBy, CertificateService{Service: use.Service, Config: use.Config, programs: use.Programs, port: use.Port})
@@ -272,11 +272,11 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 		root := isSelfSigned(issuer)
 		links = append(links, CertificateLink{
 			Subject: issuer.Subject.String(), SHA256Fingerprint: fingerprint, Root: root,
-			PublicKey: tlsscan.DescribePublicKey(issuer), SignatureAlgorithm: tlsscan.SignatureAlgorithmName(issuer),
+			PublicKey: certinfo.DescribePublicKey(issuer), SignatureAlgorithm: certinfo.SignatureAlgorithmName(issuer),
 			Issuer: issuer.Issuer.String(), SerialNumber: issuer.SerialNumber.Text(16),
 			NotBefore: issuer.NotBefore, NotAfter: issuer.NotAfter,
 			SubjectKeyID: hex.EncodeToString(issuer.SubjectKeyId), AuthorityKeyID: hex.EncodeToString(issuer.AuthorityKeyId),
-			Details: tlsscan.DescribeDetails(issuer),
+			Details: certinfo.DescribeDetails(issuer),
 		})
 		if root {
 			return links, true
@@ -380,7 +380,7 @@ func postQuantumAnswer(c MachineCertificate) (answer, why string) {
 			parts = append(parts, what+" not recognised")
 		}
 	}
-	keyOf := func(k tlsscan.PublicKeyReport) []string { return policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve) }
+	keyOf := func(k certinfo.PublicKeyReport) []string { return policy.KeyPrimitives(k.Algorithm, k.Bits, k.Curve) }
 	add("key "+keyText(c.PublicKey), keyOf(c.PublicKey))
 	if !c.SelfSigned {
 		add("signature "+policy.SignatureName(c.SignatureAlgorithm), policy.CertificateSignaturePrimitives(c.SignatureAlgorithm))

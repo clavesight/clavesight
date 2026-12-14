@@ -1,8 +1,7 @@
-package tlsscan
+package certinfo
 
 import (
 	"bytes"
-	"crypto/elliptic"
 	"crypto/x509"
 	"encoding/pem"
 	"os"
@@ -27,8 +26,7 @@ func TestSignatureAlgorithmName(t *testing.T) {
 	}
 
 	// A certificate Go knows: unchanged.
-	key := newTestKey(t, elliptic.P256())
-	known := issue(t, "known.test", key, false, nil, nil)
+	known := selfSigned(t)
 	if got := SignatureAlgorithmName(known); got != "ECDSA-SHA256" {
 		t.Errorf("ordinary certificate: got %q, want ECDSA-SHA256", got)
 	}

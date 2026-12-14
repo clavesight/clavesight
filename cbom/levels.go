@@ -37,8 +37,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/pqc"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // cipherFamilies are the cipher primitives' families; the key size is in
@@ -74,7 +74,7 @@ var postQuantumClassical = map[string]int{
 // ("SLH-DSA-SHA2-192s" is 192), and the NIST category follows from it
 // (FIPS 205: 128 is category 1, 192 is 3, 256 is 5).
 func init() {
-	for _, name := range tlsscan.SLHDSAByOID {
+	for _, name := range certinfo.SLHDSAByOID {
 		for level, category := range map[int]int{128: 1, 192: 3, 256: 5} {
 			if strings.Contains(name, "-"+strconv.Itoa(level)) {
 				postQuantumClassical[name] = level

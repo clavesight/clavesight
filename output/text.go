@@ -17,6 +17,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
@@ -382,7 +383,7 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 // algorithm, the key that made it if known, and its classification. A
 // self-signed certificate's signature on itself is not classified, and
 // says so.
-func signatureDescription(algorithm string, issuerKey *tlsscan.PublicKeyReport, selfSigned bool, classification, reason string) string {
+func signatureDescription(algorithm string, issuerKey *certinfo.PublicKeyReport, selfSigned bool, classification, reason string) string {
 	if selfSigned {
 		return policy.SignatureName(algorithm) + " (self-signed: the signature is not relied on, so not classified)"
 	}
@@ -477,7 +478,7 @@ var schemeColumns = []string{"NAME", "ID", verdictColumn}
 
 // describeKey describes a certificate key in a few words, for example
 // "RSA 2048 bits" or "ECDSA P-256".
-func describeKey(key tlsscan.PublicKeyReport) string {
+func describeKey(key certinfo.PublicKeyReport) string {
 	return keyText(key.Algorithm, key.Bits, key.Curve)
 }
 

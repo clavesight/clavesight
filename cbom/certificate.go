@@ -1,6 +1,6 @@
 package cbom
 
-// This file turns a certificate's details (tlsscan.CertificateDetails:
+// This file turns a certificate's details (certinfo.CertificateDetails:
 // its extensions, all its names, where to check it, the certificate
 // itself) into CycloneDX 1.7's certificate fields.
 //
@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/certinfo"
 )
 
 // CertificateExtension is one extension of a certificate. Exactly one of
@@ -40,7 +40,7 @@ var commonExtensions = map[string]bool{
 // order, in CycloneDX's form. dnsNames are the certificate's DNS names
 // (kept with the certificate, not in its details); subjectKeyID and
 // authorityKeyID are its key identifiers in hex.
-func certificateExtensions(details *tlsscan.CertificateDetails, dnsNames []string, subjectKeyID, authorityKeyID string) []CertificateExtension {
+func certificateExtensions(details *certinfo.CertificateDetails, dnsNames []string, subjectKeyID, authorityKeyID string) []CertificateExtension {
 	extensions := []CertificateExtension{}
 	for _, extension := range details.Extensions {
 		if !commonExtensions[extension.Name] {
@@ -70,7 +70,7 @@ func certificateExtensions(details *tlsscan.CertificateDetails, dnsNames []strin
 
 // extensionValue writes the value of one of the extensions CycloneDX
 // names, as text.
-func extensionValue(name string, details *tlsscan.CertificateDetails, dnsNames []string, subjectKeyID, authorityKeyID string) string {
+func extensionValue(name string, details *certinfo.CertificateDetails, dnsNames []string, subjectKeyID, authorityKeyID string) string {
 	switch name {
 	case "basicConstraints":
 		c := details.BasicConstraints

@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/certinfo"
 )
 
 // TestCertificateExtensionValues checks how each of the extensions
 // CycloneDX names is written, in OpenSSL's style.
 func TestCertificateExtensionValues(t *testing.T) {
 	zero := 0
-	details := &tlsscan.CertificateDetails{
-		BasicConstraints:       &tlsscan.BasicConstraints{CA: true, MaxPathLength: &zero},
+	details := &certinfo.CertificateDetails{
+		BasicConstraints:       &certinfo.BasicConstraints{CA: true, MaxPathLength: &zero},
 		KeyUsage:               []string{"digitalSignature", "keyCertSign"},
 		ExtendedKeyUsage:       []string{"serverAuth", "clientAuth"},
 		IPAddresses:            []string{"192.0.2.1"},
@@ -23,7 +23,7 @@ func TestCertificateExtensionValues(t *testing.T) {
 		IssuingCertificateURLs: []string{"http://ca.example/ca.cer"},
 		CRLDistributionPoints:  []string{"http://ca.example/ca.crl"},
 		CertificatePolicies:    []string{"2.23.140.1.2.1"},
-		SignedCertificateTimestamps: []tlsscan.SCTReport{
+		SignedCertificateTimestamps: []certinfo.SCTReport{
 			{LogID: "AAEC", Timestamp: time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)},
 		},
 	}
@@ -31,7 +31,7 @@ func TestCertificateExtensionValues(t *testing.T) {
 		"authorityKeyIdentifier", "subjectKeyIdentifier", "authorityInformationAccess",
 		"certificatePolicies", "crlDistributionPoints", "signedCertificateTimestamp", "nameConstraints"}
 	for _, name := range names {
-		details.Extensions = append(details.Extensions, tlsscan.ExtensionReport{Name: name, OID: "1.2"})
+		details.Extensions = append(details.Extensions, certinfo.ExtensionReport{Name: name, OID: "1.2"})
 	}
 
 	got := certificateExtensions(details, []string{"example.com"}, "0a0b", "")
@@ -67,7 +67,7 @@ func TestCertificateDetailsFilledIn(t *testing.T) {
 	plain := x509Certificate{name: "CN=server", subject: "CN=server", issuer: "CN=ca", fingerprint: "abcd"}
 	full := plain
 	full.serialNumber = "0102"
-	full.details = &tlsscan.CertificateDetails{
+	full.details = &certinfo.CertificateDetails{
 		TBSSHA256: "ef01",
 		DER:       "MIIB",
 	}

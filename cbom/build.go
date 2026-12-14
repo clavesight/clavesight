@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
@@ -568,14 +569,14 @@ type x509Certificate struct {
 	// details holds the extensions, the hash without the signature and
 	// the whole certificate. It is nil where these are not known (public
 	// roots from a trust store: see hostscan.TrustedRoot).
-	details            *tlsscan.CertificateDetails
-	key                tlsscan.PublicKeyReport
+	details            *certinfo.CertificateDetails
+	key                certinfo.PublicKeyReport
 	signatureAlgorithm string
-	issuerKey          *tlsscan.PublicKeyReport // the key that signed, if known
-	fingerprint        string                   // SHA-256, lower-case hex
-	fromTrustStore     bool                     // a root found in the scanning machine's trust store
-	issuerFingerprint  string                   // the certificate that signed it, if known
-	issuerMatch        string                   // how that was found (tlsscan.IssuerMatchSignature and so on)
+	issuerKey          *certinfo.PublicKeyReport // the key that signed, if known
+	fingerprint        string                    // SHA-256, lower-case hex
+	fromTrustStore     bool                      // a root found in the scanning machine's trust store
+	issuerFingerprint  string                    // the certificate that signed it, if known
+	issuerMatch        string                    // how that was found (tlsscan.IssuerMatchSignature and so on)
 }
 
 // addX509 adds a certificate, its public key and its signature algorithm,
@@ -1060,7 +1061,7 @@ func newSerialNumber() string {
 // made it when known ("ECDSA-SHA256 by ECDSA P-384"). The reports use
 // fuller words ("ECDSA with SHA-256", see policy.SignatureText); the CBOM
 // keeps its names unchanged so that they match from one version to the next.
-func signatureComponentName(signatureAlgorithm string, issuerKey *tlsscan.PublicKeyReport) string {
+func signatureComponentName(signatureAlgorithm string, issuerKey *certinfo.PublicKeyReport) string {
 	if issuerKey == nil {
 		return signatureAlgorithm
 	}

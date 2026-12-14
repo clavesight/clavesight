@@ -1,4 +1,4 @@
-package tlsscan
+package certinfo
 
 // This file records everything else a certificate says: its extensions,
 // all its alternative names, where to check whether it has been revoked,

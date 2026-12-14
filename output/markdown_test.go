@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
@@ -88,7 +89,7 @@ func tlsExample() *scanner.Report {
 			}},
 			Certificates: []tlsscan.CertificateReport{{
 				Subject:           "CN=example.test",
-				PublicKey:         tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
+				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
 				VerificationError: "x509: certificate signed by unknown authority",
 			}},
 			Problems: []string{"something odd"},

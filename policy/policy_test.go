@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/diskcrypt"
 	"github.com/clavesight/clavesight/host/dotnetprog"
 	"github.com/clavesight/clavesight/host/goprog"
@@ -151,19 +152,19 @@ func TestNoP256CAPolicy(t *testing.T) {
 		KeyExchange: tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}}}},
 		Certificates: []tlsscan.CertificateReport{{
 			Subject: "CN=www.test", Issuer: "CN=Intermediate",
-			PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+			PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 			SignatureAlgorithm: "ECDSA-SHA256",
-			IssuerKey:          &tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+			IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 			Chain: []tlsscan.ChainCertReport{
 				{
 					Subject: "CN=Intermediate", Issuer: "CN=Root",
-					PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+					PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 					SignatureAlgorithm: "ECDSA-SHA384",
-					IssuerKey:          &tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
+					IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 				},
 				{
 					Subject: "CN=Root", Issuer: "CN=Root", FromTrustStore: true,
-					PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
+					PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 					SignatureAlgorithm: "SHA1-RSA",
 				},
 			},
@@ -236,19 +237,19 @@ func TestRootAndIntermediateUses(t *testing.T) {
 func TestSHA1RootAndIntermediates(t *testing.T) {
 	root := tlsscan.ChainCertReport{
 		Subject: "CN=Root", Issuer: "CN=Root",
-		PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: "SHA1-RSA",
+		PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: "SHA1-RSA",
 	}
 	intermediate := func(name, signature string) tlsscan.ChainCertReport {
 		return tlsscan.ChainCertReport{
 			Subject: "CN=" + name, Issuer: "CN=Root",
-			PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: signature,
-			IssuerKey: &tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
+			PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: signature,
+			IssuerKey: &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
 		}
 	}
 	report := &tlsscan.Report{Certificates: []tlsscan.CertificateReport{
-		{Subject: "CN=a.test", Issuer: "CN=Old", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
+		{Subject: "CN=a.test", Issuer: "CN=Old", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsscan.ChainCertReport{intermediate("Old", "SHA1-RSA"), root}},
-		{Subject: "CN=b.test", Issuer: "CN=New", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
+		{Subject: "CN=b.test", Issuer: "CN=New", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsscan.ChainCertReport{intermediate("New", "SHA256-RSA"), root}},
 	}}
 	classicalDefault().ApplyTLS(report)
@@ -287,7 +288,7 @@ func TestSSHCertificateAuthorityKey(t *testing.T) {
 func TestSelfSignedServerCertificate(t *testing.T) {
 	report := &tlsscan.Report{Certificates: []tlsscan.CertificateReport{{
 		Subject: "CN=self.test", Issuer: "CN=self.test",
-		PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
+		PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 		SignatureAlgorithm: "SHA1-RSA",
 	}}}
 	classicalDefault().ApplyTLS(report)
@@ -348,13 +349,13 @@ func TestApplyTLSCertificates(t *testing.T) {
 	report := &tlsscan.Report{
 		Certificates: []tlsscan.CertificateReport{{
 			Subject:            "CN=old.test",
-			PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 1024},
+			PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024},
 			SignatureAlgorithm: "SHA1-RSA",
 			Chain: []tlsscan.ChainCertReport{{
 				// A self-signed root using SHA-1: its own signature is
 				// not checked by clients, so it must not be flagged.
 				Subject: "CN=Root", Issuer: "CN=Root",
-				PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
+				PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
 				SignatureAlgorithm: "SHA1-RSA",
 			}},
 		}},

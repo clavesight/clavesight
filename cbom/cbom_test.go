@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
@@ -150,19 +151,19 @@ func TestTLS(t *testing.T) {
 			Issuer:             "CN=Test CA",
 			NotBefore:          time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 			NotAfter:           time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
-			PublicKey:          tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "acceptable"},
+			PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "acceptable"},
 			SignatureAlgorithm: "ECDSA-SHA384",
-			IssuerKey:          &tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
+			IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 			SHA256Fingerprint:  "aa11",
 			IssuerFingerprint:  "bb22",
 			IssuerMatch:        tlsscan.IssuerMatchSignature,
 			SerialNumber:       "1234",
 			SubjectKeyID:       "0a0b",
-			Details: tlsscan.CertificateDetails{
+			Details: certinfo.CertificateDetails{
 				Version:          3,
 				KeyUsage:         []string{"digitalSignature"},
 				ExtendedKeyUsage: []string{"serverAuth"},
-				Extensions: []tlsscan.ExtensionReport{
+				Extensions: []certinfo.ExtensionReport{
 					{OID: "2.5.29.15", Name: "keyUsage", Critical: true},
 					{OID: "2.5.29.17", Name: "subjectAlternativeName"},
 					{OID: "1.3.6.1.5.5.7.1.24", Name: "TLS Feature"},
@@ -172,7 +173,7 @@ func TestTLS(t *testing.T) {
 			},
 			Chain: []tlsscan.ChainCertReport{{
 				Subject: "CN=Test CA", Issuer: "CN=Test CA",
-				PublicKey:          tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
+				PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 				SignatureAlgorithm: "ECDSA-SHA384",
 				SHA256Fingerprint:  "bb22",
 				FromTrustStore:     true,
@@ -1045,12 +1046,12 @@ func TestBuildHostTrustStores(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
 	root := func(subject, fingerprint, classification string) hostscan.TrustedRoot {
 		return hostscan.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, NotAfter: later, SignatureAlgorithm: "ECDSA-SHA256",
-			PublicKey: tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: classification},
+			PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: classification},
 			Source:    hostscan.SourceDistribution}
 	}
 	fine := root("CN=Fine Root", strings.Repeat("a", 64), "recommended")
 	bad := root("CN=RSA 1024 Root", strings.Repeat("b", 64), "recommended")
-	bad.PublicKey = tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 1024, Classification: "recommended"}
+	bad.PublicKey = certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024, Classification: "recommended"}
 	fine.PublicKey.Classification = "non-compliant" // the policy's verdict no longer decides
 	local := root("CN=Corporate Root", strings.Repeat("c", 64), "recommended")
 	local.Source, local.AddedFrom = hostscan.SourceAddedLocally, "/etc/pki/ca-trust/source/anchors/corp.pem"
@@ -1094,7 +1095,7 @@ func TestBuildHostTrustStores(t *testing.T) {
 // root and the scanning machine did not trust it.
 func TestLinkRoots(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
-	key := tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "recommended"}
+	key := certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "recommended"}
 	hostRoot := func(subject, fingerprint, keyID string) hostscan.TrustedRoot {
 		return hostscan.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, SubjectKeyID: keyID, NotAfter: later,
 			SignatureAlgorithm: "ECDSA-SHA256", PublicKey: key, Source: hostscan.SourceDistribution}
@@ -1269,7 +1270,7 @@ func noVerdicts(t *testing.T, bom *BOM) {
 // where each is and which service uses it.
 func TestBuildHostMachineCertificates(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
-	rsa := tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "acceptable"}
+	rsa := certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "acceptable"}
 	leaf := strings.Repeat("1", 64)
 	intermediate := strings.Repeat("2", 64)
 	root := strings.Repeat("3", 64)
@@ -1343,7 +1344,7 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 		CertificateFiles: []hostscan.CertificateFile{
 			{Path: "/home/alice/app/server.crt", Owner: "user alice", Format: "PEM", Subject: "CN=app.example", Issuer: "CN=app.example",
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SelfSigned: true, SHA256Fingerprint: fingerprint,
-				PublicKey: &tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}, SignatureAlgorithm: "ECDSA-SHA256",
+				PublicKey: &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}, SignatureAlgorithm: "ECDSA-SHA256",
 				PrivateKey: "key file next to it: server.key"},
 			{Path: "/srv/store.p12", Owner: "machine", Format: "PKCS #12", NotRead: "its certificates are encrypted with a password, which is not guessed"},
 		},
@@ -1351,7 +1352,7 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 			{Path: `HKLM\SOFTWARE\Microsoft\SystemCertificates\CA`, Owner: "machine", Format: "Windows certificate store",
 				Store: "Intermediate Certification Authorities", Subject: "CN=Issuing CA", Issuer: "CN=Root", CA: true,
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SHA256Fingerprint: strings.Repeat("5", 64),
-				PublicKey: &tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048}, SignatureAlgorithm: "SHA256-RSA"},
+				PublicKey: &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}, SignatureAlgorithm: "SHA256-RSA"},
 		},
 		KeyFiles: []hostscan.KeyFile{
 			{Path: "/home/alice/.ssh/id_ed25519", Owner: "user alice", Format: "SSH", Algorithm: "Ed25519", SSHType: "ssh-ed25519",

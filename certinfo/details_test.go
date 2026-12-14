@@ -1,4 +1,4 @@
-package tlsscan
+package certinfo
 
 import (
 	"crypto/ecdsa"

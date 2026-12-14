@@ -40,9 +40,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/regularfile"
 	"github.com/clavesight/clavesight/protocols/sshscan"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // Key describes one private key file.
@@ -529,7 +529,7 @@ var algorithms = map[string]string{
 
 // The twelve SLH-DSA parameter sets, from the certificate reader's table.
 func init() {
-	for oid, name := range tlsscan.SLHDSAByOID {
+	for oid, name := range certinfo.SLHDSAByOID {
 		algorithms[oid] = name
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
@@ -48,7 +49,7 @@ func TestWriteTextTLS(t *testing.T) {
 			}},
 			Certificates: []tlsscan.CertificateReport{{
 				Subject:           "CN=example.test",
-				PublicKey:         tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
+				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
 				VerificationError: "x509: certificate signed by unknown authority",
 			}},
 			Problems: []string{"something odd"},
@@ -363,8 +364,8 @@ func TestWriteHostText(t *testing.T) {
 		TrustStores: []hostscan.TrustStore{{Kind: "system", Path: "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
 			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, UsedBy: []string{"/usr/lib64/libcrypto.so.3"}, ExpiredLeftOut: 2,
 			Roots: []hostscan.TrustedRoot{
-				{Subject: "CN=Fine Root", PublicKey: tlsscan.PublicKeyReport{Algorithm: "Ed25519", Classification: "recommended"}},
-				{Subject: "CN=P-256 Root", PublicKey: tlsscan.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
+				{Subject: "CN=Fine Root", PublicKey: certinfo.PublicKeyReport{Algorithm: "Ed25519", Classification: "recommended"}},
+				{Subject: "CN=P-256 Root", PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
 					Classification: "non-compliant", Reason: "P-256 CA"}}}}},
 		RefusedCAs: []hostscan.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
 	var text strings.Builder
@@ -538,7 +539,7 @@ func TestHostCryptographyFound(t *testing.T) {
 			{Protocol: "TLS", What: "Java 17.0.19", Path: "/usr/lib/jvm/java-17", PostQuantum: hostscan.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
 		TrustStores: []hostscan.TrustStore{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1,
 			Roots: []hostscan.TrustedRoot{{Subject: "CN=Our Root", Source: hostscan.SourceAddedLocally, AddedFrom: "/usr/local/share/ca-certificates",
-				PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable"}}}}},
+				PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable"}}}}},
 		DiskSearch: &hostscan.DiskSearch{},
 		Problems:   []string{}}
 	var out strings.Builder
@@ -624,7 +625,7 @@ func TestHostFindingsInTable(t *testing.T) {
 // stores table.
 func TestHostTrustStoresOneRowPerRoot(t *testing.T) {
 	ours := hostscan.TrustedRoot{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", Source: hostscan.SourceAddedLocally,
-		AddedFrom: "/usr/local/share/ca-certificates", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable",
+		AddedFrom: "/usr/local/share/ca-certificates", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable",
 			Reason: "RSA, RSA-4096: no post-quantum root CA exists yet"}}
 	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{OS: "linux"}, Problems: []string{},
 		TrustStores: []hostscan.TrustStore{
@@ -661,7 +662,7 @@ func TestHostTrustStoresOneRowPerRoot(t *testing.T) {
 // without either gets neither column nor line.
 func TestHostTrustStoreDifferences(t *testing.T) {
 	ours := hostscan.TrustedRoot{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", Source: hostscan.SourceAddedLocally,
-		AddedFrom: "/usr/local/share/ca-certificates/our.crt", PublicKey: tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 4096}}
+		AddedFrom: "/usr/local/share/ca-certificates/our.crt", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}}
 	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{OS: "linux"}, Problems: []string{},
 		TrustStores: []hostscan.TrustStore{
 			{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1, Roots: []hostscan.TrustedRoot{ours}},
@@ -889,7 +890,7 @@ func TestWriteTextVNC(t *testing.T) {
 }
 
 func TestHostCertificateAndKeyFiles(t *testing.T) {
-	key := &tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "non-compliant", Reason: "RSA, RSA-2048: quantum-vulnerable"}
+	key := &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "non-compliant", Reason: "RSA, RSA-2048: quantum-vulnerable"}
 	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: "web01"},
 		CertificateFiles: []hostscan.CertificateFile{
 			{Path: "/etc/app/server.crt", Owner: "machine", Format: "PEM", Subject: "CN=app.example,O=Example", PublicKey: key,

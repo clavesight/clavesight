@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
@@ -877,7 +878,7 @@ func CertificateSignaturePrimitives(name string) []string {
 // "ECDSA-SHA256" does not say which curve signed; the issuer's key does.
 // It is not used for classification: the issuer's key is classified on
 // the issuer's own certificate, under its own role.
-func SignedCertificatePrimitives(signatureAlgorithm string, issuerKey *tlsscan.PublicKeyReport) []string {
+func SignedCertificatePrimitives(signatureAlgorithm string, issuerKey *certinfo.PublicKeyReport) []string {
 	primitives := CertificateSignaturePrimitives(signatureAlgorithm)
 	if primitives == nil || issuerKey == nil {
 		return primitives
@@ -892,7 +893,7 @@ func SignedCertificatePrimitives(signatureAlgorithm string, issuerKey *tlsscan.P
 
 // SignatureText names a certificate signature together with the key that
 // made it, if known: for example "ECDSA with SHA-256 by ECDSA P-384".
-func SignatureText(signatureAlgorithm string, issuerKey *tlsscan.PublicKeyReport) string {
+func SignatureText(signatureAlgorithm string, issuerKey *certinfo.PublicKeyReport) string {
 	name := SignatureName(signatureAlgorithm)
 	// Nothing to add when the algorithm already names the key fully
 	// (Ed25519, ML-DSA-65).
@@ -933,7 +934,7 @@ func contains(list []string, item string) bool {
 // isSLHDSA says whether a name is one of the twelve SLH-DSA parameter sets
 // ("SLH-DSA-SHA2-128s").
 func isSLHDSA(name string) bool {
-	for _, known := range tlsscan.SLHDSAByOID {
+	for _, known := range certinfo.SLHDSAByOID {
 		if name == known {
 			return true
 		}
@@ -978,7 +979,7 @@ func keyAndCertificatePrimitives() []string {
 	for _, name := range []string{"Ed448", "X25519", "X448", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"} {
 		all = append(all, KeyPrimitives(name, 0, "")...)
 	}
-	for _, name := range tlsscan.SLHDSAByOID {
+	for _, name := range certinfo.SLHDSAByOID {
 		all = append(all, KeyPrimitives(name, 0, "")...)
 		all = append(all, CertificateSignaturePrimitives(name)...)
 	}

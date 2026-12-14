@@ -39,7 +39,7 @@ package cbom
 import (
 	"strings"
 
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/certinfo"
 )
 
 // cipherOIDs are the ciphers with a mode, keyed "cipher mode".
@@ -130,7 +130,7 @@ var wholeOIDs = map[string]string{
 // The twelve SLH-DSA parameter sets are named completely by one primitive
 // too.
 func init() {
-	for oid, name := range tlsscan.SLHDSAByOID {
+	for oid, name := range certinfo.SLHDSAByOID {
 		wholeOIDs[name] = oid
 	}
 }

@@ -1,5 +1,7 @@
 package tlsscan
 
+import "github.com/clavesight/clavesight/certinfo"
+
 // This file defines the shape of the scan results. The structures here are
 // turned straight into JSON: the `json:"..."` tags give each field its JSON
 // name. To change the output format later, this is the file to start from.
@@ -163,20 +165,20 @@ type CipherSuiteReport struct {
 
 // CertificateReport describes one server certificate and its chain.
 type CertificateReport struct {
-	Subject            string          `json:"subject"`
-	Issuer             string          `json:"issuer"`
-	SerialNumber       string          `json:"serial_number"`
-	DNSNames           []string        `json:"dns_names"`
-	NotBefore          time.Time       `json:"not_before"`
-	NotAfter           time.Time       `json:"not_after"`
-	PublicKey          PublicKeyReport `json:"public_key"`
-	SignatureAlgorithm string          `json:"signature_algorithm"`
+	Subject            string                   `json:"subject"`
+	Issuer             string                   `json:"issuer"`
+	SerialNumber       string                   `json:"serial_number"`
+	DNSNames           []string                 `json:"dns_names"`
+	NotBefore          time.Time                `json:"not_before"`
+	NotAfter           time.Time                `json:"not_after"`
+	PublicKey          certinfo.PublicKeyReport `json:"public_key"`
+	SignatureAlgorithm string                   `json:"signature_algorithm"`
 	// IssuerKey is the key of the certificate authority that signed this
 	// certificate, when its certificate is known (sent by the server, or
 	// the root from the trust store); see findIssuer. The signature is
 	// only as strong as this key, and a signature algorithm name such as
 	// "ECDSA-SHA256" does not say which curve was used.
-	IssuerKey *PublicKeyReport `json:"issuer_key,omitempty"`
+	IssuerKey *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
 	// IssuerFingerprint is that certificate's SHA-256 fingerprint, and
 	// IssuerMatch how it was found: "signature checked", or "issuer name
 	// and key identifier (signature not checked)" (Go does not check SHA-1
@@ -198,29 +200,29 @@ type CertificateReport struct {
 	Chain             []ChainCertReport `json:"chain"`
 
 	// Details is everything else the certificate says, the certificate
-	// itself included (see certdetails.go).
-	Details CertificateDetails `json:"details"`
+	// itself included (see certinfo/details.go).
+	Details certinfo.CertificateDetails `json:"details"`
 }
 
 // ChainCertReport describes a certificate further up the chain (an
 // intermediate or root certificate the server sent, or the root the chain
 // leads to in the scanning machine's trust store).
 type ChainCertReport struct {
-	Subject            string          `json:"subject"`
-	Issuer             string          `json:"issuer"`
-	SerialNumber       string          `json:"serial_number"`
-	NotBefore          time.Time       `json:"not_before"`
-	NotAfter           time.Time       `json:"not_after"`
-	PublicKey          PublicKeyReport `json:"public_key"`
-	SignatureAlgorithm string          `json:"signature_algorithm"`
+	Subject            string                   `json:"subject"`
+	Issuer             string                   `json:"issuer"`
+	SerialNumber       string                   `json:"serial_number"`
+	NotBefore          time.Time                `json:"not_before"`
+	NotAfter           time.Time                `json:"not_after"`
+	PublicKey          certinfo.PublicKeyReport `json:"public_key"`
+	SignatureAlgorithm string                   `json:"signature_algorithm"`
 	// IssuerKey, IssuerFingerprint, IssuerMatch, SubjectKeyID and
 	// AuthorityKeyID: see CertificateReport. The issuer is empty for a
 	// self-signed root.
-	IssuerKey         *PublicKeyReport `json:"issuer_key,omitempty"`
-	IssuerFingerprint string           `json:"issuer_sha256_fingerprint,omitempty"`
-	IssuerMatch       string           `json:"issuer_match,omitempty"`
-	SubjectKeyID      string           `json:"subject_key_id,omitempty"`
-	AuthorityKeyID    string           `json:"authority_key_id,omitempty"`
+	IssuerKey         *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
+	IssuerFingerprint string                    `json:"issuer_sha256_fingerprint,omitempty"`
+	IssuerMatch       string                    `json:"issuer_match,omitempty"`
+	SubjectKeyID      string                    `json:"subject_key_id,omitempty"`
+	AuthorityKeyID    string                    `json:"authority_key_id,omitempty"`
 	// FromTrustStore is true for the root certificate found in the
 	// scanning machine's trust store while checking the chain; the
 	// server did not send it. Servers rarely send their root, so this is
@@ -232,14 +234,5 @@ type ChainCertReport struct {
 	SHA256Fingerprint string `json:"sha256_fingerprint"`
 
 	// Details: see CertificateReport.
-	Details CertificateDetails `json:"details"`
-}
-
-// PublicKeyReport describes a certificate's public key.
-type PublicKeyReport struct {
-	Algorithm      string `json:"algorithm"`
-	Bits           int    `json:"bits,omitempty"`
-	Curve          string `json:"curve,omitempty"`
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
+	Details certinfo.CertificateDetails `json:"details"`
 }

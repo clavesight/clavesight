@@ -15,10 +15,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // findings collects the summary lists. Everything found about one item
@@ -633,7 +633,7 @@ func classifyTrustStores(report *Report, p *policy.Policy, f *findings) {
 
 // keyText names a key as the network scan does: "RSA 2048 bits",
 // "ECDSA P-256", "Ed25519".
-func keyText(key tlsscan.PublicKeyReport) string {
+func keyText(key certinfo.PublicKeyReport) string {
 	return policy.KeyText(key.Algorithm, key.Bits, key.Curve)
 }
 

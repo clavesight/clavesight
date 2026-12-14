@@ -32,11 +32,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/certificates"
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/keyfiles"
 	"github.com/clavesight/clavesight/host/truststore"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // CertificateFile is one certificate found in a file, or a file whose
@@ -66,10 +66,10 @@ type CertificateFile struct {
 
 	// PublicKey and the signature are classified as for the machine's
 	// certificates; a self-signed certificate's signature is not.
-	PublicKey          *tlsscan.PublicKeyReport `json:"public_key,omitempty"`
-	SignatureAlgorithm string                   `json:"signature_algorithm,omitempty"`
-	SignatureClass     string                   `json:"signature_classification,omitempty"`
-	SignatureReason    string                   `json:"signature_reason,omitempty"`
+	PublicKey          *certinfo.PublicKeyReport `json:"public_key,omitempty"`
+	SignatureAlgorithm string                    `json:"signature_algorithm,omitempty"`
+	SignatureClass     string                    `json:"signature_classification,omitempty"`
+	SignatureReason    string                    `json:"signature_reason,omitempty"`
 
 	// PrivateKey says where its private key is, if known: "in the same
 	// file", "in the keystore" or "key file next to it: NAME"; in a
@@ -346,14 +346,14 @@ func keystoreKeys(count int) string {
 
 // certificateFileFrom describes one certificate found in a file.
 func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyText string, now time.Time) CertificateFile {
-	key := tlsscan.DescribePublicKey(c)
+	key := certinfo.DescribePublicKey(c)
 	return CertificateFile{
 		Path: path, Owner: owner, Format: format,
 		Subject: c.Subject.String(), Issuer: c.Issuer.String(),
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
 		SelfSigned: isSelfSigned(c), CA: c.IsCA,
 		SHA256Fingerprint: truststore.Fingerprint(c), SerialNumber: c.SerialNumber.Text(16),
-		PublicKey: &key, SignatureAlgorithm: tlsscan.SignatureAlgorithmName(c),
+		PublicKey: &key, SignatureAlgorithm: certinfo.SignatureAlgorithmName(c),
 		PrivateKey: keyText,
 	}
 }

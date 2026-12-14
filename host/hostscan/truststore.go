@@ -27,10 +27,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/truststore"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // TrustStoreSystem is the Kind of the system's own trust store, for the
@@ -115,7 +115,7 @@ type TrustedRoot struct {
 
 	// PublicKey is the root's key, classified with the policy's
 	// "certificate-authority-root" rules.
-	PublicKey tlsscan.PublicKeyReport `json:"public_key"`
+	PublicKey certinfo.PublicKeyReport `json:"public_key"`
 
 	// NotACA is true for a self-signed certificate that is not a CA
 	// certificate, such as a server's own "snakeoil" certificate that
@@ -144,15 +144,15 @@ type TrustedRoot struct {
 
 	// SerialNumber (hexadecimal) and Details (everything else the
 	// certificate says, the whole certificate included; see
-	// tlsscan.CertificateDetails) are kept only for roots that are not in
+	// certinfo.CertificateDetails) are kept only for roots that are not in
 	// the distribution's (or Microsoft's) list, private CAs, and for
 	// certificates that are not CA certificates at all (NotACA: a server's
 	// own certificate kept among the roots): neither can be looked up
 	// anywhere else. A listed root is public and its fingerprint names it
 	// exactly, so keeping hundreds of them in every result would add
 	// nothing.
-	SerialNumber string                      `json:"serial_number,omitempty"`
-	Details      *tlsscan.CertificateDetails `json:"details,omitempty"`
+	SerialNumber string                       `json:"serial_number,omitempty"`
+	Details      *certinfo.CertificateDetails `json:"details,omitempty"`
 }
 
 // RefusedCAs is a list of CAs the administrator (or distribution) has
@@ -265,13 +265,13 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 				continue
 			}
 			trusted := TrustedRoot{
-				Subject:            tlsscan.DistinguishedName(certificate.Subject),
+				Subject:            certinfo.DistinguishedName(certificate.Subject),
 				SHA256Fingerprint:  fingerprint,
 				SubjectKeyID:       hex.EncodeToString(certificate.SubjectKeyId),
 				NotBefore:          certificate.NotBefore.UTC(),
 				NotAfter:           certificate.NotAfter.UTC(),
-				SignatureAlgorithm: tlsscan.SignatureAlgorithmName(certificate),
-				PublicKey:          tlsscan.DescribePublicKey(certificate),
+				SignatureAlgorithm: certinfo.SignatureAlgorithmName(certificate),
+				PublicKey:          certinfo.DescribePublicKey(certificate),
 				// Only when the certificate says so: old version 1 roots
 				// have no basic constraints at all, and are CAs.
 				NotACA: certificate.BasicConstraintsValid && !certificate.IsCA,
@@ -289,7 +289,7 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 				}
 			}
 			if trusted.Source != SourceDistribution || trusted.NotACA {
-				details := tlsscan.DescribeDetails(certificate)
+				details := certinfo.DescribeDetails(certificate)
 				trusted.SerialNumber, trusted.Details = certificate.SerialNumber.Text(16), &details
 			}
 			if trusted.Source == SourceAddedLocally {
@@ -353,7 +353,7 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 	subjects := map[string]string{} // fingerprint -> subject
 	for _, store := range read.Stores {
 		for _, certificate := range store.Certificates {
-			subjects[truststore.Fingerprint(certificate)] = tlsscan.DistinguishedName(certificate.Subject)
+			subjects[truststore.Fingerprint(certificate)] = certinfo.DistinguishedName(certificate.Subject)
 		}
 	}
 	for _, store := range read.Stores {

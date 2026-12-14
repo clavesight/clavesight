@@ -46,6 +46,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
@@ -357,9 +358,9 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 // "not read" reason instead, so a missing one means a damaged or
 // hand-edited results file: the certificate is still listed, with nothing
 // known about its key.
-func keyOrNone(key *tlsscan.PublicKeyReport) tlsscan.PublicKeyReport {
+func keyOrNone(key *certinfo.PublicKeyReport) certinfo.PublicKeyReport {
 	if key == nil {
-		return tlsscan.PublicKeyReport{}
+		return certinfo.PublicKeyReport{}
 	}
 	return *key
 }
@@ -561,7 +562,7 @@ func (b *builder) addKernelKeys(k *hostscan.KernelKeysReport) {
 
 // nextKey is the key that signed link i of a chain: the next link's, its
 // own for a root (which signs itself), or nil if the chain stops there.
-func nextKey(chain []hostscan.CertificateLink, i int, own *tlsscan.PublicKeyReport, root bool) *tlsscan.PublicKeyReport {
+func nextKey(chain []hostscan.CertificateLink, i int, own *certinfo.PublicKeyReport, root bool) *certinfo.PublicKeyReport {
 	if root {
 		return own
 	}

@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/packages"
 	"github.com/clavesight/clavesight/host/signingkeys"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
 // SigningKey is one key a package manager trusts: an OpenPGP key (apt,
@@ -114,8 +114,8 @@ type SecureBootKey struct {
 	// nothing new with it.
 	PastNotAfter bool `json:"past_not_after,omitempty"`
 
-	PublicKey          *tlsscan.PublicKeyReport `json:"public_key,omitempty"`
-	SignatureAlgorithm string                   `json:"signature_algorithm,omitempty"`
+	PublicKey          *certinfo.PublicKeyReport `json:"public_key,omitempty"`
+	SignatureAlgorithm string                    `json:"signature_algorithm,omitempty"`
 }
 
 // collectSigningKeys reads the package managers' signing keys and Secure
@@ -281,7 +281,7 @@ func missing2023(keys []SecureBootKey) bool {
 func secureBootKey(variable string, entry signingkeys.SignatureEntry, now time.Time) SecureBootKey {
 	key := SecureBootKey{Variable: variable, Owner: entry.Owner, Kind: entry.Kind}
 	if entry.Kind == "RSA-2048" { // the 256-byte modulus alone
-		key.PublicKey = &tlsscan.PublicKeyReport{Algorithm: "RSA", Bits: new(big.Int).SetBytes(entry.Data).BitLen()}
+		key.PublicKey = &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: new(big.Int).SetBytes(entry.Data).BitLen()}
 		sum := sha256.Sum256(entry.Data)
 		key.SHA256Fingerprint = hex.EncodeToString(sum[:])
 		return key
@@ -291,7 +291,7 @@ func secureBootKey(variable string, entry signingkeys.SignatureEntry, now time.T
 		key.NotRead = "the certificate could not be read: " + err.Error()
 		return key
 	}
-	described := tlsscan.DescribePublicKey(certificate)
+	described := certinfo.DescribePublicKey(certificate)
 	sum := sha256.Sum256(certificate.Raw)
 	key.Subject, key.Issuer = certificate.Subject.String(), certificate.Issuer.String()
 	key.NotBefore, key.NotAfter = certificate.NotBefore, certificate.NotAfter
@@ -299,7 +299,7 @@ func secureBootKey(variable string, entry signingkeys.SignatureEntry, now time.T
 	key.SHA256Fingerprint = hex.EncodeToString(sum[:])
 	key.SerialNumber = certificate.SerialNumber.Text(16)
 	key.PublicKey = &described
-	key.SignatureAlgorithm = tlsscan.SignatureAlgorithmName(certificate)
+	key.SignatureAlgorithm = certinfo.SignatureAlgorithmName(certificate)
 	return key
 }
 
