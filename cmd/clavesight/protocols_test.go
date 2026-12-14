@@ -26,11 +26,11 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -75,7 +75,7 @@ var serverSamples = []serverSample{
 		r.Oracle = &oraclescan.Report{ListenerDetected: true, Primitives: oraclescan.NNEPrimitives}
 	}},
 	{"PPTP", "PPTP", func(r *scanner.Report) {
-		r.PPTP = &pptpscan.Report{ServerDetected: true, Primitives: pptpscan.PPTPPrimitives}
+		r.PPTP = &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.PPTPPrimitives}
 	}},
 }
 

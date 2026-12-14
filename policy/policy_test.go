@@ -16,10 +16,10 @@ import (
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 )
 
 // TestDefaultPolicyCoversEverything checks that every building block any
@@ -29,7 +29,7 @@ func TestDefaultPolicyCoversEverything(t *testing.T) {
 	p := Default()
 
 	used := map[string]bool{}
-	for _, list := range [][]string{tlsscan.AllPrimitives(), sshscan.AllPrimitives(), ikescan.AllPrimitives(), oraclescan.AllPrimitives(), pptpscan.AllPrimitives(), vncscan.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
+	for _, list := range [][]string{tlsscan.AllPrimitives(), sshscan.AllPrimitives(), ikescan.AllPrimitives(), oraclescan.AllPrimitives(), pptpreport.AllPrimitives(), vncscan.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
 		for _, primitive := range list {
 			used[primitive] = true
 			if _, found := p.Primitives[primitive]; !found {
@@ -401,7 +401,7 @@ func TestApplyOracle(t *testing.T) {
 func TestApplyPPTP(t *testing.T) {
 	p := Default()
 
-	found := &pptpscan.Report{ServerDetected: true, Primitives: pptpscan.AllPrimitives()}
+	found := &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.AllPrimitives()}
 	p.ApplyPPTP(found)
 	if found.Classification != NonCompliant || !strings.Contains(found.Reason, "RC4") {
 		t.Errorf("classification = %q (%q)", found.Classification, found.Reason)
@@ -410,7 +410,7 @@ func TestApplyPPTP(t *testing.T) {
 		t.Errorf("non-compliant = %v", found.NonCompliant)
 	}
 
-	missing := &pptpscan.Report{Primitives: []string{}}
+	missing := &pptpreport.Report{Primitives: []string{}}
 	p.ApplyPPTP(missing)
 	if missing.Classification != "" || len(missing.NonCompliant) != 0 {
 		t.Errorf("nothing found, but classified %q with findings %v", missing.Classification, missing.NonCompliant)

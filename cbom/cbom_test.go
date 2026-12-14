@@ -16,9 +16,9 @@ import (
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -362,7 +362,7 @@ func TestOracle(t *testing.T) {
 
 func TestPPTP(t *testing.T) {
 	report := baseReport()
-	report.PPTP = &pptpscan.Report{
+	report.PPTP = &pptpreport.Report{
 		ServerDetected:  true,
 		ServerReply:     "accepted the control connection",
 		ProtocolVersion: "1.0",
@@ -385,7 +385,7 @@ func TestPPTP(t *testing.T) {
 	}
 
 	// No server: no components.
-	report.PPTP = &pptpscan.Report{Primitives: []string{}}
+	report.PPTP = &pptpreport.Report{Primitives: []string{}}
 	if components := checkStructure(t, Build(report)); len(components) != 0 {
 		t.Errorf("no server, but got components %v", components)
 	}

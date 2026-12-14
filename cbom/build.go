@@ -11,11 +11,11 @@ import (
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
 )
@@ -947,7 +947,7 @@ func (b *builder) addOracle(report *oraclescan.Report) {
 // has no public-key algorithms, so the component points at nothing; it is
 // there so the inventory lists the server.
 // CycloneDX has no protocol type for PPTP, so it is "other".
-func (b *builder) addPPTP(report *pptpscan.Report) {
+func (b *builder) addPPTP(report *pptpreport.Report) {
 	if !report.ServerDetected {
 		return
 	}

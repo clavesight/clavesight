@@ -1,4 +1,4 @@
-package pptpscan
+package pptpreport
 
 // PPTPPrimitives are the building blocks reported for a PPTP server. PPTP
 // has no public-key cryptography to list: logins use MS-CHAPv2 and traffic

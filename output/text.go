@@ -23,11 +23,11 @@ import (
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -736,7 +736,7 @@ func writeOracle(text *document, report *oraclescan.Report) {
 // ---------------------------------------------------------------------------
 
 // writePPTP writes a PPTP report.
-func writePPTP(text *document, report *pptpscan.Report) {
+func writePPTP(text *document, report *pptpreport.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ServerDetected, "PPTP"))
 	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 

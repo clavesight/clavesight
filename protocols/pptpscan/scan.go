@@ -24,6 +24,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/pptpreport"
 	"io"
 	"net"
 	"strings"
@@ -41,11 +42,11 @@ type Scanner struct {
 
 // Scan checks the server and returns the report. Problems are listed in
 // the report rather than stopping the scan.
-func (s *Scanner) Scan() *Report {
+func (s *Scanner) Scan() *pptpreport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
-	report := &Report{
+	report := &pptpreport.Report{
 		ServerReply:        "no answer",
 		Primitives:         []string{},
 		NonCompliant:       []string{},
@@ -69,7 +70,7 @@ func (s *Scanner) Scan() *Report {
 		report.FirmwareRevision = fmt.Sprint(reply.firmware)
 	}
 	report.Security = "no public-key cryptography: MS-CHAPv2 login, MPPE (RC4) encryption"
-	report.Primitives = append([]string{}, PPTPPrimitives...)
+	report.Primitives = append([]string{}, pptpreport.PPTPPrimitives...)
 	report.Notes = append(report.Notes,
 		"PPTP has no public-key cryptography, so there is no key exchange that could be made quantum-safe. "+
 			"Logins use MS-CHAPv2, which comes down to a single DES key and has been broken since 2012, "+

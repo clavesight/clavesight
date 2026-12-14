@@ -38,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -208,7 +209,7 @@ type Report struct {
 	SSH                 *sshscan.Report    `json:"ssh,omitempty"`
 	IKE                 *ikescan.Report    `json:"ike,omitempty"`
 	Oracle              *oraclescan.Report `json:"oracle,omitempty"`
-	PPTP                *pptpscan.Report   `json:"pptp,omitempty"`
+	PPTP                *pptpreport.Report `json:"pptp,omitempty"`
 	HTTPS               *httpcheck.Report  `json:"https_check,omitempty"`
 	HTTPSNote           string             `json:"https_check_note,omitempty"`
 	RedirectScan        *Report            `json:"redirect_scan,omitempty"`

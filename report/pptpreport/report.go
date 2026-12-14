@@ -1,4 +1,4 @@
-package pptpscan
+package pptpreport
 
 // This file defines the shape of the PPTP scan results. The structures here
 // are turned straight into JSON: the `json:"..."` tags give each field its

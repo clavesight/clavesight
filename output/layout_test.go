@@ -13,10 +13,10 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -69,7 +69,7 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 		"IKE server": server(scanner.Report{IKE: &ikescan.Report{Problems: []string{}}}),
 		"VNC server": server(scanner.Report{VNC: &vncscan.Report{Problems: []string{}}, TLS: tls}),
 		"Oracle Net": server(scanner.Report{Oracle: &oraclescan.Report{ListenerDetected: true}}),
-		"PPTP":       server(scanner.Report{PPTP: &pptpscan.Report{ServerDetected: true}}),
+		"PPTP":       server(scanner.Report{PPTP: &pptpreport.Report{ServerDetected: true}}),
 		"TLS client": client(tlsClient),
 		"SSH client": client(sshClient),
 		"IKE client": client(ikeClient),

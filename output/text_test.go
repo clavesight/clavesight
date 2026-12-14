@@ -16,10 +16,10 @@ import (
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -167,7 +167,7 @@ func TestWriteTextPPTP(t *testing.T) {
 		Protocol: scanner.ProtocolPPTP,
 		Service:  "PPTP VPN",
 		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
-		PPTP: &pptpscan.Report{
+		PPTP: &pptpreport.Report{
 			ServerDetected:  true,
 			ServerReply:     "accepted the control connection",
 			ProtocolVersion: "1.0",
@@ -820,7 +820,7 @@ func TestNewerVersion(t *testing.T) {
 func TestFindingsBeforeDetail(t *testing.T) {
 	for _, report := range []*scanner.Report{
 		{Oracle: &oraclescan.Report{ListenerDetected: true}},
-		{PPTP: &pptpscan.Report{ServerDetected: true}},
+		{PPTP: &pptpreport.Report{ServerDetected: true}},
 	} {
 		var out bytes.Buffer
 		_ = WriteText(&out, report)

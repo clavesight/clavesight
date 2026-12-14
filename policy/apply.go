@@ -16,10 +16,10 @@ import (
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
-	"github.com/clavesight/clavesight/protocols/pptpscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/pptpreport"
 )
 
 // findings collects the summary lists while a report is being classified.
@@ -762,7 +762,7 @@ const PPTPAlgorithmName = "PPTP"
 
 // ApplyPPTP classifies a PPTP report. There is only one thing to
 // classify, and only if a server was found: PPTP itself.
-func (p *Policy) ApplyPPTP(report *pptpscan.Report) {
+func (p *Policy) ApplyPPTP(report *pptpreport.Report) {
 	f := &findings{}
 	if report.ServerDetected {
 		verdict := p.Classify(ProtocolPPTP, PPTPAlgorithmName, report.Primitives)
