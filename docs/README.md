@@ -990,6 +990,8 @@ adds lines and nothing already in the file is ever changed, so the file
 keeps the whole history. Each record holds:
 
 - the full report;
+- the record's format (`format`, a number) and the version of clavesight
+  that wrote it (`clavesight_version`);
 - when it was saved;
 - which machine made it;
 - the site, if one was given;
@@ -1005,6 +1007,11 @@ The format is chosen so that the file is safe to carry around:
 - **Other tools can read it.** Each line is ordinary JSON, so jq,
   PowerShell's `ConvertFrom-Json` or a text editor can read the file
   without clavesight.
+- **Old files stay readable.** A new version of clavesight reads the files
+  every earlier release wrote, and older versions read newer files as well
+  as they can. If a file was written in a newer format than the version
+  reading it knows, `-from` says so in a warning: use the newest
+  clavesight to read a file that several versions have added to.
 
 Avoid having several machines write to one file on a network share **at
 the same time**. Their lines can get mixed up, and a mixed-up line is

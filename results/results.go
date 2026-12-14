@@ -61,6 +61,7 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/version"
 )
 
 // The kinds of record.
@@ -71,10 +72,34 @@ const (
 	KindError  = "error"
 )
 
+// CurrentFormat is the format of the records this version writes. It goes
+// up only when a record's meaning changes in a way an older reader would
+// get wrong; a new field does not need it, as readers ignore fields they do
+// not know.
+//
+// The rule that keeps old files readable: a field is never removed or
+// renamed, and what its value means never changes. A new field is added
+// instead. results/testdata holds a file from each release, and the tests
+// read every one.
+//
+//	1  the first format, which every release up to v0.4.0 wrote without
+//	   saying so: a record with no format is format 1
+const CurrentFormat = 1
+
 // Record is one line of the results file.
 type Record struct {
-	// Kind is "server", "client" or "error".
+	// Kind is "server", "client", "host" or "error".
 	Kind string `json:"record"`
+
+	// Format is the record's format (CurrentFormat when written by this
+	// version; 0 in records written before formats were numbered, which
+	// are format 1). See FormatOf.
+	Format int `json:"format,omitempty"`
+
+	// ClavesightVersion is the version of clavesight that wrote the record
+	// ("v0.5.0", or "dev ..." for a development build). Empty in records
+	// written before it was added.
+	ClavesightVersion string `json:"clavesight_version,omitempty"`
 
 	// SavedAt is when the record was written.
 	SavedAt time.Time `json:"saved_at"`
@@ -142,12 +167,14 @@ func NewErrorRecord(host, port string, err error, from Origin, site string) Reco
 
 func newRecord(kind string, from Origin, site string) Record {
 	return Record{
-		Kind:            kind,
-		SavedAt:         time.Now().UTC().Truncate(time.Second),
-		ScannedFrom:     from.Name,
-		MachineID:       from.ID,
-		MachineIDSource: from.IDSource,
-		Site:            strings.TrimSpace(site),
+		Kind:              kind,
+		Format:            CurrentFormat,
+		ClavesightVersion: version.String(),
+		SavedAt:           time.Now().UTC().Truncate(time.Second),
+		ScannedFrom:       from.Name,
+		MachineID:         from.ID,
+		MachineIDSource:   from.IDSource,
+		Site:              strings.TrimSpace(site),
 	}
 }
 
@@ -207,6 +234,7 @@ func Read(path string) ([]Record, []string, error) {
 
 	records := []Record{}
 	warnings := []string{}
+	newest := 0 // the highest format seen, to warn once if it is too new
 	// A bufio.Reader rather than a bufio.Scanner, because one report can
 	// be longer than a Scanner's line limit.
 	reader := bufio.NewReader(file)
@@ -221,6 +249,7 @@ func Read(path string) ([]Record, []string, error) {
 				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not a clavesight record", path, lineNumber))
 			default:
 				records = append(records, record)
+				newest = max(newest, record.FormatOf())
 			}
 		}
 		if errors.Is(err, io.EOF) {
@@ -230,7 +259,20 @@ func Read(path string) ([]Record, []string, error) {
 			return records, warnings, err
 		}
 	}
+	if newest > CurrentFormat {
+		warnings = append(warnings, fmt.Sprintf("%s was written by a newer clavesight (record format %d; this version knows up to %d): "+
+			"its records are read as well as this version can, but some answers may be missing or wrong, so use a newer clavesight to read it", path, newest, CurrentFormat))
+	}
 	return records, warnings, nil
+}
+
+// FormatOf gives the record's format: 1 for a record written before
+// formats were numbered.
+func (r Record) FormatOf() int {
+	if r.Format == 0 {
+		return 1
+	}
+	return r.Format
 }
 
 // valid says whether a record has the part its kind needs.

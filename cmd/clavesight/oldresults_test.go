@@ -1,0 +1,159 @@
+package main
+
+// Results files written by earlier releases must still be read correctly:
+// a results file is collected over months, often by several machines
+// running different versions, and read by whatever version is newest.
+//
+// results/testdata holds one small file from each release (see the README
+// there). These tests read every one with today's code, in every format
+// -from offers, and check the answers. A file with no expected answers here
+// fails the test, so a new release's file cannot be added without saying
+// what it must give.
+//
+// If one of these tests fails after a change, the change has broken old
+// files: the fix is in the reading code, never in the test file.
+
+import (
+	"bytes"
+	"encoding/csv"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/estate"
+	"github.com/clavesight/clavesight/results"
+)
+
+// releaseAnswers is what reading one release's file must give: each
+// server, machine and client by name, with its post-quantum answer.
+type releaseAnswers struct {
+	servers  map[string]string
+	machines map[string]string
+	clients  map[string]string
+	failed   string // part of the one failed target's line
+}
+
+// sameScansAsV010 is what the file of every release so far holds. Each was
+// made on the AlmaLinux test machine with the same scans: its own SSH
+// server, the Windows test machine's HTTPS server, a port with nothing
+// listening, a TLS client (curl) in listening mode, and a host scan
+// limited to /etc.
+var sameScansAsV010 = releaseAnswers{
+	servers: map[string]string{
+		"172.28.135.60:443": estate.Yes,
+		"172.28.135.80:22":  estate.Yes,
+	},
+	machines: map[string]string{"localhost.localdomain": estate.Yes},
+	clients:  map[string]string{"client 127.0.0.1 of localhost.localdomain": estate.Yes},
+	failed:   "127.0.0.1 port 9 on localhost.localdomain",
+}
+
+// expectedByRelease has an entry for every file in results/testdata.
+var expectedByRelease = map[string]releaseAnswers{
+	"v0.1.0.jsonl": sameScansAsV010,
+	"v0.4.0.jsonl": sameScansAsV010,
+}
+
+func TestOldResultsFiles(t *testing.T) {
+	paths, err := filepath.Glob("../../results/testdata/*.jsonl")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no release files found in results/testdata (%v)", err)
+	}
+	for _, path := range paths {
+		name := filepath.Base(path)
+		t.Run(name, func(t *testing.T) {
+			want, ok := expectedByRelease[name]
+			if !ok {
+				t.Fatalf("%s has no expected answers: add it to expectedByRelease", name)
+			}
+			checkOldFile(t, path, want)
+		})
+	}
+}
+
+// checkOldFile reads one release's file and checks the readiness answers,
+// then that every -from format can be written from it.
+func checkOldFile(t *testing.T, path string, want releaseAnswers) {
+	records, warnings, err := results.Read(path)
+	if err != nil || len(warnings) > 0 {
+		t.Fatalf("reading: error %v, warnings %v", err, warnings)
+	}
+	for _, record := range records {
+		if record.FormatOf() != 1 {
+			t.Errorf("a %s record is format %d, want 1", record.Kind, record.FormatOf())
+		}
+	}
+	servers, clients, hosts, failed := results.Latest(records)
+	report := estate.Build(servers, clients, hosts, failed, path)
+
+	checkAnswers(t, "server", report.Servers, want.servers)
+	checkAnswers(t, "machine", report.Machines, want.machines)
+	checkAnswers(t, "client", report.Clients, want.clients)
+	if len(report.NotScanned) != 1 || !strings.Contains(report.NotScanned[0], want.failed) {
+		t.Errorf("not scanned = %q, want one line with %q", report.NotScanned, want.failed)
+	}
+	// A machine's TLS and SSH answers are worked out when it is scanned;
+	// check that they are still read.
+	for _, machine := range report.Machines {
+		if machine.TLS == "" || machine.SSH == "" {
+			t.Errorf("machine %s: TLS %q, SSH %q, want both answered", machine.Name, machine.TLS, machine.SSH)
+		}
+	}
+
+	// Every name must appear in every format.
+	names := []string{}
+	for _, list := range []map[string]string{want.servers, want.machines, want.clients} {
+		for name := range list {
+			names = append(names, name)
+		}
+	}
+	for _, format := range []string{"text", "markdown", "html", "csv", "json", "cbom"} {
+		var out bytes.Buffer
+		if err := writeFromResults(&out, servers, clients, hosts, failed, path, format, false); err != nil {
+			t.Errorf("-from as %s: %v", format, err)
+			continue
+		}
+		checkWellFormed(t, format, out.Bytes())
+		for _, name := range names {
+			if !strings.Contains(out.String(), name) {
+				t.Errorf("-from as %s does not name %s", format, name)
+			}
+		}
+	}
+}
+
+// checkAnswers compares each item's answer with the one wanted, and checks
+// there are no others.
+func checkAnswers(t *testing.T, kind string, items []estate.Item, want map[string]string) {
+	t.Helper()
+	if len(items) != len(want) {
+		t.Errorf("%d %ss, want %d", len(items), kind, len(want))
+	}
+	for _, item := range items {
+		answer, known := want[item.Name]
+		switch {
+		case !known:
+			t.Errorf("unexpected %s %q", kind, item.Name)
+		case item.Answer != answer:
+			t.Errorf("%s %s: answer %q, want %q", kind, item.Name, item.Answer, answer)
+		}
+	}
+}
+
+// checkWellFormed checks that the formats other programs read can be read:
+// JSON parses, and CSV rows all have the header's number of columns.
+func checkWellFormed(t *testing.T, format string, out []byte) {
+	t.Helper()
+	switch format {
+	case "json", "cbom":
+		var parsed map[string]any
+		if err := json.Unmarshal(out, &parsed); err != nil {
+			t.Errorf("-from as %s is not valid JSON: %v", format, err)
+		}
+	case "csv":
+		if _, err := csv.NewReader(bytes.NewReader(out)).ReadAll(); err != nil {
+			t.Errorf("-from as csv cannot be read back: %v", err)
+		}
+	}
+}

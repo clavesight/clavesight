@@ -214,3 +214,36 @@ func TestCheckWritable(t *testing.T) {
 		t.Error("a path in a missing folder should fail")
 	}
 }
+
+// TestRecordFormat checks that a new record says its format and version,
+// that a record from before formats were numbered counts as format 1, and
+// that a file from a newer format is read with one warning.
+func TestRecordFormat(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	Append(path, NewErrorRecord("a.example", "443", errors.New("refused"), laptop, ""))
+	file, _ := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	file.WriteString(`{"record":"error","saved_at":"2026-12-01T10:00:00Z","target":{"host":"old.example","port":"22"},"error":"refused"}` + "\n")
+	file.Close()
+
+	records, warnings, err := Read(path)
+	if err != nil || len(warnings) > 0 || len(records) != 2 {
+		t.Fatalf("records %d, warnings %v, error %v", len(records), warnings, err)
+	}
+	if r := records[0]; r.Format != CurrentFormat || r.ClavesightVersion == "" {
+		t.Errorf("new record: format %d, version %q", r.Format, r.ClavesightVersion)
+	}
+	if r := records[1]; r.Format != 0 || r.FormatOf() != 1 {
+		t.Errorf("old record: format %d, FormatOf %d, want 0 and 1", r.Format, r.FormatOf())
+	}
+
+	// Two records from a newer format: read, with one warning for the file.
+	file, _ = os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	for range 2 {
+		file.WriteString(`{"record":"error","format":99,"saved_at":"2027-06-01T10:00:00Z","target":{"host":"new.example","port":"22"},"error":"refused"}` + "\n")
+	}
+	file.Close()
+	records, warnings, _ = Read(path)
+	if len(records) != 4 || len(warnings) != 1 || !strings.Contains(warnings[0], "newer clavesight (record format 99") {
+		t.Errorf("records %d, warnings %v", len(records), warnings)
+	}
+}

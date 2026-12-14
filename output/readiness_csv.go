@@ -23,7 +23,8 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 		}
 		out.Write(cells) // any error is returned by out.Error below
 	}
-	write("kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn")
+	header := []string{"kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn"}
+	write(header...)
 	rows := func(kind string, items []estate.Item) {
 		for _, item := range items {
 			write(kind, answerCell(item.Answer), item.Name, item.Site, item.Service, answerCell(item.TLS), answerCell(item.SSH), answerCell(item.DataAtRest),
@@ -36,8 +37,14 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 	rows("machine", report.Machines)
 	rows("client", report.Clients)
 	rows("image", report.Images)
+	// A target that could not be scanned has only a kind, an answer and a
+	// name. Its other cells are empty, as many as the header has columns,
+	// so every row has the same number of cells (which strict CSV readers
+	// require).
 	for _, target := range report.NotScanned {
-		write("not scanned", answerCell(estate.Unknown), target, "", "", "", "", "", "", "", "", "", "", "", "", "")
+		row := make([]string, len(header))
+		row[0], row[1], row[2] = "not scanned", answerCell(estate.Unknown), target
+		write(row...)
 	}
 	out.Flush()
 	return out.Error()
