@@ -12,7 +12,6 @@ import (
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/tpm"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // Options are the settings for one scan of this machine.
@@ -78,12 +77,7 @@ func Scan(options Options) *Report {
 		NotCoveredByPolicy: []string{},
 		Notes:              []string{},
 		Problems:           []string{},
-		Policy: &scanner.PolicyInfo{
-			Name:        options.Policy.Name,
-			Version:     options.Policy.Version,
-			Description: options.Policy.Description,
-			Source:      options.Policy.Source,
-		},
+		Policy:             options.Policy.Info(),
 	}
 
 	report.Machine = describeMachine(options, report)

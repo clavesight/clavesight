@@ -106,7 +106,7 @@ func emptyServer() *scanner.Report {
 	return &scanner.Report{
 		Target:      scanner.Target{Host: "host.example", Port: "1", IPAddress: "192.0.2.1"},
 		ScanStarted: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		Policy:      &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -193,7 +193,7 @@ func emptyClient() *listener.Report {
 		Mode:        "client",
 		Client:      listener.Client{IPAddress: "192.0.2.2", Port: "1"},
 		ConnectedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		Policy:      &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 

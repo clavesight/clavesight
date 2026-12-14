@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/pptpscan"
@@ -1025,7 +1026,7 @@ func hasPostQuantum(rounds []ikescan.AdditionalKeyExchange) bool {
 	for _, round := range rounds {
 		for _, algorithm := range round.Algorithms {
 			for _, primitive := range algorithm.Primitives {
-				if postQuantumKEMs[primitive] {
+				if pqc.IsKEM(primitive) {
 					return true
 				}
 			}

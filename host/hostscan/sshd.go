@@ -16,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/host/regularfile"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 )
 
@@ -361,9 +362,7 @@ var defaultPQKex = []struct {
 
 // isPQKex says whether a key exchange name is a post-quantum one.
 func isPQKex(name string) bool {
-	return slices.ContainsFunc(sshscan.KeyExchangePrimitives(name), func(p string) bool {
-		return strings.HasPrefix(p, "ML-KEM-") || p == "sntrup761"
-	})
+	return pqc.HasKEM(sshscan.KeyExchangePrimitives(name))
 }
 
 // kexAnswer judges a KexAlgorithms setting. version is the server's ("" if

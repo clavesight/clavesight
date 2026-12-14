@@ -140,7 +140,7 @@ type Report struct {
 	SSH                *sshscan.ClientReport `json:"ssh,omitempty"`
 	IKE                *ikescan.ClientReport `json:"ike,omitempty"`
 	Problems           []string              `json:"problems"`
-	Policy             *scanner.PolicyInfo   `json:"policy"`
+	Policy             *policy.Info          `json:"policy"`
 }
 
 // Client says where a connection came from.
@@ -210,12 +210,7 @@ func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Polic
 		ListeningOn: listeningOn,
 		ConnectedAt: time.Now().UTC(),
 		Problems:    []string{},
-		Policy: &scanner.PolicyInfo{
-			Name:        securityPolicy.Name,
-			Version:     securityPolicy.Version,
-			Description: securityPolicy.Description,
-			Source:      securityPolicy.Source,
-		},
+		Policy:      securityPolicy.Info(),
 	}
 	if host, port, err := net.SplitHostPort(client.String()); err == nil {
 		report.Client = Client{IPAddress: host, Port: port}

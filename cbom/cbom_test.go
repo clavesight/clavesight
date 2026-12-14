@@ -28,7 +28,7 @@ func baseReport() *scanner.Report {
 		Target:      scanner.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service:     "TLS",
 		ScanStarted: time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:      &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -496,7 +496,7 @@ func baseClientReport() *listener.Report {
 		ListeningOn: "127.0.0.1:8443",
 		Client:      listener.Client{IPAddress: "192.0.2.7", Port: "50000"},
 		ConnectedAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
-		Policy:      &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 

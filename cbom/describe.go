@@ -1,8 +1,11 @@
 package cbom
 
 import (
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/pqc"
 )
 
 // This file describes an algorithm in CycloneDX's terms, working from
@@ -137,12 +140,7 @@ func describeAlgorithm(role string, primitives []string, parameterSet string) *A
 // isKEM says whether a key exchange is a key encapsulation mechanism:
 // anything post-quantum, including hybrids.
 func isKEM(primitives []string) bool {
-	for _, primitive := range primitives {
-		if strings.HasPrefix(primitive, "ML-KEM") || primitive == "Kyber-draft" || primitive == "Pre-standard-ML-KEM" || primitive == "sntrup761" {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(primitives, pqc.IsKEMOrDraft)
 }
 
 // quantumLevel gives the NIST post-quantum category: the post-quantum

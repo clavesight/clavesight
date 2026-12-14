@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
@@ -207,23 +208,12 @@ func decide(names []string, classicalAccepted, postSig, classicalSig bool, class
 	return result
 }
 
-// isPostQuantumKEM says whether an algorithm's primitives include a
-// post-quantum key exchange (ML-KEM or sntrup761).
-func isPostQuantumKEM(primitives []string) bool {
-	for _, primitive := range primitives {
-		if strings.HasPrefix(primitive, "ML-KEM") || primitive == "sntrup761" {
-			return true
-		}
-	}
-	return false
-}
-
 // summariseSSH works out the two summary lines for an SSH report. SSH has
 // no post-quantum host keys yet, but they are looked for all the same.
 func summariseSSH(report *sshscan.Report) overview {
 	names, classicalAccepted := []string{}, false
 	for _, kex := range report.KeyExchange {
-		if isPostQuantumKEM(kex.Primitives) {
+		if pqc.HasKEM(kex.Primitives) {
 			names = append(names, kex.Name)
 		} else {
 			classicalAccepted = true
@@ -255,7 +245,7 @@ func summariseSSH(report *sshscan.Report) overview {
 func summariseIKE(report *ikescan.Report) overview {
 	names := []string{}
 	for _, algorithm := range report.PostQuantumKeyExchange {
-		if isPostQuantumKEM(algorithm.Primitives) {
+		if pqc.HasKEM(algorithm.Primitives) {
 			names = append(names, algorithm.Name)
 		}
 	}
@@ -305,7 +295,7 @@ func summariseTLSClient(report *tlsscan.ClientReport) overview {
 func summariseSSHClient(report *sshscan.ClientReport) overview {
 	names, classicalAccepted := []string{}, false
 	for _, kex := range report.KeyExchange {
-		if isPostQuantumKEM(kex.Primitives) {
+		if pqc.HasKEM(kex.Primitives) {
 			names = append(names, kex.Name)
 		} else {
 			classicalAccepted = true
@@ -346,7 +336,7 @@ func summariseIKEClient(report *ikescan.ClientReport) overview {
 		requiredHere := false
 		for _, round := range proposal.AdditionalKeyExchanges {
 			for _, algorithm := range round.Algorithms {
-				if isPostQuantumKEM(algorithm.Primitives) {
+				if pqc.HasKEM(algorithm.Primitives) {
 					if !slices.Contains(names, algorithm.Name) {
 						names = append(names, algorithm.Name)
 					}

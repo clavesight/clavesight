@@ -5,13 +5,13 @@ package output
 
 import (
 	"bytes"
-	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/host/java"
-	"github.com/clavesight/clavesight/policy"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/host/java"
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
@@ -30,7 +30,7 @@ func TestWriteTextTLS(t *testing.T) {
 		Service:           "LDAP (StartTLS)",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:            &scanner.PolicyInfo{Name: "Test policy", Version: "1", Source: "built-in"},
+		Policy:            &policy.Info{Name: "Test policy", Version: "1", Source: "built-in"},
 		TLS: &tlsscan.Report{
 			NonCompliant:       []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
 			NotCoveredByPolicy: []string{"Cipher suite: TLS_MYSTERY"},
@@ -93,7 +93,7 @@ func TestWriteTextSQLServer(t *testing.T) {
 		Protocol: scanner.ProtocolTLS,
 		StartTLS: "mssql",
 		Service:  "SQL Server (TLS inside TDS 7.x, and strict TDS 8.0)",
-		Policy:   &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
 		TLS: &tlsscan.Report{
 			ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: false}},
 		},
@@ -126,7 +126,7 @@ func TestWriteTextOracle(t *testing.T) {
 		Target:   scanner.Target{Host: "db.test", Port: "1521", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolOracle,
 		Service:  "Oracle Database (Oracle Net, no TLS)",
-		Policy:   &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
 		Oracle: &oraclescan.Report{
 			ListenerDetected: true,
 			ListenerReply:    "refused the connection (error 12514: unknown service), as expected",
@@ -165,7 +165,7 @@ func TestWriteTextPPTP(t *testing.T) {
 		Target:   scanner.Target{Host: "vpn.test", Port: "1723", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolPPTP,
 		Service:  "PPTP VPN",
-		Policy:   &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
 		PPTP: &pptpscan.Report{
 			ServerDetected:  true,
 			ServerReply:     "accepted the control connection",
@@ -273,14 +273,14 @@ func TestWriteTextRedirect(t *testing.T) {
 	report := &scanner.Report{
 		Target:  scanner.Target{Host: "vpn.example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service: "HTTPS (TLS)",
-		Policy:  &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:  &policy.Info{Name: "Test policy", Source: "built-in"},
 		TLS:     &tlsscan.Report{},
 		HTTPS: &httpcheck.Report{Requested: "https://vpn.example.test/", Status: "302 Found",
 			Location: "https://gw2.example.test/portal", LocationSource: "javascript", RedirectNote: "scanned: see the redirect target's report"},
 		RedirectScan: &scanner.Report{
 			Target:            scanner.Target{Host: "gw2.example.test", Port: "443", IPAddress: "192.0.2.2"},
 			ProtocolDetection: "followed an HTTPS redirect from vpn.example.test port 443",
-			Policy:            &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+			Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
 			TLS:               &tlsscan.Report{},
 			HTTPS:             &httpcheck.Report{Requested: "https://gw2.example.test/", Status: "200 OK"},
 		},
@@ -314,7 +314,7 @@ func TestWriteTextQUIC(t *testing.T) {
 	report := &scanner.Report{
 		Target:  scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service: "HTTPS (TLS)",
-		Policy:  &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:  &policy.Info{Name: "Test policy", Source: "built-in"},
 		TLS:     tcp,
 		HTTPS: &httpcheck.Report{Requested: "https://www.example.test/", Status: "200 OK",
 			HTTP3: `h3=":443"; ma=86400`, HTTP3Note: "scanned: see the QUIC report"},
@@ -322,7 +322,7 @@ func TestWriteTextQUIC(t *testing.T) {
 			Target:            scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
 			Service:           "QUIC (HTTP/3)",
 			ProtocolDetection: "advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",
-			Policy:            &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+			Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
 			TLS:               quic,
 		},
 	}
@@ -433,7 +433,7 @@ func TestWriteTextRemovesControlCharacters(t *testing.T) {
 	report := &scanner.Report{
 		Target:   scanner.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolSSH,
-		Policy:   &scanner.PolicyInfo{Name: "Test policy"},
+		Policy:   &policy.Info{Name: "Test policy"},
 		SSH: &sshscan.Report{
 			ServerBanner: "SSH-2.0-Evil\x1b]0;title\x07\x1b[2J\u009b31m",
 			Problems:     []string{"first line\n  * a line of its own"},

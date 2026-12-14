@@ -37,6 +37,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 )
 
@@ -180,8 +181,7 @@ func familyOf(role string, primitives []string) string {
 func keyExchangeParts(primitives []string) []string {
 	parts := []string{}
 	for _, primitive := range primitives {
-		if strings.HasPrefix(primitive, "ML-KEM") || strings.HasPrefix(primitive, "FFDH") ||
-			curveLevels[primitive] > 0 || primitive == "sntrup761" || primitive == "Kyber-draft" || primitive == "Pre-standard-ML-KEM" {
+		if pqc.IsKEMOrDraft(primitive) || strings.HasPrefix(primitive, "FFDH") || curveLevels[primitive] > 0 {
 			parts = append(parts, primitive)
 		}
 	}

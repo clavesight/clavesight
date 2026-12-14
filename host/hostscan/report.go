@@ -28,11 +28,11 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/host/running"
-	"github.com/clavesight/clavesight/host/tpm"
 	"time"
 
-	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/host/tpm"
+	"github.com/clavesight/clavesight/policy"
 )
 
 // Report is the result of scanning one machine. Its JSON form is what
@@ -202,7 +202,7 @@ type Report struct {
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
 
-	Policy *scanner.PolicyInfo `json:"policy"`
+	Policy *policy.Info `json:"policy"`
 }
 
 // Machine describes the scanned machine.

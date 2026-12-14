@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
@@ -15,23 +16,11 @@ import (
 	"github.com/clavesight/clavesight/protocols/vncscan"
 )
 
-// isPostQuantum says whether an algorithm's primitives include a
-// standardised or established post-quantum key exchange. The pre-standard
-// Kyber drafts do not count: current software has dropped them.
-func isPostQuantum(primitives []string) bool {
-	for _, primitive := range primitives {
-		if strings.HasPrefix(primitive, "ML-KEM") || primitive == "sntrup761" {
-			return true
-		}
-	}
-	return false
-}
-
 // postQuantumGroups names the post-quantum groups in a TLS list.
 func postQuantumGroups(groups []tlsscan.GroupReport) []string {
 	names := []string{}
 	for _, group := range groups {
-		if isPostQuantum(group.Primitives) {
+		if pqc.HasKEM(group.Primitives) {
 			names = append(names, group.Name)
 		}
 	}
@@ -42,7 +31,7 @@ func postQuantumGroups(groups []tlsscan.GroupReport) []string {
 func postQuantumSSH(algorithms []sshscan.AlgorithmReport) []string {
 	names := []string{}
 	for _, algorithm := range algorithms {
-		if isPostQuantum(algorithm.Primitives) {
+		if pqc.HasKEM(algorithm.Primitives) {
 			names = append(names, algorithm.Name)
 		}
 	}
@@ -125,7 +114,7 @@ func sshAnswer(algorithms []sshscan.AlgorithmReport) (answer, why string) {
 func ikeAnswer(report *ikescan.Report) (answer, why string) {
 	names := []string{}
 	for _, algorithm := range append(append([]ikescan.AlgorithmReport{}, report.KeyExchange...), report.PostQuantumKeyExchange...) {
-		if isPostQuantum(algorithm.Primitives) {
+		if pqc.HasKEM(algorithm.Primitives) {
 			names = append(names, algorithm.Name)
 		}
 	}
@@ -178,7 +167,7 @@ func ikeClientAnswer(report *ikescan.ClientReport) (answer, why string) {
 			offered = append(offered, round.Algorithms...)
 		}
 		for _, algorithm := range offered {
-			if isPostQuantum(algorithm.Primitives) {
+			if pqc.HasKEM(algorithm.Primitives) {
 				return Yes, "offers " + algorithm.Name
 			}
 		}

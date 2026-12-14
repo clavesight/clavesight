@@ -13,6 +13,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/scanner"
@@ -71,7 +72,7 @@ func tlsExample() *scanner.Report {
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:            &scanner.PolicyInfo{Name: "Test policy", Version: "1", Source: "built-in"},
+		Policy:            &policy.Info{Name: "Test policy", Version: "1", Source: "built-in"},
 		TLS: &tlsscan.Report{
 			NonCompliant: []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
 			ProtocolVersions: []tlsscan.VersionReport{

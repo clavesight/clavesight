@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // baseClientReport is the part of a client report every test shares.
@@ -24,7 +24,7 @@ func baseClientReport() *listener.Report {
 		ProtocolDetection: "detected from the client's first message (a TLS handshake)",
 		ConnectedAt:       time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Problems:          []string{},
-		Policy:            &scanner.PolicyInfo{Name: "Test policy", Source: "built-in"},
+		Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 

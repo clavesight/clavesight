@@ -35,6 +35,7 @@ import (
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/pqc"
 )
 
 // The answers, for the whole machine and for each part.
@@ -455,11 +456,8 @@ func listAllows(policy *CryptoPolicy, library string, list []Algorithm, what str
 func postQuantumNames(list []Algorithm) []string {
 	names := []string{}
 	for _, a := range list {
-		for _, primitive := range a.Primitives {
-			if strings.HasPrefix(primitive, "ML-KEM-") || primitive == "sntrup761" {
-				names = append(names, a.Name)
-				break
-			}
+		if pqc.HasKEM(a.Primitives) {
+			names = append(names, a.Name)
 		}
 	}
 	return names

@@ -55,6 +55,8 @@ import (
 	"os"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/pqc"
 )
 
 // Classifications.
@@ -65,7 +67,8 @@ const (
 	Unclassified = "unclassified"
 )
 
-// Protocol names used in the "algorithms" part of a policy file.
+// Protocol names used in the "algorithms" part of a policy file. The scanner
+// uses the same names for the protocols it shares with it.
 const (
 	ProtocolTLS = "tls"
 	ProtocolSSH = "ssh"
@@ -115,7 +118,7 @@ const (
 	// a quantum computer breaks the classical half, but the post-quantum
 	// half still protects the traffic, so the hybrid must not fail for it.
 	// It applies only when the key exchange also contains a post-quantum
-	// KEM (see postQuantumKEMs); the general rules for such a primitive
+	// KEM (see pqc.IsKEM); the general rules for such a primitive
 	// are in force everywhere else, so a plain X25519 still fails.
 	UseHybridClassical = "hybrid-classical"
 	// UseSoftwareSigning: a key the machine trusts to sign the software
@@ -125,13 +128,6 @@ const (
 	// post-quantum one.
 	UseSoftwareSigning = "software-signing"
 )
-
-// postQuantumKEMs lists the primitives that make a key exchange a hybrid
-// when they appear next to a classical one. Kyber-draft is not here: it is
-// the obsolete pre-standard version and is non-compliant by itself.
-var postQuantumKEMs = map[string]bool{
-	"ML-KEM-512": true, "ML-KEM-768": true, "ML-KEM-1024": true, "sntrup761": true,
-}
 
 // Each certificate is classified by the role it plays in the chain, and
 // so is the signature on it: the server's own certificate (key and
@@ -166,6 +162,20 @@ var defaultPolicyJSON []byte
 type Rule struct {
 	Classification string `json:"classification"`
 	Reason         string `json:"reason,omitempty"`
+}
+
+// Info says which security policy classified a report. Every kind of report
+// (server, client and host) carries one.
+type Info struct {
+	Name        string `json:"name"`
+	Version     string `json:"version,omitempty"`
+	Description string `json:"description,omitempty"`
+	Source      string `json:"source"`
+}
+
+// Info gives the details of this policy to put in a report.
+func (p *Policy) Info() *Info {
+	return &Info{Name: p.Name, Version: p.Version, Description: p.Description, Source: p.Source}
 }
 
 // Policy is a complete security policy.
@@ -510,7 +520,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	hybrid := false
 	if use == UseKeyExchange {
 		for _, primitive := range primitives {
-			if postQuantumKEMs[primitive] {
+			if pqc.IsKEM(primitive) {
 				hybrid = true
 			}
 		}
@@ -521,7 +531,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	unknown := []string{}
 	for _, primitive := range primitives {
 		primitiveUse := use
-		if hybrid && !postQuantumKEMs[primitive] {
+		if hybrid && !pqc.IsKEM(primitive) {
 			primitiveUse = UseHybridClassical
 		}
 		rule, found := p.ruleFor(primitiveUse, primitive)

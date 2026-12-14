@@ -781,7 +781,7 @@ func algorithmRows(algorithms []ikescan.AlgorithmReport) [][]string {
 // ---------------------------------------------------------------------------
 
 // policyText describes the policy used, for the summary at the top.
-func policyText(info *scanner.PolicyInfo) string {
+func policyText(info *policy.Info) string {
 	if info == nil {
 		return "(none)"
 	}

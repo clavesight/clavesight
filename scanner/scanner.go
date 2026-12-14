@@ -43,19 +43,22 @@ import (
 // Protocol names, as used on the command line and in the report. The
 // STARTTLS protocols (smtp, ldap, rdp and so on) are listed in the starttls
 // package and can be used here too.
+//
+// The names a policy file also uses come from the policy package, so that the
+// two cannot differ.
 const (
 	ProtocolAuto = "auto"
-	ProtocolTLS  = "tls"
-	ProtocolSSH  = "ssh"
-	ProtocolIKE  = "ike"
+	ProtocolTLS  = policy.ProtocolTLS
+	ProtocolSSH  = policy.ProtocolSSH
+	ProtocolIKE  = policy.ProtocolIKE
 	// ProtocolOracle is Oracle Database's plain Oracle Net port, which does
 	// not use TLS (see the oraclescan package).
-	ProtocolOracle = "oracle"
+	ProtocolOracle = policy.ProtocolOracle
 	// ProtocolPPTP is the PPTP VPN protocol (see the pptpscan package).
-	ProtocolPPTP = "pptp"
+	ProtocolPPTP = policy.ProtocolPPTP
 
 	// ProtocolVNC is VNC remote desktop, which may switch to TLS.
-	ProtocolVNC = "vnc"
+	ProtocolVNC = policy.ProtocolVNC
 	// ProtocolQUIC is TLS 1.3 inside QUIC, over UDP (HTTP/3 and others).
 	ProtocolQUIC = "quic"
 
@@ -210,15 +213,7 @@ type Report struct {
 	HTTPSNote           string             `json:"https_check_note,omitempty"`
 	RedirectScan        *Report            `json:"redirect_scan,omitempty"`
 	QUICScan            *Report            `json:"quic_scan,omitempty"`
-	Policy              *PolicyInfo        `json:"policy"`
-}
-
-// PolicyInfo says which security policy classified the results.
-type PolicyInfo struct {
-	Name        string `json:"name"`
-	Version     string `json:"version,omitempty"`
-	Description string `json:"description,omitempty"`
-	Source      string `json:"source"`
+	Policy              *policy.Info       `json:"policy"`
 }
 
 // Target says what was scanned.
@@ -250,12 +245,7 @@ func Scan(options Options) (*Report, error) {
 	report := &Report{
 		Target:      Target{Host: options.Host, Port: options.Port, IPAddress: ip},
 		ScanStarted: started.UTC(),
-		Policy: &PolicyInfo{
-			Name:        options.Policy.Name,
-			Version:     options.Policy.Version,
-			Description: options.Policy.Description,
-			Source:      options.Policy.Source,
-		},
+		Policy:      options.Policy.Info(),
 	}
 
 	// OpenVPN is TLS inside its own packets, over UDP or TCP (openvpn.go).
