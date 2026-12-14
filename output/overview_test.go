@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 )
 
@@ -95,16 +95,16 @@ func TestSummariseSSH(t *testing.T) {
 // exchange is never called "protected", because the scan cannot tell whether
 // the server requires it.
 func TestSummariseIKE(t *testing.T) {
-	pq := ikescan.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
+	pq := ikereport.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
 	cases := []struct {
 		name            string
-		report          *ikescan.Report
+		report          *ikereport.Report
 		harvest, status string
 	}{
-		{"post-quantum accepted", &ikescan.Report{IKEv2Supported: true, PostQuantumKeyExchange: []ikescan.AlgorithmReport{pq}}, "partly protected", "not assessed"},
-		{"IKEv2 without it", &ikescan.Report{IKEv2Supported: true}, "exposed", "not yet (no post-quantum"},
-		{"IKEv1 only", &ikescan.Report{IKEv1Detected: true}, "exposed", "not yet (no post-quantum"},
-		{"no answer", &ikescan.Report{}, "unknown", "unknown"},
+		{"post-quantum accepted", &ikereport.Report{IKEv2Supported: true, PostQuantumKeyExchange: []ikereport.AlgorithmReport{pq}}, "partly protected", "not assessed"},
+		{"IKEv2 without it", &ikereport.Report{IKEv2Supported: true}, "exposed", "not yet (no post-quantum"},
+		{"IKEv1 only", &ikereport.Report{IKEv1Detected: true}, "exposed", "not yet (no post-quantum"},
+		{"no answer", &ikereport.Report{}, "unknown", "unknown"},
 	}
 	for _, c := range cases {
 		got := summariseIKE(c.report)
@@ -183,20 +183,20 @@ func TestSummariseClients(t *testing.T) {
 		t.Errorf("SSH client: got %q", got.harvest)
 	}
 
-	kem := ikescan.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
-	proposal := func(optional bool) ikescan.ClientProposal {
-		return ikescan.ClientProposal{AdditionalKeyExchanges: []ikescan.AdditionalKeyExchange{{Round: 1, Optional: optional, Algorithms: []ikescan.AlgorithmReport{kem}}}}
+	kem := ikereport.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
+	proposal := func(optional bool) ikereport.ClientProposal {
+		return ikereport.ClientProposal{AdditionalKeyExchanges: []ikereport.AdditionalKeyExchange{{Round: 1, Optional: optional, Algorithms: []ikereport.AlgorithmReport{kem}}}}
 	}
 	ikeCases := []struct {
 		name    string
-		report  *ikescan.ClientReport
+		report  *ikereport.ClientReport
 		harvest string
 	}{
-		{"required", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{proposal(false)}}, "protected (ML-KEM-768)"},
-		{"optional", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{proposal(true)}}, "partly protected"},
-		{"one proposal without it", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{proposal(false), {}}}, "partly protected"},
-		{"none", &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{{}}}, "exposed"},
-		{"IKEv1", &ikescan.ClientReport{Version: "IKEv1"}, "exposed (IKEv1"},
+		{"required", &ikereport.ClientReport{Version: "IKEv2", Proposals: []ikereport.ClientProposal{proposal(false)}}, "protected (ML-KEM-768)"},
+		{"optional", &ikereport.ClientReport{Version: "IKEv2", Proposals: []ikereport.ClientProposal{proposal(true)}}, "partly protected"},
+		{"one proposal without it", &ikereport.ClientReport{Version: "IKEv2", Proposals: []ikereport.ClientProposal{proposal(false), {}}}, "partly protected"},
+		{"none", &ikereport.ClientReport{Version: "IKEv2", Proposals: []ikereport.ClientProposal{{}}}, "exposed"},
+		{"IKEv1", &ikereport.ClientReport{Version: "IKEv1"}, "exposed (IKEv1"},
 	}
 	for _, c := range ikeCases {
 		if got := summariseIKEClient(c.report); !strings.HasPrefix(got.harvest, c.harvest) {

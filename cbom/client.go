@@ -14,8 +14,8 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 )
 
@@ -208,7 +208,7 @@ func (b *builder) addSSHClient(report *sshreport.ClientReport) {
 // offered. For IKEv2 it lists every algorithm from all the proposals, by
 // transform type, as the server CBOM does; for IKEv1 the component only
 // carries the offers, as text.
-func (b *builder) addIKEClient(report *ikescan.ClientReport) {
+func (b *builder) addIKEClient(report *ikereport.ClientReport) {
 	properties := []Property{{"clavesight:role", "client"}}
 	for _, feature := range report.Features {
 		properties = append(properties, Property{"clavesight:ike-feature", feature})
@@ -237,7 +237,7 @@ func (b *builder) addIKEClient(report *ikescan.ClientReport) {
 
 	// Gather the algorithms of every proposal, each only once, then
 	// describe them as for a server.
-	var encryption, prf, integrity, keyExchange, additional []ikescan.AlgorithmReport
+	var encryption, prf, integrity, keyExchange, additional []ikereport.AlgorithmReport
 	for _, proposal := range report.Proposals {
 		encryption = onlyOnce(encryption, proposal.Encryption)
 		prf = onlyOnce(prf, proposal.PRF)
@@ -271,7 +271,7 @@ func (b *builder) addIKEClient(report *ikescan.ClientReport) {
 // onlyOnce adds to list each algorithm of items that is not in it yet (the
 // same name and number), so that algorithms offered in several proposals
 // are listed once.
-func onlyOnce(list []ikescan.AlgorithmReport, items []ikescan.AlgorithmReport) []ikescan.AlgorithmReport {
+func onlyOnce(list []ikereport.AlgorithmReport, items []ikereport.AlgorithmReport) []ikereport.AlgorithmReport {
 	for _, item := range items {
 		found := false
 		for _, existing := range list {

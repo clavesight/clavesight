@@ -13,9 +13,9 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -450,19 +450,19 @@ func TestSSH(t *testing.T) {
 
 func TestIKE(t *testing.T) {
 	report := baseReport()
-	report.IKE = &ikescan.Report{
+	report.IKE = &ikereport.Report{
 		IKEv2Supported: true,
 		IKEv1Detected:  true,
 		IKEv1:          "IKEv1 is enabled",
-		Encryption: []ikescan.AlgorithmReport{
+		Encryption: []ikereport.AlgorithmReport{
 			{Name: "AES-GCM-16 (256-bit key)", ID: 20, Primitives: []string{"AES-256", "GCM"}},
 			{Name: "AES-CBC (256-bit key)", ID: 12, Primitives: []string{"AES-256", "CBC"}},
 		},
-		PRF:                    []ikescan.AlgorithmReport{{Name: "HMAC-SHA2-256", ID: 5, Primitives: []string{"HMAC-SHA-256"}}},
-		Integrity:              []ikescan.AlgorithmReport{{Name: "HMAC-SHA2-256-128", ID: 12, Primitives: []string{"HMAC-SHA-256"}}},
-		KeyExchange:            []ikescan.AlgorithmReport{{Name: "Curve25519", ID: 31, Primitives: []string{"X25519"}}},
-		PostQuantumKeyExchange: []ikescan.AlgorithmReport{{Name: "ML-KEM-768", ID: 36, Primitives: []string{"ML-KEM-768"}}},
-		SignatureHashes:        []ikescan.AlgorithmReport{{Name: "SHA2-256", ID: 2, Primitives: []string{"SHA-256"}}},
+		PRF:                    []ikereport.AlgorithmReport{{Name: "HMAC-SHA2-256", ID: 5, Primitives: []string{"HMAC-SHA-256"}}},
+		Integrity:              []ikereport.AlgorithmReport{{Name: "HMAC-SHA2-256-128", ID: 12, Primitives: []string{"HMAC-SHA-256"}}},
+		KeyExchange:            []ikereport.AlgorithmReport{{Name: "Curve25519", ID: 31, Primitives: []string{"X25519"}}},
+		PostQuantumKeyExchange: []ikereport.AlgorithmReport{{Name: "ML-KEM-768", ID: 36, Primitives: []string{"ML-KEM-768"}}},
+		SignatureHashes:        []ikereport.AlgorithmReport{{Name: "SHA2-256", ID: 2, Primitives: []string{"SHA-256"}}},
 	}
 	policy.Default().ApplyIKE(report.IKE)
 
@@ -583,22 +583,22 @@ func TestSSHClient(t *testing.T) {
 func TestIKEClient(t *testing.T) {
 	report := baseClientReport()
 	report.Protocol = "ike"
-	report.IKE = &ikescan.ClientReport{
+	report.IKE = &ikereport.ClientReport{
 		Version: "IKEv2",
-		Proposals: []ikescan.ClientProposal{
+		Proposals: []ikereport.ClientProposal{
 			{
-				Encryption:  []ikescan.AlgorithmReport{{Name: "AES-GCM-16 (256-bit key)", ID: 20, Primitives: []string{"AES-256", "GCM"}}},
-				PRF:         []ikescan.AlgorithmReport{{Name: "HMAC-SHA2-256", ID: 5, Primitives: []string{"HMAC-SHA-256"}}},
-				KeyExchange: []ikescan.AlgorithmReport{{Name: "Curve25519", ID: 31, Primitives: []string{"X25519"}}},
-				AdditionalKeyExchanges: []ikescan.AdditionalKeyExchange{{Round: 1,
-					Algorithms: []ikescan.AlgorithmReport{{Name: "ML-KEM-768", ID: 36, Primitives: []string{"ML-KEM-768"}}}}},
+				Encryption:  []ikereport.AlgorithmReport{{Name: "AES-GCM-16 (256-bit key)", ID: 20, Primitives: []string{"AES-256", "GCM"}}},
+				PRF:         []ikereport.AlgorithmReport{{Name: "HMAC-SHA2-256", ID: 5, Primitives: []string{"HMAC-SHA-256"}}},
+				KeyExchange: []ikereport.AlgorithmReport{{Name: "Curve25519", ID: 31, Primitives: []string{"X25519"}}},
+				AdditionalKeyExchanges: []ikereport.AdditionalKeyExchange{{Round: 1,
+					Algorithms: []ikereport.AlgorithmReport{{Name: "ML-KEM-768", ID: 36, Primitives: []string{"ML-KEM-768"}}}}},
 			},
 			{ // the same group again: listed once
-				Encryption:  []ikescan.AlgorithmReport{{Name: "AES-CBC (256-bit key)", ID: 12, Primitives: []string{"AES-256", "CBC"}}},
-				KeyExchange: []ikescan.AlgorithmReport{{Name: "Curve25519", ID: 31, Primitives: []string{"X25519"}}},
+				Encryption:  []ikereport.AlgorithmReport{{Name: "AES-CBC (256-bit key)", ID: 12, Primitives: []string{"AES-256", "CBC"}}},
+				KeyExchange: []ikereport.AlgorithmReport{{Name: "Curve25519", ID: 31, Primitives: []string{"X25519"}}},
 			},
 		},
-		SignatureHashes: []ikescan.AlgorithmReport{{Name: "SHA2-256", ID: 2, Primitives: []string{"SHA-256"}}},
+		SignatureHashes: []ikereport.AlgorithmReport{{Name: "SHA2-256", ID: 2, Primitives: []string{"SHA-256"}}},
 		VendorIDs:       []string{"strongSwan"},
 	}
 	bom := BuildClient(report)
@@ -612,7 +612,7 @@ func TestIKEClient(t *testing.T) {
 	}
 
 	v1 := baseClientReport()
-	v1.IKE = &ikescan.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant", IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}}
+	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant", IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}}
 	byRef = checkStructure(t, BuildClient(v1))
 	if c := byRef["protocol:IKEv1"]; property(c, "clavesight:ikev1-transform") == "" {
 		t.Errorf("IKEv1 component: %+v", c)

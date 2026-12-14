@@ -48,8 +48,8 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/wording"
 )
@@ -1088,7 +1088,7 @@ func (b *builder) addDiskEncryption(d *hostscan.DiskEncryption) {
 // The proposals as written are kept in a property, so nothing is lost.
 func (b *builder) addVPN(v *hostscan.VPNSettings) {
 	for _, c := range v.IPsec {
-		classical, mlkem := []ikescan.AlgorithmReport{}, []ikescan.AlgorithmReport{}
+		classical, mlkem := []ikereport.AlgorithmReport{}, []ikereport.AlgorithmReport{}
 		for _, a := range c.KeyExchange {
 			if a.ID >= 35 && a.ID <= 37 {
 				mlkem = append(mlkem, a)

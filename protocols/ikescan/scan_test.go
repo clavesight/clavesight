@@ -9,6 +9,7 @@ package ikescan
 import (
 	"bytes"
 	"encoding/binary"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"net"
 	"slices"
 	"strings"
@@ -238,7 +239,7 @@ func reply(spi []byte, payloads ...payload) []byte {
 }
 
 // names returns just the algorithm names from a report list.
-func names(list []AlgorithmReport) []string {
+func names(list []ikereport.AlgorithmReport) []string {
 	result := []string{}
 	for _, a := range list {
 		result = append(result, a.Name)
@@ -247,7 +248,7 @@ func names(list []AlgorithmReport) []string {
 }
 
 // checkNames checks a report list holds exactly the expected names.
-func checkNames(t *testing.T, what string, got []AlgorithmReport, want []string) {
+func checkNames(t *testing.T, what string, got []ikereport.AlgorithmReport, want []string) {
 	t.Helper()
 	if strings.Join(names(got), " | ") != strings.Join(want, " | ") {
 		t.Errorf("%s:\n got  %v\n want %v", what, names(got), want)

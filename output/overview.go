@@ -17,9 +17,9 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/pqc"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
@@ -242,7 +242,7 @@ func summariseSSH(report *sshreport.Report) overview {
 // or merely accepts it. So the first line never goes beyond "partly
 // protected". The scan does not look at what the server authenticates with
 // either, so the second line says it was not assessed.
-func summariseIKE(report *ikescan.Report) overview {
+func summariseIKE(report *ikereport.Report) overview {
 	names := []string{}
 	for _, algorithm := range report.PostQuantumKeyExchange {
 		if pqc.HasKEM(algorithm.Primitives) {
@@ -324,7 +324,7 @@ func summariseSSHClient(report *sshreport.ClientReport) overview {
 // required: protected when every proposal requires one, partly protected
 // when some proposal does not. What the client authenticates with is not
 // looked at, so the second line says it was not assessed.
-func summariseIKEClient(report *ikescan.ClientReport) overview {
+func summariseIKEClient(report *ikereport.ClientReport) overview {
 	if report.Version == "IKEv1" {
 		return overview{"exposed (IKEv1 has no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
 	}

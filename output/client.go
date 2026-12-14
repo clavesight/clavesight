@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 )
 
@@ -217,7 +217,7 @@ func writeSSHClient(text *document, report *sshreport.ClientReport) {
 
 // writeIKEClient writes every section of an IKE (VPN) client report, as
 // close to an IKE server report (writeIKE) as a list of proposals allows.
-func writeIKEClient(text *document, report *ikescan.ClientReport) {
+func writeIKEClient(text *document, report *ikereport.ClientReport) {
 	fmt.Fprintln(text)
 	rows := [][]string{{"IKE version:", noneIfEmpty(report.Version)}}
 	if report.IKEv1Mode != "" {
@@ -252,7 +252,7 @@ func writeIKEClient(text *document, report *ikescan.ClientReport) {
 		}
 		for _, list := range []struct {
 			label      string
-			algorithms []ikescan.AlgorithmReport
+			algorithms []ikereport.AlgorithmReport
 		}{
 			{"Key exchange", proposal.KeyExchange},
 			{"Encryption", proposal.Encryption},

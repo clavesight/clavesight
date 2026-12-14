@@ -38,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -139,7 +140,7 @@ type Report struct {
 	StartTLSTranscript []string                `json:"starttls_transcript,omitempty"`
 	TLS                *tlsscan.ClientReport   `json:"tls,omitempty"`
 	SSH                *sshreport.ClientReport `json:"ssh,omitempty"`
-	IKE                *ikescan.ClientReport   `json:"ike,omitempty"`
+	IKE                *ikereport.ClientReport `json:"ike,omitempty"`
 	Problems           []string                `json:"problems"`
 	Policy             *policy.Info            `json:"policy"`
 }

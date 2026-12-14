@@ -14,8 +14,8 @@ import (
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/sysconfig"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -29,7 +29,7 @@ func TestDefaultPolicyCoversEverything(t *testing.T) {
 	p := Default()
 
 	used := map[string]bool{}
-	for _, list := range [][]string{tlsscan.AllPrimitives(), sshreport.AllPrimitives(), ikescan.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
+	for _, list := range [][]string{tlsscan.AllPrimitives(), sshreport.AllPrimitives(), ikereport.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
 		for _, primitive := range list {
 			used[primitive] = true
 			if _, found := p.Primitives[primitive]; !found {
@@ -319,15 +319,15 @@ func TestLoadRejectsBadFiles(t *testing.T) {
 }
 
 func TestApplyIKE(t *testing.T) {
-	report := &ikescan.Report{
+	report := &ikereport.Report{
 		IKEv1:         "IKEv1 is enabled: the server answered in IKEv1",
 		IKEv1Detected: true,
-		Encryption: []ikescan.AlgorithmReport{
+		Encryption: []ikereport.AlgorithmReport{
 			{Name: "AES-GCM-16 (256-bit key)", Primitives: []string{"AES-256", "GCM"}},
 			{Name: "3DES", Primitives: []string{"3DES"}},
 		},
-		KeyExchange:     []ikescan.AlgorithmReport{{Name: "MODP-1024", Primitives: []string{"FFDH-1024"}}},
-		SignatureHashes: []ikescan.AlgorithmReport{{Name: "unknown hash 99"}},
+		KeyExchange:     []ikereport.AlgorithmReport{{Name: "MODP-1024", Primitives: []string{"FFDH-1024"}}},
+		SignatureHashes: []ikereport.AlgorithmReport{{Name: "unknown hash 99"}},
 	}
 	Default().ApplyIKE(report)
 
@@ -502,17 +502,17 @@ func TestApplySSHClient(t *testing.T) {
 }
 
 func TestApplyIKEClient(t *testing.T) {
-	report := &ikescan.ClientReport{
+	report := &ikereport.ClientReport{
 		Version: "IKEv2",
-		Proposals: []ikescan.ClientProposal{{
-			Encryption:  []ikescan.AlgorithmReport{{Name: "3DES", Primitives: []string{"3DES"}}},
-			PRF:         []ikescan.AlgorithmReport{{Name: "HMAC-SHA2-256", Primitives: []string{"HMAC-SHA-256"}}},
-			KeyExchange: []ikescan.AlgorithmReport{{Name: "Curve25519", Primitives: []string{"X25519"}}},
-			AdditionalKeyExchanges: []ikescan.AdditionalKeyExchange{{Round: 1, Algorithms: []ikescan.AlgorithmReport{
+		Proposals: []ikereport.ClientProposal{{
+			Encryption:  []ikereport.AlgorithmReport{{Name: "3DES", Primitives: []string{"3DES"}}},
+			PRF:         []ikereport.AlgorithmReport{{Name: "HMAC-SHA2-256", Primitives: []string{"HMAC-SHA-256"}}},
+			KeyExchange: []ikereport.AlgorithmReport{{Name: "Curve25519", Primitives: []string{"X25519"}}},
+			AdditionalKeyExchanges: []ikereport.AdditionalKeyExchange{{Round: 1, Algorithms: []ikereport.AlgorithmReport{
 				{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}},
 			}}},
 		}},
-		SignatureHashes: []ikescan.AlgorithmReport{{Name: "SHA-1", Primitives: []string{"SHA-1"}}},
+		SignatureHashes: []ikereport.AlgorithmReport{{Name: "SHA-1", Primitives: []string{"SHA-1"}}},
 	}
 	Default().ApplyIKEClient(report)
 	proposal := report.Proposals[0]
@@ -524,7 +524,7 @@ func TestApplyIKEClient(t *testing.T) {
 		t.Errorf("non-compliant = %v", report.NonCompliant)
 	}
 
-	v1 := &ikescan.ClientReport{Version: "IKEv1", IKEv1Mode: "Aggressive Mode"}
+	v1 := &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Aggressive Mode"}
 	Default().ApplyIKEClient(v1)
 	if v1.IKEv1Class != NonCompliant || len(v1.NonCompliant) != 1 || !strings.Contains(v1.NonCompliant[0], "IKEv1 (Aggressive Mode)") {
 		t.Errorf("IKEv1: %q, %v", v1.IKEv1Class, v1.NonCompliant)
@@ -1059,16 +1059,16 @@ func TestPluralCategory(t *testing.T) {
 // AES-CCM-12, and its PRFs before its encryption in a later proposal), but
 // the scanner's best-first order, each kind of thing together.
 func TestClientFindingsAreBestFirst(t *testing.T) {
-	algorithm := func(name string, primitives ...string) ikescan.AlgorithmReport {
-		return ikescan.AlgorithmReport{Name: name, Primitives: primitives}
+	algorithm := func(name string, primitives ...string) ikereport.AlgorithmReport {
+		return ikereport.AlgorithmReport{Name: name, Primitives: primitives}
 	}
-	report := &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{
+	report := &ikereport.ClientReport{Version: "IKEv2", Proposals: []ikereport.ClientProposal{
 		{
-			Encryption: []ikescan.AlgorithmReport{algorithm("AES-CBC (256-bit key)", "AES-256", "CBC")},
-			PRF:        []ikescan.AlgorithmReport{algorithm("AES128-XCBC", "AES-XCBC")},
+			Encryption: []ikereport.AlgorithmReport{algorithm("AES-CBC (256-bit key)", "AES-256", "CBC")},
+			PRF:        []ikereport.AlgorithmReport{algorithm("AES128-XCBC", "AES-XCBC")},
 		},
 		{
-			Encryption: []ikescan.AlgorithmReport{
+			Encryption: []ikereport.AlgorithmReport{
 				algorithm("AES-CCM-8 (256-bit key)", "AES-256", "CCM-8"),
 				algorithm("AES-CCM-12 (256-bit key)", "AES-256", "CCM-12"),
 				algorithm("AES-CCM-16 (256-bit key)", "AES-256", "CCM"),

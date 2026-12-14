@@ -13,9 +13,9 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -238,15 +238,15 @@ func TestWriteTextIKE(t *testing.T) {
 		Target:   scanner.Target{Host: "vpn.example.test", Port: "500", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolIKE,
 		Service:  "IKE / IPsec VPN (UDP)",
-		IKE: &ikescan.Report{
+		IKE: &ikereport.Report{
 			IKEv2Supported: true,
 			IKEv1:          "IKEv1 is enabled: the server answered in IKEv1",
 			NonCompliant:   []string{"Encryption: 3DES (64-bit block size; deprecated)"},
-			Encryption: []ikescan.AlgorithmReport{
+			Encryption: []ikereport.AlgorithmReport{
 				{Name: "AES-GCM-16 (256-bit key)", Classification: "recommended"},
 				{Name: "3DES", Classification: "non-compliant", Reason: "64-bit block size; deprecated"},
 			},
-			ServerChoice: &ikescan.ServerChoiceReport{Encryption: "AES-GCM-16 (256-bit key)", PRF: "HMAC-SHA2-256", KeyExchange: "Curve25519"},
+			ServerChoice: &ikereport.ServerChoiceReport{Encryption: "AES-GCM-16 (256-bit key)", PRF: "HMAC-SHA2-256", KeyExchange: "Curve25519"},
 		},
 	}
 

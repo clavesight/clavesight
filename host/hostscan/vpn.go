@@ -39,7 +39,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/host/vpnconfig"
-	"github.com/clavesight/clavesight/protocols/ikescan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/wording"
 )
 
@@ -71,9 +71,9 @@ type IPsecConnection struct {
 
 	// KeyExchange are the key exchanges the proposals name, classified, as
 	// a network scan of IKE reports them (with their IANA number).
-	KeyExchange []ikescan.AlgorithmReport `json:"key_exchange"`
-	PostQuantum string                    `json:"post_quantum"` // "yes", "no"
-	Why         string                    `json:"why"`
+	KeyExchange []ikereport.AlgorithmReport `json:"key_exchange"`
+	PostQuantum string                      `json:"post_quantum"` // "yes", "no"
+	Why         string                      `json:"why"`
 }
 
 // WireGuardTunnel is one WireGuard tunnel.
@@ -153,13 +153,13 @@ func collectVPN(report *Report, root string) {
 // describeIPsec turns a connection into its report entry and answer.
 func describeIPsec(c vpnconfig.IKEConnection, fips bool, libreswan string) IPsecConnection {
 	entry := IPsecConnection{Software: c.Software, Name: c.Name, File: c.File, IKEVersion: c.IKEVersion,
-		Proposals: c.Proposals, AddsDefault: c.AddsDefault, ESPProposals: c.ESPProposals, KeyExchange: []ikescan.AlgorithmReport{}}
+		Proposals: c.Proposals, AddsDefault: c.AddsDefault, ESPProposals: c.ESPProposals, KeyExchange: []ikereport.AlgorithmReport{}}
 	if c.Proposals != "" {
 		entry.ProposalsSetIn = c.ProposalsFile
 	}
 	for _, name := range vpnconfig.AllKeyExchanges(c.Parsed) {
 		id, _ := vpnconfig.KeyExchangeID(name)
-		entry.KeyExchange = append(entry.KeyExchange, ikescan.DescribeKeyExchange(id))
+		entry.KeyExchange = append(entry.KeyExchange, ikereport.DescribeKeyExchange(id))
 	}
 	entry.PostQuantum, entry.Why = ipsecAnswer(c, fips, libreswan)
 	return entry
@@ -181,7 +181,7 @@ func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer
 	isLibreswan := c.Software == "Libreswan" && libreswan != ""
 	for _, name := range vpnconfig.AllKeyExchanges(c.Parsed) {
 		if id, _ := vpnconfig.KeyExchangeID(name); vpnconfig.IsMLKEM(id) {
-			mlkem = append(mlkem, ikescan.DescribeKeyExchange(id).Name)
+			mlkem = append(mlkem, ikereport.DescribeKeyExchange(id).Name)
 		}
 	}
 	switch {

@@ -38,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
 	"github.com/clavesight/clavesight/report/httpreport"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -210,7 +211,7 @@ type Report struct {
 	VNC                 *vncreport.Report    `json:"vnc,omitempty"`
 	TLSStrict           *tlsscan.Report      `json:"tls_strict,omitempty"`
 	SSH                 *sshreport.Report    `json:"ssh,omitempty"`
-	IKE                 *ikescan.Report      `json:"ike,omitempty"`
+	IKE                 *ikereport.Report    `json:"ike,omitempty"`
 	Oracle              *oraclereport.Report `json:"oracle,omitempty"`
 	PPTP                *pptpreport.Report   `json:"pptp,omitempty"`
 	HTTPS               *httpreport.Report   `json:"https_check,omitempty"`

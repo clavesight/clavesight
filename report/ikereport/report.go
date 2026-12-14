@@ -1,4 +1,4 @@
-package ikescan
+package ikereport
 
 // This file defines the shape of the IKE scan results. The structures here
 // are turned straight into JSON: the `json:"..."` tags give each field its

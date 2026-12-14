@@ -1,4 +1,4 @@
-package ikescan
+package ikereport
 
 // This file defines the shape of an IKE *client* report: what a VPN client
 // (an IKE "initiator") offered when it connected to clavesight in

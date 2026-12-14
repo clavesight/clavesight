@@ -24,9 +24,9 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -60,7 +60,7 @@ var serverSamples = []serverSample{
 		r.SSH = &sshreport.Report{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}
 	}},
 	{"IKE", "MODP-1024", func(r *scanner.Report) {
-		r.IKE = &ikescan.Report{IKEv2Supported: true, KeyExchange: []ikescan.AlgorithmReport{oldIKEGroup()}}
+		r.IKE = &ikereport.Report{IKEv2Supported: true, KeyExchange: []ikereport.AlgorithmReport{oldIKEGroup()}}
 	}},
 	{"VNC", "VNC Authentication", func(r *scanner.Report) {
 		r.VNC = &vncreport.Report{SecurityTypes: []vncreport.TypeReport{
@@ -97,8 +97,8 @@ func oldSSHKeyExchange() sshreport.AlgorithmReport {
 	return sshreport.AlgorithmReport{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}
 }
 
-func oldIKEGroup() ikescan.AlgorithmReport {
-	return ikescan.AlgorithmReport{Name: "MODP-1024", ID: 2, Primitives: []string{"FFDH-1024"}}
+func oldIKEGroup() ikereport.AlgorithmReport {
+	return ikereport.AlgorithmReport{Name: "MODP-1024", ID: 2, Primitives: []string{"FFDH-1024"}}
 }
 
 // emptyServer is a server report with no protocol filled in.
@@ -183,8 +183,8 @@ var clientSamples = []clientSample{
 		r.SSH = &sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}
 	}},
 	{"IKE", "MODP-1024", func(r *listener.Report) {
-		r.IKE = &ikescan.ClientReport{Version: "IKEv2", Proposals: []ikescan.ClientProposal{
-			{Number: 1, KeyExchange: []ikescan.AlgorithmReport{oldIKEGroup()}}}}
+		r.IKE = &ikereport.ClientReport{Version: "IKEv2", Proposals: []ikereport.ClientProposal{
+			{Number: 1, KeyExchange: []ikereport.AlgorithmReport{oldIKEGroup()}}}}
 	}},
 }
 

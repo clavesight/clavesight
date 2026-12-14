@@ -27,6 +27,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
+	"github.com/clavesight/clavesight/report/ikereport"
 )
 
 // Payload types (IANA "IKEv2 Payload Types").
@@ -161,7 +162,7 @@ func buildIKEv2Request(r ikeRequest) []byte {
 	//    before they will agree to post-quantum additional key exchanges
 	//  - IKE fragmentation (RFC 7383)
 	hashes := []byte{}
-	for _, h := range signatureHashes {
+	for _, h := range ikereport.SignatureHashes {
 		hashes = binary.BigEndian.AppendUint16(hashes, h.ID)
 	}
 	payloads = append(payloads,

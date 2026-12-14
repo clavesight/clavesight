@@ -11,7 +11,10 @@ package ikescan
 //
 //	go test ./protocols/ikescan -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 5m
 
-import "testing"
+import (
+	"github.com/clavesight/clavesight/report/ikereport"
+	"testing"
+)
 
 // FuzzServerReply checks the reading of a server's answer to an IKEv2
 // IKE_SA_INIT request and to an IKEv1 probe, and what the scan then does
@@ -42,8 +45,8 @@ func FuzzServerReply(f *testing.F) {
 			// What realOffer and acceptsAsGiven look at.
 			if response.Chosen != nil {
 				for _, chosen := range response.Chosen.Transforms {
-					nameOf(encryptionAlgorithms, chosen)
-					nameOf(keyExchangeGroups, chosen)
+					nameOf(ikereport.EncryptionAlgorithms, chosen)
+					nameOf(ikereport.KeyExchangeGroups, chosen)
 				}
 			}
 			response.findNotify(notifySignatureHashAlgorithms)

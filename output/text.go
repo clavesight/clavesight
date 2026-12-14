@@ -20,10 +20,10 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -595,7 +595,7 @@ func writeSSH(text *document, report *sshreport.Report) {
 // ---------------------------------------------------------------------------
 
 // writeIKE writes every section of an IKE report.
-func writeIKE(text *document, report *ikescan.Report) {
+func writeIKE(text *document, report *ikereport.Report) {
 	// The two summary lines, then the findings that matter most.
 	summaryLines(text, summariseIKE(report))
 	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
@@ -760,7 +760,7 @@ func writePPTP(text *document, report *pptpreport.Report) {
 }
 
 // algorithmSection writes a heading and a table of classified algorithms.
-func algorithmSection(text *document, title string, algorithms []ikescan.AlgorithmReport) {
+func algorithmSection(text *document, title string, algorithms []ikereport.AlgorithmReport) {
 	section(text, title)
 	namedTable(text, 2, algorithmColumns, algorithmRows(algorithms))
 }
@@ -769,7 +769,7 @@ func algorithmSection(text *document, title string, algorithms []ikescan.Algorit
 var algorithmColumns = []string{"NAME", verdictColumn}
 
 // algorithmRows turns classified algorithms into table rows.
-func algorithmRows(algorithms []ikescan.AlgorithmReport) [][]string {
+func algorithmRows(algorithms []ikereport.AlgorithmReport) [][]string {
 	rows := [][]string{}
 	for _, a := range algorithms {
 		rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})

@@ -9,9 +9,9 @@ import (
 
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/pqc"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
@@ -111,9 +111,9 @@ func sshAnswer(algorithms []sshreport.AlgorithmReport) (answer, why string) {
 }
 
 // ikeAnswer answers for an IKE (IPsec VPN) server.
-func ikeAnswer(report *ikescan.Report) (answer, why string) {
+func ikeAnswer(report *ikereport.Report) (answer, why string) {
 	names := []string{}
-	for _, algorithm := range append(append([]ikescan.AlgorithmReport{}, report.KeyExchange...), report.PostQuantumKeyExchange...) {
+	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, report.KeyExchange...), report.PostQuantumKeyExchange...) {
 		if pqc.HasKEM(algorithm.Primitives) {
 			names = append(names, algorithm.Name)
 		}
@@ -160,9 +160,9 @@ func clientItem(client *listener.Report) Item {
 }
 
 // ikeClientAnswer looks for ML-KEM in any of an IKE client's proposals.
-func ikeClientAnswer(report *ikescan.ClientReport) (answer, why string) {
+func ikeClientAnswer(report *ikereport.ClientReport) (answer, why string) {
 	for _, proposal := range report.Proposals {
-		offered := append([]ikescan.AlgorithmReport{}, proposal.KeyExchange...)
+		offered := append([]ikereport.AlgorithmReport{}, proposal.KeyExchange...)
 		for _, round := range proposal.AdditionalKeyExchanges {
 			offered = append(offered, round.Algorithms...)
 		}

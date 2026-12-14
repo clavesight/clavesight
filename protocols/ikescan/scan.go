@@ -37,6 +37,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"net"
 	"strings"
 	"time"
@@ -64,20 +65,20 @@ var errNoAnswer = errors.New("no answer")
 
 // Scan scans the server and returns the report. Problems along the way are
 // listed in the report's "problems" field rather than stopping the scan.
-func (s *Scanner) Scan() *Report {
+func (s *Scanner) Scan() *ikereport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
-	report := &Report{
+	report := &ikereport.Report{
 		IKEv1:                  "not detected",
 		NonCompliant:           []string{},
 		NotCoveredByPolicy:     []string{},
-		KeyExchange:            []AlgorithmReport{},
-		PostQuantumKeyExchange: []AlgorithmReport{},
-		Encryption:             []AlgorithmReport{},
-		PRF:                    []AlgorithmReport{},
-		Integrity:              []AlgorithmReport{},
-		SignatureHashes:        []AlgorithmReport{},
+		KeyExchange:            []ikereport.AlgorithmReport{},
+		PostQuantumKeyExchange: []ikereport.AlgorithmReport{},
+		Encryption:             []ikereport.AlgorithmReport{},
+		PRF:                    []ikereport.AlgorithmReport{},
+		Integrity:              []ikereport.AlgorithmReport{},
+		SignatureHashes:        []ikereport.AlgorithmReport{},
 		Features:               []string{},
 		Notes: []string{
 			"The authentication method (certificate or pre-shared key) and the server's certificate are sent encrypted, so clavesight does not see them.",
@@ -100,7 +101,7 @@ func (s *Scanner) Scan() *Report {
 }
 
 // scanIKEv2 runs steps 1 to 5.
-func (s *Scanner) scanIKEv2(report *Report) {
+func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	// Step 1: is anyone answering in IKEv2? Offer everything we know.
 	response, err := s.send(allProposals(allGroupIDs(), nil), groupForKey(nil))
 	if err != nil {
@@ -115,9 +116,9 @@ func (s *Scanner) scanIKEv2(report *Report) {
 
 	// Step 2: key exchange groups, one at a time.
 	supportedGroups := []uint16{}
-	for _, group := range keyExchangeGroups {
+	for _, group := range ikereport.KeyExchangeGroups {
 		if s.accepts(allProposals([]uint16{group.ID}, nil), []uint16{group.ID}) {
-			report.KeyExchange = append(report.KeyExchange, describe(group))
+			report.KeyExchange = append(report.KeyExchange, ikereport.Describe(group))
 			supportedGroups = append(supportedGroups, group.ID)
 		}
 	}
@@ -142,36 +143,36 @@ func (s *Scanner) scanIKEv2(report *Report) {
 	// Step 3: encryption, PRF and integrity, one at a time. AEAD
 	// encryption (GCM, CCM, ChaCha20) must go in a proposal without an
 	// integrity algorithm; the others need one.
-	for _, e := range encryptionAlgorithms {
+	for _, e := range ikereport.EncryptionAlgorithms {
 		p := proposal{Transforms: []transform{{Type: transformEncryption, ID: e.ID, KeyBits: e.KeyBits}}}
-		p.Transforms = append(p.Transforms, transformsOf(transformPRF, prfAlgorithms)...)
+		p.Transforms = append(p.Transforms, transformsOf(transformPRF, ikereport.PRFAlgorithms)...)
 		if !e.AEAD {
-			p.Transforms = append(p.Transforms, transformsOf(transformIntegrity, integrityAlgorithms)...)
+			p.Transforms = append(p.Transforms, transformsOf(transformIntegrity, ikereport.IntegrityAlgorithms)...)
 		}
 		p.Transforms = append(p.Transforms, transformsOf(transformKeyExchange, groupsByID(supportedGroups))...)
 		if s.accepts([]proposal{p}, supportedGroups) {
-			report.Encryption = append(report.Encryption, describe(e))
+			report.Encryption = append(report.Encryption, ikereport.Describe(e))
 		}
 	}
-	for _, prf := range prfAlgorithms {
-		if s.accepts(proposalsWith(supportedGroups, []algorithm{prf}, integrityAlgorithms, nil), supportedGroups) {
-			report.PRF = append(report.PRF, describe(prf))
+	for _, prf := range ikereport.PRFAlgorithms {
+		if s.accepts(proposalsWith(supportedGroups, []ikereport.Algorithm{prf}, ikereport.IntegrityAlgorithms, nil), supportedGroups) {
+			report.PRF = append(report.PRF, ikereport.Describe(prf))
 		}
 	}
-	for _, integrity := range integrityAlgorithms {
+	for _, integrity := range ikereport.IntegrityAlgorithms {
 		// Integrity only applies to non-AEAD encryption, so offer only
 		// the non-AEAD proposal.
-		p := proposalsWith(supportedGroups, prfAlgorithms, []algorithm{integrity}, nil)[1]
+		p := proposalsWith(supportedGroups, ikereport.PRFAlgorithms, []ikereport.Algorithm{integrity}, nil)[1]
 		if s.accepts([]proposal{p}, supportedGroups) {
-			report.Integrity = append(report.Integrity, describe(integrity))
+			report.Integrity = append(report.Integrity, ikereport.Describe(integrity))
 		}
 	}
 
 	// Step 4: post-quantum additional key exchanges, one at a time.
-	for _, pq := range postQuantumKeyExchanges {
+	for _, pq := range ikereport.PostQuantumKeyExchanges {
 		extra := []transform{{Type: transformAdditional1, ID: pq.ID}}
-		if s.accepts(proposalsWith(supportedGroups, prfAlgorithms, integrityAlgorithms, extra), supportedGroups) {
-			report.PostQuantumKeyExchange = append(report.PostQuantumKeyExchange, describe(pq))
+		if s.accepts(proposalsWith(supportedGroups, ikereport.PRFAlgorithms, ikereport.IntegrityAlgorithms, extra), supportedGroups) {
+			report.PostQuantumKeyExchange = append(report.PostQuantumKeyExchange, ikereport.Describe(pq))
 		}
 	}
 	// Some servers (Windows is one) ignore the post-quantum part of an
@@ -179,8 +180,8 @@ func (s *Scanner) scanIKEv2(report *Report) {
 	// not exist: if that is accepted too, the results above mean nothing.
 	if len(report.PostQuantumKeyExchange) > 0 {
 		madeUp := []transform{{Type: transformAdditional1, ID: madeUpExchange}}
-		if s.accepts(proposalsWith(supportedGroups, prfAlgorithms, integrityAlgorithms, madeUp), supportedGroups) {
-			report.PostQuantumKeyExchange = []AlgorithmReport{}
+		if s.accepts(proposalsWith(supportedGroups, ikereport.PRFAlgorithms, ikereport.IntegrityAlgorithms, madeUp), supportedGroups) {
+			report.PostQuantumKeyExchange = []ikereport.AlgorithmReport{}
 			report.Notes = append(report.Notes, "The server ignores the post-quantum part of an offer (it also accepted a key exchange that does not exist), so no post-quantum support is counted.")
 		}
 	}
@@ -208,7 +209,7 @@ const realOfferGroups = 3
 // and answers a real offer with NO_PROPOSAL_CHOSEN. So if the first
 // accepted group is refused, the next one is tried, up to realOfferGroups,
 // and a note says which groups failed.
-func (s *Scanner) realOffer(report *Report, supportedGroups []uint16) {
+func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) {
 	var response *ikeResponse
 	refused := []string{}
 	tried := 0
@@ -237,7 +238,7 @@ func (s *Scanner) realOffer(report *Report, supportedGroups []uint16) {
 			response = answer
 			break
 		}
-		refused = append(refused, nameOf(keyExchangeGroups, transform{Type: transformKeyExchange, ID: group}))
+		refused = append(refused, nameOf(ikereport.KeyExchangeGroups, transform{Type: transformKeyExchange, ID: group}))
 	}
 
 	if tried == 0 {
@@ -253,17 +254,17 @@ func (s *Scanner) realOffer(report *Report, supportedGroups []uint16) {
 	}
 
 	// What did the server pick?
-	choice := &ServerChoiceReport{}
+	choice := &ikereport.ServerChoiceReport{}
 	for _, t := range response.Chosen.Transforms {
 		switch t.Type {
 		case transformEncryption:
-			choice.Encryption = nameOf(encryptionAlgorithms, t)
+			choice.Encryption = nameOf(ikereport.EncryptionAlgorithms, t)
 		case transformPRF:
-			choice.PRF = nameOf(prfAlgorithms, t)
+			choice.PRF = nameOf(ikereport.PRFAlgorithms, t)
 		case transformIntegrity:
-			choice.Integrity = nameOf(integrityAlgorithms, t)
+			choice.Integrity = nameOf(ikereport.IntegrityAlgorithms, t)
 		case transformKeyExchange:
-			choice.KeyExchange = nameOf(keyExchangeGroups, t)
+			choice.KeyExchange = nameOf(ikereport.KeyExchangeGroups, t)
 		}
 	}
 	report.ServerChoice = choice
@@ -273,10 +274,10 @@ func (s *Scanner) realOffer(report *Report, supportedGroups []uint16) {
 		report.Features = append(report.Features, "signature authentication with negotiated hash algorithms (RFC 7427)")
 		for i := 0; i+1 < len(hashes.Data); i += 2 {
 			id := uint16(hashes.Data[i])<<8 | uint16(hashes.Data[i+1])
-			if h, known := findAlgorithm(signatureHashes, id, 0); known {
-				report.SignatureHashes = append(report.SignatureHashes, describe(h))
+			if h, known := ikereport.FindAlgorithm(ikereport.SignatureHashes, id, 0); known {
+				report.SignatureHashes = append(report.SignatureHashes, ikereport.Describe(h))
 			} else {
-				report.SignatureHashes = append(report.SignatureHashes, AlgorithmReport{Name: fmt.Sprintf("unknown hash %d", id), ID: int(id)})
+				report.SignatureHashes = append(report.SignatureHashes, ikereport.AlgorithmReport{Name: fmt.Sprintf("unknown hash %d", id), ID: int(id)})
 			}
 		}
 	}
@@ -317,15 +318,15 @@ type keyExchangeChoice struct {
 //
 //	proposal 1: AEAD encryption, PRFs, groups          (no integrity)
 //	proposal 2: other encryption, PRFs, integrity, groups
-func proposalsWith(groups []uint16, prfs []algorithm, integrity []algorithm, extra []transform) []proposal {
+func proposalsWith(groups []uint16, prfs []ikereport.Algorithm, integrity []ikereport.Algorithm, extra []transform) []proposal {
 	first := proposal{}
-	first.Transforms = append(first.Transforms, transformsOf(transformEncryption, aeadOnly(encryptionAlgorithms))...)
+	first.Transforms = append(first.Transforms, transformsOf(transformEncryption, aeadOnly(ikereport.EncryptionAlgorithms))...)
 	first.Transforms = append(first.Transforms, transformsOf(transformPRF, prfs)...)
 	first.Transforms = append(first.Transforms, transformsOf(transformKeyExchange, groupsByID(groups))...)
 	first.Transforms = append(first.Transforms, extra...)
 
 	second := proposal{}
-	second.Transforms = append(second.Transforms, transformsOf(transformEncryption, nonAEADOnly(encryptionAlgorithms))...)
+	second.Transforms = append(second.Transforms, transformsOf(transformEncryption, nonAEADOnly(ikereport.EncryptionAlgorithms))...)
 	second.Transforms = append(second.Transforms, transformsOf(transformPRF, prfs)...)
 	second.Transforms = append(second.Transforms, transformsOf(transformIntegrity, integrity)...)
 	second.Transforms = append(second.Transforms, transformsOf(transformKeyExchange, groupsByID(groups))...)
@@ -336,23 +337,23 @@ func proposalsWith(groups []uint16, prfs []algorithm, integrity []algorithm, ext
 
 // allProposals offers every algorithm we know, with the given groups.
 func allProposals(groups []uint16, extra []transform) []proposal {
-	return proposalsWith(groups, prfAlgorithms, integrityAlgorithms, extra)
+	return proposalsWith(groups, ikereport.PRFAlgorithms, ikereport.IntegrityAlgorithms, extra)
 }
 
 // allGroupIDs returns the number of every group we know.
 func allGroupIDs() []uint16 {
 	ids := []uint16{}
-	for _, g := range keyExchangeGroups {
+	for _, g := range ikereport.KeyExchangeGroups {
 		ids = append(ids, g.ID)
 	}
 	return ids
 }
 
 // groupsByID turns group numbers back into algorithm entries.
-func groupsByID(ids []uint16) []algorithm {
-	result := []algorithm{}
+func groupsByID(ids []uint16) []ikereport.Algorithm {
+	result := []ikereport.Algorithm{}
 	for _, id := range ids {
-		if g, found := findAlgorithm(keyExchangeGroups, id, 0); found {
+		if g, found := ikereport.FindAlgorithm(ikereport.KeyExchangeGroups, id, 0); found {
 			result = append(result, g)
 		}
 	}
@@ -473,7 +474,7 @@ func withPostQuantum(proposals []proposal) []proposal {
 	result := []proposal{}
 	for _, p := range proposals {
 		copied := proposal{Transforms: append([]transform{}, p.Transforms...)}
-		copied.Transforms = append(copied.Transforms, transformsOf(transformAdditional1, postQuantumKeyExchanges)...)
+		copied.Transforms = append(copied.Transforms, transformsOf(transformAdditional1, ikereport.PostQuantumKeyExchanges)...)
 		result = append(result, copied)
 	}
 	return result
@@ -609,19 +610,9 @@ func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
 // Small helpers
 // ---------------------------------------------------------------------------
 
-// describe turns an algorithm into its report entry.
-func describe(a algorithm) AlgorithmReport {
-	return AlgorithmReport{
-		Name:       a.Name,
-		ID:         int(a.ID),
-		KeyBits:    int(a.KeyBits),
-		Primitives: a.Primitives,
-	}
-}
-
 // nameOf names a transform the server chose.
-func nameOf(list []algorithm, t transform) string {
-	if a, found := findAlgorithm(list, t.ID, t.KeyBits); found {
+func nameOf(list []ikereport.Algorithm, t transform) string {
+	if a, found := ikereport.FindAlgorithm(list, t.ID, t.KeyBits); found {
 		return a.Name
 	}
 	return fmt.Sprintf("unknown algorithm %d", t.ID)

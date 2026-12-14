@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -812,7 +812,7 @@ func sshVersion(banner string) string {
 
 // addIKE adds a protocol component for IKEv2 (if supported), listing the
 // accepted algorithms by transform type, and one for IKEv1 if detected.
-func (b *builder) addIKE(report *ikescan.Report) {
+func (b *builder) addIKE(report *ikereport.Report) {
 	if report.IKEv2Supported {
 		transforms := b.ikeTransforms(report.Encryption, report.PRF, report.Integrity, report.KeyExchange, report.PostQuantumKeyExchange)
 		hashes := b.addIKEAlgorithms("signature-hash", roleHash, report.SignatureHashes)
@@ -979,7 +979,7 @@ func (b *builder) addPPTP(report *pptpreport.Report) {
 // object with its name (encryption with its key length, key exchange with
 // its group number) and its bom-ref. Additional key exchanges (RFC 9370,
 // the post-quantum ones) go in the key exchange list too.
-func (b *builder) ikeTransforms(encryption, prf, integrity, keyExchange, additional []ikescan.AlgorithmReport) *IKEv2TransformTypes {
+func (b *builder) ikeTransforms(encryption, prf, integrity, keyExchange, additional []ikereport.AlgorithmReport) *IKEv2TransformTypes {
 	transforms := &IKEv2TransformTypes{}
 	for i, ref := range b.addIKEAlgorithms("encr", roleEncryption, encryption) {
 		transforms.Encryption = append(transforms.Encryption, IKEv2Encryption{Name: encryption[i].Name, KeyLength: encryption[i].KeyBits, Algorithm: ref})
@@ -1002,7 +1002,7 @@ func (b *builder) ikeTransforms(encryption, prf, integrity, keyExchange, additio
 // addIKEAlgorithms adds IKE algorithms of one transform type and returns
 // their bom-refs. The type is part of the bom-ref, because the same name
 // can appear under more than one type with a different ID.
-func (b *builder) addIKEAlgorithms(kind string, role string, algorithms []ikescan.AlgorithmReport) []string {
+func (b *builder) addIKEAlgorithms(kind string, role string, algorithms []ikereport.AlgorithmReport) []string {
 	refs := []string{}
 	for _, a := range algorithms {
 		refs = append(refs, b.addAlgorithm(algorithm{

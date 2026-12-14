@@ -25,6 +25,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"strings"
 )
 
@@ -80,10 +81,10 @@ var vendorIDNames = map[string]string{
 //
 // A message starting with the 4-byte non-ESP marker (port 4500) is
 // understood, and the reply gets the marker too.
-func ScanClient(datagram []byte) (*ClientReport, []byte) {
-	report := &ClientReport{
-		Proposals:          []ClientProposal{},
-		SignatureHashes:    []AlgorithmReport{},
+func ScanClient(datagram []byte) (*ikereport.ClientReport, []byte) {
+	report := &ikereport.ClientReport{
+		Proposals:          []ikereport.ClientProposal{},
+		SignatureHashes:    []ikereport.AlgorithmReport{},
 		Features:           []string{},
 		VendorIDs:          []string{},
 		NonCompliant:       []string{},
@@ -150,7 +151,7 @@ func InitiatorSPI(datagram []byte) string {
 // ---------------------------------------------------------------------------
 
 // parseInitiatorV2 reads an IKE_SA_INIT request into the report.
-func parseInitiatorV2(message []byte, report *ClientReport) error {
+func parseInitiatorV2(message []byte, report *ikereport.ClientReport) error {
 	if message[18] != exchangeIKESAInit || message[19]&flagResponse != 0 {
 		return fmt.Errorf("the client's message is not an IKE_SA_INIT request (exchange type %d)", message[18])
 	}
@@ -178,7 +179,7 @@ func parseInitiatorV2(message []byte, report *ClientReport) error {
 			}
 		case payloadKeyExchange:
 			if len(body) >= 4 {
-				group := describeTransform(keyExchangeGroups, transform{ID: binary.BigEndian.Uint16(body[0:2])})
+				group := describeTransform(ikereport.KeyExchangeGroups, transform{ID: binary.BigEndian.Uint16(body[0:2])})
 				report.KeyExchangeSent = &group
 				report.KeyExchangeBytes = len(body) - 4
 			}
@@ -207,28 +208,28 @@ func parseInitiatorV2(message []byte, report *ClientReport) error {
 }
 
 // describeProposal sorts a proposal's transforms by type and names them.
-func describeProposal(number int, p proposal) ClientProposal {
-	result := ClientProposal{
+func describeProposal(number int, p proposal) ikereport.ClientProposal {
+	result := ikereport.ClientProposal{
 		Number:                 number,
-		Encryption:             []AlgorithmReport{},
-		PRF:                    []AlgorithmReport{},
-		Integrity:              []AlgorithmReport{},
-		KeyExchange:            []AlgorithmReport{},
-		AdditionalKeyExchanges: []AdditionalKeyExchange{},
+		Encryption:             []ikereport.AlgorithmReport{},
+		PRF:                    []ikereport.AlgorithmReport{},
+		Integrity:              []ikereport.AlgorithmReport{},
+		KeyExchange:            []ikereport.AlgorithmReport{},
+		AdditionalKeyExchanges: []ikereport.AdditionalKeyExchange{},
 	}
 	for _, t := range p.Transforms {
 		switch {
 		case t.Type == transformEncryption:
-			result.Encryption = append(result.Encryption, describeTransform(encryptionAlgorithms, t))
+			result.Encryption = append(result.Encryption, describeTransform(ikereport.EncryptionAlgorithms, t))
 		case t.Type == transformPRF:
-			result.PRF = append(result.PRF, describeTransform(prfAlgorithms, t))
+			result.PRF = append(result.PRF, describeTransform(ikereport.PRFAlgorithms, t))
 		case t.Type == transformIntegrity:
 			if t.ID != 0 { // 0 means "none", sent with AEAD encryption
-				result.Integrity = append(result.Integrity, describeTransform(integrityAlgorithms, t))
+				result.Integrity = append(result.Integrity, describeTransform(ikereport.IntegrityAlgorithms, t))
 			}
 		case t.Type == transformKeyExchange:
 			if t.ID != 0 {
-				result.KeyExchange = append(result.KeyExchange, describeTransform(keyExchangeGroups, t))
+				result.KeyExchange = append(result.KeyExchange, describeTransform(ikereport.KeyExchangeGroups, t))
 			}
 		case t.Type >= transformAdditional1 && t.Type <= transformAdditional1+6:
 			round := int(t.Type-transformAdditional1) + 1
@@ -237,9 +238,9 @@ func describeProposal(number int, p proposal) ClientProposal {
 				addition.Optional = true
 				continue
 			}
-			list := postQuantumKeyExchanges
-			if _, found := findAlgorithm(list, t.ID, 0); !found {
-				list = keyExchangeGroups // a classic group used as an extra round
+			list := ikereport.PostQuantumKeyExchanges
+			if _, found := ikereport.FindAlgorithm(list, t.ID, 0); !found {
+				list = ikereport.KeyExchangeGroups // a classic group used as an extra round
 			}
 			addition.Algorithms = append(addition.Algorithms, describeTransform(list, t))
 		}
@@ -249,13 +250,13 @@ func describeProposal(number int, p proposal) ClientProposal {
 
 // findRound returns the additional key exchange round with this number,
 // adding it if it is not there yet.
-func findRound(p *ClientProposal, round int) *AdditionalKeyExchange {
+func findRound(p *ikereport.ClientProposal, round int) *ikereport.AdditionalKeyExchange {
 	for i := range p.AdditionalKeyExchanges {
 		if p.AdditionalKeyExchanges[i].Round == round {
 			return &p.AdditionalKeyExchanges[i]
 		}
 	}
-	p.AdditionalKeyExchanges = append(p.AdditionalKeyExchanges, AdditionalKeyExchange{Round: round, Algorithms: []AlgorithmReport{}})
+	p.AdditionalKeyExchanges = append(p.AdditionalKeyExchanges, ikereport.AdditionalKeyExchange{Round: round, Algorithms: []ikereport.AlgorithmReport{}})
 	return &p.AdditionalKeyExchanges[len(p.AdditionalKeyExchanges)-1]
 }
 
@@ -265,16 +266,16 @@ func findRound(p *ClientProposal, round int) *AdditionalKeyExchange {
 // 192-bit key). Then the entry for the same algorithm is used with the key
 // length changed, in the name and in the primitives (so "AES-128" becomes
 // "AES-192").
-func describeTransform(list []algorithm, t transform) AlgorithmReport {
-	if a, found := findAlgorithm(list, t.ID, t.KeyBits); found {
-		return describe(a)
+func describeTransform(list []ikereport.Algorithm, t transform) ikereport.AlgorithmReport {
+	if a, found := ikereport.FindAlgorithm(list, t.ID, t.KeyBits); found {
+		return ikereport.Describe(a)
 	}
 	for _, a := range list {
 		if a.ID != t.ID || a.KeyBits == 0 || t.KeyBits == 0 {
 			continue
 		}
 		oldBits, newBits := fmt.Sprint(a.KeyBits), fmt.Sprint(t.KeyBits)
-		result := describe(a)
+		result := ikereport.Describe(a)
 		result.Name = strings.Replace(a.Name, oldBits+"-bit", newBits+"-bit", 1)
 		result.KeyBits = int(t.KeyBits)
 		result.Primitives = []string{}
@@ -286,11 +287,11 @@ func describeTransform(list []algorithm, t transform) AlgorithmReport {
 		}
 		return result
 	}
-	return AlgorithmReport{Name: fmt.Sprintf("unknown (ID %d)", t.ID), ID: int(t.ID), KeyBits: int(t.KeyBits)}
+	return ikereport.AlgorithmReport{Name: fmt.Sprintf("unknown (ID %d)", t.ID), ID: int(t.ID), KeyBits: int(t.KeyBits)}
 }
 
 // noteClientNotify records what a notify payload says about the client.
-func noteClientNotify(report *ClientReport, notifyType uint16, data []byte) {
+func noteClientNotify(report *ikereport.ClientReport, notifyType uint16, data []byte) {
 	feature, known := clientNotifyFeatures[notifyType]
 	if !known {
 		// Types below 16384 are errors, which a client should not send
@@ -307,10 +308,10 @@ func noteClientNotify(report *ClientReport, notifyType uint16, data []byte) {
 	if notifyType == notifySignatureHashAlgorithms {
 		for i := 0; i+1 < len(data); i += 2 {
 			id := binary.BigEndian.Uint16(data[i : i+2])
-			if h, found := findAlgorithm(signatureHashes, id, 0); found {
-				report.SignatureHashes = append(report.SignatureHashes, describe(h))
+			if h, found := ikereport.FindAlgorithm(ikereport.SignatureHashes, id, 0); found {
+				report.SignatureHashes = append(report.SignatureHashes, ikereport.Describe(h))
 			} else {
-				report.SignatureHashes = append(report.SignatureHashes, AlgorithmReport{Name: fmt.Sprintf("unknown hash %d", id), ID: int(id)})
+				report.SignatureHashes = append(report.SignatureHashes, ikereport.AlgorithmReport{Name: fmt.Sprintf("unknown hash %d", id), ID: int(id)})
 			}
 		}
 	}
@@ -374,7 +375,7 @@ var (
 // parseInitiatorV1 reads an IKEv1 Main Mode or Aggressive Mode opening
 // message into the report. IKEv1 is deprecated (RFC 9395), so the policy
 // classifies it as a whole; the offers are listed for information.
-func parseInitiatorV1(message []byte, report *ClientReport) error {
+func parseInitiatorV1(message []byte, report *ikereport.ClientReport) error {
 	switch message[18] {
 	case ikev1ExchangeMainMode:
 		report.IKEv1Mode = "Main Mode"
@@ -472,7 +473,7 @@ func describeIKEv1Attributes(attributes []byte) string {
 	if bits := values[14]; bits != 0 {
 		encryption += fmt.Sprintf(" %d-bit", bits)
 	}
-	group := describeTransform(keyExchangeGroups, transform{ID: values[4]}).Name // IKEv1 groups use the same numbers
+	group := describeTransform(ikereport.KeyExchangeGroups, transform{ID: values[4]}).Name // IKEv1 groups use the same numbers
 	return strings.Join([]string{encryption, name(ikev1Hashes, values[2]), name(ikev1AuthMethods, values[3]), group}, ", ")
 }
 

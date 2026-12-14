@@ -10,8 +10,8 @@ import (
 
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 )
 
@@ -120,16 +120,16 @@ func TestWriteClientTextSSHAndFailure(t *testing.T) {
 func TestWriteClientTextIKE(t *testing.T) {
 	report := baseClientReport()
 	report.Protocol = "ike"
-	report.IKE = &ikescan.ClientReport{
+	report.IKE = &ikereport.ClientReport{
 		Version: "IKEv2",
-		Proposals: []ikescan.ClientProposal{{
+		Proposals: []ikereport.ClientProposal{{
 			Number:      1,
-			Encryption:  []ikescan.AlgorithmReport{{Name: "AES-GCM-16 (256-bit key)", Classification: "recommended"}},
-			KeyExchange: []ikescan.AlgorithmReport{{Name: "Curve25519"}},
-			AdditionalKeyExchanges: []ikescan.AdditionalKeyExchange{{Round: 1, Optional: true,
-				Algorithms: []ikescan.AlgorithmReport{{Name: "ML-KEM-768"}}}},
+			Encryption:  []ikereport.AlgorithmReport{{Name: "AES-GCM-16 (256-bit key)", Classification: "recommended"}},
+			KeyExchange: []ikereport.AlgorithmReport{{Name: "Curve25519"}},
+			AdditionalKeyExchanges: []ikereport.AdditionalKeyExchange{{Round: 1, Optional: true,
+				Algorithms: []ikereport.AlgorithmReport{{Name: "ML-KEM-768"}}}},
 		}},
-		KeyExchangeSent:  &ikescan.AlgorithmReport{Name: "Curve25519"},
+		KeyExchangeSent:  &ikereport.AlgorithmReport{Name: "Curve25519"},
 		KeyExchangeBytes: 32,
 		Features:         []string{"IKE fragmentation (RFC 7383)"},
 		VendorIDs:        []string{"strongSwan (882fe56d6fd20dbc2251613b2ebe5beb)"},
@@ -146,7 +146,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 
 	v1 := baseClientReport()
 	v1.Protocol = "ike"
-	v1.IKE = &ikescan.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant",
+	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant",
 		IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}, Problems: []string{}}
 	text.Reset()
 	_ = WriteClientText(&text, v1)

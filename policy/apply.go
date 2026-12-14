@@ -14,8 +14,8 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/pqc"
-	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -607,16 +607,16 @@ func (p *Policy) ApplySSHClient(report *sshreport.ClientReport) {
 // ApplyIKEClient classifies everything in an IKE client report. An IKEv1
 // client is classified as a whole, as IKEv1 servers are; its offers are
 // only listed.
-func (p *Policy) ApplyIKEClient(report *ikescan.ClientReport) {
-	f := rankedFindings(ikescan.BestFirst())
-	classify := func(use, category string, a *ikescan.AlgorithmReport) {
+func (p *Policy) ApplyIKEClient(report *ikereport.ClientReport) {
+	f := rankedFindings(ikereport.BestFirst())
+	classify := func(use, category string, a *ikereport.AlgorithmReport) {
 		verdict := p.ClassifyAs(ProtocolIKE, use, a.Name, a.Primitives)
 		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.note(category, a.Name, verdict)
 	}
 
 	if report.Version == "IKEv1" {
-		verdict := p.Classify(ProtocolIKE, "IKEv1", ikescan.IKEv1Primitives)
+		verdict := p.Classify(ProtocolIKE, "IKEv1", ikereport.IKEv1Primitives)
 		report.IKEv1Class, report.IKEv1Reason = verdict.Classification, verdict.Reason
 		f.note("IKE version", "IKEv1 ("+report.IKEv1Mode+")", verdict)
 	}
@@ -626,7 +626,7 @@ func (p *Policy) ApplyIKEClient(report *ikescan.ClientReport) {
 		for _, list := range []struct {
 			use        string
 			category   string
-			algorithms []ikescan.AlgorithmReport
+			algorithms []ikereport.AlgorithmReport
 		}{
 			{"", "Encryption", proposal.Encryption},
 			{"", "PRF", proposal.PRF},
@@ -662,11 +662,11 @@ func (p *Policy) ApplyIKEClient(report *ikescan.ClientReport) {
 // ---------------------------------------------------------------------------
 
 // ApplyIKE classifies everything in an IKE report.
-func (p *Policy) ApplyIKE(report *ikescan.Report) {
-	f := rankedFindings(ikescan.BestFirst())
+func (p *Policy) ApplyIKE(report *ikereport.Report) {
+	f := rankedFindings(ikereport.BestFirst())
 
 	if report.IKEv1Detected {
-		verdict := p.Classify(ProtocolIKE, "IKEv1", ikescan.IKEv1Primitives)
+		verdict := p.Classify(ProtocolIKE, "IKEv1", ikereport.IKEv1Primitives)
 		report.IKEv1Class, report.IKEv1Reason = verdict.Classification, verdict.Reason
 		f.note("IKE version", "IKEv1 ("+report.IKEv1+")", verdict)
 	}
@@ -674,7 +674,7 @@ func (p *Policy) ApplyIKE(report *ikescan.Report) {
 	for _, list := range []struct {
 		use        string
 		category   string
-		algorithms []ikescan.AlgorithmReport
+		algorithms []ikereport.AlgorithmReport
 	}{
 		{keyExchangeUse(len(report.PostQuantumKeyExchange) > 0), "Key exchange", report.KeyExchange},
 		{UseKeyExchange, "Post-quantum key exchange", report.PostQuantumKeyExchange},
@@ -846,7 +846,7 @@ func keyExchangeUse(hasPostQuantum bool) string {
 
 // hasPostQuantum reports whether any of the proposal's additional key
 // exchange rounds uses a post-quantum KEM.
-func hasPostQuantum(rounds []ikescan.AdditionalKeyExchange) bool {
+func hasPostQuantum(rounds []ikereport.AdditionalKeyExchange) bool {
 	for _, round := range rounds {
 		for _, algorithm := range round.Algorithms {
 			for _, primitive := range algorithm.Primitives {

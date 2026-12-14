@@ -5,6 +5,7 @@ package ikescan
 // builders, which make genuine initiator messages.
 
 import (
+	"github.com/clavesight/clavesight/report/ikereport"
 	"strings"
 	"testing"
 )
@@ -35,7 +36,7 @@ func TestScanClientIKEv2(t *testing.T) {
 
 	// Proposal 1 is AEAD only: no integrity algorithms.
 	first := report.Proposals[0]
-	if len(first.Encryption) != len(aeadOnly(encryptionAlgorithms)) || len(first.Integrity) != 0 || len(first.PRF) != len(prfAlgorithms) {
+	if len(first.Encryption) != len(aeadOnly(ikereport.EncryptionAlgorithms)) || len(first.Integrity) != 0 || len(first.PRF) != len(ikereport.PRFAlgorithms) {
 		t.Errorf("proposal 1: %d encryption, %d integrity, %d PRF", len(first.Encryption), len(first.Integrity), len(first.PRF))
 	}
 	if len(first.KeyExchange) != 3 || first.KeyExchange[0].Name != "Curve25519" {
@@ -45,14 +46,14 @@ func TestScanClientIKEv2(t *testing.T) {
 		first.AdditionalKeyExchanges[0].Algorithms[0].Name != "ML-KEM-768" {
 		t.Errorf("additional key exchanges: %+v", first.AdditionalKeyExchanges)
 	}
-	if len(report.Proposals[1].Integrity) != len(integrityAlgorithms) {
+	if len(report.Proposals[1].Integrity) != len(ikereport.IntegrityAlgorithms) {
 		t.Errorf("proposal 2 integrity: %d", len(report.Proposals[1].Integrity))
 	}
 
 	if report.KeyExchangeSent == nil || report.KeyExchangeSent.Name != "Curve25519" || report.KeyExchangeBytes != 32 {
 		t.Errorf("key sent: %+v, %d bytes", report.KeyExchangeSent, report.KeyExchangeBytes)
 	}
-	if len(report.SignatureHashes) != len(signatureHashes) {
+	if len(report.SignatureHashes) != len(ikereport.SignatureHashes) {
 		t.Errorf("signature hashes: %+v", report.SignatureHashes)
 	}
 	features := strings.Join(report.Features, "\n")
@@ -103,7 +104,7 @@ func TestDescribeCamelliaCCM(t *testing.T) {
 		{27, "Camellia-CCM-16 (256-bit key)", "Camellia-256,CCM"},
 	}
 	for _, c := range cases {
-		got := describeTransform(encryptionAlgorithms, transform{Type: transformEncryption, ID: c.id, KeyBits: 256})
+		got := describeTransform(ikereport.EncryptionAlgorithms, transform{Type: transformEncryption, ID: c.id, KeyBits: 256})
 		if got.Name != c.name || strings.Join(got.Primitives, ",") != c.primitives {
 			t.Errorf("ID %d: %+v", c.id, got)
 		}
@@ -113,11 +114,11 @@ func TestDescribeCamelliaCCM(t *testing.T) {
 func TestDescribeTransformOtherKeyLength(t *testing.T) {
 	// A key length the table does not list (Camellia-CBC with a 512-bit
 	// key is not real; it only shows the name and primitives are adjusted).
-	camellia := describeTransform(encryptionAlgorithms, transform{Type: transformEncryption, ID: 23, KeyBits: 512})
+	camellia := describeTransform(ikereport.EncryptionAlgorithms, transform{Type: transformEncryption, ID: 23, KeyBits: 512})
 	if camellia.Name != "Camellia-CBC (512-bit key)" || strings.Join(camellia.Primitives, ",") != "Camellia-512,CBC" {
 		t.Errorf("Camellia 512: %+v", camellia)
 	}
-	unknown := describeTransform(prfAlgorithms, transform{Type: transformPRF, ID: 99})
+	unknown := describeTransform(ikereport.PRFAlgorithms, transform{Type: transformPRF, ID: 99})
 	if unknown.Name != "unknown (ID 99)" || len(unknown.Primitives) != 0 {
 		t.Errorf("unknown PRF: %+v", unknown)
 	}
@@ -154,13 +155,13 @@ func TestScanClientNotIKE(t *testing.T) {
 // and the policy would use the first, which may be in the wrong kind.
 func TestBestFirstHasEachNameOnce(t *testing.T) {
 	seen := map[string]bool{}
-	for _, name := range BestFirst() {
+	for _, name := range ikereport.BestFirst() {
 		if seen[name] {
 			t.Errorf("%q is listed twice", name)
 		}
 		seen[name] = true
 	}
-	if len(seen) != len(AllAlgorithmNames()) {
-		t.Errorf("BestFirst has %d names, the tables %d", len(seen), len(AllAlgorithmNames()))
+	if len(seen) != len(ikereport.AllAlgorithmNames()) {
+		t.Errorf("BestFirst has %d names, the tables %d", len(seen), len(ikereport.AllAlgorithmNames()))
 	}
 }
