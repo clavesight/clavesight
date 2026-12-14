@@ -29,6 +29,8 @@ import (
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/hostreport"
+	"github.com/clavesight/clavesight/report/judgement"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // The characters that make up a mark: start, level, split, word, end.
@@ -94,6 +96,57 @@ func withClass(classification string, reason string) string {
 		return ""
 	}
 	return " [" + classText(classification, reason) + "]"
+}
+
+// verdictText is classText for a verdict from the policy's judgement.
+func verdictText(verdict judgement.Verdict) string {
+	return classText(verdict.Classification, verdict.Reason)
+}
+
+// withVerdict is withClass for a verdict from the policy's judgement.
+func withVerdict(verdict judgement.Verdict) string {
+	return withClass(verdict.Classification, verdict.Reason)
+}
+
+// orNotJudged gives a judgement to read even for a report the policy did
+// not judge: an empty one, which judges nothing.
+func orNotJudged(v *judgement.Report) *judgement.Report {
+	if v == nil {
+		return &judgement.Report{}
+	}
+	return v
+}
+
+// serverVerdicts gives a server report's verdicts, or none if it was not
+// judged, so each protocol's judgement can be read without checking.
+func serverVerdicts(report *netreport.Server) *netreport.ServerVerdicts {
+	if report.Verdicts == nil {
+		return &netreport.ServerVerdicts{}
+	}
+	return report.Verdicts
+}
+
+// clientVerdicts is serverVerdicts for a client report.
+func clientVerdicts(report *netreport.Client) *netreport.ClientVerdicts {
+	if report.Verdicts == nil {
+		return &netreport.ClientVerdicts{}
+	}
+	return report.Verdicts
+}
+
+// writeVerdictFindings writes the findings of a judgement (writeFindings),
+// with the report's problems.
+func writeVerdictFindings(text *document, v *judgement.Report, problems []string) {
+	v = orNotJudged(v)
+	writeFindings(text, v.Compliant, v.NonCompliant, v.NotCovered, problems)
+}
+
+// notesWith gives a report's notes: the scanner's, then the policy's own.
+func notesWith(notes []string, v *judgement.Report) []string {
+	if v == nil || len(v.Notes) == 0 {
+		return notes
+	}
+	return append(append([]string{}, notes...), v.Notes...)
 }
 
 // notAssessed is shown where a classification would be, for something the

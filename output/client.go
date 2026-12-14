@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/judgement"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -51,13 +52,14 @@ func writeClientReport(text *document, report *netreport.Client) {
 		{"Policy:", policyText(report.Policy)},
 	})
 
+	v := clientVerdicts(report)
 	switch {
 	case report.TLS != nil:
-		writeTLSClient(text, report.TLS, report)
+		writeTLSClient(text, report.TLS, v.TLS, report)
 	case report.SSH != nil:
-		writeSSHClient(text, report.SSH)
+		writeSSHClient(text, report.SSH, v.SSH)
 	case report.IKE != nil:
-		writeIKEClient(text, report.IKE)
+		writeIKEClient(text, report.IKE, v.IKE)
 	default:
 		// The client could not be read at all.
 		writeTranscript(text, report)
@@ -112,19 +114,19 @@ func clientSignatureNote(schemes []tlsreport.SchemeReport) string {
 
 // writeTLSClient writes every section of a TLS client report, in the same
 // order and under the same names as a TLS server report (writeTLS).
-func writeTLSClient(text *document, report *tlsreport.ClientReport, whole *netreport.Client) {
+func writeTLSClient(text *document, report *tlsreport.ClientReport, v *judgement.Report, whole *netreport.Client) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{
 		{"Server name requested:", noneIfEmpty(report.ServerNameRequested)},
 		{"Application protocols:", noneIfEmpty(strings.Join(report.ALPNProtocols, ", "))},
 	})
 	summaryLines(text, summariseTLSClient(report))
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
 	section(text, "PROTOCOL VERSIONS")
 	rows := [][]string{}
 	for _, version := range report.ProtocolVersions {
-		rows = append(rows, []string{version.Version, classText(version.Classification, version.Reason)})
+		rows = append(rows, []string{version.Version, verdictText(v.Of(tlsreport.PartVersion, version.Version))})
 	}
 	namedTable(text, 2, []string{"VERSION", verdictColumn}, rows)
 
@@ -133,7 +135,7 @@ func writeTLSClient(text *document, report *tlsreport.ClientReport, whole *netre
 	clientOrderNote(text)
 	rows = [][]string{}
 	for _, group := range report.Groups {
-		rows = append(rows, []string{group.Name, group.Type, group.ID, classText(group.Classification, group.Reason)})
+		rows = append(rows, []string{group.Name, group.Type, group.ID, verdictText(v.Of(tlsreport.PartGroup, group.Name))})
 	}
 	namedTable(text, 4, []string{"NAME", "TYPE", "ID", verdictColumn}, rows)
 	subheading(text, "Key shares sent")
@@ -148,19 +150,19 @@ func writeTLSClient(text *document, report *tlsreport.ClientReport, whole *netre
 	clientOrderNote(text)
 	rows = [][]string{}
 	for _, suite := range report.CipherSuites {
-		rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})
+		rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, verdictText(v.Of(tlsreport.PartCipherSuite, suite.Name))})
 	}
 	namedTable(text, 2, []string{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", verdictColumn}, rows)
 
 	section(text, "SIGNATURE SCHEMES")
 	note(text, clientSignatureNote(report.SignatureSchemes))
 	subheading(text, "For the server's handshake signature")
-	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes))
+	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes, v, tlsreport.PartSignatureScheme))
 	// Most clients do not send a separate list for certificates; only
 	// show it if this one did.
 	if len(report.CertificateSignatureSchemes) > 0 {
 		subheading(text, "For certificates")
-		namedTable(text, 4, schemeColumns, schemeRows(report.CertificateSignatureSchemes))
+		namedTable(text, 4, schemeColumns, schemeRows(report.CertificateSignatureSchemes, v, tlsreport.PartCertificateSignatureScheme))
 	}
 
 	// One thing per line, so a list rather than a table of one column.
@@ -174,33 +176,33 @@ func writeTLSClient(text *document, report *tlsreport.ClientReport, whole *netre
 	}
 
 	writeTranscript(text, whole)
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // writeSSHClient writes every section of an SSH client report, in the same
 // order and under the same names as an SSH server report (writeSSH).
-func writeSSHClient(text *document, report *sshreport.ClientReport) {
+func writeSSHClient(text *document, report *sshreport.ClientReport, v *judgement.Report) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Client banner:", noneIfEmpty(report.ClientBanner)}})
 	summaryLines(text, summariseSSHClient(report))
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
 	section(text, "KEY EXCHANGE")
 	clientOrderNote(text)
 	rows := [][]string{}
 	for _, kex := range report.KeyExchange {
-		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
+		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, verdictText(v.Of(sshreport.PartKeyExchange, kex.Name))})
 	}
 	namedTable(text, 2, sshKexColumns, rows)
 
-	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression)
+	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression, v)
 
 	section(text, "HOST KEY ALGORITHMS")
 	note(text, "The kinds of host key the client accepts, in its order of preference.")
 	rows = [][]string{}
 	for _, algorithm := range report.HostKeyAlgorithms {
-		rows = append(rows, []string{algorithm.Name, algorithm.Description, classText(algorithm.Classification, algorithm.Reason)})
+		rows = append(rows, []string{algorithm.Name, algorithm.Description, verdictText(v.Of(sshreport.PartHostKeyAlgorithm, algorithm.Name))})
 	}
 	namedTable(text, 2, sshHostKeyColumns, rows)
 
@@ -211,24 +213,24 @@ func writeSSHClient(text *document, report *sshreport.ClientReport) {
 	}
 	namedTable(text, 2, sshFeatureColumns, rows)
 
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // writeIKEClient writes every section of an IKE (VPN) client report, as
 // close to an IKE server report (writeIKE) as a list of proposals allows.
-func writeIKEClient(text *document, report *ikereport.ClientReport) {
+func writeIKEClient(text *document, report *ikereport.ClientReport, v *judgement.Report) {
 	fmt.Fprintln(text)
 	rows := [][]string{{"IKE version:", noneIfEmpty(report.Version)}}
 	if report.IKEv1Mode != "" {
-		rows = append(rows, []string{"IKEv1 exchange:", report.IKEv1Mode + withClass(report.IKEv1Class, report.IKEv1Reason)})
+		rows = append(rows, []string{"IKEv1 exchange:", report.IKEv1Mode + withVerdict(v.Of(ikereport.PartIKEv1, ikereport.IKEv1Item))})
 	}
 	if report.KeyExchangeSent != nil {
 		rows = append(rows, []string{"Key sent for:", fmt.Sprintf("%s (%d bytes)", report.KeyExchangeSent.Name, report.KeyExchangeBytes)})
 	}
 	table(text, 0, rows)
 	summaryLines(text, summariseIKEClient(report))
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
 	// IKEv2: one table per proposal, one row per algorithm. The rows are
 	// in the order of the server report's sections: the post-quantum
@@ -247,20 +249,21 @@ func writeIKEClient(text *document, report *ikereport.ClientReport) {
 				label = fmt.Sprintf("Additional key exchange %d (optional)", round.Round)
 			}
 			for _, a := range round.Algorithms {
-				rows = append(rows, []string{label, a.Name, classText(a.Classification, a.Reason)})
+				rows = append(rows, []string{label, a.Name, verdictText(v.Of(ikereport.PartProposalAdditionalKeyExchange, ikereport.ProposalItem(proposal.Number, a.Name)))})
 			}
 		}
 		for _, list := range []struct {
 			label      string
+			part       string
 			algorithms []ikereport.AlgorithmReport
 		}{
-			{"Key exchange", proposal.KeyExchange},
-			{"Encryption", proposal.Encryption},
-			{"PRF", proposal.PRF},
-			{"Integrity", proposal.Integrity},
+			{"Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
+			{"Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
+			{"PRF", ikereport.PartProposalPRF, proposal.PRF},
+			{"Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
 		} {
 			for _, a := range list.algorithms {
-				rows = append(rows, []string{list.label, a.Name, classText(a.Classification, a.Reason)})
+				rows = append(rows, []string{list.label, a.Name, verdictText(v.Of(list.part, ikereport.ProposalItem(proposal.Number, a.Name)))})
 			}
 		}
 		namedTable(text, 4, []string{"PART", "ALGORITHM", verdictColumn}, rows)
@@ -278,7 +281,7 @@ func writeIKEClient(text *document, report *ikereport.ClientReport) {
 	if report.Version == "IKEv2" {
 		section(text, "AUTHENTICATION")
 		subheading(text, "Signature hash algorithms")
-		namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes))
+		namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes, v, ikereport.PartSignatureHash))
 	}
 
 	section(text, "FEATURES ANNOUNCED")
@@ -289,6 +292,6 @@ func writeIKEClient(text *document, report *ikereport.ClientReport) {
 		bullet(text, feature)
 	}
 	writeList(text, "VENDOR IDS", "", report.VendorIDs)
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }

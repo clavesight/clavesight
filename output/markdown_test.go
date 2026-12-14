@@ -67,20 +67,25 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 }
 
 func tlsExample() *netreport.Server {
+	verdicts := judged(
+		[4]string{tlsreport.PartVersion, "TLS 1.2", "acceptable", ""},
+		[4]string{tlsreport.PartTLS13Group, "X25519MLKEM768", "recommended", ""},
+		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
+	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	return &netreport.Server{
+		Verdicts:          &netreport.ServerVerdicts{TLS: verdicts},
 		Target:            netreport.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
 		Policy:            &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"},
 		TLS: &tlsreport.Report{
-			NonCompliant: []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
 			ProtocolVersions: []tlsreport.VersionReport{
-				{Version: "TLS 1.2", Supported: true, Classification: "acceptable"},
+				{Version: "TLS 1.2", Supported: true},
 				{Version: "TLS 1.0", Supported: false},
 			},
 			KeyExchange: tlsreport.KeyExchangeReport{
-				TLS13Groups: []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum", Classification: "recommended"}},
+				TLS13Groups: []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum"}},
 			},
 			CipherSuites: []tlsreport.CipherSuiteListing{{
 				Version: "TLS 1.2",
@@ -88,7 +93,8 @@ func tlsExample() *netreport.Server {
 			}},
 			Certificates: []tlsreport.CertificateReport{{
 				Subject:           "CN=example.test",
-				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
+				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+				SHA256Fingerprint: "ab12",
 				VerificationError: "x509: certificate signed by unknown authority",
 			}},
 			Problems: []string{"something odd"},

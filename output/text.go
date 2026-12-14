@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/judgement"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/policyinfo"
@@ -103,35 +104,36 @@ func writeOut(w io.Writer, text *document) error {
 // banner (and so on, for a chain of redirects).
 func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
+	v := serverVerdicts(report)
 	if report.StartTLS == netreport.StartTLSMSSQL {
 		// SQL Server can have two TLS reports, one for each way of
 		// starting TLS, so each gets a banner saying which it is.
 		if report.TLS != nil {
 			banner(text, "SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)", "SQL Server, usual encryption (TDS 7.x: TLS inside TDS packets)")
-			writeTLS(text, report.TLS)
+			writeTLS(text, report.TLS, v.TLS)
 		}
 		if report.TLSStrict != nil {
 			banner(text, "SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)", "SQL Server, strict encryption (TDS 8.0: TLS from the first byte)")
-			writeTLS(text, report.TLSStrict)
+			writeTLS(text, report.TLSStrict, v.TLSStrict)
 		}
 	} else if report.TLS != nil && report.VNC == nil { // VNC writes it with its own, below
 		// The summary lines cover the advertised QUIC service too, if it
 		// was scanned (see serverSummary).
-		writeTLSSummarised(text, report.TLS, serverSummary(report))
+		writeTLSSummarised(text, report.TLS, v.TLS, serverSummary(report))
 	}
 	if report.SSH != nil {
-		writeSSH(text, report.SSH)
+		writeSSH(text, report.SSH, v.SSH)
 	}
 	if report.IKE != nil {
-		writeIKE(text, report.IKE)
+		writeIKE(text, report.IKE, v.IKE)
 	}
 	if report.VNC != nil {
-		writeVNC(text, report.VNC, report.TLS)
+		writeVNC(text, report.VNC, v.VNC, report.TLS, v.TLS)
 	} else if report.Oracle != nil {
-		writeOracle(text, report.Oracle)
+		writeOracle(text, report.Oracle, v.Oracle)
 	}
 	if report.PPTP != nil {
-		writePPTP(text, report.PPTP)
+		writePPTP(text, report.PPTP, v.PPTP)
 	}
 	if report.HTTPS != nil {
 		writeHTTPS(text, report.HTTPS)
@@ -208,22 +210,23 @@ func isDTLS(report *tlsreport.Report) bool {
 	return false
 }
 
-// writeTLS writes every section of a TLS report.
-func writeTLS(text *document, report *tlsreport.Report) {
-	writeTLSSummarised(text, report, summarise(report))
+// writeTLS writes every section of a TLS report, with the policy's
+// verdicts on it (v).
+func writeTLS(text *document, report *tlsreport.Report, v *judgement.Report) {
+	writeTLSSummarised(text, report, v, summarise(report))
 }
 
 // writeTLSSummarised is writeTLS with the summary lines given: a web
 // server's lines also cover the QUIC service it advertised.
-func writeTLSSummarised(text *document, report *tlsreport.Report, sum overview) {
+func writeTLSSummarised(text *document, report *tlsreport.Report, v *judgement.Report, sum overview) {
 	writeTLSIdentity(text, report, nil)
 
 	// The two summary lines, then the findings that matter most.
 	summaryLines(text, sum)
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
-	writeTLSDetails(text, report)
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeTLSDetails(text, report, v)
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
@@ -242,7 +245,7 @@ func writeTLSIdentity(text *document, report *tlsreport.Report, more [][]string)
 
 // writeTLSDetails writes the detail sections of a TLS report, from
 // PROTOCOL VERSIONS to CERTIFICATES.
-func writeTLSDetails(text *document, report *tlsreport.Report) {
+func writeTLSDetails(text *document, report *tlsreport.Report, v *judgement.Report) {
 	// Protocol versions. Only supported versions are classified. The report
 	// holds them oldest first; they are shown newest first, like the other
 	// sections.
@@ -250,7 +253,7 @@ func writeTLSDetails(text *document, report *tlsreport.Report) {
 	rows := [][]string{}
 	for i := len(report.ProtocolVersions) - 1; i >= 0; i-- {
 		version := report.ProtocolVersions[i]
-		rows = append(rows, []string{version.Version, yesNo(version.Supported), classText(version.Classification, version.Reason)})
+		rows = append(rows, []string{version.Version, yesNo(version.Supported), verdictText(v.Of(tlsreport.PartVersion, version.Version))})
 	}
 	namedTable(text, 2, []string{"VERSION", "OFFERED", verdictColumn}, rows)
 
@@ -270,7 +273,7 @@ func writeTLSDetails(text *document, report *tlsreport.Report) {
 		orderNote(text, report.KeyExchange.TLS13GroupsPreference)
 		rows = [][]string{}
 		for _, group := range report.KeyExchange.TLS13Groups {
-			rows = append(rows, []string{group.Name, group.Type, group.ID, classText(group.Classification, group.Reason)})
+			rows = append(rows, []string{group.Name, group.Type, group.ID, verdictText(v.Of(tlsreport.PartTLS13Group, group.Name))})
 		}
 		namedTable(text, 4, []string{"NAME", "TYPE", "ID", verdictColumn}, rows)
 	}
@@ -279,14 +282,14 @@ func writeTLSDetails(text *document, report *tlsreport.Report) {
 	orderNote(text, report.KeyExchange.LegacyECDHECurvesPreference)
 	rows = [][]string{}
 	for _, curve := range report.KeyExchange.LegacyECDHECurves {
-		rows = append(rows, []string{curve.Name, curve.ID, classText(curve.Classification, curve.Reason)})
+		rows = append(rows, []string{curve.Name, curve.ID, verdictText(v.Of(tlsreport.PartECDHECurve, curve.Name))})
 	}
 	namedTable(text, 4, []string{"NAME", "ID", verdictColumn}, rows)
 
 	subheading(text, older+": DHE prime sizes")
 	rows = [][]string{}
 	for _, group := range report.KeyExchange.LegacyDHEGroups {
-		rows = append(rows, []string{fmt.Sprintf("%d bits", group.Bits), classText(group.Classification, group.Reason)})
+		rows = append(rows, []string{fmt.Sprintf("%d bits", group.Bits), verdictText(v.Of(tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(group.Bits)))})
 	}
 	namedTable(text, 4, []string{"SIZE", verdictColumn}, rows)
 
@@ -305,7 +308,7 @@ func writeTLSDetails(text *document, report *tlsreport.Report) {
 		orderNote(text, listing.Preference)
 		rows = [][]string{}
 		for _, suite := range listing.Suites {
-			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, classText(suite.Classification, suite.Reason)})
+			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, verdictText(v.Of(tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(listing.Version, suite.Name)))})
 		}
 		namedTable(text, 4, []string{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", verdictColumn}, rows)
 	}
@@ -315,10 +318,10 @@ func writeTLSDetails(text *document, report *tlsreport.Report) {
 	note(text, signatureNote(report.SignatureSchemes.TLS13))
 	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
 		subheading(text, name+" 1.3")
-		namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS13))
+		namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS13, v, tlsreport.PartTLS13SignatureScheme))
 	}
 	subheading(text, name+" 1.2")
-	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS12))
+	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS12, v, tlsreport.PartTLS12SignatureScheme))
 
 	// Certificates.
 	section(text, "CERTIFICATES")
@@ -326,12 +329,12 @@ func writeTLSDetails(text *document, report *tlsreport.Report) {
 		note(text, "(none found)")
 	}
 	for i, certificate := range report.Certificates {
-		writeCertificate(text, i+1, certificate)
+		writeCertificate(text, i+1, certificate, v)
 	}
 }
 
 // writeCertificate writes the details of one certificate and its chain.
-func writeCertificate(text *document, number int, certificate tlsreport.CertificateReport) {
+func writeCertificate(text *document, number int, certificate tlsreport.CertificateReport, v *judgement.Report) {
 	subheading(text, fmt.Sprintf("Certificate %d", number))
 
 	trusted := "yes"
@@ -343,9 +346,9 @@ func writeCertificate(text *document, number int, certificate tlsreport.Certific
 		{"Issuer:", noneIfEmpty(certificate.Issuer)},
 		{"Host names:", noneIfEmpty(strings.Join(certificate.DNSNames, ", "))},
 		{"Valid:", formatDate(certificate.NotBefore) + " to " + formatDate(certificate.NotAfter)},
-		{"Public key:", describeKey(certificate.PublicKey) + withClass(certificate.PublicKey.Classification, certificate.PublicKey.Reason)},
+		{"Public key:", describeKey(certificate.PublicKey) + withVerdict(v.Of(tlsreport.PartEndEntityKey, certificate.SHA256Fingerprint))},
 		{"Signed with:", signatureDescription(certificate.SignatureAlgorithm, certificate.IssuerKey, certificate.Subject == certificate.Issuer,
-			certificate.SignatureClass, certificate.SignatureReason)},
+			v.Of(tlsreport.PartEndEntitySignature, certificate.SHA256Fingerprint))},
 		{"SHA-256:", certificate.SHA256Fingerprint},
 		{"Issuer found:", issuerFound(certificate.IssuerMatch, certificate.Subject == certificate.Issuer)},
 		{"Key identifiers:", keyIdentifiers(certificate.SubjectKeyID, certificate.AuthorityKeyID)},
@@ -369,9 +372,9 @@ func writeCertificate(text *document, number int, certificate tlsreport.Certific
 			}
 			rows = append(rows, []string{
 				subject,
-				describeKey(link.PublicKey) + withClass(link.PublicKey.Classification, link.PublicKey.Reason),
+				describeKey(link.PublicKey) + withVerdict(v.Of(link.KeyPart(), link.SHA256Fingerprint)),
 				signatureDescription(link.SignatureAlgorithm, link.IssuerKey, link.Subject == link.Issuer,
-					link.SignatureClass, link.SignatureReason),
+					v.Of(tlsreport.PartIntermediateSignature, link.SHA256Fingerprint)),
 				formatDate(link.NotAfter),
 			})
 		}
@@ -383,11 +386,11 @@ func writeCertificate(text *document, number int, certificate tlsreport.Certific
 // algorithm, the key that made it if known, and its classification. A
 // self-signed certificate's signature on itself is not classified, and
 // says so.
-func signatureDescription(algorithm string, issuerKey *certinfo.PublicKeyReport, selfSigned bool, classification, reason string) string {
+func signatureDescription(algorithm string, issuerKey *certinfo.PublicKeyReport, selfSigned bool, verdict judgement.Verdict) string {
 	if selfSigned {
 		return certinfo.SignatureName(algorithm) + " (self-signed: the signature is not relied on, so not classified)"
 	}
-	return certinfo.SignatureText(algorithm, issuerKey) + withClass(classification, reason)
+	return certinfo.SignatureText(algorithm, issuerKey) + withVerdict(verdict)
 }
 
 // untrustedReason says in plain words why a certificate is not trusted.
@@ -465,10 +468,12 @@ func signatureNote(tls13 []tlsreport.SchemeReport) string {
 	return "No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
 }
 
-func schemeRows(schemes []tlsreport.SchemeReport) [][]string {
+// schemeRows makes the rows of a table of signature schemes, with their
+// verdicts from v, judged in the given part.
+func schemeRows(schemes []tlsreport.SchemeReport, v *judgement.Report, part string) [][]string {
 	rows := [][]string{}
 	for _, scheme := range schemes {
-		rows = append(rows, []string{scheme.Name, scheme.ID, classText(scheme.Classification, scheme.Reason)})
+		rows = append(rows, []string{scheme.Name, scheme.ID, verdictText(v.Of(part, scheme.Name))})
 	}
 	return rows
 }
@@ -498,7 +503,7 @@ var (
 // writeSSHSymmetric writes the ENCRYPTION, INTEGRITY (MAC) and COMPRESSION
 // sections of an SSH server or client report. An algorithm offered in one
 // direction only says so after its description.
-func writeSSHSymmetric(text *document, encryption, macs, compression []sshreport.AlgorithmReport) {
+func writeSSHSymmetric(text *document, encryption, macs, compression []sshreport.AlgorithmReport, v *judgement.Report) {
 	described := func(a sshreport.AlgorithmReport) string {
 		if a.Direction != "" {
 			return a.Description + " (" + a.Direction + ")"
@@ -509,14 +514,14 @@ func writeSSHSymmetric(text *document, encryption, macs, compression []sshreport
 	section(text, "ENCRYPTION")
 	rows := [][]string{}
 	for _, a := range encryption {
-		rows = append(rows, []string{a.Name, described(a), classText(a.Classification, a.Reason)})
+		rows = append(rows, []string{a.Name, described(a), verdictText(v.Of(sshreport.PartEncryption, a.Name))})
 	}
 	namedTable(text, 2, sshCipherColumns, rows)
 
 	section(text, "INTEGRITY (MAC)")
 	rows = [][]string{}
 	for _, a := range macs {
-		rows = append(rows, []string{a.Name, described(a), classText(a.Classification, a.Reason)})
+		rows = append(rows, []string{a.Name, described(a), verdictText(v.Of(sshreport.PartMAC, a.Name))})
 	}
 	namedTable(text, 2, sshCipherColumns, rows)
 
@@ -529,27 +534,27 @@ func writeSSHSymmetric(text *document, encryption, macs, compression []sshreport
 }
 
 // writeSSH writes every section of an SSH report.
-func writeSSH(text *document, report *sshreport.Report) {
+func writeSSH(text *document, report *sshreport.Report, v *judgement.Report) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{{"Server banner:", noneIfEmpty(report.ServerBanner)}})
 	summaryLines(text, summariseSSH(report))
 
 	// The findings that matter most go first.
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
 	section(text, "KEY EXCHANGE")
 	rows := [][]string{}
 	for _, kex := range report.KeyExchange {
-		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, classText(kex.Classification, kex.Reason)})
+		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, verdictText(v.Of(sshreport.PartKeyExchange, kex.Name))})
 	}
 	namedTable(text, 2, sshKexColumns, rows)
 
-	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression)
+	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression, v)
 
 	section(text, "HOST KEY ALGORITHMS")
 	rows = [][]string{}
 	for _, algorithm := range report.HostKeyAlgorithms {
-		rows = append(rows, []string{algorithm.Name, algorithm.Description, classText(algorithm.Classification, algorithm.Reason)})
+		rows = append(rows, []string{algorithm.Name, algorithm.Description, verdictText(v.Of(sshreport.PartHostKeyAlgorithm, algorithm.Name))})
 	}
 	namedTable(text, 2, sshHostKeyColumns, rows)
 
@@ -568,7 +573,7 @@ func writeSSH(text *document, report *sshreport.Report) {
 		subheading(text, fmt.Sprintf("Host key %d", i+1))
 		rows = [][]string{
 			{"Type:", key.KeyType},
-			{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withClass(key.Classification, key.Reason)},
+			{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withVerdict(v.Of(sshreport.PartHostKey, key.SHA256Fingerprint))},
 			{"Fingerprint:", key.SHA256Fingerprint},
 			{"Used for:", strings.Join(key.UsedFor, ", ")},
 		}
@@ -580,13 +585,13 @@ func writeSSH(text *document, report *sshreport.Report) {
 				[]string{"Valid for names:", noneIfEmpty(strings.Join(c.ValidPrincipals, ", "))},
 				[]string{"Valid:", c.ValidAfter + " to " + c.ValidBefore},
 				[]string{"Signed by key:", keyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve) + ", " + c.SigningKeySHA256 +
-					withClass(c.SigningKeyClassification, c.SigningKeyReason)},
+					withVerdict(v.Of(sshreport.PartHostCAKey, c.SigningKeySHA256))},
 			)
 		}
 		table(text, 4, rows)
 	}
 
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
@@ -595,10 +600,10 @@ func writeSSH(text *document, report *sshreport.Report) {
 // ---------------------------------------------------------------------------
 
 // writeIKE writes every section of an IKE report.
-func writeIKE(text *document, report *ikereport.Report) {
+func writeIKE(text *document, report *ikereport.Report, v *judgement.Report) {
 	// The two summary lines, then the findings that matter most.
 	summaryLines(text, summariseIKE(report))
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
 	section(text, "PROTOCOL VERSIONS")
 	ikev2 := yesNo(report.IKEv2Supported)
@@ -607,19 +612,19 @@ func writeIKE(text *document, report *ikereport.Report) {
 	}
 	table(text, 2, [][]string{
 		{"IKEv2:", ikev2},
-		{"IKEv1:", report.IKEv1 + withClass(report.IKEv1Class, report.IKEv1Reason)},
+		{"IKEv1:", report.IKEv1 + withVerdict(v.Of(ikereport.PartIKEv1, ikereport.IKEv1Item))},
 	})
 
 	// The post-quantum exchange is listed first, as the best comes first
 	// in the other reports.
 	section(text, "KEY EXCHANGE")
 	subheading(text, "Additional key exchange (post-quantum)")
-	namedTable(text, 4, algorithmColumns, algorithmRows(report.PostQuantumKeyExchange))
+	namedTable(text, 4, algorithmColumns, algorithmRows(report.PostQuantumKeyExchange, v, ikereport.PartPostQuantumKeyExchange))
 	subheading(text, "Diffie-Hellman groups")
-	namedTable(text, 4, algorithmColumns, algorithmRows(report.KeyExchange))
-	algorithmSection(text, "ENCRYPTION", report.Encryption)
-	algorithmSection(text, "PRF (key derivation)", report.PRF)
-	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity)
+	namedTable(text, 4, algorithmColumns, algorithmRows(report.KeyExchange, v, ikereport.PartKeyExchange))
+	algorithmSection(text, "ENCRYPTION", report.Encryption, v, ikereport.PartEncryption)
+	algorithmSection(text, "PRF (key derivation)", report.PRF, v, ikereport.PartPRF)
+	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity, v, ikereport.PartIntegrity)
 
 	section(text, "AUTHENTICATION")
 	certificates := "no"
@@ -628,7 +633,7 @@ func writeIKE(text *document, report *ikereport.Report) {
 	}
 	table(text, 2, [][]string{{"Server asks for certificates:", certificates}})
 	subheading(text, "Signature hash algorithms")
-	namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes))
+	namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes, v, ikereport.PartSignatureHash))
 
 	section(text, "SERVER'S CHOICE")
 	if report.ServerChoice == nil {
@@ -651,7 +656,7 @@ func writeIKE(text *document, report *ikereport.Report) {
 		bullet(text, feature)
 	}
 
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
@@ -662,18 +667,19 @@ func writeIKE(text *document, report *ikereport.Report) {
 // writeVNC writes a VNC server's report: one set of summary lines and
 // findings covering its security types and its TLS (if it offers TLS),
 // then the security types, then the TLS sections.
-func writeVNC(text *document, report *vncreport.Report, tls *tlsreport.Report) {
+func writeVNC(text *document, report *vncreport.Report, v *judgement.Report, tls *tlsreport.Report, tlsVerdicts *judgement.Report) {
 	writeTLSIdentity(text, tls, [][]string{{"VNC protocol version:", "RFB " + report.ProtocolVersion}})
 	summaryLines(text, summariseVNC(report, tls))
 
 	// The VNC and TLS findings, notes and problems together.
-	compliant, nonCompliant, notCovered := report.Compliant, report.NonCompliant, report.NotCoveredByPolicy
-	notes, problems := readableNotes(report.Notes), report.Problems
+	v, tlsVerdicts = orNotJudged(v), orNotJudged(tlsVerdicts)
+	compliant, nonCompliant, notCovered := v.Compliant, v.NonCompliant, v.NotCovered
+	notes, problems := readableNotes(notesWith(report.Notes, v)), report.Problems
 	if tls != nil {
-		compliant = append(append([]string{}, compliant...), tls.Compliant...)
-		nonCompliant = append(append([]string{}, nonCompliant...), tls.NonCompliant...)
-		notCovered = append(append([]string{}, notCovered...), tls.NotCoveredByPolicy...)
-		notes = append(append([]string{}, notes...), readableNotes(tls.Notes)...)
+		compliant = append(append([]string{}, compliant...), tlsVerdicts.Compliant...)
+		nonCompliant = append(append([]string{}, nonCompliant...), tlsVerdicts.NonCompliant...)
+		notCovered = append(append([]string{}, notCovered...), tlsVerdicts.NotCovered...)
+		notes = append(append([]string{}, notes...), readableNotes(notesWith(tls.Notes, tlsVerdicts))...)
 		problems = append(append([]string{}, problems...), tls.Problems...)
 	}
 	writeFindings(text, compliant, nonCompliant, notCovered, problems)
@@ -691,15 +697,15 @@ func writeVNC(text *document, report *vncreport.Report, tls *tlsreport.Report) {
 		if vncUsesScannedTLS(t) {
 			verdict = "see the TLS sections below"
 		}
-		if t.Classification != "" {
-			verdict = classText(t.Classification, t.Reason)
+		if judged := v.Of(vncreport.PartSecurityType, t.Name); judged.Classification != "" {
+			verdict = verdictText(judged)
 		}
 		rows = append(rows, []string{t.Name, size, verdict})
 	}
 	namedTable(text, 2, []string{"NAME", "KEY SIZE", verdictColumn}, rows)
 
 	if tls != nil {
-		writeTLSDetails(text, tls)
+		writeTLSDetails(text, tls, tlsVerdicts)
 	}
 	writeList(text, "NOTES", "", notes)
 	writeList(text, "PROBLEMS", "", problems)
@@ -710,9 +716,9 @@ func writeVNC(text *document, report *vncreport.Report, tls *tlsreport.Report) {
 // ---------------------------------------------------------------------------
 
 // writeOracle writes an Oracle Net (plain port) report.
-func writeOracle(text *document, report *oraclereport.Report) {
+func writeOracle(text *document, report *oraclereport.Report, v *judgement.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ListenerDetected, "Oracle Net"))
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
 	section(text, "ORACLE NET LISTENER")
 	rows := [][]string{
@@ -723,11 +729,11 @@ func writeOracle(text *document, report *oraclereport.Report) {
 		rows = append(rows, []string{"Listener version:", report.ListenerVersion})
 	}
 	if report.ListenerDetected {
-		rows = append(rows, []string{"Encryption:", report.Encryption + withClass(report.Classification, report.Reason)})
+		rows = append(rows, []string{"Encryption:", report.Encryption + withVerdict(v.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet))})
 	}
 	table(text, 2, rows)
 
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
@@ -736,9 +742,9 @@ func writeOracle(text *document, report *oraclereport.Report) {
 // ---------------------------------------------------------------------------
 
 // writePPTP writes a PPTP report.
-func writePPTP(text *document, report *pptpreport.Report) {
+func writePPTP(text *document, report *pptpreport.Report, v *judgement.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ServerDetected, "PPTP"))
-	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
+	writeVerdictFindings(text, v, report.Problems)
 
 	section(text, "PPTP VPN SERVER")
 	rows := [][]string{
@@ -751,28 +757,30 @@ func writePPTP(text *document, report *pptpreport.Report) {
 			[]string{"Host name:", noneIfEmpty(report.HostName)},
 			[]string{"Vendor:", noneIfEmpty(report.Vendor)},
 			[]string{"Firmware revision:", noneIfEmpty(report.FirmwareRevision)},
-			[]string{"Security:", report.Security + withClass(report.Classification, report.Reason)})
+			[]string{"Security:", report.Security + withVerdict(v.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP))})
 	}
 	table(text, 2, rows)
 
-	writeList(text, "NOTES", "", readableNotes(report.Notes))
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
-// algorithmSection writes a heading and a table of classified algorithms.
-func algorithmSection(text *document, title string, algorithms []ikereport.AlgorithmReport) {
+// algorithmSection writes a heading and a table of algorithms, with their
+// verdicts from v, judged in the given part.
+func algorithmSection(text *document, title string, algorithms []ikereport.AlgorithmReport, v *judgement.Report, part string) {
 	section(text, title)
-	namedTable(text, 2, algorithmColumns, algorithmRows(algorithms))
+	namedTable(text, 2, algorithmColumns, algorithmRows(algorithms, v, part))
 }
 
 // algorithmColumns are the column names of a table made by algorithmRows.
 var algorithmColumns = []string{"NAME", verdictColumn}
 
-// algorithmRows turns classified algorithms into table rows.
-func algorithmRows(algorithms []ikereport.AlgorithmReport) [][]string {
+// algorithmRows turns algorithms into table rows, with their verdicts from
+// v, judged in the given part.
+func algorithmRows(algorithms []ikereport.AlgorithmReport, v *judgement.Report, part string) [][]string {
 	rows := [][]string{}
 	for _, a := range algorithms {
-		rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
+		rows = append(rows, []string{a.Name, verdictText(v.Of(part, a.Name))})
 	}
 	return rows
 }

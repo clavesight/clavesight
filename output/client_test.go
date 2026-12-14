@@ -34,17 +34,19 @@ func TestWriteClientTextTLS(t *testing.T) {
 	report.TLS = &tlsreport.ClientReport{
 		ServerNameRequested: "www.example.test",
 		ALPNProtocols:       []string{"h2", "http/1.1"},
-		ProtocolVersions:    []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true, Classification: "recommended"}},
+		ProtocolVersions:    []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 		CipherSuites:        []tlsreport.CipherSuiteReport{{ID: "0x1301", Name: "TLS_AES_128_GCM_SHA256"}},
 		Groups:              []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}},
 		KeyShares:           []tlsreport.KeyShareReport{{ID: "0x11EC", Name: "X25519MLKEM768", KeyBytes: 1216}},
 		SignatureSchemes:    []tlsreport.SchemeReport{{ID: "0x0807", Name: "ed25519"}},
 		Signals:             []string{"GREASE: random placeholder values"},
 		Extensions:          []string{"server_name (0)", "key_share (51)"},
-		NonCompliant:        []string{"Cipher suite: TLS_RSA_WITH_RC4_128_MD5 (RC4: broken)"},
 		Notes:               []string{"Everything is listed in the client's order of preference."},
 		Problems:            []string{},
 	}
+	verdicts := judged([4]string{tlsreport.PartVersion, "TLS 1.3", "recommended", ""})
+	verdicts.NonCompliant = []string{"Cipher suite: TLS_RSA_WITH_RC4_128_MD5 (RC4: broken)"}
+	report.Verdicts = &netreport.ClientVerdicts{TLS: verdicts}
 
 	var text bytes.Buffer
 	if err := WriteClientText(&text, report); err != nil {
@@ -124,7 +126,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 		Version: "IKEv2",
 		Proposals: []ikereport.ClientProposal{{
 			Number:      1,
-			Encryption:  []ikereport.AlgorithmReport{{Name: "AES-GCM-16 (256-bit key)", Classification: "recommended"}},
+			Encryption:  []ikereport.AlgorithmReport{{Name: "AES-GCM-16 (256-bit key)"}},
 			KeyExchange: []ikereport.AlgorithmReport{{Name: "Curve25519"}},
 			AdditionalKeyExchanges: []ikereport.AdditionalKeyExchange{{Round: 1, Optional: true,
 				Algorithms: []ikereport.AlgorithmReport{{Name: "ML-KEM-768"}}}},
@@ -135,6 +137,8 @@ func TestWriteClientTextIKE(t *testing.T) {
 		VendorIDs:        []string{"strongSwan (882fe56d6fd20dbc2251613b2ebe5beb)"},
 		Problems:         []string{},
 	}
+	report.Verdicts = &netreport.ClientVerdicts{IKE: judged(
+		[4]string{ikereport.PartProposalEncryption, ikereport.ProposalItem(1, "AES-GCM-16 (256-bit key)"), "recommended", ""})}
 	var text bytes.Buffer
 	_ = WriteClientText(&text, report)
 	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSALS", "Proposal 1", "AES-GCM-16 (256-bit key)",
@@ -146,8 +150,9 @@ func TestWriteClientTextIKE(t *testing.T) {
 
 	v1 := baseClientReport()
 	v1.Protocol = "ike"
-	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant",
+	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode",
 		IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}, Problems: []string{}}
+	v1.Verdicts = &netreport.ClientVerdicts{IKE: judged([4]string{ikereport.PartIKEv1, ikereport.IKEv1Item, "non-compliant", ""})}
 	text.Reset()
 	_ = WriteClientText(&text, v1)
 	for _, want := range []string{"Main Mode [non-compliant]", "IKEv1 TRANSFORMS", "pre-shared key, MODP-2048"} {

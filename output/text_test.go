@@ -35,15 +35,13 @@ func TestWriteTextTLS(t *testing.T) {
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
 		Policy:            &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"},
 		TLS: &tlsreport.Report{
-			NonCompliant:       []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
-			NotCoveredByPolicy: []string{"Cipher suite: TLS_MYSTERY"},
 			ProtocolVersions: []tlsreport.VersionReport{
 				{Version: "TLS 1.2", Supported: true},
 				{Version: "TLS 1.0", Supported: false},
 			},
 			KeyExchange: tlsreport.KeyExchangeReport{
 				TLS13Groups:     []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum"}},
-				LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048, Classification: "acceptable"}},
+				LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048}},
 			},
 			CipherSuites: []tlsreport.CipherSuiteListing{{
 				Version: "TLS 1.2",
@@ -51,12 +49,19 @@ func TestWriteTextTLS(t *testing.T) {
 			}},
 			Certificates: []tlsreport.CertificateReport{{
 				Subject:           "CN=example.test",
-				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
+				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
+				SHA256Fingerprint: "ab12",
 				VerificationError: "x509: certificate signed by unknown authority",
 			}},
 			Problems: []string{"something odd"},
 		},
 	}
+	verdicts := judged(
+		[4]string{tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(2048), "acceptable", ""},
+		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
+	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
+	verdicts.NotCovered = []string{"Cipher suite: TLS_MYSTERY"}
+	report.Verdicts = &netreport.ServerVerdicts{TLS: verdicts}
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -136,12 +141,12 @@ func TestWriteTextOracle(t *testing.T) {
 			ListenerVersion:  "19.0.0.0.0",
 			Encryption:       "Native Network Encryption or none",
 			Primitives:       []string{"Oracle-NNE"},
-			Classification:   "non-compliant",
-			Reason:           "Oracle-NNE: not quantum-safe",
-			NonCompliant:     []string{"Encryption: Oracle Net without TLS (Oracle-NNE: not quantum-safe)"},
 			Notes:            []string{"Use TCPS."},
 		},
 	}
+	verdicts := judged([4]string{oraclereport.PartOracleNet, oraclereport.ItemOracleNet, "non-compliant", "Oracle-NNE: not quantum-safe"})
+	verdicts.NonCompliant = []string{"Encryption: Oracle Net without TLS (Oracle-NNE: not quantum-safe)"}
+	report.Verdicts = &netreport.ServerVerdicts{Oracle: verdicts}
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -176,11 +181,11 @@ func TestWriteTextPPTP(t *testing.T) {
 			Vendor:          "Linux",
 			Security:        "no public-key cryptography: MS-CHAPv2 login, MPPE (RC4) encryption",
 			Primitives:      []string{"PPTP"},
-			Classification:  "non-compliant",
-			Reason:          "PPTP: broken",
-			NonCompliant:    []string{"VPN protocol: PPTP (PPTP: broken)"},
 		},
 	}
+	verdicts := judged([4]string{pptpreport.PartPPTP, pptpreport.ItemPPTP, "non-compliant", "PPTP: broken"})
+	verdicts.NonCompliant = []string{"VPN protocol: PPTP (PPTP: broken)"}
+	report.Verdicts = &netreport.ServerVerdicts{PPTP: verdicts}
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -243,14 +248,18 @@ func TestWriteTextIKE(t *testing.T) {
 		IKE: &ikereport.Report{
 			IKEv2Supported: true,
 			IKEv1:          "IKEv1 is enabled: the server answered in IKEv1",
-			NonCompliant:   []string{"Encryption: 3DES (64-bit block size; deprecated)"},
 			Encryption: []ikereport.AlgorithmReport{
-				{Name: "AES-GCM-16 (256-bit key)", Classification: "recommended"},
-				{Name: "3DES", Classification: "non-compliant", Reason: "64-bit block size; deprecated"},
+				{Name: "AES-GCM-16 (256-bit key)"},
+				{Name: "3DES"},
 			},
 			ServerChoice: &ikereport.ServerChoiceReport{Encryption: "AES-GCM-16 (256-bit key)", PRF: "HMAC-SHA2-256", KeyExchange: "Curve25519"},
 		},
 	}
+	verdicts := judged(
+		[4]string{ikereport.PartEncryption, "AES-GCM-16 (256-bit key)", "recommended", ""},
+		[4]string{ikereport.PartEncryption, "3DES", "non-compliant", "64-bit block size; deprecated"})
+	verdicts.NonCompliant = []string{"Encryption: 3DES (64-bit block size; deprecated)"}
+	report.Verdicts = &netreport.ServerVerdicts{IKE: verdicts}
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -839,10 +848,9 @@ func TestFindingsBeforeDetail(t *testing.T) {
 // findings covering both the security types and the TLS, no "VNC" in the
 // headings, and the security types before the TLS sections.
 func TestWriteTextVNC(t *testing.T) {
-	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Classification: "recommended"}
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
 	tls := &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
-		NonCompliant:     []string{"Certificate key: RSA 2048 bits (RSA: quantum-vulnerable)"},
 		Problems:         []string{},
 	}
 	tls.KeyExchange.TLS13Groups = []tlsreport.GroupReport{hybrid}
@@ -856,12 +864,16 @@ func TestWriteTextVNC(t *testing.T) {
 			SecurityTypes: []vncreport.TypeReport{
 				{ID: 19, Name: "VeNCrypt"},
 				{ID: 262, Name: "VeNCrypt X509Plain", Subtype: true},
-				{ID: 2, Name: "VNC password", Classification: "non-compliant", Reason: "VNC-no-encryption: the session is not encrypted"},
+				{ID: 2, Name: "VNC password"},
 			},
-			NonCompliant: []string{"Security type: VNC password (the session is not encrypted)"},
-			Problems:     []string{},
+			Problems: []string{},
 		},
 	}
+	tlsVerdicts := judged([4]string{tlsreport.PartTLS13Group, "X25519MLKEM768", "recommended", ""})
+	tlsVerdicts.NonCompliant = []string{"Certificate key: RSA 2048 bits (RSA: quantum-vulnerable)"}
+	vncVerdicts := judged([4]string{vncreport.PartSecurityType, "VNC password", "non-compliant", "VNC-no-encryption: the session is not encrypted"})
+	vncVerdicts.NonCompliant = []string{"Security type: VNC password (the session is not encrypted)"}
+	report.Verdicts = &netreport.ServerVerdicts{TLS: tlsVerdicts, VNC: vncVerdicts}
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
 		t.Fatal(err)
