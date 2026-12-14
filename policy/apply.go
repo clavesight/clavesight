@@ -15,11 +15,11 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // findings collects the summary lists while a report is being classified.
@@ -704,7 +704,7 @@ func (p *Policy) ApplyIKE(report *ikescan.Report) {
 // ApplyVNC classifies a VNC server's security types. The key size, where the
 // server revealed it, is added to the type's building blocks. A type with no
 // building blocks (VeNCrypt with a certificate) is judged by the TLS scan.
-func (p *Policy) ApplyVNC(report *vncscan.Report) {
+func (p *Policy) ApplyVNC(report *vncreport.Report) {
 	f := &findings{}
 	for i := range report.SecurityTypes {
 		t := &report.SecurityTypes[i]
@@ -739,7 +739,7 @@ const OracleAlgorithmName = "Oracle Net without TLS"
 // ApplyOracle classifies an Oracle Net report. There is only one thing to
 // classify, and only if a listener was found: the port's encryption,
 // which is Native Network Encryption or none.
-func (p *Policy) ApplyOracle(report *oraclescan.Report) {
+func (p *Policy) ApplyOracle(report *oraclereport.Report) {
 	f := &findings{}
 	if report.ListenerDetected {
 		verdict := p.Classify(ProtocolOracle, OracleAlgorithmName, report.Primitives)

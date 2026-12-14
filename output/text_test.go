@@ -15,11 +15,11 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -128,7 +128,7 @@ func TestWriteTextOracle(t *testing.T) {
 		Protocol: scanner.ProtocolOracle,
 		Service:  "Oracle Database (Oracle Net, no TLS)",
 		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
-		Oracle: &oraclescan.Report{
+		Oracle: &oraclereport.Report{
 			ListenerDetected: true,
 			ListenerReply:    "refused the connection (error 12514: unknown service), as expected",
 			ListenerVersion:  "19.0.0.0.0",
@@ -819,7 +819,7 @@ func TestNewerVersion(t *testing.T) {
 // their findings before the detail section, as every report does.
 func TestFindingsBeforeDetail(t *testing.T) {
 	for _, report := range []*scanner.Report{
-		{Oracle: &oraclescan.Report{ListenerDetected: true}},
+		{Oracle: &oraclereport.Report{ListenerDetected: true}},
 		{PPTP: &pptpreport.Report{ServerDetected: true}},
 	} {
 		var out bytes.Buffer
@@ -849,9 +849,9 @@ func TestWriteTextVNC(t *testing.T) {
 		Protocol: scanner.ProtocolVNC,
 		Service:  "VNC",
 		TLS:      tls,
-		VNC: &vncscan.Report{
+		VNC: &vncreport.Report{
 			ProtocolVersion: "3.8",
-			SecurityTypes: []vncscan.TypeReport{
+			SecurityTypes: []vncreport.TypeReport{
 				{ID: 19, Name: "VeNCrypt"},
 				{ID: 262, Name: "VeNCrypt X509Plain", Subtype: true},
 				{ID: 2, Name: "VNC password", Classification: "non-compliant", Reason: "VNC-no-encryption: the session is not encrypted"},

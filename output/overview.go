@@ -21,7 +21,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // overview holds the words for the two summary lines.
@@ -151,7 +151,7 @@ func firstWord(line string) string {
 // go through the TLS the scan examined; every other type (no encryption,
 // a password, RSA-AES, anonymous TLS) is a classical way in. A server
 // with no TLS at all is exposed.
-func summariseVNC(report *vncscan.Report, tls *tlsscan.Report) overview {
+func summariseVNC(report *vncreport.Report, tls *tlsscan.Report) overview {
 	if len(report.SecurityTypes) == 0 {
 		return overview{"unknown (no security types were read)", "unknown"}
 	}
@@ -171,7 +171,7 @@ func summariseVNC(report *vncscan.Report, tls *tlsscan.Report) overview {
 // TLS the scan examined: VeNCrypt itself (a wrapper around its subtypes)
 // and its subtypes with a certificate (260 to 262). The VeNCrypt markers
 // 116 and 117 of UltraVNC are not ways in at all.
-func vncUsesScannedTLS(t vncscan.TypeReport) bool {
+func vncUsesScannedTLS(t vncreport.TypeReport) bool {
 	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
 }
 

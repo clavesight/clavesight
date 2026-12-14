@@ -38,7 +38,9 @@ import (
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -196,25 +198,25 @@ type Options struct {
 // QUICScan is the full report on the QUIC (HTTP/3) service the server
 // advertised in that answer, if it was scanned (see http3.go).
 type Report struct {
-	Target              Target             `json:"target"`
-	Protocol            string             `json:"protocol"`
-	StartTLS            string             `json:"starttls,omitempty"`
-	Service             string             `json:"service"`
-	ProtocolDetection   string             `json:"protocol_detection"`
-	ScanStarted         time.Time          `json:"scan_started"`
-	ScanDurationSeconds float64            `json:"scan_duration_seconds"`
-	TLS                 *tlsscan.Report    `json:"tls,omitempty"`
-	VNC                 *vncscan.Report    `json:"vnc,omitempty"`
-	TLSStrict           *tlsscan.Report    `json:"tls_strict,omitempty"`
-	SSH                 *sshscan.Report    `json:"ssh,omitempty"`
-	IKE                 *ikescan.Report    `json:"ike,omitempty"`
-	Oracle              *oraclescan.Report `json:"oracle,omitempty"`
-	PPTP                *pptpreport.Report `json:"pptp,omitempty"`
-	HTTPS               *httpcheck.Report  `json:"https_check,omitempty"`
-	HTTPSNote           string             `json:"https_check_note,omitempty"`
-	RedirectScan        *Report            `json:"redirect_scan,omitempty"`
-	QUICScan            *Report            `json:"quic_scan,omitempty"`
-	Policy              *policy.Info       `json:"policy"`
+	Target              Target               `json:"target"`
+	Protocol            string               `json:"protocol"`
+	StartTLS            string               `json:"starttls,omitempty"`
+	Service             string               `json:"service"`
+	ProtocolDetection   string               `json:"protocol_detection"`
+	ScanStarted         time.Time            `json:"scan_started"`
+	ScanDurationSeconds float64              `json:"scan_duration_seconds"`
+	TLS                 *tlsscan.Report      `json:"tls,omitempty"`
+	VNC                 *vncreport.Report    `json:"vnc,omitempty"`
+	TLSStrict           *tlsscan.Report      `json:"tls_strict,omitempty"`
+	SSH                 *sshscan.Report      `json:"ssh,omitempty"`
+	IKE                 *ikescan.Report      `json:"ike,omitempty"`
+	Oracle              *oraclereport.Report `json:"oracle,omitempty"`
+	PPTP                *pptpreport.Report   `json:"pptp,omitempty"`
+	HTTPS               *httpcheck.Report    `json:"https_check,omitempty"`
+	HTTPSNote           string               `json:"https_check_note,omitempty"`
+	RedirectScan        *Report              `json:"redirect_scan,omitempty"`
+	QUICScan            *Report              `json:"quic_scan,omitempty"`
+	Policy              *policy.Info         `json:"policy"`
 }
 
 // Target says what was scanned.

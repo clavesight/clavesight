@@ -2,6 +2,7 @@ package vncscan
 
 import (
 	"encoding/binary"
+	"github.com/clavesight/clavesight/report/vncreport"
 	"io"
 	"net"
 	"testing"
@@ -41,16 +42,16 @@ func startServer(t *testing.T, types []byte) string {
 					return
 				}
 				switch chosen[0] {
-				case typeVeNCrypt:
+				case vncreport.TypeVeNCrypt:
 					conn.Write([]byte{0, 2})
 					readBytes(conn, 2)
 					// accepted; TLSVnc, X509Vnc and VNC password again
 					conn.Write([]byte{0, 3, 0, 0, 1, 2, 0, 0, 1, 5, 0, 0, 0, 2})
 					readBytes(conn, 4)
 					conn.Write([]byte{0}) // refuse the subtype
-				case typeRSAAES:
+				case vncreport.TypeRSAAES:
 					conn.Write(binary.BigEndian.AppendUint32(nil, 2048))
-				case typeApple:
+				case vncreport.TypeApple:
 					conn.Write([]byte{0, 2, 0, 128})
 				}
 				io.Copy(io.Discard, conn)

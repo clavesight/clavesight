@@ -10,12 +10,12 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
 )
@@ -867,7 +867,7 @@ func (b *builder) addIKE(report *ikescan.Report) {
 // addVNC adds a protocol component for VNC. It lists the security types as
 // properties, and points at the RSA keys and Diffie-Hellman groups the
 // server revealed.
-func (b *builder) addVNC(report *vncscan.Report) {
+func (b *builder) addVNC(report *vncreport.Report) {
 	if len(report.SecurityTypes) == 0 {
 		return
 	}
@@ -909,7 +909,7 @@ func (b *builder) addVNC(report *vncscan.Report) {
 // that Native Network Encryption uses. That gives the inventory a key
 // exchange with post-quantum level 0, which is the point of reporting it.
 // CycloneDX has no protocol type for Oracle Net, so it is "other".
-func (b *builder) addOracle(report *oraclescan.Report) {
+func (b *builder) addOracle(report *oraclereport.Report) {
 	if !report.ListenerDetected {
 		return
 	}

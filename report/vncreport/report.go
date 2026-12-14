@@ -1,4 +1,4 @@
-package vncscan
+package vncreport
 
 // Report is the result of scanning one VNC server. If it offers TLS, the TLS
 // results are reported separately (see scanner.Report).

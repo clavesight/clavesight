@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // Scanner holds the settings for scanning one VNC server.
@@ -151,11 +152,11 @@ func veNCryptSubtypes(conn net.Conn) ([]uint32, error) {
 
 // Scan lists the server's security types. The second result describes the
 // one TLS handshake made, or is nil if there was none.
-func (s *Scanner) Scan() (*Report, *tlsscan.Report) {
+func (s *Scanner) Scan() (*vncreport.Report, *tlsscan.Report) {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
-	report := &Report{SecurityTypes: []TypeReport{}, NonCompliant: []string{}, NotCoveredByPolicy: []string{}, Notes: []string{}, Problems: []string{}}
+	report := &vncreport.Report{SecurityTypes: []vncreport.TypeReport{}, NonCompliant: []string{}, NotCoveredByPolicy: []string{}, Notes: []string{}, Problems: []string{}}
 	problem := func(text string) { report.Problems = append(report.Problems, text) }
 
 	conn, err := net.DialTimeout("tcp", s.Address, s.Timeout)
@@ -173,16 +174,16 @@ func (s *Scanner) Scan() (*Report, *tlsscan.Report) {
 	}
 	names := []string{}
 	for _, number := range types {
-		names = append(names, describeType(number).Name)
+		names = append(names, vncreport.DescribeType(number).Name)
 	}
 	report.Offered = strings.Join(names, ", ")
 
 	// VeNCrypt is only a wrapper: list what is inside it, and make the TLS
 	// handshake, on this first connection.
 	var throughTLS *tlsscan.Report
-	if slices.Contains(types, typeVeNCrypt) && version != "3.3" {
+	if slices.Contains(types, vncreport.TypeVeNCrypt) && version != "3.3" {
 		subtypes := []uint32{}
-		if _, err = conn.Write([]byte{typeVeNCrypt}); err == nil {
+		if _, err = conn.Write([]byte{vncreport.TypeVeNCrypt}); err == nil {
 			subtypes, err = veNCryptSubtypes(conn)
 		}
 		if err != nil {
@@ -196,9 +197,9 @@ func (s *Scanner) Scan() (*Report, *tlsscan.Report) {
 				}
 				continue
 			}
-			report.SecurityTypes = append(report.SecurityTypes, describeSubtype(subtype))
+			report.SecurityTypes = append(report.SecurityTypes, vncreport.DescribeSubtype(subtype))
 		}
-		for _, wanted := range certificateSubtypes {
+		for _, wanted := range vncreport.CertificateSubtypes {
 			if slices.Contains(subtypes, wanted) {
 				if throughTLS, err = s.handshake(conn, wanted); err != nil {
 					problem("the TLS handshake inside VeNCrypt failed: " + err.Error())
@@ -211,12 +212,12 @@ func (s *Scanner) Scan() (*Report, *tlsscan.Report) {
 
 	rsaBits := 0 // all the RSA-AES types use the same key: ask once
 	for _, number := range types {
-		if number == typeVeNCrypt {
+		if number == vncreport.TypeVeNCrypt {
 			continue
 		}
-		entry := describeType(number)
+		entry := vncreport.DescribeType(number)
 		switch number {
-		case typeRSAAES, typeRSAAESne, typeRSAAES256, typeRSAAES256ne:
+		case vncreport.TypeRSAAES, vncreport.TypeRSAAESne, vncreport.TypeRSAAES256, vncreport.TypeRSAAES256ne:
 			// The server sends its key: the size in bits, then the key.
 			if rsaBits == 0 {
 				bits, err := s.readNumber(number, readUint32)
@@ -226,7 +227,7 @@ func (s *Scanner) Scan() (*Report, *tlsscan.Report) {
 				rsaBits = int(bits)
 			}
 			entry.KeyBits = rsaBits
-		case typeApple:
+		case vncreport.TypeApple:
 			// A generator, then the length of the prime in bytes.
 			if length, err := s.readNumber(number, readAppleLength); err != nil {
 				problem("could not read the " + entry.Name + " group: " + err.Error())

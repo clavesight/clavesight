@@ -1,19 +1,24 @@
-package vncscan
+package vncreport
 
 import "fmt"
 
+// The table of VNC security types: the numbers a server sends, what each is
+// called and its building blocks. The vncscan package reads the numbers
+// from the server and uses DescribeType and DescribeSubtype to report them;
+// the policy uses AllAlgorithmNames to check a policy file's names.
+
 // Security type numbers (IANA "RFB security types").
 const (
-	typeNone        byte = 1
-	typePassword    byte = 2
-	typeRSAAES      byte = 5
-	typeRSAAESne    byte = 6
-	typeTight       byte = 16
-	typeTLS         byte = 18
-	typeVeNCrypt    byte = 19
-	typeApple       byte = 30
-	typeRSAAES256   byte = 129
-	typeRSAAES256ne byte = 130
+	TypeNone        byte = 1
+	TypePassword    byte = 2
+	TypeRSAAES      byte = 5
+	TypeRSAAESne    byte = 6
+	TypeTight       byte = 16
+	TypeTLS         byte = 18
+	TypeVeNCrypt    byte = 19
+	TypeApple       byte = 30
+	TypeRSAAES256   byte = 129
+	TypeRSAAES256ne byte = 130
 )
 
 // The building blocks. "VNC-no-encryption" means the session (screen and
@@ -29,16 +34,16 @@ type typeInfo struct {
 }
 
 var securityTypes = map[byte]typeInfo{
-	typeNone:        {"None", []string{noPassword, noEncryption}},
-	typePassword:    {"VNC password", []string{noEncryption}},
-	typeRSAAES:      {"RSA-AES", []string{"RSA-key-transport", "AES-128", "SHA-1"}},
-	typeRSAAESne:    {"RSA-AES, login only", []string{"RSA-key-transport", "SHA-1", noEncryption}},
-	typeTight:       {"Tight", []string{noEncryption}},
-	typeTLS:         {"TLS (anonymous)", []string{"anonymous"}},
-	typeVeNCrypt:    {"VeNCrypt", nil},
-	typeApple:       {"Apple Diffie-Hellman", []string{noEncryption}},
-	typeRSAAES256:   {"RSA-AES-256", []string{"RSA-key-transport", "AES-256", "SHA-256"}},
-	typeRSAAES256ne: {"RSA-AES-256, login only", []string{"RSA-key-transport", "SHA-256", noEncryption}},
+	TypeNone:        {"None", []string{noPassword, noEncryption}},
+	TypePassword:    {"VNC password", []string{noEncryption}},
+	TypeRSAAES:      {"RSA-AES", []string{"RSA-key-transport", "AES-128", "SHA-1"}},
+	TypeRSAAESne:    {"RSA-AES, login only", []string{"RSA-key-transport", "SHA-1", noEncryption}},
+	TypeTight:       {"Tight", []string{noEncryption}},
+	TypeTLS:         {"TLS (anonymous)", []string{"anonymous"}},
+	TypeVeNCrypt:    {"VeNCrypt", nil},
+	TypeApple:       {"Apple Diffie-Hellman", []string{noEncryption}},
+	TypeRSAAES256:   {"RSA-AES-256", []string{"RSA-key-transport", "AES-256", "SHA-256"}},
+	TypeRSAAES256ne: {"RSA-AES-256, login only", []string{"RSA-key-transport", "SHA-256", noEncryption}},
 
 	// UltraVNC's own numbers (from its rfbproto.h). Its logins protect at
 	// most the password, not the session. Types with no building blocks are
@@ -68,12 +73,15 @@ var veNCryptTypes = map[uint32]typeInfo{
 	262: {"VeNCrypt X509Plain", nil},
 }
 
+// The VeNCrypt subtypes with a certificate, and those with anonymous TLS,
+// each strongest first.
 var (
-	certificateSubtypes = []uint32{262, 261, 260}
-	anonymousSubtypes   = []uint32{259, 258, 257}
+	CertificateSubtypes = []uint32{262, 261, 260}
+	AnonymousSubtypes   = []uint32{259, 258, 257}
 )
 
-func describeType(number byte) TypeReport {
+// DescribeType reports a security type by its number.
+func DescribeType(number byte) TypeReport {
 	info, known := securityTypes[number]
 	if !known {
 		info.name = fmt.Sprintf("unknown type %d", number)
@@ -81,7 +89,8 @@ func describeType(number byte) TypeReport {
 	return TypeReport{ID: int(number), Name: info.name, Primitives: info.primitives}
 }
 
-func describeSubtype(number uint32) TypeReport {
+// DescribeSubtype reports a VeNCrypt subtype by its number.
+func DescribeSubtype(number uint32) TypeReport {
 	info, known := veNCryptTypes[number]
 	if !known {
 		info.name = fmt.Sprintf("unknown VeNCrypt subtype %d", number)

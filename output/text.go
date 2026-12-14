@@ -22,12 +22,12 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -662,7 +662,7 @@ func writeIKE(text *document, report *ikescan.Report) {
 // writeVNC writes a VNC server's report: one set of summary lines and
 // findings covering its security types and its TLS (if it offers TLS),
 // then the security types, then the TLS sections.
-func writeVNC(text *document, report *vncscan.Report, tls *tlsscan.Report) {
+func writeVNC(text *document, report *vncreport.Report, tls *tlsscan.Report) {
 	writeTLSIdentity(text, tls, [][]string{{"VNC protocol version:", "RFB " + report.ProtocolVersion}})
 	summaryLines(text, summariseVNC(report, tls))
 
@@ -710,7 +710,7 @@ func writeVNC(text *document, report *vncscan.Report, tls *tlsscan.Report) {
 // ---------------------------------------------------------------------------
 
 // writeOracle writes an Oracle Net (plain port) report.
-func writeOracle(text *document, report *oraclescan.Report) {
+func writeOracle(text *document, report *oraclereport.Report) {
 	summaryLines(text, summariseNoPostQuantum(report.ListenerDetected, "Oracle Net"))
 	writeFindings(text, report.Compliant, report.NonCompliant, report.NotCoveredByPolicy, report.Problems)
 

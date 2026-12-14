@@ -1,4 +1,4 @@
-package oraclescan
+package oraclereport
 
 // This file defines the shape of the Oracle Net scan results. The
 // structures here are turned straight into JSON: the `json:"..."` tags give

@@ -15,9 +15,9 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
@@ -326,7 +326,7 @@ func TestSQLServerBothModes(t *testing.T) {
 
 func TestOracle(t *testing.T) {
 	report := baseReport()
-	report.Oracle = &oraclescan.Report{
+	report.Oracle = &oraclereport.Report{
 		ListenerDetected: true,
 		ListenerReply:    "refused the connection (error 12514: unknown service), as expected",
 		Encryption:       "Native Network Encryption or none",
@@ -354,7 +354,7 @@ func TestOracle(t *testing.T) {
 	}
 
 	// No listener: no components.
-	report.Oracle = &oraclescan.Report{Primitives: []string{}}
+	report.Oracle = &oraclereport.Report{Primitives: []string{}}
 	if components := checkStructure(t, Build(report)); len(components) != 0 {
 		t.Errorf("no listener, but got components %v", components)
 	}

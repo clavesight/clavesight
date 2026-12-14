@@ -26,6 +26,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"io"
 	"net"
 	"strconv"
@@ -44,11 +45,11 @@ type Scanner struct {
 
 // Scan checks the server and returns the report. Problems are listed in
 // the report rather than stopping the scan.
-func (s *Scanner) Scan() *Report {
+func (s *Scanner) Scan() *oraclereport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
-	report := &Report{
+	report := &oraclereport.Report{
 		ListenerReply:      "no answer",
 		Primitives:         []string{},
 		NonCompliant:       []string{},
@@ -67,7 +68,7 @@ func (s *Scanner) Scan() *Report {
 	report.ListenerReply = describeReply(reply)
 	report.ListenerVersion = versionFromVSNNUM(valueAfter(reply.text, "VSNNUM="))
 	report.Encryption = "Native Network Encryption or none"
-	report.Primitives = append([]string{}, NNEPrimitives...)
+	report.Primitives = append([]string{}, oraclereport.NNEPrimitives...)
 	report.Notes = append(report.Notes,
 		"Oracle Net on this port does not use TLS. Connections are protected by Oracle's Native Network Encryption (NNE), "+
 			"or not at all. Telling which needs a valid service name, which clavesight does not use.",

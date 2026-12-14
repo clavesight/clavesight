@@ -15,11 +15,11 @@ import (
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // TestDefaultPolicyCoversEverything checks that every building block any
@@ -29,7 +29,7 @@ func TestDefaultPolicyCoversEverything(t *testing.T) {
 	p := Default()
 
 	used := map[string]bool{}
-	for _, list := range [][]string{tlsscan.AllPrimitives(), sshscan.AllPrimitives(), ikescan.AllPrimitives(), oraclescan.AllPrimitives(), pptpreport.AllPrimitives(), vncscan.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
+	for _, list := range [][]string{tlsscan.AllPrimitives(), sshscan.AllPrimitives(), ikescan.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
 		for _, primitive := range list {
 			used[primitive] = true
 			if _, found := p.Primitives[primitive]; !found {
@@ -380,7 +380,7 @@ func TestApplyTLSCertificates(t *testing.T) {
 func TestApplyOracle(t *testing.T) {
 	p := Default()
 
-	found := &oraclescan.Report{ListenerDetected: true, Encryption: "NNE or none", Primitives: oraclescan.AllPrimitives()}
+	found := &oraclereport.Report{ListenerDetected: true, Encryption: "NNE or none", Primitives: oraclereport.AllPrimitives()}
 	p.ApplyOracle(found)
 	if found.Classification != NonCompliant || !strings.Contains(found.Reason, "not quantum-safe") {
 		t.Errorf("classification = %q (%q)", found.Classification, found.Reason)
@@ -389,7 +389,7 @@ func TestApplyOracle(t *testing.T) {
 		t.Errorf("non-compliant = %v", found.NonCompliant)
 	}
 
-	missing := &oraclescan.Report{Primitives: []string{}}
+	missing := &oraclereport.Report{Primitives: []string{}}
 	p.ApplyOracle(missing)
 	if missing.Classification != "" || len(missing.NonCompliant) != 0 {
 		t.Errorf("nothing found, but classified %q with findings %v", missing.Classification, missing.NonCompliant)

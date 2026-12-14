@@ -25,12 +25,12 @@ import (
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/ikescan"
-	"github.com/clavesight/clavesight/protocols/oraclescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
+	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -63,16 +63,16 @@ var serverSamples = []serverSample{
 		r.IKE = &ikescan.Report{IKEv2Supported: true, KeyExchange: []ikescan.AlgorithmReport{oldIKEGroup()}}
 	}},
 	{"VNC", "VNC Authentication", func(r *scanner.Report) {
-		r.VNC = &vncscan.Report{SecurityTypes: []vncscan.TypeReport{
+		r.VNC = &vncreport.Report{SecurityTypes: []vncreport.TypeReport{
 			{ID: 2, Name: "VNC Authentication", Primitives: []string{"DES"}}}}
 	}},
 	{"VNC", "TLS 1.0", func(r *scanner.Report) {
 		// VNC can carry TLS, reported beside the VNC part.
-		r.VNC = &vncscan.Report{SecurityTypes: []vncscan.TypeReport{{ID: 19, Name: "VeNCrypt"}}}
+		r.VNC = &vncreport.Report{SecurityTypes: []vncreport.TypeReport{{ID: 19, Name: "VeNCrypt"}}}
 		r.TLS = oldTLS()
 	}},
 	{"Oracle", "Oracle Net", func(r *scanner.Report) {
-		r.Oracle = &oraclescan.Report{ListenerDetected: true, Primitives: oraclescan.NNEPrimitives}
+		r.Oracle = &oraclereport.Report{ListenerDetected: true, Primitives: oraclereport.NNEPrimitives}
 	}},
 	{"PPTP", "PPTP", func(r *scanner.Report) {
 		r.PPTP = &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.PPTPPrimitives}

@@ -1,4 +1,4 @@
-package oraclescan
+package oraclereport
 
 // NNEPrimitives are the building blocks reported for Oracle Net without
 // TLS. Connections on such a port are protected by Oracle's Native Network

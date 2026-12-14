@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -13,7 +13,7 @@ func TestVNCWithTLSHasBoth(t *testing.T) {
 	report := &scanner.Report{
 		Protocol: scanner.ProtocolVNC,
 		TLS:      tlsscan.NewTLS13Report("", true),
-		VNC: &vncscan.Report{ProtocolVersion: "3.8", SecurityTypes: []vncscan.TypeReport{
+		VNC: &vncreport.Report{ProtocolVersion: "3.8", SecurityTypes: []vncreport.TypeReport{
 			{ID: 5, Name: "RSA-AES", KeyBits: 3072, Primitives: []string{"RSA", "RSA-3072"}},
 		}},
 	}

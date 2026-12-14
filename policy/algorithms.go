@@ -28,7 +28,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // maxNameDistance is how many characters a name may differ from a known one
@@ -50,7 +50,7 @@ func knownAlgorithmNames(protocol string) []string {
 	case ProtocolIKE:
 		return ikescan.AllAlgorithmNames()
 	case ProtocolVNC:
-		return vncscan.AllAlgorithmNames()
+		return vncreport.AllAlgorithmNames()
 	case ProtocolOracle:
 		return []string{OracleAlgorithmName}
 	case ProtocolPPTP:
