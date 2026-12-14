@@ -47,12 +47,10 @@ func (s *Scanner) Scan() *pptpreport.Report {
 		s.Timeout = 5 * time.Second
 	}
 	report := &pptpreport.Report{
-		ServerReply:        "no answer",
-		Primitives:         []string{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
-		Notes:              []string{},
-		Problems:           []string{},
+		ServerReply: "no answer",
+		Primitives:  []string{},
+		Notes:       []string{},
+		Problems:    []string{},
 	}
 
 	reply, err := s.exchange()

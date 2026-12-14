@@ -157,7 +157,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
-	report := &vncreport.Report{SecurityTypes: []vncreport.TypeReport{}, NonCompliant: []string{}, NotCoveredByPolicy: []string{}, Notes: []string{}, Problems: []string{}}
+	report := &vncreport.Report{SecurityTypes: []vncreport.TypeReport{}, Notes: []string{}, Problems: []string{}}
 	problem := func(text string) { report.Problems = append(report.Problems, text) }
 
 	conn, err := net.DialTimeout("tcp", s.Address, s.Timeout)

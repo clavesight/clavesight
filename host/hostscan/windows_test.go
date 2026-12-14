@@ -46,31 +46,37 @@ func sampleSChannel() *sysconfig.SChannel {
 
 func TestDescribeAndClassifySChannel(t *testing.T) {
 	report := &hostreport.Report{SChannel: describeSChannel(sampleSChannel())}
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 	s := report.SChannel
 
-	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || g.Classification != policy.NonCompliant {
+	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || class(report, hostreport.PartSChannelGroup, g.Name) != policy.NonCompliant {
 		t.Errorf("group = %+v", g)
 	}
-	if sig := s.SignatureSchemes[1]; sig.Name != "rsa_pkcs1_sha1 (legacy)" || sig.Classification != policy.NonCompliant {
+	if sig := s.SignatureSchemes[1]; sig.Name != "rsa_pkcs1_sha1 (legacy)" || class(report, hostreport.PartSChannelScheme, sig.Name) != policy.NonCompliant {
 		t.Errorf("signature = %+v", sig)
 	}
-	if p := s.Protocols[0]; p.Classification != "" {
+	version := func(p hostreport.SChannelEntry) string {
+		return class(report, hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(p.Name, p.Side))
+	}
+	if p := s.Protocols[0]; version(p) != "" {
 		t.Errorf("a disabled version was classified: %+v", p)
 	}
-	if p := s.Protocols[2]; p.Classification != policy.NonCompliant {
+	if p := s.Protocols[2]; version(p) != policy.NonCompliant {
 		t.Errorf("TLS 1.0 = %+v", p)
 	}
 	// RSA key exchange is on, so its smallest key is assessed; no
 	// Diffie-Hellman suite is on, so that one is not.
-	if k := s.KeySizes[1]; k.Classification != policy.NonCompliant {
+	size := func(k hostreport.SChannelKeySize) string {
+		return class(report, hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits))
+	}
+	if k := s.KeySizes[1]; size(k) != policy.NonCompliant {
 		t.Errorf("RSA size = %+v", k)
 	}
-	if k := s.KeySizes[0]; k.Classification != "" || len(k.Primitives) != 0 {
+	if k := s.KeySizes[0]; size(k) != "" || len(k.Primitives) != 0 {
 		t.Errorf("DH size assessed with no DHE suites: %+v", k)
 	}
 
-	findings := strings.Join(report.NonCompliant, "\n")
+	findings := strings.Join(report.Verdicts.NonCompliant, "\n")
 	for _, want := range []string{
 		"SChannel: allows TLS 1.0 (server) (Windows default (build 26100)) (TLS-1.0:",
 		"allows TLS 1.0 (client) (Windows default (build 26100))",
@@ -83,8 +89,8 @@ func TestDescribeAndClassifySChannel(t *testing.T) {
 			t.Errorf("findings lack %q:\n%s", want, findings)
 		}
 	}
-	if len(report.NotCoveredByPolicy) != 0 {
-		t.Errorf("not covered: %v", report.NotCoveredByPolicy)
+	if len(report.Verdicts.NotCovered) != 0 {
+		t.Errorf("not covered: %v", report.Verdicts.NotCovered)
 	}
 }
 

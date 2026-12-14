@@ -16,7 +16,10 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/netreport"
+	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -104,11 +107,11 @@ func TestServeDetectsEachClient(t *testing.T) {
 	if r.TLS.ServerNameRequested != "listener.test" || len(r.TLS.Problems) != 0 {
 		t.Errorf("client 1: server name %q, problems %v", r.TLS.ServerNameRequested, r.TLS.Problems)
 	}
-	if len(r.TLS.Groups) == 0 || r.TLS.Groups[0].Classification == "" {
+	if len(r.TLS.Groups) == 0 || r.Verdicts.TLS.Of(tlsreport.PartGroup, r.TLS.Groups[0].Name).Classification == "" {
 		t.Errorf("client 1: groups not classified: %+v", r.TLS.Groups)
 	}
-	if r.Client.IPAddress != "127.0.0.1" || r.Policy == nil {
-		t.Errorf("client 1: client %+v, policy %+v", r.Client, r.Policy)
+	if r.Client.IPAddress != "127.0.0.1" || r.Verdicts.Policy == nil {
+		t.Errorf("client 1: client %+v, policy %+v", r.Client, r.Verdicts.Policy)
 	}
 
 	// 2. SSH, detected from the banner.
@@ -116,7 +119,7 @@ func TestServeDetectsEachClient(t *testing.T) {
 	if r.Protocol != ProtocolSSH || r.SSH == nil || !strings.Contains(r.ProtocolDetection, "banner") {
 		t.Fatalf("client 2: %+v", r)
 	}
-	if !strings.HasPrefix(r.SSH.ClientBanner, "SSH-2.0-Go") || len(r.SSH.KeyExchange) == 0 || r.SSH.KeyExchange[0].Classification == "" {
+	if !strings.HasPrefix(r.SSH.ClientBanner, "SSH-2.0-Go") || len(r.SSH.KeyExchange) == 0 || r.Verdicts.SSH.Of(sshreport.PartKeyExchange, r.SSH.KeyExchange[0].Name).Classification == "" {
 		t.Errorf("client 2: %+v", r.SSH)
 	}
 
@@ -320,7 +323,8 @@ func TestServeIKE(t *testing.T) {
 		t.Fatalf("IKE report: %+v", r.IKE)
 	}
 	encryption := r.IKE.Proposals[0].Encryption
-	if len(encryption) != 1 || encryption[0].Name != "AES-GCM-16 (256-bit key)" || encryption[0].Classification == "" {
+	if len(encryption) != 1 || encryption[0].Name != "AES-GCM-16 (256-bit key)" || r.Verdicts.IKE.Of(ikereport.PartProposalEncryption,
+		ikereport.ProposalItem(r.IKE.Proposals[0].Number, encryption[0].Name)).Classification == "" {
 		t.Errorf("encryption: %+v", encryption)
 	}
 	if r.IKE.KeyExchangeSent == nil || r.IKE.KeyExchangeSent.Name != "Curve25519" {

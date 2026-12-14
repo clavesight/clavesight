@@ -52,7 +52,7 @@ type collection struct {
 
 	// authorizedKeys keeps every key read from each SSH server's
 	// authorized keys files (authorizedkeys.go), for sortAuthorizedKeys
-	// (apply.go) to sort once the policy is known. The report keeps only
+	// (sortAuthorizedKeys) to sort once the policy is known. The report keeps only
 	// the sorted lists: a report read back from a file has no keys.
 	authorizedKeys map[*hostreport.AuthorizedKeys][]authorizedKey
 }

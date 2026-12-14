@@ -33,7 +33,7 @@ func TestWriteTextTLS(t *testing.T) {
 		Service:           "LDAP (StartTLS)",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:            &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"},
+		Verdicts:          &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
 		TLS: &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{
 				{Version: "TLS 1.2", Supported: true},
@@ -61,7 +61,7 @@ func TestWriteTextTLS(t *testing.T) {
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	verdicts.NotCovered = []string{"Cipher suite: TLS_MYSTERY"}
-	report.Verdicts = &netreport.ServerVerdicts{TLS: verdicts}
+	report.Verdicts.TLS = verdicts
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -101,7 +101,7 @@ func TestWriteTextSQLServer(t *testing.T) {
 		Protocol: scanner.ProtocolTLS,
 		StartTLS: "mssql",
 		Service:  "SQL Server (TLS inside TDS 7.x, and strict TDS 8.0)",
-		Policy:   &policyinfo.Info{Name: "Test policy", Source: "built-in"},
+		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 		TLS: &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: false}},
 		},
@@ -134,7 +134,7 @@ func TestWriteTextOracle(t *testing.T) {
 		Target:   netreport.Target{Host: "db.test", Port: "1521", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolOracle,
 		Service:  "Oracle Database (Oracle Net, no TLS)",
-		Policy:   &policyinfo.Info{Name: "Test policy", Source: "built-in"},
+		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 		Oracle: &oraclereport.Report{
 			ListenerDetected: true,
 			ListenerReply:    "refused the connection (error 12514: unknown service), as expected",
@@ -146,7 +146,7 @@ func TestWriteTextOracle(t *testing.T) {
 	}
 	verdicts := judged([4]string{oraclereport.PartOracleNet, oraclereport.ItemOracleNet, "non-compliant", "Oracle-NNE: not quantum-safe"})
 	verdicts.NonCompliant = []string{"Encryption: Oracle Net without TLS (Oracle-NNE: not quantum-safe)"}
-	report.Verdicts = &netreport.ServerVerdicts{Oracle: verdicts}
+	report.Verdicts.Oracle = verdicts
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -173,7 +173,7 @@ func TestWriteTextPPTP(t *testing.T) {
 		Target:   netreport.Target{Host: "vpn.test", Port: "1723", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolPPTP,
 		Service:  "PPTP VPN",
-		Policy:   &policyinfo.Info{Name: "Test policy", Source: "built-in"},
+		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 		PPTP: &pptpreport.Report{
 			ServerDetected:  true,
 			ServerReply:     "accepted the control connection",
@@ -185,7 +185,7 @@ func TestWriteTextPPTP(t *testing.T) {
 	}
 	verdicts := judged([4]string{pptpreport.PartPPTP, pptpreport.ItemPPTP, "non-compliant", "PPTP: broken"})
 	verdicts.NonCompliant = []string{"VPN protocol: PPTP (PPTP: broken)"}
-	report.Verdicts = &netreport.ServerVerdicts{PPTP: verdicts}
+	report.Verdicts.PPTP = verdicts
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -283,16 +283,16 @@ func TestWriteTextIKE(t *testing.T) {
 
 func TestWriteTextRedirect(t *testing.T) {
 	report := &netreport.Server{
-		Target:  netreport.Target{Host: "vpn.example.test", Port: "443", IPAddress: "192.0.2.1"},
-		Service: "HTTPS (TLS)",
-		Policy:  &policyinfo.Info{Name: "Test policy", Source: "built-in"},
-		TLS:     &tlsreport.Report{},
+		Target:   netreport.Target{Host: "vpn.example.test", Port: "443", IPAddress: "192.0.2.1"},
+		Service:  "HTTPS (TLS)",
+		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
+		TLS:      &tlsreport.Report{},
 		HTTPS: &httpreport.Report{Requested: "https://vpn.example.test/", Status: "302 Found",
 			Location: "https://gw2.example.test/portal", LocationSource: "javascript", RedirectNote: "scanned: see the redirect target's report"},
 		RedirectScan: &netreport.Server{
 			Target:            netreport.Target{Host: "gw2.example.test", Port: "443", IPAddress: "192.0.2.2"},
 			ProtocolDetection: "followed an HTTPS redirect from vpn.example.test port 443",
-			Policy:            &policyinfo.Info{Name: "Test policy", Source: "built-in"},
+			Verdicts:          &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 			TLS:               &tlsreport.Report{},
 			HTTPS:             &httpreport.Report{Requested: "https://gw2.example.test/", Status: "200 OK"},
 		},
@@ -324,17 +324,17 @@ func TestWriteTextQUIC(t *testing.T) {
 	quic := &tlsreport.Report{ProtocolVersions: version}
 	quic.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "x25519", Type: "classical"}}
 	report := &netreport.Server{
-		Target:  netreport.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
-		Service: "HTTPS (TLS)",
-		Policy:  &policyinfo.Info{Name: "Test policy", Source: "built-in"},
-		TLS:     tcp,
+		Target:   netreport.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
+		Service:  "HTTPS (TLS)",
+		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
+		TLS:      tcp,
 		HTTPS: &httpreport.Report{Requested: "https://www.example.test/", Status: "200 OK",
 			HTTP3: `h3=":443"; ma=86400`, HTTP3Note: "scanned: see the QUIC report"},
 		QUICScan: &netreport.Server{
 			Target:            netreport.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
 			Service:           "QUIC (HTTP/3)",
 			ProtocolDetection: "advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",
-			Policy:            &policyinfo.Info{Name: "Test policy", Source: "built-in"},
+			Verdicts:          &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 			TLS:               quic,
 		},
 	}
@@ -450,7 +450,7 @@ func TestWriteTextRemovesControlCharacters(t *testing.T) {
 	report := &netreport.Server{
 		Target:   netreport.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolSSH,
-		Policy:   &policyinfo.Info{Name: "Test policy"},
+		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy"}},
 		SSH: &sshreport.Report{
 			ServerBanner: "SSH-2.0-Evil\x1b]0;title\x07\x1b[2J\u009b31m",
 			Problems:     []string{"first line\n  * a line of its own"},

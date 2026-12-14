@@ -3,7 +3,7 @@ package hostscan
 // The keys the machine trusts to sign the software it installs or starts
 // (host/signingkeys): package-signing keys and Secure Boot's keys. They
 // are an inventory, graded with the policy's "software-signing" rules
-// (apply.go), and give no readiness answer of their own (the user's
+// (policy/host.go), and give no readiness answer of their own (the user's
 // choice, 2026-12-13): nearly every machine has only RSA or elliptic
 // curve keys here for years to come, and only their publishers can
 // change that.

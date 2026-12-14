@@ -24,7 +24,7 @@ func baseClientReport() *netreport.Client {
 		ProtocolDetection: "detected from the client's first message (a TLS handshake)",
 		ConnectedAt:       time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Problems:          []string{},
-		Policy:            &policyinfo.Info{Name: "Test policy", Source: "built-in"},
+		Verdicts:          &netreport.ClientVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 	}
 }
 
@@ -46,7 +46,7 @@ func TestWriteClientTextTLS(t *testing.T) {
 	}
 	verdicts := judged([4]string{tlsreport.PartVersion, "TLS 1.3", "recommended", ""})
 	verdicts.NonCompliant = []string{"Cipher suite: TLS_RSA_WITH_RC4_128_MD5 (RC4: broken)"}
-	report.Verdicts = &netreport.ClientVerdicts{TLS: verdicts}
+	report.Verdicts.TLS = verdicts
 
 	var text bytes.Buffer
 	if err := WriteClientText(&text, report); err != nil {
@@ -83,7 +83,7 @@ func TestWriteClientTextSSHAndFailure(t *testing.T) {
 	report.Protocol = "ssh"
 	report.SSH = &sshreport.ClientReport{
 		ClientBanner:      "SSH-2.0-OpenSSH_10.0",
-		KeyExchange:       []sshreport.AlgorithmReport{{Name: "mlkem768x25519-sha256", Classification: "recommended"}},
+		KeyExchange:       []sshreport.AlgorithmReport{{Name: "mlkem768x25519-sha256"}},
 		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519"}},
 		ExtensionMarkers:  []sshreport.AlgorithmReport{{Name: "kex-strict-c-v00@openssh.com", Description: "strict kex"}},
 		Problems:          []string{},

@@ -1,5 +1,7 @@
 package judgement
 
+import "github.com/clavesight/clavesight/report/policyinfo"
+
 // Verdict is the policy's opinion of one item: its classification
 // (recommended, acceptable, non-compliant ...) and why. An empty Verdict
 // means the item was not judged.
@@ -21,6 +23,11 @@ type Item struct {
 // client's, a machine's): a verdict on each item, in the order judged, and
 // the summary lists. Its JSON is the "verdicts" of that report.
 type Report struct {
+	// Policy says which policy judged. It is set on a host's judgement; a
+	// server's or client's report has it once for all its protocols (see
+	// netreport.ServerVerdicts).
+	Policy *policyinfo.Info `json:"policy,omitempty"`
+
 	Items []Item `json:"items"`
 
 	// Compliant and NonCompliant sum up the verdicts, one line per kind of

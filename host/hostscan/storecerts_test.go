@@ -25,14 +25,14 @@ func TestStoreCertificates(t *testing.T) {
 	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedRoot}}}}
 	addStoreCertificates(report, found, trusted, time.Now())
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 
 	if len(report.StoreCertificates) != 2 || report.StoreCertificates[1].NotRead == "" {
 		t.Fatalf("listed: %+v", report.StoreCertificates)
 	}
 	c := report.StoreCertificates[0]
 	if c.Store != "Certificate Enrollment Requests" || c.Format != "Windows certificate store" || c.Owner != "machine" ||
-		c.PrivateKey != certificates.KeySoftware+" (Microsoft Software Key Storage Provider)" || c.PublicKey.Classification == "" {
+		c.PrivateKey != certificates.KeySoftware+" (Microsoft Software Key Storage Provider)" || class(report, hostreport.PartCertificateFileKey, c.SHA256Fingerprint) == "" {
 		t.Errorf("entry: %+v", c)
 	}
 	if len(report.StoreCertificatesLeftOut) != 2 || report.StoreCertificatesLeftOut[0].Reason != leftTrusted ||

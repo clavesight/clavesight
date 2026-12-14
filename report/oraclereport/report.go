@@ -26,19 +26,7 @@ type Report struct {
 	Encryption string `json:"encryption,omitempty"`
 
 	// Primitives are the building blocks of that encryption, and
-	// Classification and Reason are filled in from the security policy.
-	Primitives     []string `json:"primitives"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
-
-	// Compliant summarises everything the security policy classified as
-	// recommended or acceptable, grouped in the same way as NonCompliant.
-	Compliant []string `json:"compliant"`
-	// NonCompliant summarises everything classified as non-compliant by
-	// the security policy; NotCoveredByPolicy lists anything the policy
-	// does not cover.
-	NonCompliant       []string `json:"non_compliant"`
-	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
+	Primitives []string `json:"primitives"`
 
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`

@@ -39,9 +39,6 @@ type SigningKey struct {
 	// TrustedBy lists the files (or the rpm database) it was found in,
 	// with the repositories that use each.
 	TrustedBy []KeySource `json:"trusted_by"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // KeySource is a file a signing key was found in.
@@ -110,9 +107,7 @@ type KernelKeysReport struct {
 	RequiredBy       string `json:"required_by,omitempty"`
 	// Hash is the hash the kernel's own modules were signed with
 	// ("SHA-512"), classified by the policy.
-	Hash               string `json:"hash,omitempty"`
-	HashClassification string `json:"hash_classification,omitempty"`
-	HashReason         string `json:"hash_reason,omitempty"`
+	Hash string `json:"hash,omitempty"`
 
 	Keys []KernelKey `json:"keys,omitempty"`
 	// Refused counts the entries in the kernel's .blacklist keyring.
@@ -130,9 +125,7 @@ type KernelKey struct {
 	Name    string `json:"name"`
 	KeyID   string `json:"key_id,omitempty"`
 	// Bits is 0 for RSA: the kernel does not show its size.
-	Algorithm      string `json:"algorithm"`
-	Bits           int    `json:"bits,omitempty"`
-	Curve          string `json:"curve,omitempty"`
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
+	Algorithm string `json:"algorithm"`
+	Bits      int    `json:"bits,omitempty"`
+	Curve     string `json:"curve,omitempty"`
 }

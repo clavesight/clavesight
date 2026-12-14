@@ -25,13 +25,11 @@ func NewTLS13Report(serverName string, answered bool) *tlsreport.Report {
 			LegacyECDHECurves: []tlsreport.GroupReport{},
 			LegacyDHEGroups:   []tlsreport.DHEGroupReport{},
 		},
-		SignatureSchemes:   tlsreport.SignatureReport{TLS13: []tlsreport.SchemeReport{}, TLS12: []tlsreport.SchemeReport{}},
-		CipherSuites:       []tlsreport.CipherSuiteListing{},
-		Certificates:       []tlsreport.CertificateReport{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
-		Notes:              []string{},
-		Problems:           []string{},
+		SignatureSchemes: tlsreport.SignatureReport{TLS13: []tlsreport.SchemeReport{}, TLS12: []tlsreport.SchemeReport{}},
+		CipherSuites:     []tlsreport.CipherSuiteListing{},
+		Certificates:     []tlsreport.CertificateReport{},
+		Notes:            []string{},
+		Problems:         []string{},
 	}
 }
 

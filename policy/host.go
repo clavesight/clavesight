@@ -186,12 +186,11 @@ func opensshPrimitive(report *hostreport.Report, path, pq, noPQ string) string {
 	return ""
 }
 
-// JudgeHost judges a host report, and returns the verdicts. It also writes
-// each verdict into the report's own fields and adds the findings to its
-// lists (until the writers read the verdicts instead). The order of the
-// calls below is the order of the findings.
+// JudgeHost judges a host report, and returns the verdicts; it does not
+// change the report. The order of the calls below is the order of the
+// findings.
 func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
-	f := &hostFindings{judged: &judgement.Report{}}
+	f := &hostFindings{judged: &judgement.Report{Policy: p.Info()}}
 
 	p.classifyLibraries(report, f)
 	p.classifyDiskEncryption(report, f)
@@ -211,12 +210,8 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyCertificates(report, f)
 	p.classifyFiles(report, f)
 
-	nonCompliant, notCovered := f.nonCompliant.lines(), f.notCovered.lines()
-	report.NonCompliant = append(report.NonCompliant, nonCompliant...)
-	report.NotCoveredByPolicy = append(report.NotCoveredByPolicy, notCovered...)
-	f.judged.NonCompliant, f.judged.NotCovered = nonCompliant, notCovered
+	f.judged.NonCompliant, f.judged.NotCovered = f.nonCompliant.lines(), f.notCovered.lines()
 	if f.quantum {
-		report.Notes = appendOnce(report.Notes, QuantumNote)
 		f.judged.Notes = []string{QuantumNote}
 	}
 	return f.judged
@@ -233,7 +228,6 @@ func (p *Policy) classifyLibraries(report *hostreport.Report, f *hostFindings) {
 			continue
 		}
 		verdict := p.Classify(ProtocolHost, library.Name, library.Primitives)
-		library.Classification, library.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartLibrary, library.Path, verdict)
 		f.note(hostreport.LibraryItem(*library), verdict)
 	}
@@ -249,7 +243,6 @@ func (p *Policy) classifyDiskEncryption(report *hostreport.Report, f *hostFindin
 			v := &report.DiskEncryption.Volumes[i]
 			if len(v.Primitives) > 0 {
 				verdict := p.Classify(ProtocolHost, v.Algorithm, v.Primitives)
-				v.Classification, v.Reason = verdict.Classification, verdict.Reason
 				f.judge(hostreport.PartDiskVolume, v.Device, verdict)
 				f.note("Disk encryption: "+v.Algorithm+" ("+v.Device+")", verdict)
 			}
@@ -259,7 +252,6 @@ func (p *Policy) classifyDiskEncryption(report *hostreport.Report, f *hostFindin
 					continue
 				}
 				verdict := p.ClassifyAs(ProtocolHost, UseKeyExchange, method.Type, method.Primitives)
-				method.Classification, method.Reason = verdict.Classification, verdict.Reason
 				f.judge(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(v.Device, method.Type), verdict)
 				f.note("Disk unlock: "+method.Type+" ("+v.Device+")", verdict)
 			}
@@ -276,7 +268,6 @@ func (p *Policy) classifyJava(report *hostreport.Report, f *hostFindings) {
 		where := hostreport.JavaItem(*j)
 		if len(j.Primitives) > 0 {
 			verdict := p.Classify(ProtocolHost, "Java", j.Primitives)
-			j.Classification, j.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartJava, j.Path, verdict)
 			f.note(where, verdict)
 		}
@@ -286,7 +277,6 @@ func (p *Policy) classifyJava(report *hostreport.Report, f *hostFindings) {
 				continue
 			}
 			verdict := p.Classify(ProtocolHost, check.Name, check.Primitives)
-			check.Classification, check.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name), verdict)
 			what := "allows " + check.Name
 			if check.Detail != "" {
@@ -303,7 +293,6 @@ func (p *Policy) classifyDotNetPrograms(report *hostreport.Report, f *hostFindin
 	for i := range report.DotNetPrograms {
 		d := &report.DotNetPrograms[i]
 		verdict := p.Classify(ProtocolHost, ".NET", d.Primitives)
-		d.Classification, d.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartDotNetProgram, d.Path, verdict)
 		f.note(hostreport.DotNetItem(*d), verdict)
 	}
@@ -318,7 +307,6 @@ func (p *Policy) classifyGoPrograms(report *hostreport.Report, f *hostFindings) 
 		where := hostreport.GoItem(*g)
 		if len(g.Primitives) > 0 {
 			verdict := p.Classify(ProtocolHost, "Go", g.Primitives)
-			g.Classification, g.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartGoProgram, g.Path, verdict)
 			f.note(where, verdict)
 		}
@@ -328,7 +316,6 @@ func (p *Policy) classifyGoPrograms(report *hostreport.Report, f *hostFindings) 
 				continue
 			}
 			verdict := p.Classify(ProtocolHost, check.Name, check.Primitives)
-			check.Classification, check.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name), verdict)
 			f.noteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
 		}
@@ -361,7 +348,6 @@ func (p *Policy) classifyCryptoPolicy(report *hostreport.Report, f *hostFindings
 			for i := range list.algorithms {
 				algorithm := &list.algorithms[i]
 				verdict := p.ClassifyAs(list.protocol, list.use, algorithm.Name, algorithm.Primitives)
-				algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 				f.judge(list.part, algorithm.Name, verdict)
 				f.noteAbout("Crypto policy "+c.Name, list.what+" "+algorithm.Name, verdict)
 			}
@@ -377,14 +363,12 @@ func (p *Policy) classifySSHServers(report *hostreport.Report, f *hostFindings) 
 		for i := range server.KeyExchange {
 			algorithm := &server.KeyExchange[i]
 			verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartSSHDKex, algorithm.Name, verdict)
 			f.note(server.KexSetIn+" allows SSH server key exchange: "+algorithm.Name, verdict)
 		}
 		for i := range server.HostKeyAlgorithms {
 			algorithm := &server.HostKeyAlgorithms[i]
 			verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, algorithm.Name, algorithm.Primitives)
-			algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartSSHDHostAlgo, algorithm.Name, verdict)
 			f.note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm: "+algorithm.Name, verdict)
 		}
@@ -399,7 +383,6 @@ func (p *Policy) classifySSHServers(report *hostreport.Report, f *hostFindings) 
 				name += " " + strconv.Itoa(key.Bits)
 			}
 			verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, name, key.Algorithm.Primitives)
-			key.Algorithm.Classification, key.Algorithm.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartSSHDHostKey, key.Path, verdict)
 			f.note("SSH server host key "+key.Path+": "+name, verdict)
 		}
@@ -426,7 +409,6 @@ func (p *Policy) classifyJavaLibraries(report *hostreport.Report, f *hostFinding
 			primitive = hostreport.PrimitiveBouncyCastleNoPQ
 		}
 		verdict := p.Classify(ProtocolHost, l.Name, []string{primitive})
-		l.Classification, l.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(*l), verdict)
 		f.note(hostreport.JavaLibraryItem(*l), verdict)
 	}
@@ -441,7 +423,6 @@ func (p *Policy) classifyOpenSSH(report *hostreport.Report, f *hostFindings) {
 		server := &report.SSHServers[i]
 		if primitive := opensshPrimitive(report, server.Path, hostreport.PrimitiveSSHServerPQ, hostreport.PrimitiveSSHServerNoPQ); primitive != "" {
 			verdict := p.Classify(ProtocolHost, "OpenSSH server", []string{primitive})
-			server.Classification, server.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartOpenSSHServer, server.Path, verdict)
 			f.note(hostreport.OpenSSHServerItem(*server), verdict)
 		}
@@ -450,7 +431,6 @@ func (p *Policy) classifyOpenSSH(report *hostreport.Report, f *hostFindings) {
 		client := &report.SSHClients[i]
 		if primitive := opensshPrimitive(report, client.Path, hostreport.PrimitiveSSHClientPQ, hostreport.PrimitiveSSHClientNoPQ); primitive != "" {
 			verdict := p.Classify(ProtocolHost, "OpenSSH client", []string{primitive})
-			client.Classification, client.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartOpenSSHClient, client.Path, verdict)
 			f.note(hostreport.OpenSSHClientItem(*client), verdict)
 		}
@@ -464,7 +444,6 @@ func (p *Policy) classifySSHClients(report *hostreport.Report, f *hostFindings) 
 		for i := range client.KeyExchange {
 			algorithm := &client.KeyExchange[i]
 			verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartSSHClientKex, algorithm.Name, verdict)
 			f.note(client.KexSetIn+" allows SSH client key exchange: "+algorithm.Name, verdict)
 		}
@@ -481,7 +460,6 @@ func (p *Policy) classifyVPN(report *hostreport.Report, f *hostFindings) {
 			for i := range c.KeyExchange {
 				algorithm := &c.KeyExchange[i]
 				verdict := p.ClassifyAs(ProtocolIKE, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-				algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 				f.judge(hostreport.PartVPNKex, algorithm.Name, verdict)
 				f.note(c.ProposalsSetIn+" allows "+c.Software+" key exchange: "+algorithm.Name, verdict)
 			}
@@ -490,7 +468,6 @@ func (p *Policy) classifyVPN(report *hostreport.Report, f *hostFindings) {
 			for i := range t.KeyExchange {
 				algorithm := &t.KeyExchange[i]
 				verdict := p.ClassifyAs(ProtocolIKE, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-				algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 				f.judge(hostreport.PartWireGuardKex, algorithm.Name, verdict)
 				f.note(t.File+" uses WireGuard key exchange: "+algorithm.Name, verdict)
 			}
@@ -511,13 +488,11 @@ func (p *Policy) classifySSHHostCertificates(report *hostreport.Report, f *hostF
 			}
 			key := certinfo.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
 			verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, key, cert.Key.Primitives)
-			cert.Key.Classification, cert.Key.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartHostCertKey, cert.Path, verdict)
 			f.note("SSH host certificate "+cert.Path+" key: "+key, verdict)
 
 			authority := certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
 			verdict = p.ClassifyAs(ProtocolSSH, UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
-			cert.Authority.Classification, cert.Authority.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartHostCertAuthority, cert.Path, verdict)
 			f.note("SSH host certificate "+cert.Path+" authority key: "+authority, verdict)
 		}
@@ -552,7 +527,6 @@ func classifySSHAuthority(key *hostreport.SSHAuthorityKey, p *Policy, f *hostFin
 	}
 	name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
 	verdict := p.ClassifyAs(ProtocolSSH, UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
-	key.Algorithm.Classification, key.Algorithm.Reason = verdict.Classification, verdict.Reason
 	f.judge(part, hostreport.AuthorityItem(key.File, name), verdict)
 	f.note(what+" "+key.File+": "+name, verdict)
 }
@@ -588,7 +562,6 @@ func (p *Policy) classifySChannelSettings(report *hostreport.Report, f *hostFind
 				continue
 			}
 			verdict := p.Classify(ProtocolTLS, k.Name, k.Primitives)
-			k.Classification, k.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits), verdict)
 			f.noteAbout("SChannel", "accepts keys down to "+strconv.Itoa(k.Bits)+" bits for "+k.Name+" ("+k.Setting+")", verdict)
 		}
@@ -603,7 +576,6 @@ func classifySChannel(f *hostFindings, p *Policy, use, part, item string, e *hos
 		return
 	}
 	verdict := p.ClassifyAs(ProtocolTLS, use, e.Name, e.Primitives)
-	e.Classification, e.Reason = verdict.Classification, verdict.Reason
 	f.judge(part, item, verdict)
 	if e.Status == hostreport.StatusOnRequest {
 		what += " (" + e.Status + ")"
@@ -632,7 +604,6 @@ func (p *Policy) classifyTrustStores(report *hostreport.Report, f *hostFindings)
 			verdict := p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot,
 				hostreport.KeyText(*key)+" in root CA certificate "+hostreport.RootName(*root),
 				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartTrustedRoot, root.SHA256Fingerprint, verdict)
 			fingerprint := root.SHA256Fingerprint
 			if _, seen := verdicts[fingerprint]; !seen {
@@ -654,7 +625,7 @@ func (p *Policy) classifyTrustStores(report *hostreport.Report, f *hostFindings)
 // certificate itself as an end-entity, the others by their role. A
 // self-signed certificate's signature is not classified. A root's key is
 // already a finding under its trust store, so only the other issuers get
-// findings of their own; the fields of every link are filled in.
+// findings of their own; every link gets a verdict.
 func (p *Policy) classifyCertificates(report *hostreport.Report, f *hostFindings) {
 	for i := range report.Certificates {
 		c := &report.Certificates[i]
@@ -666,14 +637,12 @@ func (p *Policy) classifyCertificates(report *hostreport.Report, f *hostFindings
 		key := &c.PublicKey
 		verdict := p.ClassifyAs(ProtocolTLS, UseEndEntity, hostreport.KeyText(*key)+" in "+where,
 			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-		key.Classification, key.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartMachineKey, c.SHA256Fingerprint, verdict)
 		f.note("Machine "+where+": key "+hostreport.KeyText(*key), verdict)
 
 		if !c.SelfSigned {
 			verdict = p.ClassifyAs(ProtocolTLS, UseEndEntity, certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
 				certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-			c.SignatureClass, c.SignatureReason = verdict.Classification, verdict.Reason
 			f.judge(hostreport.PartMachineSignature, c.SHA256Fingerprint, verdict)
 			f.note("Machine "+where+": signature "+certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey), verdict)
 		}
@@ -688,13 +657,11 @@ func (p *Policy) classifyCertificates(report *hostreport.Report, f *hostFindings
 			key := &link.PublicKey
 			verdict := p.ClassifyAs(ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role,
 				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 			f.judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
 			if !link.Root {
 				f.note("Machine "+where+": "+role+" key "+hostreport.KeyText(*key), verdict)
 				sig := p.ClassifyAs(ProtocolTLS, use, certinfo.SignatureName(link.SignatureAlgorithm)+" on "+role,
 					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
-				link.SignatureClass, link.SignatureReason = sig.Classification, sig.Reason
 				f.judge(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint, sig)
 				f.note("Machine "+where+": "+role+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), sig)
 			}
@@ -736,7 +703,6 @@ func (p *Policy) classifyFiles(report *hostreport.Report, f *hostFindings) {
 func classifyKernelKeys(k *hostreport.KernelKeysReport, p *Policy, f *hostFindings) {
 	if k.Hash != "" {
 		verdict := p.Classify(ProtocolTLS, k.Hash, []string{k.Hash})
-		k.HashClassification, k.HashReason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartKernelHash, k.Hash, verdict)
 		f.noteAbout("Kernel module signatures", "hash "+k.Hash, verdict)
 	}
@@ -748,7 +714,6 @@ func classifyKernelKeys(k *hostreport.KernelKeysReport, p *Policy, f *hostFindin
 		}
 		text := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
 		verdict := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, text+" in "+kernelKeyItem(*key), primitives)
-		key.Classification, key.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text), verdict)
 		f.noteAbout(kernelKeyItem(*key), "key "+text, verdict)
 	}
@@ -770,7 +735,6 @@ func classifySigningKey(k *hostreport.SigningKey, p *Policy, f *hostFindings) {
 	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
 	verdict := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, text+" "+signingKeyItem(*k),
 		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
-	k.Classification, k.Reason = verdict.Classification, verdict.Reason
 	f.judge(hostreport.PartSigningKey, hostreport.SigningKeyItem(*k, text), verdict)
 	f.noteAbout(signingKeyItem(*k), "key "+text, verdict)
 }
@@ -786,7 +750,6 @@ func classifySecureBootKey(k *hostreport.SecureBootKey, p *Policy, f *hostFindin
 	text := hostreport.KeyText(*k.PublicKey)
 	verdict := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, text+" in "+secureBootKeyItem(*k),
 		certinfo.KeyPrimitives(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve))
-	k.PublicKey.Classification, k.PublicKey.Reason = verdict.Classification, verdict.Reason
 	f.judge(hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint), verdict)
 	f.noteAbout(secureBootKeyItem(*k), "key "+text, verdict)
 }
@@ -836,13 +799,11 @@ func classifyCertificateFile(c *hostreport.CertificateFile, p *Policy, f *hostFi
 	key := c.PublicKey
 	verdict := p.ClassifyAs(ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
 		certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-	key.Classification, key.Reason = verdict.Classification, verdict.Reason
 	f.judge(hostreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
 	f.noteAbout(item, "key "+hostreport.KeyText(*key), verdict)
 	if !c.SelfSigned {
 		verdict = p.ClassifyAs(ProtocolTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
 			certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-		c.SignatureClass, c.SignatureReason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartCertificateFileSig, c.SHA256Fingerprint, verdict)
 		f.noteAbout(item, "signature "+certinfo.SignatureName(c.SignatureAlgorithm), verdict)
 	}
@@ -860,7 +821,6 @@ func classifyKeyFile(k *hostreport.KeyFile, p *Policy, f *hostFindings) {
 	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
 	verdict := p.ClassifyAs(protocol, UseEndEntity, text+" in key file "+k.Path,
 		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
-	k.Classification, k.Reason = verdict.Classification, verdict.Reason
 	f.judge(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, text), verdict)
 	f.noteAbout(hostreport.PrivateKeyFileItem(*k), "key "+text, verdict)
 }
@@ -879,7 +839,6 @@ func classifySSHSymmetric(p *Policy, f *hostFindings, ciphersSetIn, who string, 
 		for i := range list.algorithms {
 			algorithm := &list.algorithms[i]
 			verdict := p.ClassifyAs(ProtocolSSH, "", algorithm.Name, algorithm.Primitives)
-			algorithm.Classification, algorithm.Reason = verdict.Classification, verdict.Reason
 			f.judge(list.part, algorithm.Name, verdict)
 			f.note(list.setIn+" allows "+who+" "+list.what+": "+algorithm.Name, verdict)
 		}
@@ -902,20 +861,17 @@ func classifyAuthorizedKeys(a *hostreport.AuthorizedKeys, p *Policy, f *hostFind
 	for i := range a.Kinds {
 		kind := &a.Kinds[i]
 		verdict := judge(UseEndEntity, kind.Algorithm, kind.Bits, kind.Curve)
-		kind.Classification, kind.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartAuthorizedKind, kind.Key, verdict)
 	}
 	for i := range a.Poor {
 		k := &a.Poor[i]
 		verdict := judge(UseEndEntity, k.Algorithm, k.Bits, k.Curve)
-		k.Classification, k.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartPoorAuthorized, k.Key, verdict)
 		f.noteAbout("SSH authorized keys of "+k.User+" in "+k.File, "key "+k.Key, verdict)
 	}
 	for i := range a.Authorities {
 		k := &a.Authorities[i]
 		verdict := judge(UseCertificateAuthorityRoot, k.Algorithm, k.Bits, k.Curve)
-		k.Classification, k.Reason = verdict.Classification, verdict.Reason
 		f.judge(hostreport.PartAuthorizedAuthority, k.Key, verdict)
 		f.noteAbout("SSH authorized keys of "+k.User+" in "+k.File, "certificate authority key "+k.Key, verdict)
 	}

@@ -4,7 +4,6 @@ import (
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
-	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -53,11 +52,10 @@ type Server struct {
 	HTTPSNote           string               `json:"https_check_note,omitempty"`
 	RedirectScan        *Server              `json:"redirect_scan,omitempty"`
 	QUICScan            *Server              `json:"quic_scan,omitempty"`
-	Policy              *policyinfo.Info     `json:"policy"`
 
 	// Verdicts is what the policy says about this report (see
 	// ServerVerdicts). A redirect or QUIC scan has its own.
-	Verdicts *ServerVerdicts `json:"-"`
+	Verdicts *ServerVerdicts `json:"verdicts,omitempty"`
 }
 
 // Target says what was scanned.

@@ -16,7 +16,6 @@ import (
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
-	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -29,7 +28,6 @@ func baseReport() *netreport.Server {
 		Target:      netreport.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service:     "TLS",
 		ScanStarted: time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -126,24 +124,24 @@ func TestTLS(t *testing.T) {
 	report := baseReport()
 	report.TLS = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{
-			{Version: "TLS 1.3", Supported: true, Classification: "recommended"},
-			{Version: "TLS 1.2", Supported: true, Classification: "acceptable", Reason: "TLS 1.3 is preferred"},
+			{Version: "TLS 1.3", Supported: true},
+			{Version: "TLS 1.2", Supported: true},
 			{Version: "TLS 1.0", Supported: false},
 		},
 		KeyExchange: tlsreport.KeyExchangeReport{
 			TLS13Groups: []tlsreport.GroupReport{
-				{ID: "0x11EC", Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}, Classification: "recommended"},
-				{ID: "0x0017", Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}, Classification: "recommended"},
+				{ID: "0x11EC", Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}},
+				{ID: "0x0017", Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}},
 			},
-			LegacyECDHECurves: []tlsreport.GroupReport{{ID: "0x0017", Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}, Classification: "recommended"}},
-			LegacyDHEGroups:   []tlsreport.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}, Classification: "acceptable"}},
+			LegacyECDHECurves: []tlsreport.GroupReport{{ID: "0x0017", Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}}},
+			LegacyDHEGroups:   []tlsreport.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}}},
 		},
 		SignatureSchemes: tlsreport.SignatureReport{
 			TLS13: []tlsreport.SchemeReport{{ID: "0x0804", Name: "rsa_pss_rsae_sha256", Primitives: []string{"RSA", "RSA-PSS", "SHA-256"}}},
 		},
 		CipherSuites: []tlsreport.CipherSuiteListing{{
 			Version: "TLS 1.2",
-			Suites:  []tlsreport.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", Classification: "recommended"}},
+			Suites:  []tlsreport.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"}},
 		}},
 		Certificates: []tlsreport.CertificateReport{{
 			Subject:            "",
@@ -151,7 +149,7 @@ func TestTLS(t *testing.T) {
 			Issuer:             "CN=Test CA",
 			NotBefore:          time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 			NotAfter:           time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
-			PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "acceptable"},
+			PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 			SignatureAlgorithm: "ECDSA-SHA384",
 			IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 			SHA256Fingerprint:  "aa11",
@@ -179,7 +177,6 @@ func TestTLS(t *testing.T) {
 				FromTrustStore:     true,
 			}},
 		}},
-		NonCompliant: []string{"something bad"},
 	}
 
 	bom := Build(report)
@@ -282,13 +279,12 @@ func TestTLS(t *testing.T) {
 // and strict TDS 8.0) get separate protocol components, share algorithm
 // components, and have labelled findings.
 func TestSQLServerBothModes(t *testing.T) {
-	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}}
 	report := baseReport()
 	report.StartTLS = "mssql"
 	report.TLS = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{LegacyECDHECurves: []tlsreport.GroupReport{group}},
-		NonCompliant:     []string{"something old"},
 	}
 	report.TLSStrict = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
@@ -331,8 +327,6 @@ func TestOracle(t *testing.T) {
 		ListenerReply:    "refused the connection (error 12514: unknown service), as expected",
 		Encryption:       "Native Network Encryption or none",
 		Primitives:       []string{"Oracle-NNE"},
-		Classification:   "non-compliant",
-		Reason:           "Oracle-NNE: not quantum-safe",
 	}
 	bom := Build(report)
 	components := checkStructure(t, bom)
@@ -369,8 +363,6 @@ func TestPPTP(t *testing.T) {
 		Vendor:          "Linux",
 		Security:        "no public-key cryptography",
 		Primitives:      []string{"PPTP"},
-		Classification:  "non-compliant",
-		Reason:          "PPTP: broken",
 	}
 	components := checkStructure(t, Build(report))
 	protocol, found := components["protocol:pptp"]
@@ -497,7 +489,6 @@ func baseClientReport() *netreport.Client {
 		ListeningOn: "127.0.0.1:8443",
 		Client:      netreport.ClientAddress{IPAddress: "192.0.2.7", Port: "50000"},
 		ConnectedAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
-		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -507,13 +498,13 @@ func TestTLSClient(t *testing.T) {
 	report.TLS = &tlsreport.ClientReport{
 		ServerNameRequested: "www.example.test",
 		ProtocolVersions: []tlsreport.VersionReport{
-			{Version: "TLS 1.3", Supported: true, Classification: "recommended"},
-			{Version: "TLS 1.2", Supported: true, Classification: "acceptable"},
-			{Version: "SSL 3.0", Supported: true, Classification: "non-compliant"},
+			{Version: "TLS 1.3", Supported: true},
+			{Version: "TLS 1.2", Supported: true},
+			{Version: "SSL 3.0", Supported: true},
 		},
 		CipherSuites: []tlsreport.CipherSuiteReport{
 			{ID: "0x1301", Name: "TLS_AES_128_GCM_SHA256", KeyExchange: "see TLS 1.3 groups"},
-			{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", KeyExchange: "ECDHE", Classification: "recommended"},
+			{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", KeyExchange: "ECDHE"},
 		},
 		Groups: []tlsreport.GroupReport{
 			{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}},
@@ -521,7 +512,6 @@ func TestTLSClient(t *testing.T) {
 		},
 		SignatureSchemes:            []tlsreport.SchemeReport{{ID: "0x0807", Name: "ed25519", Primitives: []string{"Ed25519"}}},
 		CertificateSignatureSchemes: []tlsreport.SchemeReport{{ID: "0x0807", Name: "ed25519", Primitives: []string{"Ed25519"}}},
-		NonCompliant:                []string{"Protocol version: SSL 3.0"},
 	}
 
 	report.StartTLS = "smtp"
@@ -612,7 +602,7 @@ func TestIKEClient(t *testing.T) {
 	}
 
 	v1 := baseClientReport()
-	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Class: "non-compliant", IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}}
+	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}}
 	byRef = checkStructure(t, BuildClient(v1))
 	if c := byRef["protocol:IKEv1"]; property(c, "clavesight:ikev1-transform") == "" {
 		t.Errorf("IKEv1 component: %+v", c)
@@ -620,7 +610,7 @@ func TestIKEClient(t *testing.T) {
 }
 
 func TestFollowedRedirect(t *testing.T) {
-	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}}
 	report := baseReport()
 	report.TLS = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
@@ -633,7 +623,6 @@ func TestFollowedRedirect(t *testing.T) {
 	next.TLS = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}},
-		NonCompliant:     []string{"TLS 1.2 is old"},
 	}
 	next.HTTPS = &httpreport.Report{Requested: "https://gw.server.test/", Status: "200 OK"}
 	report.RedirectScan = next
@@ -664,7 +653,7 @@ func TestFollowedRedirect(t *testing.T) {
 // own protocol component, apart from the TCP one, and the HTTPS check says
 // it was advertised and scanned.
 func TestQUICScan(t *testing.T) {
-	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}}
 	tls13 := func() *tlsreport.Report {
 		return &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
@@ -703,14 +692,13 @@ func TestQUICScan(t *testing.T) {
 }
 
 func TestEnvironment(t *testing.T) {
-	x25519 := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	x25519 := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}}
 	tlsServer := func(host string) *netreport.Server {
 		report := baseReport()
 		report.Target = netreport.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
 		report.TLS = &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 			KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{x25519}},
-			NonCompliant:     []string{host + " finding"},
 		}
 		return report
 	}
@@ -815,7 +803,7 @@ func TestBuildHost(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
 			OSID: "rhel", OSVersion: "9.9", Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: "yes"},
-		Libraries: []hostreport.Library{}, NonCompliant: []string{}, Notes: []string{"machine only"}, Problems: []string{}}
+		Libraries: []hostreport.Library{}, Notes: []string{"machine only"}, Problems: []string{}}
 	bom := BuildHost(report)
 	subject := bom.Metadata.Component
 	if subject.Type != "operating-system" || subject.Name != "web01" || subject.Version != "9.9" ||
@@ -835,17 +823,17 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSVersion: "9.9"},
 		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
 			Package:      &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "1:3.5.9-1.el9_9", PURL: "pkg:rpm/redhat/openssl-libs@3.5.9-1.el9_9?arch=x86_64&epoch=1"},
-			Capabilities: []string{"TLS 1.3", "ML-KEM"}, Primitives: []string{"OpenSSL-3.5-or-later"}, Classification: "recommended"}},
+			Capabilities: []string{"TLS 1.3", "ML-KEM"}, Primitives: []string{"OpenSSL-3.5-or-later"}}},
 		Java: []hostreport.Java{{Path: "/usr/lib/jvm/java-21-openjdk", Version: "21.0.13.1", Vendor: "Red Hat, Inc.", ImageType: "JRE",
 			FoundBy: "Java folder", Package: &hostreport.Package{Manager: "rpm", Name: "java-21-openjdk-headless", Version: "1:21.0.13.1.2-1.2.el9",
 				PURL: "pkg:rpm/redhat/java-21-openjdk-headless@21.0.13.1.2-1.2.el9?arch=x86_64&epoch=1"},
-			Capabilities: []string{"TLS 1.3"}, Primitives: []string{"Java-9-to-23"}, Classification: "acceptable",
+			Capabilities: []string{"TLS 1.3"}, Primitives: []string{"Java-9-to-23"},
 			FollowsCryptoPolicy: "yes", SettingsFiles: []string{"/etc/crypto-policies/back-ends/java.config"}, Providers: []string{"SUN"},
 			TLSDisabledAlgorithms: []string{"SSLv3"}, CertPathDisabledAlgorithms: []string{"SHA1"},
-			Checks: []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "allowed", Classification: "non-compliant"}}}},
+			Checks: []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "allowed"}}}},
 		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/docker", GoVersion: "go1.24.4", MainModule: "github.com/docker/cli", UsesTLS: true,
-			DefaultGODEBUG: "tlsmlkem=0", Primitives: []string{"Go-TLS-no-post-quantum"}, Classification: "acceptable",
-			Checks: []hostreport.GoCheck{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed", Classification: "non-compliant"}}}},
+			DefaultGODEBUG: "tlsmlkem=0", Primitives: []string{"Go-TLS-no-post-quantum"},
+			Checks: []hostreport.GoCheck{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed"}}}},
 		JavaLibraries: []hostreport.JavaLibrary{{Name: "Bouncy Castle", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bcprov.jar",
 			Group: "org.bouncycastle", MavenArtifact: "bcprov-jdk18on", PURL: "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87",
 			IdentifiedBy: "pom.properties", Capabilities: []string{"ML-KEM"}}},
@@ -854,10 +842,10 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 		FIPSMode:   "off", PackageManager: "rpm",
 		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
 			TLSVersions:          []hostreport.Algorithm{{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}, {Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}},
-			TLSGroups:            []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}},
-			TLSSignatureSchemes:  []hostreport.Algorithm{{Name: "ed25519", Primitives: []string{"Ed25519"}, Classification: "recommended"}},
-			SSHServerKeyExchange: []hostreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}, Classification: "recommended"}}},
-		NonCompliant: []string{}, NotCoveredByPolicy: []string{}, Notes: []string{}, Problems: []string{}}
+			TLSGroups:            []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}},
+			TLSSignatureSchemes:  []hostreport.Algorithm{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
+			SSHServerKeyExchange: []hostreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}}}},
+		Notes: []string{}, Problems: []string{}}
 
 	bom := BuildHost(report)
 	byRef := map[string]Component{}
@@ -954,20 +942,20 @@ func TestBuildHostWindows(t *testing.T) {
 		Packages: []hostreport.Package{{Manager: "windows", Name: "Microsoft Edge", Version: "158.0.4370.61", Publisher: "Microsoft Corporation"}},
 		SChannel: &hostreport.SChannel{WindowsBuild: 26100,
 			Protocols: []hostreport.SChannelEntry{
-				{Name: "TLS 1.0", Side: "server", Status: enabled, Setting: "Windows default (build 26100)", Classification: "non-compliant", Reason: "TLS-1.0: deprecated"},
+				{Name: "TLS 1.0", Side: "server", Status: enabled, Setting: "Windows default (build 26100)"},
 				{Name: "TLS 1.0", Side: "client", Status: "disabled", Setting: "Enabled=0 in ..."},
-				{Name: "TLS 1.3", Side: "server", Status: enabled, Classification: "recommended"},
-				{Name: "TLS 1.3", Side: "client", Status: enabled, Classification: "recommended"},
+				{Name: "TLS 1.3", Side: "server", Status: enabled},
+				{Name: "TLS 1.3", Side: "client", Status: enabled},
 				{Name: "SSL 3.0", Side: "server", Status: "disabled"},
 				{Name: "DTLS 1.2", Side: "server", Status: enabled},
 			},
 			CipherSuites: []hostreport.SChannelEntry{
-				{Name: "TLS_AES_256_GCM_SHA384", Status: enabled, Classification: "recommended"},
-				{Name: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", Status: enabled, Classification: "non-compliant", Reason: "HMAC-SHA-1"},
-				{Name: "TLS_RSA_WITH_NULL_SHA256", Status: "only if an application asks for it", Classification: "non-compliant"},
+				{Name: "TLS_AES_256_GCM_SHA384", Status: enabled},
+				{Name: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", Status: enabled},
+				{Name: "TLS_RSA_WITH_NULL_SHA256", Status: "only if an application asks for it"},
 				{Name: "TLS_RSA_WITH_3DES_EDE_CBC_SHA", Status: "disabled"},
 			},
-			Groups:           []hostreport.SChannelEntry{{Name: "x25519", WindowsName: "curve25519", Status: enabled, Primitives: []string{"X25519"}, Classification: "recommended"}},
+			Groups:           []hostreport.SChannelEntry{{Name: "x25519", WindowsName: "curve25519", Status: enabled, Primitives: []string{"X25519"}}},
 			SignatureSchemes: []hostreport.SChannelEntry{{Name: "rsa_pss_rsae_sha256", WindowsName: "RSAE-PSS/SHA256", Status: enabled, Primitives: []string{"RSA-PSS", "SHA-256"}}},
 		},
 		WindowsCrypto: &hostreport.WindowsCrypto{
@@ -1039,21 +1027,20 @@ func keys(byRef map[string]Component) []string {
 }
 
 // TestBuildHostTrustStores checks that only the roots needing attention
-// (here a key below NIST's 112 bits, whatever the policy said of it), or
+// (here a key below NIST's 112 bits), or
 // added locally, become certificate components, and that the host
 // depends on them in the environment CBOM.
 func TestBuildHostTrustStores(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
-	root := func(subject, fingerprint, classification string) hostreport.TrustedRoot {
+	root := func(subject, fingerprint string) hostreport.TrustedRoot {
 		return hostreport.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, NotAfter: later, SignatureAlgorithm: "ECDSA-SHA256",
-			PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: classification},
+			PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 			Source:    hostreport.SourceDistribution}
 	}
-	fine := root("CN=Fine Root", strings.Repeat("a", 64), "recommended")
-	bad := root("CN=RSA 1024 Root", strings.Repeat("b", 64), "recommended")
-	bad.PublicKey = certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024, Classification: "recommended"}
-	fine.PublicKey.Classification = "non-compliant" // the policy's verdict no longer decides
-	local := root("CN=Corporate Root", strings.Repeat("c", 64), "recommended")
+	fine := root("CN=Fine Root", strings.Repeat("a", 64))
+	bad := root("CN=RSA 1024 Root", strings.Repeat("b", 64))
+	bad.PublicKey = certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024}
+	local := root("CN=Corporate Root", strings.Repeat("c", 64))
 	local.Source, local.AddedFrom = hostreport.SourceAddedLocally, "/etc/pki/ca-trust/source/anchors/corp.pem"
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "3333333333333333", MachineIDSource: "system"},
@@ -1095,7 +1082,7 @@ func TestBuildHostTrustStores(t *testing.T) {
 // root and the scanning machine did not trust it.
 func TestLinkRoots(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
-	key := certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "recommended"}
+	key := certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}
 	hostRoot := func(subject, fingerprint, keyID string) hostreport.TrustedRoot {
 		return hostreport.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, SubjectKeyID: keyID, NotAfter: later,
 			SignatureAlgorithm: "ECDSA-SHA256", PublicKey: key, Source: hostreport.SourceDistribution}
@@ -1270,7 +1257,7 @@ func noVerdicts(t *testing.T, bom *BOM) {
 // where each is and which service uses it.
 func TestBuildHostMachineCertificates(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
-	rsa := certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "acceptable"}
+	rsa := certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}
 	leaf := strings.Repeat("1", 64)
 	intermediate := strings.Repeat("2", 64)
 	root := strings.Repeat("3", 64)

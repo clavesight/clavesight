@@ -64,7 +64,7 @@ func TestAuthorizedKeys(t *testing.T) {
 	a, keys := readAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "")
 	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
 	sortAuthorizedKeys(map[*hostreport.AuthorizedKeys][]authorizedKey{a: keys}, policy.Default())
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 
 	if a.Users != 3 || a.Keys != 6 {
 		t.Errorf("users %d, keys %d", a.Users, a.Keys)
@@ -82,7 +82,7 @@ func TestAuthorizedKeys(t *testing.T) {
 		t.Errorf("poor keys:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	if len(a.Authorities) != 1 || a.Authorities[0].User != "carol" || a.Authorities[0].Key != "Ed25519" ||
-		a.Authorities[0].Classification != policy.Acceptable {
+		class(report, hostreport.PartAuthorizedAuthority, a.Authorities[0].Key) != policy.Acceptable {
 		t.Errorf("authorities: %+v", a.Authorities)
 	}
 	kinds := map[string]int{}
@@ -93,7 +93,7 @@ func TestAuthorizedKeys(t *testing.T) {
 		t.Errorf("kinds: %+v", a.Kinds)
 	}
 	// The Ed25519 key is quantum-vulnerable only: not a finding.
-	for _, line := range report.NonCompliant {
+	for _, line := range report.Verdicts.NonCompliant {
 		if strings.Contains(line, "alice") && strings.Contains(line, "Ed25519") {
 			t.Errorf("an Ed25519 key should not be a finding: %s", line)
 		}

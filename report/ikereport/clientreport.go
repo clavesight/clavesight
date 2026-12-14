@@ -28,22 +28,11 @@ type ClientReport struct {
 	// a whole is classified (IKEv1Class), not each offer.
 	IKEv1Transforms []string `json:"ikev1_transforms,omitempty"`
 	IKEv1Mode       string   `json:"ikev1_mode,omitempty"`
-	IKEv1Class      string   `json:"ikev1_classification,omitempty"`
-	IKEv1Reason     string   `json:"ikev1_reason,omitempty"`
 
 	// Features lists protocol features the client announced, and
 	// VendorIDs the vendor ID payloads it sent (named where known).
 	Features  []string `json:"features"`
 	VendorIDs []string `json:"vendor_ids"`
-
-	// Compliant summarises everything the security policy classified as
-	// recommended or acceptable, grouped in the same way as NonCompliant.
-	Compliant []string `json:"compliant"`
-	// NonCompliant summarises everything classified as non-compliant by
-	// the security policy; NotCoveredByPolicy lists anything the policy
-	// does not cover.
-	NonCompliant       []string `json:"non_compliant"`
-	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
 
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`

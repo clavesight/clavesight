@@ -36,15 +36,13 @@ func (s *Scanner) Scan() *sshreport.Report {
 	}
 
 	report := &sshreport.Report{
-		KeyExchange:        []sshreport.AlgorithmReport{},
-		HostKeyAlgorithms:  []sshreport.AlgorithmReport{},
-		ExtensionMarkers:   []sshreport.AlgorithmReport{},
-		Encryption:         []sshreport.AlgorithmReport{},
-		MAC:                []sshreport.AlgorithmReport{},
-		Compression:        []sshreport.AlgorithmReport{},
-		HostKeys:           []sshreport.HostKeyReport{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
+		KeyExchange:       []sshreport.AlgorithmReport{},
+		HostKeyAlgorithms: []sshreport.AlgorithmReport{},
+		ExtensionMarkers:  []sshreport.AlgorithmReport{},
+		Encryption:        []sshreport.AlgorithmReport{},
+		MAC:               []sshreport.AlgorithmReport{},
+		Compression:       []sshreport.AlgorithmReport{},
+		HostKeys:          []sshreport.HostKeyReport{},
 		Notes: []string{
 			"Algorithms are listed in the order the server gives them. In SSH the client's own order decides which one is used.",
 		},

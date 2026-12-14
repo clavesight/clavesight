@@ -73,12 +73,11 @@ func tlsExample() *netreport.Server {
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	return &netreport.Server{
-		Verdicts:          &netreport.ServerVerdicts{TLS: verdicts},
+		Verdicts:          &netreport.ServerVerdicts{TLS: verdicts, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
 		Target:            netreport.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:            &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"},
 		TLS: &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{
 				{Version: "TLS 1.2", Supported: true},
@@ -141,11 +140,11 @@ func TestWriteMarkdownHostileTLS(t *testing.T) {
 	report.Target.Host = hostile
 	report.Service = hostile
 	report.TLS.ServerNameSent = hostile
-	report.TLS.NonCompliant = []string{hostile}
+	report.Verdicts.TLS = judgedWith([]string{hostile},
+		[4]string{tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(report.TLS.CipherSuites[0].Version, hostile), "non-compliant", hostile})
 	report.TLS.Notes = []string{hostile}
 	report.TLS.Problems = []string{hostile}
 	report.TLS.CipherSuites[0].Suites[0].Name = hostile
-	report.TLS.CipherSuites[0].Suites[0].Reason = hostile
 	report.TLS.Certificates[0].Subject = hostile
 	report.TLS.Certificates[0].Issuer = hostile
 	report.TLS.Certificates[0].DNSNames = []string{hostile}
@@ -167,8 +166,7 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 		Service: "SSH",
 		SSH: &sshreport.Report{
 			ServerBanner:      hostile,
-			NonCompliant:      []string{hostile},
-			KeyExchange:       []sshreport.AlgorithmReport{{Name: hostile, Description: hostile, Classification: "recommended", Reason: hostile}},
+			KeyExchange:       []sshreport.AlgorithmReport{{Name: hostile, Description: hostile}},
 			HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: hostile}},
 			ExtensionMarkers:  []sshreport.AlgorithmReport{{Name: hostile, Description: hostile}},
 			HostKeys:          []sshreport.HostKeyReport{{KeyType: hostile, Algorithm: hostile, SHA256Fingerprint: hostile, UsedFor: []string{hostile}}},
@@ -176,6 +174,8 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 			Problems:          []string{hostile},
 		},
 	}
+	report.Verdicts = &netreport.ServerVerdicts{SSH: judgedWith([]string{hostile},
+		[4]string{sshreport.PartKeyExchange, hostile, "recommended", hostile})}
 	var out strings.Builder
 	if err := WriteMarkdown(&out, report); err != nil {
 		t.Fatal(err)

@@ -19,19 +19,8 @@ type Report struct {
 	// decides how that is classified.
 	IKEv1         string `json:"ikev1"`
 	IKEv1Detected bool   `json:"ikev1_detected"`
-	IKEv1Class    string `json:"ikev1_classification,omitempty"`
-	IKEv1Reason   string `json:"ikev1_reason,omitempty"`
 
-	// Compliant summarises everything the security policy classified as
-	// recommended or acceptable, grouped in the same way as NonCompliant.
-	Compliant []string `json:"compliant"`
-	// NonCompliant summarises everything classified as non-compliant by
-	// the security policy; NotCoveredByPolicy lists anything the policy
-	// does not cover.
-	NonCompliant       []string `json:"non_compliant"`
-	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
-
-	// The algorithms the server accepts, each with its classification.
+	// The algorithms the server accepts.
 	KeyExchange            []AlgorithmReport `json:"key_exchange"`
 	PostQuantumKeyExchange []AlgorithmReport `json:"post_quantum_key_exchange"`
 	Encryption             []AlgorithmReport `json:"encryption"`
@@ -65,11 +54,9 @@ type AlgorithmReport struct {
 	ID      int    `json:"id"`
 	KeyBits int    `json:"key_bits,omitempty"`
 
-	// Primitives are the building blocks this is made of; Classification
-	// and Reason are filled in from the security policy.
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	// Primitives are the building blocks this is made of, which the
+	// security policy judges.
+	Primitives []string `json:"primitives,omitempty"`
 }
 
 // ServerChoiceReport is the server's own pick from a full offer.

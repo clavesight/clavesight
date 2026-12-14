@@ -30,9 +30,6 @@ type AuthorizedKeyKind struct {
 	Bits      int    `json:"bits,omitempty"`
 	Curve     string `json:"curve,omitempty"`
 	Count     int    `json:"count"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // PoorAuthorizedKeys is one user's poor keys of one kind in one file.
@@ -44,9 +41,6 @@ type PoorAuthorizedKeys struct {
 	Algorithm string `json:"algorithm"`
 	Bits      int    `json:"bits,omitempty"`
 	Curve     string `json:"curve,omitempty"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // AuthorizedAuthority is a "cert-authority" line: the user lets in
@@ -59,7 +53,4 @@ type AuthorizedAuthority struct {
 	Algorithm string `json:"algorithm"`
 	Bits      int    `json:"bits,omitempty"`
 	Curve     string `json:"curve,omitempty"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }

@@ -27,7 +27,6 @@ import (
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
-	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -108,7 +107,6 @@ func emptyServer() *netreport.Server {
 	return &netreport.Server{
 		Target:      netreport.Target{Host: "host.example", Port: "1", IPAddress: "192.0.2.1"},
 		ScanStarted: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -195,7 +193,6 @@ func emptyClient() *netreport.Client {
 		Mode:        "client",
 		Client:      netreport.ClientAddress{IPAddress: "192.0.2.2", Port: "1"},
 		ConnectedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 

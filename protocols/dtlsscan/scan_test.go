@@ -258,8 +258,8 @@ func TestScanPSKServer(t *testing.T) {
 	if suite.KeyExchange != "PSK" || strings.Join(suite.Primitives, " ") != "PSK AES-128 CCM-8" {
 		t.Errorf("suite: %+v", suite)
 	}
-	if len(report.Certificates) != 0 || len(report.NonCompliant) != 0 {
-		t.Errorf("certificates %v, non-compliant %v", report.Certificates, report.NonCompliant)
+	if len(report.Certificates) != 0 {
+		t.Errorf("certificates %v", report.Certificates)
 	}
 	if !strings.Contains(strings.Join(report.Notes, " "), "no public-key cryptography") {
 		t.Errorf("notes: %v", report.Notes)

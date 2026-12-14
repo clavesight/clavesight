@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/signingkeys"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/hostreport"
@@ -43,7 +44,7 @@ func TestSigningKeys(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
 	report := &hostreport.Report{SigningKeys: signingKeysFrom(root, keyrings, now)}
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 
 	byID := map[string]hostreport.SigningKey{}
 	for _, k := range report.SigningKeys {
@@ -56,18 +57,21 @@ func TestSigningKeys(t *testing.T) {
 	if len(report.SigningKeys) != 6 {
 		t.Errorf("keys: %+v", report.SigningKeys)
 	}
+	signing := func(k hostreport.SigningKey) string {
+		return class(report, hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
+	}
 	primary := byID["FE235FDF012D0207"]
 	if primary.Algorithm != "RSA" || primary.Bits != 3072 || len(primary.TrustedBy) != 2 ||
-		primary.TrustedBy[1].File != "/etc/apt/trusted.gpg.d/vendor-copy.gpg" || primary.Classification != policy.Acceptable {
+		primary.TrustedBy[1].File != "/etc/apt/trusted.gpg.d/vendor-copy.gpg" || signing(primary) != policy.Acceptable {
 		t.Errorf("primary key: %+v", primary)
 	}
-	if sub := byID["7FCA1369BB2BDF22"]; !sub.Subkey || sub.Classification != policy.Acceptable {
+	if sub := byID["7FCA1369BB2BDF22"]; !sub.Subkey || signing(sub) != policy.Acceptable {
 		t.Errorf("subkey: %+v", sub)
 	}
-	if old := byID["2464E11C97D41334"]; !old.Expired || old.Classification != "" {
+	if old := byID["2464E11C97D41334"]; !old.Expired || signing(old) != "" {
 		t.Errorf("expired key: %+v", old)
 	}
-	if revoked := byID["47C7D0B5A6E5FF57"]; !revoked.Revoked || revoked.Classification != "" {
+	if revoked := byID["47C7D0B5A6E5FF57"]; !revoked.Revoked || signing(revoked) != "" {
 		t.Errorf("revoked key: %+v", revoked)
 	}
 	if missing := byID["ings/missing.gpg"]; !strings.Contains(missing.NotRead, "missing") {
@@ -76,7 +80,7 @@ func TestSigningKeys(t *testing.T) {
 	if pkg := byID["b0170035"]; pkg.Algorithm != "" || !strings.Contains(pkg.NotRead, "fingerprint") {
 		t.Errorf("pkg key: %+v", pkg)
 	}
-	for _, line := range report.NonCompliant {
+	for _, line := range report.Verdicts.NonCompliant {
 		if strings.Contains(line, "Package signing key") {
 			t.Errorf("an RSA-3072 signing key should not be a finding: %s", line)
 		}
@@ -115,19 +119,22 @@ func TestSecureBoot(t *testing.T) {
 		"dbx": append(efiList(sha256Kind, make([]byte, 32), make([]byte, 32)), efiList(x509Kind, certificate)...),
 	}}
 	report := &hostreport.Report{SecureBoot: secureBootFrom(read, now)}
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 	s := report.SecureBoot
 	if s.State != "on" || len(s.Keys) != 2 || s.AllowedHashes != 1 || s.RefusedHashes != 2 || s.RefusedCertificates != 1 {
 		t.Fatalf("secure boot: %+v", s)
 	}
 	pk, db := s.Keys[0], s.Keys[1]
-	if pk.Variable != "PK" || pk.Kind != "RSA-2048" || pk.PublicKey.Bits != 2048 || pk.PublicKey.Classification != policy.Acceptable {
+	boot := func(k hostreport.SecureBootKey) string {
+		return class(report, hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint))
+	}
+	if pk.Variable != "PK" || pk.Kind != "RSA-2048" || pk.PublicKey.Bits != 2048 || boot(pk) != policy.Acceptable {
 		t.Errorf("PK: %+v %+v", pk, pk.PublicKey)
 	}
 	if !strings.Contains(s.Note, "without their 2023 replacements") {
 		t.Errorf("a 2011 Microsoft certificate alone should be noted: %q", s.Note)
 	}
-	if db.Variable != "db" || !db.PastNotAfter || db.PublicKey.Curve != "P-256" || db.PublicKey.Classification != policy.Acceptable {
+	if db.Variable != "db" || !db.PastNotAfter || db.PublicKey.Curve != "P-256" || boot(db) != policy.Acceptable {
 		t.Errorf("db: %+v %+v", db, db.PublicKey)
 	}
 
@@ -144,18 +151,21 @@ func TestKernelKeysReport(t *testing.T) {
 			{Keyring: ".secondary_trusted_keys", Name: "Post-quantum key", Algorithm: "ML-DSA-65"},
 		}}
 	report := &hostreport.Report{KernelKeys: kernelKeysReport(read)}
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 	k := report.KernelKeys
 	if k.ModuleSignatures != "required" || k.RequiredBy != "lockdown (integrity)" || k.Hash != "SHA-1" ||
-		k.HashClassification != policy.NonCompliant || k.Refused != 3 {
+		class(report, hostreport.PartKernelHash, k.Hash) != policy.NonCompliant || k.Refused != 3 {
 		t.Errorf("report: %+v", k)
 	}
 	if k.Keys[1].Bits != 192 {
 		t.Errorf("a curve gives the size: %+v", k.Keys[1])
 	}
 	for i, want := range []string{policy.Acceptable, policy.NonCompliant, policy.Recommended} {
-		if k.Keys[i].Classification != want {
-			t.Errorf("key %d (%s %d): %s, want %s", i, k.Keys[i].Algorithm, k.Keys[i].Bits, k.Keys[i].Classification, want)
+		key := k.Keys[i]
+		text := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
+		got := class(report, hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text))
+		if got != want {
+			t.Errorf("key %d (%s %d): %s, want %s", i, key.Algorithm, key.Bits, got, want)
 		}
 	}
 

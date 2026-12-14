@@ -151,50 +151,50 @@ func TestNoP256CAPolicy(t *testing.T) {
 	report := &tlsreport.Report{
 		KeyExchange: tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}}}},
 		Certificates: []tlsreport.CertificateReport{{
-			Subject: "CN=www.test", Issuer: "CN=Intermediate",
+			Subject: "CN=www.test", Issuer: "CN=Intermediate", SHA256Fingerprint: "leaf",
 			PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 			SignatureAlgorithm: "ECDSA-SHA256",
 			IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 			Chain: []tlsreport.ChainCertReport{
 				{
-					Subject: "CN=Intermediate", Issuer: "CN=Root",
+					Subject: "CN=Intermediate", Issuer: "CN=Root", SHA256Fingerprint: "intermediate",
 					PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 					SignatureAlgorithm: "ECDSA-SHA384",
 					IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 				},
 				{
-					Subject: "CN=Root", Issuer: "CN=Root", FromTrustStore: true,
+					Subject: "CN=Root", Issuer: "CN=Root", FromTrustStore: true, SHA256Fingerprint: "root",
 					PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 					SignatureAlgorithm: "SHA1-RSA",
 				},
 			},
 		}},
 	}
-	p.ApplyTLS(report)
+	verdicts := p.ApplyTLS(report)
 
 	c := report.Certificates[0]
-	if report.KeyExchange.TLS13Groups[0].Classification == NonCompliant || c.PublicKey.Classification == NonCompliant {
+	if verdicts.Of(tlsreport.PartTLS13Group, "secp256r1 (P-256)").Classification == NonCompliant || verdicts.Of(tlsreport.PartEndEntityKey, c.SHA256Fingerprint).Classification == NonCompliant {
 		t.Errorf("P-256 key exchange / server key = %q / %q, want allowed",
-			report.KeyExchange.TLS13Groups[0].Classification, c.PublicKey.Classification)
+			verdicts.Of(tlsreport.PartTLS13Group, "secp256r1 (P-256)").Classification, verdicts.Of(tlsreport.PartEndEntityKey, c.SHA256Fingerprint).Classification)
 	}
 	// The signature on the server certificate is classified as part of
 	// the server certificate; the P-256 key that made it is flagged on
 	// the intermediate's own certificate instead.
-	if c.SignatureClass == NonCompliant {
-		t.Errorf("server certificate's signature = %q, want allowed", c.SignatureClass)
+	if verdicts.Of(tlsreport.PartEndEntitySignature, c.SHA256Fingerprint).Classification == NonCompliant {
+		t.Errorf("server certificate's signature = %q, want allowed", verdicts.Of(tlsreport.PartEndEntitySignature, c.SHA256Fingerprint).Classification)
 	}
 	intermediate, root := c.Chain[0], c.Chain[1]
-	if intermediate.PublicKey.Classification != NonCompliant {
-		t.Errorf("intermediate CA key = %q, want non-compliant", intermediate.PublicKey.Classification)
+	if verdicts.Of(intermediate.KeyPart(), intermediate.SHA256Fingerprint).Classification != NonCompliant {
+		t.Errorf("intermediate CA key = %q, want non-compliant", verdicts.Of(intermediate.KeyPart(), intermediate.SHA256Fingerprint).Classification)
 	}
-	if intermediate.SignatureClass == NonCompliant || root.PublicKey.Classification == NonCompliant {
-		t.Errorf("P-384 signature / root key = %q / %q, want allowed", intermediate.SignatureClass, root.PublicKey.Classification)
+	if verdicts.Of(tlsreport.PartIntermediateSignature, intermediate.SHA256Fingerprint).Classification == NonCompliant || verdicts.Of(root.KeyPart(), root.SHA256Fingerprint).Classification == NonCompliant {
+		t.Errorf("P-384 signature / root key = %q / %q, want allowed", verdicts.Of(tlsreport.PartIntermediateSignature, intermediate.SHA256Fingerprint).Classification, verdicts.Of(root.KeyPart(), root.SHA256Fingerprint).Classification)
 	}
-	if root.SignatureClass != "" {
-		t.Errorf("root's SHA-1 signature on itself = %q, want not classified", root.SignatureClass)
+	if verdicts.Of(tlsreport.PartIntermediateSignature, root.SHA256Fingerprint).Classification != "" {
+		t.Errorf("root's SHA-1 signature on itself = %q, want not classified", verdicts.Of(tlsreport.PartIntermediateSignature, root.SHA256Fingerprint).Classification)
 	}
-	all := strings.Join(report.NonCompliant, "\n")
-	if !strings.Contains(all, "ECDSA P-256 in intermediate CA certificate CN=Intermediate") || len(report.NonCompliant) != 1 {
+	all := strings.Join(verdicts.NonCompliant, "\n")
+	if !strings.Contains(all, "ECDSA P-256 in intermediate CA certificate CN=Intermediate") || len(verdicts.NonCompliant) != 1 {
 		t.Errorf("non-compliant list:\n%s", all)
 	}
 }
@@ -236,12 +236,12 @@ func TestRootAndIntermediateUses(t *testing.T) {
 // SHA-256 is not.
 func TestSHA1RootAndIntermediates(t *testing.T) {
 	root := tlsreport.ChainCertReport{
-		Subject: "CN=Root", Issuer: "CN=Root",
+		Subject: "CN=Root", Issuer: "CN=Root", SHA256Fingerprint: "root",
 		PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: "SHA1-RSA",
 	}
 	intermediate := func(name, signature string) tlsreport.ChainCertReport {
 		return tlsreport.ChainCertReport{
-			Subject: "CN=" + name, Issuer: "CN=Root",
+			Subject: "CN=" + name, Issuer: "CN=Root", SHA256Fingerprint: name,
 			PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: signature,
 			IssuerKey: &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
 		}
@@ -252,19 +252,19 @@ func TestSHA1RootAndIntermediates(t *testing.T) {
 		{Subject: "CN=b.test", Issuer: "CN=New", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsreport.ChainCertReport{intermediate("New", "SHA256-RSA"), root}},
 	}}
-	classicalDefault().ApplyTLS(report)
+	verdicts := classicalDefault().ApplyTLS(report)
 
-	if got := report.Certificates[0].Chain[0].SignatureClass; got != NonCompliant {
+	if got := verdicts.Of(tlsreport.PartIntermediateSignature, report.Certificates[0].Chain[0].SHA256Fingerprint).Classification; got != NonCompliant {
 		t.Errorf("intermediate signed with SHA-1 = %q, want non-compliant", got)
 	}
-	if got := report.Certificates[1].Chain[0].SignatureClass; got == NonCompliant {
+	if got := verdicts.Of(tlsreport.PartIntermediateSignature, report.Certificates[1].Chain[0].SHA256Fingerprint).Classification; got == NonCompliant {
 		t.Errorf("intermediate signed with SHA-256 = %q, want allowed", got)
 	}
-	if got := report.Certificates[0].Chain[1].SignatureClass; got != "" {
+	if got := verdicts.Of(tlsreport.PartIntermediateSignature, report.Certificates[0].Chain[1].SHA256Fingerprint).Classification; got != "" {
 		t.Errorf("root's own SHA-1 signature = %q, want not classified", got)
 	}
-	if len(report.NonCompliant) != 1 || !strings.Contains(report.NonCompliant[0], "RSA with SHA-1 by RSA 4096 bits on intermediate CA certificate CN=Old") {
-		t.Errorf("non-compliant = %v", report.NonCompliant)
+	if len(verdicts.NonCompliant) != 1 || !strings.Contains(verdicts.NonCompliant[0], "RSA with SHA-1 by RSA 4096 bits on intermediate CA certificate CN=Old") {
+		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
 	}
 }
 
@@ -276,10 +276,11 @@ func TestSSHCertificateAuthorityKey(t *testing.T) {
 		Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
 		Certificate: &sshreport.CertificateReport{SigningKeyAlgorithm: "ECDSA", SigningKeyBits: 256, SigningKeyCurve: "P-256", SigningKeySHA256: "SHA256:ca"},
 	}}}
-	p.ApplySSH(report)
-	key := report.HostKeys[0]
-	if key.Classification == NonCompliant || key.Certificate.SigningKeyClassification != NonCompliant {
-		t.Errorf("host key / CA key = %q / %q, want allowed / non-compliant", key.Classification, key.Certificate.SigningKeyClassification)
+	verdicts := p.ApplySSH(report)
+	key := verdicts.Of(sshreport.PartHostKey, "").Classification
+	ca := verdicts.Of(sshreport.PartHostCAKey, "SHA256:ca").Classification
+	if key == NonCompliant || ca != NonCompliant {
+		t.Errorf("host key / CA key = %q / %q, want allowed / non-compliant", key, ca)
 	}
 }
 
@@ -291,9 +292,9 @@ func TestSelfSignedServerCertificate(t *testing.T) {
 		PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 		SignatureAlgorithm: "SHA1-RSA",
 	}}}
-	classicalDefault().ApplyTLS(report)
-	if report.Certificates[0].SignatureClass != "" || len(report.NonCompliant) != 0 {
-		t.Errorf("signature = %q, non-compliant = %v; want neither", report.Certificates[0].SignatureClass, report.NonCompliant)
+	verdicts := classicalDefault().ApplyTLS(report)
+	if verdicts.Of(tlsreport.PartEndEntitySignature, "").Classification != "" || len(verdicts.NonCompliant) != 0 {
+		t.Errorf("signature = %q, non-compliant = %v; want neither", verdicts.Of(tlsreport.PartEndEntitySignature, "").Classification, verdicts.NonCompliant)
 	}
 }
 
@@ -329,19 +330,19 @@ func TestApplyIKE(t *testing.T) {
 		KeyExchange:     []ikereport.AlgorithmReport{{Name: "MODP-1024", Primitives: []string{"FFDH-1024"}}},
 		SignatureHashes: []ikereport.AlgorithmReport{{Name: "unknown hash 99"}},
 	}
-	Default().ApplyIKE(report)
+	verdicts := Default().ApplyIKE(report)
 
-	if report.Encryption[0].Classification != Recommended || report.Encryption[1].Classification != NonCompliant {
-		t.Errorf("encryption classifications = %q, %q", report.Encryption[0].Classification, report.Encryption[1].Classification)
+	if verdicts.Of(ikereport.PartEncryption, "AES-GCM-16 (256-bit key)").Classification != Recommended || verdicts.Of(ikereport.PartEncryption, "3DES").Classification != NonCompliant {
+		t.Errorf("encryption classifications: %+v", verdicts.Items)
 	}
-	all := strings.Join(report.NonCompliant, "\n")
+	all := strings.Join(verdicts.NonCompliant, "\n")
 	for _, want := range []string{"IKE version: IKEv1", "Encryption: 3DES", "Key exchange: MODP-1024"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("non-compliant list is missing %q:\n%s", want, all)
 		}
 	}
-	if len(report.NotCoveredByPolicy) != 1 || !strings.Contains(report.NotCoveredByPolicy[0], "unknown hash 99") {
-		t.Errorf("not covered = %v, want the unknown hash", report.NotCoveredByPolicy)
+	if len(verdicts.NotCovered) != 1 || !strings.Contains(verdicts.NotCovered[0], "unknown hash 99") {
+		t.Errorf("not covered = %v, want the unknown hash", verdicts.NotCovered)
 	}
 }
 
@@ -360,18 +361,21 @@ func TestApplyTLSCertificates(t *testing.T) {
 			}},
 		}},
 	}
-	classicalDefault().ApplyTLS(report)
+	verdicts := classicalDefault().ApplyTLS(report)
 
 	c := report.Certificates[0]
-	if c.PublicKey.Classification != NonCompliant || c.SignatureClass != NonCompliant {
-		t.Errorf("leaf key/signature = %q/%q, want non-compliant", c.PublicKey.Classification, c.SignatureClass)
+	key := func(part string) string { return verdicts.Of(part, c.SHA256Fingerprint).Classification }
+	if key(tlsreport.PartEndEntityKey) != NonCompliant || key(tlsreport.PartEndEntitySignature) != NonCompliant {
+		t.Errorf("leaf key/signature = %q/%q, want non-compliant", key(tlsreport.PartEndEntityKey), key(tlsreport.PartEndEntitySignature))
 	}
 	root := c.Chain[0]
-	if root.PublicKey.Classification != Recommended || root.SignatureClass != "" {
-		t.Errorf("root key/signature = %q/%q, want recommended / not classified", root.PublicKey.Classification, root.SignatureClass)
+	rootKey := verdicts.Of(root.KeyPart(), root.SHA256Fingerprint).Classification
+	rootSignature := verdicts.Of(tlsreport.PartIntermediateSignature, root.SHA256Fingerprint).Classification
+	if rootKey != Recommended || rootSignature != "" {
+		t.Errorf("root key/signature = %q/%q, want recommended / not classified", rootKey, rootSignature)
 	}
-	if len(report.NonCompliant) != 2 {
-		t.Errorf("non-compliant = %v, want 2 entries", report.NonCompliant)
+	if len(verdicts.NonCompliant) != 2 {
+		t.Errorf("non-compliant = %v, want 2 entries", verdicts.NonCompliant)
 	}
 }
 
@@ -381,18 +385,19 @@ func TestApplyOracle(t *testing.T) {
 	p := Default()
 
 	found := &oraclereport.Report{ListenerDetected: true, Encryption: "NNE or none", Primitives: oraclereport.AllPrimitives()}
-	p.ApplyOracle(found)
-	if found.Classification != NonCompliant || !strings.Contains(found.Reason, "not quantum-safe") {
-		t.Errorf("classification = %q (%q)", found.Classification, found.Reason)
+	verdicts := p.ApplyOracle(found)
+	verdict := verdicts.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet)
+	if verdict.Classification != NonCompliant || !strings.Contains(verdict.Reason, "not quantum-safe") {
+		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason)
 	}
-	if len(found.NonCompliant) != 1 || !strings.HasPrefix(found.NonCompliant[0], "Encryption: Oracle Net without TLS (Oracle-NNE: ") {
-		t.Errorf("non-compliant = %v", found.NonCompliant)
+	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "Encryption: Oracle Net without TLS (Oracle-NNE: ") {
+		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
 	}
 
 	missing := &oraclereport.Report{Primitives: []string{}}
-	p.ApplyOracle(missing)
-	if missing.Classification != "" || len(missing.NonCompliant) != 0 {
-		t.Errorf("nothing found, but classified %q with findings %v", missing.Classification, missing.NonCompliant)
+	none := p.ApplyOracle(missing)
+	if none.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet).Classification != "" || len(none.NonCompliant) != 0 {
+		t.Errorf("nothing found, but classified %q with findings %v", none.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet).Classification, none.NonCompliant)
 	}
 }
 
@@ -402,18 +407,19 @@ func TestApplyPPTP(t *testing.T) {
 	p := Default()
 
 	found := &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.AllPrimitives()}
-	p.ApplyPPTP(found)
-	if found.Classification != NonCompliant || !strings.Contains(found.Reason, "RC4") {
-		t.Errorf("classification = %q (%q)", found.Classification, found.Reason)
+	verdicts := p.ApplyPPTP(found)
+	verdict := verdicts.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP)
+	if verdict.Classification != NonCompliant || !strings.Contains(verdict.Reason, "RC4") {
+		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason)
 	}
-	if len(found.NonCompliant) != 1 || !strings.HasPrefix(found.NonCompliant[0], "VPN protocol: PPTP (PPTP: ") {
-		t.Errorf("non-compliant = %v", found.NonCompliant)
+	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "VPN protocol: PPTP (PPTP: ") {
+		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
 	}
 
 	missing := &pptpreport.Report{Primitives: []string{}}
-	p.ApplyPPTP(missing)
-	if missing.Classification != "" || len(missing.NonCompliant) != 0 {
-		t.Errorf("nothing found, but classified %q with findings %v", missing.Classification, missing.NonCompliant)
+	none := p.ApplyPPTP(missing)
+	if none.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP).Classification != "" || len(none.NonCompliant) != 0 {
+		t.Errorf("nothing found, but classified %q with findings %v", none.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP).Classification, none.NonCompliant)
 	}
 }
 
@@ -434,25 +440,26 @@ func TestApplyTLSClient(t *testing.T) {
 		SignatureSchemes:            []tlsreport.SchemeReport{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
 		CertificateSignatureSchemes: []tlsreport.SchemeReport{{Name: "rsa_pkcs1_sha1 (legacy)", Primitives: []string{"RSA", "PKCS1-v1.5", "SHA-1"}}},
 	}
-	classicalDefault().ApplyTLSClient(report)
+	verdicts := classicalDefault().ApplyTLSClient(report)
+	class := func(part, item string) string { return verdicts.Of(part, item).Classification }
 
-	if report.ProtocolVersions[0].Classification != Recommended || report.ProtocolVersions[1].Classification != NonCompliant {
-		t.Errorf("versions = %+v", report.ProtocolVersions)
+	if class(tlsreport.PartVersion, "TLS 1.3") != Recommended || class(tlsreport.PartVersion, "SSL 3.0") != NonCompliant {
+		t.Errorf("versions: %+v", verdicts.Items)
 	}
-	if report.Groups[0].Classification != Recommended || report.Groups[1].Classification != Unclassified {
-		t.Errorf("groups = %+v", report.Groups)
+	if class(tlsreport.PartGroup, "X25519MLKEM768") != Recommended || class(tlsreport.PartGroup, "unknown (0x9999)") != Unclassified {
+		t.Errorf("groups: %+v", verdicts.Items)
 	}
-	if report.SignatureSchemes[0].Classification != Recommended || report.CertificateSignatureSchemes[0].Classification != NonCompliant {
-		t.Errorf("schemes = %+v / %+v", report.SignatureSchemes, report.CertificateSignatureSchemes)
+	if class(tlsreport.PartSignatureScheme, "ed25519") != Recommended || class(tlsreport.PartCertificateSignatureScheme, "rsa_pkcs1_sha1 (legacy)") != NonCompliant {
+		t.Errorf("schemes: %+v", verdicts.Items)
 	}
-	findings := strings.Join(report.NonCompliant, "\n")
+	findings := strings.Join(verdicts.NonCompliant, "\n")
 	for _, want := range []string{"Protocol version: SSL 3.0", "Cipher suite: TLS_RSA_WITH_RC4_128_MD5", "Certificate signature scheme: rsa_pkcs1_sha1"} {
 		if !strings.Contains(findings, want) {
-			t.Errorf("non-compliant findings lack %q: %v", want, report.NonCompliant)
+			t.Errorf("non-compliant findings lack %q: %v", want, verdicts.NonCompliant)
 		}
 	}
-	if len(report.NotCoveredByPolicy) != 1 || !strings.Contains(report.NotCoveredByPolicy[0], "unknown (0x9999)") {
-		t.Errorf("not covered = %v", report.NotCoveredByPolicy)
+	if len(verdicts.NotCovered) != 1 || !strings.Contains(verdicts.NotCovered[0], "unknown (0x9999)") {
+		t.Errorf("not covered = %v", verdicts.NotCovered)
 	}
 }
 
@@ -471,19 +478,23 @@ func TestApplySSHSymmetric(t *testing.T) {
 		},
 		Compression: []sshreport.AlgorithmReport{{Name: "zlib@openssh.com"}},
 	}
-	Default().ApplySSH(report)
-	if report.Encryption[0].Classification != Recommended || report.Encryption[1].Classification != NonCompliant {
-		t.Errorf("ciphers = %+v", report.Encryption)
+	verdicts := Default().ApplySSH(report)
+	cipher := func(i int) string {
+		return verdicts.Of(sshreport.PartEncryption, report.Encryption[i].Name).Classification
 	}
-	if report.MAC[0].Classification != Recommended || report.MAC[1].Classification != Acceptable || report.MAC[2].Classification != NonCompliant {
-		t.Errorf("MACs = %+v", report.MAC)
+	mac := func(i int) string { return verdicts.Of(sshreport.PartMAC, report.MAC[i].Name).Classification }
+	if cipher(0) != Recommended || cipher(1) != NonCompliant {
+		t.Errorf("ciphers: %+v", verdicts.Items)
 	}
-	if report.Compression[0].Classification != "" || len(report.NotCoveredByPolicy) != 0 {
-		t.Errorf("compression should not be rated: %+v, not covered %v", report.Compression, report.NotCoveredByPolicy)
+	if mac(0) != Recommended || mac(1) != Acceptable || mac(2) != NonCompliant {
+		t.Errorf("MACs: %+v", verdicts.Items)
 	}
-	findings := strings.Join(report.NonCompliant, "\n")
+	if len(verdicts.Items) != 5 || len(verdicts.NotCovered) != 0 {
+		t.Errorf("compression should not be rated: %+v, not covered %v", report.Compression, verdicts.NotCovered)
+	}
+	findings := strings.Join(verdicts.NonCompliant, "\n")
 	if !strings.Contains(findings, "Encryption: 3des-cbc") || !strings.Contains(findings, "Integrity: hmac-md5") {
-		t.Errorf("non-compliant = %v", report.NonCompliant)
+		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
 	}
 }
 
@@ -492,12 +503,13 @@ func TestApplySSHClient(t *testing.T) {
 		KeyExchange:       []sshreport.AlgorithmReport{{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}},
 		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
 	}
-	classicalDefault().ApplySSHClient(report)
-	if report.KeyExchange[0].Classification != NonCompliant || report.HostKeyAlgorithms[0].Classification != Recommended {
-		t.Errorf("classifications = %+v / %+v", report.KeyExchange, report.HostKeyAlgorithms)
+	verdicts := classicalDefault().ApplySSHClient(report)
+	if verdicts.Of(sshreport.PartKeyExchange, "diffie-hellman-group1-sha1").Classification != NonCompliant ||
+		verdicts.Of(sshreport.PartHostKeyAlgorithm, "ssh-ed25519").Classification != Recommended {
+		t.Errorf("classifications: %+v", verdicts.Items)
 	}
-	if len(report.NonCompliant) != 1 || !strings.HasPrefix(report.NonCompliant[0], "Key exchange: diffie-hellman-group1-sha1") {
-		t.Errorf("non-compliant = %v", report.NonCompliant)
+	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "Key exchange: diffie-hellman-group1-sha1") {
+		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
 	}
 }
 
@@ -514,20 +526,22 @@ func TestApplyIKEClient(t *testing.T) {
 		}},
 		SignatureHashes: []ikereport.AlgorithmReport{{Name: "SHA-1", Primitives: []string{"SHA-1"}}},
 	}
-	Default().ApplyIKEClient(report)
-	proposal := report.Proposals[0]
-	if proposal.Encryption[0].Classification != NonCompliant || proposal.KeyExchange[0].Classification != Recommended ||
-		proposal.AdditionalKeyExchanges[0].Algorithms[0].Classification == "" {
-		t.Errorf("proposal = %+v", proposal)
+	verdicts := Default().ApplyIKEClient(report)
+	class := func(part, name string) string {
+		return verdicts.Of(part, ikereport.ProposalItem(report.Proposals[0].Number, name)).Classification
 	}
-	if !strings.Contains(strings.Join(report.NonCompliant, "\n"), "Encryption: 3DES") {
-		t.Errorf("non-compliant = %v", report.NonCompliant)
+	if class(ikereport.PartProposalEncryption, "3DES") != NonCompliant || class(ikereport.PartProposalKeyExchange, "Curve25519") != Recommended ||
+		class(ikereport.PartProposalAdditionalKeyExchange, "ML-KEM-768") == "" {
+		t.Errorf("proposal: %+v", verdicts.Items)
+	}
+	if !strings.Contains(strings.Join(verdicts.NonCompliant, "\n"), "Encryption: 3DES") {
+		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
 	}
 
 	v1 := &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Aggressive Mode"}
-	Default().ApplyIKEClient(v1)
-	if v1.IKEv1Class != NonCompliant || len(v1.NonCompliant) != 1 || !strings.Contains(v1.NonCompliant[0], "IKEv1 (Aggressive Mode)") {
-		t.Errorf("IKEv1: %q, %v", v1.IKEv1Class, v1.NonCompliant)
+	old := Default().ApplyIKEClient(v1)
+	if old.Of(ikereport.PartIKEv1, ikereport.IKEv1Item).Classification != NonCompliant || len(old.NonCompliant) != 1 || !strings.Contains(old.NonCompliant[0], "IKEv1 (Aggressive Mode)") {
+		t.Errorf("IKEv1: %+v, %v", old.Items, old.NonCompliant)
 	}
 }
 
@@ -789,9 +803,9 @@ func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 			SignatureSchemes: tlsreport.SignatureReport{TLS12: []tlsreport.SchemeReport{
 				{ID: "0x0303", Name: "ecdsa_sha224 (legacy)", Primitives: []string{"ECDSA", "SHA-224"}}}},
 		}
-		Default().ApplyTLS(report)
-		if len(report.NonCompliant) != 1 || !strings.HasPrefix(report.NonCompliant[0], tc.want) {
-			t.Errorf("%s: %v", tc.version, report.NonCompliant)
+		verdicts := Default().ApplyTLS(report)
+		if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], tc.want) {
+			t.Errorf("%s: %v", tc.version, verdicts.NonCompliant)
 		}
 	}
 }
@@ -888,14 +902,14 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 		suite("TLS_RSA_WITH_AES_256_GCM_SHA384", "RSA-key-transport", "RSA", "AES-256", "GCM", "SHA-384"),
 		suite("TLS_RSA_WITH_AES_256_CCM", "RSA-key-transport", "RSA", "AES-256", "CCM", "SHA-256"),
 	}}}}
-	Default().ApplyTLS(report)
+	verdicts := Default().ApplyTLS(report)
 
 	want := []string{
 		"2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_256_CCM (RSA-key-transport: no forward secrecy; quantum-vulnerable)",
 		"2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)",
 	}
-	if !slices.Equal(report.NonCompliant, want) {
-		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.NonCompliant, "\n"), strings.Join(want, "\n"))
+	if !slices.Equal(verdicts.NonCompliant, want) {
+		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(verdicts.NonCompliant, "\n"), strings.Join(want, "\n"))
 	}
 }
 
@@ -911,17 +925,17 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 		suite("TLS_AES_256_GCM_SHA384", "AES-256", "GCM", "SHA-384"),
 		suite("TLS_CHACHA20_POLY1305_SHA256", "ChaCha20-Poly1305", "SHA-256"),
 	}}}}
-	Default().ApplyTLS(report)
+	verdicts := Default().ApplyTLS(report)
 
 	want := []string{
 		"2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)",
 		"TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)",
 	}
-	if !slices.Equal(report.Compliant, want) {
-		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.Compliant, "\n"), strings.Join(want, "\n"))
+	if !slices.Equal(verdicts.Compliant, want) {
+		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(verdicts.Compliant, "\n"), strings.Join(want, "\n"))
 	}
-	if len(report.NonCompliant) != 0 {
-		t.Errorf("nothing should be non-compliant: %v", report.NonCompliant)
+	if len(verdicts.NonCompliant) != 0 {
+		t.Errorf("nothing should be non-compliant: %v", verdicts.NonCompliant)
 	}
 }
 
@@ -939,13 +953,15 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 		},
 		LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}}},
 	}}
-	Default().ApplyTLS(report)
+	verdicts := Default().ApplyTLS(report)
 
-	groups := report.KeyExchange.TLS13Groups
-	if groups[0].Classification == NonCompliant || groups[1].Classification != NonCompliant || groups[2].Classification != NonCompliant {
-		t.Errorf("each group keeps its own verdict: %+v", groups)
+	class := func(i int) string {
+		return verdicts.Of(tlsreport.PartTLS13Group, report.KeyExchange.TLS13Groups[i].Name).Classification
 	}
-	all := strings.Join(report.NonCompliant, "\n")
+	if class(0) == NonCompliant || class(1) != NonCompliant || class(2) != NonCompliant {
+		t.Errorf("each group keeps its own verdict: %+v", verdicts.Items)
+	}
+	all := strings.Join(verdicts.NonCompliant, "\n")
 	want := "2 TLS 1.3 key exchange groups: x25519, secp256r1 (P-256) (quantum-vulnerable)"
 	if !strings.Contains(all, want) {
 		t.Errorf("no grouped line %q in:\n%s", want, all)
@@ -1002,8 +1018,8 @@ func TestClassicalGroupPreferredToPostQuantum(t *testing.T) {
 	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
 	finding := func(preference string, groups ...tlsreport.GroupReport) bool {
 		report := &tlsreport.Report{KeyExchange: tlsreport.KeyExchangeReport{TLS13Groups: groups, TLS13GroupsPreference: preference}}
-		Default().ApplyTLS(report)
-		return strings.Contains(strings.Join(report.NonCompliant, "\n"), "key exchange preference: x25519 is preferred to X25519MLKEM768")
+		verdicts := Default().ApplyTLS(report)
+		return strings.Contains(strings.Join(verdicts.NonCompliant, "\n"), "key exchange preference: x25519 is preferred to X25519MLKEM768")
 	}
 	if !finding(tlsreport.PreferenceServer, classical, hybrid) {
 		t.Error("a server that prefers x25519 to the hybrid group got no finding")
@@ -1026,13 +1042,13 @@ func TestVersionReasonDoesNotRepeatItsName(t *testing.T) {
 	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{
 		{Version: "TLS 1.2", Supported: true, Primitives: []string{"TLS-1.2"}},
 	}}
-	Default().ApplyTLS(report)
+	verdicts := Default().ApplyTLS(report)
 
-	if got := report.ProtocolVersions[0].Reason; got != "no post-quantum key exchange" {
+	if got := verdicts.Of(tlsreport.PartVersion, "TLS 1.2").Reason; got != "no post-quantum key exchange" {
 		t.Errorf("reason = %q, want %q", got, "no post-quantum key exchange")
 	}
-	if len(report.NonCompliant) != 1 || !strings.Contains(report.NonCompliant[0], "TLS 1.2 (no post-quantum key exchange)") {
-		t.Errorf("non-compliant = %q", report.NonCompliant)
+	if len(verdicts.NonCompliant) != 1 || !strings.Contains(verdicts.NonCompliant[0], "TLS 1.2 (no post-quantum key exchange)") {
+		t.Errorf("non-compliant = %q", verdicts.NonCompliant)
 	}
 }
 
@@ -1075,7 +1091,7 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 			},
 		},
 	}}
-	Default().ApplyIKEClient(report)
+	verdicts := Default().ApplyIKEClient(report)
 
 	want := []string{
 		"Encryption: AES-CCM-16 (256-bit key) (acceptable)",
@@ -1084,8 +1100,8 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 		"Encryption: AES-CBC (256-bit key) (acceptable; CBC: needs a separate integrity check; AEAD modes are preferred)",
 		"PRF: AES128-XCBC (acceptable)",
 	}
-	if !slices.Equal(report.Compliant, want) {
-		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(report.Compliant, "\n"), strings.Join(want, "\n"))
+	if !slices.Equal(verdicts.Compliant, want) {
+		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(verdicts.Compliant, "\n"), strings.Join(want, "\n"))
 	}
 }
 

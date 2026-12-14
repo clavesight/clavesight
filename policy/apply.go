@@ -1,11 +1,12 @@
 package policy
 
-// This file applies a policy to the scan reports: it fills in the
-// classification of every algorithm, certificate and key found, and builds
-// the "non-compliant" and "not covered by policy" summary lists.
+// This file judges the network reports: a verdict on every algorithm,
+// certificate and key found, and the "non-compliant" and "not covered by
+// policy" summary lists (host reports are judged in host.go).
 //
 // The scanners themselves only report facts (including each algorithm's
-// primitives). All judgement happens here.
+// primitives). All judgement happens here, and it is returned as verdicts:
+// the report itself is not changed (see package judgement).
 
 import (
 	"fmt"
@@ -334,15 +335,6 @@ func (f *findings) finish() *judgement.Report {
 	return f.judged
 }
 
-// addNotes adds the explanation of "quantum-vulnerable" to a report's notes,
-// if the report uses it.
-func (f *findings) addNotes(notes []string) []string {
-	if f.quantum {
-		return appendOnce(notes, QuantumNote)
-	}
-	return notes
-}
-
 // appendOnce adds an item to a list unless it is already there.
 func appendOnce(list []string, item string) []string {
 	for _, existing := range list {
@@ -382,7 +374,6 @@ func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
 		v := &report.ProtocolVersions[i]
 		if v.Supported {
 			verdict := classify("", "Protocol version", v.Version, v.Primitives)
-			v.Classification, v.Reason = verdict.Classification, verdict.Reason
 			f.judge(tlsreport.PartVersion, v.Version, verdict)
 		}
 	}
@@ -390,27 +381,23 @@ func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
 	for i := range report.KeyExchange.TLS13Groups {
 		g := &report.KeyExchange.TLS13Groups[i]
 		verdict := classify(UseKeyExchange, name+" 1.3 key exchange group", g.Name, g.Primitives)
-		g.Classification, g.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartTLS13Group, g.Name, verdict)
 	}
 	f.notePreferredClassicalGroup(name, report.KeyExchange)
 	for i := range report.KeyExchange.LegacyECDHECurves {
 		g := &report.KeyExchange.LegacyECDHECurves[i]
 		verdict := classify(UseKeyExchange, name+" 1.2 ECDHE curve", g.Name, g.Primitives)
-		g.Classification, g.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartECDHECurve, g.Name, verdict)
 	}
 	for i := range report.KeyExchange.LegacyDHEGroups {
 		g := &report.KeyExchange.LegacyDHEGroups[i]
 		verdict := classify(UseKeyExchange, name+" 1.2 DHE group", fmt.Sprintf("%d-bit prime", g.Bits), g.Primitives)
-		g.Classification, g.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(g.Bits), verdict)
 	}
 
 	for i := range report.SignatureSchemes.TLS13 {
 		s := &report.SignatureSchemes.TLS13[i]
 		verdict := classify(UseEndEntity, name+" 1.3 signature scheme", s.Name, s.Primitives)
-		s.Classification, s.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartTLS13SignatureScheme, s.Name, verdict)
 	}
 	for i := range report.SignatureSchemes.TLS12 {
@@ -424,7 +411,6 @@ func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
 		verdict := p.ClassifyAs(ProtocolTLS, UseEndEntity, s.Name, s.Primitives)
 		shortName, _, _ := strings.Cut(s.Name, " (TLS 1.2:")
 		f.note(name+" 1.2 signature scheme", shortName, verdict)
-		s.Classification, s.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartTLS12SignatureScheme, s.Name, verdict)
 	}
 
@@ -433,7 +419,6 @@ func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
 		for j := range listing.Suites {
 			s := &listing.Suites[j]
 			verdict := classify("", listing.Version+" cipher suite", s.Name, s.Primitives)
-			s.Classification, s.Reason = verdict.Classification, verdict.Reason
 			f.judge(tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(listing.Version, s.Name), verdict)
 		}
 	}
@@ -455,13 +440,11 @@ func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
 		key := &c.PublicKey
 		verdict := classify(UseEndEntity, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
 			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-		key.Classification, key.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartEndEntityKey, c.SHA256Fingerprint, verdict)
 
 		if c.Subject != c.Issuer {
 			verdict = classify(UseEndEntity, "Certificate signature", certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
 				certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-			c.SignatureClass, c.SignatureReason = verdict.Classification, verdict.Reason
 			f.judge(tlsreport.PartEndEntitySignature, c.SHA256Fingerprint, verdict)
 		}
 
@@ -480,22 +463,16 @@ func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
 			key := &link.PublicKey
 			verdict := classify(use, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
 				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-			key.Classification, key.Reason = verdict.Classification, verdict.Reason
 			f.judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
 
 			if !isRoot {
 				verdict = classify(use, "Certificate signature", certinfo.SignatureText(link.SignatureAlgorithm, link.IssuerKey)+" on "+where,
 					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
-				link.SignatureClass, link.SignatureReason = verdict.Classification, verdict.Reason
 				f.judge(tlsreport.PartIntermediateSignature, link.SHA256Fingerprint, verdict)
 			}
 		}
 	}
 
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -515,20 +492,17 @@ func (p *Policy) ApplySSH(report *sshreport.Report) *judgement.Report {
 	for i := range report.KeyExchange {
 		a := &report.KeyExchange[i]
 		verdict := classify(UseKeyExchange, "Key exchange", a.Name, a.Primitives)
-		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.judge(sshreport.PartKeyExchange, a.Name, verdict)
 	}
 	for i := range report.HostKeyAlgorithms {
 		a := &report.HostKeyAlgorithms[i]
 		verdict := classify(UseEndEntity, "Host key algorithm", a.Name, a.Primitives)
-		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.judge(sshreport.PartHostKeyAlgorithm, a.Name, verdict)
 	}
 	applySSHSymmetric(p, f, report.Encryption, report.MAC)
 	for i := range report.HostKeys {
 		k := &report.HostKeys[i]
 		verdict := classify(UseEndEntity, "Host key", certinfo.KeyText(k.Algorithm, k.Bits, k.Curve), certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
-		k.Classification, k.Reason = verdict.Classification, verdict.Reason
 		f.judge(sshreport.PartHostKey, k.SHA256Fingerprint, verdict)
 
 		// An OpenSSH host certificate is signed by a certificate
@@ -537,15 +511,10 @@ func (p *Policy) ApplySSH(report *sshreport.Report) *judgement.Report {
 			verdict := classify(UseCertificateAuthorityRoot, "Host certificate authority key",
 				certinfo.KeyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)+" "+c.SigningKeySHA256,
 				certinfo.KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))
-			c.SigningKeyClassification, c.SigningKeyReason = verdict.Classification, verdict.Reason
 			f.judge(sshreport.PartHostCAKey, c.SigningKeySHA256, verdict)
 		}
 	}
 
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -564,7 +533,6 @@ func applySSHSymmetric(p *Policy, f *findings, encryption, macs []sshreport.Algo
 		for i := range list.algorithms {
 			a := &list.algorithms[i]
 			verdict := p.ClassifyAs(ProtocolSSH, "", a.Name, a.Primitives)
-			a.Classification, a.Reason = verdict.Classification, verdict.Reason
 			f.judge(list.part, a.Name, verdict)
 			f.note(list.category, a.Name, verdict)
 		}
@@ -594,38 +562,29 @@ func (p *Policy) ApplyTLSClient(report *tlsreport.ClientReport) *judgement.Repor
 	for i := range report.ProtocolVersions {
 		v := &report.ProtocolVersions[i]
 		verdict := classify("", "Protocol version", v.Version, v.Primitives)
-		v.Classification, v.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartVersion, v.Version, verdict)
 	}
 	for i := range report.CipherSuites {
 		s := &report.CipherSuites[i]
 		verdict := classify("", "Cipher suite", s.Name, s.Primitives)
-		s.Classification, s.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartCipherSuite, s.Name, verdict)
 	}
 	for i := range report.Groups {
 		g := &report.Groups[i]
 		verdict := classify(UseKeyExchange, "Key exchange group", g.Name, g.Primitives)
-		g.Classification, g.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartGroup, g.Name, verdict)
 	}
 	for i := range report.SignatureSchemes {
 		s := &report.SignatureSchemes[i]
 		verdict := classify(UseEndEntity, "Signature scheme", s.Name, s.Primitives)
-		s.Classification, s.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartSignatureScheme, s.Name, verdict)
 	}
 	for i := range report.CertificateSignatureSchemes {
 		s := &report.CertificateSignatureSchemes[i]
 		verdict := classify(UseCertificateAuthority, "Certificate signature scheme", s.Name, s.Primitives)
-		s.Classification, s.Reason = verdict.Classification, verdict.Reason
 		f.judge(tlsreport.PartCertificateSignatureScheme, s.Name, verdict)
 	}
 
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -635,22 +594,16 @@ func (p *Policy) ApplySSHClient(report *sshreport.ClientReport) *judgement.Repor
 	for i := range report.KeyExchange {
 		a := &report.KeyExchange[i]
 		verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, a.Name, a.Primitives)
-		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.judge(sshreport.PartKeyExchange, a.Name, verdict)
 		f.note("Key exchange", a.Name, verdict)
 	}
 	for i := range report.HostKeyAlgorithms {
 		a := &report.HostKeyAlgorithms[i]
 		verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, a.Name, a.Primitives)
-		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.judge(sshreport.PartHostKeyAlgorithm, a.Name, verdict)
 		f.note("Host key algorithm", a.Name, verdict)
 	}
 	applySSHSymmetric(p, f, report.Encryption, report.MAC)
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -661,14 +614,12 @@ func (p *Policy) ApplyIKEClient(report *ikereport.ClientReport) *judgement.Repor
 	f := rankedFindings(ikereport.BestFirst())
 	classify := func(use, category, part, item string, a *ikereport.AlgorithmReport) {
 		verdict := p.ClassifyAs(ProtocolIKE, use, a.Name, a.Primitives)
-		a.Classification, a.Reason = verdict.Classification, verdict.Reason
 		f.judge(part, item, verdict)
 		f.note(category, a.Name, verdict)
 	}
 
 	if report.Version == "IKEv1" {
 		verdict := p.Classify(ProtocolIKE, "IKEv1", ikereport.IKEv1Primitives)
-		report.IKEv1Class, report.IKEv1Reason = verdict.Classification, verdict.Reason
 		f.judge(ikereport.PartIKEv1, ikereport.IKEv1Item, verdict)
 		f.note("IKE version", "IKEv1 ("+report.IKEv1Mode+")", verdict)
 	}
@@ -707,10 +658,6 @@ func (p *Policy) ApplyIKEClient(report *ikereport.ClientReport) *judgement.Repor
 		classify(UseEndEntity, "Signature hash", ikereport.PartSignatureHash, a.Name, a)
 	}
 
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -724,7 +671,6 @@ func (p *Policy) ApplyIKE(report *ikereport.Report) *judgement.Report {
 
 	if report.IKEv1Detected {
 		verdict := p.Classify(ProtocolIKE, "IKEv1", ikereport.IKEv1Primitives)
-		report.IKEv1Class, report.IKEv1Reason = verdict.Classification, verdict.Reason
 		f.judge(ikereport.PartIKEv1, ikereport.IKEv1Item, verdict)
 		f.note("IKE version", "IKEv1 ("+report.IKEv1+")", verdict)
 	}
@@ -745,16 +691,11 @@ func (p *Policy) ApplyIKE(report *ikereport.Report) *judgement.Report {
 		for i := range list.algorithms {
 			a := &list.algorithms[i]
 			verdict := p.ClassifyAs(ProtocolIKE, list.use, a.Name, a.Primitives)
-			a.Classification, a.Reason = verdict.Classification, verdict.Reason
 			f.judge(list.part, a.Name, verdict)
 			f.note(list.category, a.Name, verdict)
 		}
 	}
 
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -780,14 +721,9 @@ func (p *Policy) ApplyVNC(report *vncreport.Report) *judgement.Report {
 			continue
 		}
 		verdict := p.ClassifyAs(ProtocolVNC, UseEndEntity, t.Name, t.Primitives)
-		t.Classification, t.Reason = verdict.Classification, verdict.Reason
 		f.judge(vncreport.PartSecurityType, t.Name, verdict)
 		f.note("Security type", t.Name, verdict)
 	}
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -806,14 +742,9 @@ func (p *Policy) ApplyOracle(report *oraclereport.Report) *judgement.Report {
 	f := &findings{judged: &judgement.Report{}}
 	if report.ListenerDetected {
 		verdict := p.Classify(ProtocolOracle, OracleAlgorithmName, report.Primitives)
-		report.Classification, report.Reason = verdict.Classification, verdict.Reason
 		f.judge(oraclereport.PartOracleNet, oraclereport.ItemOracleNet, verdict)
 		f.note("Encryption", OracleAlgorithmName, verdict)
 	}
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 
@@ -831,14 +762,9 @@ func (p *Policy) ApplyPPTP(report *pptpreport.Report) *judgement.Report {
 	f := &findings{judged: &judgement.Report{}}
 	if report.ServerDetected {
 		verdict := p.Classify(ProtocolPPTP, PPTPAlgorithmName, report.Primitives)
-		report.Classification, report.Reason = verdict.Classification, verdict.Reason
 		f.judge(pptpreport.PartPPTP, pptpreport.ItemPPTP, verdict)
 		f.note("VPN protocol", PPTPAlgorithmName, verdict)
 	}
-	report.Compliant = orEmpty(f.compliantLines())
-	report.NonCompliant = orEmpty(f.nonCompliantLines())
-	report.Notes = f.addNotes(report.Notes)
-	report.NotCoveredByPolicy = orEmpty(f.notCovered)
 	return f.finish()
 }
 

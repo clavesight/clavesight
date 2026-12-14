@@ -35,8 +35,6 @@ type CertificateFile struct {
 	// certificates; a self-signed certificate's signature is not.
 	PublicKey          *certinfo.PublicKeyReport `json:"public_key,omitempty"`
 	SignatureAlgorithm string                    `json:"signature_algorithm,omitempty"`
-	SignatureClass     string                    `json:"signature_classification,omitempty"`
-	SignatureReason    string                    `json:"signature_reason,omitempty"`
 
 	// PrivateKey says where its private key is, if known: "in the same
 	// file", "in the keystore" or "key file next to it: NAME"; in a
@@ -66,9 +64,6 @@ type KeyFile struct {
 	// when the key file itself was not opened.
 	Encrypted     string `json:"encrypted,omitempty"`
 	DescribedFrom string `json:"described_from,omitempty"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // FilesLeftOut counts the certificate and key files left out for one

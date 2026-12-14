@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/certificates"
 	"github.com/clavesight/clavesight/host/truststore"
 	"github.com/clavesight/clavesight/policy"
@@ -89,7 +90,7 @@ func TestCertificateFiles(t *testing.T) {
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}},
 		RefusedCAs: map[string]string{truststore.Fingerprint(refusedCert): "/etc/ssl/untrusted/refused.pem"}}
 	collectCertificateFiles(report, found, "/", trusted, time.Now())
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 
 	byPath := map[string][]hostreport.CertificateFile{}
 	for _, c := range report.CertificateFiles {
@@ -99,7 +100,7 @@ func TestCertificateFiles(t *testing.T) {
 		t.Errorf("certificate files: %v", byPath)
 	}
 	if c := byPath["app/server.crt"]; len(c) != 1 || c[0].PrivateKey != "key file next to it: server.key" ||
-		c[0].Owner != "machine" && !strings.HasPrefix(c[0].Owner, "user ") || c[0].PublicKey.Classification == "" {
+		c[0].Owner != "machine" && !strings.HasPrefix(c[0].Owner, "user ") || class(report, hostreport.PartCertificateFileKey, c[0].SHA256Fingerprint) == "" {
 		t.Errorf("server.crt: %+v", c)
 	}
 	if c := byPath["app/combined.pem"]; len(c) != 1 || c[0].PrivateKey != "in the same file" || !strings.Contains(c[0].Subject, "combined") {
@@ -113,7 +114,8 @@ func TestCertificateFiles(t *testing.T) {
 	if len(keys) != 2 {
 		t.Errorf("key files: %+v", keys)
 	}
-	if k := keys["app/alone.key"]; k.Algorithm != "ECDSA" || k.Curve != "P-256" || k.Encrypted != "no" || k.Classification == "" {
+	if k := keys["app/alone.key"]; k.Algorithm != "ECDSA" || k.Curve != "P-256" || k.Encrypted != "no" ||
+		class(report, hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve))) == "" {
 		t.Errorf("alone.key: %+v", k)
 	}
 	if k := keys["app/.ssh/id_ed25519"]; k.Algorithm != "Ed25519" || !strings.HasSuffix(k.DescribedFrom, "id_ed25519.pub") {

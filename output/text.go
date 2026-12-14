@@ -191,7 +191,7 @@ func writeSummary(text *document, report *netreport.Server) {
 		{"Service:", report.Service},
 		{"Detection:", report.ProtocolDetection},
 		{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
-		{"Policy:", policyText(report.Policy)},
+		{"Policy:", policyText(serverVerdicts(report).Policy)},
 	})
 }
 

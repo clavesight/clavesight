@@ -32,15 +32,6 @@ type Report struct {
 	// HostKeys describes each distinct host key the server holds.
 	HostKeys []HostKeyReport `json:"host_keys"`
 
-	// Compliant summarises everything the security policy classified as
-	// recommended or acceptable, grouped in the same way as NonCompliant.
-	Compliant []string `json:"compliant"`
-	// NonCompliant summarises everything classified as non-compliant by
-	// the security policy; NotCoveredByPolicy lists anything the policy
-	// does not cover.
-	NonCompliant       []string `json:"non_compliant"`
-	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
-
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
 }
@@ -56,12 +47,10 @@ type AlgorithmReport struct {
 	// only". Empty means both, which is almost always the case.
 	Direction string `json:"direction,omitempty"`
 
-	// Primitives are the building blocks this is made of; Classification
-	// and Reason are filled in from the security policy. Extension
-	// markers are not algorithms, so they are not classified.
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	// Primitives are the building blocks this is made of, which the
+	// security policy judges. Extension markers are not algorithms, so they
+	// have none.
+	Primitives []string `json:"primitives,omitempty"`
 }
 
 // HostKeyReport describes one of the server's host keys.
@@ -71,10 +60,6 @@ type HostKeyReport struct {
 	Algorithm string `json:"algorithm"`
 	Bits      int    `json:"bits,omitempty"`
 	Curve     string `json:"curve,omitempty"`
-
-	// Classification and Reason are filled in from the security policy.
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 
 	// SHA256Fingerprint is in the same form "ssh-keygen -l" shows.
 	SHA256Fingerprint string `json:"sha256_fingerprint"`
@@ -100,8 +85,4 @@ type CertificateReport struct {
 	SigningKeyBits      int      `json:"signing_key_bits,omitempty"`
 	SigningKeyCurve     string   `json:"signing_key_curve,omitempty"`
 	SigningKeySHA256    string   `json:"signing_key_sha256_fingerprint"`
-	// SigningKeyClassification and SigningKeyReason are filled in from
-	// the security policy, for the certificate authority's key.
-	SigningKeyClassification string `json:"signing_key_classification,omitempty"`
-	SigningKeyReason         string `json:"signing_key_reason,omitempty"`
 }

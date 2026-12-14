@@ -61,24 +61,21 @@ func Scan(options Options) *hostreport.Report {
 	}
 
 	report := &hostreport.Report{
-		Mode:               "host",
-		ScanStarted:        started.UTC(),
-		Libraries:          []hostreport.Library{},
-		Packages:           []hostreport.Package{},
-		OpenSSLConfigs:     []hostreport.OpenSSLConfig{},
-		SSHServers:         []hostreport.SSHServer{},
-		SSHClients:         []hostreport.SSHClient{},
-		TrustStores:        []hostreport.TrustStore{},
-		RefusedCAs:         []hostreport.RefusedCAs{},
-		Java:               []hostreport.Java{},
-		GoPrograms:         []hostreport.GoProgram{},
-		DotNetPrograms:     []hostreport.DotNetProgram{},
-		JavaLibraries:      []hostreport.JavaLibrary{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
-		Notes:              []string{},
-		Problems:           []string{},
-		Policy:             options.Policy.Info(),
+		Mode:           "host",
+		ScanStarted:    started.UTC(),
+		Libraries:      []hostreport.Library{},
+		Packages:       []hostreport.Package{},
+		OpenSSLConfigs: []hostreport.OpenSSLConfig{},
+		SSHServers:     []hostreport.SSHServer{},
+		SSHClients:     []hostreport.SSHClient{},
+		TrustStores:    []hostreport.TrustStore{},
+		RefusedCAs:     []hostreport.RefusedCAs{},
+		Java:           []hostreport.Java{},
+		GoPrograms:     []hostreport.GoProgram{},
+		DotNetPrograms: []hostreport.DotNetProgram{},
+		JavaLibraries:  []hostreport.JavaLibrary{},
+		Notes:          []string{},
+		Problems:       []string{},
 	}
 
 	report.Machine = describeMachine(options, report)
@@ -88,7 +85,7 @@ func Scan(options Options) *hostreport.Report {
 	}
 
 	// The parts, in order (collect.go), then the policy's verdicts
-	// (apply.go).
+	// (policy.JudgeHost).
 	// What one part finds for a later part to read (collection.go).
 	found := newCollection()
 	libraries := collectLibraries(report, options.root)

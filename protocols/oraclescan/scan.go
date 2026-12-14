@@ -50,12 +50,10 @@ func (s *Scanner) Scan() *oraclereport.Report {
 		s.Timeout = 5 * time.Second
 	}
 	report := &oraclereport.Report{
-		ListenerReply:      "no answer",
-		Primitives:         []string{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
-		Notes:              []string{},
-		Problems:           []string{},
+		ListenerReply: "no answer",
+		Primitives:    []string{},
+		Notes:         []string{},
+		Problems:      []string{},
 	}
 
 	reply, err := s.exchange()

@@ -83,7 +83,11 @@ const (
 //
 //	1  the first format, which every release up to v0.4.0 wrote without
 //	   saying so: a record with no format is format 1
-const CurrentFormat = 1
+//	2  a record holds the facts only: the policy's verdicts, and its name,
+//	   are no longer saved. A format 1 record has them among its facts,
+//	   where reading ignores them. This is the one time fields have been
+//	   removed: an older reader would find a format 2 record unjudged
+const CurrentFormat = 2
 
 // Record is one line of the results file.
 type Record struct {
@@ -136,24 +140,24 @@ type FailedTarget struct {
 	Port string `json:"port"`
 }
 
-// NewServerRecord, NewClientRecord and NewErrorRecord make a record of each
-// kind, stamped with the time, the machine (from ThisMachine) and the site
+// NewServerRecord, NewClientRecord, NewHostRecord and NewErrorRecord make a
+// record of each kind, holding the report without its verdicts, stamped with the time, the machine (from ThisMachine) and the site
 // ("" if none was given).
 func NewServerRecord(report *netreport.Server, from Origin, site string) Record {
 	record := newRecord(KindServer, from, site)
-	record.Server = report
+	record.Server = report.Facts()
 	return record
 }
 
 func NewClientRecord(report *netreport.Client, from Origin, site string) Record {
 	record := newRecord(KindClient, from, site)
-	record.Client = report
+	record.Client = report.Facts()
 	return record
 }
 
 func NewHostRecord(report *hostreport.Report, from Origin, site string) Record {
 	record := newRecord(KindHost, from, site)
-	record.Host = report
+	record.Host = report.Facts()
 	return record
 }
 

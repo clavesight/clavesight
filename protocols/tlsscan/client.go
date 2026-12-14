@@ -90,8 +90,6 @@ func ScanClient(reader io.Reader, writer io.Writer) *tlsreport.ClientReport {
 		CertificateSignatureSchemes: []tlsreport.SchemeReport{},
 		Signals:                     []string{},
 		Extensions:                  []string{},
-		NonCompliant:                []string{},
-		NotCoveredByPolicy:          []string{},
 		Notes:                       []string{},
 		Problems:                    []string{},
 	}

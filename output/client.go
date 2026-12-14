@@ -49,7 +49,7 @@ func writeClientReport(text *document, report *netreport.Client) {
 		{"Protocol:", clientProtocolText(report)},
 		{"Detection:", report.ProtocolDetection},
 		{"Connected:", report.ConnectedAt.Format("2006-01-02 15:04:05 MST")},
-		{"Policy:", policyText(report.Policy)},
+		{"Policy:", policyText(clientVerdicts(report).Policy)},
 	})
 
 	v := clientVerdicts(report)

@@ -60,15 +60,6 @@ type ClientReport struct {
 	// sessionfeatures.go). JSON and CBOM only.
 	SessionFeatures ClientSessionFeatures `json:"session_features"`
 
-	// Compliant summarises everything the security policy classified as
-	// recommended or acceptable, grouped in the same way as NonCompliant.
-	Compliant []string `json:"compliant"`
-	// NonCompliant summarises everything classified as non-compliant by
-	// the security policy; NotCoveredByPolicy lists anything the policy
-	// does not cover.
-	NonCompliant       []string `json:"non_compliant"`
-	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
-
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
 }

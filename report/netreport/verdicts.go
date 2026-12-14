@@ -28,3 +28,24 @@ type ClientVerdicts struct {
 	SSH    *judgement.Report `json:"ssh,omitempty"`
 	IKE    *judgement.Report `json:"ike,omitempty"`
 }
+
+// Facts gives the report without the policy's verdicts, as a results file
+// saves it: a copy, with the scans inside it (after a redirect, or over
+// QUIC) copied the same way. The report itself is not changed.
+func (s *Server) Facts() *Server {
+	if s == nil {
+		return nil
+	}
+	facts := *s
+	facts.Verdicts = nil
+	facts.RedirectScan = s.RedirectScan.Facts()
+	facts.QUICScan = s.QUICScan.Facts()
+	return &facts
+}
+
+// Facts is Server.Facts for a client report.
+func (c *Client) Facts() *Client {
+	facts := *c
+	facts.Verdicts = nil
+	return &facts
+}

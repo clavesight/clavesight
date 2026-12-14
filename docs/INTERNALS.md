@@ -69,7 +69,8 @@ Where each layer appears:
 | Output | Facts | Policy classifications | Readiness answers |
 |---|---|---|---|
 | Text, Markdown and HTML reports | yes | yes | yes |
-| JSON report and results file | yes | yes, with the name of the policy used | yes (host scans) |
+| JSON report | yes | yes, in a `verdicts` section of their own, with the name of the policy used | yes (host scans) |
+| Results file | yes | no | yes (host scans) |
 | CBOM | yes | no | no |
 
 The CBOM holds facts only. It is meant to be passed to other systems, which
@@ -78,8 +79,13 @@ otherwise mix the verdicts of whatever policies those scans used. The one
 kind of rating it keeps is each algorithm's strength from published tables:
 `classicalSecurityLevel` (NIST SP 800-57) and `nistQuantumSecurityLevel`
 (FIPS 203 and 204), which are standard CycloneDX fields. Reports made later
-from a results file do not trust the classifications stored in it: the
-readiness answers are worked out again from the facts.
+from a results file work the readiness answers out again from the facts.
+
+In the code, the scanners' report types hold facts only. The policy reads a
+report and returns its verdicts beside it, each one naming what it judges by
+a *part* and an *item* (the `report/judgement` package); it never writes into
+the report. The text, Markdown and web page writers read both. So a report can
+be judged again, by another policy, without being scanned again.
 
 ---
 

@@ -52,7 +52,7 @@ const defaultAuthorizedKeysFile = ".ssh/authorized_keys .ssh/authorized_keys2"
 
 // readAuthorizedKeys reads every user's authorized keys files, as the
 // server's settings name them. It returns the counts for the report, and
-// every key read, which sortAuthorizedKeys (apply.go) sorts into the
+// every key read, which sortAuthorizedKeys sorts into the
 // report's lists once the policy is known.
 func readAuthorizedKeys(root, setting, command string) (*hostreport.AuthorizedKeys, []authorizedKey) {
 	result := &hostreport.AuthorizedKeys{Files: setting, Kinds: []hostreport.AuthorizedKeyKind{}}

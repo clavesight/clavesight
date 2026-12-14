@@ -105,11 +105,9 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			TLS13: []tlsreport.SchemeReport{},
 			TLS12: []tlsreport.SchemeReport{},
 		},
-		CipherSuites:       []tlsreport.CipherSuiteListing{},
-		Certificates:       []tlsreport.CertificateReport{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
-		Notes:              []string{},
+		CipherSuites: []tlsreport.CipherSuiteListing{},
+		Certificates: []tlsreport.CertificateReport{},
+		Notes:        []string{},
 	}
 	certificates := newCertificateCollection()
 

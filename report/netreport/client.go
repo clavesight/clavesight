@@ -2,7 +2,6 @@ package netreport
 
 import (
 	"github.com/clavesight/clavesight/report/ikereport"
-	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"time"
@@ -31,11 +30,10 @@ type Client struct {
 	SSH                *sshreport.ClientReport `json:"ssh,omitempty"`
 	IKE                *ikereport.ClientReport `json:"ike,omitempty"`
 	Problems           []string                `json:"problems"`
-	Policy             *policyinfo.Info        `json:"policy"`
 
 	// Verdicts is what the policy says about this report (see
 	// ClientVerdicts).
-	Verdicts *ClientVerdicts `json:"-"`
+	Verdicts *ClientVerdicts `json:"verdicts,omitempty"`
 }
 
 // ClientAddress says where a connection came from.

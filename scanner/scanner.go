@@ -195,7 +195,6 @@ func Scan(options Options) (*netreport.Server, error) {
 	report := &netreport.Server{
 		Target:      netreport.Target{Host: options.Host, Port: options.Port, IPAddress: ip},
 		ScanStarted: started.UTC(),
-		Policy:      options.Policy.Info(),
 	}
 
 	// OpenVPN is TLS inside its own packets, over UDP or TCP (openvpn.go).

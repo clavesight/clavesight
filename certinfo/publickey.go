@@ -17,11 +17,9 @@ import (
 
 // PublicKeyReport describes a certificate's public key.
 type PublicKeyReport struct {
-	Algorithm      string `json:"algorithm"`
-	Bits           int    `json:"bits,omitempty"`
-	Curve          string `json:"curve,omitempty"`
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
+	Algorithm string `json:"algorithm"`
+	Bits      int    `json:"bits,omitempty"`
+	Curve     string `json:"curve,omitempty"`
 }
 
 // DescribePublicKey says what kind of public key a certificate holds and

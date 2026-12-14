@@ -71,8 +71,6 @@ func (s *Scanner) Scan() *ikereport.Report {
 	}
 	report := &ikereport.Report{
 		IKEv1:                  "not detected",
-		NonCompliant:           []string{},
-		NotCoveredByPolicy:     []string{},
 		KeyExchange:            []ikereport.AlgorithmReport{},
 		PostQuantumKeyExchange: []ikereport.AlgorithmReport{},
 		Encryption:             []ikereport.AlgorithmReport{},

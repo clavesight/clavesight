@@ -269,6 +269,55 @@ clavesight -format json example.com 443 > example.json
 clavesight -format cbom example.com 443 > example.cbom.json
 ```
 
+### The JSON report: facts and verdicts
+
+The JSON report has two layers. Everything outside `verdicts` is what the
+scan saw: the algorithms offered, the certificates, the software found.
+`verdicts` is what the security policy says about it:
+
+```json
+{
+  "target": { "host": "example.com", "port": "443" },
+  "tls": { "key_exchange": { "tls13_groups": [ { "name": "X25519MLKEM768" } ] } },
+  "verdicts": {
+    "policy": { "name": "clavesight built-in policy", "source": "built-in" },
+    "tls": {
+      "items": [
+        { "part": "tls13_group", "item": "X25519MLKEM768", "classification": "recommended" }
+      ],
+      "compliant": ["TLS 1.3 key exchange group: X25519MLKEM768 (recommended)"],
+      "non_compliant": [],
+      "not_covered": []
+    }
+  }
+}
+```
+
+Each entry of `items` says what it judges: `part` is the list it is in
+(`protocol_version`, `cipher_suite`, `tls13_group`, ...) and `item` is its
+own identity there (an algorithm's name, a cipher suite's version and name, a
+certificate's SHA-256 fingerprint, a file's path). Something the policy did
+not judge has no entry. `notes` holds the policy's own notes, such as what
+"quantum-vulnerable" means.
+
+A server's or client's report has one judgement for each protocol under
+`verdicts` (`tls`, `ssh`, `ike`, ...), and the policy's name beside them. A
+scan inside it (after a redirect, or over QUIC) has its own `verdicts`. A
+host report has a single judgement, with `items`, `non_compliant`,
+`not_covered`, `notes` and the policy's name directly under `verdicts`.
+
+For example, to list what is non-compliant on a server with
+[jq](https://jqlang.org):
+
+```sh
+clavesight -format json example.com 443 | jq -r '.verdicts.tls.non_compliant[]'
+```
+
+Up to version 0.4.0 the JSON gave each item's `classification` and `reason`
+beside its facts, with `policy`, `compliant`, `non_compliant` and
+`not_covered_by_policy` in each part of the report. Programs that read those
+need changing.
+
 `-format` takes `text` (the default), `markdown`, `html`, `json` or `cbom`;
 the readiness report (`-from`, below) can also be `csv`. Capitals are
 allowed (`-format JSON`).
@@ -442,7 +491,7 @@ a quantum computer?" as well as "is this still considered sound?". So:
   "quantum-vulnerable": broken by a quantum computer (Shor's algorithm);
   replace key exchange with ML-KEM, and signatures and certificates with
   ML-DSA or SLH-DSA. The JSON report of a scan that uses the word has this
-  explanation among its notes; the text, Markdown and web page reports
+  explanation among its verdicts' notes; the text, Markdown and web page reports
   leave it out.
 - **A hybrid key exchange passes.** X25519MLKEM768 and the other groups that
   pair a classical exchange with ML-KEM (and SSH's `sntrup761x25519-sha512`
@@ -505,7 +554,8 @@ what is already good before what needs to change. Each line says which of
 the two it is, and why something is only acceptable:
 `TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's
 algorithm halves its strength, so AES-256 is preferred)`. The JSON report has
-both lists, as `compliant` and `non_compliant`.
+both lists among its [verdicts](#the-json-report-facts-and-verdicts), as
+`compliant` and `non_compliant`.
 
 Both lists are in a fixed order: each kind of thing together (encryption,
 key exchange, cipher suites and so on), and within a kind best first, in
@@ -983,7 +1033,9 @@ A plain list can also be piped in: `cat servers.txt | clavesight -targets -`.
 
 ### Keeping a history
 
-`-save` adds every report to the end of a results file. clavesight checks
+`-save` adds every report to the end of a results file: the facts the scan
+found, without the policy's verdicts (`-check-policy` and future reports judge
+them afresh). clavesight checks
 the file can be written before it starts scanning, and creates it readable
 by its owner only (permissions 0600), because it lists every server, its
 weaknesses and the software on each machine. To let others read it, change

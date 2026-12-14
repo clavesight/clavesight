@@ -31,14 +31,12 @@ const serverBanner = "SSH-2.0-clavesight\r\n"
 // tell SSH from TLS) without losing them.
 func ScanClient(reader *bufio.Reader, writer io.Writer) *sshreport.ClientReport {
 	report := &sshreport.ClientReport{
-		KeyExchange:        []sshreport.AlgorithmReport{},
-		HostKeyAlgorithms:  []sshreport.AlgorithmReport{},
-		ExtensionMarkers:   []sshreport.AlgorithmReport{},
-		Encryption:         []sshreport.AlgorithmReport{},
-		MAC:                []sshreport.AlgorithmReport{},
-		Compression:        []sshreport.AlgorithmReport{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
+		KeyExchange:       []sshreport.AlgorithmReport{},
+		HostKeyAlgorithms: []sshreport.AlgorithmReport{},
+		ExtensionMarkers:  []sshreport.AlgorithmReport{},
+		Encryption:        []sshreport.AlgorithmReport{},
+		MAC:               []sshreport.AlgorithmReport{},
+		Compression:       []sshreport.AlgorithmReport{},
 		Notes: []string{
 			"Algorithms are listed in the client's order of preference.",
 			"The host key algorithms are those the client accepts from servers. Clients often put the types of keys they already know for this server first.",

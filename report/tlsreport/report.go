@@ -22,15 +22,6 @@ type Report struct {
 	// (see sessionfeatures.go). JSON and CBOM only; nil if not tested.
 	SessionFeatures *SessionFeatures `json:"session_features,omitempty"`
 
-	// Compliant summarises everything the security policy classified as
-	// recommended or acceptable, grouped in the same way as NonCompliant.
-	Compliant []string `json:"compliant"`
-	// NonCompliant summarises everything classified as non-compliant by
-	// the security policy; NotCoveredByPolicy lists anything the policy
-	// does not cover.
-	NonCompliant       []string `json:"non_compliant"`
-	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
-
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
 }
@@ -39,11 +30,9 @@ type Report struct {
 type VersionReport struct {
 	Version   string `json:"version"`
 	Supported bool   `json:"supported"`
-	// Primitives are the building blocks this is made of; Classification
-	// and Reason are filled in from the security policy.
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	// Primitives are the building blocks this is made of, which the
+	// security policy judges.
+	Primitives []string `json:"primitives,omitempty"`
 }
 
 // KeyExchangeReport lists how the server can agree a shared secret.
@@ -79,10 +68,8 @@ type KeyExchangeReport struct {
 // DHEGroupReport describes one finite-field Diffie-Hellman group the
 // server used, by the size of its prime.
 type DHEGroupReport struct {
-	Bits           int      `json:"bits"`
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	Bits       int      `json:"bits"`
+	Primitives []string `json:"primitives,omitempty"`
 }
 
 // GroupReport describes one key exchange group.
@@ -90,11 +77,9 @@ type GroupReport struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Type string `json:"type"`
-	// Primitives are the building blocks this is made of; Classification
-	// and Reason are filled in from the security policy.
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	// Primitives are the building blocks this is made of, which the
+	// security policy judges.
+	Primitives []string `json:"primitives,omitempty"`
 }
 
 // IsPostQuantum reports whether the group is a post-quantum one: ML-KEM on
@@ -113,11 +98,9 @@ type SignatureReport struct {
 type SchemeReport struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Primitives are the building blocks this is made of; Classification
-	// and Reason are filled in from the security policy.
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	// Primitives are the building blocks this is made of, which the
+	// security policy judges.
+	Primitives []string `json:"primitives,omitempty"`
 }
 
 // CipherSuiteListing lists the suites accepted for one TLS version, in the
@@ -156,11 +139,9 @@ type CipherSuiteReport struct {
 	Name           string `json:"name"`
 	KeyExchange    string `json:"key_exchange"`
 	Authentication string `json:"authentication"`
-	// Primitives are the building blocks this is made of; Classification
-	// and Reason are filled in from the security policy.
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	// Primitives are the building blocks this is made of, which the
+	// security policy judges.
+	Primitives []string `json:"primitives,omitempty"`
 }
 
 // CertificateReport describes one server certificate and its chain.
@@ -191,8 +172,6 @@ type CertificateReport struct {
 	// scanning machine did not trust among the roots host scans found.
 	SubjectKeyID      string            `json:"subject_key_id,omitempty"`
 	AuthorityKeyID    string            `json:"authority_key_id,omitempty"`
-	SignatureClass    string            `json:"signature_classification,omitempty"`
-	SignatureReason   string            `json:"signature_reason,omitempty"`
 	SHA256Fingerprint string            `json:"sha256_fingerprint"`
 	SeenDuring        []string          `json:"seen_during"`
 	TrustedBySystem   bool              `json:"trusted_by_system_roots"`
@@ -229,8 +208,6 @@ type ChainCertReport struct {
 	// how the root's key is known. Another machine may trust a different
 	// root for the same chain.
 	FromTrustStore    bool   `json:"from_trust_store,omitempty"`
-	SignatureClass    string `json:"signature_classification,omitempty"`
-	SignatureReason   string `json:"signature_reason,omitempty"`
 	SHA256Fingerprint string `json:"sha256_fingerprint"`
 
 	// Details: see CertificateReport.

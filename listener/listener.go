@@ -180,7 +180,6 @@ func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Polic
 		ListeningOn: listeningOn,
 		ConnectedAt: time.Now().UTC(),
 		Problems:    []string{},
-		Policy:      securityPolicy.Info(),
 	}
 	if host, port, err := net.SplitHostPort(client.String()); err == nil {
 		report.Client = netreport.ClientAddress{IPAddress: host, Port: port}

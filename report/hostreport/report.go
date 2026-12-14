@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/report/judgement"
-	"github.com/clavesight/clavesight/report/policyinfo"
 )
 
 // Report is the result of scanning one machine. Its JSON form is what
@@ -13,7 +12,7 @@ import (
 type Report struct {
 	// Verdicts is what the policy says about this report. The policy makes
 	// it and never changes the report itself; the writers read both.
-	Verdicts *judgement.Report `json:"-"`
+	Verdicts *judgement.Report `json:"verdicts,omitempty"`
 
 	// Mode is always "host", so JSON readers can tell these reports from
 	// server reports and client reports ("client").
@@ -143,19 +142,11 @@ type Report struct {
 	JavaLibraries  []JavaLibrary   `json:"java_libraries"`
 	DiskSearch     *DiskSearch     `json:"disk_search,omitempty"`
 
-	// NonCompliant summarises everything the policy classified as
-	// non-compliant, one line each, and NotCoveredByPolicy everything it
-	// has no rule for.
-	NonCompliant       []string `json:"non_compliant"`
-	NotCoveredByPolicy []string `json:"not_covered_by_policy"`
-
 	// Notes explain the results; Problems are things that went wrong
 	// during the scan (files that could not be read, and so on). Neither
 	// stops the scan.
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
-
-	Policy *policyinfo.Info `json:"policy"`
 }
 
 // Machine describes the scanned machine.
@@ -235,9 +226,6 @@ type Library struct {
 	// program runs (plugins) are not seen this way. Empty if none, or if
 	// the disk search did not run.
 	LinkedBy []string `json:"linked_by,omitempty"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // Package is an installed package, as the system's package manager names
@@ -280,12 +268,6 @@ type SSHServer struct {
 	// KeyExchange lists the names the setting allows or adds, classified,
 	// unless they come from the crypto policy (listed there).
 	KeyExchange []Algorithm `json:"key_exchange"`
-
-	// Classification and Reason judge sshd itself on the key exchanges it
-	// really uses (its built-in list or what the setting makes of it), as
-	// the readiness answer works them out. Empty when that is not known.
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 
 	// HostKeyAlgorithmsSetting is HostKeyAlgorithms as written ("" if not
 	// set: sshd's default, every algorithm for its host keys), in
@@ -362,12 +344,6 @@ type SSHClient struct {
 	MACsSetting    string      `json:"macs_setting,omitempty"`
 	MACsSetIn      string      `json:"macs_set_in,omitempty"`
 	MACs           []Algorithm `json:"macs"`
-
-	// Classification and Reason judge ssh itself on the key exchanges it
-	// really uses (its built-in list or what the setting makes of it), as
-	// the readiness answer works them out. Empty when that is not known.
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 
 	// HostAuthorities are the "@cert-authority" lines of the machine's
 	// known hosts file: keys of authorities whose host certificates the
@@ -547,9 +523,7 @@ type DotNetProgram struct {
 	Config string `json:"config,omitempty"`
 	Why    string `json:"why"`
 
-	Primitives     []string `json:"primitives"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // DotNetSetting is the values for one runtime and kind of program: "1",
@@ -613,20 +587,16 @@ type SChannelEntry struct {
 	Status  string `json:"status"`
 	Setting string `json:"setting"`
 
-	Primitives     []string `json:"primitives"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // SChannelKeySize is a smallest key size SChannel accepts. It is
 // classified only when suites that use it are on.
 type SChannelKeySize struct {
-	Name           string   `json:"name"` // "Diffie-Hellman, as a client"
-	Bits           int      `json:"bits"`
-	Setting        string   `json:"setting"`
-	Primitives     []string `json:"primitives"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	Name       string   `json:"name"` // "Diffie-Hellman, as a client"
+	Bits       int      `json:"bits"`
+	Setting    string   `json:"setting"`
+	Primitives []string `json:"primitives"`
 }
 
 // WindowsCrypto describes Windows' own cryptography.
@@ -658,10 +628,8 @@ type CNGAlgorithm struct {
 
 // Algorithm is one algorithm a setting allows.
 type Algorithm struct {
-	Name           string   `json:"name"`
-	Primitives     []string `json:"primitives"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
+	Name       string   `json:"name"`
+	Primitives []string `json:"primitives"`
 }
 
 // OpenSSLConfig is what matters in one openssl.cnf file.
@@ -738,9 +706,6 @@ type Java struct {
 	CapabilitiesNote string   `json:"capabilities_note,omitempty"`
 	Primitives       []string `json:"primitives"`
 
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-
 	// FollowsCryptoPolicy is "yes", "no" or "not applicable" (no crypto
 	// policy on this machine); CryptoPolicyHow says how java.config is
 	// brought in.
@@ -771,9 +736,6 @@ type JavaCheck struct {
 	Status     string   `json:"status"` // "disabled", "partly disabled" or "allowed"
 	Detail     string   `json:"detail,omitempty"`
 	Primitives []string `json:"primitives"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // GoProgram is a program written in Go, found by the disk search (see
@@ -799,9 +761,6 @@ type GoProgram struct {
 	Capabilities []string `json:"capabilities"`
 	Primitives   []string `json:"primitives"`
 
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-
 	Checks []GoCheck `json:"checks"`
 }
 
@@ -812,9 +771,6 @@ type GoCheck struct {
 	Setting    string   `json:"setting"` // what decides it: "tls10server=1" or "Go 1.21 default"
 	Status     string   `json:"status"`  // "allowed" or "disabled"
 	Primitives []string `json:"primitives"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // JavaLibrary is a cryptography library found inside a Java archive (JAR,
@@ -841,13 +797,6 @@ type JavaLibrary struct {
 
 	IdentifiedBy string   `json:"identified_by"`
 	Capabilities []string `json:"capabilities"`
-
-	// Classification and Reason: the policy's verdict, for Bouncy
-	// Castle's algorithms part (bcprov, bc-fips) and TLS part (bctls,
-	// bctls-fips) only; empty for the other parts, which use those
-	// algorithms, and other libraries.
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
 }
 
 // DiskSearch says what the disk search covered.
@@ -905,4 +854,12 @@ func (i TPM) String() string {
 		text += ", firmware " + i.Firmware
 	}
 	return text
+}
+
+// Facts gives the report without the policy's verdicts, as a results file
+// saves it: a copy. The report itself is not changed.
+func (r *Report) Facts() *Report {
+	facts := *r
+	facts.Verdicts = nil
+	return &facts
 }

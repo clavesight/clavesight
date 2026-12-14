@@ -83,14 +83,12 @@ var vendorIDNames = map[string]string{
 // understood, and the reply gets the marker too.
 func ScanClient(datagram []byte) (*ikereport.ClientReport, []byte) {
 	report := &ikereport.ClientReport{
-		Proposals:          []ikereport.ClientProposal{},
-		SignatureHashes:    []ikereport.AlgorithmReport{},
-		Features:           []string{},
-		VendorIDs:          []string{},
-		NonCompliant:       []string{},
-		NotCoveredByPolicy: []string{},
-		Notes:              []string{},
-		Problems:           []string{},
+		Proposals:       []ikereport.ClientProposal{},
+		SignatureHashes: []ikereport.AlgorithmReport{},
+		Features:        []string{},
+		VendorIDs:       []string{},
+		Notes:           []string{},
+		Problems:        []string{},
 	}
 
 	marker := len(datagram) >= 4 && string(datagram[:4]) == string(nonESPMarker)

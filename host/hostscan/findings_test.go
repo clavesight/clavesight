@@ -27,21 +27,22 @@ func TestClassifyOpenSSH(t *testing.T) {
 			{Protocol: "SSH", Path: "/etc/ssh/ssh_config", PostQuantum: hostreport.ReadyNo},
 		}},
 	}
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 
-	if got := report.SSHServers[0].Classification; got != policy.Recommended {
+	if got := class(report, hostreport.PartOpenSSHServer, report.SSHServers[0].Path); got != policy.Recommended {
 		t.Errorf("OpenSSH server 10.0: got %q, want %q", got, policy.Recommended)
 	}
-	if got := report.SSHServers[1].Classification; got != "" {
+	if got := class(report, hostreport.PartOpenSSHServer, report.SSHServers[1].Path); got != "" {
 		t.Errorf("OpenSSH server with no answer: got %q, want nothing", got)
 	}
 	client := report.SSHClients[0]
-	if client.Classification != policy.NonCompliant || client.Reason == "" {
-		t.Errorf("OpenSSH client 8.4: got %q (%q), want %q with a reason", client.Classification, client.Reason, policy.NonCompliant)
+	verdict := report.Verdicts.Of(hostreport.PartOpenSSHClient, client.Path)
+	if verdict.Classification != policy.NonCompliant || verdict.Reason == "" {
+		t.Errorf("OpenSSH client 8.4: got %q (%q), want %q with a reason", verdict.Classification, verdict.Reason, policy.NonCompliant)
 	}
-	want := hostreport.OpenSSHClientItem(client) + " (" + client.Reason + ")"
-	if !slices.Contains(report.NonCompliant, want) {
-		t.Errorf("findings %q lack %q", report.NonCompliant, want)
+	want := hostreport.OpenSSHClientItem(client) + " (" + verdict.Reason + ")"
+	if !slices.Contains(report.Verdicts.NonCompliant, want) {
+		t.Errorf("findings %q lack %q", report.Verdicts.NonCompliant, want)
 	}
 }
 
@@ -54,17 +55,19 @@ func TestClassifyBouncyCastle(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/soapui/lib/bcprov-jdk15on-1.64.jar", Capabilities: []string{}},
 		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.80", Archive: "/c.jar"},
 	}}
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 
 	want := []string{policy.Recommended, policy.NonCompliant, ""}
 	for i, l := range report.JavaLibraries {
-		if l.Classification != want[i] {
-			t.Errorf("%s %s (%s): got %q, want %q", l.Name, l.Version, l.Artifact, l.Classification, want[i])
+		got := class(report, hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l))
+		if got != want[i] {
+			t.Errorf("%s %s (%s): got %q, want %q", l.Name, l.Version, l.Artifact, got, want[i])
 		}
 	}
 	old := report.JavaLibraries[1]
-	if item := hostreport.JavaLibraryItem(old) + " (" + old.Reason + ")"; !slices.Contains(report.NonCompliant, item) {
-		t.Errorf("findings %q lack %q", report.NonCompliant, item)
+	reason := report.Verdicts.Of(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(old)).Reason
+	if item := hostreport.JavaLibraryItem(old) + " (" + reason + ")"; !slices.Contains(report.Verdicts.NonCompliant, item) {
+		t.Errorf("findings %q lack %q", report.Verdicts.NonCompliant, item)
 	}
 }
 
@@ -81,7 +84,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", Capabilities: []string{"ML-KEM"}},
 	}}
 	summariseReadiness(report, nil, nil)
-	policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default().JudgeHost(report)
 
 	got := []string{}
 	for _, part := range report.PQReadiness.Parts {
@@ -101,8 +104,15 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 	}
 	verdicts := []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.NonCompliant, policy.Recommended}
 	for i, l := range report.JavaLibraries {
-		if l.Classification != verdicts[i] {
-			t.Errorf("%s (%s): got %q, want %q", l.Version, l.Artifact, l.Classification, verdicts[i])
+		got := class(report, hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l))
+		if got != verdicts[i] {
+			t.Errorf("%s (%s): got %q, want %q", l.Version, l.Artifact, got, verdicts[i])
 		}
 	}
+}
+
+// class is the policy's classification of one item of a judged report, ""
+// if it was not judged.
+func class(report *hostreport.Report, part, item string) string {
+	return report.Verdicts.Of(part, item).Classification
 }

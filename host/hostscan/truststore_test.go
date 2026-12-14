@@ -112,7 +112,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	}
 	got := []string{}
 	for _, r := range store.Roots {
-		got = append(got, r.Subject+"|"+r.PublicKey.Classification+"|"+r.Source+"|"+r.AddedFrom)
+		got = append(got, r.Subject+"|"+class(report, hostreport.PartTrustedRoot, r.SHA256Fingerprint)+"|"+r.Source+"|"+r.AddedFrom)
 	}
 	want := "CN=Public Ed25519 Root|acceptable|distribution|" +
 		",CN=Public P-256 Root|non-compliant|distribution|" +
@@ -122,10 +122,10 @@ func TestTrustStoresRHEL(t *testing.T) {
 	}
 
 	// One finding for the P-256 root, naming the store once.
-	findings := strings.Join(report.NonCompliant, "\n")
+	findings := strings.Join(report.Verdicts.NonCompliant, "\n")
 	if !strings.Contains(findings, "Trusted root CA CN=Public P-256 Root (ECDSA P-256 key) in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (P-256") ||
 		strings.Count(findings, "Trusted root CA") != 1 {
-		t.Errorf("findings: %v", report.NonCompliant)
+		t.Errorf("findings: %v", report.Verdicts.NonCompliant)
 	}
 
 	if len(report.RefusedCAs) != 1 || report.RefusedCAs[0].Path != "/etc/pki/ca-trust/source/blocklist" || report.RefusedCAs[0].Count != 1 {

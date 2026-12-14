@@ -77,7 +77,7 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	// Scanned and Policy end the details table, as in every report.
 	rows = append(rows,
 		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.UTC().Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
-		[]string{"Policy:", policyText(report.Policy)},
+		[]string{"Policy:", policyText(orNotJudged(report.Verdicts).Policy)},
 	)
 	table(&text, 0, rows)
 

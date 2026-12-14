@@ -58,7 +58,7 @@ func TestScanThisMachine(t *testing.T) {
 			t.Errorf("loopback or link-local address listed: %s", address)
 		}
 	}
-	if report.Policy == nil || report.Policy.Name == "" {
+	if report.Verdicts.Policy == nil || report.Verdicts.Policy.Name == "" {
 		t.Error("no policy recorded")
 	}
 
@@ -120,7 +120,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 
 	libraries := []string{}
 	for _, l := range report.Libraries {
-		libraries = append(libraries, l.Name+" "+l.UpstreamVersion+" "+l.Classification+" "+l.Description)
+		libraries = append(libraries, l.Name+" "+l.UpstreamVersion+" "+class(report, hostreport.PartLibrary, l.Path)+" "+l.Description)
 	}
 	if got := strings.Join(libraries, "; "); got != "GnuTLS 3.6.16 non-compliant ; OpenSSL 1.1.1k non-compliant FIPS build" {
 		t.Errorf("libraries: %s", got)
@@ -130,27 +130,27 @@ func TestScanSampleRHEL8(t *testing.T) {
 	if c == nil {
 		t.Fatal("no crypto policy")
 	}
-	names := func(list []hostreport.Algorithm) string {
+	names := func(part string, list []hostreport.Algorithm) string {
 		parts := []string{}
 		for _, a := range list {
-			parts = append(parts, a.Name+"="+a.Classification)
+			parts = append(parts, a.Name+"="+class(report, part, a.Name))
 		}
 		return strings.Join(parts, ", ")
 	}
-	if got := names(c.TLSVersions); got != "TLS 1.2=non-compliant, TLS 1.3=recommended" {
+	if got := names(hostreport.PartPolicyTLSVersion, c.TLSVersions); got != "TLS 1.2=non-compliant, TLS 1.3=recommended" {
 		t.Errorf("versions: %s", got)
 	}
 	if len(c.TLSGroups) != 0 || !strings.Contains(c.TLSGroupsNote, "OpenSSL's own default") {
 		t.Errorf("groups: %v %q", c.TLSGroups, c.TLSGroupsNote)
 	}
-	if got := names(c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=non-compliant, ed25519=non-compliant, rsa_pkcs1_sha1 (legacy)=non-compliant" {
+	if got := names(hostreport.PartPolicyTLSScheme, c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=non-compliant, ed25519=non-compliant, rsa_pkcs1_sha1 (legacy)=non-compliant" {
 		t.Errorf("signatures: %s", got)
 	}
-	if got := names(c.SSHServerKeyExchange); got != "curve25519-sha256=non-compliant, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
+	if got := names(hostreport.PartPolicySSHKex, c.SSHServerKeyExchange); got != "curve25519-sha256=non-compliant, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
 		t.Errorf("SSH key exchange: %s", got)
 	}
 
-	all := strings.Join(report.NonCompliant, "\n")
+	all := strings.Join(report.Verdicts.NonCompliant, "\n")
 	// Everything about the crypto policy is one line; what fails only as
 	// classical public-key cryptography is named together at its end.
 	for _, want := range []string{"Library: OpenSSL 1.1.1k", "Crypto policy DEFAULT: allows ",
@@ -162,15 +162,15 @@ func TestScanSampleRHEL8(t *testing.T) {
 			t.Errorf("non-compliant list lacks %q:\n%s", want, all)
 		}
 	}
-	if len(report.NotCoveredByPolicy) != 1 || !strings.Contains(report.NotCoveredByPolicy[0], "made-up-kex") {
-		t.Errorf("not covered: %v", report.NotCoveredByPolicy)
+	if len(report.Verdicts.NotCovered) != 1 || !strings.Contains(report.Verdicts.NotCovered[0], "made-up-kex") {
+		t.Errorf("not covered: %v", report.Verdicts.NotCovered)
 	}
 
 	if len(report.Java) != 1 {
 		t.Fatalf("Java: %+v", report.Java)
 	}
 	j := report.Java[0]
-	if j.Version != "17.0.21.1" || j.Classification != "non-compliant" || j.FollowsCryptoPolicy != "yes" {
+	if j.Version != "17.0.21.1" || class(report, hostreport.PartJava, j.Path) != "non-compliant" || j.FollowsCryptoPolicy != "yes" {
 		t.Errorf("Java: %+v", j)
 	}
 	// java.config replaces the TLS list, which no longer refuses TLS_RSA_*.
@@ -178,7 +178,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 		t.Errorf("no TLS_RSA finding:\n%s", all)
 	}
 	for _, check := range j.Checks {
-		if check.Status == "disabled" && check.Classification != "" {
+		if check.Status == "disabled" && class(report, hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)) != "" {
 			t.Errorf("a disabled check was classified: %+v", check)
 		}
 	}
@@ -295,10 +295,10 @@ func TestScanSampleDiskSearch(t *testing.T) {
 		t.Fatalf("Go programs: %+v", report.GoPrograms)
 	}
 	g := report.GoPrograms[0]
-	if g.Path != "/opt/vendor/bin-tool" || !g.UsesTLS || g.Classification == "" || len(g.Checks) == 0 {
+	if g.Path != "/opt/vendor/bin-tool" || !g.UsesTLS || class(report, hostreport.PartGoProgram, g.Path) == "" || len(g.Checks) == 0 {
 		t.Errorf("Go program: %+v", g)
 	}
-	if !strings.Contains(strings.Join(report.NonCompliant, "\n"), "Library: OpenSSL 1.1.1w") {
-		t.Errorf("bundled OpenSSL 1.1 not flagged:\n%s", strings.Join(report.NonCompliant, "\n"))
+	if !strings.Contains(strings.Join(report.Verdicts.NonCompliant, "\n"), "Library: OpenSSL 1.1.1w") {
+		t.Errorf("bundled OpenSSL 1.1 not flagged:\n%s", strings.Join(report.Verdicts.NonCompliant, "\n"))
 	}
 }

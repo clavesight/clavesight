@@ -45,8 +45,6 @@ type MachineCertificate struct {
 	PublicKey          certinfo.PublicKeyReport  `json:"public_key"`
 	SignatureAlgorithm string                    `json:"signature_algorithm"`
 	IssuerKey          *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
-	SignatureClass     string                    `json:"signature_classification,omitempty"`
-	SignatureReason    string                    `json:"signature_reason,omitempty"`
 
 	// Chain is the issuers above it found in the machine's stores, nearest
 	// first, up to a root. ChainComplete says the last one is a root.
@@ -89,8 +87,6 @@ type CertificateLink struct {
 	Root               bool                     `json:"root,omitempty"`
 	PublicKey          certinfo.PublicKeyReport `json:"public_key"`
 	SignatureAlgorithm string                   `json:"signature_algorithm"`
-	SignatureClass     string                   `json:"signature_classification,omitempty"`
-	SignatureReason    string                   `json:"signature_reason,omitempty"`
 
 	// The rest of the certificate, as for MachineCertificate. JSON and
 	// CBOM only.
