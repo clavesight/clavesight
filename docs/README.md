@@ -1035,7 +1035,8 @@ A plain list can also be piped in: `cat servers.txt | clavesight -targets -`.
 
 `-save` adds every report to the end of a results file: the facts the scan
 found, without the policy's verdicts (`-check-policy` and future reports judge
-them afresh). clavesight checks
+them afresh; the environment CBOM below uses them only to say which login keys
+are poor, with the policy given with `-policy` or the built-in one). clavesight checks
 the file can be written before it starts scanning, and creates it readable
 by its owner only (permissions 0600), because it lists every server, its
 weaknesses and the software on each machine. To let others read it, change
@@ -1893,8 +1894,15 @@ line (often an e-mail address) is not kept. An `AuthorizedKeysCommand` is
 named but never run. Other users' files can only be read as root; without
 it, the report says how many users' files could not be read. When
 `sshd_config` itself cannot be read, sshd's default files are assumed and
-the report says so. In JSON this is `authorized_keys` under the SSH server;
-in the CBOM it is the server's properties `clavesight:ssh-authorized-keys`,
+the report says so. In JSON this is `authorized_keys` under the SSH server.
+Its `user_keys` list holds every key that can log in, by user, file and
+kind, with its line numbers, so that the results can be judged again with
+another policy: a saved report or results file therefore names every user
+who has a key, not only those with poor ones. The poor ones are those with
+a verdict under the part `poor_authorized_key` in the report's
+[`verdicts`](#the-json-report-facts-and-verdicts) (the item is the kind of
+key, such as "RSA 1024 bits"). Versions up to 0.4.0 wrote only the poor
+keys, as `poor`; results they saved are still read. In the CBOM it is the server's properties `clavesight:ssh-authorized-keys`,
 `clavesight:ssh-poor-authorized-keys` and
 `clavesight:ssh-authorized-authority`.
 

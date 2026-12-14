@@ -845,14 +845,9 @@ func classifySSHSymmetric(p *Policy, f *hostFindings, ciphersSetIn, who string, 
 	}
 }
 
-// JudgeLoginKey is the policy's verdict on a key that can log in.
-func (p *Policy) JudgeLoginKey(algorithm string, bits int, curve string) Verdict {
-	return p.ClassifyAs(ProtocolSSH, UseEndEntity, certinfo.KeyText(algorithm, bits, curve),
-		certinfo.KeyPrimitives(algorithm, bits, curve))
-}
-
-// classifyAuthorizedKeys classifies the lists sortAuthorizedKeys made of
-// the keys that can log in.
+// classifyAuthorizedKeys classifies the keys that can log in: each kind,
+// each certificate authority, and of the keys listed by user those that
+// are poor (see IsPoorKey), which alone get a verdict and a finding.
 func classifyAuthorizedKeys(a *hostreport.AuthorizedKeys, p *Policy, f *hostFindings) {
 	judge := func(use, algorithm string, bits int, curve string) Verdict {
 		return p.ClassifyAs(ProtocolSSH, use, certinfo.KeyText(algorithm, bits, curve),
@@ -863,9 +858,11 @@ func classifyAuthorizedKeys(a *hostreport.AuthorizedKeys, p *Policy, f *hostFind
 		verdict := judge(UseEndEntity, kind.Algorithm, kind.Bits, kind.Curve)
 		f.judge(hostreport.PartAuthorizedKind, kind.Key, verdict)
 	}
-	for i := range a.Poor {
-		k := &a.Poor[i]
+	for _, k := range a.ByUser() {
 		verdict := judge(UseEndEntity, k.Algorithm, k.Bits, k.Curve)
+		if !IsPoorKey(verdict) {
+			continue
+		}
 		f.judge(hostreport.PartPoorAuthorized, k.Key, verdict)
 		f.noteAbout("SSH authorized keys of "+k.User+" in "+k.File, "key "+k.Key, verdict)
 	}

@@ -52,7 +52,7 @@ const (
 	PartHostCA            = "ssh_host_ca"                    // AuthorityItem
 
 	PartAuthorizedKind      = "authorized_key_kind"      // AuthorizedKeyKind.Key
-	PartPoorAuthorized      = "poor_authorized_key"      // PoorAuthorizedKeys.Key
+	PartPoorAuthorized      = "poor_authorized_key"      // UserKey.Key, poor keys only
 	PartAuthorizedAuthority = "authorized_authority_key" // AuthorizedAuthority.Key
 
 	// SChannel's protocol versions are per side: ProtocolSideItem.

@@ -97,7 +97,7 @@ func netCommand(args []string) {
 
 	// -from: no scanning, just report on a results file.
 	if o.fromFile != "" {
-		runFromResults(o)
+		runFromResults(o, securityPolicy)
 		return
 	}
 
@@ -164,7 +164,7 @@ func save(path string, record results.Record) error {
 // post-quantum readiness report (format text, html, csv, markdown or json), or one
 // environment-wide CBOM (format cbom). site, if given, keeps only the
 // results of that site.
-func printFromResults(path, site, format string, compact bool) error {
+func printFromResults(path, site, format string, compact bool, securityPolicy *policy.Policy) error {
 	records, warnings, err := results.Read(path)
 	for _, warning := range warnings {
 		fmt.Fprintln(os.Stderr, "warning:", warning)
@@ -187,14 +187,19 @@ func printFromResults(path, site, format string, compact bool) error {
 		fmt.Fprintf(os.Stderr, "; %s whose latest scan failed", wording.Count(len(failed), "target"))
 	}
 	fmt.Fprintln(os.Stderr, ".")
-	return writeFromResults(os.Stdout, servers, clients, hosts, failed, path, format, compact)
+	return writeFromResults(os.Stdout, servers, clients, hosts, failed, path, format, compact, securityPolicy)
 }
 
 // writeFromResults writes what printFromResults prints, from the newest
 // records (as results.Latest picks them) to w. source names where they came
 // from, for the report.
-func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool) error {
+func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool, securityPolicy *policy.Policy) error {
 	if format == formatCBOM {
+		// A record holds no verdicts, and the CBOM needs the policy's to
+		// say which login keys are poor.
+		for _, record := range hosts {
+			record.Host.Verdicts = securityPolicy.JudgeHost(record.Host)
+		}
 		return writeJSON(w, cbom.BuildEnvironment(servers, clients, hosts, failed, source), compact)
 	}
 	report := estate.Build(servers, clients, hosts, failed, source)

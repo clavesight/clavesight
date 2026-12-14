@@ -218,9 +218,9 @@ func writeAuthorizedKeys(text *document, a *hostreport.AuthorizedKeys, v *judgem
 		summary += ": " + strings.Join(counts, ", ")
 	}
 	line(text, 6, summary+". Files: "+a.Files+".")
-	if len(a.Poor) > 0 {
+	if poor := a.PoorKeys(v); len(poor) > 0 {
 		rows := [][]string{}
-		for _, k := range a.Poor {
+		for _, k := range poor {
 			lines := []string{}
 			for _, n := range k.Lines {
 				lines = append(lines, fmt.Sprint(n))

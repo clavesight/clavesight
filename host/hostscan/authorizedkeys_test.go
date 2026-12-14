@@ -63,14 +63,14 @@ func TestAuthorizedKeys(t *testing.T) {
 
 	a, keys := readAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "")
 	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
-	sortAuthorizedKeys(map[*hostreport.AuthorizedKeys][]authorizedKey{a: keys}, policy.Default())
+	sortAuthorizedKeys(map[*hostreport.AuthorizedKeys][]authorizedKey{a: keys})
 	report.Verdicts = policy.Default().JudgeHost(report)
 
 	if a.Users != 3 || a.Keys != 6 {
 		t.Errorf("users %d, keys %d", a.Users, a.Keys)
 	}
 	got := []string{}
-	for _, p := range a.Poor {
+	for _, p := range a.PoorKeys(report.Verdicts) {
 		got = append(got, fmt.Sprint(p.User, "|", p.Key, "|", p.File, "|", p.Lines))
 	}
 	want := []string{
@@ -80,6 +80,16 @@ func TestAuthorizedKeys(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("poor keys:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// Every key is recorded, so that another policy can find its own poor
+	// ones; the report no longer writes "poor".
+	if len(a.UserKeys) <= len(a.PoorKeys(report.Verdicts)) || a.Poor != nil {
+		t.Errorf("user keys %+v, poor %+v", a.UserKeys, a.Poor)
+	}
+	// A result saved by an earlier version has only the poor ones.
+	old := &hostreport.AuthorizedKeys{Poor: a.PoorKeys(report.Verdicts)}
+	if got := old.PoorKeys(report.Verdicts); len(got) != len(old.Poor) {
+		t.Errorf("poor keys of an earlier result: %+v", got)
 	}
 	if len(a.Authorities) != 1 || a.Authorities[0].User != "carol" || a.Authorities[0].Key != "Ed25519" ||
 		class(report, hostreport.PartAuthorizedAuthority, a.Authorities[0].Key) != policy.Acceptable {

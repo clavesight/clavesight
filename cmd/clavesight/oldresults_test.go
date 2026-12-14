@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/estate"
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/results"
 )
 
@@ -110,7 +111,7 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	}
 	for _, format := range []string{"text", "markdown", "html", "csv", "json", "cbom"} {
 		var out bytes.Buffer
-		if err := writeFromResults(&out, servers, clients, hosts, failed, path, format, false); err != nil {
+		if err := writeFromResults(&out, servers, clients, hosts, failed, path, format, false, policy.Default()); err != nil {
 			t.Errorf("-from as %s: %v", format, err)
 			continue
 		}

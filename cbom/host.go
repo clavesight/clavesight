@@ -49,6 +49,7 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/judgement"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/wording"
@@ -78,7 +79,7 @@ func BuildHost(report *hostreport.Report) *BOM {
 	if report.CryptoPolicy != nil {
 		b.addCryptoPolicy(report.CryptoPolicy)
 	}
-	b.addSSHServers(report.SSHServers)
+	b.addSSHServers(report.SSHServers, report.Verdicts)
 	b.addSSHClients(report.SSHClients)
 	if report.WindowsCrypto != nil {
 		for _, f := range report.WindowsCrypto.SystemFiles {
@@ -1155,7 +1156,7 @@ func (b *builder) addVPN(v *hostreport.VPNSettings) {
 // addSSHServers adds, for each OpenSSH server, a protocol component pointing
 // at the algorithms its own sshd_config allows and the host keys it holds.
 // (Names that come from the crypto policy are added with the policy.)
-func (b *builder) addSSHServers(servers []hostreport.SSHServer) {
+func (b *builder) addSSHServers(servers []hostreport.SSHServer, verdicts *judgement.Report) {
 	for _, server := range servers {
 		refs := []string{}
 		for _, kex := range server.KeyExchange {
@@ -1205,7 +1206,7 @@ func (b *builder) addSSHServers(servers []hostreport.SSHServer) {
 				},
 			},
 			Properties: append([]Property{{"clavesight:source", strings.Join(server.Files, ", ")}},
-				authorizedKeyProperties(server.AuthorizedKeys)...),
+				authorizedKeyProperties(server.AuthorizedKeys, verdicts)...),
 		})
 	}
 }
@@ -1215,7 +1216,7 @@ func (b *builder) addSSHServers(servers []hostreport.SSHServer) {
 // (clavesight:ssh-authorized-keys), and only the poor ones by user
 // (clavesight:ssh-poor-authorized-keys) and the certificate authorities
 // (clavesight:ssh-authorized-authority).
-func authorizedKeyProperties(a *hostreport.AuthorizedKeys) []Property {
+func authorizedKeyProperties(a *hostreport.AuthorizedKeys, verdicts *judgement.Report) []Property {
 	if a == nil || (a.Keys == 0 && a.NotRead == 0) {
 		return nil
 	}
@@ -1231,7 +1232,7 @@ func authorizedKeyProperties(a *hostreport.AuthorizedKeys) []Property {
 		summary += "; the files of " + wording.Count(a.NotRead, "user") + " not read"
 	}
 	properties := []Property{{"clavesight:ssh-authorized-keys", summary}}
-	for _, k := range a.Poor {
+	for _, k := range a.PoorKeys(verdicts) {
 		properties = append(properties, Property{"clavesight:ssh-poor-authorized-keys",
 			fmt.Sprintf("%s: %d %s in %s", k.User, len(k.Lines), k.Key, k.File)})
 	}

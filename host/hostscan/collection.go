@@ -51,9 +51,8 @@ type collection struct {
 	serviceSigns [][]serviceSigns
 
 	// authorizedKeys keeps every key read from each SSH server's
-	// authorized keys files (authorizedkeys.go), for sortAuthorizedKeys
-	// (sortAuthorizedKeys) to sort once the policy is known. The report keeps only
-	// the sorted lists: a report read back from a file has no keys.
+	// authorized keys files (authorizedkeys.go), for
+	// sortAuthorizedKeys to sort into the report's lists.
 	authorizedKeys map[*hostreport.AuthorizedKeys][]authorizedKey
 }
 

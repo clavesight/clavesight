@@ -21,6 +21,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
@@ -74,7 +75,7 @@ func writeEveryReport(t *testing.T, file []byte) {
 		}
 		servers, clients, hosts, failed := results.Latest(chosen)
 		for _, format := range fromFormats {
-			writeFromResults(io.Discard, servers, clients, hosts, failed, path, format, false)
+			writeFromResults(io.Discard, servers, clients, hosts, failed, path, format, false, policy.Default())
 		}
 	}
 }

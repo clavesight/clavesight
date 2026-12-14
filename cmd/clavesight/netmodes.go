@@ -55,11 +55,11 @@ func runCheckPolicy(o *netOptions, securityPolicy *policy.Policy) {
 
 // runFromResults is -from: the readiness report (text, or -format html, csv,
 // markdown or json), or one CBOM (-format cbom), of a results file.
-func runFromResults(o *netOptions) {
+func runFromResults(o *netOptions, securityPolicy *policy.Policy) {
 	if len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveFile != "" {
 		usageError("-from reports on a results file: give it nothing to scan, and no -save")
 	}
-	if err := printFromResults(o.fromFile, o.site, o.format, o.compact); err != nil {
+	if err := printFromResults(o.fromFile, o.site, o.format, o.compact, securityPolicy); err != nil {
 		failed(err)
 	}
 }

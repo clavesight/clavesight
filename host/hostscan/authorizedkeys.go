@@ -28,7 +28,6 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/regularfile"
-	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/report/hostreport"
 	"golang.org/x/crypto/ssh"
@@ -53,7 +52,7 @@ const defaultAuthorizedKeysFile = ".ssh/authorized_keys .ssh/authorized_keys2"
 // readAuthorizedKeys reads every user's authorized keys files, as the
 // server's settings name them. It returns the counts for the report, and
 // every key read, which sortAuthorizedKeys sorts into the
-// report's lists once the policy is known.
+// report's lists.
 func readAuthorizedKeys(root, setting, command string) (*hostreport.AuthorizedKeys, []authorizedKey) {
 	result := &hostreport.AuthorizedKeys{Files: setting, Kinds: []hostreport.AuthorizedKeyKind{}}
 	if setting == "" {
@@ -225,18 +224,15 @@ func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve s
 	return kinds
 }
 
-// sortAuthorizedKeys sorts every key a fresh scan read (authorizedkeys.go)
-// into each SSH server's report: a key the policy rejects for a reason
-// other than being quantum-vulnerable is "poor" and listed by user; a
-// certificate authority is listed; the others are only counted by kind.
-// The policy then judges what is listed (policy/host.go). A report read back
-// from a file has no keys left to sort, so only its lists are classified
-// again.
-func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey, p *policy.Policy) {
+// sortAuthorizedKeys sorts every key a fresh scan read into each SSH
+// server's report: a certificate authority line is listed on its own, the
+// others by user, file and kind, and counted by kind. Which keys are poor
+// is decided later, by the policy (policy/host.go).
+func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey) {
 	for a, keys := range keysOf {
 		ordinary := []authorizedKey{}
-		poor := map[string]int{} // user, file and kind: place in a.Poor
-		a.Poor, a.Authorities = nil, nil
+		at := map[string]int{} // user, file and kind: place in a.UserKeys
+		a.UserKeys, a.Authorities = nil, nil
 		for _, k := range keys {
 			text := certinfo.KeyText(k.algorithm, k.bits, k.curve)
 			if k.authority {
@@ -245,18 +241,15 @@ func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey, p
 				continue
 			}
 			ordinary = append(ordinary, k)
-			if !policy.IsPoorKey(p.JudgeLoginKey(k.algorithm, k.bits, k.curve)) {
-				continue
-			}
 			id := k.user + "\x00" + k.file + "\x00" + text
-			i, seen := poor[id]
+			i, seen := at[id]
 			if !seen {
-				i = len(a.Poor)
-				poor[id] = i
-				a.Poor = append(a.Poor, hostreport.PoorAuthorizedKeys{User: k.user, File: k.file, Key: text,
+				i = len(a.UserKeys)
+				at[id] = i
+				a.UserKeys = append(a.UserKeys, hostreport.UserKey{User: k.user, File: k.file, Key: text,
 					Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
 			}
-			a.Poor[i].Lines = append(a.Poor[i].Lines, k.line)
+			a.UserKeys[i].Lines = append(a.UserKeys[i].Lines, k.line)
 		}
 		a.Kinds = kindsOf(ordinary, certinfo.KeyText)
 	}

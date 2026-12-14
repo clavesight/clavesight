@@ -130,8 +130,8 @@ func Scan(options Options) *hostreport.Report {
 	renameMounted(report, mounted)                                             // containers.go: before naming
 	release()
 	release = func() {}
-	nameContainers(report, options.root)                     // containers.go
-	sortAuthorizedKeys(found.authorizedKeys, options.Policy) // authorizedkeys.go: needs the policy
+	nameContainers(report, options.root)     // containers.go
+	sortAuthorizedKeys(found.authorizedKeys) // authorizedkeys.go
 	report.Verdicts = options.Policy.JudgeHost(report)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()
