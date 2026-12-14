@@ -427,7 +427,7 @@ func (p *Policy) classifyJavaLibraries(report *hostreport.Report, f *hostFinding
 		}
 		verdict := p.Classify(ProtocolHost, l.Name, []string{primitive})
 		l.Classification, l.Reason = verdict.Classification, verdict.Reason
-		f.judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryPath(*l), verdict)
+		f.judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(*l), verdict)
 		f.note(hostreport.JavaLibraryItem(*l), verdict)
 	}
 }

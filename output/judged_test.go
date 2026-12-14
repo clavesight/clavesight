@@ -11,3 +11,10 @@ func judged(verdicts ...[4]string) *judgement.Report {
 	}
 	return report
 }
+
+// judgedWith is judged with the non-compliant findings too.
+func judgedWith(nonCompliant []string, verdicts ...[4]string) *judgement.Report {
+	report := judged(verdicts...)
+	report.NonCompliant = nonCompliant
+	return report
+}

@@ -361,23 +361,28 @@ func TestWriteHostText(t *testing.T) {
 			OSID: "rhel", OSVersion: "9.9", MachineID: "0123456789abcdef", MachineIDSource: "system",
 			Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: "no"},
 		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
-			Package:        &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
-			Classification: "recommended"}},
-		NonCompliant: []string{}, Notes: []string{"a note"}, Problems: []string{},
+			Package: &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
+		}},
+		Verdicts: judged(
+			[4]string{hostreport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
+			[4]string{hostreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"},
+			[4]string{hostreport.PartPolicyTLSScheme, "rsa_pkcs1_sha1 (legacy)", "non-compliant", "SHA-1"},
+			[4]string{hostreport.PartTrustedRoot, "fine", "recommended"},
+			[4]string{hostreport.PartTrustedRoot, "p256", "non-compliant", "P-256 CA"}),
+		Notes: []string{"a note"}, Problems: []string{},
 		FIPSMode: "off", PackageManager: "rpm",
 		Packages: []hostreport.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.git65b74f7.el9"}},
 		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
-			TLSVersions:         []hostreport.Algorithm{{Name: "TLS 1.2", Classification: "acceptable", Reason: "TLS-1.2: TLS 1.3 is preferred"}},
+			TLSVersions:         []hostreport.Algorithm{{Name: "TLS 1.2"}},
 			TLSGroupsNote:       "not set by the policy: OpenSSL's own default groups apply",
-			TLSSignatureSchemes: []hostreport.Algorithm{{Name: "rsa_pkcs1_sha1 (legacy)", Classification: "non-compliant", Reason: "SHA-1"}}},
+			TLSSignatureSchemes: []hostreport.Algorithm{{Name: "rsa_pkcs1_sha1 (legacy)"}}},
 		OpenSSLConfigs: []hostreport.OpenSSLConfig{{Path: "/etc/pki/tls/openssl.cnf", Libraries: []string{"/usr/lib64/libcrypto.so.3"},
 			UsesCryptoPolicy: true, Providers: []string{"default"}, Includes: []string{"/etc/pki/tls/openssl.d"}}},
 		TrustStores: []hostreport.TrustStore{{Kind: "system", Path: "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
 			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, UsedBy: []string{"/usr/lib64/libcrypto.so.3"}, ExpiredLeftOut: 2,
 			Roots: []hostreport.TrustedRoot{
-				{Subject: "CN=Fine Root", PublicKey: certinfo.PublicKeyReport{Algorithm: "Ed25519", Classification: "recommended"}},
-				{Subject: "CN=P-256 Root", PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
-					Classification: "non-compliant", Reason: "P-256 CA"}}}}},
+				{Subject: "CN=Fine Root", SHA256Fingerprint: "fine", PublicKey: certinfo.PublicKeyReport{Algorithm: "Ed25519"}},
+				{Subject: "CN=P-256 Root", SHA256Fingerprint: "p256", PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}}}}},
 		RefusedCAs: []hostreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
 	var text strings.Builder
 	if err := WriteHostText(&text, report); err != nil {
@@ -536,23 +541,30 @@ func TestHostCryptographyFound(t *testing.T) {
 	report := &hostreport.Report{Mode: "host",
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
 		Libraries: []hostreport.Library{
-			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib/libcrypto.so.3", Classification: "recommended"},
-			{Name: "Libgcrypt", UpstreamVersion: "1.11.0", Path: "/usr/lib/libgcrypt.so.20", Capabilities: []string{"ML-KEM"}, Classification: "recommended"}},
+			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib/libcrypto.so.3"},
+			{Name: "Libgcrypt", UpstreamVersion: "1.11.0", Path: "/usr/lib/libgcrypt.so.20", Capabilities: []string{"ML-KEM"}}},
 		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/quiet", GoVersion: "go1.27.4"}},
 		JavaLibraries: []hostreport.JavaLibrary{
-			{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.80", Archive: "/usr/share/java/bcprov-1.80.jar", Classification: "recommended"},
+			{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.80", Archive: "/usr/share/java/bcprov-1.80.jar"},
 			{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcpkix-jdk18on", Version: "1.80", Archive: "/opt/app/bcpkix.jar"},
 			{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/app/shop.war", Inside: "WEB-INF/lib/bctls.jar",
-				Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}, Classification: "recommended"}},
+				Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}}},
 		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyPartly, SSH: hostreport.ReadyNone, Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 3.5.9", Path: "/usr/lib/libcrypto.so.3", PostQuantum: hostreport.ReadyYes, Why: "has ML-KEM"},
 			{Protocol: "TLS", What: "Bouncy Castle TLS 1.87 (bctls)", Path: "/opt/app/shop.war!WEB-INF/lib/bctls.jar", PostQuantum: hostreport.ReadyYes, Why: "offers X25519MLKEM768 first by default"},
 			{Protocol: "TLS", What: "Java 17.0.19", Path: "/usr/lib/jvm/java-17", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
 		TrustStores: []hostreport.TrustStore{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1,
-			Roots: []hostreport.TrustedRoot{{Subject: "CN=Our Root", Source: hostreport.SourceAddedLocally, AddedFrom: "/usr/local/share/ca-certificates",
-				PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable"}}}}},
+			Roots: []hostreport.TrustedRoot{{Subject: "CN=Our Root", Source: hostreport.SourceAddedLocally, SHA256Fingerprint: "ours", AddedFrom: "/usr/local/share/ca-certificates",
+				PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}}}}},
 		DiskSearch: &hostreport.DiskSearch{},
 		Problems:   []string{}}
+	recommended := func(part, item string) [4]string { return [4]string{part, item, "recommended"} }
+	report.Verdicts = judged(
+		recommended(hostreport.PartLibrary, "/usr/lib/libcrypto.so.3"),
+		recommended(hostreport.PartLibrary, "/usr/lib/libgcrypt.so.20"),
+		recommended(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(report.JavaLibraries[0])),
+		recommended(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(report.JavaLibraries[2])),
+		[4]string{hostreport.PartTrustedRoot, "ours", "acceptable"})
 	var out strings.Builder
 	if err := WriteHostText(&out, report); err != nil {
 		t.Fatal(err)
@@ -594,22 +606,23 @@ func TestHostCryptographyFound(t *testing.T) {
 // (an SSH host key is shown under SSH SERVER SETTINGS).
 func TestHostFindingsInTable(t *testing.T) {
 	java := hostreport.Java{Path: "/usr/lib/jvm/java-17", Version: "17.0.19",
-		Classification: "non-compliant", Reason: "Java-9-to-23: no post-quantum key exchange",
 		Checks: []hostreport.JavaCheck{
-			{Name: "SHA-1 handshake signatures", Status: "allowed", Classification: "non-compliant"},
+			{Name: "SHA-1 handshake signatures", Status: "allowed"},
 			{Name: "TLS 1.0", Status: "disabled"}}}
-	library := hostreport.Library{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/usr/lib/libcrypto.so.1.1",
-		Classification: "non-compliant", Reason: "OpenSSL-1.1: end of life; no post-quantum algorithms"}
+	library := hostreport.Library{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/usr/lib/libcrypto.so.1.1"}
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01"},
 		Libraries: []hostreport.Library{library}, Java: []hostreport.Java{java},
 		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyNo, Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 1.1.1n", Path: library.Path, PostQuantum: hostreport.ReadyNo, Why: "no ML-KEM before OpenSSL 3.5"},
 			{Protocol: "TLS", What: "Java 17.0.19", Path: java.Path, PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
-		NonCompliant: []string{
+		Verdicts: judgedWith([]string{
 			hostreport.LibraryItem(library) + " (OpenSSL-1.1: end of life; no post-quantum algorithms)",
 			hostreport.JavaItem(java) + " (Java-9-to-23: no post-quantum key exchange): allows SHA-1 handshake signatures (SHA-1: deprecated)",
 			"SSH server host key /etc/ssh/ssh_host_rsa_key: RSA 2048 (RSA, RSA-2048: quantum-vulnerable)",
 			"Something new: shown nowhere else"},
+			[4]string{hostreport.PartLibrary, library.Path, "non-compliant", "OpenSSL-1.1: end of life; no post-quantum algorithms"},
+			[4]string{hostreport.PartJava, java.Path, "non-compliant", "Java-9-to-23: no post-quantum key exchange"},
+			[4]string{hostreport.PartJavaCheck, hostreport.CheckItem(java.Path, "SHA-1 handshake signatures"), "non-compliant"}),
 		Problems: []string{}}
 	var out strings.Builder
 	if err := WriteHostText(&out, report); err != nil {
@@ -636,9 +649,9 @@ func TestHostFindingsInTable(t *testing.T) {
 // stores table.
 func TestHostTrustStoresOneRowPerRoot(t *testing.T) {
 	ours := hostreport.TrustedRoot{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", Source: hostreport.SourceAddedLocally,
-		AddedFrom: "/usr/local/share/ca-certificates", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096, Classification: "acceptable",
-			Reason: "RSA, RSA-4096: no post-quantum root CA exists yet"}}
+		AddedFrom: "/usr/local/share/ca-certificates", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}}
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{OS: "linux"}, Problems: []string{},
+		Verdicts: judged([4]string{hostreport.PartTrustedRoot, "ab12", "acceptable", "RSA, RSA-4096: no post-quantum root CA exists yet"}),
 		TrustStores: []hostreport.TrustStore{
 			{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1, Roots: []hostreport.TrustedRoot{ours},
 				AlsoAt: []string{"/usr/lib/ssl/cert.pem", "/opt/app/ca.pem"}, Links: []string{"/usr/lib/ssl/cert.pem"}},
@@ -713,13 +726,17 @@ func TestHostTrustStoreDifferences(t *testing.T) {
 func TestHostJavaTables(t *testing.T) {
 	checks := func(rsa string) []hostreport.JavaCheck {
 		return []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "disabled"},
-			{Name: "RSA key exchange", Status: rsa, Classification: "non-compliant"}}
+			{Name: "RSA key exchange", Status: rsa}}
 	}
 	report := &hostreport.Report{Mode: "host", Problems: []string{}, Java: []hostreport.Java{
 		{Path: "/usr/lib/jvm/java-11", Version: "11.0.20", Providers: []string{"SUN", "SunEC"}, Checks: checks("allowed"),
-			FollowsCryptoPolicy: "not applicable", Classification: "non-compliant", Reason: "Java-9-to-23: no post-quantum key exchange"},
+			FollowsCryptoPolicy: "not applicable"},
 		{Path: "/usr/lib/jvm/java-27", Version: "27.0.1", Checks: checks("disabled"),
-			FollowsCryptoPolicy: "not applicable", Classification: "recommended"}},
+			FollowsCryptoPolicy: "not applicable"}},
+		Verdicts: judged(
+			[4]string{hostreport.PartJava, "/usr/lib/jvm/java-11", "non-compliant", "Java-9-to-23: no post-quantum key exchange"},
+			[4]string{hostreport.PartJavaCheck, hostreport.CheckItem("/usr/lib/jvm/java-11", "RSA key exchange"), "non-compliant"},
+			[4]string{hostreport.PartJava, "/usr/lib/jvm/java-27", "recommended"}),
 		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "Java 11.0.20", Path: "/usr/lib/jvm/java-11", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
 			{Protocol: "TLS", What: "Java 27.0.1", Path: "/usr/lib/jvm/java-27", PostQuantum: hostreport.ReadyYes, Why: "TLS offers ML-KEM"}}}}
@@ -904,18 +921,21 @@ func TestWriteTextVNC(t *testing.T) {
 }
 
 func TestHostCertificateAndKeyFiles(t *testing.T) {
-	key := &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048, Classification: "non-compliant", Reason: "RSA, RSA-2048: quantum-vulnerable"}
+	key := &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01"},
 		CertificateFiles: []hostreport.CertificateFile{
 			{Path: "/etc/app/server.crt", Owner: "machine", Format: "PEM", Subject: "CN=app.example,O=Example", PublicKey: key,
-				SignatureAlgorithm: "SHA256-RSA", SignatureClass: "non-compliant", SignatureReason: "RSA, PKCS1-v1.5, SHA-256: quantum-vulnerable",
+				SignatureAlgorithm: "SHA256-RSA", SHA256Fingerprint: "cert",
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), PrivateKey: "key file next to it: server.key"},
 		},
 		KeyFiles: []hostreport.KeyFile{{Path: "/home/alice/.ssh/id_rsa", Owner: "user alice", Format: "OpenSSH", Algorithm: "RSA",
-			Bits: 3072, Encrypted: "yes", Classification: "non-compliant", Reason: "RSA, RSA-3072: quantum-vulnerable"}},
+			Bits: 3072, Encrypted: "yes"}},
 		FilesLeftOut: []hostreport.FilesLeftOut{{Reason: "in test and example folders", Files: 12}},
-		NonCompliant: []string{"Certificate file /etc/app/server.crt (app.example): key RSA 2048 bits, signature RSA with SHA-256 (quantum-vulnerable)"},
-		Problems:     []string{}}
+		Verdicts: judgedWith([]string{"Certificate file /etc/app/server.crt (app.example): key RSA 2048 bits, signature RSA with SHA-256 (quantum-vulnerable)"},
+			[4]string{hostreport.PartCertificateFileKey, "cert", "non-compliant", "RSA, RSA-2048: quantum-vulnerable"},
+			[4]string{hostreport.PartCertificateFileSig, "cert", "non-compliant", "RSA, PKCS1-v1.5, SHA-256: quantum-vulnerable"},
+			[4]string{hostreport.PartKeyFile, hostreport.KeyFileItem("/home/alice/.ssh/id_rsa", "RSA 3072 bits"), "non-compliant", "RSA, RSA-3072: quantum-vulnerable"}),
+		Problems: []string{}}
 	var out strings.Builder
 	if err := WriteHostText(&out, report); err != nil {
 		t.Fatal(err)

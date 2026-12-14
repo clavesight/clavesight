@@ -39,7 +39,7 @@ const (
 	PartSSHMAC       = "ssh_client_mac"
 	PartSSHDHostKey  = "sshd_host_key" // SSHHostKey.Path
 
-	PartJavaLibrary   = "java_library"   // JavaLibraryPath
+	PartJavaLibrary   = "java_library"   // JavaLibraryItem (one archive can hold several)
 	PartOpenSSHServer = "openssh_server" // SSHServer.Path
 	PartOpenSSHClient = "openssh_client" // SSHClient.Path
 

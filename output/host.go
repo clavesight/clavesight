@@ -14,6 +14,7 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/report/hostreport"
+	"github.com/clavesight/clavesight/report/judgement"
 	"github.com/clavesight/clavesight/wording"
 )
 
@@ -88,16 +89,16 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	writeDiskSearch(&text, report.DiskSearch)
 
 	others := writeCryptographyFound(&text, report)
-	writeDiskEncryption(&text, report.DiskEncryption, report.PQReadiness)
+	writeDiskEncryption(&text, report.DiskEncryption, report.PQReadiness, report.Verdicts)
 	writeHostPackages(&text, report.PackageManager, report.Packages)
 	if report.CryptoPolicy != nil {
-		writeCryptoPolicy(&text, report.CryptoPolicy)
+		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
 	}
-	writeSSHServers(&text, report.SSHServers)
-	writeSSHClients(&text, report.SSHClients)
-	writeVPN(&text, report.VPN, report.PQReadiness)
+	writeSSHServers(&text, report.SSHServers, report.Verdicts)
+	writeSSHClients(&text, report.SSHClients, report.Verdicts)
+	writeVPN(&text, report.VPN, report.PQReadiness, report.Verdicts)
 	if report.SChannel != nil {
-		writeSChannel(&text, report.SChannel)
+		writeSChannel(&text, report.SChannel, report.Verdicts)
 	}
 	if report.DotNet != nil {
 		writeDotNet(&text, report.DotNet)
@@ -106,18 +107,18 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 		writeWindowsCrypto(&text, report.WindowsCrypto)
 	}
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
-	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows")
-	writeCertificates(&text, report.Certificates)
+	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows", report.Verdicts)
+	writeCertificates(&text, report.Certificates, report.Verdicts)
 	writeCertificateFiles(&text, report)
 	writeStoreCertificates(&text, report)
-	writeKeyFiles(&text, report.KeyFiles)
+	writeKeyFiles(&text, report.KeyFiles, report.Verdicts)
 	writeSigningKeys(&text, report)
-	writeSecureBoot(&text, report.SecureBoot)
-	writeKernelKeys(&text, report.KernelKeys)
-	writeJava(&text, report.Java, report.PQReadiness)
+	writeSecureBoot(&text, report.SecureBoot, report.Verdicts)
+	writeKernelKeys(&text, report.KernelKeys, report.Verdicts)
+	writeJava(&text, report.Java, report.PQReadiness, report.Verdicts)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
-	writeList(&text, "NOTES", "", readableNotes(report.Notes))
+	writeList(&text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
 	writeList(&text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
 
 	return writeOut(w, &text)
@@ -141,15 +142,16 @@ func writeOtherFindings(text *document, report *hostreport.Report) {
 		}
 		return kept
 	}
-	writeList(text, "OTHER NON-COMPLIANT FINDINGS", "Non-compliant items not shown in the sections above.", other(report.NonCompliant))
-	writeList(text, "NOT COVERED BY POLICY", "Items the policy has no rule for, so they are neither compliant nor non-compliant.", other(report.NotCoveredByPolicy))
+	verdicts := orNotJudged(report.Verdicts)
+	writeList(text, "OTHER NON-COMPLIANT FINDINGS", "Non-compliant items not shown in the sections above.", other(verdicts.NonCompliant))
+	writeList(text, "NOT COVERED BY POLICY", "Items the policy has no rule for, so they are neither compliant nor non-compliant.", other(verdicts.NotCovered))
 }
 
 // shownInItsSection says whether a finding is shown, with its verdict, in
 // the section about it: the SSH settings, host keys and certificate
 // authority keys, the trust stores' roots, the machine's certificates, the
 // certificate and key files, the software-signing keys, the disks, the crypto policy and SChannel. The beginnings are those the
-// policy step writes (host/hostscan/apply.go).
+// policy step writes (policy/host.go).
 func shownInItsSection(finding string) bool {
 	for _, start := range []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ",
 		"SSH host certificate authority key in ", "SSH authorized keys of ", "Trusted root CA ", "Machine certificate ", "Certificate file ", "Certificate in Windows store ", "Private key file ", "Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures", "Disk encryption: ", "Disk unlock: ",
@@ -216,7 +218,7 @@ func writeDotNet(text *document, d *hostreport.DotNetFramework) {
 }
 
 // writeSChannel shows what Windows' own TLS allows, classified.
-func writeSChannel(text *document, s *hostreport.SChannel) {
+func writeSChannel(text *document, s *hostreport.SChannel, v *judgement.Report) {
 	heading(text, "SCHANNEL")
 	explain(text, "Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.")
 	table(text, 2, [][]string{
@@ -229,12 +231,11 @@ func writeSChannel(text *document, s *hostreport.SChannel) {
 	rows := [][]string{}
 	for i := 0; i+1 < len(s.Protocols); i += 2 {
 		server, client := s.Protocols[i], s.Protocols[i+1]
-		classification := server.Classification
-		reason := server.Reason
-		if classification == "" {
-			classification, reason = client.Classification, client.Reason
+		verdict := v.Of(hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(server.Name, server.Side))
+		if verdict.Classification == "" {
+			verdict = v.Of(hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(client.Name, client.Side))
 		}
-		rows = append(rows, []string{server.Name, server.Status, client.Status, classText(classification, reason)})
+		rows = append(rows, []string{server.Name, server.Status, client.Status, verdictText(verdict)})
 	}
 	namedTable(text, 4, []string{"VERSION", "SERVER", "CLIENT", verdictColumn}, rows)
 	for _, p := range s.Protocols {
@@ -246,11 +247,12 @@ func writeSChannel(text *document, s *hostreport.SChannel) {
 	sections := []struct {
 		title   string
 		from    string
+		part    string
 		entries []hostreport.SChannelEntry
 	}{
-		{"Cipher suites, in order", s.CipherSuitesFrom, s.CipherSuites},
-		{"Groups (key exchange), in order", s.GroupsFrom, s.Groups},
-		{"Signature schemes", s.SignatureSchemesFrom, s.SignatureSchemes},
+		{"Cipher suites, in order", s.CipherSuitesFrom, hostreport.PartSChannelSuite, s.CipherSuites},
+		{"Groups (key exchange), in order", s.GroupsFrom, hostreport.PartSChannelGroup, s.Groups},
+		{"Signature schemes", s.SignatureSchemesFrom, hostreport.PartSChannelScheme, s.SignatureSchemes},
 	}
 	for _, section := range sections {
 		subheading(text, section.title+" (from "+section.from+")")
@@ -267,8 +269,9 @@ func writeSChannel(text *document, s *hostreport.SChannel) {
 					status += ": " + e.Setting
 				}
 			}
-			classification := classText(e.Classification, e.Reason)
-			if e.Classification == "" {
+			verdict := v.Of(section.part, e.Name)
+			classification := verdictText(verdict)
+			if verdict.Classification == "" {
 				classification = notAssessed("")
 			}
 			rows = append(rows, []string{name, classification, status})
@@ -279,8 +282,9 @@ func writeSChannel(text *document, s *hostreport.SChannel) {
 	subheading(text, "Smallest keys accepted")
 	rows = [][]string{}
 	for _, k := range s.KeySizes {
-		classification := classText(k.Classification, k.Reason)
-		if k.Classification == "" {
+		verdict := v.Of(hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits))
+		classification := verdictText(verdict)
+		if verdict.Classification == "" {
 			classification = notAssessed("no suites using it are on")
 		}
 		rows = append(rows, []string{k.Name, fmt.Sprintf("%d bits", k.Bits), k.Setting, classification})
@@ -326,7 +330,7 @@ func writeWindowsCrypto(text *document, w *hostreport.WindowsCrypto) {
 
 // writeCryptoPolicy shows the system-wide crypto policy and every
 // algorithm it allows, classified.
-func writeCryptoPolicy(text *document, policy *hostreport.CryptoPolicy) {
+func writeCryptoPolicy(text *document, policy *hostreport.CryptoPolicy, v *judgement.Report) {
 	heading(text, "CRYPTO POLICY")
 	explain(text, "The system-wide setting that decides which algorithms most of the system's libraries and programs allow.")
 	table(text, 2, [][]string{
@@ -336,19 +340,20 @@ func writeCryptoPolicy(text *document, policy *hostreport.CryptoPolicy) {
 
 	sections := []struct {
 		title      string
+		part       string
 		algorithms []hostreport.Algorithm
 		note       string
 		optional   bool
 	}{
-		{"TLS versions (OpenSSL)", policy.TLSVersions, "", false},
-		{"TLS groups (OpenSSL)", policy.TLSGroups, policy.TLSGroupsNote, false},
-		{"TLS signature schemes (OpenSSL)", policy.TLSSignatureSchemes, "", false},
-		{"TLS groups (GnuTLS)", policy.GnuTLSGroups, "", true},
-		{"TLS groups (NSS)", policy.NSSGroups, "", true},
-		{"SSH server key exchange (OpenSSH)", policy.SSHServerKeyExchange, "", false},
-		{"SSH client key exchange (OpenSSH)", policy.SSHClientKeyExchange, "", true},
-		{"SSH key exchange (libssh)", policy.LibsshKeyExchange, "", true},
-		{"SSH server host key algorithms (OpenSSH)", policy.SSHServerHostKeys, "", false},
+		{"TLS versions (OpenSSL)", hostreport.PartPolicyTLSVersion, policy.TLSVersions, "", false},
+		{"TLS groups (OpenSSL)", hostreport.PartPolicyTLSGroup, policy.TLSGroups, policy.TLSGroupsNote, false},
+		{"TLS signature schemes (OpenSSL)", hostreport.PartPolicyTLSScheme, policy.TLSSignatureSchemes, "", false},
+		{"TLS groups (GnuTLS)", hostreport.PartPolicyGnuTLSGroup, policy.GnuTLSGroups, "", true},
+		{"TLS groups (NSS)", hostreport.PartPolicyNSSGroup, policy.NSSGroups, "", true},
+		{"SSH server key exchange (OpenSSH)", hostreport.PartPolicySSHKex, policy.SSHServerKeyExchange, "", false},
+		{"SSH client key exchange (OpenSSH)", hostreport.PartPolicySSHClientKex, policy.SSHClientKeyExchange, "", true},
+		{"SSH key exchange (libssh)", hostreport.PartPolicyLibsshKex, policy.LibsshKeyExchange, "", true},
+		{"SSH server host key algorithms (OpenSSH)", hostreport.PartPolicySSHHostKey, policy.SSHServerHostKeys, "", false},
 	}
 	for _, section := range sections {
 		// The lists for the other libraries appear only where the policy
@@ -363,14 +368,14 @@ func writeCryptoPolicy(text *document, policy *hostreport.CryptoPolicy) {
 		}
 		rows := [][]string{}
 		for _, a := range section.algorithms {
-			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
+			rows = append(rows, []string{a.Name, verdictText(v.Of(section.part, a.Name))})
 		}
 		namedTable(text, 4, algorithmColumns, rows)
 	}
 }
 
 // writeSSHServers shows each OpenSSH server's key exchange setting.
-func writeSSHServers(text *document, servers []hostreport.SSHServer) {
+func writeSSHServers(text *document, servers []hostreport.SSHServer, v *judgement.Report) {
 	if len(servers) == 0 {
 		return
 	}
@@ -408,12 +413,12 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer) {
 		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range server.KeyExchange {
-			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
+			rows = append(rows, []string{a.Name, verdictText(v.Of(hostreport.PartSSHDKex, a.Name))})
 		}
 		for _, a := range server.HostKeyAlgorithms {
-			rows = append(rows, []string{a.Name + " (host key algorithm)", classText(a.Classification, a.Reason)})
+			rows = append(rows, []string{a.Name + " (host key algorithm)", verdictText(v.Of(hostreport.PartSSHDHostAlgo, a.Name))})
 		}
-		rows = append(rows, symmetricRows(server.Ciphers, server.MACs)...)
+		rows = append(rows, symmetricRows(v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
 		if len(rows) > 0 {
 			namedTable(text, 6, algorithmColumns, rows)
 		}
@@ -426,7 +431,7 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer) {
 				continue
 			}
 			description := keyText(key.Kind, key.Bits, "")
-			verdict := classText(key.Algorithm.Classification, key.Algorithm.Reason)
+			verdict := verdictText(v.Of(hostreport.PartSSHDHostKey, key.Path))
 			if key.NotOffered {
 				verdict += " (not offered: HostKeyAlgorithms leaves it out)"
 			}
@@ -440,8 +445,8 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer) {
 			noteAt(text, 4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
 		}
 
-		writeAuthorityKeys(text, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys)
-		writeAuthorizedKeys(text, server.AuthorizedKeys)
+		writeAuthorityKeys(text, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
+		writeAuthorizedKeys(text, server.AuthorizedKeys, v)
 
 		// The host certificates (HostCertificate lines).
 		for _, cert := range server.HostCertificates {
@@ -455,12 +460,12 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer) {
 			}
 			label(text, 4, "Host certificate: "+cert.Path)
 			table(text, 6, [][]string{
-				{"Key:", keyText(cert.KeyKind, cert.Bits, "") + withClass(cert.Key.Classification, cert.Key.Reason)},
+				{"Key:", keyText(cert.KeyKind, cert.Bits, "") + withVerdict(v.Of(hostreport.PartHostCertKey, cert.Path))},
 				{"Certificate ID:", cert.KeyID},
 				{"Valid for names:", noneIfEmpty(strings.Join(cert.Principals, ", "))},
 				{"Valid:", valid},
 				{"Signed by key:", keyText(cert.AuthorityKind, cert.AuthorityBits, "") + ", " + cert.AuthoritySHA256 +
-					withClass(cert.Authority.Classification, cert.Authority.Reason)},
+					withVerdict(v.Of(hostreport.PartHostCertAuthority, cert.Path))},
 			})
 		}
 	}
@@ -468,7 +473,7 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer) {
 
 // writeSSHClients shows each OpenSSH client's key exchange setting, and the
 // settings that apply only to some hosts.
-func writeSSHClients(text *document, clients []hostreport.SSHClient) {
+func writeSSHClients(text *document, clients []hostreport.SSHClient, v *judgement.Report) {
 	if len(clients) == 0 {
 		return
 	}
@@ -495,13 +500,13 @@ func writeSSHClients(text *document, clients []hostreport.SSHClient) {
 		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range client.KeyExchange {
-			rows = append(rows, []string{a.Name, classText(a.Classification, a.Reason)})
+			rows = append(rows, []string{a.Name, verdictText(v.Of(hostreport.PartSSHClientKex, a.Name))})
 		}
-		rows = append(rows, symmetricRows(client.Ciphers, client.MACs)...)
+		rows = append(rows, symmetricRows(v, hostreport.PartSSHCipher, client.Ciphers, hostreport.PartSSHMAC, client.MACs)...)
 		if len(rows) > 0 {
 			namedTable(text, 6, algorithmColumns, rows)
 		}
-		writeAuthorityKeys(text, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities)
+		writeAuthorityKeys(text, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities, v, hostreport.PartHostCA)
 		if len(client.UserIncludes) > 0 {
 			line(text, 4, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
 		}
@@ -522,8 +527,8 @@ func writeSSHClients(text *document, clients []hostreport.SSHClient) {
 
 // writeVPN lists the IPsec connections and WireGuard tunnels found in the
 // machine's VPN settings, and whether each protects recorded traffic.
-func writeVPN(text *document, v *hostreport.VPNSettings, r *hostreport.PQReadiness) {
-	if v == nil {
+func writeVPN(text *document, vpn *hostreport.VPNSettings, r *hostreport.PQReadiness, v *judgement.Report) {
+	if vpn == nil {
 		return
 	}
 	heading(text, "VPN SETTINGS")
@@ -531,7 +536,7 @@ func writeVPN(text *document, v *hostreport.VPNSettings, r *hostreport.PQReadine
 	if r != nil && r.VPN != "" {
 		table(text, 2, [][]string{{"Post-quantum (VPN):", answerText(r.VPN)}})
 	}
-	for _, c := range v.IPsec {
+	for _, c := range vpn.IPsec {
 		subheading(text, c.Software+" connection "+c.Name)
 		proposals := c.Proposals
 		if proposals == "" {
@@ -548,13 +553,13 @@ func writeVPN(text *document, v *hostreport.VPNSettings, r *hostreport.PQReadine
 		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range c.KeyExchange {
-			rows = append(rows, []string{a.Name + " (key exchange)", classText(a.Classification, a.Reason)})
+			rows = append(rows, []string{a.Name + " (key exchange)", verdictText(v.Of(hostreport.PartVPNKex, a.Name))})
 		}
 		if len(rows) > 0 {
 			namedTable(text, 6, algorithmColumns, rows)
 		}
 	}
-	for _, t := range v.WireGuard {
+	for _, t := range vpn.WireGuard {
 		subheading(text, "WireGuard tunnel "+t.Name)
 		peers := wording.Count(t.Peers, "peer") + ", " + strconv.Itoa(t.PeersWithPresharedKey) + " with a pre-shared key"
 		if t.PeersKeyElsewhere > 0 {
@@ -567,12 +572,12 @@ func writeVPN(text *document, v *hostreport.VPNSettings, r *hostreport.PQReadine
 		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range t.KeyExchange {
-			rows = append(rows, []string{a.Name + " (key exchange)", classText(a.Classification, a.Reason)})
+			rows = append(rows, []string{a.Name + " (key exchange)", verdictText(v.Of(hostreport.PartWireGuardKex, a.Name))})
 		}
 		namedTable(text, 6, algorithmColumns, rows)
 	}
-	if len(v.NotRead) > 0 {
-		line(text, 2, "Not readable (run as root to read them): "+strings.Join(v.NotRead, ", "))
+	if len(vpn.NotRead) > 0 {
+		line(text, 2, "Not readable (run as root to read them): "+strings.Join(vpn.NotRead, ", "))
 	}
 }
 
@@ -598,13 +603,13 @@ func symmetricSettingRows(ciphers, ciphersSetIn, macs, macsSetIn, program string
 
 // symmetricRows are the algorithm table's rows for the ciphers and MACs a
 // setting allows.
-func symmetricRows(ciphers, macs []hostreport.Algorithm) [][]string {
+func symmetricRows(v *judgement.Report, cipherPart string, ciphers []hostreport.Algorithm, macPart string, macs []hostreport.Algorithm) [][]string {
 	rows := [][]string{}
 	for _, a := range ciphers {
-		rows = append(rows, []string{a.Name + " (cipher)", classText(a.Classification, a.Reason)})
+		rows = append(rows, []string{a.Name + " (cipher)", verdictText(v.Of(cipherPart, a.Name))})
 	}
 	for _, a := range macs {
-		rows = append(rows, []string{a.Name + " (MAC)", classText(a.Classification, a.Reason)})
+		rows = append(rows, []string{a.Name + " (MAC)", verdictText(v.Of(macPart, a.Name))})
 	}
 	return rows
 }
@@ -652,7 +657,7 @@ func writeOpenSSLConfigs(text *document, configs []hostreport.OpenSSLConfig) {
 // the policy, or not CA certificates), and the roots added locally. A root
 // found in several stores is one row naming them all. The full lists of
 // roots, in the JSON, are long and mostly the same on every machine.
-func writeTrustStores(text *document, stores []hostreport.TrustStore, refused []hostreport.RefusedCAs, windows bool) {
+func writeTrustStores(text *document, stores []hostreport.TrustStore, refused []hostreport.RefusedCAs, windows bool, v *judgement.Report) {
 	if len(stores) == 0 && len(refused) == 0 {
 		return
 	}
@@ -753,7 +758,8 @@ func writeTrustStores(text *document, stores []hostreport.TrustStore, refused []
 					name += " (" + limit + ")"
 				}
 				key2 := root.PublicKey
-				cells := []string{name, keyText(key2.Algorithm, key2.Bits, key2.Curve), formatDate(root.NotAfter), rootVerdict(key2.Classification, key2.Reason)}
+				verdict := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint)
+				cells := []string{name, keyText(key2.Algorithm, key2.Bits, key2.Curve), formatDate(root.NotAfter), rootVerdict(verdict.Classification, verdict.Reason)}
 				if from != "" {
 					cells = append(cells, from)
 				}
@@ -795,7 +801,7 @@ func writeTrustStores(text *document, stores []hostreport.TrustStore, refused []
 	// now. A root is judged by its key only: its own signature is not
 	// relied on. Only written when there are some.
 	weak := collect(func(root hostreport.TrustedRoot) (bool, string) {
-		c := root.PublicKey.Classification
+		c := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
 		return c == "non-compliant" || c == "unclassified", ""
 	})
 	if len(weak) > 0 {
@@ -883,7 +889,7 @@ func systemStoreName(stores []hostreport.TrustStore) string {
 // only: it is not about post-quantum readiness, and only Java had one (the
 // user's choice, 2026-12-11). The weaknesses the policy refuses are named
 // in the COMPLIANCE column.
-func writeJava(text *document, installations []hostreport.Java, readiness *hostreport.PQReadiness) {
+func writeJava(text *document, installations []hostreport.Java, readiness *hostreport.PQReadiness, v *judgement.Report) {
 	heading(text, "JAVA")
 	explain(text, "Java has its own TLS code and its own list of trusted root certificate authorities, so each installation is assessed on its own.")
 	if len(installations) == 0 {
@@ -919,7 +925,7 @@ func writeJava(text *document, installations []hostreport.Java, readiness *hostr
 		if rank(ja) != rank(jb) {
 			return rank(ja) < rank(jb)
 		}
-		if pa, pb := policyOrder(ja.Classification), policyOrder(jb.Classification); pa != pb {
+		if pa, pb := policyOrder(v.Of(hostreport.PartJava, ja.Path).Classification), policyOrder(v.Of(hostreport.PartJava, jb.Path).Classification); pa != pb {
 			return pa < pb
 		}
 		return newerVersion(ja.Version, jb.Version)
@@ -962,7 +968,7 @@ func writeJava(text *document, installations []hostreport.Java, readiness *hostr
 		if answer == "" {
 			answer = answerText(hostreport.ReadyUnknown)
 		}
-		row := []string{version, answer, javaPolicy(j), j.Path, packageText}
+		row := []string{version, answer, javaPolicy(j, v), j.Path, packageText}
 		if systemPolicy {
 			row = append(row, policyText)
 		}
@@ -1055,7 +1061,7 @@ func addressText(m hostreport.Machine) string {
 }
 
 // writeDiskEncryption lists encrypted volumes and what unlocks each.
-func writeDiskEncryption(text *document, d *hostreport.DiskEncryption, r *hostreport.PQReadiness) {
+func writeDiskEncryption(text *document, d *hostreport.DiskEncryption, r *hostreport.PQReadiness, verdicts *judgement.Report) {
 	if d == nil {
 		return
 	}
@@ -1097,15 +1103,15 @@ func writeDiskEncryption(text *document, d *hostreport.DiskEncryption, r *hostre
 			table(text, 4, rows)
 			continue
 		}
-		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", v.Algorithm, v.Cipher, v.KeyBits) + withClass(v.Classification, v.Reason)})
+		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", v.Algorithm, v.Cipher, v.KeyBits) + withVerdict(verdicts.Of(hostreport.PartDiskVolume, v.Device))})
 		table(text, 4, rows)
 		label(text, 4, "Unlocked by:")
 		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", verdictColumn, "DETAIL"}}
 		for _, m := range v.Unlock {
 			// Only a public-key method is judged (a passphrase is not).
 			verdict := ""
-			if m.Classification != "" {
-				verdict = classText(m.Classification, m.Reason)
+			if judged := verdicts.Of(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(v.Device, m.Type)); judged.Classification != "" {
+				verdict = verdictText(judged)
 			}
 			unlock = append(unlock, []string{m.Type, m.PublicKey, verdict, m.Detail})
 		}
@@ -1115,7 +1121,7 @@ func writeDiskEncryption(text *document, d *hostreport.DiskEncryption, r *hostre
 
 // writeCertificates lists the machine's own certificates: each with its
 // key, signature, where its private key is and whether it is post-quantum.
-func writeCertificates(text *document, certificates []hostreport.MachineCertificate) {
+func writeCertificates(text *document, certificates []hostreport.MachineCertificate, v *judgement.Report) {
 	if len(certificates) == 0 {
 		return
 	}
@@ -1138,12 +1144,18 @@ func writeCertificates(text *document, certificates []hostreport.MachineCertific
 		if len(c.Uses) > 0 {
 			rows = append(rows, []string{"Uses:", strings.Join(c.Uses, ", ")})
 		}
+		// An expired certificate is not judged, nor are its issuers, though
+		// another certificate may share one of them.
+		judged := v
+		if c.Expired {
+			judged = nil
+		}
 		key := c.PublicKey
-		rows = append(rows, []string{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withClass(key.Classification, key.Reason)})
+		rows = append(rows, []string{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withVerdict(judged.Of(hostreport.PartMachineKey, c.SHA256Fingerprint))})
 		if c.SelfSigned {
 			rows = append(rows, []string{"Signature:", "self-signed"})
 		} else {
-			rows = append(rows, []string{"Signature:", certinfo.SignatureName(c.SignatureAlgorithm) + withClass(c.SignatureClass, c.SignatureReason)})
+			rows = append(rows, []string{"Signature:", certinfo.SignatureName(c.SignatureAlgorithm) + withVerdict(judged.Of(hostreport.PartMachineSignature, c.SHA256Fingerprint))})
 		}
 		for _, link := range c.Chain {
 			what := "intermediate"
@@ -1156,8 +1168,8 @@ func writeCertificates(text *document, certificates []hostreport.MachineCertific
 			keyWords := keyText(link.PublicKey.Algorithm, link.PublicKey.Bits, link.PublicKey.Curve)
 			signature := certinfo.SignatureName(link.SignatureAlgorithm)
 			if !link.Root {
-				keyWords += withClass(link.PublicKey.Classification, link.PublicKey.Reason)
-				signature += withClass(link.SignatureClass, link.SignatureReason)
+				keyWords += withVerdict(judged.Of(link.KeyPart(), link.SHA256Fingerprint))
+				signature += withVerdict(judged.Of(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint))
 			}
 			rows = append(rows, []string{"Issuer above:", link.Subject + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
 		}
@@ -1201,7 +1213,7 @@ func providerText(provider string) string {
 
 // writeAuthorityKeys lists the certificate authority keys a server or client
 // trusts, each with its classification.
-func writeAuthorityKeys(text *document, heading string, keys []hostreport.SSHAuthorityKey) {
+func writeAuthorityKeys(text *document, heading string, keys []hostreport.SSHAuthorityKey, v *judgement.Report, part string) {
 	if len(keys) == 0 {
 		return
 	}
@@ -1217,7 +1229,7 @@ func writeAuthorityKeys(text *document, heading string, keys []hostreport.SSHAut
 			who = "(any user)"
 		}
 		rows = append(rows, []string{who, keyText(key.Kind, key.Bits, "") + ", " + key.SHA256Fingerprint,
-			classText(key.Algorithm.Classification, key.Algorithm.Reason)})
+			verdictText(v.Of(part, hostreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, key.Bits, key.Curve))))})
 	}
 	namedTable(text, 6, []string{"FOR", "KEY", verdictColumn}, rows)
 }

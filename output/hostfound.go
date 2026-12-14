@@ -34,6 +34,7 @@ import (
 
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/hostreport"
+	"github.com/clavesight/clavesight/report/judgement"
 	"github.com/clavesight/clavesight/wording"
 )
 
@@ -60,17 +61,18 @@ func policyOrder(cell string) int {
 // javaPolicy is a Java installation's COMPLIANCE cell, the same in
 // TLS AND SSH SOFTWARE and in JAVA: its verdict, and the weaknesses its
 // settings still allow that the policy refuses.
-func javaPolicy(j hostreport.Java) string {
+func javaPolicy(j hostreport.Java, v *judgement.Report) string {
 	also := []string{}
 	for _, check := range j.Checks {
-		if check.Status != "disabled" && check.Classification == policy.NonCompliant {
+		if check.Status != "disabled" && v.Of(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)).Classification == policy.NonCompliant {
 			also = append(also, check.Name)
 		}
 	}
-	if j.Classification == "" {
+	verdict := v.Of(hostreport.PartJava, j.Path)
+	if verdict.Classification == "" {
 		return notAssessed("")
 	}
-	return policyColumn(j.Classification, j.Reason, also)
+	return policyColumn(verdict.Classification, verdict.Reason, also)
 }
 
 // libraryPurpose says what a library not counted in the answers is, when
@@ -131,37 +133,42 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 
 	// Each thing's verdict, found by its path, for the COMPLIANCE column.
 	verdicts := map[string]string{}
+	v := report.Verdicts
+	column := func(part, item string, also []string) string {
+		verdict := v.Of(part, item)
+		return policyColumn(verdict.Classification, verdict.Reason, also)
+	}
 	for _, l := range report.Libraries {
-		verdicts[l.Path] = policyColumn(l.Classification, l.Reason, nil)
+		verdicts[l.Path] = column(hostreport.PartLibrary, l.Path, nil)
 	}
 	for _, j := range report.Java {
-		verdicts[j.Path] = javaPolicy(j)
+		verdicts[j.Path] = javaPolicy(j, v)
 	}
 	for _, g := range report.GoPrograms {
 		also := []string{}
 		for _, check := range g.Checks {
-			if check.Status == "allowed" && check.Classification == policy.NonCompliant {
+			if check.Status == "allowed" && v.Of(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name)).Classification == policy.NonCompliant {
 				also = append(also, check.Name)
 			}
 		}
-		verdicts[g.Path] = policyColumn(g.Classification, g.Reason, also)
+		verdicts[g.Path] = column(hostreport.PartGoProgram, g.Path, also)
 	}
 	for _, d := range report.DotNetPrograms {
-		verdicts[d.Path] = policyColumn(d.Classification, d.Reason, nil)
+		verdicts[d.Path] = column(hostreport.PartDotNetProgram, d.Path, nil)
 	}
 	for _, l := range report.JavaLibraries {
-		if hostreport.IsBouncyCastleTLS(l) && l.Classification != "" {
-			verdicts[hostreport.JavaLibraryPath(l)] = policyColumn(l.Classification, l.Reason, nil)
+		if verdict := column(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l), nil); hostreport.IsBouncyCastleTLS(l) && verdict != "" {
+			verdicts[hostreport.JavaLibraryPath(l)] = verdict
 		}
 	}
 	for _, server := range report.SSHServers {
-		if server.Classification != "" {
-			verdicts[server.Path] = policyColumn(server.Classification, server.Reason, nil)
+		if verdict := column(hostreport.PartOpenSSHServer, server.Path, nil); verdict != "" {
+			verdicts[server.Path] = verdict
 		}
 	}
 	for _, client := range report.SSHClients {
-		if client.Classification != "" {
-			verdicts[client.Path] = policyColumn(client.Classification, client.Reason, nil)
+		if verdict := column(hostreport.PartOpenSSHClient, client.Path, nil); verdict != "" {
+			verdicts[client.Path] = verdict
 		}
 	}
 	classification := func(path string) string {
@@ -237,9 +244,9 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		if part := hostreport.JavaLibraryPart(l); part != "" && !strings.EqualFold(part, l.Name) {
 			name += " (" + part + ")"
 		}
-		verdict := notAssessed("")
-		if l.Classification != "" {
-			verdict = policyColumn(l.Classification, l.Reason, nil)
+		verdict := column(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l), nil)
+		if verdict == "" {
+			verdict = notAssessed("")
 		}
 		others = append(others, []string{name, about, verdict, where})
 	}

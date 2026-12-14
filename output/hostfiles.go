@@ -11,6 +11,7 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/report/hostreport"
+	"github.com/clavesight/clavesight/report/judgement"
 )
 
 // writeCertificateFiles lists the certificates found in files.
@@ -23,7 +24,7 @@ func writeCertificateFiles(text *document, report *hostreport.Report) {
 		"the machine presents. They do not change the Certificates answer.")
 	rows := [][]string{}
 	for _, c := range report.CertificateFiles {
-		rows = append(rows, append([]string{c.Path, c.Owner}, certificateCells(c)...))
+		rows = append(rows, append([]string{c.Path, c.Owner}, certificateCells(c, report.Verdicts)...))
 	}
 	namedTable(text, 2, []string{"PATH", "OWNER", "SUBJECT", "KEY", "SIGNATURE", "VALID TO", "PRIVATE KEY", verdictColumn}, rows)
 	if len(report.FilesLeftOut) > 0 {
@@ -46,7 +47,7 @@ func writeStoreCertificates(text *document, report *hostreport.Report) {
 		"like CERTIFICATE FILES. They do not change the Certificates answer.")
 	rows := [][]string{}
 	for _, c := range report.StoreCertificates {
-		subject := certificateCells(c)
+		subject := certificateCells(c, report.Verdicts)
 		if c.FriendlyName != "" {
 			subject[0] += " (" + c.FriendlyName + ")"
 		}
@@ -64,7 +65,7 @@ func writeStoreCertificates(text *document, report *hostreport.Report) {
 
 // certificateCells are a certificate's SUBJECT, KEY, SIGNATURE, VALID TO,
 // PRIVATE KEY and COMPLIANCE cells, for a certificate file or a store.
-func certificateCells(c hostreport.CertificateFile) []string {
+func certificateCells(c hostreport.CertificateFile, v *judgement.Report) []string {
 	if c.NotRead != "" {
 		return []string{"not read: " + c.NotRead, "", "", "", c.PrivateKey, ""}
 	}
@@ -87,22 +88,23 @@ func certificateCells(c hostreport.CertificateFile) []string {
 	if c.Expired {
 		validTo += " (expired)"
 	}
-	return []string{subject, key, signature, validTo, c.PrivateKey, certificateFileVerdict(c)}
+	return []string{subject, key, signature, validTo, c.PrivateKey, certificateFileVerdict(c, v)}
 }
 
 // certificateFileVerdict is a certificate's COMPLIANCE cell: its key's and
 // its signature's verdicts, as one when they agree.
-func certificateFileVerdict(c hostreport.CertificateFile) string {
+func certificateFileVerdict(c hostreport.CertificateFile, v *judgement.Report) string {
 	if c.Expired {
 		return notAssessed("expired")
 	}
 	if c.PublicKey == nil {
 		return ""
 	}
-	key := c.PublicKey
-	if c.SelfSigned || c.SignatureClass == "" || c.SignatureClass == key.Classification {
+	key := v.Of(hostreport.PartCertificateFileKey, c.SHA256Fingerprint)
+	signature := v.Of(hostreport.PartCertificateFileSig, c.SHA256Fingerprint)
+	if c.SelfSigned || signature.Classification == "" || signature.Classification == key.Classification {
 		reasons := []string{}
-		for _, reason := range []string{extraReasons(key.Reason), extraReasons(c.SignatureReason)} {
+		for _, reason := range []string{extraReasons(key.Reason), extraReasons(signature.Reason)} {
 			if reason != "" && !strings.Contains(strings.Join(reasons, "; "), reason) {
 				reasons = append(reasons, reason)
 			}
@@ -113,11 +115,11 @@ func certificateFileVerdict(c hostreport.CertificateFile) string {
 		return classText(key.Classification, strings.Join(reasons, "; "))
 	}
 	return "key " + classText(key.Classification, extraReasons(key.Reason)) +
-		"; signature " + classText(c.SignatureClass, extraReasons(c.SignatureReason))
+		"; signature " + classText(signature.Classification, extraReasons(signature.Reason))
 }
 
 // writeKeyFiles lists the private key files found.
-func writeKeyFiles(text *document, keys []hostreport.KeyFile) {
+func writeKeyFiles(text *document, keys []hostreport.KeyFile, v *judgement.Report) {
 	if len(keys) == 0 {
 		return
 	}
@@ -139,7 +141,8 @@ func writeKeyFiles(text *document, keys []hostreport.KeyFile) {
 		if password == "" {
 			password = "not known"
 		}
-		rows = append(rows, []string{k.Path, k.Owner, key, format, password, classText(k.Classification, extraReasons(k.Reason))})
+		judged := v.Of(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
+		rows = append(rows, []string{k.Path, k.Owner, key, format, password, classText(judged.Classification, extraReasons(judged.Reason))})
 	}
 	namedTable(text, 2, []string{"PATH", "OWNER", "KEY", "FORMAT", "PASSWORD", verdictColumn}, rows)
 }

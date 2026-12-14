@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/report/hostreport"
+	"github.com/clavesight/clavesight/report/judgement"
 	"github.com/clavesight/clavesight/wording"
 )
 
@@ -42,7 +44,8 @@ func writeSigningKeys(text *document, report *hostreport.Report) {
 		case !k.Expires.IsZero():
 			expires = formatDate(k.Expires)
 		}
-		verdict := signingVerdict(k.Classification, k.Reason)
+		judged := report.Verdicts.Of(hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
+		verdict := signingVerdict(judged.Classification, judged.Reason)
 		switch {
 		case k.Revoked:
 			verdict = notAssessed("revoked")
@@ -60,7 +63,7 @@ func writeSigningKeys(text *document, report *hostreport.Report) {
 }
 
 // writeSecureBoot lists Secure Boot's state and keys.
-func writeSecureBoot(text *document, s *hostreport.SecureBootReport) {
+func writeSecureBoot(text *document, s *hostreport.SecureBootReport, v *judgement.Report) {
 	if s == nil {
 		return
 	}
@@ -89,7 +92,8 @@ func writeSecureBoot(text *document, s *hostreport.SecureBootReport) {
 						validTo += " (passed)"
 					}
 				}
-				verdict = signingVerdict(k.PublicKey.Classification, k.PublicKey.Reason)
+				judged := v.Of(hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint))
+				verdict = signingVerdict(judged.Classification, judged.Reason)
 			}
 			rows = append(rows, []string{k.Variable, k.Owner, subject, key, validTo, verdict})
 		}
@@ -156,7 +160,7 @@ func trustedByText(sources []hostreport.KeySource) string {
 
 // writeKernelKeys shows how the Linux kernel checks its modules, and the
 // keys it trusts.
-func writeKernelKeys(text *document, k *hostreport.KernelKeysReport) {
+func writeKernelKeys(text *document, k *hostreport.KernelKeysReport, v *judgement.Report) {
 	if k == nil {
 		return
 	}
@@ -170,7 +174,8 @@ func writeKernelKeys(text *document, k *hostreport.KernelKeysReport) {
 		signatures += " (by " + k.RequiredBy + ")"
 	}
 	if k.Hash != "" {
-		signatures += "; signed with " + k.Hash + ": " + classText(k.HashClassification, extraReasons(k.HashReason))
+		hash := v.Of(hostreport.PartKernelHash, k.Hash)
+		signatures += "; signed with " + k.Hash + ": " + classText(hash.Classification, extraReasons(hash.Reason))
 	}
 	line(text, 2, signatures+" (kernel "+k.Kernel+")")
 	if len(k.Keys) > 0 {
@@ -180,7 +185,8 @@ func writeKernelKeys(text *document, k *hostreport.KernelKeysReport) {
 			if key.Algorithm == "RSA" && key.Bits == 0 {
 				algorithm += " (size not shown by the kernel)"
 			}
-			rows = append(rows, []string{key.Keyring, key.Name, algorithm, signingVerdict(key.Classification, key.Reason)})
+			judged := v.Of(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)))
+			rows = append(rows, []string{key.Keyring, key.Name, algorithm, signingVerdict(judged.Classification, judged.Reason)})
 		}
 		namedTable(text, 2, []string{"KEYRING", "NAME", "KEY", verdictColumn}, rows)
 	}
@@ -198,7 +204,7 @@ func writeKernelKeys(text *document, k *hostreport.KernelKeysReport) {
 
 // writeAuthorizedKeys shows the keys that can log in to an SSH server:
 // the poor ones by user, the rest only counted.
-func writeAuthorizedKeys(text *document, a *hostreport.AuthorizedKeys) {
+func writeAuthorizedKeys(text *document, a *hostreport.AuthorizedKeys, v *judgement.Report) {
 	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
 		return
 	}
@@ -219,15 +225,17 @@ func writeAuthorizedKeys(text *document, a *hostreport.AuthorizedKeys) {
 			for _, n := range k.Lines {
 				lines = append(lines, fmt.Sprint(n))
 			}
+			judged := v.Of(hostreport.PartPoorAuthorized, k.Key)
 			rows = append(rows, []string{k.User, fmt.Sprintf("%d × %s", len(k.Lines), k.Key),
-				k.File + " (line " + strings.Join(lines, ", ") + ")", classText(k.Classification, extraReasons(k.Reason))})
+				k.File + " (line " + strings.Join(lines, ", ") + ")", classText(judged.Classification, extraReasons(judged.Reason))})
 		}
 		namedTable(text, 6, []string{"USER", "POOR KEYS", "WHERE", verdictColumn}, rows)
 	}
 	if len(a.Authorities) > 0 {
 		rows := [][]string{}
 		for _, k := range a.Authorities {
-			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), rootVerdict(k.Classification, k.Reason)})
+			judged := v.Of(hostreport.PartAuthorizedAuthority, k.Key)
+			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), rootVerdict(judged.Classification, judged.Reason)})
 		}
 		label(text, 6, "Certificate authorities trusted for logging in (cert-authority lines):")
 		namedTable(text, 8, []string{"USER", "AUTHORITY KEY", "WHERE", verdictColumn}, rows)
