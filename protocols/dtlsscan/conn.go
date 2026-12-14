@@ -80,6 +80,14 @@ const (
 	// maxMessage is the largest handshake message gathered, as in the TLS
 	// scanner: a longer one is not a real server.
 	maxMessage = 1 << 20
+
+	// maxGathering is the most handshake bytes being put together at one
+	// time, over all messages. Each message says how long it will be, and
+	// room for all of it is set aside when its first piece arrives, so
+	// without a limit a few hundred tiny pieces each claiming a long
+	// message would make us set aside gigabytes. A real server's first
+	// messages, even with a long certificate chain, fit easily.
+	maxGathering = 2 * maxMessage
 )
 
 var (
@@ -409,6 +417,9 @@ func (c *conn) handleHandshake(payload []byte) error {
 		c.got = true
 		m := c.pieces[seq]
 		if m == nil {
+			if c.gathering()+length > maxGathering {
+				return nil // too much at once: not a real server; ignore the rest
+			}
 			m = &message{kind: kind, length: length, body: make([]byte, length), have: make([]bool, length)}
 			c.pieces[seq] = m
 		}
@@ -424,6 +435,16 @@ func (c *conn) handleHandshake(payload []byte) error {
 		c.passOn()
 	}
 	return nil
+}
+
+// gathering is how many bytes the messages being put together will hold
+// when complete.
+func (c *conn) gathering() int {
+	total := 0
+	for _, m := range c.pieces {
+		total += m.length
+	}
+	return total
 }
 
 // answerCookie sends the ClientHello again with the cookie a
