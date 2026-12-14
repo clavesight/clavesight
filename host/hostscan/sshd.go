@@ -18,6 +18,7 @@ import (
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 )
 
@@ -71,7 +72,7 @@ func programOf(command string) string {
 
 // collectSSHServers finds each sshd, and reads its version and settings.
 // policy is the crypto policy as read (nil without one).
-func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPolicy, found *collection) {
+func collectSSHServers(report *hostreport.Report, root string, policy *sysconfig.CryptoPolicy, found *collection) {
 	for _, place := range sshdPlaces() {
 		program, version, windowsBuild := "", "", false
 		for _, path := range place.programs {
@@ -90,11 +91,11 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 			}
 			config = &sysconfig.SSHDConfig{Path: configPath, Files: []string{}}
 		}
-		server := SSHServer{
+		server := hostreport.SSHServer{
 			Path: config.Path, Files: config.Files,
 			Program: program, Version: version, WindowsBuild: windowsBuild,
 			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile,
-			Unreadable: config.Unreadable, KeyExchange: []Algorithm{}, HostKeyAlgorithms: []Algorithm{},
+			Unreadable: config.Unreadable, KeyExchange: []hostreport.Algorithm{}, HostKeyAlgorithms: []hostreport.Algorithm{},
 			HostKeyAlgorithmsSetting: config.HostKeyAlgorithms, HostKeyAlgorithmsSetIn: config.HostKeyAlgorithmsFile,
 			HostKeysUnreadable: config.HostKeysUnreadable,
 		}
@@ -112,7 +113,7 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 			for _, name := range strings.Split(strings.TrimLeft(server.KexSetting, "+^"), ",") {
 				if name = strings.TrimSpace(name); name != "" {
 					server.KeyExchange = append(server.KeyExchange,
-						Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+						hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 				}
 			}
 		}
@@ -158,14 +159,14 @@ func collectSSHServers(report *Report, root string, policy *sysconfig.CryptoPoli
 // HostKeyAlgorithms, leaving out a leading "+", "-" or "^" and the names
 // that come from the crypto policy (already listed there). Names with
 // wildcards are kept as written, with no primitives.
-func allowedNames(setting, setIn string, primitives func(string) []string) []Algorithm {
-	names := []Algorithm{}
+func allowedNames(setting, setIn string, primitives func(string) []string) []hostreport.Algorithm {
+	names := []hostreport.Algorithm{}
 	if strings.HasPrefix(setIn, "/etc/crypto-policies/") || strings.HasPrefix(setting, "-") {
 		return names
 	}
 	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
 		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
+			names = append(names, hostreport.Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
 		}
 	}
 	return names
@@ -176,14 +177,14 @@ func allowedNames(setting, setIn string, primitives func(string) []string) []Alg
 // setting removes names from the default, so it lists none. Unlike the
 // key exchange names, those from the crypto policy are listed here too, as
 // the crypto policy section does not show ciphers and MACs.
-func symmetricNames(setting string, primitives func(string) []string) []Algorithm {
-	names := []Algorithm{}
+func symmetricNames(setting string, primitives func(string) []string) []hostreport.Algorithm {
+	names := []hostreport.Algorithm{}
 	if strings.HasPrefix(setting, "-") {
 		return names
 	}
 	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
 		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
+			names = append(names, hostreport.Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
 		}
 	}
 	return names
@@ -236,7 +237,7 @@ func hostKeyOffered(keyType, setting, version string, hasCertificate bool) bool 
 
 // hasCertificate says whether one of the HostCertificate files is for a key
 // of this type.
-func hasCertificate(certificates []SSHHostCertificate, keyType string) bool {
+func hasCertificate(certificates []hostreport.SSHHostCertificate, keyType string) bool {
 	for _, c := range certificates {
 		if c.Type == certificateForm(keyType) {
 			return true
@@ -274,11 +275,11 @@ func matchesAny(patterns []string, name string) bool {
 
 // readSSHHostCertificates describes the certificates the HostCertificate
 // lines name. now is the time to judge expiry by.
-func readSSHHostCertificates(root string, named []string, now time.Time) []SSHHostCertificate {
-	found := []SSHHostCertificate{}
+func readSSHHostCertificates(root string, named []string, now time.Time) []hostreport.SSHHostCertificate {
+	found := []hostreport.SSHHostCertificate{}
 	for _, file := range named {
-		cert := SSHHostCertificate{Path: file, Principals: []string{}, Key: Algorithm{Primitives: []string{}},
-			Authority: Algorithm{Primitives: []string{}}}
+		cert := hostreport.SSHHostCertificate{Path: file, Principals: []string{}, Key: hostreport.Algorithm{Primitives: []string{}},
+			Authority: hostreport.Algorithm{Primitives: []string{}}}
 		data, err := regularfile.Read(filepath.Join(root, file))
 		if err != nil {
 			cert.Note = "could not read " + file
@@ -293,7 +294,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []SSHHo
 		}
 		c := report.Certificate
 		cert.Type, cert.KeyKind, cert.Bits, cert.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
-		cert.Key = Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
+		cert.Key = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
 		cert.KeyID, cert.Serial, cert.ValidAfter, cert.ValidBefore = c.KeyID, c.Serial, c.ValidAfter, c.ValidBefore
 		cert.Principals = c.ValidPrincipals
 		if end, err := time.Parse(time.RFC3339, c.ValidBefore); err == nil && end.Before(now) {
@@ -301,7 +302,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []SSHHo
 		}
 		cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve, cert.AuthoritySHA256 =
 			c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve, c.SigningKeySHA256
-		cert.Authority = Algorithm{Name: c.SigningKeyType,
+		cert.Authority = hostreport.Algorithm{Name: c.SigningKeyType,
 			Primitives: orEmpty(certinfo.KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))}
 		found = append(found, cert)
 	}
@@ -315,8 +316,8 @@ var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ss
 // readSSHHostKeys describes the server's host keys. configFolder is where
 // sshd_config is, which is also where the default key files are. Only the
 // public halves (.pub) are read.
-func readSSHHostKeys(root, configFolder string, named []string) []SSHHostKey {
-	keys := []SSHHostKey{}
+func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSHHostKey {
+	keys := []hostreport.SSHHostKey{}
 	explicit := len(named) > 0
 	if !explicit {
 		for _, name := range defaultHostKeyFiles {
@@ -332,21 +333,21 @@ func readSSHHostKeys(root, configFolder string, named []string) []SSHHostKey {
 			// worth saying.
 			_, statErr := os.Stat(filepath.Join(root, path))
 			if explicit || statErr == nil {
-				keys = append(keys, SSHHostKey{Path: path, Algorithm: Algorithm{Primitives: []string{}},
+				keys = append(keys, hostreport.SSHHostKey{Path: path, Algorithm: hostreport.Algorithm{Primitives: []string{}},
 					Note: "public key file " + path + ".pub could not be read"})
 			}
 			continue
 		}
 		report, ok := sshscan.ParsePublicKeyFile(data)
 		if !ok {
-			keys = append(keys, SSHHostKey{Path: path, Algorithm: Algorithm{Primitives: []string{}},
+			keys = append(keys, hostreport.SSHHostKey{Path: path, Algorithm: hostreport.Algorithm{Primitives: []string{}},
 				Note: path + ".pub holds no key clavesight understands"})
 			continue
 		}
-		keys = append(keys, SSHHostKey{
+		keys = append(keys, hostreport.SSHHostKey{
 			Path: path, Type: report.KeyType, Kind: report.Algorithm, Bits: report.Bits, Curve: report.Curve,
 			SHA256Fingerprint: report.SHA256Fingerprint,
-			Algorithm:         Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))},
+			Algorithm:         hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))},
 		})
 	}
 	return keys
@@ -405,15 +406,15 @@ func kexAnswer(setting, version string) (string, string) {
 			}
 		}
 		if len(allowed) > 0 {
-			return ReadyYes, "KexAlgorithms allows " + strings.Join(allowed, ", ")
+			return hostreport.ReadyYes, "KexAlgorithms allows " + strings.Join(allowed, ", ")
 		}
 		if operator == "" && len(names) > 0 {
-			return ReadyNo, "KexAlgorithms lists no post-quantum key exchange"
+			return hostreport.ReadyNo, "KexAlgorithms lists no post-quantum key exchange"
 		}
 	}
 
 	if version == "" {
-		return ReadyUnknown, "sshd's default key exchanges apply, and its version is not known"
+		return hostreport.ReadyUnknown, "sshd's default key exchanges apply, and its version is not known"
 	}
 	left := []string{}
 	for _, kex := range defaultPQKex {
@@ -423,11 +424,11 @@ func kexAnswer(setting, version string) (string, string) {
 	}
 	switch {
 	case len(left) > 0:
-		return ReadyYes, "sshd's default key exchanges include " + strings.Join(left, ", ")
+		return hostreport.ReadyYes, "sshd's default key exchanges include " + strings.Join(left, ", ")
 	case operator == "-" && libfiles.AtLeast(version, 9, 0, 0):
-		return ReadyNo, "KexAlgorithms removes every post-quantum key exchange"
+		return hostreport.ReadyNo, "KexAlgorithms removes every post-quantum key exchange"
 	}
-	return ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
+	return hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
 }
 
 // windowsKexAnswer judges Microsoft's build, which got post-quantum key
@@ -439,7 +440,7 @@ func kexAnswer(setting, version string) (string, string) {
 // with network scans).
 func windowsKexAnswer(setting, version string) (string, string) {
 	if version != "" && !libfiles.AtLeast(version, 10, 0, 0) {
-		return ReadyNo, "Microsoft's OpenSSH has post-quantum key exchange only from 10.0"
+		return hostreport.ReadyNo, "Microsoft's OpenSSH has post-quantum key exchange only from 10.0"
 	}
 	return kexAnswer(setting, version)
 }
@@ -447,7 +448,7 @@ func windowsKexAnswer(setting, version string) (string, string) {
 // sshServerParts gives the readiness of each OpenSSH server whose
 // settings were read. ok is false when there is nothing to go on, and the
 // crypto policy or package version must be used instead.
-func sshServerParts(report *Report) (parts []PQPart, ok bool) {
+func sshServerParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool) {
 	for _, server := range report.SSHServers {
 		packageName := "openssh-server"
 		if strings.HasPrefix(server.Path, "/usr/local/") {
@@ -471,10 +472,10 @@ func sshServerParts(report *Report) (parts []PQPart, ok bool) {
 		if server.Unreadable != "" {
 			return nil, false
 		}
-		part := PQPart{Protocol: "SSH", What: VersionText("OpenSSH server", version), Path: server.Path}
+		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
 		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
-			part.What = VersionText("Windows OpenSSH server", version)
+			part.What = hostreport.VersionText("Windows OpenSSH server", version)
 			part.PostQuantum, part.Why = windowsKexAnswer(server.KexSetting, version)
 		}
 		if server.KexSetIn != "" {
@@ -490,15 +491,15 @@ func sshServerParts(report *Report) (parts []PQPart, ok bool) {
 // hosts file, where the authorities are the lines that start with
 // "@cert-authority" followed by a host pattern. Other lines of a known hosts
 // file (plain host keys, "@revoked") are not authorities and are left out.
-func readAuthorityKeys(root, file string, knownHosts bool) []SSHAuthorityKey {
+func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAuthorityKey {
 	data, err := regularfile.Read(filepath.Join(root, file))
 	if err != nil {
 		if knownHosts && os.IsNotExist(err) {
 			return nil // most machines have no such file
 		}
-		return []SSHAuthorityKey{{File: file, Algorithm: Algorithm{Primitives: []string{}}, Note: "could not read " + file}}
+		return []hostreport.SSHAuthorityKey{{File: file, Algorithm: hostreport.Algorithm{Primitives: []string{}}, Note: "could not read " + file}}
 	}
-	keys := []SSHAuthorityKey{}
+	keys := []hostreport.SSHAuthorityKey{}
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -512,7 +513,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []SSHAuthorityKey {
 			}
 			hosts, line = fields[1], strings.Join(fields[2:], " ")
 		}
-		authority := SSHAuthorityKey{File: file, Hosts: hosts, Algorithm: Algorithm{Primitives: []string{}}}
+		authority := hostreport.SSHAuthorityKey{File: file, Hosts: hosts, Algorithm: hostreport.Algorithm{Primitives: []string{}}}
 		report, ok := sshscan.ParsePublicKeyFile([]byte(line))
 		if !ok {
 			authority.Note = "a line in " + file + " holds no key clavesight understands"
@@ -521,7 +522,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []SSHAuthorityKey {
 		}
 		authority.Type, authority.Kind, authority.Bits, authority.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
 		authority.SHA256Fingerprint = report.SHA256Fingerprint
-		authority.Algorithm = Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
+		authority.Algorithm = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
 		keys = append(keys, authority)
 	}
 	return keys

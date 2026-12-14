@@ -1,0 +1,82 @@
+package hostreport
+
+// The answers, for the whole machine and for each part.
+const (
+	ReadyYes     = "yes"
+	ReadyPartly  = "partly"
+	ReadyNo      = "no"
+	ReadyUnknown = "unknown"
+	ReadyNone    = "none" // nothing of that kind was found
+)
+
+// AnswerWord is how an answer reads in every readable report (the host
+// report and the readiness report made with -from): "ready", "partly",
+// "not ready", "unknown" (the user's choice, 2026-12-12). The JSON report
+// keeps the short values above, which programs reading it rely on.
+func AnswerWord(answer string) string {
+	switch answer {
+	case ReadyYes:
+		return "ready"
+	case ReadyNo:
+		return "not ready"
+	case ReadyNone:
+		return "none found"
+	}
+	return answer // partly, unknown
+}
+
+// PQReadiness is the summary. TLS and SSH are answered separately: a
+// machine can be ready for one and not the other.
+type PQReadiness struct {
+	// Images judges each container image on its own (containers.go).
+	Images []ImageReadiness `json:"images,omitempty"`
+
+	TLS string `json:"tls"`
+	SSH string `json:"ssh"`
+
+	// DataAtRest answers for encrypted volumes (diskcrypt.go): "yes" means
+	// no volume can be unlocked using public-key cryptography. "" where
+	// not looked for.
+	DataAtRest string `json:"data_at_rest,omitempty"`
+
+	// VPN answers for the machine's VPN settings (vpn.go): "yes" means
+	// every IPsec connection requires ML-KEM and every WireGuard tunnel
+	// has a pre-shared key on every peer. It counts towards "harvest now,
+	// decrypt later" with TLS and SSH, as it is the same question. ""
+	// where no VPN settings were found.
+	VPN string `json:"vpn,omitempty"`
+
+	// Certificates answers for the machine's own certificates
+	// (certificates.go): "yes" means every certificate's key, signature
+	// and chain is post-quantum. It is separate from TLS and SSH, and
+	// "" where certificates are not looked for.
+	Certificates string   `json:"certificates,omitempty"`
+	Parts        []PQPart `json:"parts"`
+}
+
+// PQPart is one TLS or SSH stack and whether it can use post-quantum key
+// exchange.
+type PQPart struct {
+	Protocol    string `json:"protocol"` // "TLS", "SSH", "VPN", "Disk" or "Certificate"
+	What        string `json:"what"`     // for example "OpenSSL 3.5.9"
+	Path        string `json:"path,omitempty"`
+	PostQuantum string `json:"post_quantum"` // ReadyYes, ReadyNo or ReadyUnknown
+	Why         string `json:"why"`
+
+	// Use says whether it was in use during the scan (UseListening,
+	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told),
+	// and UsedBy by which programs (inuse.go).
+	Use    string `json:"use,omitempty"`
+	UsedBy string `json:"used_by,omitempty"`
+
+	// In is the container or image the file is in, if any.
+	In string `json:"in,omitempty"`
+}
+
+// VersionText is "OpenSSL 3.5.9", or the name alone without a version.
+func VersionText(name, version string) string {
+	if version == "" {
+		return name
+	}
+	return name + " " + version
+}

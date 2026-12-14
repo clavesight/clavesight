@@ -21,7 +21,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
 )
@@ -99,7 +99,7 @@ func recordLine(t testing.TB, kind string, keep []byte) []byte {
 		record.Client = &netreport.Client{}
 		parts.fill(reflect.ValueOf(record.Client).Elem())
 	case results.KindHost:
-		record.Host = &hostscan.Report{}
+		record.Host = &hostreport.Report{}
 		parts.fill(reflect.ValueOf(record.Host).Elem())
 	case results.KindError:
 		record.Target = &results.FailedTarget{}

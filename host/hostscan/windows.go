@@ -13,12 +13,13 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/host/wincrypto"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // collectWindows adds SChannel's settings and Windows' cryptography to
 // the report.
-func collectWindows(report *Report) {
+func collectWindows(report *hostreport.Report) {
 	if runtime.GOOS != "windows" {
 		return
 	}
@@ -30,9 +31,9 @@ func collectWindows(report *Report) {
 
 	files, problems := wincrypto.SystemFiles()
 	report.Problems = append(report.Problems, problems...)
-	windowsCrypto := &WindowsCrypto{SystemFiles: []WindowsFile{}, CNGAlgorithms: []CNGAlgorithm{}, Capabilities: []string{}}
+	windowsCrypto := &hostreport.WindowsCrypto{SystemFiles: []hostreport.WindowsFile{}, CNGAlgorithms: []hostreport.CNGAlgorithm{}, Capabilities: []string{}}
 	for _, f := range files {
-		windowsCrypto.SystemFiles = append(windowsCrypto.SystemFiles, WindowsFile{
+		windowsCrypto.SystemFiles = append(windowsCrypto.SystemFiles, hostreport.WindowsFile{
 			Name: f.Name, Path: f.Path, Version: f.Version, Description: f.Description, Role: f.Role})
 	}
 	algorithms, err := wincrypto.Algorithms()
@@ -40,7 +41,7 @@ func collectWindows(report *Report) {
 		report.Problems = append(report.Problems, "could not list CNG's algorithms: "+err.Error())
 	}
 	for _, a := range algorithms {
-		windowsCrypto.CNGAlgorithms = append(windowsCrypto.CNGAlgorithms, CNGAlgorithm{Name: a.Name, Kind: a.Kind})
+		windowsCrypto.CNGAlgorithms = append(windowsCrypto.CNGAlgorithms, hostreport.CNGAlgorithm{Name: a.Name, Kind: a.Kind})
 	}
 	windowsCrypto.Capabilities = wincrypto.Capabilities(algorithms)
 	report.WindowsCrypto = windowsCrypto
@@ -60,16 +61,16 @@ func windowsBuild(version string) int {
 // describeSChannel turns SChannel's settings into the report's form,
 // with the network scan's names and primitives (classified later, with
 // everything else).
-func describeSChannel(s *sysconfig.SChannel) *SChannel {
-	described := &SChannel{
-		WindowsBuild: s.Build, Protocols: []SChannelEntry{},
-		CipherSuites: []SChannelEntry{}, CipherSuitesFrom: s.CipherSuitesFrom,
-		Groups: []SChannelEntry{}, GroupsFrom: s.GroupsFrom,
-		SignatureSchemes: []SChannelEntry{}, SignatureSchemesFrom: s.SignatureSchemesFrom,
-		KeySizes: []SChannelKeySize{}, OtherSettings: s.OtherSettings, RegistryKeys: s.Keys,
+func describeSChannel(s *sysconfig.SChannel) *hostreport.SChannel {
+	described := &hostreport.SChannel{
+		WindowsBuild: s.Build, Protocols: []hostreport.SChannelEntry{},
+		CipherSuites: []hostreport.SChannelEntry{}, CipherSuitesFrom: s.CipherSuitesFrom,
+		Groups: []hostreport.SChannelEntry{}, GroupsFrom: s.GroupsFrom,
+		SignatureSchemes: []hostreport.SChannelEntry{}, SignatureSchemesFrom: s.SignatureSchemesFrom,
+		KeySizes: []hostreport.SChannelKeySize{}, OtherSettings: s.OtherSettings, RegistryKeys: s.Keys,
 	}
-	entry := func(setting sysconfig.SChannelSetting, name string, primitives []string) SChannelEntry {
-		e := SChannelEntry{Name: name, Side: setting.Side, Status: setting.Status, Setting: setting.Setting, Primitives: orEmpty(primitives)}
+	entry := func(setting sysconfig.SChannelSetting, name string, primitives []string) hostreport.SChannelEntry {
+		e := hostreport.SChannelEntry{Name: name, Side: setting.Side, Status: setting.Status, Setting: setting.Setting, Primitives: orEmpty(primitives)}
 		if name != setting.Name {
 			e.WindowsName = setting.Name
 		}
@@ -103,7 +104,7 @@ func describeSChannel(s *sysconfig.SChannel) *SChannel {
 		return false
 	}
 	for _, size := range s.KeySizes {
-		keySize := SChannelKeySize{Name: size.Name, Bits: size.Bits, Setting: size.Setting, Primitives: []string{}}
+		keySize := hostreport.SChannelKeySize{Name: size.Name, Bits: size.Bits, Setting: size.Setting, Primitives: []string{}}
 		switch {
 		case strings.HasPrefix(size.Name, "Diffie-Hellman") && usable("TLS_DHE_"):
 			keySize.Primitives = []string{tlsreport.FFDHPrimitive(size.Bits)}

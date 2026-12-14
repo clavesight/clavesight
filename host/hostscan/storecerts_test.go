@@ -8,6 +8,7 @@ import (
 	"github.com/clavesight/clavesight/host/certificates"
 	"github.com/clavesight/clavesight/host/truststore"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 func TestStoreCertificates(t *testing.T) {
@@ -21,7 +22,7 @@ func TestStoreCertificates(t *testing.T) {
 		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\TrustedPeople`, Name: "Trusted People", Certificate: machine, Key: certificates.KeyNone},
 		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\CA`, Name: "Intermediate Certification Authorities", NotRead: "could not read the certificate"},
 	}
-	report := &Report{Certificates: []MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
+	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedRoot}}}}
 	addStoreCertificates(report, found, trusted, time.Now())
 	classify(report, policy.Default())

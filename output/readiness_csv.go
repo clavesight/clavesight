@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/estate"
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // WriteReadinessCSV writes the readiness report as CSV.
@@ -56,7 +56,7 @@ func answerCell(answer string) string {
 	if answer == "" {
 		return ""
 	}
-	return hostscan.AnswerWord(answer)
+	return hostreport.AnswerWord(answer)
 }
 
 // safeCell stops a spreadsheet treating a cell as a formula. Much of the

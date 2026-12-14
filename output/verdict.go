@@ -26,9 +26,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // The characters that make up a mark: start, level, split, word, end.
@@ -152,15 +152,15 @@ func extraReasons(reason string) string {
 // on) in the words of every readable report ("ready", "not ready", ...),
 // marked as a verdict: ready is good, partly fair, not ready bad.
 func answerText(answer string) string {
-	word := hostscan.AnswerWord(answer)
+	word := hostreport.AnswerWord(answer)
 	switch answer {
-	case hostscan.ReadyYes:
+	case hostreport.ReadyYes:
 		return markVerdict(levelGood, word)
-	case hostscan.ReadyPartly:
+	case hostreport.ReadyPartly:
 		return markVerdict(levelFair, word)
-	case hostscan.ReadyNo:
+	case hostreport.ReadyNo:
 		return markVerdict(levelBad, word)
-	case hostscan.ReadyUnknown:
+	case hostreport.ReadyUnknown:
 		return markVerdict(levelUnknown, word)
 	}
 	return word

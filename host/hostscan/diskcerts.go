@@ -37,79 +37,8 @@ import (
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/keyfiles"
 	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
-
-// CertificateFile is one certificate found in a file, or a file whose
-// certificates could not be read (NotRead says why).
-type CertificateFile struct {
-	// Path is the file, or for a Windows store its registry key.
-	Path  string `json:"path"`
-	Owner string `json:"owner"` // "machine", or "user NAME" for a home folder
-
-	// Format is "PEM", "DER", "PKCS #12", "JKS", "JCEKS", or "Windows
-	// certificate store" (storecerts.go). Store is then the store's name
-	// as Windows gives it, and FriendlyName the certificate's.
-	Format       string `json:"format"`
-	Store        string `json:"store,omitempty"`
-	FriendlyName string `json:"friendly_name,omitempty"`
-	NotRead      string `json:"not_read,omitempty"`
-
-	Subject           string    `json:"subject,omitempty"`
-	Issuer            string    `json:"issuer,omitempty"`
-	NotBefore         time.Time `json:"not_before,omitzero"`
-	NotAfter          time.Time `json:"not_after,omitzero"`
-	Expired           bool      `json:"expired,omitempty"`
-	SelfSigned        bool      `json:"self_signed,omitempty"`
-	CA                bool      `json:"ca,omitempty"`
-	SHA256Fingerprint string    `json:"sha256_fingerprint,omitempty"`
-	SerialNumber      string    `json:"serial_number,omitempty"`
-
-	// PublicKey and the signature are classified as for the machine's
-	// certificates; a self-signed certificate's signature is not.
-	PublicKey          *certinfo.PublicKeyReport `json:"public_key,omitempty"`
-	SignatureAlgorithm string                    `json:"signature_algorithm,omitempty"`
-	SignatureClass     string                    `json:"signature_classification,omitempty"`
-	SignatureReason    string                    `json:"signature_reason,omitempty"`
-
-	// PrivateKey says where its private key is, if known: "in the same
-	// file", "in the keystore" or "key file next to it: NAME"; in a
-	// Windows store, the key store as for the machine's certificates.
-	PrivateKey string `json:"private_key,omitempty"`
-}
-
-// KeyFile is one private key file, described from its public part only.
-type KeyFile struct {
-	Path  string `json:"path"`
-	Owner string `json:"owner"`
-
-	// Format: "PKCS #8", "PKCS #1", "SEC1", "OpenSSL DSA", "OpenSSH",
-	// "PuTTY", "PEM (OpenSSL's older encrypted form)", or "SSH" for a key
-	// described from its .pub file (DescribedFrom).
-	Format string `json:"format"`
-
-	// Algorithm ("RSA", "ECDSA", "Ed25519", "ML-DSA-65"...) with Bits and
-	// Curve; "" when only the secret would tell (encrypted PKCS #8).
-	Algorithm         string `json:"algorithm,omitempty"`
-	Bits              int    `json:"bits,omitempty"`
-	Curve             string `json:"curve,omitempty"`
-	SSHType           string `json:"ssh_type,omitempty"`
-	SHA256Fingerprint string `json:"sha256_fingerprint,omitempty"`
-
-	// Encrypted is "yes" or "no" (a password protects the key), or ""
-	// when the key file itself was not opened.
-	Encrypted     string `json:"encrypted,omitempty"`
-	DescribedFrom string `json:"described_from,omitempty"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-}
-
-// FilesLeftOut counts the certificate and key files left out for one
-// reason.
-type FilesLeftOut struct {
-	Reason string `json:"reason"`
-	Files  int    `json:"files"`
-}
 
 // Why files are left out, in the order the report lists them.
 const (
@@ -220,7 +149,7 @@ func fileOwner(path string) string {
 
 // collectCertificateFiles reads the files the disk search kept, now that
 // the trust stores and the machine's certificates are known.
-func collectCertificateFiles(report *Report, found *collection, root string, trusted *truststore.Result, now time.Time) {
+func collectCertificateFiles(report *hostreport.Report, found *collection, root string, trusted *truststore.Result, now time.Time) {
 	known := knownCertificates(report, trusted) // fingerprint: why it is left out
 	// The machine's certificates' key files (on Linux and FreeBSD the
 	// provider is the key file's path): shown with them already.
@@ -285,7 +214,7 @@ func collectCertificateFiles(report *Report, found *collection, root string, tru
 			countLeftOut(found, leftBundles)
 			continue
 		case file.Encrypted:
-			report.CertificateFiles = append(report.CertificateFiles, CertificateFile{
+			report.CertificateFiles = append(report.CertificateFiles, hostreport.CertificateFile{
 				Path: path, Owner: owner, Format: file.Format,
 				NotRead:    "its certificates are encrypted with a password, which is not guessed",
 				PrivateKey: keystoreKeys(file.PrivateKeys)})
@@ -325,7 +254,7 @@ func collectCertificateFiles(report *Report, found *collection, root string, tru
 
 	for _, reason := range leftOutOrder {
 		if count := found.inventoryLeftOut[reason]; count > 0 {
-			report.FilesLeftOut = append(report.FilesLeftOut, FilesLeftOut{Reason: reason, Files: count})
+			report.FilesLeftOut = append(report.FilesLeftOut, hostreport.FilesLeftOut{Reason: reason, Files: count})
 		}
 	}
 }
@@ -342,9 +271,9 @@ func keystoreKeys(count int) string {
 }
 
 // certificateFileFrom describes one certificate found in a file.
-func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyText string, now time.Time) CertificateFile {
+func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyText string, now time.Time) hostreport.CertificateFile {
 	key := certinfo.DescribePublicKey(c)
-	return CertificateFile{
+	return hostreport.CertificateFile{
 		Path: path, Owner: owner, Format: format,
 		Subject: c.Subject.String(), Issuer: c.Issuer.String(),
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
@@ -357,12 +286,12 @@ func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyTex
 
 // keyFileFrom turns a described key into a report entry. The .pub file it
 // was described from is named as on the machine (path is).
-func keyFileFrom(path, owner string, key keyfiles.Key) KeyFile {
+func keyFileFrom(path, owner string, key keyfiles.Key) hostreport.KeyFile {
 	from := ""
 	if key.From != "" {
 		from = path + ".pub"
 	}
-	return KeyFile{
+	return hostreport.KeyFile{
 		Path: path, Owner: owner, Format: key.Format,
 		Algorithm: key.Algorithm, Bits: key.Bits, Curve: key.Curve,
 		SSHType: key.SSHType, SHA256Fingerprint: key.SHA256Fingerprint,

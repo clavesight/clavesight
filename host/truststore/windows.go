@@ -35,6 +35,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // Registry reads HKEY_LOCAL_MACHINE.
@@ -49,10 +51,10 @@ type Registry interface {
 // locally by an administrator, or, on Windows, set by group policy or
 // Active Directory.
 const (
-	SourceDistribution    = "distribution"
-	SourceAddedLocally    = "added locally"
-	SourceGroupPolicy     = "group policy"
-	SourceActiveDirectory = "Active Directory"
+	SourceDistribution    = hostreport.SourceDistribution
+	SourceAddedLocally    = hostreport.SourceAddedLocally
+	SourceGroupPolicy     = hostreport.SourceGroupPolicy
+	SourceActiveDirectory = hostreport.SourceActiveDirectory
 )
 
 // windowsStore is one registry store of trusted roots.

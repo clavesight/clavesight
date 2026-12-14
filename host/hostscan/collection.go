@@ -1,6 +1,9 @@
 package hostscan
 
-import "github.com/clavesight/clavesight/host/running"
+import (
+	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/report/hostreport"
+)
 
 // collection holds what one part of the host scan finds for a later part
 // to read. It lives only while Scan runs and is never part of the report:
@@ -43,11 +46,15 @@ type collection struct {
 	// so a certificate there can say whether its service runs.
 	containerRuns map[string]*running.Result
 
+	// serviceSigns are, for each of the report's certificates in order,
+	// how to tell whether each of its services runs (certificates.go).
+	serviceSigns [][]serviceSigns
+
 	// authorizedKeys keeps every key read from each SSH server's
 	// authorized keys files (authorizedkeys.go), for sortAuthorizedKeys
 	// (apply.go) to sort once the policy is known. The report keeps only
 	// the sorted lists: a report read back from a file has no keys.
-	authorizedKeys map[*AuthorizedKeys][]authorizedKey
+	authorizedKeys map[*hostreport.AuthorizedKeys][]authorizedKey
 }
 
 // newCollection makes an empty collection, its maps ready to fill.
@@ -55,6 +62,6 @@ func newCollection() *collection {
 	return &collection{
 		inventoryLeftOut: map[string]int{},
 		containerRuns:    map[string]*running.Result{},
-		authorizedKeys:   map[*AuthorizedKeys][]authorizedKey{},
+		authorizedKeys:   map[*hostreport.AuthorizedKeys][]authorizedKey{},
 	}
 }

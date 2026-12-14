@@ -9,23 +9,24 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 func TestMarkUse(t *testing.T) {
-	parts := []PQPart{
-		{Protocol: "TLS", PostQuantum: ReadyYes, usedFile: "/lib/new.so"},
-		{Protocol: "TLS", PostQuantum: ReadyNo, usedFile: "/opt/old/libcrypto.so.1.1"},
-		{Protocol: "TLS", PostQuantum: ReadyNo, usedFile: "/var/lib/docker/overlay2/x/libssl.so"},
-		{Protocol: "TLS", PostQuantum: ReadyYes, usedFile: "/opt/java", usedFolder: true},
-		{Protocol: "SSH", PostQuantum: ReadyNo, usedFile: "/lib/libssh.so.4"},
+	parts := []readinessPart{
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, usedFile: "/lib/new.so"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/opt/old/libcrypto.so.1.1"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/var/lib/docker/overlay2/x/libssl.so"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, usedFile: "/opt/java", usedFolder: true},
+		{PQPart: hostreport.PQPart{Protocol: "SSH", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libssh.so.4"},
 	}
-	report := &Report{Machine: Machine{Administrator: "yes"}}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}}
 	all := markUse(report, parts, running.Result{Processes: []running.Process{
 		{Program: "/usr/sbin/web", Files: []string{"/lib/new.so"}, Ports: []int{443}},
 		{Program: "/opt/java/bin/java", Replaced: []string{"/usr/lib/libcrypto.so.3"}},
 	}})
 
-	for i, want := range []string{UseListening, UseNotSeen, "", UseRunning, UseNotSeen} {
+	for i, want := range []string{hostreport.UseListening, hostreport.UseNotSeen, "", hostreport.UseRunning, hostreport.UseNotSeen} {
 		if parts[i].Use != want {
 			t.Errorf("part %d: %q, want %q", i, parts[i].Use, want)
 		}
@@ -33,22 +34,22 @@ func TestMarkUse(t *testing.T) {
 	if !report.Running.Complete || len(report.Running.Replaced) != 1 {
 		t.Errorf("running: %+v", report.Running)
 	}
-	if len(all) != 6 || all[5].PostQuantum != ReadyUnknown || all[5].Use != UseRunning {
+	if len(all) != 6 || all[5].PostQuantum != hostreport.ReadyUnknown || all[5].Use != hostreport.UseRunning {
 		t.Errorf("old copy: %+v", all)
 	}
 	// The container's copy still counts; the unused old one does not.
-	if got := overall(parts, "TLS", true); got != ReadyPartly {
+	if got := overall(reportParts(parts), "TLS", true); got != hostreport.ReadyPartly {
 		t.Errorf("TLS: %s", got)
 	}
-	if got := overall(append(parts[:2:2], parts[3]), "TLS", true); got != ReadyYes {
+	if got := overall(reportParts(append(parts[:2:2], parts[3])), "TLS", true); got != hostreport.ReadyYes {
 		t.Errorf("TLS without the container: %s", got)
 	}
 	// Not everything seen: every find counts.
-	if got := overall(parts[:2], "TLS", false); got != ReadyPartly {
+	if got := overall(reportParts(parts[:2]), "TLS", false); got != hostreport.ReadyPartly {
 		t.Errorf("incomplete: %s", got)
 	}
 	// Nothing of this protocol in use: every find counts.
-	if got := overall(parts, "SSH", true); got != ReadyNo {
+	if got := overall(reportParts(parts), "SSH", true); got != hostreport.ReadyNo {
 		t.Errorf("SSH: %s", got)
 	}
 }
@@ -56,12 +57,12 @@ func TestMarkUse(t *testing.T) {
 // A library nothing runs but a program on the disk needs is "linked", and
 // still counts; one nothing needs does not.
 func TestLinkedCounts(t *testing.T) {
-	parts := []PQPart{
-		{Protocol: "TLS", PostQuantum: ReadyYes, usedFile: "/lib/libcrypto.so.3"},
-		{Protocol: "TLS", PostQuantum: ReadyNo, usedFile: "/lib/libcrypto.so.1.1"},
-		{Protocol: "TLS", PostQuantum: ReadyNo, usedFile: "/lib/libcrypto.so.1.0.2"},
+	parts := []readinessPart{
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, usedFile: "/lib/libcrypto.so.3"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libcrypto.so.1.1"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libcrypto.so.1.0.2"},
 	}
-	report := &Report{Machine: Machine{Administrator: "yes"}, Libraries: []Library{
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}, Libraries: []hostreport.Library{
 		{Path: "/lib/libcrypto.so.3"},
 		{Path: "/lib/libcrypto.so.1.1", LinkedBy: []string{"/usr/bin/backup", "/usr/lib/python2.7/_ssl.so"}},
 		{Path: "/lib/libcrypto.so.1.0.2"},
@@ -69,7 +70,7 @@ func TestLinkedCounts(t *testing.T) {
 	markUse(report, parts, running.Result{Processes: []running.Process{
 		{Program: "/usr/sbin/web", Files: []string{"/lib/libcrypto.so.3"}},
 	}})
-	for i, want := range []string{UseRunning, UseLinked, UseNotSeen} {
+	for i, want := range []string{hostreport.UseRunning, hostreport.UseLinked, hostreport.UseNotSeen} {
 		if parts[i].Use != want {
 			t.Errorf("part %d: %q, want %q", i, parts[i].Use, want)
 		}
@@ -78,10 +79,10 @@ func TestLinkedCounts(t *testing.T) {
 		t.Errorf("linked by: %q", parts[1].UsedBy)
 	}
 	// 1.1 is needed, so it counts; 1.0.2 is not.
-	if got := overall(parts, "TLS", true); got != ReadyPartly {
+	if got := overall(reportParts(parts), "TLS", true); got != hostreport.ReadyPartly {
 		t.Errorf("TLS: %s", got)
 	}
-	if got := overall([]PQPart{parts[0], parts[2]}, "TLS", true); got != ReadyYes {
+	if got := overall([]hostreport.PQPart{parts[0].PQPart, parts[2].PQPart}, "TLS", true); got != hostreport.ReadyYes {
 		t.Errorf("TLS without the linked one: %s", got)
 	}
 }
@@ -95,7 +96,7 @@ func TestReplacedCopyIsRead(t *testing.T) {
 	if err := os.WriteFile(readable, []byte(contents), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	report := &Report{Machine: Machine{Administrator: "yes"}}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}}
 	all := markUse(report, nil, running.Result{Processes: []running.Process{
 		{Program: "/usr/sbin/web", Replaced: []string{"/usr/lib/libcrypto.so.3"},
 			ReplacedCopies: map[string]string{"/usr/lib/libcrypto.so.3": readable}},
@@ -106,10 +107,10 @@ func TestReplacedCopyIsRead(t *testing.T) {
 		t.Fatalf("parts: %+v", all)
 	}
 	// Sorted by path: libcrypto first.
-	if all[0].PostQuantum != ReadyNo || !strings.Contains(all[0].What, "OpenSSL 3.2.2") {
+	if all[0].PostQuantum != hostreport.ReadyNo || !strings.Contains(all[0].What, "OpenSSL 3.2.2") {
 		t.Errorf("readable copy: %+v", all[0])
 	}
-	if all[1].PostQuantum != ReadyUnknown || !strings.Contains(all[1].Why, "could not be read") {
+	if all[1].PostQuantum != hostreport.ReadyUnknown || !strings.Contains(all[1].Why, "could not be read") {
 		t.Errorf("unreadable copy: %+v", all[1])
 	}
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -171,8 +171,8 @@ func TestThisMachine(t *testing.T) {
 }
 
 func TestLatestHosts(t *testing.T) {
-	host := func(name string) *hostscan.Report {
-		return &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: name}}
+	host := func(name string) *hostreport.Report {
+		return &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: name}}
 	}
 	server1 := Origin{Name: "server1", ID: "1111111111111111", IDSource: IDFromSystem}
 	server2 := Origin{Name: "server2", ID: "2222222222222222", IDSource: IDFromSystem}

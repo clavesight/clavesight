@@ -39,58 +39,10 @@ import (
 
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/host/vpnconfig"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/wording"
 )
-
-// VPNSettings is what the machine's VPN settings say.
-type VPNSettings struct {
-	IPsec     []IPsecConnection `json:"ipsec"`
-	WireGuard []WireGuardTunnel `json:"wireguard"`
-	// NotRead lists settings files or folders that exist but could not be
-	// read (usually because only root may), so some may be missing.
-	NotRead []string `json:"not_read,omitempty"`
-}
-
-// IPsecConnection is one strongSwan or Libreswan connection.
-type IPsecConnection struct {
-	Software   string `json:"software"` // "strongSwan" or "Libreswan"
-	Name       string `json:"name"`
-	File       string `json:"file"`
-	IKEVersion string `json:"ike_version"` // "IKEv2", "IKEv1", "IKEv1 or IKEv2"
-
-	// Proposals are the IKE proposals as written; empty if not set, so the
-	// program's default ones apply. ProposalsSetIn is the file they come
-	// from (Red Hat's crypto policy file, for example).
-	Proposals      string `json:"proposals,omitempty"`
-	ProposalsSetIn string `json:"proposals_set_in,omitempty"`
-	// AddsDefault: strongSwan's ipsec.conf adds its default proposals to a
-	// list that does not end with "!".
-	AddsDefault  bool     `json:"adds_default_proposals,omitempty"`
-	ESPProposals []string `json:"esp_proposals,omitempty"`
-
-	// KeyExchange are the key exchanges the proposals name, classified, as
-	// a network scan of IKE reports them (with their IANA number).
-	KeyExchange []ikereport.AlgorithmReport `json:"key_exchange"`
-	PostQuantum string                      `json:"post_quantum"` // "yes", "no"
-	Why         string                      `json:"why"`
-}
-
-// WireGuardTunnel is one WireGuard tunnel.
-type WireGuardTunnel struct {
-	Name   string `json:"name"`
-	File   string `json:"file"`
-	Source string `json:"source"` // "wg-quick", "systemd-networkd", "NetworkManager"
-	Peers  int    `json:"peers"`
-	// PeersWithPresharedKey counts the peers with a pre-shared key, and
-	// PeersKeyElsewhere those whose key is kept outside the file.
-	PeersWithPresharedKey int `json:"peers_with_preshared_key"`
-	PeersKeyElsewhere     int `json:"peers_preshared_key_elsewhere,omitempty"`
-
-	KeyExchange []Algorithm `json:"key_exchange"` // X25519, always
-	PostQuantum string      `json:"post_quantum"` // "yes", "no", "unknown"; "" with no peers
-	Why         string      `json:"why"`
-}
 
 // The programs whose presence says who reads /etc/ipsec.conf, which both
 // Libreswan and strongSwan's older setup use.
@@ -102,11 +54,11 @@ var (
 
 // collectVPN reads the VPN settings of a Linux or FreeBSD machine. Nothing
 // is recorded when there are none.
-func collectVPN(report *Report, root string) {
+func collectVPN(report *hostreport.Report, root string) {
 	if runtime.GOOS == "windows" {
 		return
 	}
-	vpn := &VPNSettings{IPsec: []IPsecConnection{}, WireGuard: []WireGuardTunnel{}}
+	vpn := &hostreport.VPNSettings{IPsec: []hostreport.IPsecConnection{}, WireGuard: []hostreport.WireGuardTunnel{}}
 	fips := report.FIPSMode == sysconfig.FIPSOn
 	libreswan := libreswanVersion(report)
 
@@ -151,8 +103,8 @@ func collectVPN(report *Report, root string) {
 }
 
 // describeIPsec turns a connection into its report entry and answer.
-func describeIPsec(c vpnconfig.IKEConnection, fips bool, libreswan string) IPsecConnection {
-	entry := IPsecConnection{Software: c.Software, Name: c.Name, File: c.File, IKEVersion: c.IKEVersion,
+func describeIPsec(c vpnconfig.IKEConnection, fips bool, libreswan string) hostreport.IPsecConnection {
+	entry := hostreport.IPsecConnection{Software: c.Software, Name: c.Name, File: c.File, IKEVersion: c.IKEVersion,
 		Proposals: c.Proposals, AddsDefault: c.AddsDefault, ESPProposals: c.ESPProposals, KeyExchange: []ikereport.AlgorithmReport{}}
 	if c.Proposals != "" {
 		entry.ProposalsSetIn = c.ProposalsFile
@@ -186,46 +138,46 @@ func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer
 	}
 	switch {
 	case c.IKEVersion == "IKEv1":
-		return ReadyNo, "IKEv1, which has no post-quantum key exchange"
+		return hostreport.ReadyNo, "IKEv1, which has no post-quantum key exchange"
 	case c.Proposals == "":
-		return ReadyNo, "no proposals set, so " + c.Software + "'s default ones apply, which have no ML-KEM"
+		return hostreport.ReadyNo, "no proposals set, so " + c.Software + "'s default ones apply, which have no ML-KEM"
 	case c.Software == "Libreswan" && fips && offers:
-		return ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but in FIPS mode Libreswan refuses ML-KEM and does not load the connection"
+		return hostreport.ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but in FIPS mode Libreswan refuses ML-KEM and does not load the connection"
 	case isLibreswan && offers && versionBelow(libreswan, 5, 4, 0):
-		return ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " has no ML-KEM (it came in 5.4), so it does not load the connection"
+		return hostreport.ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " has no ML-KEM (it came in 5.4), so it does not load the connection"
 	case isLibreswan && requires && needsAdditional && versionBelow(libreswan, 5, 4, 2):
-		return ReadyNo, "requires " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " lets a peer skip the additional key exchange (CVE-2026-115846, fixed in 5.4.2)"
+		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " lets a peer skip the additional key exchange (CVE-2026-115846, fixed in 5.4.2)"
 	case requires && c.AddsDefault:
-		return ReadyNo, "requires " + strings.Join(mlkem, ", ") + " in its own proposals, but strongSwan adds its default ones (without ML-KEM) because the ike= list does not end with \"!\""
+		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " in its own proposals, but strongSwan adds its default ones (without ML-KEM) because the ike= list does not end with \"!\""
 	case requires && c.IKEVersion == "IKEv1 or IKEv2":
-		return ReadyNo, "requires " + strings.Join(mlkem, ", ") + " with IKEv2, but also accepts IKEv1, which has none"
+		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " with IKEv2, but also accepts IKEv1, which has none"
 	case requires:
-		return ReadyYes, "requires " + strings.Join(mlkem, ", ")
+		return hostreport.ReadyYes, "requires " + strings.Join(mlkem, ", ")
 	case everyOffers:
-		return ReadyNo, "offers " + strings.Join(mlkem, ", ") + " only as an option, so a peer without it is still accepted"
+		return hostreport.ReadyNo, "offers " + strings.Join(mlkem, ", ") + " only as an option, so a peer without it is still accepted"
 	case offers:
-		return ReadyNo, "offers " + strings.Join(mlkem, ", ") + " in some proposals only, so a peer can agree one without it"
+		return hostreport.ReadyNo, "offers " + strings.Join(mlkem, ", ") + " in some proposals only, so a peer can agree one without it"
 	}
-	return ReadyNo, "no ML-KEM in its proposals"
+	return hostreport.ReadyNo, "no ML-KEM in its proposals"
 }
 
 // describeWireGuard turns a tunnel into its report entry and answer.
-func describeWireGuard(t vpnconfig.WireGuardTunnel) WireGuardTunnel {
-	entry := WireGuardTunnel{Name: t.Name, File: t.File, Source: t.Source, Peers: t.Peers,
+func describeWireGuard(t vpnconfig.WireGuardTunnel) hostreport.WireGuardTunnel {
+	entry := hostreport.WireGuardTunnel{Name: t.Name, File: t.File, Source: t.Source, Peers: t.Peers,
 		PeersWithPresharedKey: t.WithPresharedKey, PeersKeyElsewhere: t.PresharedKeyUnknown,
-		KeyExchange: []Algorithm{{Name: "X25519", Primitives: []string{"X25519"}}}}
+		KeyExchange: []hostreport.Algorithm{{Name: "X25519", Primitives: []string{"X25519"}}}}
 	without := t.Peers - t.WithPresharedKey - t.PresharedKeyUnknown
 	switch {
 	case t.Peers == 0:
 		entry.Why = "no peers"
 	case without == 0 && t.PresharedKeyUnknown == 0:
-		entry.PostQuantum, entry.Why = ReadyYes, "every peer has a pre-shared key, which is mixed into X25519's keys"
+		entry.PostQuantum, entry.Why = hostreport.ReadyYes, "every peer has a pre-shared key, which is mixed into X25519's keys"
 	case without == 0:
-		entry.PostQuantum, entry.Why = ReadyUnknown, "the pre-shared key of "+wording.Count(t.PresharedKeyUnknown, "peer")+" is kept outside the file"
+		entry.PostQuantum, entry.Why = hostreport.ReadyUnknown, "the pre-shared key of "+wording.Count(t.PresharedKeyUnknown, "peer")+" is kept outside the file"
 	case without == t.Peers:
-		entry.PostQuantum, entry.Why = ReadyNo, "no pre-shared key, so X25519 alone protects the traffic"
+		entry.PostQuantum, entry.Why = hostreport.ReadyNo, "no pre-shared key, so X25519 alone protects the traffic"
 	default:
-		entry.PostQuantum, entry.Why = ReadyNo, "no pre-shared key on "+strconv.Itoa(without)+" of "+wording.Count(t.Peers, "peer")+": X25519 alone protects their traffic"
+		entry.PostQuantum, entry.Why = hostreport.ReadyNo, "no pre-shared key on "+strconv.Itoa(without)+" of "+wording.Count(t.Peers, "peer")+": X25519 alone protects their traffic"
 	}
 	return entry
 }
@@ -233,7 +185,7 @@ func describeWireGuard(t vpnconfig.WireGuardTunnel) WireGuardTunnel {
 // libreswanVersion gives the installed Libreswan's own version ("5.4.2"
 // from the package version "5.4.2-1.el10_3", "4.12" from FreeBSD's
 // "4.12_4"), or "" if no Libreswan package was found.
-func libreswanVersion(report *Report) string {
+func libreswanVersion(report *hostreport.Report) string {
 	for _, p := range report.Packages {
 		if p.Name != "libreswan" {
 			continue
@@ -265,19 +217,19 @@ func versionBelow(version string, major, minor, patch int) bool {
 }
 
 // vpnParts are the "VPN" parts of the readiness summary.
-func vpnParts(v *VPNSettings) []PQPart {
-	parts := []PQPart{}
+func vpnParts(v *hostreport.VPNSettings) []hostreport.PQPart {
+	parts := []hostreport.PQPart{}
 	for _, c := range v.IPsec {
-		parts = append(parts, PQPart{Protocol: "VPN", What: c.Software + " connection " + c.Name, Path: c.File, PostQuantum: c.PostQuantum, Why: c.Why})
+		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: c.Software + " connection " + c.Name, Path: c.File, PostQuantum: c.PostQuantum, Why: c.Why})
 	}
 	for _, t := range v.WireGuard {
 		if t.PostQuantum == "" {
 			continue // no peers: no traffic
 		}
-		parts = append(parts, PQPart{Protocol: "VPN", What: "WireGuard tunnel " + t.Name + " (" + t.Source + ")", Path: t.File, PostQuantum: t.PostQuantum, Why: t.Why})
+		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: "WireGuard tunnel " + t.Name + " (" + t.Source + ")", Path: t.File, PostQuantum: t.PostQuantum, Why: t.Why})
 	}
 	for _, path := range v.NotRead {
-		parts = append(parts, PQPart{Protocol: "VPN", What: "VPN settings", Path: path, PostQuantum: ReadyUnknown, Why: "not readable: run as root to read them"})
+		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: "VPN settings", Path: path, PostQuantum: hostreport.ReadyUnknown, Why: "not readable: run as root to read them"})
 	}
 	return parts
 }

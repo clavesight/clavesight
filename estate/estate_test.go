@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -43,11 +43,11 @@ func testReport() *Report {
 		server("web.example", "192.0.2.7", netreport.Server{TLS: ready,
 			QUICScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "web.example", Port: "8443", IPAddress: "192.0.2.7"}}}),
 	}
-	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostscan.Report{
-		Machine: hostscan.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
-		PQReadiness: &hostscan.PQReadiness{TLS: hostscan.ReadyNo, SSH: hostscan.ReadyYes, Parts: []hostscan.PQPart{
-			{Protocol: "TLS", What: "OpenSSL 1.1.1", PostQuantum: hostscan.ReadyNo, Why: "too old"},
-			{Protocol: "SSH", What: "OpenSSH", PostQuantum: hostscan.ReadyYes, Why: "fine"},
+	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostreport.Report{
+		Machine: hostreport.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
+		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyNo, SSH: hostreport.ReadyYes, Parts: []hostreport.PQPart{
+			{Protocol: "TLS", What: "OpenSSL 1.1.1", PostQuantum: hostreport.ReadyNo, Why: "too old"},
+			{Protocol: "SSH", What: "OpenSSH", PostQuantum: hostreport.ReadyYes, Why: "fine"},
 		}},
 	}}}
 	return Build(servers, nil, hosts, []string{"gone.example port 443: refused"}, "results.jsonl")
@@ -90,15 +90,15 @@ func TestBuild(t *testing.T) {
 // TestCertificatesAreInformation: a machine's certificates are listed under
 // it and never change its answer or its reasons.
 func TestCertificatesAreInformation(t *testing.T) {
-	host := &hostscan.Report{
-		Machine: hostscan.Machine{HostName: "web"},
-		PQReadiness: &hostscan.PQReadiness{TLS: hostscan.ReadyYes, SSH: hostscan.ReadyYes, Certificates: hostscan.ReadyNo,
-			Parts: []hostscan.PQPart{
-				{Protocol: "TLS", What: "OpenSSL 3.5", PostQuantum: hostscan.ReadyYes, Why: "has ML-KEM"},
-				{Protocol: "Certificate", What: "web.example (private key: key file)", PostQuantum: hostscan.ReadyNo,
-					Why: "key RSA 2048 classical", Use: hostscan.UseListening, UsedBy: "nginx"},
-				{Protocol: "Certificate", What: "old.example", PostQuantum: hostscan.ReadyNo, Why: "key RSA 2048 classical",
-					Use: hostscan.UseNotSeen, UsedBy: "Apache"},
+	host := &hostreport.Report{
+		Machine: hostreport.Machine{HostName: "web"},
+		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyYes, Certificates: hostreport.ReadyNo,
+			Parts: []hostreport.PQPart{
+				{Protocol: "TLS", What: "OpenSSL 3.5", PostQuantum: hostreport.ReadyYes, Why: "has ML-KEM"},
+				{Protocol: "Certificate", What: "web.example (private key: key file)", PostQuantum: hostreport.ReadyNo,
+					Why: "key RSA 2048 classical", Use: hostreport.UseListening, UsedBy: "nginx"},
+				{Protocol: "Certificate", What: "old.example", PostQuantum: hostreport.ReadyNo, Why: "key RSA 2048 classical",
+					Use: hostreport.UseNotSeen, UsedBy: "Apache"},
 			}},
 	}
 	report := Build(nil, nil, []results.Record{{Kind: results.KindHost, MachineID: "w", Host: host}}, nil, "results.jsonl")
@@ -106,7 +106,7 @@ func TestCertificatesAreInformation(t *testing.T) {
 	if machine.Answer != Yes {
 		t.Errorf("answer %s: certificates changed it", machine.Answer)
 	}
-	if machine.Certificates != hostscan.ReadyNo || len(machine.CertificateLines) != 2 {
+	if machine.Certificates != hostreport.ReadyNo || len(machine.CertificateLines) != 2 {
 		t.Fatalf("certificates: %q %v", machine.Certificates, machine.CertificateLines)
 	}
 	if !strings.Contains(machine.CertificateLines[0], "[used by nginx, running]") ||

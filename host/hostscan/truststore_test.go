@@ -18,6 +18,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/truststore"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // testCA is a sample certificate and its key.
@@ -153,27 +154,27 @@ func TestWindowsTrustStoreDetails(t *testing.T) {
 			{Kind: truststore.KindSystem, Path: rootStore,
 				Certificates: []*x509.Certificate{listed.certificate, local.certificate},
 				Windows: map[string]truststore.WindowsDetails{
-					truststore.Fingerprint(listed.certificate): {Source: SourceDistribution, FriendlyName: "Listed",
+					truststore.Fingerprint(listed.certificate): {Source: hostreport.SourceDistribution, FriendlyName: "Listed",
 						TrustedFor: []string{"code signing"}, Limits: []string{"not trusted for server authentication since 2020-02-02"}},
-					truststore.Fingerprint(local.certificate): {Source: SourceAddedLocally}}},
+					truststore.Fingerprint(local.certificate): {Source: hostreport.SourceAddedLocally}}},
 			{Kind: truststore.KindSystem, Path: `HKLM\SOFTWARE\Policies\Microsoft\SystemCertificates\Root`,
 				Certificates: []*x509.Certificate{gpo.certificate},
-				Windows:      map[string]truststore.WindowsDetails{truststore.Fingerprint(gpo.certificate): {Source: SourceGroupPolicy}}},
+				Windows:      map[string]truststore.WindowsDetails{truststore.Fingerprint(gpo.certificate): {Source: hostreport.SourceGroupPolicy}}},
 		}}
-	report := &Report{TrustStores: []TrustStore{}, RefusedCAs: []RefusedCAs{}}
+	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{}}
 	addTrustStores(report, read, nil, nil, time.Now())
 
 	if len(report.TrustStores) != 2 || report.TrustStores[0].AddedLocally != 1 || report.TrustStores[1].AddedLocally != 0 {
 		t.Fatalf("stores: %+v", report.TrustStores)
 	}
 	roots := report.TrustStores[0].Roots
-	if r := roots[0]; r.Source != SourceDistribution || r.FriendlyName != "Listed" || strings.Join(r.TrustedFor, ",") != "code signing" || len(r.Limits) != 1 || r.AddedFrom != "" {
+	if r := roots[0]; r.Source != hostreport.SourceDistribution || r.FriendlyName != "Listed" || strings.Join(r.TrustedFor, ",") != "code signing" || len(r.Limits) != 1 || r.AddedFrom != "" {
 		t.Errorf("listed root: %+v", r)
 	}
-	if r := roots[1]; r.Source != SourceAddedLocally || r.AddedFrom != rootStore {
+	if r := roots[1]; r.Source != hostreport.SourceAddedLocally || r.AddedFrom != rootStore {
 		t.Errorf("local root: %+v", r)
 	}
-	if r := report.TrustStores[1].Roots[0]; r.Source != SourceGroupPolicy || r.AddedFrom != "" {
+	if r := report.TrustStores[1].Roots[0]; r.Source != hostreport.SourceGroupPolicy || r.AddedFrom != "" {
 		t.Errorf("group policy root: %+v", r)
 	}
 	if len(report.Notes) != 1 { // no "not taken in yet" note: Windows needs no update step
@@ -196,7 +197,7 @@ func TestRootWithoutBasicConstraints(t *testing.T) {
 
 	read := &truststore.Result{AddedLocally: map[string]string{},
 		Stores: []truststore.Store{{Kind: truststore.KindSystem, Path: "/bundle", Certificates: []*x509.Certificate{old, server}}}}
-	report := &Report{TrustStores: []TrustStore{}, RefusedCAs: []RefusedCAs{}}
+	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{}}
 	addTrustStores(report, read, nil, nil, time.Now())
 	roots := report.TrustStores[0].Roots
 	if roots[0].NotACA || !roots[1].NotACA {
@@ -221,8 +222,8 @@ func TestJavaMissingLocalCA(t *testing.T) {
 			{Kind: truststore.KindJavaCACerts, Path: "/opt/java/lib/security/cacerts", JavaHomes: []string{"/opt/java"},
 				Certificates: []*x509.Certificate{public.certificate}},
 		}}
-	report := &Report{TrustStores: []TrustStore{}, RefusedCAs: []RefusedCAs{},
-		Java: []Java{{Path: "/opt/java"}, {Path: "/usr/lib/jvm/system-java"}}}
+	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{},
+		Java: []hostreport.Java{{Path: "/opt/java"}, {Path: "/usr/lib/jvm/system-java"}}}
 	addTrustStores(report, read, nil, nil, time.Now())
 
 	// Only the Java with its own list lacks the CA, recorded on that store
@@ -263,7 +264,7 @@ func TestJavaStoreDrift(t *testing.T) {
 			{Kind: truststore.KindJavaCACerts, Path: "/etc/ssl/certs/java/cacerts", JavaHomes: []string{"/usr/lib/jvm/java-21"},
 				Certificates: []*x509.Certificate{shared.certificate, dropped.certificate}},
 		}}
-	report := &Report{TrustStores: []TrustStore{}, RefusedCAs: []RefusedCAs{}}
+	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{}}
 	addTrustStores(report, read, nil, nil, time.Now())
 	java := report.TrustStores[len(report.TrustStores)-1]
 	if java.Path != "/etc/ssl/certs/java/cacerts" || java.NotInSystemStore != 1 {
@@ -337,7 +338,7 @@ func TestNodeAndOtherBundleNames(t *testing.T) {
 	write(t, filepath.Join(root, "opt/other/cert.pem"), a.pem()+b.pem()+c.pem()+d.pem())
 
 	report := Scan(Options{root: root, Policy: policy.Default()})
-	var nodeStore, grpc, certPem *TrustStore
+	var nodeStore, grpc, certPem *hostreport.TrustStore
 	for i := range report.TrustStores {
 		store := &report.TrustStores[i]
 		switch {

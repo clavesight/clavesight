@@ -14,6 +14,7 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -61,8 +62,8 @@ func TestAuthorizedKeys(t *testing.T) {
 		"not a key at all\n")
 
 	a, keys := readAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "")
-	report := &Report{SSHServers: []SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
-	sortAuthorizedKeys(map[*AuthorizedKeys][]authorizedKey{a: keys}, policy.Default())
+	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
+	sortAuthorizedKeys(map[*hostreport.AuthorizedKeys][]authorizedKey{a: keys}, policy.Default())
 	classify(report, policy.Default())
 
 	if a.Users != 3 || a.Keys != 6 {

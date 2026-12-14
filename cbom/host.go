@@ -47,7 +47,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -55,7 +55,7 @@ import (
 )
 
 // BuildHost makes a CycloneDX CBOM from one host report.
-func BuildHost(report *hostscan.Report) *BOM {
+func BuildHost(report *hostreport.Report) *BOM {
 	b := newBuilder(report.ScanStarted, hostComponent(report))
 	for _, library := range report.Libraries {
 		b.add(libraryComponent(library))
@@ -108,7 +108,7 @@ func BuildHost(report *hostscan.Report) *BOM {
 }
 
 // hostComponent describes the scanned machine.
-func hostComponent(report *hostscan.Report) *Component {
+func hostComponent(report *hostreport.Report) *Component {
 	m := report.Machine
 	properties := []Property{
 		{"clavesight:role", "host"},
@@ -234,7 +234,7 @@ func hostComponent(report *hostscan.Report) *Component {
 // naming its store. A plain root from the operating system's list gets
 // none: hundreds of identical lines would say nothing the host's
 // dependencies do not, and the JSON report says which stores hold it.
-func (b *builder) addTrustStores(report *hostscan.Report) {
+func (b *builder) addTrustStores(report *hostreport.Report) {
 	host := b.bom.Metadata.Component
 	for _, store := range report.TrustStores {
 		text := fmt.Sprintf("%s (%s): %d roots, %d added locally, %d expired and %d not self-signed left out",
@@ -249,15 +249,15 @@ func (b *builder) addTrustStores(report *hostscan.Report) {
 
 		for _, root := range store.Roots {
 			ref := b.addX509(rootCertificate(root))
-			plain := root.Source == hostscan.SourceDistribution && len(root.TrustedFor) == 0 && len(root.Limits) == 0 && !root.NotACA
+			plain := root.Source == hostreport.SourceDistribution && len(root.TrustedFor) == 0 && len(root.Limits) == 0 && !root.NotACA
 			if plain {
 				continue
 			}
 			text := ref + " in " + store.Path
 			switch root.Source {
-			case hostscan.SourceAddedLocally:
+			case hostreport.SourceAddedLocally:
 				text += "; added locally from " + root.AddedFrom
-			case hostscan.SourceGroupPolicy, hostscan.SourceActiveDirectory:
+			case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
 				text += "; from " + root.Source
 			}
 			if len(root.TrustedFor) > 0 {
@@ -284,7 +284,7 @@ func (b *builder) addTrustStores(report *hostscan.Report) {
 // between the machine that holds it and the server that sends it). A host
 // property for each says where it is, where its private key is, which
 // service uses it and whether that service was running.
-func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertificate) {
+func (b *builder) addMachineCertificates(certificates []hostreport.MachineCertificate) {
 	host := b.bom.Metadata.Component
 	for _, c := range certificates {
 		issuer := ""
@@ -339,16 +339,16 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 		for _, service := range c.UsedBy {
 			text += "; used by " + service.Service + " (named in " + service.Config + ")"
 			switch service.Use {
-			case hostscan.UseListening, hostscan.UseRunning:
+			case hostreport.UseListening, hostreport.UseRunning:
 				text += ", running"
-			case hostscan.UseNotSeen:
+			case hostreport.UseNotSeen:
 				text += ", not running"
 			}
 		}
 		if c.Expired {
 			text += "; expired"
 		}
-		text += "; post-quantum: " + hostscan.AnswerWord(c.PostQuantum)
+		text += "; post-quantum: " + hostreport.AnswerWord(c.PostQuantum)
 		host.Properties = append(host.Properties, Property{"clavesight:machine-certificate", text})
 	}
 }
@@ -370,7 +370,7 @@ func keyOrNone(key *certinfo.PublicKeyReport) certinfo.PublicKeyReport {
 // on the machine where each is (clavesight:certificate-file, or
 // clavesight:store-certificate). Their issuers are not looked for: they
 // are an inventory.
-func (b *builder) addCertificateFiles(files []hostscan.CertificateFile) {
+func (b *builder) addCertificateFiles(files []hostreport.CertificateFile) {
 	host := b.bom.Metadata.Component
 	for _, c := range files {
 		text := ""
@@ -410,7 +410,7 @@ func (b *builder) addCertificateFiles(files []hostscan.CertificateFile) {
 // addKeyFiles adds the private key files found by the disk search, from
 // their public part (the secret is never read): the kind of key, its
 // size, and for SSH keys the public key's fingerprint.
-func (b *builder) addKeyFiles(keys []hostscan.KeyFile) {
+func (b *builder) addKeyFiles(keys []hostreport.KeyFile) {
 	host := b.bom.Metadata.Component
 	for _, k := range keys {
 		text := k.Path + " (" + k.Owner + ", " + k.Format
@@ -435,7 +435,7 @@ func (b *builder) addKeyFiles(keys []hostscan.KeyFile) {
 // packages, each as a public key, and says on the machine where each was
 // found (clavesight:software-signing-key). A FreeBSD pkg key, of which
 // only a fingerprint is kept, is a property only.
-func (b *builder) addSigningKeys(keys []hostscan.SigningKey) {
+func (b *builder) addSigningKeys(keys []hostreport.SigningKey) {
 	host := b.bom.Metadata.Component
 	for _, k := range keys {
 		places := []string{}
@@ -483,7 +483,7 @@ func (b *builder) addSigningKeys(keys []hostscan.SigningKey) {
 // addSecureBoot adds Secure Boot's state (clavesight:secure-boot) and its
 // certificates and bare keys, each said on the machine with the list it
 // is in (clavesight:secure-boot-key).
-func (b *builder) addSecureBoot(s *hostscan.SecureBootReport) {
+func (b *builder) addSecureBoot(s *hostreport.SecureBootReport) {
 	if s == nil {
 		return
 	}
@@ -535,7 +535,7 @@ func (b *builder) addSecureBoot(s *hostscan.SecureBootReport) {
 // (clavesight:kernel-module-signing) and the keys in its keyrings, each
 // as a public key, said on the machine with its keyring
 // (clavesight:kernel-key). The kernel does not show their sizes.
-func (b *builder) addKernelKeys(k *hostscan.KernelKeysReport) {
+func (b *builder) addKernelKeys(k *hostreport.KernelKeysReport) {
 	if k == nil {
 		return
 	}
@@ -562,7 +562,7 @@ func (b *builder) addKernelKeys(k *hostscan.KernelKeysReport) {
 
 // nextKey is the key that signed link i of a chain: the next link's, its
 // own for a root (which signs itself), or nil if the chain stops there.
-func nextKey(chain []hostscan.CertificateLink, i int, own *certinfo.PublicKeyReport, root bool) *certinfo.PublicKeyReport {
+func nextKey(chain []hostreport.CertificateLink, i int, own *certinfo.PublicKeyReport, root bool) *certinfo.PublicKeyReport {
 	if root {
 		return own
 	}
@@ -582,7 +582,7 @@ func providerSuffix(provider string) string {
 }
 
 // rootCertificate describes a trusted root for addX509.
-func rootCertificate(root hostscan.TrustedRoot) x509Certificate {
+func rootCertificate(root hostreport.TrustedRoot) x509Certificate {
 	key := root.PublicKey
 	return x509Certificate{
 		name:               certificateName(root.Subject, nil, root.SHA256Fingerprint),
@@ -619,7 +619,7 @@ func linkedByText(paths []string) string {
 	return text
 }
 
-func libraryComponent(library hostscan.Library) Component {
+func libraryComponent(library hostreport.Library) Component {
 	version := library.UpstreamVersion
 	purl := ""
 	properties := []Property{{"clavesight:path", library.Path}, {"clavesight:found-by", library.FoundBy}}
@@ -659,7 +659,7 @@ func libraryComponent(library hostscan.Library) Component {
 }
 
 // javaComponent describes one Java installation.
-func javaComponent(j hostscan.Java) Component {
+func javaComponent(j hostreport.Java) Component {
 	properties := []Property{
 		{"clavesight:path", j.Path},
 		{"clavesight:found-by", j.FoundBy},
@@ -722,7 +722,7 @@ func javaComponent(j hostscan.Java) Component {
 }
 
 // goComponent describes one Go program.
-func goComponent(g hostscan.GoProgram) Component {
+func goComponent(g hostreport.GoProgram) Component {
 	properties := []Property{
 		{"clavesight:path", g.Path},
 		{"clavesight:go-version", g.GoVersion},
@@ -766,7 +766,7 @@ func goComponent(g hostscan.GoProgram) Component {
 
 // dotNetComponent describes one .NET Framework program that stays below
 // TLS 1.3.
-func dotNetComponent(d hostscan.DotNetProgram) Component {
+func dotNetComponent(d hostreport.DotNetProgram) Component {
 	properties := []Property{
 		{"clavesight:path", d.Path},
 		{"clavesight:built-for", ".NET Framework " + d.Target},
@@ -788,7 +788,7 @@ func baseName(path string) string {
 }
 
 // javaLibraryComponent describes one library inside a Java archive.
-func javaLibraryComponent(l hostscan.JavaLibrary) Component {
+func javaLibraryComponent(l hostreport.JavaLibrary) Component {
 	where := l.Archive
 	if l.Inside != "" {
 		where += "!" + l.Inside
@@ -819,7 +819,7 @@ func javaLibraryComponent(l hostscan.JavaLibrary) Component {
 
 // addCryptoPolicy adds what the crypto policy allows, as protocol
 // components pointing at algorithm components.
-func (b *builder) addCryptoPolicy(policy *hostscan.CryptoPolicy) {
+func (b *builder) addCryptoPolicy(policy *hostreport.CryptoPolicy) {
 	allowedBy := " (allowed by crypto policy " + policy.Name + ")"
 	source := []Property{{"clavesight:source", "crypto policy " + policy.Name + ": " + strings.Join(policy.Files, ", ")}}
 
@@ -879,7 +879,7 @@ func (b *builder) addCryptoPolicy(policy *hostscan.CryptoPolicy) {
 // packageComponent describes another cryptography package, or on Windows
 // an installed program with cryptography of its own. Windows programs have
 // no purl, so their bom-ref is "package:windows:<name>@<version>".
-func packageComponent(p hostscan.Package) Component {
+func packageComponent(p hostreport.Package) Component {
 	ref := "package:" + p.PURL
 	if p.PURL == "" {
 		ref = "package:" + p.Manager + ":" + p.Name + "@" + p.Version
@@ -897,7 +897,7 @@ func packageComponent(p hostscan.Package) Component {
 
 // windowsFileComponent describes one of Windows' cryptography files. CNG's
 // algorithm list goes on bcryptprimitives.dll, which holds them.
-func windowsFileComponent(f hostscan.WindowsFile, w *hostscan.WindowsCrypto) Component {
+func windowsFileComponent(f hostreport.WindowsFile, w *hostreport.WindowsCrypto) Component {
 	properties := []Property{{"clavesight:found-by", "Windows system file"}, {"clavesight:role", f.Role}}
 	if f.Name == "bcryptprimitives.dll" {
 		names := []string{}
@@ -921,8 +921,8 @@ func windowsFileComponent(f hostscan.WindowsFile, w *hostscan.WindowsCrypto) Com
 // listing the usable cipher suites for that version and pointing at the
 // same algorithm components a network scan uses, so what Windows allows
 // and what a Windows server offers can be compared.
-func (b *builder) addSChannel(s *hostscan.SChannel) {
-	usable := func(e hostscan.SChannelEntry) bool {
+func (b *builder) addSChannel(s *hostreport.SChannel) {
+	usable := func(e hostreport.SChannelEntry) bool {
 		return e.Status == "enabled" || e.Status == "only if an application asks for it"
 	}
 
@@ -1010,7 +1010,7 @@ var (
 // post-quantum key exchange to that algorithm's component, with the
 // standard CycloneDX "provides". It says what the component can do, not
 // whether the machine lets it (that is the readiness report's job).
-func (b *builder) addProvides(report *hostscan.Report) {
+func (b *builder) addProvides(report *hostreport.Report) {
 	tlsGroups := func() []string {
 		refs := []string{}
 		for _, name := range providedTLSGroups {
@@ -1035,7 +1035,7 @@ func (b *builder) addProvides(report *hostscan.Report) {
 		}
 	}
 	for _, j := range report.Java {
-		if slices.Contains(j.Capabilities, hostscan.JavaTLSMLKEM) {
+		if slices.Contains(j.Capabilities, hostreport.JavaTLSMLKEM) {
 			b.provides(javaComponent(j).BOMRef, tlsGroups()...)
 		}
 	}
@@ -1048,7 +1048,7 @@ func (b *builder) addProvides(report *hostscan.Report) {
 
 // addDiskEncryption adds each encrypted volume as a "protocol" of type
 // other, pointing at its data cipher.
-func (b *builder) addDiskEncryption(d *hostscan.DiskEncryption) {
+func (b *builder) addDiskEncryption(d *hostreport.DiskEncryption) {
 	for _, v := range d.Volumes {
 		refs := []string{}
 		if v.Algorithm != "" {
@@ -1086,7 +1086,7 @@ func (b *builder) addDiskEncryption(d *hostscan.DiskEncryption) {
 // allows. An IPsec key exchange is the same component a network scan of
 // IKE gives (ML-KEM as an additional key exchange, as the scan tests it).
 // The proposals as written are kept in a property, so nothing is lost.
-func (b *builder) addVPN(v *hostscan.VPNSettings) {
+func (b *builder) addVPN(v *hostreport.VPNSettings) {
 	for _, c := range v.IPsec {
 		classical, mlkem := []ikereport.AlgorithmReport{}, []ikereport.AlgorithmReport{}
 		for _, a := range c.KeyExchange {
@@ -1155,7 +1155,7 @@ func (b *builder) addVPN(v *hostscan.VPNSettings) {
 // addSSHServers adds, for each OpenSSH server, a protocol component pointing
 // at the algorithms its own sshd_config allows and the host keys it holds.
 // (Names that come from the crypto policy are added with the policy.)
-func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
+func (b *builder) addSSHServers(servers []hostreport.SSHServer) {
 	for _, server := range servers {
 		refs := []string{}
 		for _, kex := range server.KeyExchange {
@@ -1215,7 +1215,7 @@ func (b *builder) addSSHServers(servers []hostscan.SSHServer) {
 // (clavesight:ssh-authorized-keys), and only the poor ones by user
 // (clavesight:ssh-poor-authorized-keys) and the certificate authorities
 // (clavesight:ssh-authorized-authority).
-func authorizedKeyProperties(a *hostscan.AuthorizedKeys) []Property {
+func authorizedKeyProperties(a *hostreport.AuthorizedKeys) []Property {
 	if a == nil || (a.Keys == 0 && a.NotRead == 0) {
 		return nil
 	}
@@ -1245,7 +1245,7 @@ func authorizedKeyProperties(a *hostscan.AuthorizedKeys) []Property {
 // addSSHClients adds, for each OpenSSH client, a protocol component pointing
 // at the key exchanges its own ssh_config allows. (Names that come from the
 // crypto policy are added with the policy.)
-func (b *builder) addSSHClients(clients []hostscan.SSHClient) {
+func (b *builder) addSSHClients(clients []hostreport.SSHClient) {
 	for _, client := range clients {
 		refs := []string{}
 		for _, kex := range client.KeyExchange {
@@ -1276,11 +1276,11 @@ func (b *builder) addSSHClients(clients []hostscan.SSHClient) {
 // addHostSSHSymmetric adds the ciphers and MACs an SSH server's or
 // client's settings allow, as the same components a network scan of an SSH
 // server gives (see addSSHSymmetric), and gives their references.
-func (b *builder) addHostSSHSymmetric(ciphers, macs []hostscan.Algorithm) []string {
+func (b *builder) addHostSSHSymmetric(ciphers, macs []hostreport.Algorithm) []string {
 	refs := []string{}
 	for _, list := range []struct {
 		kind, role string
-		algorithms []hostscan.Algorithm
+		algorithms []hostreport.Algorithm
 	}{
 		{"encryption", roleEncryption, ciphers},
 		{"mac", roleMAC, macs},
@@ -1297,7 +1297,7 @@ func (b *builder) addHostSSHSymmetric(ciphers, macs []hostscan.Algorithm) []stri
 
 // addAuthorityKeys adds the certificate authority keys a server or client
 // trusts as signature algorithm components, and gives their references.
-func (b *builder) addAuthorityKeys(keys []hostscan.SSHAuthorityKey) []string {
+func (b *builder) addAuthorityKeys(keys []hostreport.SSHAuthorityKey) []string {
 	refs := []string{}
 	for _, key := range keys {
 		if key.Note != "" {
@@ -1310,7 +1310,7 @@ func (b *builder) addAuthorityKeys(keys []hostscan.SSHAuthorityKey) []string {
 }
 
 // inContainer is ", in <container>" for a certificate in a running container.
-func inContainer(c hostscan.MachineCertificate) string {
+func inContainer(c hostreport.MachineCertificate) string {
 	if c.Container == "" {
 		return ""
 	}

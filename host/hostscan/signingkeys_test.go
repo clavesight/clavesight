@@ -16,6 +16,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/signingkeys"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 func TestSigningKeys(t *testing.T) {
@@ -41,10 +42,10 @@ func TestSigningKeys(t *testing.T) {
 		{Manager: "pkg", Path: "/usr/share/keys/pkg/trusted/pkg.freebsd.org.2013102301", Fingerprint: "b0170035"},
 	}
 	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
-	report := &Report{SigningKeys: signingKeysFrom(root, keyrings, now)}
+	report := &hostreport.Report{SigningKeys: signingKeysFrom(root, keyrings, now)}
 	classify(report, policy.Default())
 
-	byID := map[string]SigningKey{}
+	byID := map[string]hostreport.SigningKey{}
 	for _, k := range report.SigningKeys {
 		id := k.Fingerprint
 		if id == "" {
@@ -113,7 +114,7 @@ func TestSecureBoot(t *testing.T) {
 		"db":  append(efiList(x509Kind, certificate), efiList(sha256Kind, make([]byte, 32))...),
 		"dbx": append(efiList(sha256Kind, make([]byte, 32), make([]byte, 32)), efiList(x509Kind, certificate)...),
 	}}
-	report := &Report{SecureBoot: secureBootFrom(read, now)}
+	report := &hostreport.Report{SecureBoot: secureBootFrom(read, now)}
 	classify(report, policy.Default())
 	s := report.SecureBoot
 	if s.State != "on" || len(s.Keys) != 2 || s.AllowedHashes != 1 || s.RefusedHashes != 2 || s.RefusedCertificates != 1 {
@@ -142,7 +143,7 @@ func TestKernelKeysReport(t *testing.T) {
 			{Keyring: ".builtin_trusted_keys", Name: "Old key", Algorithm: "ECDSA", Curve: "P-192"},
 			{Keyring: ".secondary_trusted_keys", Name: "Post-quantum key", Algorithm: "ML-DSA-65"},
 		}}
-	report := &Report{KernelKeys: kernelKeysReport(read)}
+	report := &hostreport.Report{KernelKeys: kernelKeysReport(read)}
 	classify(report, policy.Default())
 	k := report.KernelKeys
 	if k.ModuleSignatures != "required" || k.RequiredBy != "lockdown (integrity)" || k.Hash != "SHA-1" ||

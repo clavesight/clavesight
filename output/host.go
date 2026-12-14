@@ -13,23 +13,23 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/wording"
 )
 
 // WriteHostText writes one host report as plain text.
-func WriteHostText(w io.Writer, report *hostscan.Report) error {
+func WriteHostText(w io.Writer, report *hostreport.Report) error {
 	return writeHost(w, report, &document{})
 }
 
 // WriteHostMarkdown writes one host report as Markdown.
-func WriteHostMarkdown(w io.Writer, report *hostscan.Report) error {
+func WriteHostMarkdown(w io.Writer, report *hostreport.Report) error {
 	// The host report is long, so it starts with a table of contents.
 	return writeHost(w, report, &document{markdown: true, contents: true, contentsAt: -1})
 }
 
 // WriteHostHTML writes one host report as a web page.
-func WriteHostHTML(w io.Writer, report *hostscan.Report) error {
+func WriteHostHTML(w io.Writer, report *hostreport.Report) error {
 	// The host report is long, so its page starts with a table of
 	// contents.
 	return writeHost(w, report, &document{html: true, contents: true, contentsAt: -1})
@@ -37,7 +37,7 @@ func WriteHostHTML(w io.Writer, report *hostscan.Report) error {
 
 // writeHost writes one host report into text, which says whether it is to
 // be plain text, Markdown or a web page.
-func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
+func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	text := *doc
 	m := report.Machine
 
@@ -131,7 +131,7 @@ func writeHost(w io.Writer, report *hostscan.Report, doc *document) error {
 // kind of finding added later, until its section shows it. The full list
 // is in the JSON report and the readiness report made with -from.
 // NOT COVERED BY POLICY follows in the same way.
-func writeOtherFindings(text *document, report *hostscan.Report) {
+func writeOtherFindings(text *document, report *hostreport.Report) {
 	other := func(lines []string) []string {
 		kept := []string{}
 		for _, line := range tableFindings(report, lines) {
@@ -177,7 +177,7 @@ func shownInItsSection(finding string) bool {
 // inventory, but not here: nothing in it is judged or needs action on its
 // own, and an "openssl" package listed without a word made readers worry
 // (the user's choice, 2026-12-11).
-func writeHostPackages(text *document, manager string, packages []hostscan.Package) {
+func writeHostPackages(text *document, manager string, packages []hostreport.Package) {
 	if len(packages) == 0 || manager != "Windows installed programs" {
 		return
 	}
@@ -191,7 +191,7 @@ func writeHostPackages(text *document, manager string, packages []hostscan.Packa
 }
 
 // writeDotNet shows the .NET Framework's TLS settings.
-func writeDotNet(text *document, d *hostscan.DotNetFramework) {
+func writeDotNet(text *document, d *hostreport.DotNetFramework) {
 	heading(text, ".NET FRAMEWORK")
 	explain(text, "The settings that decide which TLS versions .NET Framework programs use.")
 	versions := []string{}
@@ -216,7 +216,7 @@ func writeDotNet(text *document, d *hostscan.DotNetFramework) {
 }
 
 // writeSChannel shows what Windows' own TLS allows, classified.
-func writeSChannel(text *document, s *hostscan.SChannel) {
+func writeSChannel(text *document, s *hostreport.SChannel) {
 	heading(text, "SCHANNEL")
 	explain(text, "Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.")
 	table(text, 2, [][]string{
@@ -246,7 +246,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 	sections := []struct {
 		title   string
 		from    string
-		entries []hostscan.SChannelEntry
+		entries []hostreport.SChannelEntry
 	}{
 		{"Cipher suites, in order", s.CipherSuitesFrom, s.CipherSuites},
 		{"Groups (key exchange), in order", s.GroupsFrom, s.Groups},
@@ -296,7 +296,7 @@ func writeSChannel(text *document, s *hostscan.SChannel) {
 
 // writeWindowsCrypto lists Windows' cryptography files and the
 // public-key algorithms CNG offers.
-func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
+func writeWindowsCrypto(text *document, w *hostreport.WindowsCrypto) {
 	heading(text, "WINDOWS CRYPTOGRAPHY")
 	explain(text, "Windows' own cryptography (CNG), which SChannel and many programs use.")
 	subheading(text, "System files")
@@ -326,7 +326,7 @@ func writeWindowsCrypto(text *document, w *hostscan.WindowsCrypto) {
 
 // writeCryptoPolicy shows the system-wide crypto policy and every
 // algorithm it allows, classified.
-func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
+func writeCryptoPolicy(text *document, policy *hostreport.CryptoPolicy) {
 	heading(text, "CRYPTO POLICY")
 	explain(text, "The system-wide setting that decides which algorithms most of the system's libraries and programs allow.")
 	table(text, 2, [][]string{
@@ -336,7 +336,7 @@ func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 
 	sections := []struct {
 		title      string
-		algorithms []hostscan.Algorithm
+		algorithms []hostreport.Algorithm
 		note       string
 		optional   bool
 	}{
@@ -370,7 +370,7 @@ func writeCryptoPolicy(text *document, policy *hostscan.CryptoPolicy) {
 }
 
 // writeSSHServers shows each OpenSSH server's key exchange setting.
-func writeSSHServers(text *document, servers []hostscan.SSHServer) {
+func writeSSHServers(text *document, servers []hostreport.SSHServer) {
 	if len(servers) == 0 {
 		return
 	}
@@ -468,7 +468,7 @@ func writeSSHServers(text *document, servers []hostscan.SSHServer) {
 
 // writeSSHClients shows each OpenSSH client's key exchange setting, and the
 // settings that apply only to some hosts.
-func writeSSHClients(text *document, clients []hostscan.SSHClient) {
+func writeSSHClients(text *document, clients []hostreport.SSHClient) {
 	if len(clients) == 0 {
 		return
 	}
@@ -522,7 +522,7 @@ func writeSSHClients(text *document, clients []hostscan.SSHClient) {
 
 // writeVPN lists the IPsec connections and WireGuard tunnels found in the
 // machine's VPN settings, and whether each protects recorded traffic.
-func writeVPN(text *document, v *hostscan.VPNSettings, r *hostscan.PQReadiness) {
+func writeVPN(text *document, v *hostreport.VPNSettings, r *hostreport.PQReadiness) {
 	if v == nil {
 		return
 	}
@@ -598,7 +598,7 @@ func symmetricSettingRows(ciphers, ciphersSetIn, macs, macsSetIn, program string
 
 // symmetricRows are the algorithm table's rows for the ciphers and MACs a
 // setting allows.
-func symmetricRows(ciphers, macs []hostscan.Algorithm) [][]string {
+func symmetricRows(ciphers, macs []hostreport.Algorithm) [][]string {
 	rows := [][]string{}
 	for _, a := range ciphers {
 		rows = append(rows, []string{a.Name + " (cipher)", classText(a.Classification, a.Reason)})
@@ -610,7 +610,7 @@ func symmetricRows(ciphers, macs []hostscan.Algorithm) [][]string {
 }
 
 // versionedProgram is the sshd program with its version, if known.
-func versionedProgram(server hostscan.SSHServer) string {
+func versionedProgram(server hostreport.SSHServer) string {
 	if server.Version == "" {
 		return server.Program + " (version not known)"
 	}
@@ -618,7 +618,7 @@ func versionedProgram(server hostscan.SSHServer) string {
 }
 
 // writeOpenSSLConfigs describes each openssl.cnf.
-func writeOpenSSLConfigs(text *document, configs []hostscan.OpenSSLConfig) {
+func writeOpenSSLConfigs(text *document, configs []hostreport.OpenSSLConfig) {
 	if len(configs) == 0 {
 		return
 	}
@@ -652,7 +652,7 @@ func writeOpenSSLConfigs(text *document, configs []hostscan.OpenSSLConfig) {
 // the policy, or not CA certificates), and the roots added locally. A root
 // found in several stores is one row naming them all. The full lists of
 // roots, in the JSON, are long and mostly the same on every machine.
-func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []hostscan.RefusedCAs, windows bool) {
+func writeTrustStores(text *document, stores []hostreport.TrustStore, refused []hostreport.RefusedCAs, windows bool) {
 	if len(stores) == 0 && len(refused) == 0 {
 		return
 	}
@@ -725,7 +725,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 		stores      []string
 		fingerprint string
 	}
-	collect := func(wanted func(hostscan.TrustedRoot) (bool, string)) []*rootRow {
+	collect := func(wanted func(hostreport.TrustedRoot) (bool, string)) []*rootRow {
 		rows := []*rootRow{}
 		seen := map[string]*rootRow{}
 		for _, store := range stores {
@@ -794,7 +794,7 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 	// even without a quantum computer (RSA 1024 bits), so worth removing
 	// now. A root is judged by its key only: its own signature is not
 	// relied on. Only written when there are some.
-	weak := collect(func(root hostscan.TrustedRoot) (bool, string) {
+	weak := collect(func(root hostreport.TrustedRoot) (bool, string) {
 		c := root.PublicKey.Classification
 		return c == "non-compliant" || c == "unclassified", ""
 	})
@@ -803,11 +803,11 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 			[]string{"ROOT", "KEY", "UNTIL", verdictColumn}, weak, nil)
 	}
 
-	local := collect(func(root hostscan.TrustedRoot) (bool, string) {
+	local := collect(func(root hostreport.TrustedRoot) (bool, string) {
 		switch root.Source {
-		case hostscan.SourceAddedLocally:
+		case hostreport.SourceAddedLocally:
 			return true, root.AddedFrom
-		case hostscan.SourceGroupPolicy, hostscan.SourceActiveDirectory:
+		case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
 			return true, root.Source
 		}
 		return false, ""
@@ -858,10 +858,10 @@ func writeTrustStores(text *document, stores []hostscan.TrustStore, refused []ho
 // systemStoreName names the system's own store for the NOT IN SYSTEM
 // STORE note: its path when there is one store of that kind, otherwise
 // "the system store".
-func systemStoreName(stores []hostscan.TrustStore) string {
+func systemStoreName(stores []hostreport.TrustStore) string {
 	paths := []string{}
 	for _, store := range stores {
-		if store.Kind == hostscan.TrustStoreSystem {
+		if store.Kind == hostreport.TrustStoreSystem {
 			paths = append(paths, store.Path)
 		}
 	}
@@ -883,7 +883,7 @@ func systemStoreName(stores []hostscan.TrustStore) string {
 // only: it is not about post-quantum readiness, and only Java had one (the
 // user's choice, 2026-12-11). The weaknesses the policy refuses are named
 // in the COMPLIANCE column.
-func writeJava(text *document, installations []hostscan.Java, readiness *hostscan.PQReadiness) {
+func writeJava(text *document, installations []hostreport.Java, readiness *hostreport.PQReadiness) {
 	heading(text, "JAVA")
 	explain(text, "Java has its own TLS code and its own list of trusted root certificate authorities, so each installation is assessed on its own.")
 	if len(installations) == 0 {
@@ -908,11 +908,11 @@ func writeJava(text *document, installations []hostscan.Java, readiness *hostsca
 	// 2026-12-11: they were in the order found). The weakness table's
 	// columns follow the same order. A copy is sorted, not the report.
 	installations = slices.Clone(installations)
-	rank := func(j hostscan.Java) int {
+	rank := func(j hostreport.Java) int {
 		if order, known := answerOrder[plain[j.Path]]; known {
 			return order
 		}
-		return answerOrder[hostscan.ReadyUnknown]
+		return answerOrder[hostreport.ReadyUnknown]
 	}
 	sort.SliceStable(installations, func(a, b int) bool {
 		ja, jb := installations[a], installations[b]
@@ -928,7 +928,7 @@ func writeJava(text *document, installations []hostscan.Java, readiness *hostsca
 	// policy (update-crypto-policies, on the Red Hat family), not
 	// clavesight's: shown only where there is one, as elsewhere every
 	// row would say "not applicable".
-	systemPolicy := slices.ContainsFunc(installations, func(j hostscan.Java) bool {
+	systemPolicy := slices.ContainsFunc(installations, func(j hostreport.Java) bool {
 		return j.FollowsCryptoPolicy != "" && j.FollowsCryptoPolicy != "not applicable"
 	})
 
@@ -960,7 +960,7 @@ func writeJava(text *document, installations []hostscan.Java, readiness *hostsca
 		}
 		answer := answers[j.Path]
 		if answer == "" {
-			answer = answerText(hostscan.ReadyUnknown)
+			answer = answerText(hostreport.ReadyUnknown)
 		}
 		row := []string{version, answer, javaPolicy(j), j.Path, packageText}
 		if systemPolicy {
@@ -996,7 +996,7 @@ func newerVersion(a, b string) bool {
 // after the summary lines, before the findings (the user's choice): it
 // tells the reader what the rest of the report covers. Reports saved
 // without a disk search have none.
-func writeDiskSearch(text *document, d *hostscan.DiskSearch) {
+func writeDiskSearch(text *document, d *hostreport.DiskSearch) {
 	if d == nil {
 		return
 	}
@@ -1033,7 +1033,7 @@ func withNote(value, note string) string {
 }
 
 // placeText is a part's path, with its container or image and any copies.
-func placeText(part hostscan.PartGroup) string {
+func placeText(part hostreport.PartGroup) string {
 	text := part.Path + part.Copies()
 	if part.In != "" {
 		text = "[" + part.In + "] " + text
@@ -1043,7 +1043,7 @@ func placeText(part hostscan.PartGroup) string {
 
 // addressText lists the machine's addresses, marking those on networks
 // inside the machine.
-func addressText(m hostscan.Machine) string {
+func addressText(m hostreport.Machine) string {
 	list := []string{}
 	for _, address := range m.Addresses {
 		if slices.Contains(m.InternalAddresses, address) {
@@ -1055,7 +1055,7 @@ func addressText(m hostscan.Machine) string {
 }
 
 // writeDiskEncryption lists encrypted volumes and what unlocks each.
-func writeDiskEncryption(text *document, d *hostscan.DiskEncryption, r *hostscan.PQReadiness) {
+func writeDiskEncryption(text *document, d *hostreport.DiskEncryption, r *hostreport.PQReadiness) {
 	if d == nil {
 		return
 	}
@@ -1115,7 +1115,7 @@ func writeDiskEncryption(text *document, d *hostscan.DiskEncryption, r *hostscan
 
 // writeCertificates lists the machine's own certificates: each with its
 // key, signature, where its private key is and whether it is post-quantum.
-func writeCertificates(text *document, certificates []hostscan.MachineCertificate) {
+func writeCertificates(text *document, certificates []hostreport.MachineCertificate) {
 	if len(certificates) == 0 {
 		return
 	}
@@ -1175,17 +1175,17 @@ func writeCertificates(text *document, certificates []hostscan.MachineCertificat
 
 // serviceUseText says whether a service was running: " - listening on 443,
 // 80", " - running", " - not running", or nothing if that was not checked.
-func serviceUseText(s hostscan.CertificateService) string {
+func serviceUseText(s hostreport.CertificateService) string {
 	switch s.Use {
-	case hostscan.UseListening:
+	case hostreport.UseListening:
 		ports := []string{}
 		for _, port := range s.Ports {
 			ports = append(ports, strconv.Itoa(port))
 		}
 		return " - listening on " + strings.Join(ports, ", ")
-	case hostscan.UseRunning:
+	case hostreport.UseRunning:
 		return " - running"
-	case hostscan.UseNotSeen:
+	case hostreport.UseNotSeen:
 		return " - not running"
 	}
 	return ""
@@ -1201,7 +1201,7 @@ func providerText(provider string) string {
 
 // writeAuthorityKeys lists the certificate authority keys a server or client
 // trusts, each with its classification.
-func writeAuthorityKeys(text *document, heading string, keys []hostscan.SSHAuthorityKey) {
+func writeAuthorityKeys(text *document, heading string, keys []hostreport.SSHAuthorityKey) {
 	if len(keys) == 0 {
 		return
 	}
@@ -1224,7 +1224,7 @@ func writeAuthorityKeys(text *document, heading string, keys []hostscan.SSHAutho
 
 // certificateOwner says whose a certificate is: the account, or the running
 // container it is in.
-func certificateOwner(c hostscan.MachineCertificate) string {
+func certificateOwner(c hostreport.MachineCertificate) string {
 	if c.Container != "" {
 		return "in " + c.Container
 	}

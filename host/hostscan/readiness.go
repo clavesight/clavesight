@@ -36,83 +36,8 @@ import (
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/pqc"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
-
-// The answers, for the whole machine and for each part.
-const (
-	ReadyYes     = "yes"
-	ReadyPartly  = "partly"
-	ReadyNo      = "no"
-	ReadyUnknown = "unknown"
-	ReadyNone    = "none" // nothing of that kind was found
-)
-
-// AnswerWord is how an answer reads in every readable report (the host
-// report and the readiness report made with -from): "ready", "partly",
-// "not ready", "unknown" (the user's choice, 2026-12-12). The JSON report
-// keeps the short values above, which programs reading it rely on.
-func AnswerWord(answer string) string {
-	switch answer {
-	case ReadyYes:
-		return "ready"
-	case ReadyNo:
-		return "not ready"
-	case ReadyNone:
-		return "none found"
-	}
-	return answer // partly, unknown
-}
-
-// PQReadiness is the summary. TLS and SSH are answered separately: a
-// machine can be ready for one and not the other.
-type PQReadiness struct {
-	// Images judges each container image on its own (containers.go).
-	Images []ImageReadiness `json:"images,omitempty"`
-
-	TLS string `json:"tls"`
-	SSH string `json:"ssh"`
-
-	// DataAtRest answers for encrypted volumes (diskcrypt.go): "yes" means
-	// no volume can be unlocked using public-key cryptography. "" where
-	// not looked for.
-	DataAtRest string `json:"data_at_rest,omitempty"`
-
-	// VPN answers for the machine's VPN settings (vpn.go): "yes" means
-	// every IPsec connection requires ML-KEM and every WireGuard tunnel
-	// has a pre-shared key on every peer. It counts towards "harvest now,
-	// decrypt later" with TLS and SSH, as it is the same question. ""
-	// where no VPN settings were found.
-	VPN string `json:"vpn,omitempty"`
-
-	// Certificates answers for the machine's own certificates
-	// (certificates.go): "yes" means every certificate's key, signature
-	// and chain is post-quantum. It is separate from TLS and SSH, and
-	// "" where certificates are not looked for.
-	Certificates string   `json:"certificates,omitempty"`
-	Parts        []PQPart `json:"parts"`
-}
-
-// PQPart is one TLS or SSH stack and whether it can use post-quantum key
-// exchange.
-type PQPart struct {
-	Protocol    string `json:"protocol"` // "TLS", "SSH", "VPN", "Disk" or "Certificate"
-	What        string `json:"what"`     // for example "OpenSSL 3.5.9"
-	Path        string `json:"path,omitempty"`
-	PostQuantum string `json:"post_quantum"` // ReadyYes, ReadyNo or ReadyUnknown
-	Why         string `json:"why"`
-
-	// Use says whether it was in use during the scan (UseListening,
-	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told),
-	// and UsedBy by which programs (inuse.go).
-	Use    string `json:"use,omitempty"`
-	UsedBy string `json:"used_by,omitempty"`
-
-	// In is the container or image the file is in, if any.
-	In string `json:"in,omitempty"`
-
-	usedFile   string // the file whose use means the part is used
-	usedFolder bool   // usedFile is a folder: any file in it counts
-}
 
 // bundledMark goes after the name of a library found by the disk search
 // ("NSS 3.125.1 (bundled copy)"): a copy that came with other software,
@@ -127,9 +52,9 @@ const bundledMark = " (bundled copy)"
 // Electron's version tells which Chromium it has ("BoringSSL in
 // claude-desktop (Electron 45.6.1)"); a Node.js that is not called "node"
 // is named as Node.js. A Chromium-based browser's name says it already.
-func builtInName(library Library) string {
+func builtInName(library hostreport.Library) string {
 	file := filepath.Base(library.Path)
-	name := VersionText(library.Name, library.UpstreamVersion) + " in " + file
+	name := hostreport.VersionText(library.Name, library.UpstreamVersion) + " in " + file
 	if electron, found := strings.CutPrefix(library.Description, libfiles.InsideElectron+" "); found {
 		name += " (Electron " + electron + ")"
 	}
@@ -143,7 +68,7 @@ func builtInName(library Library) string {
 // decides its answer, its cryptography provider, after the words given:
 // ", through aws-lc-rs 1.17.1" or ", with ring 0.17.14". It is "" for
 // anything that is not rustls.
-func rustlsProvider(library Library, words string) string {
+func rustlsProvider(library hostreport.Library, words string) string {
 	provider, found := strings.CutPrefix(library.Description, libfiles.InsideRust+", with ")
 	if !found {
 		return ""
@@ -161,18 +86,49 @@ var tlsLibraries = map[string]bool{"OpenSSL": true, "LibreSSL": true, "GnuTLS": 
 // the file holds, so they need no version for it.
 var judgedByFile = map[string]bool{"Mbed TLS": true, "Botan": true, "wolfSSL": true}
 
+// readinessPart is one part of the readiness answer while
+// summariseReadiness works it out: the report's part, and the file whose
+// use (seen by markUse, inuse.go) means the part is in use. The report
+// keeps only the part.
+type readinessPart struct {
+	hostreport.PQPart
+	usedFile   string // the file whose use means the part is used
+	usedFolder bool   // usedFile is a folder: any file in it counts
+}
+
+// withoutFile makes readiness parts of parts with no file to watch.
+func withoutFile(parts []hostreport.PQPart) []readinessPart {
+	wrapped := make([]readinessPart, 0, len(parts))
+	for _, part := range parts {
+		wrapped = append(wrapped, readinessPart{PQPart: part})
+	}
+	return wrapped
+}
+
+// reportParts gives the report's parts of readiness parts.
+func reportParts(parts []readinessPart) []hostreport.PQPart {
+	plain := make([]hostreport.PQPart, 0, len(parts))
+	for _, part := range parts {
+		plain = append(plain, part.PQPart)
+	}
+	return plain
+}
+
 // summariseReadiness fills in report.PQReadiness. libraries is what
 // libfiles found in the library folders, for the facts the report does
 // not keep (each OpenSSL's provider folder and whether it follows FIPS
 // mode). It runs after the packages are known.
 //
 // processes is what is running (nil if not known).
-func summariseReadiness(report *Report, libraries []libfiles.Found, processes *running.Result) {
+func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, processes *running.Result) {
 	byPath := map[string]libfiles.Found{}
 	for _, f := range libraries {
 		byPath[f.Path] = f
 	}
-	r := &PQReadiness{Parts: []PQPart{}}
+	r := &hostreport.PQReadiness{}
+	// The parts are gathered with the files that tell whether they are
+	// used, until markUse has looked.
+	var parts []readinessPart
 	policyTLS, policyTLSWhy := policyAllows(report.CryptoPolicy, "TLS")
 	policySSH, policySSHWhy := policyAllows(report.CryptoPolicy, "SSH")
 	fipsOn := report.FIPSMode == sysconfig.FIPSOn
@@ -184,7 +140,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		if !tlsLibraries[library.Name] || library.Description == libfiles.InsideCryptography || library.Description == libfiles.InsideNoTLS {
 			continue
 		}
-		part := PQPart{Protocol: "TLS", What: VersionText(library.Name, library.UpstreamVersion), Path: library.Path, usedFile: library.Path}
+		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path}, usedFile: library.Path}
 		found, known := byPath[library.Path]
 		// Copies found by the disk search are bundled with other software:
 		// they follow neither the crypto policy nor (as far as is known)
@@ -192,15 +148,15 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		inLibraryFolder := library.FoundBy == "library folder"
 		switch {
 		case library.UpstreamVersion == "" && !judgedByFile[library.Name]:
-			part.PostQuantum, part.Why = ReadyUnknown, "version not known"
+			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "version not known"
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
-			part.PostQuantum, part.Why = ReadyNo, noMLKEMWhy(library)
+			part.PostQuantum, part.Why = hostreport.ReadyNo, noMLKEMWhy(library)
 		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).allowed:
-			part.PostQuantum, part.Why = ReadyNo, libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why
+			part.PostQuantum, part.Why = hostreport.ReadyNo, libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why
 		case known && library.Name == "OpenSSL" && fipsOn && usesFIPSProvider(report, found):
 			part.PostQuantum, part.Why = fipsProviderAnswer(report, found)
 		default:
-			part.PostQuantum, part.Why = ReadyYes, "has ML-KEM"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"
 			if inLibraryFolder && followsPolicy(report, library) {
 				part.Why += ", and the crypto policy allows it"
 			}
@@ -211,7 +167,7 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		case library.FoundBy == "disk search":
 			part.What += bundledMark
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 
 	// SSH clients with their own cryptography (libfiles/sshclients.go).
@@ -219,13 +175,13 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		if library.Description != libfiles.InsideSSHClient || judgedByConfig(report, library.Path) {
 			continue
 		}
-		part := PQPart{Protocol: "SSH", Path: library.Path, usedFile: library.Path, PostQuantum: ReadyNo,
-			What: VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
-			Why:  "this client has no post-quantum key exchange"}
+		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "SSH", Path: library.Path, PostQuantum: hostreport.ReadyNo,
+			What: hostreport.VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
+			Why:  "this client has no post-quantum key exchange"}, usedFile: library.Path}
 		if len(library.Capabilities) > 0 {
-			part.PostQuantum, part.Why = ReadyYes, "has "+strings.Join(library.Capabilities, " and ")+" key exchange"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "has "+strings.Join(library.Capabilities, " and ")+" key exchange"
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 
 	// TLS compiled into programs (libfiles/builtin.go).
@@ -233,118 +189,120 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 		if library.Name != "rustls" && library.Name != "BoringSSL" {
 			continue
 		}
-		part := PQPart{Protocol: "TLS", Path: library.Path, usedFile: library.Path, What: builtInName(library)}
+		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", Path: library.Path, What: builtInName(library)}, usedFile: library.Path}
 		switch {
 		case slices.Contains(library.Capabilities, "ML-KEM"):
-			part.PostQuantum, part.Why = ReadyYes, "has ML-KEM"+rustlsProvider(library, ", through ")
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"+rustlsProvider(library, ", through ")
 		case len(library.Primitives) > 0:
-			part.PostQuantum, part.Why = ReadyNo, "no ML-KEM"+rustlsProvider(library, ", with ")
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "no ML-KEM"+rustlsProvider(library, ", with ")
 		default:
-			part.PostQuantum, part.Why = ReadyUnknown, "cannot tell"+rustlsProvider(library, ": built ")
+			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "cannot tell"+rustlsProvider(library, ": built ")
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 
 	for _, j := range report.Java {
-		part := PQPart{Protocol: "TLS", What: VersionText("Java", j.Version), Path: j.Path, usedFile: j.Path, usedFolder: true}
+		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText("Java", j.Version), Path: j.Path}, usedFile: j.Path, usedFolder: true}
 		switch {
 		case slices.Contains(j.Capabilities, java.CapabilityTLSMLKEM):
-			part.PostQuantum, part.Why = ReadyYes, "TLS offers X25519MLKEM768"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "TLS offers X25519MLKEM768"
 		case slices.Contains(j.Capabilities, java.CapabilityTLSMLKEMBackport):
-			part.PostQuantum, part.Why = ReadyUnknown, "X25519MLKEM768 backported into this Java; whether it is on by default is not known"
+			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "X25519MLKEM768 backported into this Java; whether it is on by default is not known"
 		case j.CapabilitiesNote != "":
-			part.PostQuantum, part.Why = ReadyNo, j.CapabilitiesNote
+			part.PostQuantum, part.Why = hostreport.ReadyNo, j.CapabilitiesNote
 		default:
-			part.PostQuantum, part.Why = ReadyNo, "no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)"
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)"
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 
 	// Bouncy Castle's TLS part, found inside Java archives (java/bctls.go).
 	for _, l := range report.JavaLibraries {
-		if !IsBouncyCastleTLS(l) {
+		if !hostreport.IsBouncyCastleTLS(l) {
 			continue
 		}
-		part := PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + JavaLibraryPart(l) + ")",
-			Path: JavaLibraryPath(l), usedFile: l.Archive}
+		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + hostreport.JavaLibraryPart(l) + ")",
+			Path: hostreport.JavaLibraryPath(l)}, usedFile: l.Archive}
 		primitive := bouncyCastleTLSPrimitive(l)
 		switch primitive {
 		case java.PrimitiveBCTLSFirst:
-			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 first by default"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 first by default"
 		case java.PrimitiveBCTLSLater:
-			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 by default, after the classical groups"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default, after the classical groups"
 		case java.PrimitiveBCTLSWithout:
-			part.PostQuantum, part.Why = ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)"
-			if strings.Contains(JavaLibraryPart(l), "fips") {
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)"
+			if strings.Contains(hostreport.JavaLibraryPart(l), "fips") {
 				part.Why = "the FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM"
 			}
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 
 	// .NET Framework programs that will not use TLS 1.3: one entry each.
 	for _, d := range report.DotNetPrograms {
-		r.Parts = append(r.Parts, PQPart{Protocol: "TLS", What: ".NET Framework program " + filepath.Base(d.Path),
-			Path: d.Path, PostQuantum: ReadyNo, Why: d.Why, usedFile: d.Path})
+		parts = append(parts, readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: ".NET Framework program " + filepath.Base(d.Path),
+			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why}, usedFile: d.Path})
 	}
 	for _, g := range report.GoPrograms {
 		if !g.UsesTLS {
 			continue
 		}
-		part := PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path, usedFile: g.Path}
+		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path}, usedFile: g.Path}
 		switch {
 		case slices.Contains(g.Primitives, "Go-TLS-ML-KEM"):
-			part.PostQuantum, part.Why = ReadyYes, "offers X25519MLKEM768 by default"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default"
 		case slices.Contains(g.Primitives, "Kyber-draft"):
-			part.PostQuantum, part.Why = ReadyNo, "offers only the pre-standard Kyber draft"
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers only the pre-standard Kyber draft"
 		default:
-			part.PostQuantum, part.Why = ReadyNo, "offers no post-quantum key exchange by default"
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers no post-quantum key exchange by default"
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 
 	if report.SChannel != nil {
-		part := schannelPart(report.SChannel)
+		part := readinessPart{PQPart: schannelPart(report.SChannel)}
 		// Programs use SChannel by loading its DLL.
 		if root := os.Getenv("SystemRoot"); root != "" {
 			part.usedFile = filepath.Join(root, "System32", "schannel.dll")
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 	if report.DotNet != nil {
-		r.Parts = append(r.Parts, dotNetParts(report.DotNet)...) // dotnet.go
+		parts = append(parts, withoutFile(dotNetParts(report.DotNet))...) // dotnet.go
 	}
-	r.Parts = append(r.Parts, winHTTPParts(report.WinHTTP)...) // dotnet.go
+	parts = append(parts, withoutFile(winHTTPParts(report.WinHTTP))...) // dotnet.go
 
 	// SSH: each OpenSSH server by its sshd_config (sshd.go), and libssh.
 	if servers, ok := sshServerParts(report); ok {
-		r.Parts = append(r.Parts, servers...)
+		parts = append(parts, withoutFile(servers)...)
 	} else {
-		fallbackSSHPart(report, r)
+		parts = append(parts, withoutFile(fallbackSSHParts(report))...)
 	}
-	r.Parts = append(r.Parts, sshClientParts(report)...) // sshclient.go
+	parts = append(parts, withoutFile(sshClientParts(report))...) // sshclient.go
 	for _, library := range report.Libraries {
 		if library.Name != "libssh" {
 			continue
 		}
-		part := PQPart{Protocol: "SSH", What: VersionText("libssh", library.UpstreamVersion), Path: library.Path, usedFile: library.Path}
+		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("libssh", library.UpstreamVersion), Path: library.Path}, usedFile: library.Path}
 		switch {
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
-			part.PostQuantum, part.Why = ReadyNo, "libssh has post-quantum key exchange only from 0.12"
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "libssh has post-quantum key exchange only from 0.12"
 		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).allowed:
-			part.PostQuantum, part.Why = ReadyNo, libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why
+			part.PostQuantum, part.Why = hostreport.ReadyNo, libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why
 		case report.CryptoPolicy != nil && report.CryptoPolicy.LibsshSet && library.Package != nil:
-			part.PostQuantum, part.Why = ReadyYes, libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why
+			part.PostQuantum, part.Why = hostreport.ReadyYes, libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why
 		default:
-			part.PostQuantum, part.Why = ReadyYes, "has mlkem768x25519-sha256 and sntrup761x25519-sha512"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "has mlkem768x25519-sha256 and sntrup761x25519-sha512"
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	}
 
 	complete := false
 	if processes != nil {
-		r.Parts = markUse(report, r.Parts, *processes) // inuse.go
+		r.Parts = markUse(report, parts, *processes) // inuse.go
 		complete = report.Running.Complete
+	} else {
+		r.Parts = reportParts(parts)
 	}
 	r.TLS = overall(r.Parts, "TLS", complete)
 	r.SSH = overall(r.Parts, "SSH", complete)
@@ -363,44 +321,45 @@ func summariseReadiness(report *Report, libraries []libfiles.Found, processes *r
 	report.PQReadiness = r
 }
 
-// fallbackSSHPart judges the OpenSSH server when its sshd_config was not
+// fallbackSSHParts judges the OpenSSH server when its sshd_config was not
 // read: as the crypto policy configures it, or else by its package's
 // version. The policy's OpenSSH settings exist whether or not sshd is
 // installed, so they count only when the openssh-server package is (or
 // when packages could not be listed).
-func fallbackSSHPart(report *Report, r *PQReadiness) {
+func fallbackSSHParts(report *hostreport.Report) (parts []hostreport.PQPart) {
 	switch {
 	case report.CryptoPolicy != nil && len(report.CryptoPolicy.SSHServerKeyExchange) > 0 && (report.PackageManager == "" || hasPackage(report, "openssh-server")):
-		part := PQPart{Protocol: "SSH", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
+		part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
 		allowed, why := policyAllows(report.CryptoPolicy, "SSH")
 		why += " (sshd_config not read)"
 		if allowed {
-			part.PostQuantum, part.Why = ReadyYes, why
+			part.PostQuantum, part.Why = hostreport.ReadyYes, why
 		} else {
-			part.PostQuantum, part.Why = ReadyNo, why
+			part.PostQuantum, part.Why = hostreport.ReadyNo, why
 		}
-		r.Parts = append(r.Parts, part)
+		parts = append(parts, part)
 	default:
 		for _, p := range report.Packages {
 			if p.Name != "openssh-server" && p.Name != "openssh-portable" {
 				continue
 			}
 			version := upstreamOf(p.Version)
-			part := PQPart{Protocol: "SSH", What: "OpenSSH server " + version + " (package " + p.Name + ")"}
+			part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server " + version + " (package " + p.Name + ")"}
 			if libfiles.AtLeast(version, 9, 0, 0) {
-				part.PostQuantum, part.Why = ReadyYes, "post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)"
+				part.PostQuantum, part.Why = hostreport.ReadyYes, "post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)"
 			} else {
-				part.PostQuantum, part.Why = ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
+				part.PostQuantum, part.Why = hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
 			}
-			r.Parts = append(r.Parts, part)
+			parts = append(parts, part)
 		}
 	}
+	return parts
 }
 
 // policyAllows says whether the crypto policy lets TLS (or the SSH
 // server) use a post-quantum key exchange, and says why in words. No
 // crypto policy allows everything.
-func policyAllows(policy *CryptoPolicy, protocol string) (bool, string) {
+func policyAllows(policy *hostreport.CryptoPolicy, protocol string) (bool, string) {
 	if policy == nil {
 		return true, ""
 	}
@@ -427,7 +386,7 @@ type policyAnswer struct {
 // match OpenSSL's: on AlmaLinux 10 libssh has mlkem768x25519-sha256 and
 // the OpenSSH server does not). Without one, the answer for OpenSSL (TLS)
 // or the OpenSSH server (libssh), given as fallback, stands in.
-func libraryPolicyAllows(report *Report, library string, fallback bool, fallbackWhy string) policyAnswer {
+func libraryPolicyAllows(report *hostreport.Report, library string, fallback bool, fallbackWhy string) policyAnswer {
 	policy := report.CryptoPolicy
 	if policy != nil {
 		switch {
@@ -443,7 +402,7 @@ func libraryPolicyAllows(report *Report, library string, fallback bool, fallback
 }
 
 // listAllows judges one list of the policy's algorithms.
-func listAllows(policy *CryptoPolicy, library string, list []Algorithm, what string) policyAnswer {
+func listAllows(policy *hostreport.CryptoPolicy, library string, list []hostreport.Algorithm, what string) policyAnswer {
 	names := postQuantumNames(list)
 	if len(names) == 0 {
 		return policyAnswer{false, "the crypto policy " + policy.Name + " allows " + library + " no post-quantum " + what}
@@ -452,7 +411,7 @@ func listAllows(policy *CryptoPolicy, library string, list []Algorithm, what str
 }
 
 // postQuantumNames picks the post-quantum algorithms out of a list.
-func postQuantumNames(list []Algorithm) []string {
+func postQuantumNames(list []hostreport.Algorithm) []string {
 	names := []string{}
 	for _, a := range list {
 		if pqc.HasKEM(a.Primitives) {
@@ -465,7 +424,7 @@ func postQuantumNames(list []Algorithm) []string {
 // followsPolicy says whether a library uses the crypto policy's
 // settings: an OpenSSL whose openssl.cnf brings them in, or the
 // distribution's own GnuTLS and NSS when there is a crypto policy.
-func followsPolicy(report *Report, library Library) bool {
+func followsPolicy(report *hostreport.Report, library hostreport.Library) bool {
 	if report.CryptoPolicy == nil {
 		return false
 	}
@@ -483,7 +442,7 @@ func followsPolicy(report *Report, library Library) bool {
 // usesFIPSProvider says whether an OpenSSL does its cryptography in its
 // FIPS provider in FIPS mode: Red Hat's does by itself, and any other
 // when its openssl.cnf switches the fips provider on.
-func usesFIPSProvider(report *Report, found libfiles.Found) bool {
+func usesFIPSProvider(report *hostreport.Report, found libfiles.Found) bool {
 	if found.FollowsFIPSMode {
 		return true
 	}
@@ -497,21 +456,21 @@ func usesFIPSProvider(report *Report, found libfiles.Found) bool {
 
 // fipsProviderAnswer judges an OpenSSL in FIPS mode by its FIPS
 // provider's version: ML-KEM came with OpenSSL 3.5's FIPS provider.
-func fipsProviderAnswer(report *Report, found libfiles.Found) (string, string) {
+func fipsProviderAnswer(report *hostreport.Report, found libfiles.Found) (string, string) {
 	for _, library := range report.Libraries {
 		if library.Name != "OpenSSL FIPS provider" || found.ModulesDir == "" || filepath.Dir(library.Path) != filepath.Clean(found.ModulesDir) {
 			continue
 		}
 		if libfiles.AtLeast(library.UpstreamVersion, 3, 5, 0) {
-			return ReadyYes, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has ML-KEM"
+			return hostreport.ReadyYes, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has ML-KEM"
 		}
-		return ReadyNo, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has no ML-KEM (added in 3.5)"
+		return hostreport.ReadyNo, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has no ML-KEM (added in 3.5)"
 	}
-	return ReadyNo, "in FIPS mode it uses a FIPS provider, and none was found in its provider folder"
+	return hostreport.ReadyNo, "in FIPS mode it uses a FIPS provider, and none was found in its provider folder"
 }
 
 // noMLKEMWhy says why a library version has no ML-KEM.
-func noMLKEMWhy(library Library) string {
+func noMLKEMWhy(library hostreport.Library) string {
 	if slices.Contains(library.Primitives, "GnuTLS-without-ML-KEM") {
 		return "built without ML-KEM (no leancrypto or liboqs)"
 	}
@@ -528,9 +487,9 @@ func noMLKEMWhy(library Library) string {
 }
 
 // schannelPart judges Windows' SChannel by its TLS groups.
-func schannelPart(s *SChannel) PQPart {
-	part := PQPart{Protocol: "TLS", What: "Windows SChannel (build " + strconv.Itoa(s.WindowsBuild) + ")",
-		PostQuantum: ReadyNo, Why: "SChannel's group list has no ML-KEM group"}
+func schannelPart(s *hostreport.SChannel) hostreport.PQPart {
+	part := hostreport.PQPart{Protocol: "TLS", What: "Windows SChannel (build " + strconv.Itoa(s.WindowsBuild) + ")",
+		PostQuantum: hostreport.ReadyNo, Why: "SChannel's group list has no ML-KEM group"}
 	for _, g := range s.Groups {
 		mlkem := false
 		for _, primitive := range g.Primitives {
@@ -540,7 +499,7 @@ func schannelPart(s *SChannel) PQPart {
 			continue
 		}
 		if g.Status == sysconfig.StatusEnabled {
-			part.PostQuantum, part.Why = ReadyYes, g.Name+" is switched on"
+			part.PostQuantum, part.Why = hostreport.ReadyYes, g.Name+" is switched on"
 			return part
 		}
 		part.Why = "the ML-KEM groups are not switched on (" + g.Name + ": " + g.Status + ")"
@@ -556,19 +515,19 @@ func schannelPart(s *SChannel) PQPart {
 // the answer of a machine whose software is ready. A library that programs
 // on the disk need ("linked") counts, as they can be started at any time.
 // Otherwise every part counts.
-func overall(parts []PQPart, protocol string, complete bool) string {
-	someInUse := slices.ContainsFunc(parts, func(p PQPart) bool {
-		return p.Protocol == protocol && (p.Use == UseListening || p.Use == UseRunning || p.Use == UseLinked)
+func overall(parts []hostreport.PQPart, protocol string, complete bool) string {
+	someInUse := slices.ContainsFunc(parts, func(p hostreport.PQPart) bool {
+		return p.Protocol == protocol && (p.Use == hostreport.UseListening || p.Use == hostreport.UseRunning || p.Use == hostreport.UseLinked)
 	})
 	yes, no, unknown := 0, 0, 0
 	for _, part := range parts {
-		if part.Protocol != protocol || (complete && someInUse && part.Use == UseNotSeen) {
+		if part.Protocol != protocol || (complete && someInUse && part.Use == hostreport.UseNotSeen) {
 			continue
 		}
 		switch part.PostQuantum {
-		case ReadyYes:
+		case hostreport.ReadyYes:
 			yes++
-		case ReadyNo:
+		case hostreport.ReadyNo:
 			no++
 		default:
 			unknown++
@@ -576,23 +535,15 @@ func overall(parts []PQPart, protocol string, complete bool) string {
 	}
 	switch {
 	case yes+no+unknown == 0:
-		return ReadyNone
+		return hostreport.ReadyNone
 	case yes > 0 && no == 0 && unknown == 0:
-		return ReadyYes
+		return hostreport.ReadyYes
 	case yes > 0:
-		return ReadyPartly
+		return hostreport.ReadyPartly
 	case no > 0:
-		return ReadyNo // none ready, and some certainly not
+		return hostreport.ReadyNo // none ready, and some certainly not
 	}
-	return ReadyUnknown
-}
-
-// VersionText is "OpenSSL 3.5.9", or the name alone without a version.
-func VersionText(name, version string) string {
-	if version == "" {
-		return name
-	}
-	return name + " " + version
+	return hostreport.ReadyUnknown
 }
 
 // upstreamOf takes a package version such as Debian's "1:10.0p1-7" or
@@ -609,7 +560,7 @@ func upstreamOf(version string) string {
 }
 
 // hasPackage says whether a package of that name is installed.
-func hasPackage(report *Report, name string) bool {
+func hasPackage(report *hostreport.Report, name string) bool {
 	for _, p := range report.Packages {
 		if p.Name == name {
 			return true

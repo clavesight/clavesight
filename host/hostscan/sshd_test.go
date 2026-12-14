@@ -9,25 +9,26 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"golang.org/x/crypto/ssh"
 )
 
 func TestKexAnswer(t *testing.T) {
 	for _, test := range []struct{ setting, version, want string }{
-		{"", "10.0", ReadyYes},
-		{"", "8.9", ReadyNo},
-		{"", "", ReadyUnknown},
-		{"curve25519-sha256,ecdh-sha2-nistp256", "10.0", ReadyNo},
-		{"mlkem768x25519-sha256,curve25519-sha256", "", ReadyYes},
-		{"sntrup761*,curve25519-sha256", "", ReadyYes},
-		{"+diffie-hellman-group14-sha1", "10.0", ReadyYes},
-		{"+diffie-hellman-group14-sha1", "8.0", ReadyNo},
-		{"+sntrup761x25519-sha512@openssh.com", "8.5", ReadyYes},
-		{"-sntrup761*", "9.6", ReadyNo},
-		{"-sntrup761*", "9.9", ReadyYes}, // mlkem768 is left
-		{"-sntrup761*,mlkem*", "10.0", ReadyNo},
-		{"^curve25519-sha256", "10.0", ReadyYes},
+		{"", "10.0", hostreport.ReadyYes},
+		{"", "8.9", hostreport.ReadyNo},
+		{"", "", hostreport.ReadyUnknown},
+		{"curve25519-sha256,ecdh-sha2-nistp256", "10.0", hostreport.ReadyNo},
+		{"mlkem768x25519-sha256,curve25519-sha256", "", hostreport.ReadyYes},
+		{"sntrup761*,curve25519-sha256", "", hostreport.ReadyYes},
+		{"+diffie-hellman-group14-sha1", "10.0", hostreport.ReadyYes},
+		{"+diffie-hellman-group14-sha1", "8.0", hostreport.ReadyNo},
+		{"+sntrup761x25519-sha512@openssh.com", "8.5", hostreport.ReadyYes},
+		{"-sntrup761*", "9.6", hostreport.ReadyNo},
+		{"-sntrup761*", "9.9", hostreport.ReadyYes}, // mlkem768 is left
+		{"-sntrup761*,mlkem*", "10.0", hostreport.ReadyNo},
+		{"^curve25519-sha256", "10.0", hostreport.ReadyYes},
 	} {
 		if got, why := kexAnswer(test.setting, test.version); got != test.want {
 			t.Errorf("%q with %q: %s (%s), want %s", test.setting, test.version, got, why, test.want)
@@ -84,17 +85,17 @@ func TestSSHDCiphersAndMACs(t *testing.T) {
 }
 
 func TestSSHServerParts(t *testing.T) {
-	report := &Report{PackageManager: "dpkg",
-		Packages:   []Package{{Name: "openssh-server", Version: "1:10.0p1-7"}},
-		SSHServers: []SSHServer{{Path: "/etc/ssh/sshd_config", KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config"}}}
+	report := &hostreport.Report{PackageManager: "dpkg",
+		Packages:   []hostreport.Package{{Name: "openssh-server", Version: "1:10.0p1-7"}},
+		SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config"}}}
 	summariseReadiness(report, nil, nil)
-	if r := report.PQReadiness; r.SSH != ReadyNo {
+	if r := report.PQReadiness; r.SSH != hostreport.ReadyNo {
 		t.Errorf("SSH %s: %+v", r.SSH, r.Parts)
 	}
 	// Settings left behind by a removed server do not count.
 	report.Packages = nil
 	summariseReadiness(report, nil, nil)
-	if r := report.PQReadiness; r.SSH != ReadyNone {
+	if r := report.PQReadiness; r.SSH != hostreport.ReadyNone {
 		t.Errorf("without the package: %s", r.SSH)
 	}
 }
@@ -118,12 +119,12 @@ func TestSSHDVersion(t *testing.T) {
 
 func TestWindowsKexAnswer(t *testing.T) {
 	for _, test := range []struct{ setting, version, want string }{
-		{"", "9.5", ReadyNo},
-		{"mlkem768x25519-sha256", "9.5", ReadyNo},
-		{"", "9.8", ReadyNo},
-		{"", "10.0", ReadyYes},
-		{"curve25519-sha256", "10.0", ReadyNo},
-		{"", "", ReadyUnknown},
+		{"", "9.5", hostreport.ReadyNo},
+		{"mlkem768x25519-sha256", "9.5", hostreport.ReadyNo},
+		{"", "9.8", hostreport.ReadyNo},
+		{"", "10.0", hostreport.ReadyYes},
+		{"curve25519-sha256", "10.0", hostreport.ReadyNo},
+		{"", "", hostreport.ReadyUnknown},
 	} {
 		if got, why := windowsKexAnswer(test.setting, test.version); got != test.want {
 			t.Errorf("%q with %q: %s (%s)", test.setting, test.version, got, why)

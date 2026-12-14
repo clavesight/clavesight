@@ -20,18 +20,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
 )
 
 // The answers. They are the host scan's, so the words match everywhere.
 const (
-	Yes     = hostscan.ReadyYes
-	Partly  = hostscan.ReadyPartly
-	No      = hostscan.ReadyNo
-	Unknown = hostscan.ReadyUnknown
-	None    = hostscan.ReadyNone // a machine with no TLS or SSH software found
+	Yes     = hostreport.ReadyYes
+	Partly  = hostreport.ReadyPartly
+	No      = hostreport.ReadyNo
+	Unknown = hostreport.ReadyUnknown
+	None    = hostreport.ReadyNone // a machine with no TLS or SSH software found
 )
 
 // Report is the whole readiness report.
@@ -276,7 +276,7 @@ func imageItems(record results.Record) []Item {
 		item := Item{Name: image.Name, Site: record.Site, Service: "on " + results.HostLabel(record),
 			TLS: image.TLS, SSH: image.SSH, Answer: combine(image.TLS, image.SSH),
 			Reasons: []string{}, Checked: record.SavedAt}
-		for _, part := range hostscan.GroupParts(image.Parts) {
+		for _, part := range hostreport.GroupParts(image.Parts) {
 			if item.Answer == Yes || part.PostQuantum != Yes {
 				item.Reasons = append(item.Reasons, part.Protocol+": "+part.What+": "+part.Why+" ("+part.Path+")"+part.Copies())
 			}
@@ -308,7 +308,7 @@ func machineItem(record results.Record) Item {
 	item.Answer = combine(readiness.TLS, readiness.SSH, readiness.VPN)
 
 	// What is in use first, listening before the rest; unused finds last.
-	rank := map[string]int{hostscan.UseListening: 0, hostscan.UseRunning: 1, hostscan.UseLinked: 2, "": 3, hostscan.UseNotSeen: 4}
+	rank := map[string]int{hostreport.UseListening: 0, hostreport.UseRunning: 1, hostreport.UseLinked: 2, "": 3, hostreport.UseNotSeen: 4}
 	parts := slices.Clone(readiness.Parts)
 	sort.SliceStable(parts, func(i, j int) bool { return rank[parts[i].Use] < rank[parts[j].Use] })
 
@@ -318,7 +318,7 @@ func machineItem(record results.Record) Item {
 			item.CertificateLines = append(item.CertificateLines, certificateLine(part))
 		}
 	}
-	for _, part := range hostscan.GroupParts(parts) {
+	for _, part := range hostreport.GroupParts(parts) {
 		if part.Protocol == "Certificate" {
 			continue // listed on their own, for information
 		}
@@ -331,11 +331,11 @@ func machineItem(record results.Record) Item {
 				reason += " in " + part.In
 			}
 			switch part.Use {
-			case hostscan.UseListening, hostscan.UseRunning:
+			case hostreport.UseListening, hostreport.UseRunning:
 				reason += " [in use: " + part.UsedBy + "]"
-			case hostscan.UseLinked:
+			case hostreport.UseLinked:
 				reason += " [not running; needed by " + part.UsedBy + "]"
-			case hostscan.UseNotSeen:
+			case hostreport.UseNotSeen:
 				reason += " [on disk, not running]"
 			}
 			item.Reasons = append(item.Reasons, reason)
@@ -346,12 +346,12 @@ func machineItem(record results.Record) Item {
 
 // certificateLine is one machine certificate as a line: what it is, the
 // answer for its key and chain, and the service using it.
-func certificateLine(part hostscan.PQPart) string {
+func certificateLine(part hostreport.PQPart) string {
 	line := part.What + ": " + part.PostQuantum + " (" + part.Why + ")"
 	switch part.Use {
-	case hostscan.UseListening, hostscan.UseRunning:
+	case hostreport.UseListening, hostreport.UseRunning:
 		line += " [used by " + part.UsedBy + ", running]"
-	case hostscan.UseNotSeen:
+	case hostreport.UseNotSeen:
 		line += " [named by " + part.UsedBy + ", not running]"
 	default:
 		if part.UsedBy != "" {

@@ -18,6 +18,7 @@ import (
 	"github.com/clavesight/clavesight/host/certificates"
 	"github.com/clavesight/clavesight/host/truststore"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -76,7 +77,7 @@ func TestCertificateFiles(t *testing.T) {
 	_, _, machineKey := testCertificate(t, "machine")
 	machineKeyPath := write("private/machine.key", machineKey) // a machine certificate's key
 
-	report := &Report{Certificates: []MachineCertificate{{SHA256Fingerprint: "elsewhere",
+	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: "elsewhere",
 		KeyLocation: certificates.KeyFile, KeyProvider: machineKeyPath}}}
 	found := newCollection()
 	filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
@@ -90,7 +91,7 @@ func TestCertificateFiles(t *testing.T) {
 	collectCertificateFiles(report, found, "/", trusted, time.Now())
 	classify(report, policy.Default())
 
-	byPath := map[string][]CertificateFile{}
+	byPath := map[string][]hostreport.CertificateFile{}
 	for _, c := range report.CertificateFiles {
 		byPath[strings.TrimPrefix(c.Path, folder+"/")] = append(byPath[strings.TrimPrefix(c.Path, folder+"/")], c)
 	}
@@ -105,7 +106,7 @@ func TestCertificateFiles(t *testing.T) {
 		t.Errorf("combined.pem: %+v", c)
 	}
 
-	keys := map[string]KeyFile{}
+	keys := map[string]hostreport.KeyFile{}
 	for _, k := range report.KeyFiles {
 		keys[strings.TrimPrefix(k.Path, folder+"/")] = k
 	}

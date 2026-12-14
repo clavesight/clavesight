@@ -15,18 +15,13 @@ import (
 
 	"github.com/clavesight/clavesight/host/certificates"
 	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
-
-// StoreLeftOut counts the store certificates left out for one reason.
-type StoreLeftOut struct {
-	Reason       string `json:"reason"`
-	Certificates int    `json:"certificates"`
-}
 
 // collectStoreCertificates reads the machine's other certificate stores
 // (Windows only), leaving out what the report already lists: copies of
 // certificates in the trust stores, and the machine's own certificates.
-func collectStoreCertificates(report *Report, trusted *truststore.Result, now time.Time) {
+func collectStoreCertificates(report *hostreport.Report, trusted *truststore.Result, now time.Time) {
 	if runtime.GOOS != "windows" {
 		return
 	}
@@ -36,12 +31,12 @@ func collectStoreCertificates(report *Report, trusted *truststore.Result, now ti
 }
 
 // addStoreCertificates turns what was read into report entries.
-func addStoreCertificates(report *Report, found []certificates.StoreCertificate, trusted *truststore.Result, now time.Time) {
+func addStoreCertificates(report *hostreport.Report, found []certificates.StoreCertificate, trusted *truststore.Result, now time.Time) {
 	known := knownCertificates(report, trusted)
 	left := map[string]int{}
 	for _, s := range found {
 		if s.NotRead != "" {
-			report.StoreCertificates = append(report.StoreCertificates, CertificateFile{
+			report.StoreCertificates = append(report.StoreCertificates, hostreport.CertificateFile{
 				Path: s.Store, Owner: "machine", Format: "Windows certificate store", Store: s.Name, NotRead: s.NotRead})
 			continue
 		}
@@ -63,14 +58,14 @@ func addStoreCertificates(report *Report, found []certificates.StoreCertificate,
 	}
 	for _, reason := range []string{leftTrusted, leftMachine, leftRefused} {
 		if left[reason] > 0 {
-			report.StoreCertificatesLeftOut = append(report.StoreCertificatesLeftOut, StoreLeftOut{Reason: reason, Certificates: left[reason]})
+			report.StoreCertificatesLeftOut = append(report.StoreCertificatesLeftOut, hostreport.StoreLeftOut{Reason: reason, Certificates: left[reason]})
 		}
 	}
 }
 
 // knownCertificates gives the certificates the report lists elsewhere, by
 // SHA-256 fingerprint, each with why it is left out of the inventory.
-func knownCertificates(report *Report, trusted *truststore.Result) map[string]string {
+func knownCertificates(report *hostreport.Report, trusted *truststore.Result) map[string]string {
 	known := map[string]string{}
 	if trusted != nil {
 		// Refused CAs first, so that a CA both refused and still in a

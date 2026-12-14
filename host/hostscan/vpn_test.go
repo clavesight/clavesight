@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // writeFile makes a file under root, with its folders.
@@ -56,18 +57,18 @@ conn old
 	writeFile(t, root, "/etc/wireguard/wg1.conf", "[Interface]\nPrivateKey = a\n[Peer]\nPublicKey = d\n")
 
 	want := map[string]string{
-		"strongSwan connection required":  ReadyYes,
-		"strongSwan connection optional":  ReadyNo,
-		"strongSwan connection unset":     ReadyNo,
-		"strongSwan connection both":      ReadyNo, // IKEv1 accepted too
-		"strongSwan connection loose":     ReadyNo, // ike= without "!"
-		"Libreswan connection pq":         ReadyYes,
-		"Libreswan connection policy":     ReadyNo, // the crypto policy's list
-		"Libreswan connection old":        ReadyNo, // IKEv1
-		"WireGuard tunnel wg0 (wg-quick)": ReadyYes,
-		"WireGuard tunnel wg1 (wg-quick)": ReadyNo,
+		"strongSwan connection required":  hostreport.ReadyYes,
+		"strongSwan connection optional":  hostreport.ReadyNo,
+		"strongSwan connection unset":     hostreport.ReadyNo,
+		"strongSwan connection both":      hostreport.ReadyNo, // IKEv1 accepted too
+		"strongSwan connection loose":     hostreport.ReadyNo, // ike= without "!"
+		"Libreswan connection pq":         hostreport.ReadyYes,
+		"Libreswan connection policy":     hostreport.ReadyNo, // the crypto policy's list
+		"Libreswan connection old":        hostreport.ReadyNo, // IKEv1
+		"WireGuard tunnel wg0 (wg-quick)": hostreport.ReadyYes,
+		"WireGuard tunnel wg1 (wg-quick)": hostreport.ReadyNo,
 	}
-	report := &Report{FIPSMode: sysconfig.FIPSOff}
+	report := &hostreport.Report{FIPSMode: sysconfig.FIPSOff}
 	collectVPN(report, root)
 	if report.VPN == nil {
 		t.Fatal("no VPN settings found")
@@ -81,7 +82,7 @@ conn old
 			t.Errorf("%s: %s (%s), want %q", part.What, part.PostQuantum, part.Why, answer)
 		}
 	}
-	if got := overall(parts, "VPN", false); got != ReadyPartly {
+	if got := overall(parts, "VPN", false); got != hostreport.ReadyPartly {
 		t.Errorf("machine's VPN answer %q, want partly", got)
 	}
 	for _, c := range report.VPN.IPsec {
@@ -94,16 +95,16 @@ conn old
 	}
 
 	// In FIPS mode, Libreswan refuses ML-KEM; strongSwan does not.
-	report = &Report{FIPSMode: sysconfig.FIPSOn}
+	report = &hostreport.Report{FIPSMode: sysconfig.FIPSOn}
 	collectVPN(report, root)
 	for _, part := range vpnParts(report.VPN) {
 		switch part.What {
 		case "Libreswan connection pq":
-			if part.PostQuantum != ReadyNo {
+			if part.PostQuantum != hostreport.ReadyNo {
 				t.Errorf("FIPS: Libreswan pq is %s", part.PostQuantum)
 			}
 		case "strongSwan connection required":
-			if part.PostQuantum != ReadyYes {
+			if part.PostQuantum != hostreport.ReadyYes {
 				t.Errorf("FIPS: strongSwan required is %s", part.PostQuantum)
 			}
 		}
@@ -111,8 +112,8 @@ conn old
 
 	// The installed Libreswan's version: ML-KEM only from 5.4, and an
 	// additional round enforced only from 5.4.2.
-	for version, answer := range map[string]string{"5.4.2-1.el10_3": ReadyYes, "5.4.1-1.fc43": ReadyNo, "4.12_4": ReadyNo, "1:5.5.0-1": ReadyYes} {
-		report = &Report{FIPSMode: sysconfig.FIPSOff, Packages: []Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
+	for version, answer := range map[string]string{"5.4.2-1.el10_3": hostreport.ReadyYes, "5.4.1-1.fc43": hostreport.ReadyNo, "4.12_4": hostreport.ReadyNo, "1:5.5.0-1": hostreport.ReadyYes} {
+		report = &hostreport.Report{FIPSMode: sysconfig.FIPSOff, Packages: []hostreport.Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
 		collectVPN(report, root)
 		for _, part := range vpnParts(report.VPN) {
 			if part.What == "Libreswan connection pq" && part.PostQuantum != answer {
@@ -122,7 +123,7 @@ conn old
 	}
 
 	// Nothing found: nothing recorded.
-	report = &Report{}
+	report = &hostreport.Report{}
 	collectVPN(report, t.TempDir())
 	if report.VPN != nil {
 		t.Errorf("VPN settings found on an empty disk: %+v", report.VPN)

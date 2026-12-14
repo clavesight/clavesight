@@ -10,11 +10,11 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // writeCertificateFiles lists the certificates found in files.
-func writeCertificateFiles(text *document, report *hostscan.Report) {
+func writeCertificateFiles(text *document, report *hostreport.Report) {
 	if len(report.CertificateFiles) == 0 && len(report.FilesLeftOut) == 0 {
 		return
 	}
@@ -37,7 +37,7 @@ func writeCertificateFiles(text *document, report *hostscan.Report) {
 
 // writeStoreCertificates lists the certificates in the machine's other
 // Windows certificate stores.
-func writeStoreCertificates(text *document, report *hostscan.Report) {
+func writeStoreCertificates(text *document, report *hostreport.Report) {
 	if len(report.StoreCertificates) == 0 && len(report.StoreCertificatesLeftOut) == 0 {
 		return
 	}
@@ -64,7 +64,7 @@ func writeStoreCertificates(text *document, report *hostscan.Report) {
 
 // certificateCells are a certificate's SUBJECT, KEY, SIGNATURE, VALID TO,
 // PRIVATE KEY and COMPLIANCE cells, for a certificate file or a store.
-func certificateCells(c hostscan.CertificateFile) []string {
+func certificateCells(c hostreport.CertificateFile) []string {
 	if c.NotRead != "" {
 		return []string{"not read: " + c.NotRead, "", "", "", c.PrivateKey, ""}
 	}
@@ -92,7 +92,7 @@ func certificateCells(c hostscan.CertificateFile) []string {
 
 // certificateFileVerdict is a certificate's COMPLIANCE cell: its key's and
 // its signature's verdicts, as one when they agree.
-func certificateFileVerdict(c hostscan.CertificateFile) string {
+func certificateFileVerdict(c hostreport.CertificateFile) string {
 	if c.Expired {
 		return notAssessed("expired")
 	}
@@ -117,7 +117,7 @@ func certificateFileVerdict(c hostscan.CertificateFile) string {
 }
 
 // writeKeyFiles lists the private key files found.
-func writeKeyFiles(text *document, keys []hostscan.KeyFile) {
+func writeKeyFiles(text *document, keys []hostreport.KeyFile) {
 	if len(keys) == 0 {
 		return
 	}

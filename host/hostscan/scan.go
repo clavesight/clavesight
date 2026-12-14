@@ -12,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/tpm"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // Options are the settings for one scan of this machine.
@@ -46,7 +47,7 @@ type Options struct {
 
 // Scan scans the machine it runs on. It always returns a report: anything
 // that cannot be read is listed in the report's problems.
-func Scan(options Options) *Report {
+func Scan(options Options) *hostreport.Report {
 	started := time.Now()
 	if options.Policy == nil {
 		options.Policy = policy.Default()
@@ -59,20 +60,20 @@ func Scan(options Options) *Report {
 		options.root = "/"
 	}
 
-	report := &Report{
+	report := &hostreport.Report{
 		Mode:               "host",
 		ScanStarted:        started.UTC(),
-		Libraries:          []Library{},
-		Packages:           []Package{},
-		OpenSSLConfigs:     []OpenSSLConfig{},
-		SSHServers:         []SSHServer{},
-		SSHClients:         []SSHClient{},
-		TrustStores:        []TrustStore{},
-		RefusedCAs:         []RefusedCAs{},
-		Java:               []Java{},
-		GoPrograms:         []GoProgram{},
-		DotNetPrograms:     []DotNetProgram{},
-		JavaLibraries:      []JavaLibrary{},
+		Libraries:          []hostreport.Library{},
+		Packages:           []hostreport.Package{},
+		OpenSSLConfigs:     []hostreport.OpenSSLConfig{},
+		SSHServers:         []hostreport.SSHServer{},
+		SSHClients:         []hostreport.SSHClient{},
+		TrustStores:        []hostreport.TrustStore{},
+		RefusedCAs:         []hostreport.RefusedCAs{},
+		Java:               []hostreport.Java{},
+		GoPrograms:         []hostreport.GoProgram{},
+		DotNetPrograms:     []hostreport.DotNetProgram{},
+		JavaLibraries:      []hostreport.JavaLibrary{},
 		NonCompliant:       []string{},
 		NotCoveredByPolicy: []string{},
 		Notes:              []string{},
@@ -127,9 +128,9 @@ func Scan(options Options) *Report {
 	if options.root == "/" || options.root == "" {
 		processes = collectRunning(report)
 	}
-	markServiceUse(report, found.containerRuns, processes) // certificates.go: whether each certificate's service runs
-	summariseReadiness(report, libraries, processes)       // readiness.go: needs the packages and the above
-	renameMounted(report, mounted)                         // containers.go: before naming
+	markServiceUse(report, found.serviceSigns, found.containerRuns, processes) // certificates.go: whether each certificate's service runs
+	summariseReadiness(report, libraries, processes)                           // readiness.go: needs the packages and the above
+	renameMounted(report, mounted)                                             // containers.go: before naming
 	release()
 	release = func() {}
 	nameContainers(report, options.root)                     // containers.go
@@ -142,8 +143,8 @@ func Scan(options Options) *Report {
 
 // describeMachine collects the machine's name, operating system and
 // addresses. Anything it cannot find is added to the report's problems.
-func describeMachine(options Options, report *Report) Machine {
-	machine := Machine{
+func describeMachine(options Options, report *hostreport.Report) hostreport.Machine {
+	machine := hostreport.Machine{
 		HostName:        options.MachineName,
 		MachineID:       options.MachineID,
 		MachineIDSource: options.MachineIDSource,

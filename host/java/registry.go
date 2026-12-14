@@ -7,6 +7,8 @@ package java
 import (
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // The version primitives. Each Java version falls into exactly one.
@@ -46,7 +48,7 @@ const CapabilityTLSMLKEMBackport = "ML-KEM in TLS (backported; may be off by def
 // are backporting it (Oracle: 17.0.22, 21.0.14, 25.0.5), so the Java's own
 // files are searched for the group (tlsgroups.go) and the version only
 // decides when they tell nothing.
-const CapabilityTLSMLKEM = "ML-KEM in TLS"
+const CapabilityTLSMLKEM = hostreport.JavaTLSMLKEM
 
 // The policy's rule names for Bouncy Castle's algorithms part (bcprov, or
 // bc-fips) found in a Java archive. They go by what its class files hold,

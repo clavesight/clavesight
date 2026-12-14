@@ -1,4 +1,4 @@
-package hostscan
+package hostreport
 
 // This file groups repeated readiness parts for people to read. A machine
 // can hold many copies of one program (Windows keeps several of Edge), and

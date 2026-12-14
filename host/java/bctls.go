@@ -41,6 +41,8 @@ import (
 	"bytes"
 	"io"
 	"strings"
+
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // The capabilities given to a Bouncy Castle archive that holds its TLS
@@ -48,7 +50,7 @@ import (
 const (
 	// CapabilityBCTLS: the archive holds Bouncy Castle's TLS code, so it
 	// is a TLS stack and counts in the TLS answer.
-	CapabilityBCTLS = "TLS"
+	CapabilityBCTLS = hostreport.JavaBouncyCastleTLS
 
 	// CapabilityBCTLSHybridLater: X25519MLKEM768 is offered by default,
 	// after the classical groups (1.81 to 1.86).

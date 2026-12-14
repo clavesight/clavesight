@@ -16,7 +16,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/estate"
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 //go:embed readiness.html
@@ -32,7 +32,7 @@ type readinessSection struct {
 // WriteReadinessHTML writes the readiness report as a web page.
 func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 	parsed, err := template.New("report").Funcs(template.FuncMap{
-		"word":  hostscan.AnswerWord,
+		"word":  hostreport.AnswerWord,
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
 	}).Parse(readinessPage)
 	if err != nil {

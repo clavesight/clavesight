@@ -1,19 +1,19 @@
 package cbom
 
 import (
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/results"
 )
 
 func TestLinkHosts(t *testing.T) {
 	host := func(id, site string, addresses ...string) results.Record {
-		return results.Record{Kind: results.KindHost, MachineID: id, Site: site, Host: &hostscan.Report{Mode: "host",
-			Machine: hostscan.Machine{HostName: "box-" + id, OS: "linux", MachineID: id, Addresses: addresses}}}
+		return results.Record{Kind: results.KindHost, MachineID: id, Site: site, Host: &hostreport.Report{Mode: "host",
+			Machine: hostreport.Machine{HostName: "box-" + id, OS: "linux", MachineID: id, Addresses: addresses}}}
 	}
 	hosts := []results.Record{
 		host("1", "", "10.0.0.5", "172.17.0.1"),

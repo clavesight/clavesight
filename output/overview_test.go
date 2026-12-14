@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -117,25 +117,25 @@ func TestSummariseIKE(t *testing.T) {
 // TestSummariseHost checks the two summary lines for a machine, worked out
 // from its readiness answers.
 func TestSummariseHost(t *testing.T) {
-	yes, partly, no, none := hostscan.ReadyYes, hostscan.ReadyPartly, hostscan.ReadyNo, hostscan.ReadyNone
+	yes, partly, no, none := hostreport.ReadyYes, hostreport.ReadyPartly, hostreport.ReadyNo, hostreport.ReadyNone
 	cases := []struct {
 		name            string
-		readiness       *hostscan.PQReadiness
+		readiness       *hostreport.PQReadiness
 		harvest, status string
 	}{
 		{"old report", nil, "unknown", "unknown"},
-		{"nothing found", &hostscan.PQReadiness{TLS: none, SSH: none}, "unknown (no TLS, SSH or VPN software found)", "unknown"},
-		{"all ready, classical certificates", &hostscan.PQReadiness{TLS: yes, SSH: yes, Certificates: no},
+		{"nothing found", &hostreport.PQReadiness{TLS: none, SSH: none}, "unknown (no TLS, SSH or VPN software found)", "unknown"},
+		{"all ready, classical certificates", &hostreport.PQReadiness{TLS: yes, SSH: yes, Certificates: no},
 			"protected (TLS ready, SSH ready)", "not yet (certificates are classical)"},
-		{"all ready, no certificates", &hostscan.PQReadiness{TLS: yes, SSH: none, Certificates: none},
+		{"all ready, no certificates", &hostreport.PQReadiness{TLS: yes, SSH: none, Certificates: none},
 			"protected (TLS ready)", "PQC safe"},
-		{"some ready", &hostscan.PQReadiness{TLS: partly, SSH: yes, Certificates: partly},
+		{"some ready", &hostreport.PQReadiness{TLS: partly, SSH: yes, Certificates: partly},
 			"partly protected (TLS partly, SSH ready)", "PQC capable"},
-		{"VPN not ready", &hostscan.PQReadiness{TLS: yes, SSH: yes, VPN: no, Certificates: none},
+		{"VPN not ready", &hostreport.PQReadiness{TLS: yes, SSH: yes, VPN: no, Certificates: none},
 			"partly protected (TLS ready, SSH ready, VPN not ready)", "PQC capable"},
-		{"VPN ready", &hostscan.PQReadiness{TLS: yes, SSH: none, VPN: yes, Certificates: none},
+		{"VPN ready", &hostreport.PQReadiness{TLS: yes, SSH: none, VPN: yes, Certificates: none},
 			"protected (TLS ready, VPN ready)", "PQC safe"},
-		{"none ready", &hostscan.PQReadiness{TLS: no, SSH: no, Certificates: yes},
+		{"none ready", &hostreport.PQReadiness{TLS: no, SSH: no, Certificates: yes},
 			"exposed (TLS not ready, SSH not ready)", "not yet (no post-quantum key exchange)"},
 	}
 	for _, c := range cases {

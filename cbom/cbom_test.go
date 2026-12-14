@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/netreport"
@@ -728,7 +728,7 @@ func TestEnvironment(t *testing.T) {
 	}
 	clients := []results.Record{{Kind: results.KindClient, SavedAt: saved, Client: client}}
 
-	host := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: "web01", OS: "linux", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
+	host := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
 		OSVersion: "9.9", MachineID: "2222222222222222", MachineIDSource: "system", Addresses: []string{"10.0.0.5"}}}
 	hosts := []results.Record{{Kind: results.KindHost, SavedAt: saved, ScannedFrom: "web01", MachineID: "2222222222222222", MachineIDSource: "system", Host: host}}
 
@@ -812,10 +812,10 @@ func TestEnvironment(t *testing.T) {
 }
 
 func TestBuildHost(t *testing.T) {
-	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
-		Machine: hostscan.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
+	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
+		Machine: hostreport.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
 			OSID: "rhel", OSVersion: "9.9", Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: "yes"},
-		Libraries: []hostscan.Library{}, NonCompliant: []string{}, Notes: []string{"machine only"}, Problems: []string{}}
+		Libraries: []hostreport.Library{}, NonCompliant: []string{}, Notes: []string{"machine only"}, Problems: []string{}}
 	bom := BuildHost(report)
 	subject := bom.Metadata.Component
 	if subject.Type != "operating-system" || subject.Name != "web01" || subject.Version != "9.9" ||
@@ -831,32 +831,32 @@ func TestBuildHost(t *testing.T) {
 }
 
 func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
-	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
-		Machine: hostscan.Machine{HostName: "web01", OS: "linux", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSVersion: "9.9"},
-		Libraries: []hostscan.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
-			Package:      &hostscan.Package{Manager: "rpm", Name: "openssl-libs", Version: "1:3.5.9-1.el9_9", PURL: "pkg:rpm/redhat/openssl-libs@3.5.9-1.el9_9?arch=x86_64&epoch=1"},
+	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
+		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSVersion: "9.9"},
+		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
+			Package:      &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "1:3.5.9-1.el9_9", PURL: "pkg:rpm/redhat/openssl-libs@3.5.9-1.el9_9?arch=x86_64&epoch=1"},
 			Capabilities: []string{"TLS 1.3", "ML-KEM"}, Primitives: []string{"OpenSSL-3.5-or-later"}, Classification: "recommended"}},
-		Java: []hostscan.Java{{Path: "/usr/lib/jvm/java-21-openjdk", Version: "21.0.13.1", Vendor: "Red Hat, Inc.", ImageType: "JRE",
-			FoundBy: "Java folder", Package: &hostscan.Package{Manager: "rpm", Name: "java-21-openjdk-headless", Version: "1:21.0.13.1.2-1.2.el9",
+		Java: []hostreport.Java{{Path: "/usr/lib/jvm/java-21-openjdk", Version: "21.0.13.1", Vendor: "Red Hat, Inc.", ImageType: "JRE",
+			FoundBy: "Java folder", Package: &hostreport.Package{Manager: "rpm", Name: "java-21-openjdk-headless", Version: "1:21.0.13.1.2-1.2.el9",
 				PURL: "pkg:rpm/redhat/java-21-openjdk-headless@21.0.13.1.2-1.2.el9?arch=x86_64&epoch=1"},
 			Capabilities: []string{"TLS 1.3"}, Primitives: []string{"Java-9-to-23"}, Classification: "acceptable",
 			FollowsCryptoPolicy: "yes", SettingsFiles: []string{"/etc/crypto-policies/back-ends/java.config"}, Providers: []string{"SUN"},
 			TLSDisabledAlgorithms: []string{"SSLv3"}, CertPathDisabledAlgorithms: []string{"SHA1"},
-			Checks: []hostscan.JavaCheck{{Name: "TLS 1.0", Status: "allowed", Classification: "non-compliant"}}}},
-		GoPrograms: []hostscan.GoProgram{{Path: "/usr/bin/docker", GoVersion: "go1.24.4", MainModule: "github.com/docker/cli", UsesTLS: true,
+			Checks: []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "allowed", Classification: "non-compliant"}}}},
+		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/docker", GoVersion: "go1.24.4", MainModule: "github.com/docker/cli", UsesTLS: true,
 			DefaultGODEBUG: "tlsmlkem=0", Primitives: []string{"Go-TLS-no-post-quantum"}, Classification: "acceptable",
-			Checks: []hostscan.GoCheck{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed", Classification: "non-compliant"}}}},
-		JavaLibraries: []hostscan.JavaLibrary{{Name: "Bouncy Castle", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bcprov.jar",
+			Checks: []hostreport.GoCheck{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed", Classification: "non-compliant"}}}},
+		JavaLibraries: []hostreport.JavaLibrary{{Name: "Bouncy Castle", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bcprov.jar",
 			Group: "org.bouncycastle", MavenArtifact: "bcprov-jdk18on", PURL: "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87",
 			IdentifiedBy: "pom.properties", Capabilities: []string{"ML-KEM"}}},
-		DiskSearch: &hostscan.DiskSearch{Started: []string{"/"}, Folders: 10, Files: 100},
-		Packages:   []hostscan.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.el9", PURL: "pkg:rpm/redhat/crypto-policies@20260714-1.el9?arch=noarch"}},
+		DiskSearch: &hostreport.DiskSearch{Started: []string{"/"}, Folders: 10, Files: 100},
+		Packages:   []hostreport.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.el9", PURL: "pkg:rpm/redhat/crypto-policies@20260714-1.el9?arch=noarch"}},
 		FIPSMode:   "off", PackageManager: "rpm",
-		CryptoPolicy: &hostscan.CryptoPolicy{Name: "DEFAULT", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
-			TLSVersions:          []hostscan.Algorithm{{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}, {Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}},
-			TLSGroups:            []hostscan.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}},
-			TLSSignatureSchemes:  []hostscan.Algorithm{{Name: "ed25519", Primitives: []string{"Ed25519"}, Classification: "recommended"}},
-			SSHServerKeyExchange: []hostscan.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}, Classification: "recommended"}}},
+		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
+			TLSVersions:          []hostreport.Algorithm{{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}, {Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}},
+			TLSGroups:            []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}},
+			TLSSignatureSchemes:  []hostreport.Algorithm{{Name: "ed25519", Primitives: []string{"Ed25519"}, Classification: "recommended"}},
+			SSHServerKeyExchange: []hostreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}, Classification: "recommended"}}},
 		NonCompliant: []string{}, NotCoveredByPolicy: []string{}, Notes: []string{}, Problems: []string{}}
 
 	bom := BuildHost(report)
@@ -948,12 +948,12 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 // have no purl.
 func TestBuildHostWindows(t *testing.T) {
 	enabled := "enabled"
-	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
-		Machine:  hostscan.Machine{HostName: "winserver1", OS: "windows", OSName: "Windows Server 2025 Standard 24H2 (build 26100.33650)", OSID: "windows", OSVersion: "26100.33650"},
+	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
+		Machine:  hostreport.Machine{HostName: "winserver1", OS: "windows", OSName: "Windows Server 2025 Standard 24H2 (build 26100.33650)", OSID: "windows", OSVersion: "26100.33650"},
 		FIPSMode: "off", PackageManager: "Windows installed programs",
-		Packages: []hostscan.Package{{Manager: "windows", Name: "Microsoft Edge", Version: "158.0.4370.61", Publisher: "Microsoft Corporation"}},
-		SChannel: &hostscan.SChannel{WindowsBuild: 26100,
-			Protocols: []hostscan.SChannelEntry{
+		Packages: []hostreport.Package{{Manager: "windows", Name: "Microsoft Edge", Version: "158.0.4370.61", Publisher: "Microsoft Corporation"}},
+		SChannel: &hostreport.SChannel{WindowsBuild: 26100,
+			Protocols: []hostreport.SChannelEntry{
 				{Name: "TLS 1.0", Side: "server", Status: enabled, Setting: "Windows default (build 26100)", Classification: "non-compliant", Reason: "TLS-1.0: deprecated"},
 				{Name: "TLS 1.0", Side: "client", Status: "disabled", Setting: "Enabled=0 in ..."},
 				{Name: "TLS 1.3", Side: "server", Status: enabled, Classification: "recommended"},
@@ -961,18 +961,18 @@ func TestBuildHostWindows(t *testing.T) {
 				{Name: "SSL 3.0", Side: "server", Status: "disabled"},
 				{Name: "DTLS 1.2", Side: "server", Status: enabled},
 			},
-			CipherSuites: []hostscan.SChannelEntry{
+			CipherSuites: []hostreport.SChannelEntry{
 				{Name: "TLS_AES_256_GCM_SHA384", Status: enabled, Classification: "recommended"},
 				{Name: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", Status: enabled, Classification: "non-compliant", Reason: "HMAC-SHA-1"},
 				{Name: "TLS_RSA_WITH_NULL_SHA256", Status: "only if an application asks for it", Classification: "non-compliant"},
 				{Name: "TLS_RSA_WITH_3DES_EDE_CBC_SHA", Status: "disabled"},
 			},
-			Groups:           []hostscan.SChannelEntry{{Name: "x25519", WindowsName: "curve25519", Status: enabled, Primitives: []string{"X25519"}, Classification: "recommended"}},
-			SignatureSchemes: []hostscan.SChannelEntry{{Name: "rsa_pss_rsae_sha256", WindowsName: "RSAE-PSS/SHA256", Status: enabled, Primitives: []string{"RSA-PSS", "SHA-256"}}},
+			Groups:           []hostreport.SChannelEntry{{Name: "x25519", WindowsName: "curve25519", Status: enabled, Primitives: []string{"X25519"}, Classification: "recommended"}},
+			SignatureSchemes: []hostreport.SChannelEntry{{Name: "rsa_pss_rsae_sha256", WindowsName: "RSAE-PSS/SHA256", Status: enabled, Primitives: []string{"RSA-PSS", "SHA-256"}}},
 		},
-		WindowsCrypto: &hostscan.WindowsCrypto{
-			SystemFiles:   []hostscan.WindowsFile{{Name: "bcryptprimitives.dll", Path: `C:\WINDOWS\System32\bcryptprimitives.dll`, Version: "10.0.26100.33648", Role: "CNG"}},
-			CNGAlgorithms: []hostscan.CNGAlgorithm{{Name: "ML-KEM", Kind: "key encapsulation"}, {Name: "RSA", Kind: "encryption"}},
+		WindowsCrypto: &hostreport.WindowsCrypto{
+			SystemFiles:   []hostreport.WindowsFile{{Name: "bcryptprimitives.dll", Path: `C:\WINDOWS\System32\bcryptprimitives.dll`, Version: "10.0.26100.33648", Role: "CNG"}},
+			CNGAlgorithms: []hostreport.CNGAlgorithm{{Name: "ML-KEM", Kind: "key encapsulation"}, {Name: "RSA", Kind: "encryption"}},
 			Capabilities:  []string{"ML-KEM"},
 		},
 	}
@@ -1044,22 +1044,22 @@ func keys(byRef map[string]Component) []string {
 // depends on them in the environment CBOM.
 func TestBuildHostTrustStores(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
-	root := func(subject, fingerprint, classification string) hostscan.TrustedRoot {
-		return hostscan.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, NotAfter: later, SignatureAlgorithm: "ECDSA-SHA256",
+	root := func(subject, fingerprint, classification string) hostreport.TrustedRoot {
+		return hostreport.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, NotAfter: later, SignatureAlgorithm: "ECDSA-SHA256",
 			PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: classification},
-			Source:    hostscan.SourceDistribution}
+			Source:    hostreport.SourceDistribution}
 	}
 	fine := root("CN=Fine Root", strings.Repeat("a", 64), "recommended")
 	bad := root("CN=RSA 1024 Root", strings.Repeat("b", 64), "recommended")
 	bad.PublicKey = certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024, Classification: "recommended"}
 	fine.PublicKey.Classification = "non-compliant" // the policy's verdict no longer decides
 	local := root("CN=Corporate Root", strings.Repeat("c", 64), "recommended")
-	local.Source, local.AddedFrom = hostscan.SourceAddedLocally, "/etc/pki/ca-trust/source/anchors/corp.pem"
-	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
-		Machine: hostscan.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "3333333333333333", MachineIDSource: "system"},
-		TrustStores: []hostscan.TrustStore{{Kind: "system", Path: "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
-			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, Roots: []hostscan.TrustedRoot{fine, bad, local}, AddedLocally: 1, ExpiredLeftOut: 2}},
-		RefusedCAs: []hostscan.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
+	local.Source, local.AddedFrom = hostreport.SourceAddedLocally, "/etc/pki/ca-trust/source/anchors/corp.pem"
+	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
+		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "3333333333333333", MachineIDSource: "system"},
+		TrustStores: []hostreport.TrustStore{{Kind: "system", Path: "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, Roots: []hostreport.TrustedRoot{fine, bad, local}, AddedLocally: 1, ExpiredLeftOut: 2}},
+		RefusedCAs: []hostreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
 
 	bom := BuildHost(report)
 	checkStructure(t, bom)
@@ -1096,9 +1096,9 @@ func TestBuildHostTrustStores(t *testing.T) {
 func TestLinkRoots(t *testing.T) {
 	later := time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "recommended"}
-	hostRoot := func(subject, fingerprint, keyID string) hostscan.TrustedRoot {
-		return hostscan.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, SubjectKeyID: keyID, NotAfter: later,
-			SignatureAlgorithm: "ECDSA-SHA256", PublicKey: key, Source: hostscan.SourceDistribution}
+	hostRoot := func(subject, fingerprint, keyID string) hostreport.TrustedRoot {
+		return hostreport.TrustedRoot{Subject: subject, SHA256Fingerprint: fingerprint, SubjectKeyID: keyID, NotAfter: later,
+			SignatureAlgorithm: "ECDSA-SHA256", PublicKey: key, Source: hostreport.SourceDistribution}
 	}
 	corp := hostRoot("CN=Corp Root", strings.Repeat("c", 64), "aa")
 	other := hostRoot("CN=Corp Root", strings.Repeat("d", 64), "bb") // same name, another key: must not match
@@ -1125,9 +1125,9 @@ func TestLinkRoots(t *testing.T) {
 			SignatureAlgorithm: "ECDSA-SHA256", SHA256Fingerprint: public.SHA256Fingerprint, FromTrustStore: true}}}
 	servers := []results.Record{server("a.internal", leafA), server("b.example", leafB)}
 
-	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: "web01", OS: "linux", MachineID: "4444444444444444"},
-		TrustStores: []hostscan.TrustStore{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt",
-			Roots: []hostscan.TrustedRoot{corp, other, public, unused}}}}
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux", MachineID: "4444444444444444"},
+		TrustStores: []hostreport.TrustStore{{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt",
+			Roots: []hostreport.TrustedRoot{corp, other, public, unused}}}}
 	hosts := []results.Record{{Kind: results.KindHost, SavedAt: later, MachineID: "4444444444444444", Host: report}}
 
 	bom := BuildEnvironment(servers, nil, hosts, nil, "results.jsonl")
@@ -1164,7 +1164,7 @@ func TestLinkRoots(t *testing.T) {
 	// Every root the host trusts is listed and linked to it, used by a
 	// server or not; the root with the same name but another key is not
 	// taken as leaf A's issuer (checked above: leaf A depends on corp only).
-	for _, root := range []hostscan.TrustedRoot{other, unused} {
+	for _, root := range []hostreport.TrustedRoot{other, unused} {
 		if got := dependsOn[hostRef]; !slices.Contains(got, "certificate:"+root.SHA256Fingerprint) {
 			t.Errorf("host does not depend on %s (%v)", root.Subject, got)
 		}
@@ -1176,17 +1176,17 @@ func TestLinkRoots(t *testing.T) {
 // which a reader can work out readiness itself, are there, in a host CBOM
 // and in the environment CBOM.
 func TestReadinessAndProvides(t *testing.T) {
-	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
-		Machine: hostscan.Machine{HostName: "web01", OS: "linux", MachineID: "5555555555555555"},
-		Libraries: []hostscan.Library{
+	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
+		Machine: hostreport.Machine{HostName: "web01", OS: "linux", MachineID: "5555555555555555"},
+		Libraries: []hostreport.Library{
 			{Name: "GnuTLS", UpstreamVersion: "3.8.10", Path: "/usr/lib64/libgnutls.so.30", Capabilities: []string{"TLS 1.3", "ML-KEM"}, Primitives: []string{}},
 			{Name: "GnuTLS", UpstreamVersion: "3.8.9", Path: "/opt/old/libgnutls.so.30", Capabilities: []string{"TLS 1.3"}, Primitives: []string{}},
 			{Name: "libssh", UpstreamVersion: "0.12.2", Path: "/usr/lib64/libssh.so.4", Capabilities: []string{"ML-KEM", "sntrup761"}, Primitives: []string{}},
 		},
-		Java: []hostscan.Java{{Path: "/opt/jdk-27", Version: "27.0.1.1", Capabilities: []string{"TLS 1.3", "ML-KEM in TLS"}, Primitives: []string{}}},
-		GoPrograms: []hostscan.GoProgram{{Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"},
+		Java: []hostreport.Java{{Path: "/opt/jdk-27", Version: "27.0.1.1", Capabilities: []string{"TLS 1.3", "ML-KEM in TLS"}, Primitives: []string{}}},
+		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"},
 			Capabilities: []string{}, CryptoModules: []string{}}},
-		PQReadiness: &hostscan.PQReadiness{TLS: hostscan.ReadyPartly, SSH: hostscan.ReadyYes, Parts: []hostscan.PQPart{
+		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyPartly, SSH: hostreport.ReadyYes, Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "GnuTLS 3.8.9", Path: "/opt/old/libgnutls.so.30", PostQuantum: "no", Why: "built without ML-KEM"}}},
 	}
 	bom := BuildHost(report)
@@ -1274,17 +1274,17 @@ func TestBuildHostMachineCertificates(t *testing.T) {
 	leaf := strings.Repeat("1", 64)
 	intermediate := strings.Repeat("2", 64)
 	root := strings.Repeat("3", 64)
-	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC),
-		Machine: hostscan.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "5555555555555555", MachineIDSource: "system"},
-		Certificates: []hostscan.MachineCertificate{{
+	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC),
+		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "5555555555555555", MachineIDSource: "system"},
+		Certificates: []hostreport.MachineCertificate{{
 			Store: "/srv/tls/web.pem", Owner: "machine", Subject: "CN=web.example", Issuer: "CN=Issuing CA", NotAfter: later,
 			SHA256Fingerprint: leaf, PublicKey: rsa, SignatureAlgorithm: "SHA256-RSA", KeyLocation: "key file next to it",
-			Chain: []hostscan.CertificateLink{
+			Chain: []hostreport.CertificateLink{
 				{Subject: "CN=Issuing CA", SHA256Fingerprint: intermediate, PublicKey: rsa, SignatureAlgorithm: "SHA256-RSA"},
 				{Subject: "CN=Root CA", SHA256Fingerprint: root, Root: true, PublicKey: rsa, SignatureAlgorithm: "SHA256-RSA"},
 			},
-			ChainComplete: true, PostQuantum: hostscan.ReadyNo,
-			UsedBy: []hostscan.CertificateService{{Service: "nginx", Config: "/etc/nginx/conf.d/ssl.conf", Use: hostscan.UseListening}},
+			ChainComplete: true, PostQuantum: hostreport.ReadyNo,
+			UsedBy: []hostreport.CertificateService{{Service: "nginx", Config: "/etc/nginx/conf.d/ssl.conf", Use: hostreport.UseListening}},
 		}}}
 
 	bom := BuildHost(report)
@@ -1339,22 +1339,22 @@ func TestDTLS(t *testing.T) {
 
 func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 	fingerprint := strings.Repeat("4", 64)
-	report := &hostscan.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC),
-		Machine: hostscan.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "5555555555555555", MachineIDSource: "system"},
-		CertificateFiles: []hostscan.CertificateFile{
+	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC),
+		Machine: hostreport.Machine{HostName: "web01", OS: "linux", OSName: "Test Linux", MachineID: "5555555555555555", MachineIDSource: "system"},
+		CertificateFiles: []hostreport.CertificateFile{
 			{Path: "/home/alice/app/server.crt", Owner: "user alice", Format: "PEM", Subject: "CN=app.example", Issuer: "CN=app.example",
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SelfSigned: true, SHA256Fingerprint: fingerprint,
 				PublicKey: &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}, SignatureAlgorithm: "ECDSA-SHA256",
 				PrivateKey: "key file next to it: server.key"},
 			{Path: "/srv/store.p12", Owner: "machine", Format: "PKCS #12", NotRead: "its certificates are encrypted with a password, which is not guessed"},
 		},
-		StoreCertificates: []hostscan.CertificateFile{
+		StoreCertificates: []hostreport.CertificateFile{
 			{Path: `HKLM\SOFTWARE\Microsoft\SystemCertificates\CA`, Owner: "machine", Format: "Windows certificate store",
 				Store: "Intermediate Certification Authorities", Subject: "CN=Issuing CA", Issuer: "CN=Root", CA: true,
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), SHA256Fingerprint: strings.Repeat("5", 64),
 				PublicKey: &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}, SignatureAlgorithm: "SHA256-RSA"},
 		},
-		KeyFiles: []hostscan.KeyFile{
+		KeyFiles: []hostreport.KeyFile{
 			{Path: "/home/alice/.ssh/id_ed25519", Owner: "user alice", Format: "SSH", Algorithm: "Ed25519", SSHType: "ssh-ed25519",
 				SHA256Fingerprint: "SHA256:abc", DescribedFrom: "/home/alice/.ssh/id_ed25519.pub"},
 			{Path: "/srv/secret.p8", Owner: "machine", Format: "PKCS #8", Encrypted: "yes"},
@@ -1394,14 +1394,14 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 // results file may lack a key that a fresh scan always fills in. The CBOM
 // is still made, and lists each item.
 func TestBuildHostWithPartsMissing(t *testing.T) {
-	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: "web01", OS: "linux"},
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
 		// A certificate without its public key.
-		CertificateFiles: []hostscan.CertificateFile{{Path: "/etc/app.crt", Owner: "machine", Format: "PEM",
+		CertificateFiles: []hostreport.CertificateFile{{Path: "/etc/app.crt", Owner: "machine", Format: "PEM",
 			Subject: "CN=app", SHA256Fingerprint: strings.Repeat("6", 64)}},
 		// A signing key with neither a fingerprint nor the file it is in.
-		SigningKeys: []hostscan.SigningKey{{Manager: "pkg", Algorithm: "RSA", Bits: 4096}},
+		SigningKeys: []hostreport.SigningKey{{Manager: "pkg", Algorithm: "RSA", Bits: 4096}},
 		// Secure Boot keys without their public keys, one of each kind.
-		SecureBoot: &hostscan.SecureBootReport{Keys: []hostscan.SecureBootKey{
+		SecureBoot: &hostreport.SecureBootReport{Keys: []hostreport.SecureBootKey{
 			{Variable: "db", Kind: "X.509", Subject: "CN=Signer", SHA256Fingerprint: strings.Repeat("7", 64)},
 			{Variable: "MokListRT", Kind: "RSA-2048", SHA256Fingerprint: strings.Repeat("8", 64)},
 		}},

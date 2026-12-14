@@ -1,6 +1,8 @@
-package hostscan
+package hostreport
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestGroupParts(t *testing.T) {
 	part := func(path, answer string) PQPart {

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/sshreport"
@@ -214,7 +214,7 @@ func fillText(value reflect.Value, text string, depth int) {
 // filledReports returns the Markdown writers for a scan report, a host
 // report and a client report, each filled with text by fillText.
 func filledReports(text string) map[string]func(*strings.Builder) error {
-	hostReport := &hostscan.Report{}
+	hostReport := &hostreport.Report{}
 	fillText(reflect.ValueOf(hostReport).Elem(), text, 0)
 	scanReport := &netreport.Server{}
 	fillText(reflect.ValueOf(scanReport).Elem(), text, 0)
@@ -271,16 +271,16 @@ func TestMarkdownLineStarts(t *testing.T) {
 
 // TestWriteHostMarkdown: the host report has the same facts as the text.
 func TestWriteHostMarkdown(t *testing.T) {
-	report := &hostscan.Report{Mode: "host",
-		Machine: hostscan.Machine{HostName: "web01", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSID: "rhel",
+	report := &hostreport.Report{Mode: "host",
+		Machine: hostreport.Machine{HostName: "web01", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSID: "rhel",
 			Addresses: []string{"10.0.0.5"}, Administrator: "no"},
-		Libraries: []hostscan.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
-			Package:        &hostscan.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
+		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
+			Package:        &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
 			Classification: "recommended"}},
 		NonCompliant: []string{"Library: OpenSSL 1.0.2"}, Notes: []string{"a note"},
 		FIPSMode: "off", PackageManager: "rpm",
-		CryptoPolicy: &hostscan.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
-			TLSVersions:   []hostscan.Algorithm{{Name: "TLS 1.2", Classification: "acceptable", Reason: "TLS-1.2: TLS 1.3 is preferred"}},
+		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
+			TLSVersions:   []hostreport.Algorithm{{Name: "TLS 1.2", Classification: "acceptable", Reason: "TLS-1.2: TLS 1.3 is preferred"}},
 			TLSGroupsNote: "not set by the policy"},
 	}
 	var out strings.Builder
@@ -369,7 +369,7 @@ func TestCombinedMarkdown(t *testing.T) {
 // is the one Markdown viewers make for that heading.
 func TestHostMarkdownHasContents(t *testing.T) {
 	var out strings.Builder
-	report := &hostscan.Report{Mode: "host", DiskSearch: &hostscan.DiskSearch{}, Problems: []string{"something odd"}}
+	report := &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{"something odd"}}
 	if err := WriteHostMarkdown(&out, report); err != nil {
 		t.Fatal(err)
 	}

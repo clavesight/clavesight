@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/packages"
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 )
@@ -29,7 +30,7 @@ func readsLibraryFolders() bool {
 
 // collectLibraries finds the libraries (see package libfiles). It also
 // returns them as libfiles found them, for the OpenSSL folders.
-func collectLibraries(report *Report, root string) []libfiles.Found {
+func collectLibraries(report *hostreport.Report, root string) []libfiles.Found {
 	if !readsLibraryFolders() {
 		report.Notes = append(report.Notes, fmt.Sprintf(
 			"The system's library folders are only searched on Linux, FreeBSD and Windows so far, not on %s (the disk search covers every system).", runtime.GOOS))
@@ -38,7 +39,7 @@ func collectLibraries(report *Report, root string) []libfiles.Found {
 	found, problems := libfiles.Find(root)
 	report.Problems = append(report.Problems, problems...)
 	for _, f := range found {
-		report.Libraries = append(report.Libraries, Library{
+		report.Libraries = append(report.Libraries, hostreport.Library{
 			Name:            f.Name,
 			UpstreamVersion: f.Version,
 			Path:            f.Path,
@@ -55,7 +56,7 @@ func collectLibraries(report *Report, root string) []libfiles.Found {
 // and each Java came from, and lists the other cryptography packages
 // installed. rpm, dpkg, apk and FreeBSD's pkg are supported so far (see
 // packages.FindManager).
-func collectPackages(report *Report) {
+func collectPackages(report *hostreport.Report) {
 	if runtime.GOOS == "windows" {
 		collectWindowsPrograms(report)
 		return
@@ -147,7 +148,7 @@ func collectPackages(report *Report) {
 			owners[owner.Name] = true
 		}
 	}
-	archiveOwners := map[string]*Package{}
+	archiveOwners := map[string]*hostreport.Package{}
 	for i := range report.JavaLibraries {
 		archive := report.JavaLibraries[i].Archive
 		if _, asked := archiveOwners[archive]; !asked {
@@ -172,7 +173,7 @@ func collectPackages(report *Report) {
 // collectWindowsPrograms lists the installed programs (Windows has no
 // package manager: they list themselves in the registry) that bring
 // cryptography of their own, such as OpenSSL, Java, Python or a browser.
-func collectWindowsPrograms(report *Report) {
+func collectWindowsPrograms(report *hostreport.Report) {
 	programs, err := packages.WindowsPrograms()
 	if err != nil {
 		report.Problems = append(report.Problems, "could not read the installed programs: "+err.Error())
@@ -201,13 +202,13 @@ func isOpenSSLProvider(name string) bool {
 }
 
 // toPackage turns a package manager's answer into the report's form.
-func toPackage(p packages.Package) *Package {
-	return &Package{Manager: p.Manager, Name: p.Name, Version: p.FullVersion(), PURL: p.PURL(), Publisher: p.Publisher}
+func toPackage(p packages.Package) *hostreport.Package {
+	return &hostreport.Package{Manager: p.Manager, Name: p.Name, Version: p.FullVersion(), PURL: p.PURL(), Publisher: p.Publisher}
 }
 
 // collectConfiguration reads FIPS mode, the crypto policy and each
 // OpenSSL's openssl.cnf.
-func collectConfiguration(report *Report, root string, libraries []libfiles.Found, found *collection) {
+func collectConfiguration(report *hostreport.Report, root string, libraries []libfiles.Found, found *collection) {
 	report.FIPSMode = sysconfig.FIPSUnknown
 	switch runtime.GOOS {
 	case "linux":
@@ -274,7 +275,7 @@ func collectConfiguration(report *Report, root string, libraries []libfiles.Foun
 				}
 			}
 		}
-		report.OpenSSLConfigs = append(report.OpenSSLConfigs, OpenSSLConfig{
+		report.OpenSSLConfigs = append(report.OpenSSLConfigs, hostreport.OpenSSLConfig{
 			Path: config.Path, Libraries: users[folder], UsesCryptoPolicy: config.UsesCryptoPolicy,
 			Includes: config.Includes, Providers: config.Providers, AutomaticProviders: automatic,
 			Settings: config.Settings,
@@ -285,12 +286,12 @@ func collectConfiguration(report *Report, root string, libraries []libfiles.Foun
 // describeCryptoPolicy turns the crypto policy's settings into lists of
 // algorithms named as the network scan names them, with their primitives.
 // (They are classified later, with everything else.)
-func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
-	described := &CryptoPolicy{
+func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *hostreport.CryptoPolicy {
+	described := &hostreport.CryptoPolicy{
 		Name: policy.Name, Base: policy.Base, SubPolicies: policy.SubPolicies,
-		TLSVersions: []Algorithm{}, TLSGroups: []Algorithm{}, TLSSignatureSchemes: []Algorithm{},
-		SSHServerKeyExchange: []Algorithm{}, SSHServerHostKeys: []Algorithm{}, Files: []string{},
-		GnuTLSGroups: []Algorithm{}, NSSGroups: []Algorithm{}, LibsshKeyExchange: []Algorithm{}, SSHClientKeyExchange: []Algorithm{},
+		TLSVersions: []hostreport.Algorithm{}, TLSGroups: []hostreport.Algorithm{}, TLSSignatureSchemes: []hostreport.Algorithm{},
+		SSHServerKeyExchange: []hostreport.Algorithm{}, SSHServerHostKeys: []hostreport.Algorithm{}, Files: []string{},
+		GnuTLSGroups: []hostreport.Algorithm{}, NSSGroups: []hostreport.Algorithm{}, LibsshKeyExchange: []hostreport.Algorithm{}, SSHClientKeyExchange: []hostreport.Algorithm{},
 		GnuTLSSet: policy.GnuTLSGroupsSet, NSSSet: policy.NSSAllowedSet,
 		LibsshSet: policy.LibsshKeyExchangeSet, SSHClientSet: policy.SSHClientKexSet,
 	}
@@ -302,14 +303,14 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 		described.Files = append(described.Files, policy.OpenSSLSettingsFile)
 		names, primitives := tlsreport.VersionsBetween(policy.TLSMinProtocol, policy.TLSMaxProtocol)
 		for i, name := range names {
-			described.TLSVersions = append(described.TLSVersions, Algorithm{Name: name, Primitives: primitives[i]})
+			described.TLSVersions = append(described.TLSVersions, hostreport.Algorithm{Name: name, Primitives: primitives[i]})
 		}
 		seen := map[string]bool{} // aliases ("x25519_mlkem768") repeat a group
 		for _, name := range policy.TLSGroups {
 			canonical, primitives, _ := tlsreport.GroupByName(name)
 			if !seen[canonical] {
 				seen[canonical] = true
-				described.TLSGroups = append(described.TLSGroups, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+				described.TLSGroups = append(described.TLSGroups, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 			}
 		}
 		if !policy.TLSGroupsSet {
@@ -319,7 +320,7 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 			canonical, primitives, _ := tlsreport.SignatureSchemeByName(name)
 			if !seen[canonical] {
 				seen[canonical] = true
-				described.TLSSignatureSchemes = append(described.TLSSignatureSchemes, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+				described.TLSSignatureSchemes = append(described.TLSSignatureSchemes, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 			}
 		}
 	}
@@ -328,11 +329,11 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 		described.Files = append(described.Files, policy.SSHSettingsFile)
 		for _, name := range policy.SSHServerKeyExchange {
 			described.SSHServerKeyExchange = append(described.SSHServerKeyExchange,
-				Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 		for _, name := range policy.SSHServerHostKeys {
 			described.SSHServerHostKeys = append(described.SSHServerHostKeys,
-				Algorithm{Name: name, Primitives: orEmpty(sshreport.HostKeyAlgorithmPrimitives(name))})
+				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.HostKeyAlgorithmPrimitives(name))})
 		}
 	}
 
@@ -346,7 +347,7 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 				short = strings.ReplaceAll(short, "-", "")
 			}
 			canonical, primitives, _ := tlsreport.GroupByName(short)
-			described.GnuTLSGroups = append(described.GnuTLSGroups, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+			described.GnuTLSGroups = append(described.GnuTLSGroups, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 		}
 	}
 	// NSS's allow list holds all kinds of algorithms; only the key exchange
@@ -355,7 +356,7 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 		described.Files = append(described.Files, policy.NSSSettingsFile)
 		for _, name := range policy.NSSAllowed {
 			if canonical, primitives, found := tlsreport.GroupByName(name); found {
-				described.NSSGroups = append(described.NSSGroups, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
+				described.NSSGroups = append(described.NSSGroups, hostreport.Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 			}
 		}
 	}
@@ -363,14 +364,14 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 		described.Files = append(described.Files, policy.LibsshSettingsFile)
 		for _, name := range policy.LibsshKeyExchange {
 			described.LibsshKeyExchange = append(described.LibsshKeyExchange,
-				Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 	}
 	if policy.SSHClientSettingsFile != "" {
 		described.Files = append(described.Files, policy.SSHClientSettingsFile)
 		for _, name := range policy.SSHClientKeyExchange {
 			described.SSHClientKeyExchange = append(described.SSHClientKeyExchange,
-				Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+				hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 		}
 	}
 	return described
@@ -387,7 +388,7 @@ func orEmpty(list []string) []string {
 
 // collectJava finds the Java installations and reads their settings (see
 // package host/java).
-func collectJava(report *Report, root string) {
+func collectJava(report *hostreport.Report, root string) {
 	found, problems := java.Find(root, report.FIPSMode == sysconfig.FIPSOn)
 	report.Problems = append(report.Problems, problems...)
 	for _, f := range found {
@@ -416,18 +417,18 @@ func packageVersionIsLibrarys(library, packageName string) bool {
 }
 
 // javaFromInstallation turns a Java installation into the report's form.
-func javaFromInstallation(f java.Installation) Java {
-	j := Java{
+func javaFromInstallation(f java.Installation) hostreport.Java {
+	j := hostreport.Java{
 		Path: f.Path, Version: f.Version, Vendor: f.Vendor, ImageType: f.ImageType,
 		FoundBy: f.FoundBy, VersionFrom: f.VersionFrom,
 		Capabilities: f.Capabilities, CapabilitiesNote: f.CapabilitiesNote, Primitives: f.Primitives,
 		FollowsCryptoPolicy: f.FollowsCryptoPolicy, CryptoPolicyHow: f.CryptoPolicyHow,
 		SettingsFiles: f.SettingsFiles, Providers: f.Providers, ProvidersNote: f.ProvidersNote,
 		TLSDisabledAlgorithms: f.TLSDisabledAlgorithms, CertPathDisabledAlgorithms: f.CertPathDisabledAlgorithms,
-		Checks: []JavaCheck{},
+		Checks: []hostreport.JavaCheck{},
 	}
 	for _, c := range f.Checks {
-		j.Checks = append(j.Checks, JavaCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Detail: c.Detail, Primitives: c.Primitives})
+		j.Checks = append(j.Checks, hostreport.JavaCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Detail: c.Detail, Primitives: c.Primitives})
 	}
 	return j
 }

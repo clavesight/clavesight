@@ -14,33 +14,15 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"io/fs"
 	"strconv"
 	"strings"
 )
 
-// Info describes the TPM. Anything the chip would not say is empty.
-type Info struct {
-	Version      string `json:"version"` // "1.2" or "2.0"
-	Manufacturer string `json:"manufacturer,omitempty"`
-	Model        string `json:"model,omitempty"` // the maker's "vendor string"
-	Firmware     string `json:"firmware,omitempty"`
-	// Note says why details are missing.
-	Note string `json:"note,omitempty"`
-}
-
-// String is the TPM on one line, for example
-// "TPM 2.0, IFX SLB9670, firmware 7.85.17.51968".
-func (i Info) String() string {
-	text := "TPM " + i.Version
-	if name := strings.TrimSpace(i.Manufacturer + " " + i.Model); name != "" {
-		text += ", " + name
-	}
-	if i.Firmware != "" {
-		text += ", firmware " + i.Firmware
-	}
-	return text
-}
+// Info describes the TPM. It is the host report's type, so what is read
+// here goes into the report unchanged.
+type Info = hostreport.TPM
 
 var errReply = errors.New("the TPM's answer could not be read")
 

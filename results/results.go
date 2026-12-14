@@ -58,7 +58,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/version"
 )
@@ -123,7 +123,7 @@ type Record struct {
 	Client *netreport.Client `json:"client_report,omitempty"`
 
 	// Host is the report on the machine clavesight ran on (kind "host").
-	Host *hostscan.Report `json:"host_report,omitempty"`
+	Host *hostreport.Report `json:"host_report,omitempty"`
 
 	// Target and Error describe a failed scan (kind "error").
 	Target *FailedTarget `json:"target,omitempty"`
@@ -151,7 +151,7 @@ func NewClientRecord(report *netreport.Client, from Origin, site string) Record 
 	return record
 }
 
-func NewHostRecord(report *hostscan.Report, from Origin, site string) Record {
+func NewHostRecord(report *hostreport.Report, from Origin, site string) Record {
 	record := newRecord(KindHost, from, site)
 	record.Host = report
 	return record

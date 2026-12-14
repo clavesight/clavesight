@@ -19,7 +19,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/estate"
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // WriteReadinessText writes the readiness report as plain text.
@@ -164,7 +164,7 @@ func writeReadinessMachine(text *document, item estate.Item) {
 		}
 	}
 	if item.Certificates != "" {
-		label(text, 4, "Certificates (information only): "+hostscan.AnswerWord(item.Certificates))
+		label(text, 4, "Certificates (information only): "+hostreport.AnswerWord(item.Certificates))
 		for _, certificate := range firstFewCertificates(item.CertificateLines) {
 			bulletAt(text, 6, certificate)
 		}

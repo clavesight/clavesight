@@ -33,112 +33,13 @@ import (
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
-
-// MachineCertificate is one certificate the machine holds for its own use.
-type MachineCertificate struct {
-	// Store says where it was found (a registry store), and Owner whose it
-	// is: "machine", or "user" and the account's SID.
-	Store string `json:"store"`
-	Owner string `json:"owner"`
-
-	// Container names the running container it is in ("Docker container
-	// web"), if it is not the machine's own; Store is then a path inside
-	// the container.
-	Container string `json:"container,omitempty"`
-
-	Subject           string    `json:"subject"`
-	Issuer            string    `json:"issuer"`
-	FriendlyName      string    `json:"friendly_name,omitempty"`
-	Uses              []string  `json:"uses"`
-	NotBefore         time.Time `json:"not_before"`
-	NotAfter          time.Time `json:"not_after"`
-	Expired           bool      `json:"expired,omitempty"`
-	SelfSigned        bool      `json:"self_signed,omitempty"`
-	SHA256Fingerprint string    `json:"sha256_fingerprint"`
-	SHA1Thumbprint    string    `json:"sha1_thumbprint"`
-
-	// SerialNumber (hexadecimal), the DNS names, the key identifiers (hex)
-	// and Details (everything else the certificate says, the whole
-	// certificate included; see certinfo.CertificateDetails), as for a
-	// server's certificate. JSON and CBOM only.
-	SerialNumber   string                      `json:"serial_number"`
-	DNSNames       []string                    `json:"dns_names,omitempty"`
-	SubjectKeyID   string                      `json:"subject_key_id,omitempty"`
-	AuthorityKeyID string                      `json:"authority_key_id,omitempty"`
-	Details        certinfo.CertificateDetails `json:"details"`
-
-	// PublicKey and the signature are classified separately. A
-	// self-signed certificate's signature is not classified: nothing
-	// relies on it.
-	PublicKey          certinfo.PublicKeyReport  `json:"public_key"`
-	SignatureAlgorithm string                    `json:"signature_algorithm"`
-	IssuerKey          *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
-	SignatureClass     string                    `json:"signature_classification,omitempty"`
-	SignatureReason    string                    `json:"signature_reason,omitempty"`
-
-	// Chain is the issuers above it found in the machine's stores, nearest
-	// first, up to a root. ChainComplete says the last one is a root.
-	Chain         []CertificateLink `json:"chain"`
-	ChainComplete bool              `json:"chain_complete"`
-
-	// KeyLocation says where the private key is (the certificates
-	// package's Key... words) and KeyProvider names the key store.
-	KeyLocation string `json:"private_key"`
-	KeyProvider string `json:"key_provider,omitempty"`
-
-	// UsedBy lists the services whose configuration names this
-	// certificate (Linux and FreeBSD), and whether each was running.
-	UsedBy []CertificateService `json:"used_by"`
-
-	// PostQuantum is ReadyYes, ReadyPartly, ReadyNo or ReadyUnknown for
-	// the key, the signature and the chain together; Why says what it is
-	// made of.
-	PostQuantum string `json:"post_quantum"`
-	Why         string `json:"why"`
-}
-
-// CertificateService is a service configured to use a certificate.
-type CertificateService struct {
-	Service string `json:"service"` // "nginx"
-	Config  string `json:"config"`  // the configuration file that names the certificate
-
-	// Use says whether the service was running when the scan was made
-	// (UseListening, UseRunning, UseNotSeen), and Ports the ports it
-	// listens on for other machines. "" if running programs were not
-	// checked.
-	Use   string `json:"use,omitempty"`
-	Ports []int  `json:"ports,omitempty"`
-
-	programs []string // its process names, to tell whether it runs
-	port     int      // or the port it listens on (Windows' own services)
-}
-
-// CertificateLink is one issuer above a machine certificate.
-type CertificateLink struct {
-	Subject            string                   `json:"subject"`
-	SHA256Fingerprint  string                   `json:"sha256_fingerprint"`
-	Root               bool                     `json:"root,omitempty"`
-	PublicKey          certinfo.PublicKeyReport `json:"public_key"`
-	SignatureAlgorithm string                   `json:"signature_algorithm"`
-	SignatureClass     string                   `json:"signature_classification,omitempty"`
-	SignatureReason    string                   `json:"signature_reason,omitempty"`
-
-	// The rest of the certificate, as for MachineCertificate. JSON and
-	// CBOM only.
-	Issuer         string                      `json:"issuer"`
-	SerialNumber   string                      `json:"serial_number"`
-	NotBefore      time.Time                   `json:"not_before"`
-	NotAfter       time.Time                   `json:"not_after"`
-	SubjectKeyID   string                      `json:"subject_key_id,omitempty"`
-	AuthorityKeyID string                      `json:"authority_key_id,omitempty"`
-	Details        certinfo.CertificateDetails `json:"details"`
-}
 
 // collectCertificates reads the machine's own certificates: on Windows the
 // registry's stores, elsewhere the usual certificate files under root.
 // trusted is what the trust stores held, for finding issuers.
-func collectCertificates(report *Report, found *collection, root string, trusted *truststore.Result, now time.Time) {
+func collectCertificates(report *hostreport.Report, found *collection, root string, trusted *truststore.Result, now time.Time) {
 	var read *certificates.Result
 	pool := []*x509.Certificate{}
 	if runtime.GOOS == "windows" {
@@ -152,7 +53,7 @@ func collectCertificates(report *Report, found *collection, root string, trusted
 		read = certificates.ReadFiles(root, pool)
 	}
 	report.Problems = append(report.Problems, read.Problems...)
-	report.Certificates = describeCertificates(read, now)
+	report.Certificates, found.serviceSigns = describeCertificatesIn(read, now, "")
 	collectContainerCertificates(report, found, root, pool, now)
 }
 
@@ -163,7 +64,7 @@ func collectCertificates(report *Report, found *collection, root string, trusted
 // sharing its file system, and the ports of its network), so a certificate
 // says whether its service runs. The chain is followed through the host's
 // certificates only: a container's own trust store is not read.
-func collectContainerCertificates(report *Report, found *collection, root string, pool []*x509.Certificate, now time.Time) {
+func collectContainerCertificates(report *hostreport.Report, found *collection, root string, pool []*x509.Certificate, now time.Time) {
 	if runtime.GOOS != "linux" || root != "/" {
 		return
 	}
@@ -173,11 +74,12 @@ func collectContainerCertificates(report *Report, found *collection, root string
 		for _, problem := range read.Problems {
 			report.Problems = append(report.Problems, container.Name+": "+problem)
 		}
-		entries := describeCertificatesIn(read, now, container.Name)
+		entries, signs := describeCertificatesIn(read, now, container.Name)
 		if len(entries) == 0 {
 			continue
 		}
 		report.Certificates = append(report.Certificates, entries...)
+		found.serviceSigns = append(found.serviceSigns, signs...)
 		if processes, err := running.ReadContainer(container.Pid); err == nil {
 			found.containerRuns[container.Name] = &processes
 		}
@@ -189,15 +91,26 @@ func collectContainerCertificates(report *Report, found *collection, root string
 	}
 }
 
+// serviceSigns are how to tell whether a service a certificate is
+// configured for runs: the names of its programs, or, for a service with no
+// program of its own (Windows' own services), the port it listens on.
+// markServiceUse reads them; the report does not keep them.
+type serviceSigns struct {
+	programs []string
+	port     int
+}
+
 // describeCertificates turns what was read into report entries.
-func describeCertificates(read *certificates.Result, now time.Time) []MachineCertificate {
-	return describeCertificatesIn(read, now, "")
+func describeCertificates(read *certificates.Result, now time.Time) []hostreport.MachineCertificate {
+	described, _ := describeCertificatesIn(read, now, "")
+	return described
 }
 
 // describeCertificatesIn does the same for a running container's
-// certificates ("" for the machine's own).
-func describeCertificatesIn(read *certificates.Result, now time.Time, container string) []MachineCertificate {
-	described := []MachineCertificate{}
+// certificates ("" for the machine's own). signs gives, for each entry in
+// the same order, the signs of each of its services (entry.UsedBy).
+func describeCertificatesIn(read *certificates.Result, now time.Time, container string) (described []hostreport.MachineCertificate, signs [][]serviceSigns) {
+	described = []hostreport.MachineCertificate{}
 	// Own certificates also serve as issuers (a machine can hold its CA's
 	// certificate in its Personal store).
 	pool := append([]*x509.Certificate{}, read.Pool...)
@@ -209,7 +122,7 @@ func describeCertificatesIn(read *certificates.Result, now time.Time, container 
 		c := own.Certificate
 		// The same certificate can be in several stores (and several
 		// users'): list each place, as the thumbprint shows.
-		entry := MachineCertificate{
+		entry := hostreport.MachineCertificate{
 			Store: own.Store, Owner: own.Owner, Container: container,
 			Subject: c.Subject.String(), Issuer: c.Issuer.String(), FriendlyName: own.FriendlyName,
 			Uses: certificateUses(c), NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
@@ -217,14 +130,16 @@ func describeCertificatesIn(read *certificates.Result, now time.Time, container 
 			SHA256Fingerprint: truststore.Fingerprint(c), SHA1Thumbprint: own.Thumbprint,
 			PublicKey: certinfo.DescribePublicKey(c), SignatureAlgorithm: certinfo.SignatureAlgorithmName(c),
 			KeyLocation: own.Key, KeyProvider: own.Provider,
-			Chain: []CertificateLink{}, UsedBy: []CertificateService{},
+			Chain: []hostreport.CertificateLink{}, UsedBy: []hostreport.CertificateService{},
 
 			SerialNumber: c.SerialNumber.Text(16), DNSNames: c.DNSNames,
 			SubjectKeyID: hex.EncodeToString(c.SubjectKeyId), AuthorityKeyID: hex.EncodeToString(c.AuthorityKeyId),
 			Details: certinfo.DescribeDetails(c),
 		}
+		entrySigns := []serviceSigns{}
 		for _, use := range own.Services {
-			entry.UsedBy = append(entry.UsedBy, CertificateService{Service: use.Service, Config: use.Config, programs: use.Programs, port: use.Port})
+			entry.UsedBy = append(entry.UsedBy, hostreport.CertificateService{Service: use.Service, Config: use.Config})
+			entrySigns = append(entrySigns, serviceSigns{programs: use.Programs, port: use.Port})
 		}
 		key := entry.SHA256Fingerprint + "|" + own.Store + "|" + own.Owner + "|" + container
 		if seen[key] {
@@ -239,8 +154,9 @@ func describeCertificatesIn(read *certificates.Result, now time.Time, container 
 		}
 		entry.PostQuantum, entry.Why = postQuantumAnswer(entry)
 		described = append(described, entry)
+		signs = append(signs, entrySigns)
 	}
-	return described
+	return described, signs
 }
 
 // maxChain stops a chain that loops, or is absurdly long.
@@ -249,8 +165,8 @@ const maxChain = 10
 // followChain finds the issuers above a certificate in the pool, nearest
 // first, up to a self-signed root. complete is true if it reached one (or
 // the certificate is self-signed itself).
-func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool) (links []CertificateLink, complete bool) {
-	links = []CertificateLink{}
+func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool) (links []hostreport.CertificateLink, complete bool) {
+	links = []hostreport.CertificateLink{}
 	if selfSigned {
 		return links, true
 	}
@@ -266,7 +182,7 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 		}
 		seen[fingerprint] = true
 		root := isSelfSigned(issuer)
-		links = append(links, CertificateLink{
+		links = append(links, hostreport.CertificateLink{
 			Subject: issuer.Subject.String(), SHA256Fingerprint: fingerprint, Root: root,
 			PublicKey: certinfo.DescribePublicKey(issuer), SignatureAlgorithm: certinfo.SignatureAlgorithmName(issuer),
 			Issuer: issuer.Issuer.String(), SerialNumber: issuer.SerialNumber.Text(16),
@@ -352,23 +268,23 @@ func postQuantum(primitives []string) string {
 	}
 	for _, primitive := range primitives {
 		if strings.HasPrefix(primitive, "ML-DSA") || strings.HasPrefix(primitive, "SLH-DSA") {
-			return ReadyYes
+			return hostreport.ReadyYes
 		}
 	}
-	return ReadyNo
+	return hostreport.ReadyNo
 }
 
 // postQuantumAnswer works out a certificate's answer from its key, its
 // signature and its chain (see the file's comment), and says why.
-func postQuantumAnswer(c MachineCertificate) (answer, why string) {
+func postQuantumAnswer(c hostreport.MachineCertificate) (answer, why string) {
 	yes, no, unknown := 0, 0, 0
 	parts := []string{}
 	add := func(what string, primitives []string) {
 		switch postQuantum(primitives) {
-		case ReadyYes:
+		case hostreport.ReadyYes:
 			yes++
 			parts = append(parts, what+" post-quantum")
-		case ReadyNo:
+		case hostreport.ReadyNo:
 			no++
 			parts = append(parts, what+" classical")
 		default:
@@ -390,18 +306,18 @@ func postQuantumAnswer(c MachineCertificate) (answer, why string) {
 	}
 	switch {
 	case yes > 0 && no == 0 && unknown == 0:
-		answer = ReadyYes
+		answer = hostreport.ReadyYes
 	case yes > 0:
-		answer = ReadyPartly
+		answer = hostreport.ReadyPartly
 	case no > 0:
-		answer = ReadyNo
+		answer = hostreport.ReadyNo
 	default:
-		answer = ReadyUnknown
+		answer = hostreport.ReadyUnknown
 	}
 	if !c.ChainComplete && !c.SelfSigned {
 		parts = append(parts, "the issuer is not in the machine's stores, so the chain above is not known")
-		if answer == ReadyYes {
-			answer = ReadyPartly
+		if answer == hostreport.ReadyYes {
+			answer = hostreport.ReadyPartly
 		}
 	}
 	return answer, strings.Join(parts, "; ")
@@ -420,13 +336,13 @@ func shortName(name string) string {
 
 // certificateParts are the certificates' entries in the readiness summary.
 // Expired ones are not counted.
-func certificateParts(certificates []MachineCertificate) []PQPart {
-	parts := []PQPart{}
+func certificateParts(certificates []hostreport.MachineCertificate) []hostreport.PQPart {
+	parts := []hostreport.PQPart{}
 	for _, c := range certificates {
 		if c.Expired {
 			continue
 		}
-		part := PQPart{Protocol: "Certificate", What: shortName(c.Subject) + " (" + c.KeyLocationText() + ")",
+		part := hostreport.PQPart{Protocol: "Certificate", What: shortName(c.Subject) + " (" + c.KeyLocationText() + ")",
 			Path: c.Store, In: c.Container, PostQuantum: c.PostQuantum, Why: c.Why}
 		if len(c.UsedBy) > 0 {
 			names := []string{}
@@ -441,14 +357,6 @@ func certificateParts(certificates []MachineCertificate) []PQPart {
 	return parts
 }
 
-// KeyLocationText says where the private key is, with the provider.
-func (c MachineCertificate) KeyLocationText() string {
-	if c.KeyProvider != "" {
-		return "private key: " + c.KeyLocation + ", " + c.KeyProvider
-	}
-	return "private key: " + c.KeyLocation
-}
-
 // sortedCopy returns a sorted copy of a list.
 func sortedCopy(list []string) []string {
 	sorted := append([]string{}, list...)
@@ -458,16 +366,16 @@ func sortedCopy(list []string) []string {
 
 // bestUse is the strongest use among the services: listening, then
 // running, then not seen ("" if running programs were not checked).
-func bestUse(services []CertificateService) string {
+func bestUse(services []hostreport.CertificateService) string {
 	best := ""
 	for _, s := range services {
 		switch {
-		case s.Use == UseListening:
-			return UseListening
-		case s.Use == UseRunning:
-			best = UseRunning
-		case s.Use == UseNotSeen && best == "":
-			best = UseNotSeen
+		case s.Use == hostreport.UseListening:
+			return hostreport.UseListening
+		case s.Use == hostreport.UseRunning:
+			best = hostreport.UseRunning
+		case s.Use == hostreport.UseNotSeen && best == "":
+			best = hostreport.UseNotSeen
 		}
 	}
 	return best
@@ -477,7 +385,9 @@ func bestUse(services []CertificateService) string {
 // whether it was running: a process of the service's program is (and on
 // which ports it listens). processes is nil when running programs were not
 // read. "Not seen" means something only if everything could be seen.
-func markServiceUse(report *Report, containerRuns map[string]*running.Result, hostProcesses *running.Result) {
+// signs are the signs of each certificate's services, in the report's
+// order (describeCertificatesIn).
+func markServiceUse(report *hostreport.Report, signs [][]serviceSigns, containerRuns map[string]*running.Result, hostProcesses *running.Result) {
 	hostComplete := hostProcesses != nil && report.Machine.Administrator == "yes" && hostProcesses.Hidden == 0
 	for i := range report.Certificates {
 		// A certificate in a container is judged by what runs in that
@@ -491,15 +401,15 @@ func markServiceUse(report *Report, containerRuns map[string]*running.Result, ho
 			continue
 		}
 		for j := range report.Certificates[i].UsedBy {
-			service := &report.Certificates[i].UsedBy[j]
+			service, sign := &report.Certificates[i].UsedBy[j], signs[i][j]
 			ports := map[int]bool{}
 			seen := false
 			for _, process := range processes.Processes {
 				// A service with no program of its own is told by its port.
-				if len(service.programs) == 0 && slices.Contains(process.Ports, service.port) {
-					seen, ports[service.port] = true, true
+				if len(sign.programs) == 0 && slices.Contains(process.Ports, sign.port) {
+					seen, ports[sign.port] = true, true
 				}
-				if !isProgram(process.Program, service.programs) {
+				if !isProgram(process.Program, sign.programs) {
 					continue
 				}
 				seen = true
@@ -507,20 +417,20 @@ func markServiceUse(report *Report, containerRuns map[string]*running.Result, ho
 					ports[port] = true
 				}
 			}
-			if len(service.programs) == 0 && slices.Contains(processes.KernelPorts, service.port) {
-				seen, ports[service.port] = true, true
+			if len(sign.programs) == 0 && slices.Contains(processes.KernelPorts, sign.port) {
+				seen, ports[sign.port] = true, true
 			}
 			switch {
 			case len(ports) > 0:
-				service.Use = UseListening
+				service.Use = hostreport.UseListening
 				for port := range ports {
 					service.Ports = append(service.Ports, port)
 				}
 				sort.Ints(service.Ports)
 			case seen:
-				service.Use = UseRunning
+				service.Use = hostreport.UseRunning
 			case complete:
-				service.Use = UseNotSeen
+				service.Use = hostreport.UseNotSeen
 			}
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // TestReadSSHClientConfig: only settings that apply to every connection
@@ -46,12 +47,12 @@ func TestReadSSHClientConfig(t *testing.T) {
 }
 
 func TestSSHClientParts(t *testing.T) {
-	report := &Report{SSHClients: []SSHClient{{
+	report := &hostreport.Report{SSHClients: []hostreport.SSHClient{{
 		Path: "/etc/ssh/ssh_config", Program: "/usr/bin/ssh", Version: "10.0",
-		Overrides: []SSHClientOverride{{Condition: "Host old", Value: "curve25519-sha256"}},
+		Overrides: []hostreport.SSHClientOverride{{Condition: "Host old", Value: "curve25519-sha256"}},
 	}}}
 	parts := sshClientParts(report)
-	if len(parts) != 1 || parts[0].PostQuantum != ReadyYes {
+	if len(parts) != 1 || parts[0].PostQuantum != hostreport.ReadyYes {
 		t.Fatalf("default list on 10.0: %+v", parts)
 	}
 	if want := "1 other setting applies only to some hosts"; !strings.Contains(parts[0].Why, want) {
@@ -59,7 +60,7 @@ func TestSSHClientParts(t *testing.T) {
 	}
 
 	report.SSHClients[0].KexSetting = "curve25519-sha256"
-	if parts := sshClientParts(report); parts[0].PostQuantum != ReadyNo {
+	if parts := sshClientParts(report); parts[0].PostQuantum != hostreport.ReadyNo {
 		t.Errorf("a list with no post-quantum entry: %+v", parts)
 	}
 	report.SSHClients[0].Unreadable = "/etc/ssh/ssh_config"
@@ -71,7 +72,7 @@ func TestSSHClientParts(t *testing.T) {
 // TestJudgedByConfig: the version-only answer for an ssh.exe whose
 // configuration was read is left out, whatever the capitals or view.
 func TestJudgedByConfig(t *testing.T) {
-	report := &Report{SSHClients: []SSHClient{{Program: `C:\Windows\System32\OpenSSH\ssh.exe`}}}
+	report := &hostreport.Report{SSHClients: []hostreport.SSHClient{{Program: `C:\Windows\System32\OpenSSH\ssh.exe`}}}
 	for path, want := range map[string]bool{
 		`C:\Windows\System32\OpenSSH\ssh.exe`:  true,
 		`c:\windows\system32\openssh\SSH.EXE`:  true,
@@ -86,12 +87,12 @@ func TestJudgedByConfig(t *testing.T) {
 
 // TestWindowsSSHClientParts: Microsoft's build is post-quantum only from 10.0.
 func TestWindowsSSHClientParts(t *testing.T) {
-	report := &Report{SSHClients: []SSHClient{{Path: "ssh_config", Program: "ssh.exe", Version: "9.5", WindowsBuild: true}}}
-	if parts := sshClientParts(report); len(parts) != 1 || parts[0].PostQuantum != ReadyNo {
+	report := &hostreport.Report{SSHClients: []hostreport.SSHClient{{Path: "ssh_config", Program: "ssh.exe", Version: "9.5", WindowsBuild: true}}}
+	if parts := sshClientParts(report); len(parts) != 1 || parts[0].PostQuantum != hostreport.ReadyNo {
 		t.Errorf("9.5: %+v", parts)
 	}
 	report.SSHClients[0].Version = "10.0"
-	if parts := sshClientParts(report); parts[0].PostQuantum != ReadyYes {
+	if parts := sshClientParts(report); parts[0].PostQuantum != hostreport.ReadyYes {
 		t.Errorf("10.0: %+v", parts)
 	}
 }

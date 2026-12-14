@@ -43,10 +43,11 @@ import (
 	"github.com/clavesight/clavesight/host/linking"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/host/truststore"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // collectDisk runs the disk search and adds what it finds to the report.
-func collectDisk(report *Report, found *collection, root string, starts, exclude []string, includeCaches bool) {
+func collectDisk(report *hostreport.Report, found *collection, root string, starts, exclude []string, includeCaches bool) {
 	for _, path := range exclude {
 		if _, err := os.Stat(inRoot(root, path)); errors.Is(err, fs.ErrNotExist) {
 			report.Notes = append(report.Notes, "-skip-path: "+path+" does not exist on this machine.")
@@ -69,7 +70,7 @@ func collectDisk(report *Report, found *collection, root string, starts, exclude
 		}
 	}
 	linkSeconds := time.Since(linkStarted).Seconds()
-	report.DiskSearch = &DiskSearch{
+	report.DiskSearch = &hostreport.DiskSearch{
 		Started: summary.Started, Skipped: summary.Skipped,
 		Folders: summary.Folders, Files: summary.Files, Seconds: summary.Seconds,
 		FoldersNotRead: summary.NotRead, NotReadExamples: summary.Examples, ArchivesNotRead: d.archivesNotRead,
@@ -84,7 +85,7 @@ func collectDisk(report *Report, found *collection, root string, starts, exclude
 // diskVisitor is what the disk search remembers as it goes from file to
 // file. What it finds goes straight into the report.
 type diskVisitor struct {
-	report *Report
+	report *hostreport.Report
 	found  *collection // files noted for later parts of the scan
 	root   string
 	fipsOn bool
@@ -102,7 +103,7 @@ type diskVisitor struct {
 
 // newDiskVisitor gets ready to search, knowing what was already found in the
 // usual places.
-func newDiskVisitor(report *Report, found *collection, root string) *diskVisitor {
+func newDiskVisitor(report *hostreport.Report, found *collection, root string) *diskVisitor {
 	d := &diskVisitor{
 		report:          report,
 		found:           found,
@@ -284,7 +285,7 @@ func (d *diskVisitor) readProgram(path, full string) bool {
 	if runtime.GOOS == "windows" {
 		if program, found := dotnetprog.Read(full); found {
 			if below, why := program.StaysBelowTLS13(dotNetSystemDefault(d.report.DotNet)); below && !underSystemRoot(full) {
-				d.report.DotNetPrograms = append(d.report.DotNetPrograms, DotNetProgram{
+				d.report.DotNetPrograms = append(d.report.DotNetPrograms, hostreport.DotNetProgram{
 					Path: path, Target: program.Target, Config: program.Config, Why: why,
 					Primitives: []string{dotnetprog.PrimitiveBelowTLS13}})
 			}
@@ -439,8 +440,8 @@ func mayBeProgram(name string, entry fs.DirEntry) bool {
 
 // diskLibrary turns a library found by the disk search into the report's
 // form.
-func diskLibrary(f libfiles.Found) Library {
-	return Library{
+func diskLibrary(f libfiles.Found) hostreport.Library {
+	return hostreport.Library{
 		Name: f.Name, UpstreamVersion: f.Version, Path: f.Path, Description: f.Description,
 		FoundBy: "disk search", Capabilities: orEmpty(f.Capabilities), Primitives: orEmpty(f.Primitives),
 	}
@@ -457,7 +458,7 @@ func underSystemRoot(path string) bool {
 // dotNetSystemDefault says whether the registry makes every .NET Framework
 // program use the system's TLS versions (SystemDefaultTlsVersions is 1 for
 // 64-bit and 32-bit programs alike).
-func dotNetSystemDefault(d *DotNetFramework) bool {
+func dotNetSystemDefault(d *hostreport.DotNetFramework) bool {
 	if d == nil {
 		return false
 	}
@@ -485,22 +486,22 @@ func isClavesight(full string) bool {
 	return isGo && program.MainModule == clavesightModule
 }
 
-func goProgramFrom(p goprog.Program) GoProgram {
-	program := GoProgram{
+func goProgramFrom(p goprog.Program) hostreport.GoProgram {
+	program := hostreport.GoProgram{
 		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
 		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
-		Capabilities: p.Capabilities, Primitives: p.Primitives, Checks: []GoCheck{},
+		Capabilities: p.Capabilities, Primitives: p.Primitives, Checks: []hostreport.GoCheck{},
 	}
 	for _, c := range p.Checks {
-		program.Checks = append(program.Checks, GoCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Primitives: c.Primitives})
+		program.Checks = append(program.Checks, hostreport.GoCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Primitives: c.Primitives})
 	}
 	return program
 }
 
 // javaLibraryFrom turns a library found in an archive into the report's
 // form.
-func javaLibraryFrom(l java.ArchiveLibrary) JavaLibrary {
-	library := JavaLibrary{
+func javaLibraryFrom(l java.ArchiveLibrary) hostreport.JavaLibrary {
+	library := hostreport.JavaLibrary{
 		Name: l.Name, Artifact: l.Artifact, Version: l.Version, Group: l.Group, MavenArtifact: l.MavenArtifact,
 		Archive: l.Archive, Inside: l.Inside, IdentifiedBy: l.IdentifiedBy, Capabilities: orEmpty(l.Capabilities),
 	}

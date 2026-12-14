@@ -31,150 +31,13 @@ import (
 	"github.com/clavesight/clavesight/host/containers"
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/truststore"
-)
-
-// TrustStoreSystem is the Kind of the system's own trust store, for the
-// reports.
-const TrustStoreSystem = truststore.KindSystem
-
-// TrustStore is one list of trusted CAs.
-type TrustStore struct {
-	// Kind is "system" (the system's own store, or on Windows one of the
-	// registry stores), "OpenSSL CA file" (an OpenSSL's
-	// OPENSSLDIR/cert.pem), "OpenSSL CA folder" (its certs/ folder of
-	// hash-named files), "Java cacerts" or "Java jssecacerts" (a Java
-	// installation's own list, lib/security/cacerts, or jssecacerts,
-	// which Java uses instead when it exists), or "application CA bundle"
-	// (a list that a program or package carries, such as Python's certifi,
-	// found by the disk search).
-	Kind string `json:"kind"`
-	Path string `json:"path"`
-
-	// AlsoAt lists other files or folders holding exactly the same
-	// certificates (links, or an OpenSSL's cert.pem that is the system
-	// store), which are not listed again.
-	AlsoAt []string `json:"also_at"`
-
-	// Links are the names in AlsoAt that are symbolic links to this
-	// store's file or folder; the rest of AlsoAt are separate copies of
-	// the same certificates.
-	Links []string `json:"links,omitempty"`
-
-	// UsedBy lists the OpenSSL libraries for which this is the default
-	// CA file or folder, and the Java installations whose trust store it
-	// is. (Other libraries, such as GnuTLS, are built to use the system
-	// store; see Note.)
-	UsedBy []string `json:"used_by"`
-
-	Note string `json:"note,omitempty"`
-
-	// Roots are the root CAs trusted, in the store's order.
-	Roots []TrustedRoot `json:"roots"`
-
-	// AddedLocally counts the roots an administrator added (see
-	// TrustedRoot.Source). ExpiredLeftOut and NotSelfSignedLeftOut count
-	// the certificates left out of Roots.
-	AddedLocally         int `json:"added_locally"`
-	ExpiredLeftOut       int `json:"expired_left_out"`
-	NotSelfSignedLeftOut int `json:"not_self_signed_left_out"`
-
-	// NotInSystemStore counts the roots this store trusts that the
-	// system store does not: programs using it trust a different list
-	// from the rest of the system, and an old copy can still trust roots
-	// the system has since dropped. Only for Java lists and CA bundles,
-	// and not on Windows, whose AuthRoot holds only the roots fetched so
-	// far. Which roots they are is in Roots, marked NotInSystemStore.
-	NotInSystemStore int `json:"not_in_system_store,omitempty"`
-
-	// MissingAddedLocally lists the CAs added locally that this Java
-	// store does not have (Temurin and other builds ship their own
-	// cacerts), so Java programs using it do not trust them, unless they
-	// are imported with keytool or the program names another trust
-	// store.
-	MissingAddedLocally []MissingRoot `json:"missing_added_locally,omitempty"`
-}
-
-// MissingRoot is a CA added locally that a Java trust store lacks.
-type MissingRoot struct {
-	Subject           string `json:"subject"`
-	SHA256Fingerprint string `json:"sha256_fingerprint"`
-	AddedIn           string `json:"added_in"` // the file it was added from
-}
-
-// TrustedRoot is one root CA in a trust store.
-type TrustedRoot struct {
-	Subject           string    `json:"subject"`
-	SHA256Fingerprint string    `json:"sha256_fingerprint"`
-	SubjectKeyID      string    `json:"subject_key_id,omitempty"` // hex; links it to the certificates it issued
-	NotBefore         time.Time `json:"not_before"`
-	NotAfter          time.Time `json:"not_after"`
-
-	// SignatureAlgorithm is shown for information only: a root signs
-	// itself, and nothing relies on that signature.
-	SignatureAlgorithm string `json:"signature_algorithm"`
-
-	// PublicKey is the root's key, classified with the policy's
-	// "certificate-authority-root" rules.
-	PublicKey certinfo.PublicKeyReport `json:"public_key"`
-
-	// NotACA is true for a self-signed certificate that is not a CA
-	// certificate, such as a server's own "snakeoil" certificate that
-	// Debian keeps in /etc/ssl/certs (and so in OpenSSL's CA folder). It
-	// is trusted only as itself.
-	NotACA bool `json:"not_a_ca,omitempty"`
-
-	// NotInSystemStore: the system store does not trust this root (set
-	// for Java lists and CA bundles only; see TrustStore.NotInSystemStore).
-	NotInSystemStore bool `json:"not_in_system_store,omitempty"`
-
-	// Source is "distribution" (from the system's, or Microsoft's, list
-	// of CAs), "added locally", or on Windows "group policy" or "Active
-	// Directory"; AddedFrom is the file (or registry store) it was added
-	// from.
-	Source    string `json:"source"`
-	AddedFrom string `json:"added_from,omitempty"`
-
-	// Windows only: the name Windows shows, the uses the root is trusted
-	// for (none listed: every use its certificate allows), and Microsoft's
-	// limits on trusting it, such as "not trusted for server
-	// authentication in certificates issued after 2021-02-01".
-	FriendlyName string   `json:"friendly_name,omitempty"`
-	TrustedFor   []string `json:"trusted_for,omitempty"`
-	Limits       []string `json:"limits,omitempty"`
-
-	// SerialNumber (hexadecimal) and Details (everything else the
-	// certificate says, the whole certificate included; see
-	// certinfo.CertificateDetails) are kept only for roots that are not in
-	// the distribution's (or Microsoft's) list, private CAs, and for
-	// certificates that are not CA certificates at all (NotACA: a server's
-	// own certificate kept among the roots): neither can be looked up
-	// anywhere else. A listed root is public and its fingerprint names it
-	// exactly, so keeping hundreds of them in every result would add
-	// nothing.
-	SerialNumber string                       `json:"serial_number,omitempty"`
-	Details      *certinfo.CertificateDetails `json:"details,omitempty"`
-}
-
-// RefusedCAs is a list of CAs the administrator (or distribution) has
-// refused on purpose, and how many certificates it holds.
-type RefusedCAs struct {
-	Path  string `json:"path"`
-	Count int    `json:"count"`
-	Note  string `json:"note,omitempty"`
-}
-
-// Sources of a root (see truststore.SourceDistribution and the others).
-const (
-	SourceDistribution    = truststore.SourceDistribution
-	SourceAddedLocally    = truststore.SourceAddedLocally
-	SourceGroupPolicy     = truststore.SourceGroupPolicy
-	SourceActiveDirectory = truststore.SourceActiveDirectory
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // collectTrustStores reads the trust stores: on Windows the registry's,
 // elsewhere the files of the system's store and of each OpenSSL. It returns
 // what it read, for finding the issuers of the machine's own certificates.
-func collectTrustStores(report *Report, found *collection, root string, libraries []libfiles.Found, now time.Time) *truststore.Result {
+func collectTrustStores(report *hostreport.Report, found *collection, root string, libraries []libfiles.Found, now time.Time) *truststore.Result {
 	var read *truststore.Result
 	var folders []string
 	var users map[string][]string
@@ -231,20 +94,20 @@ func openSSLFolders(libraries []libfiles.Found) (folders []string, users map[str
 
 // addTrustStores adds what was read to the report. folders are the
 // OPENSSLDIR folders looked in, and users the libraries using each.
-func addTrustStores(report *Report, read *truststore.Result, folders []string, users map[string][]string, now time.Time) {
+func addTrustStores(report *hostreport.Report, read *truststore.Result, folders []string, users map[string][]string, now time.Time) {
 	report.Notes = append(report.Notes, read.Notes...)
 	report.Problems = append(report.Problems, read.Problems...)
 	for _, refused := range read.Refused {
-		report.RefusedCAs = append(report.RefusedCAs, RefusedCAs{Path: refused.Path, Count: refused.Count, Note: refused.Note})
+		report.RefusedCAs = append(report.RefusedCAs, hostreport.RefusedCAs{Path: refused.Path, Count: refused.Count, Note: refused.Note})
 	}
 
 	inSystemStore := map[string]bool{}
 	reported := map[string]bool{} // roots kept (self-signed, not expired), for the notes
 	haveSystemStore := false
 	for _, store := range read.Stores {
-		entry := TrustStore{
+		entry := hostreport.TrustStore{
 			Kind: store.Kind, Path: store.Path, AlsoAt: orEmpty(store.AlsoAt), Links: store.Links, UsedBy: []string{},
-			Note: store.Note, Roots: []TrustedRoot{},
+			Note: store.Note, Roots: []hostreport.TrustedRoot{},
 		}
 		for _, dir := range store.OpenSSLDirs {
 			entry.UsedBy = append(entry.UsedBy, users[dir]...)
@@ -264,7 +127,7 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 				entry.ExpiredLeftOut++
 				continue
 			}
-			trusted := TrustedRoot{
+			trusted := hostreport.TrustedRoot{
 				Subject:            certinfo.DistinguishedName(certificate.Subject),
 				SHA256Fingerprint:  fingerprint,
 				SubjectKeyID:       hex.EncodeToString(certificate.SubjectKeyId),
@@ -275,24 +138,24 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 				// Only when the certificate says so: old version 1 roots
 				// have no basic constraints at all, and are CAs.
 				NotACA: certificate.BasicConstraintsValid && !certificate.IsCA,
-				Source: SourceDistribution,
+				Source: hostreport.SourceDistribution,
 			}
 			if file, added := read.AddedLocally[fingerprint]; added {
-				trusted.Source, trusted.AddedFrom = SourceAddedLocally, file
+				trusted.Source, trusted.AddedFrom = hostreport.SourceAddedLocally, file
 			}
 			// Windows says itself where each root came from.
 			if details, found := store.Windows[fingerprint]; found {
 				trusted.Source = details.Source
 				trusted.FriendlyName, trusted.TrustedFor, trusted.Limits = details.FriendlyName, details.TrustedFor, details.Limits
-				if trusted.Source != SourceAddedLocally {
+				if trusted.Source != hostreport.SourceAddedLocally {
 					trusted.AddedFrom = ""
 				}
 			}
-			if trusted.Source != SourceDistribution || trusted.NotACA {
+			if trusted.Source != hostreport.SourceDistribution || trusted.NotACA {
 				details := certinfo.DescribeDetails(certificate)
 				trusted.SerialNumber, trusted.Details = certificate.SerialNumber.Text(16), &details
 			}
-			if trusted.Source == SourceAddedLocally {
+			if trusted.Source == hostreport.SourceAddedLocally {
 				entry.AddedLocally++
 			}
 			entry.Roots = append(entry.Roots, trusted)
@@ -364,10 +227,10 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 		for _, certificate := range store.Certificates {
 			has[truststore.Fingerprint(certificate)] = true
 		}
-		missing := []MissingRoot{}
+		missing := []hostreport.MissingRoot{}
 		for fingerprint, file := range read.AddedLocally {
 			if !has[fingerprint] && reported[fingerprint] { // not expired ones
-				missing = append(missing, MissingRoot{Subject: subjects[fingerprint], SHA256Fingerprint: fingerprint, AddedIn: file})
+				missing = append(missing, hostreport.MissingRoot{Subject: subjects[fingerprint], SHA256Fingerprint: fingerprint, AddedIn: file})
 			}
 		}
 		sort.Slice(missing, func(a, b int) bool { return missing[a].Subject < missing[b].Subject })
@@ -399,7 +262,7 @@ func addTrustStores(report *Report, read *truststore.Result, folders []string, u
 
 // rootName names a root in findings: its subject, or its fingerprint if
 // it has none.
-func rootName(r TrustedRoot) string {
+func rootName(r hostreport.TrustedRoot) string {
 	if strings.TrimSpace(r.Subject) != "" {
 		return r.Subject
 	}

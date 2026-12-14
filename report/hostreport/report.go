@@ -1,37 +1,9 @@
-// Package hostscan scans the machine clavesight runs on ("clavesight
-// host"): which cryptographic libraries and runtimes are installed, which
-// versions, and how the system is set up to use them. It is the
-// counterpart of the scanner package, which looks at servers from the
-// network.
-//
-// It reports:
-//
-//   - the machine: name, operating system, addresses, administrator rights;
-//   - the cryptographic libraries in the folders the system loads
-//     libraries from (Linux, FreeBSD and Windows), with their versions
-//     read from the files, and OpenSSL 3's provider modules;
-//   - for each, the package it came from, and other cryptography packages
-//     installed (rpm, dpkg, apk or FreeBSD pkg; on Windows the installed
-//     programs);
-//   - FIPS mode, Red Hat's system-wide crypto policy (with every algorithm
-//     it allows, classified like the network scan's), and openssl.cnf;
-//   - the trust stores (Linux, FreeBSD, Windows and each Java) and the
-//     root CAs in them;
-//   - Java installations and their security settings;
-//   - on Windows, what SChannel (Windows' TLS) allows, Windows'
-//     cryptography files and the algorithms CNG offers;
-//   - with the disk search, bundled libraries and Java, libraries inside
-//     Java archives, and Go programs.
-//
-// As with the network scans, the scanner records facts, and the security
-// policy (package policy) judges them.
-package hostscan
+package hostreport
 
 import (
+	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/host/java"
-	"github.com/clavesight/clavesight/host/tpm"
 	"github.com/clavesight/clavesight/report/policyinfo"
 )
 
@@ -62,7 +34,7 @@ type Report struct {
 	ContainerFolders []ContainerFolder `json:"container_folders,omitempty"`
 
 	// TPM is the machine's security chip (host/tpm). nil if none was seen.
-	TPM *tpm.Info `json:"tpm,omitempty"`
+	TPM *TPM `json:"tpm,omitempty"`
 
 	// DiskEncryption lists encrypted volumes (diskcrypt.go). nil where
 	// this is not looked for (anything but Linux and Windows).
@@ -714,9 +686,18 @@ type OpenSSLConfig struct {
 	Settings []string `json:"settings"`
 }
 
-// JavaTLSMLKEM is the capability of a Java whose TLS offers ML-KEM, for the
-// CBOM.
-const JavaTLSMLKEM = java.CapabilityTLSMLKEM
+// The capabilities of Java and its libraries that the reports look for.
+// The Java reader's java.CapabilityTLSMLKEM and java.CapabilityBCTLS are
+// these values.
+const (
+	// JavaTLSMLKEM is the capability of a Java whose TLS offers ML-KEM,
+	// for the CBOM.
+	JavaTLSMLKEM = "ML-KEM in TLS"
+
+	// JavaBouncyCastleTLS is the capability of a Bouncy Castle archive
+	// that holds its TLS code, so it is a TLS stack.
+	JavaBouncyCastleTLS = "TLS"
+)
 
 // Java is one Java installation and its security settings, read from its
 // files without running it (see package host/java).
@@ -895,4 +876,28 @@ type DiskEncryption struct {
 	NotChecked string `json:"not_checked,omitempty"`
 	// DisksNotReadable counts disks that could not be looked at.
 	DisksNotReadable int `json:"disks_not_readable"`
+}
+
+// TPM describes the machine's security chip. Anything the chip would not
+// say is empty. The TPM reader fills it in (its tpm.Info is this type).
+type TPM struct {
+	Version      string `json:"version"` // "1.2" or "2.0"
+	Manufacturer string `json:"manufacturer,omitempty"`
+	Model        string `json:"model,omitempty"` // the maker's "vendor string"
+	Firmware     string `json:"firmware,omitempty"`
+	// Note says why details are missing.
+	Note string `json:"note,omitempty"`
+}
+
+// String is the TPM on one line, for example
+// "TPM 2.0, IFX SLB9670, firmware 7.85.17.51968".
+func (i TPM) String() string {
+	text := "TPM " + i.Version
+	if name := strings.TrimSpace(i.Manufacturer + " " + i.Model); name != "" {
+		text += ", " + name
+	}
+	if i.Firmware != "" {
+		text += ", firmware " + i.Firmware
+	}
+	return text
 }

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
@@ -50,7 +50,7 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 	}
 	host := func() string {
 		var out strings.Builder
-		if err := WriteHostText(&out, &hostscan.Report{Mode: "host", DiskSearch: &hostscan.DiskSearch{}, Problems: []string{}}); err != nil {
+		if err := WriteHostText(&out, &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()

@@ -8,6 +8,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // TestFindingsOneLinePerItem checks that everything about one item becomes
@@ -42,16 +43,16 @@ func TestFindingsOneLinePerItem(t *testing.T) {
 // sshd_config that sets nothing still gets a verdict, and that one whose
 // answer is not known is left unjudged.
 func TestClassifyOpenSSH(t *testing.T) {
-	report := &Report{
-		SSHServers: []SSHServer{
+	report := &hostreport.Report{
+		SSHServers: []hostreport.SSHServer{
 			{Path: "/etc/ssh/sshd_config", Version: "10.0"},
 			{Path: "/usr/local/etc/sshd_config", Version: "8.4"},
 		},
-		SSHClients: []SSHClient{{Path: "/etc/ssh/ssh_config", Version: "8.4"}},
-		PQReadiness: &PQReadiness{Parts: []PQPart{
-			{Protocol: "SSH", Path: "/etc/ssh/sshd_config", PostQuantum: ReadyYes},
-			{Protocol: "SSH", Path: "/usr/local/etc/sshd_config", PostQuantum: ReadyUnknown},
-			{Protocol: "SSH", Path: "/etc/ssh/ssh_config", PostQuantum: ReadyNo},
+		SSHClients: []hostreport.SSHClient{{Path: "/etc/ssh/ssh_config", Version: "8.4"}},
+		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
+			{Protocol: "SSH", Path: "/etc/ssh/sshd_config", PostQuantum: hostreport.ReadyYes},
+			{Protocol: "SSH", Path: "/usr/local/etc/sshd_config", PostQuantum: hostreport.ReadyUnknown},
+			{Protocol: "SSH", Path: "/etc/ssh/ssh_config", PostQuantum: hostreport.ReadyNo},
 		}},
 	}
 	classify(report, policy.Default())
@@ -66,7 +67,7 @@ func TestClassifyOpenSSH(t *testing.T) {
 	if client.Classification != policy.NonCompliant || client.Reason == "" {
 		t.Errorf("OpenSSH client 8.4: got %q (%q), want %q with a reason", client.Classification, client.Reason, policy.NonCompliant)
 	}
-	want := OpenSSHClientItem(client) + " (" + client.Reason + ")"
+	want := hostreport.OpenSSHClientItem(client) + " (" + client.Reason + ")"
 	if !slices.Contains(report.NonCompliant, want) {
 		t.Errorf("findings %q lack %q", report.NonCompliant, want)
 	}
@@ -76,7 +77,7 @@ func TestClassifyOpenSSH(t *testing.T) {
 // judged on having ML-KEM's classes, whatever its archive is called, and
 // that its other parts, which hold no algorithms, are left unjudged.
 func TestClassifyBouncyCastle(t *testing.T) {
-	report := &Report{JavaLibraries: []JavaLibrary{
+	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
 		{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcprov-jdk18on", Version: "1.80", Archive: "/a.jar", Capabilities: []string{"ML-KEM", "ML-DSA"}},
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/soapui/lib/bcprov-jdk15on-1.64.jar", Capabilities: []string{}},
 		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.80", Archive: "/c.jar"},
@@ -90,7 +91,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 		}
 	}
 	old := report.JavaLibraries[1]
-	if item := JavaLibraryItem(old) + " (" + old.Reason + ")"; !slices.Contains(report.NonCompliant, item) {
+	if item := hostreport.JavaLibraryItem(old) + " (" + old.Reason + ")"; !slices.Contains(report.NonCompliant, item) {
 		t.Errorf("findings %q lack %q", report.NonCompliant, item)
 	}
 }
@@ -99,7 +100,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 // the TLS answer and is judged by the policy on what its TLS offers by
 // default (java/bctls.go), and that the other parts stay out of the answer.
 func TestBouncyCastleTLSPart(t *testing.T) {
-	report := &Report{JavaLibraries: []JavaLibrary{
+	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
 		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bctls.jar",
 			Capabilities: []string{"ML-KEM", java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}},
 		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.84", Archive: "/b.jar", Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridLater}},
@@ -123,7 +124,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("parts:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if report.PQReadiness.TLS != ReadyPartly {
+	if report.PQReadiness.TLS != hostreport.ReadyPartly {
 		t.Errorf("TLS answer %q, want partly", report.PQReadiness.TLS)
 	}
 	verdicts := []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.NonCompliant, policy.Recommended}

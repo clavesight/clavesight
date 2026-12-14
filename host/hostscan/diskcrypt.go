@@ -12,43 +12,13 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/host/diskcrypt"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/wording"
 )
 
-// EncryptedVolume is one encrypted volume.
-type EncryptedVolume struct {
-	Device   string `json:"device"`
-	MappedAs string `json:"mapped_as,omitempty"`
-	Format   string `json:"format"`
-	// Unprotected: the key is stored on the disk (protection off).
-	Unprotected bool   `json:"unprotected,omitempty"`
-	Cipher      string `json:"cipher,omitempty"`
-	KeyBits     int    `json:"key_bits,omitempty"`
-
-	// Algorithm names the data cipher by its real strength, for example
-	// "AES-256-XTS" (XTS uses two keys, so its key is twice as long).
-	Algorithm      string         `json:"algorithm,omitempty"`
-	Primitives     []string       `json:"primitives,omitempty"`
-	Classification string         `json:"classification,omitempty"`
-	Reason         string         `json:"reason,omitempty"`
-	Unlock         []UnlockMethod `json:"unlock"`
-	Unread         string         `json:"unread,omitempty"`
-}
-
-// UnlockMethod is one way to open a volume.
-type UnlockMethod struct {
-	Type      string `json:"type"`
-	Detail    string `json:"detail,omitempty"`
-	PublicKey string `json:"public_key"` // "yes", "no" or "unknown"
-
-	Primitives     []string `json:"primitives,omitempty"`
-	Classification string   `json:"classification,omitempty"`
-	Reason         string   `json:"reason,omitempty"`
-}
-
 // collectDiskEncryption lists the encrypted volumes of a Linux or Windows
 // machine.
-func collectDiskEncryption(report *Report, root string) {
+func collectDiskEncryption(report *hostreport.Report, root string) {
 	var result diskcrypt.Result
 	var err error
 	if runtime.GOOS == "windows" {
@@ -56,7 +26,7 @@ func collectDiskEncryption(report *Report, root string) {
 	} else {
 		result, err = diskcrypt.Read(root)
 	}
-	report.DiskEncryption = &DiskEncryption{Volumes: []EncryptedVolume{}, DisksNotReadable: result.Unreadable}
+	report.DiskEncryption = &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{}, DisksNotReadable: result.Unreadable}
 	if err != nil {
 		report.DiskEncryption.NotChecked = err.Error()
 		if !errors.Is(err, diskcrypt.ErrNeedsAdministrator) {
@@ -65,16 +35,16 @@ func collectDiskEncryption(report *Report, root string) {
 		return
 	}
 	for _, found := range result.Volumes {
-		volume := EncryptedVolume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
-			Cipher: found.Cipher, KeyBits: found.KeyBits, Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []UnlockMethod{}}
+		volume := hostreport.EncryptedVolume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
+			Cipher: found.Cipher, KeyBits: found.KeyBits, Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []hostreport.UnlockMethod{}}
 		volume.Algorithm, volume.Primitives = diskcrypt.CipherName(found.Cipher, found.KeyBits)
 		for _, m := range found.Unlock {
-			method := UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: ReadyNo}
+			method := hostreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: hostreport.ReadyNo}
 			switch {
 			case m.Unknown:
-				method.PublicKey = ReadyUnknown
+				method.PublicKey = hostreport.ReadyUnknown
 			case m.PublicKey:
-				method.PublicKey = ReadyYes
+				method.PublicKey = hostreport.ReadyYes
 			}
 			// Only names the policy knows; a volume's header is not trusted.
 			switch m.Primitive {
@@ -88,42 +58,42 @@ func collectDiskEncryption(report *Report, root string) {
 }
 
 // diskParts are the "data at rest" parts of the readiness summary.
-func diskParts(d *DiskEncryption) []PQPart {
-	parts := []PQPart{}
+func diskParts(d *hostreport.DiskEncryption) []hostreport.PQPart {
+	parts := []hostreport.PQPart{}
 	for _, v := range d.Volumes {
-		part := PQPart{Protocol: "Disk", What: v.Format + " volume", Path: v.Device, PostQuantum: ReadyYes}
+		part := hostreport.PQPart{Protocol: "Disk", What: v.Format + " volume", Path: v.Device, PostQuantum: hostreport.ReadyYes}
 		if v.MappedAs != "" {
 			part.What += " " + v.MappedAs
 		}
 		exposed, unknown := []string{}, []string{}
 		for _, method := range v.Unlock {
 			switch method.PublicKey {
-			case ReadyYes:
+			case hostreport.ReadyYes:
 				exposed = append(exposed, method.Type)
-			case ReadyUnknown:
+			case hostreport.ReadyUnknown:
 				unknown = append(unknown, method.Detail)
 			}
 		}
 		switch {
 		case v.Unprotected:
-			part.PostQuantum, part.Why = ReadyNo, "protection is switched off, so the key is on the disk for anyone to read"
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "protection is switched off, so the key is on the disk for anyone to read"
 		case v.Unread != "":
-			part.PostQuantum, part.Why = ReadyUnknown, v.Unread
+			part.PostQuantum, part.Why = hostreport.ReadyUnknown, v.Unread
 		case len(exposed) > 0:
-			part.PostQuantum, part.Why = ReadyNo, "can be unlocked using public-key cryptography: "+strings.Join(exposed, ", ")
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "can be unlocked using public-key cryptography: "+strings.Join(exposed, ", ")
 		case len(unknown) > 0:
-			part.PostQuantum, part.Why = ReadyUnknown, strings.Join(unknown, "; ")
+			part.PostQuantum, part.Why = hostreport.ReadyUnknown, strings.Join(unknown, "; ")
 		default:
 			part.Why = "no unlock method uses public-key cryptography"
 		}
 		parts = append(parts, part)
 	}
 	if d.NotChecked != "" {
-		parts = append(parts, PQPart{Protocol: "Disk", What: "encrypted volumes", PostQuantum: ReadyUnknown, Why: d.NotChecked})
+		parts = append(parts, hostreport.PQPart{Protocol: "Disk", What: "encrypted volumes", PostQuantum: hostreport.ReadyUnknown, Why: d.NotChecked})
 	}
 	if d.DisksNotReadable > 0 {
-		parts = append(parts, PQPart{Protocol: "Disk", What: wording.Count(d.DisksNotReadable, "disk") + " not readable",
-			PostQuantum: ReadyUnknown, Why: "run as root to look for encrypted volumes that are not open"})
+		parts = append(parts, hostreport.PQPart{Protocol: "Disk", What: wording.Count(d.DisksNotReadable, "disk") + " not readable",
+			PostQuantum: hostreport.ReadyUnknown, Why: "run as root to look for encrypted volumes that are not open"})
 	}
 	return parts
 }

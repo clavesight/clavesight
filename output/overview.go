@@ -15,8 +15,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/pqc"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -372,7 +372,7 @@ func summariseIKEClient(report *ikereport.ClientReport) overview {
 //
 // The reason in brackets gives the answers it was worked out from, so a
 // reader can find them in POST-QUANTUM READINESS further down.
-func summariseHost(r *hostscan.PQReadiness) overview {
+func summariseHost(r *hostreport.PQReadiness) overview {
 	if r == nil {
 		// Reports saved before readiness existed have no answers.
 		return overview{"unknown (this report has no readiness answers)", "unknown"}
@@ -381,11 +381,11 @@ func summariseHost(r *hostscan.PQReadiness) overview {
 	// The answers that count: a protocol with nothing found is left out.
 	answers, parts := []string{}, []string{}
 	for _, protocol := range []struct{ name, answer string }{{"TLS", r.TLS}, {"SSH", r.SSH}, {"VPN", r.VPN}} {
-		if protocol.answer == "" || protocol.answer == hostscan.ReadyNone {
+		if protocol.answer == "" || protocol.answer == hostreport.ReadyNone {
 			continue
 		}
 		answers = append(answers, protocol.answer)
-		parts = append(parts, protocol.name+" "+hostscan.AnswerWord(protocol.answer))
+		parts = append(parts, protocol.name+" "+hostreport.AnswerWord(protocol.answer))
 	}
 	reason := " (" + strings.Join(parts, ", ") + ")"
 
@@ -393,11 +393,11 @@ func summariseHost(r *hostscan.PQReadiness) overview {
 	switch {
 	case len(answers) == 0:
 		return overview{"unknown (no TLS, SSH or VPN software found)", "unknown"}
-	case allAre(answers, hostscan.ReadyYes):
+	case allAre(answers, hostreport.ReadyYes):
 		harvest = "protected" + reason
-	case slices.Contains(answers, hostscan.ReadyYes) || slices.Contains(answers, hostscan.ReadyPartly):
+	case slices.Contains(answers, hostreport.ReadyYes) || slices.Contains(answers, hostreport.ReadyPartly):
 		harvest = "partly protected" + reason
-	case slices.Contains(answers, hostscan.ReadyNo):
+	case slices.Contains(answers, hostreport.ReadyNo):
 		harvest = "exposed" + reason
 	default:
 		return overview{"unknown" + reason, "unknown"}
@@ -407,11 +407,11 @@ func summariseHost(r *hostscan.PQReadiness) overview {
 	switch {
 	case strings.HasPrefix(harvest, "exposed"):
 		status = "not yet (no post-quantum key exchange)"
-	case r.Certificates == hostscan.ReadyNo:
+	case r.Certificates == hostreport.ReadyNo:
 		status = "not yet (certificates are classical)"
-	case r.Certificates == hostscan.ReadyUnknown:
+	case r.Certificates == hostreport.ReadyUnknown:
 		status = "not yet (certificates not known)"
-	case r.Certificates == hostscan.ReadyPartly:
+	case r.Certificates == hostreport.ReadyPartly:
 		status = "PQC capable (classical still in use)"
 	case strings.HasPrefix(harvest, "protected"):
 		status = "PQC safe" // every certificate post-quantum, or none

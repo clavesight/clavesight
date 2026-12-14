@@ -12,6 +12,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 func TestParseOSRelease(t *testing.T) {
@@ -129,7 +130,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 	if c == nil {
 		t.Fatal("no crypto policy")
 	}
-	names := func(list []Algorithm) string {
+	names := func(list []hostreport.Algorithm) string {
 		parts := []string{}
 		for _, a := range list {
 			parts = append(parts, a.Name+"="+a.Classification)

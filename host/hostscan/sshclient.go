@@ -23,6 +23,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 )
 
@@ -67,7 +68,7 @@ func sshClientPlaces() []sshClientPlace {
 // settings. Users' own ~/.ssh/config files are deliberately not read: the
 // report is about what the administrator sets, and a user can change theirs
 // at any time, or override it on the command line.
-func collectSSHClients(report *Report, root string) {
+func collectSSHClients(report *hostreport.Report, root string) {
 	for _, place := range sshClientPlaces() {
 		version, windowsBuild, found := sysconfig.SSHDVersion(root, place.program)
 		if !found {
@@ -78,10 +79,10 @@ func collectSSHClients(report *Report, root string) {
 			// No file: the client's defaults apply.
 			config = &sysconfig.SSHClientConfig{Path: place.config, Files: []string{}}
 		}
-		client := SSHClient{
+		client := hostreport.SSHClient{
 			Path: config.Path, Files: config.Files, Program: place.program, Version: version, WindowsBuild: windowsBuild,
 			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile, Unreadable: config.Unreadable,
-			KeyExchange: []Algorithm{}, Overrides: []SSHClientOverride{}, UserIncludes: config.UserIncludes,
+			KeyExchange: []hostreport.Algorithm{}, Overrides: []hostreport.SSHClientOverride{}, UserIncludes: config.UserIncludes,
 		}
 		// The names the file itself allows. Those from the crypto policy
 		// are already listed and classified there.
@@ -91,7 +92,7 @@ func collectSSHClients(report *Report, root string) {
 		client.Ciphers = symmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
 		client.MACs = symmetricNames(client.MACsSetting, sshreport.MACPrimitives)
 		for _, other := range config.HostSettings {
-			client.Overrides = append(client.Overrides, SSHClientOverride{
+			client.Overrides = append(client.Overrides, hostreport.SSHClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,
 				PostQuantum: namesPostQuantum(other.Value),
 			})
@@ -121,16 +122,16 @@ func namesPostQuantum(setting string) bool {
 
 // sshClientParts gives the readiness of each OpenSSH client whose settings
 // were read.
-func sshClientParts(report *Report) []PQPart {
-	parts := []PQPart{}
+func sshClientParts(report *hostreport.Report) []hostreport.PQPart {
+	parts := []hostreport.PQPart{}
 	for _, client := range report.SSHClients {
 		if client.Unreadable != "" {
 			continue
 		}
-		part := PQPart{Protocol: "SSH", What: VersionText("OpenSSH client", client.Version), Path: client.Path}
+		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH client", client.Version), Path: client.Path}
 		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
 		if client.WindowsBuild {
-			part.What = VersionText("Windows OpenSSH client", client.Version)
+			part.What = hostreport.VersionText("Windows OpenSSH client", client.Version)
 			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)
 		}
 		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")
@@ -147,7 +148,7 @@ func sshClientParts(report *Report) []PQPart {
 
 // overrideText says how many settings apply to some connections or users
 // only.
-func overrideText(overrides []SSHClientOverride) string {
+func overrideText(overrides []hostreport.SSHClientOverride) string {
 	if len(overrides) == 1 {
 		return "1 other setting applies only to some hosts"
 	}
@@ -158,7 +159,7 @@ func overrideText(overrides []SSHClientOverride) string {
 // (the client's own part gives its answer), so the version-only answer for
 // the same file is left out. Windows file names are not case-sensitive, and
 // a 32-bit scan sees System32 as Sysnative.
-func judgedByConfig(report *Report, path string) bool {
+func judgedByConfig(report *hostreport.Report, path string) bool {
 	same := func(p string) string {
 		return strings.ReplaceAll(strings.ToLower(strings.ReplaceAll(p, `\`, "/")), "/sysnative/", "/system32/")
 	}

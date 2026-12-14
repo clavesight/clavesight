@@ -31,7 +31,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/results"
@@ -159,7 +159,7 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 // belongs to the client: that says nothing about whether the machine
 // connects to the server.
 func (b *builder) linkRoots(servers, hosts []results.Record) {
-	roots := map[string]hostscan.TrustedRoot{} // by SHA-256 fingerprint
+	roots := map[string]hostreport.TrustedRoot{} // by SHA-256 fingerprint
 	bySubject := map[string][]string{}
 	for _, record := range hosts {
 		for _, store := range record.Host.TrustStores {

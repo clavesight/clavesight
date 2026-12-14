@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/wording"
 )
 
 // writeSigningKeys lists the package-signing keys.
-func writeSigningKeys(text *document, report *hostscan.Report) {
+func writeSigningKeys(text *document, report *hostreport.Report) {
 	if len(report.SigningKeys) == 0 && len(report.UnsignedRepositories) == 0 {
 		return
 	}
@@ -60,7 +60,7 @@ func writeSigningKeys(text *document, report *hostscan.Report) {
 }
 
 // writeSecureBoot lists Secure Boot's state and keys.
-func writeSecureBoot(text *document, s *hostscan.SecureBootReport) {
+func writeSecureBoot(text *document, s *hostreport.SecureBootReport) {
 	if s == nil {
 		return
 	}
@@ -137,7 +137,7 @@ func shortFingerprint(fingerprint string) string {
 }
 
 // trustedByText says where a key was found, and for which repositories.
-func trustedByText(sources []hostscan.KeySource) string {
+func trustedByText(sources []hostreport.KeySource) string {
 	parts := []string{}
 	for _, s := range sources {
 		part := s.File
@@ -156,7 +156,7 @@ func trustedByText(sources []hostscan.KeySource) string {
 
 // writeKernelKeys shows how the Linux kernel checks its modules, and the
 // keys it trusts.
-func writeKernelKeys(text *document, k *hostscan.KernelKeysReport) {
+func writeKernelKeys(text *document, k *hostreport.KernelKeysReport) {
 	if k == nil {
 		return
 	}
@@ -198,7 +198,7 @@ func writeKernelKeys(text *document, k *hostscan.KernelKeysReport) {
 
 // writeAuthorizedKeys shows the keys that can log in to an SSH server:
 // the poor ones by user, the rest only counted.
-func writeAuthorizedKeys(text *document, a *hostscan.AuthorizedKeys) {
+func writeAuthorizedKeys(text *document, a *hostreport.AuthorizedKeys) {
 	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
 		return
 	}

@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 )
 
@@ -140,7 +140,7 @@ func TestWriteHTMLTLS(t *testing.T) {
 
 // filledHTMLReports is filledReports (markdown_test.go) for web pages.
 func filledHTMLReports(text string) map[string]func(*strings.Builder) error {
-	hostReport := &hostscan.Report{}
+	hostReport := &hostreport.Report{}
 	fillText(reflect.ValueOf(hostReport).Elem(), text, 0)
 	scanReport := &netreport.Server{}
 	fillText(reflect.ValueOf(scanReport).Elem(), text, 0)
@@ -206,7 +206,7 @@ func TestHTMLClassificationColour(t *testing.T) {
 // server report's page, which is short, has none.
 func TestHostPageHasContents(t *testing.T) {
 	var page strings.Builder
-	report := &hostscan.Report{Mode: "host", DiskSearch: &hostscan.DiskSearch{}, Problems: []string{"something odd"}}
+	report := &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{"something odd"}}
 	if err := WriteHostHTML(&page, report); err != nil {
 		t.Fatal(err)
 	}

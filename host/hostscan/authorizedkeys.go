@@ -28,72 +28,9 @@ import (
 
 	"github.com/clavesight/clavesight/host/regularfile"
 	"github.com/clavesight/clavesight/protocols/sshscan"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"golang.org/x/crypto/ssh"
 )
-
-// AuthorizedKeys sums up the keys that can log in to an SSH server.
-type AuthorizedKeys struct {
-	// Files is AuthorizedKeysFile as in force (sshd's default if not
-	// set); Command an AuthorizedKeysCommand, which is never run, so the
-	// keys it gives are not known.
-	Files   string `json:"files"`
-	Command string `json:"command,omitempty"`
-
-	// Users counts the users with at least one key, Keys the keys.
-	Users int `json:"users"`
-	Keys  int `json:"keys"`
-	// Kinds counts the keys by kind, users not named.
-	Kinds []AuthorizedKeyKind `json:"kinds,omitempty"`
-	// Poor lists the keys the policy rejects for a reason other than
-	// being quantum-vulnerable, by user, file and kind.
-	Poor []PoorAuthorizedKeys `json:"poor,omitempty"`
-	// Authorities are the lines that trust a certificate authority.
-	Authorities []AuthorizedAuthority `json:"authorities,omitempty"`
-	// NotRead counts the users whose files could not be read (most
-	// often: not run as root, as home folders are private).
-	NotRead int `json:"not_read,omitempty"`
-}
-
-// AuthorizedKeyKind is how many keys there are of one kind.
-type AuthorizedKeyKind struct {
-	Key       string `json:"key"` // "RSA 3072 bits", "Ed25519"
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
-	Count     int    `json:"count"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-}
-
-// PoorAuthorizedKeys is one user's poor keys of one kind in one file.
-type PoorAuthorizedKeys struct {
-	User      string `json:"user"`
-	File      string `json:"file"`
-	Lines     []int  `json:"lines"`
-	Key       string `json:"key"`
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-}
-
-// AuthorizedAuthority is a "cert-authority" line: the user lets in
-// anyone with a certificate this authority signed. Classified as a root.
-type AuthorizedAuthority struct {
-	User      string `json:"user"`
-	File      string `json:"file"`
-	Line      int    `json:"line"`
-	Key       string `json:"key"`
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
-
-	Classification string `json:"classification,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-}
 
 // authorizedKey is one key line as read.
 type authorizedKey struct {
@@ -115,8 +52,8 @@ const defaultAuthorizedKeysFile = ".ssh/authorized_keys .ssh/authorized_keys2"
 // server's settings name them. It returns the counts for the report, and
 // every key read, which sortAuthorizedKeys (apply.go) sorts into the
 // report's lists once the policy is known.
-func readAuthorizedKeys(root, setting, command string) (*AuthorizedKeys, []authorizedKey) {
-	result := &AuthorizedKeys{Files: setting, Kinds: []AuthorizedKeyKind{}}
+func readAuthorizedKeys(root, setting, command string) (*hostreport.AuthorizedKeys, []authorizedKey) {
+	result := &hostreport.AuthorizedKeys{Files: setting, Kinds: []hostreport.AuthorizedKeyKind{}}
 	if setting == "" {
 		result.Files = defaultAuthorizedKeysFile
 	}
@@ -270,9 +207,9 @@ func keyTypeWord(line string) string {
 }
 
 // kindsOf counts keys by kind, most first.
-func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve string) string) []AuthorizedKeyKind {
+func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve string) string) []hostreport.AuthorizedKeyKind {
 	at := map[string]int{}
-	kinds := []AuthorizedKeyKind{}
+	kinds := []hostreport.AuthorizedKeyKind{}
 	for _, k := range keys {
 		name := text(k.algorithm, k.bits, k.curve)
 		if i, seen := at[name]; seen {
@@ -280,7 +217,7 @@ func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve s
 			continue
 		}
 		at[name] = len(kinds)
-		kinds = append(kinds, AuthorizedKeyKind{Key: name, Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve, Count: 1})
+		kinds = append(kinds, hostreport.AuthorizedKeyKind{Key: name, Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve, Count: 1})
 	}
 	sort.SliceStable(kinds, func(i, j int) bool { return kinds[i].Count > kinds[j].Count })
 	return kinds

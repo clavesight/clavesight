@@ -12,11 +12,12 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/host/containers"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // mountContainers mounts the stopped containers and gives the folders the
 // disk search is to start from.
-func mountContainers(report *Report) (starts []string, mounted []containers.Mounted, release func()) {
+func mountContainers(report *hostreport.Report) (starts []string, mounted []containers.Mounted, release func()) {
 	mounted, failed, release := containers.MountStopped()
 	for _, f := range failed {
 		report.Problems = append(report.Problems, "Incus container not searched (if it is running, its files are mounted where clavesight cannot reach them): "+f)
@@ -38,7 +39,7 @@ func mountContainers(report *Report) (starts []string, mounted []containers.Moun
 // renameMounted replaces the temporary mount folders in the report with the
 // containers' own places. The report is rewritten as text, so that every
 // mention changes.
-func renameMounted(report *Report, mounted []containers.Mounted) {
+func renameMounted(report *hostreport.Report, mounted []containers.Mounted) {
 	if len(mounted) == 0 {
 		return
 	}
@@ -51,7 +52,7 @@ func renameMounted(report *Report, mounted []containers.Mounted) {
 	for i := len(mounted) - 1; i >= 0; i-- {
 		pairs = append(pairs, mounted[i].Folder+"/", mounted[i].Path()+"/")
 	}
-	renamed := &Report{}
+	renamed := &hostreport.Report{}
 	if json.Unmarshal([]byte(strings.NewReplacer(pairs...).Replace(string(data))), renamed) != nil {
 		return
 	}
@@ -62,25 +63,9 @@ func renameMounted(report *Report, mounted []containers.Mounted) {
 	*report = *renamed
 }
 
-// ContainerFolder is a folder holding a container's or image's files.
-type ContainerFolder struct {
-	Folder string `json:"folder"`
-	Is     string `json:"is"` // for example "Docker image alpine:latest"
-}
-
-// ImageReadiness is one image's (or container's) own answer, from the
-// files found in it. Settings inside it are not read, and nothing says
-// what runs in it.
-type ImageReadiness struct {
-	Name  string   `json:"name"`
-	TLS   string   `json:"tls"`
-	SSH   string   `json:"ssh"`
-	Parts []PQPart `json:"parts"`
-}
-
 // imageAnswers judges each image on the parts a container made from it
 // would see.
-func imageAnswers(parts []PQPart, names *containers.Names, root string) []ImageReadiness {
+func imageAnswers(parts []hostreport.PQPart, names *containers.Names, root string) []hostreport.ImageReadiness {
 	images := append([]containers.Image{}, names.Images...)
 	// Incus containers are not in a list: each is a single folder, known
 	// from the paths found in it.
@@ -93,9 +78,9 @@ func imageAnswers(parts []PQPart, names *containers.Names, root string) []ImageR
 		}
 	}
 
-	result := []ImageReadiness{}
+	result := []hostreport.ImageReadiness{}
 	for _, image := range images {
-		own := []PQPart{}
+		own := []hostreport.PQPart{}
 		for level, folder := range image.Layers {
 			for _, part := range parts {
 				inside, found := strings.CutPrefix(part.Path, folder+"/")
@@ -121,7 +106,7 @@ func imageAnswers(parts []PQPart, names *containers.Names, root string) []ImageR
 		if len(own) == 0 && strings.HasSuffix(image.Name, "(its own files)") {
 			continue
 		}
-		result = append(result, ImageReadiness{Name: image.Name, Parts: own,
+		result = append(result, hostreport.ImageReadiness{Name: image.Name, Parts: own,
 			TLS: overall(own, "TLS", false), SSH: overall(own, "SSH", false)})
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
@@ -130,7 +115,7 @@ func imageAnswers(parts []PQPart, names *containers.Names, root string) []ImageR
 
 // nameContainers fills in each part's In, and lists the folders for every
 // find, so any path in the report can be looked up.
-func nameContainers(report *Report, root string) {
+func nameContainers(report *hostreport.Report, root string) {
 	if runtime.GOOS == "windows" {
 		return
 	}
@@ -167,7 +152,7 @@ func nameContainers(report *Report, root string) {
 		report.PQReadiness.Images = imageAnswers(report.PQReadiness.Parts, names, root)
 	}
 	for folder, is := range folders {
-		report.ContainerFolders = append(report.ContainerFolders, ContainerFolder{Folder: folder, Is: is})
+		report.ContainerFolders = append(report.ContainerFolders, hostreport.ContainerFolder{Folder: folder, Is: is})
 	}
 	sort.Slice(report.ContainerFolders, func(i, j int) bool { return report.ContainerFolders[i].Folder < report.ContainerFolders[j].Folder })
 }

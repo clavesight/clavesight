@@ -11,7 +11,7 @@ package output
 // The rows come from two places:
 //
 //   - the TLS and SSH stacks the readiness answers are made from
-//     (hostscan.PQReadiness.Parts), with their answer and why;
+//     (hostreport.PQReadiness.Parts), with their answer and why;
 //   - the libraries that are not counted in those answers (building
 //     blocks such as Libgcrypt, copies used for something other than TLS,
 //     libraries inside Java archives), with what they can do.
@@ -32,8 +32,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/wording"
 )
 
@@ -43,7 +43,7 @@ const notCounted = "not counted"
 
 // answerOrder sorts the rows best first, as every report lists the best
 // first (the user's choice, 2026-12-11).
-var answerOrder = map[string]int{hostscan.ReadyYes: 0, hostscan.ReadyPartly: 1, hostscan.ReadyUnknown: 2, hostscan.ReadyNo: 3}
+var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3}
 
 // policyOrder sorts a COMPLIANCE cell best first: recommended, acceptable,
 // non-compliant, unclassified, then not assessed.
@@ -60,7 +60,7 @@ func policyOrder(cell string) int {
 // javaPolicy is a Java installation's COMPLIANCE cell, the same in
 // TLS AND SSH SOFTWARE and in JAVA: its verdict, and the weaknesses its
 // settings still allow that the policy refuses.
-func javaPolicy(j hostscan.Java) string {
+func javaPolicy(j hostreport.Java) string {
 	also := []string{}
 	for _, check := range j.Checks {
 		if check.Status != "disabled" && check.Classification == policy.NonCompliant {
@@ -108,7 +108,7 @@ var bouncyCastleParts = map[string]string{
 //
 // It returns the rows of the libraries not counted in the answers, which
 // writeOtherLibraries writes as a section of their own near the end.
-func writeCryptographyFound(text *document, report *hostscan.Report) [][]string {
+func writeCryptographyFound(text *document, report *hostreport.Report) [][]string {
 	heading(text, "TLS AND SSH SOFTWARE")
 	explain(text, "The software on this machine that makes TLS or SSH connections: whether each can use post-quantum key exchange, and whether it meets the policy.")
 
@@ -150,8 +150,8 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 		verdicts[d.Path] = policyColumn(d.Classification, d.Reason, nil)
 	}
 	for _, l := range report.JavaLibraries {
-		if hostscan.IsBouncyCastleTLS(l) && l.Classification != "" {
-			verdicts[hostscan.JavaLibraryPath(l)] = policyColumn(l.Classification, l.Reason, nil)
+		if hostreport.IsBouncyCastleTLS(l) && l.Classification != "" {
+			verdicts[hostreport.JavaLibraryPath(l)] = policyColumn(l.Classification, l.Reason, nil)
 		}
 	}
 	for _, server := range report.SSHServers {
@@ -182,14 +182,14 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 	// certificates and the disks have their own sections.
 	counted := map[string]bool{}
 	if r := report.PQReadiness; r != nil {
-		shown := []hostscan.PQPart{}
+		shown := []hostreport.PQPart{}
 		for _, part := range r.Parts {
 			counted[part.Path] = true
 			if part.Protocol == "TLS" || part.Protocol == "SSH" {
 				shown = append(shown, part)
 			}
 		}
-		for _, part := range hostscan.GroupParts(shown) {
+		for _, part := range hostreport.GroupParts(shown) {
 			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
 				classification(part.Path), usedByText(part.PQPart, report.DiskSearch), placeText(part) + markIf(notFromPackage[part.Path])}})
 		}
@@ -202,7 +202,7 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 			continue
 		}
 		if report.PQReadiness == nil {
-			rows = append(rows, row{hostscan.ReadyUnknown, []string{strings.TrimSpace(l.Name + " " + l.UpstreamVersion), "", answerText(hostscan.ReadyUnknown),
+			rows = append(rows, row{hostreport.ReadyUnknown, []string{strings.TrimSpace(l.Name + " " + l.UpstreamVersion), "", answerText(hostreport.ReadyUnknown),
 				"this report has no readiness answers", classification(l.Path), "", pathText(l.Path)}})
 			continue
 		}
@@ -220,21 +220,21 @@ func writeCryptographyFound(text *document, report *hostscan.Report) [][]string 
 			strings.Join(about, "; "), classification(l.Path), pathText(l.Path)})
 	}
 	for _, l := range report.JavaLibraries {
-		if counted[hostscan.JavaLibraryPath(l)] {
+		if counted[hostreport.JavaLibraryPath(l)] {
 			continue // Bouncy Castle's TLS part, in the table above
 		}
 		about := "inside a Java archive"
-		if part := bouncyCastleParts[hostscan.JavaLibraryPart(l)]; part != "" && l.Name == "Bouncy Castle" {
+		if part := bouncyCastleParts[hostreport.JavaLibraryPart(l)]; part != "" && l.Name == "Bouncy Castle" {
 			about += "; " + part
 		}
 		if len(l.Capabilities) > 0 {
 			about += "; can do: " + strings.Join(l.Capabilities, ", ")
 		}
-		where := hostscan.JavaLibraryPath(l)
+		where := hostreport.JavaLibraryPath(l)
 		// The part as well as the name: one library is often several
 		// archives ("Bouncy Castle 1.80 (bcprov)", "... (bcpkix)").
 		name := strings.TrimSpace(l.Name + " " + l.Version)
-		if part := hostscan.JavaLibraryPart(l); part != "" && !strings.EqualFold(part, l.Name) {
+		if part := hostreport.JavaLibraryPart(l); part != "" && !strings.EqualFold(part, l.Name) {
 			name += " (" + part + ")"
 		}
 		verdict := notAssessed("")
@@ -319,11 +319,11 @@ func writeOtherLibraries(text *document, others [][]string) {
 // (and the ports they listen on), or for a library nothing was running,
 // the programs on the disk that need it. "nothing found needs it" is said
 // only when the whole disk was searched for programs.
-func usedByText(part hostscan.PQPart, search *hostscan.DiskSearch) string {
+func usedByText(part hostreport.PQPart, search *hostreport.DiskSearch) string {
 	switch part.Use {
-	case hostscan.UseLinked:
+	case hostreport.UseLinked:
 		return "not running; needed by " + part.UsedBy
-	case hostscan.UseNotSeen:
+	case hostreport.UseNotSeen:
 		if search != nil && search.WholeDisk && search.LinkFiles > 0 && isLibraryPart(part) {
 			return "not running; no program found needs it"
 		}
@@ -334,14 +334,14 @@ func usedByText(part hostscan.PQPart, search *hostscan.DiskSearch) string {
 
 // isLibraryPart says whether a part is a library file, which programs can
 // need, rather than a program, a folder (Java) or settings.
-func isLibraryPart(part hostscan.PQPart) bool {
+func isLibraryPart(part hostreport.PQPart) bool {
 	name := strings.ToLower(filepath.Base(part.Path))
 	return strings.Contains(name, ".so") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, ".dylib")
 }
 
 // writeRunning says how complete the IN USE BY column is, and lists the
 // libraries updated on disk whose old copy is still running.
-func writeRunning(text *document, running *hostscan.RunningPrograms, search *hostscan.DiskSearch) {
+func writeRunning(text *document, running *hostreport.RunningPrograms, search *hostreport.DiskSearch) {
 	if running == nil {
 		return
 	}
@@ -380,31 +380,31 @@ func writeRunning(text *document, running *hostscan.RunningPrograms, search *hos
 // the same. Java, Go and .NET programs are rows only when there are
 // readiness answers (a report saved before they existed has none), and Go
 // programs only when they use TLS.
-func tableFindings(report *hostscan.Report, lines []string) []string {
+func tableFindings(report *hostreport.Report, lines []string) []string {
 	items := []string{}
 	for _, l := range report.Libraries {
-		items = append(items, hostscan.LibraryItem(l))
+		items = append(items, hostreport.LibraryItem(l))
 	}
 	for _, server := range report.SSHServers {
-		items = append(items, hostscan.OpenSSHServerItem(server))
+		items = append(items, hostreport.OpenSSHServerItem(server))
 	}
 	for _, l := range report.JavaLibraries {
-		items = append(items, hostscan.JavaLibraryItem(l))
+		items = append(items, hostreport.JavaLibraryItem(l))
 	}
 	for _, client := range report.SSHClients {
-		items = append(items, hostscan.OpenSSHClientItem(client))
+		items = append(items, hostreport.OpenSSHClientItem(client))
 	}
 	if report.PQReadiness != nil {
 		for _, j := range report.Java {
-			items = append(items, hostscan.JavaItem(j))
+			items = append(items, hostreport.JavaItem(j))
 		}
 		for _, g := range report.GoPrograms {
 			if g.UsesTLS {
-				items = append(items, hostscan.GoItem(g))
+				items = append(items, hostreport.GoItem(g))
 			}
 		}
 		for _, d := range report.DotNetPrograms {
-			items = append(items, hostscan.DotNetItem(d))
+			items = append(items, hostreport.DotNetItem(d))
 		}
 	}
 	kept := []string{}

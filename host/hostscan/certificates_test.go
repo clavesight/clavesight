@@ -14,6 +14,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/certificates"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // makeCert makes a certificate with the given key, signed by issuerKey
@@ -65,12 +66,12 @@ func TestMachineCertificateAnswers(t *testing.T) {
 		Pool:         []*x509.Certificate{pqRoot, classicalRoot},
 		Certificates: []certificates.Own{own(pqLeaf), own(mixedLeaf), own(classicLeaf), own(selfSigned)},
 	}
-	got := map[string]MachineCertificate{}
+	got := map[string]hostreport.MachineCertificate{}
 	for _, c := range describeCertificates(read, time.Now()) {
 		got[shortName(c.Subject)] = c
 	}
 	for name, want := range map[string]string{
-		"pq-leaf": ReadyYes, "mixed-leaf": ReadyPartly, "classic-leaf": ReadyNo, "self": ReadyNo,
+		"pq-leaf": hostreport.ReadyYes, "mixed-leaf": hostreport.ReadyPartly, "classic-leaf": hostreport.ReadyNo, "self": hostreport.ReadyNo,
 	} {
 		if c := got[name]; c.PostQuantum != want {
 			t.Errorf("%s: %q, want %q (%s)", name, c.PostQuantum, want, c.Why)
@@ -87,20 +88,20 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	// incomplete, so even an all-post-quantum certificate is not "yes".
 	read = &certificates.Result{Certificates: []certificates.Own{own(orphan)}}
 	c := describeCertificates(read, time.Now())[0]
-	if c.ChainComplete || c.PostQuantum != ReadyPartly {
+	if c.ChainComplete || c.PostQuantum != hostreport.ReadyPartly {
 		t.Errorf("orphan: complete %v answer %q (%s)", c.ChainComplete, c.PostQuantum, c.Why)
 	}
 
 	// Classification: expired ones are not judged, and the findings
 	// name the certificate.
-	report := &Report{Certificates: describeCertificates(&certificates.Result{
+	report := &hostreport.Report{Certificates: describeCertificates(&certificates.Result{
 		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now())}
 	f := &findings{}
 	classifyCertificates(report, policy.Default(), f)
 	if report.Certificates[0].PublicKey.Classification == "" || report.Certificates[0].SignatureClass == "" {
 		t.Errorf("not classified: %+v", report.Certificates[0])
 	}
-	expired := &Report{Certificates: describeCertificates(&certificates.Result{
+	expired := &hostreport.Report{Certificates: describeCertificates(&certificates.Result{
 		Certificates: []certificates.Own{own(classicLeaf)}}, time.Now().Add(48*time.Hour))}
 	classifyCertificates(expired, policy.Default(), &findings{})
 	if !expired.Certificates[0].Expired || expired.Certificates[0].PublicKey.Classification != "" {

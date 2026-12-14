@@ -26,37 +26,8 @@ import (
 
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
-
-// How a part is used.
-const (
-	UseListening = "listening"
-	UseRunning   = "running"
-	UseLinked    = "linked"
-	UseNotSeen   = "not seen"
-)
-
-// RunningPrograms says how much of what is running could be seen.
-type RunningPrograms struct {
-	Seen       int `json:"seen"`
-	Hidden     int `json:"hidden"`               // could not be read
-	Protected  int `json:"protected,omitempty"`  // Windows protected processes
-	Containers int `json:"containers,omitempty"` // in containers, left out
-
-	// Complete is true if everything could be seen, so "not seen" means
-	// something.
-	Complete bool `json:"complete"`
-
-	// Replaced lists cryptography libraries replaced on disk that programs
-	// still run the old copy of.
-	Replaced []ReplacedLibrary `json:"replaced"`
-}
-
-// ReplacedLibrary is an updated library whose old copy is still loaded.
-type ReplacedLibrary struct {
-	Path     string   `json:"path"`
-	Programs []string `json:"programs"` // restart these
-}
 
 // containerStorage are the folders holding container images. A file there
 // can be in use inside a container, which is not looked into.
@@ -66,7 +37,7 @@ var containerStorage = []string{"/var/lib/docker/", "/var/lib/containers/", "/va
 
 // collectRunning reads the running programs. It returns nil if they could
 // not be read.
-func collectRunning(report *Report) *running.Result {
+func collectRunning(report *hostreport.Report) *running.Result {
 	result, err := running.Read()
 	if err != nil {
 		report.Notes = append(report.Notes,
@@ -90,14 +61,14 @@ func samePath(path string) string {
 
 // markUse fills in report.Running and each part's Use and UsedBy, and
 // returns the parts with one added for each old library copy still running.
-func markUse(report *Report, parts []PQPart, result running.Result) []PQPart {
-	info := &RunningPrograms{
+func markUse(report *hostreport.Report, parts []readinessPart, result running.Result) []hostreport.PQPart {
+	info := &hostreport.RunningPrograms{
 		Seen:       len(result.Processes),
 		Hidden:     result.Hidden,
 		Protected:  result.Protected,
 		Containers: result.Containers,
 		Complete:   report.Machine.Administrator == "yes" && result.Hidden == 0,
-		Replaced:   []ReplacedLibrary{},
+		Replaced:   []hostreport.ReplacedLibrary{},
 	}
 	report.Running = info
 
@@ -137,7 +108,7 @@ func markUse(report *Report, parts []PQPart, result running.Result) []PQPart {
 	// An old copy is a part of its own: it may be older than the one now on
 	// disk. Where the running copy can still be read, it is judged like any
 	// library; where not, what it can do is not known.
-	old := []PQPart{}
+	old := []hostreport.PQPart{}
 	paths := []string{}
 	for path := range replaced {
 		paths = append(paths, path)
@@ -145,26 +116,26 @@ func markUse(report *Report, parts []PQPart, result running.Result) []PQPart {
 	sort.Strings(paths)
 	for _, path := range paths {
 		u := replaced[path]
-		info.Replaced = append(info.Replaced, ReplacedLibrary{Path: path, Programs: sortedNames(u.programs)})
+		info.Replaced = append(info.Replaced, hostreport.ReplacedLibrary{Path: path, Programs: sortedNames(u.programs)})
 		for prefix, library := range replacedStacks {
 			if !strings.HasPrefix(filepath.Base(path), prefix) {
 				continue
 			}
-			part := PQPart{Protocol: library.protocol, What: "old copy of " + library.name + " still running", Path: path,
-				PostQuantum: ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
-				Use: UseRunning, UsedBy: u.describe()}
+			part := hostreport.PQPart{Protocol: library.protocol, What: "old copy of " + library.name + " still running", Path: path,
+				PostQuantum: hostreport.ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
+				Use: hostreport.UseRunning, UsedBy: u.describe()}
 			if readFrom := copies[path]; readFrom != "" {
 				if found, ok, err := libfiles.IdentifyRunning(path, readFrom); err == nil && ok && (found.Version != "" || judgedByFile[found.Name]) {
-					part.What = "old " + VersionText(found.Name, found.Version) + " still running"
+					part.What = "old " + hostreport.VersionText(found.Name, found.Version) + " still running"
 					if slices.Contains(found.Capabilities, "ML-KEM") {
-						part.PostQuantum, part.Why = ReadyYes, "the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it"
+						part.PostQuantum, part.Why = hostreport.ReadyYes, "the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it"
 					} else {
-						part.PostQuantum, part.Why = ReadyNo, "the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk"
+						part.PostQuantum, part.Why = hostreport.ReadyNo, "the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk"
 					}
 				}
 			}
 			if len(u.ports) > 0 {
-				part.Use = UseListening
+				part.Use = hostreport.UseListening
 			}
 			old = append(old, part)
 		}
@@ -185,25 +156,25 @@ func markUse(report *Report, parts []PQPart, result running.Result) []PQPart {
 		}
 		switch {
 		case len(total.ports) > 0:
-			part.Use, part.UsedBy = UseListening, total.describe()
+			part.Use, part.UsedBy = hostreport.UseListening, total.describe()
 		case len(total.programs) > 0:
-			part.Use, part.UsedBy = UseRunning, total.describe()
+			part.Use, part.UsedBy = hostreport.UseRunning, total.describe()
 		case len(linkedBy(report, part.usedFile)) > 0:
-			part.Use, part.UsedBy = UseLinked, describeNames(linkedBy(report, part.usedFile))
+			part.Use, part.UsedBy = hostreport.UseLinked, describeNames(linkedBy(report, part.usedFile))
 		default:
 			lower := strings.ToLower(part.usedFile)
 			if !slices.ContainsFunc(containerStorage, func(folder string) bool { return strings.Contains(lower, folder) }) {
-				part.Use = UseNotSeen
+				part.Use = hostreport.UseNotSeen
 			}
 		}
 	}
-	return append(parts, old...)
+	return append(reportParts(parts), old...)
 }
 
 // linkedBy gives the programs and modules on the disk that need a
 // library file: its LinkedBy, filled in by the disk search
 // (disksearch.go). Other parts (programs, folders) give nothing.
-func linkedBy(report *Report, path string) []string {
+func linkedBy(report *hostreport.Report, path string) []string {
 	for _, library := range report.Libraries {
 		if library.Path == path {
 			return library.LinkedBy

@@ -6,6 +6,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // sampleSChannel is SChannel as Windows Server 2025 (build 26100) has it
@@ -44,7 +45,7 @@ func sampleSChannel() *sysconfig.SChannel {
 }
 
 func TestDescribeAndClassifySChannel(t *testing.T) {
-	report := &Report{SChannel: describeSChannel(sampleSChannel())}
+	report := &hostreport.Report{SChannel: describeSChannel(sampleSChannel())}
 	classify(report, policy.Default())
 	s := report.SChannel
 

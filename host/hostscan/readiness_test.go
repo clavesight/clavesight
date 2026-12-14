@@ -6,10 +6,11 @@ import (
 
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/sysconfig"
+	"github.com/clavesight/clavesight/report/hostreport"
 )
 
 // answers lists each part as "what=answer", for comparing.
-func answers(r *PQReadiness) string {
+func answers(r *hostreport.PQReadiness) string {
 	list := []string{}
 	for _, part := range r.Parts {
 		list = append(list, part.What+"="+part.PostQuantum)
@@ -19,11 +20,11 @@ func answers(r *PQReadiness) string {
 
 // redHat makes a Red Hat-like report: the system OpenSSL using the crypto
 // policy, a FIPS provider beside it, packaged GnuTLS and NSS, and a Java.
-func redHat(policyGroups []Algorithm, sshKex []Algorithm, fipsProvider string) (*Report, []libfiles.Found) {
-	packaged := &Package{Manager: "rpm", Name: "x", Version: "1"}
-	report := &Report{
+func redHat(policyGroups []hostreport.Algorithm, sshKex []hostreport.Algorithm, fipsProvider string) (*hostreport.Report, []libfiles.Found) {
+	packaged := &hostreport.Package{Manager: "rpm", Name: "x", Version: "1"}
+	report := &hostreport.Report{
 		FIPSMode: sysconfig.FIPSOff,
-		Libraries: []Library{
+		Libraries: []hostreport.Library{
 			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
 				Capabilities: []string{"TLS 1.3", "providers", "ML-KEM"}, Package: packaged},
 			{Name: "OpenSSL FIPS provider", UpstreamVersion: fipsProvider, Path: "/usr/lib64/ossl-modules/fips.so", FoundBy: "library folder", Package: packaged},
@@ -35,10 +36,10 @@ func redHat(policyGroups []Algorithm, sshKex []Algorithm, fipsProvider string) (
 			{Name: "libssh", UpstreamVersion: "0.12.2", Path: "/usr/lib64/libssh.so.4", FoundBy: "library folder",
 				Capabilities: []string{"ML-KEM", "sntrup761"}, Package: packaged},
 		},
-		CryptoPolicy: &CryptoPolicy{Name: "DEFAULT", TLSGroups: policyGroups, SSHServerKeyExchange: sshKex},
-		OpenSSLConfigs: []OpenSSLConfig{{Path: "/etc/pki/tls/openssl.cnf", Libraries: []string{"/usr/lib64/libcrypto.so.3.5.9"},
+		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", TLSGroups: policyGroups, SSHServerKeyExchange: sshKex},
+		OpenSSLConfigs: []hostreport.OpenSSLConfig{{Path: "/etc/pki/tls/openssl.cnf", Libraries: []string{"/usr/lib64/libcrypto.so.3.5.9"},
 			UsesCryptoPolicy: true, Providers: []string{}}},
-		Java: []Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1", Capabilities: []string{"TLS 1.3", "ML-KEM", "ML-DSA"}}},
+		Java: []hostreport.Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1", Capabilities: []string{"TLS 1.3", "ML-KEM", "ML-DSA"}}},
 	}
 	found := []libfiles.Found{{Name: "OpenSSL", Version: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9",
 		ModulesDir: "/usr/lib64/ossl-modules", FollowsFIPSMode: true}}
@@ -46,10 +47,10 @@ func redHat(policyGroups []Algorithm, sshKex []Algorithm, fipsProvider string) (
 }
 
 var (
-	classicalGroups = []Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}, {Name: "secp256r1", Primitives: []string{"P-256"}}}
-	hybridGroups    = append([]Algorithm{{Name: "SecP256r1MLKEM768", Primitives: []string{"P-256", "ML-KEM-768"}}}, classicalGroups...)
-	classicalKex    = []Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}}}
-	hybridKex       = append([]Algorithm{{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519", "SHA-256"}}}, classicalKex...)
+	classicalGroups = []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}, {Name: "secp256r1", Primitives: []string{"P-256"}}}
+	hybridGroups    = append([]hostreport.Algorithm{{Name: "SecP256r1MLKEM768", Primitives: []string{"P-256", "ML-KEM-768"}}}, classicalGroups...)
+	classicalKex    = []hostreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}}}
+	hybridKex       = append([]hostreport.Algorithm{{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519", "SHA-256"}}}, classicalKex...)
 )
 
 // TestReadinessPolicyBlocks: RHEL 9's DEFAULT has no ML-KEM group, which
@@ -58,7 +59,7 @@ func TestReadinessPolicyBlocks(t *testing.T) {
 	report, found := redHat(classicalGroups, classicalKex, "3.0.7")
 	summariseReadiness(report, found, nil)
 	r := report.PQReadiness
-	if r.TLS != ReadyNo || r.SSH != ReadyNo {
+	if r.TLS != hostreport.ReadyNo || r.SSH != hostreport.ReadyNo {
 		t.Errorf("TLS %s, SSH %s", r.TLS, r.SSH)
 	}
 	want := "OpenSSL 3.5.9=no; GnuTLS 3.8.10=no; NSS 3.124.0=no; Java 25.0.5.1=no; OpenSSH server (crypto policy DEFAULT)=no; libssh 0.12.2=no"
@@ -87,19 +88,19 @@ func TestReadinessFIPS(t *testing.T) {
 	for _, test := range []struct {
 		provider, openssl, tls string
 	}{
-		{"3.5.9", "yes", ReadyPartly}, // Java 25 is still no
-		{"3.0.7", "no", ReadyPartly},
+		{"3.5.9", "yes", hostreport.ReadyPartly}, // Java 25 is still no
+		{"3.0.7", "no", hostreport.ReadyPartly},
 	} {
 		report, found := redHat(hybridGroups, hybridKex, test.provider)
 		report.FIPSMode = sysconfig.FIPSOn
-		report.Libraries = append(report.Libraries, Library{Name: "OpenSSL", UpstreamVersion: "4.1.1", Path: "/usr/local/lib64/libcrypto.so.4",
+		report.Libraries = append(report.Libraries, hostreport.Library{Name: "OpenSSL", UpstreamVersion: "4.1.1", Path: "/usr/local/lib64/libcrypto.so.4",
 			FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "providers", "ML-KEM"}})
 		found = append(found, libfiles.Found{Name: "OpenSSL", Version: "4.1.1", Path: "/usr/local/lib64/libcrypto.so.4", ModulesDir: "/usr/local/lib64/ossl-modules"})
 		summariseReadiness(report, found, nil)
 		r := report.PQReadiness
 		want := "OpenSSL 3.5.9=" + test.openssl + "; GnuTLS 3.8.10=yes; NSS 3.124.0=yes; OpenSSL 4.1.1=yes; Java 25.0.5.1=no; " +
 			"OpenSSH server (crypto policy DEFAULT)=yes; libssh 0.12.2=yes"
-		if got := answers(r); got != want || r.TLS != test.tls || r.SSH != ReadyYes {
+		if got := answers(r); got != want || r.TLS != test.tls || r.SSH != hostreport.ReadyYes {
 			t.Errorf("provider %s:\n got %s (TLS %s, SSH %s)\nwant %s", test.provider, got, r.TLS, r.SSH, want)
 		}
 		if !strings.Contains(r.Parts[0].Why, "FIPS provider "+test.provider) {
@@ -112,16 +113,16 @@ func TestReadinessFIPS(t *testing.T) {
 // version; GnuTLS built without ML-KEM; a bundled copy found by the disk
 // search; Go programs.
 func TestReadinessDebian(t *testing.T) {
-	report := &Report{
-		Libraries: []Library{
+	report := &hostreport.Report{
+		Libraries: []hostreport.Library{
 			{Name: "GnuTLS", UpstreamVersion: "3.8.9", FoundBy: "library folder", Capabilities: []string{"TLS 1.3"}, Primitives: []string{"GnuTLS-without-ML-KEM"}},
 			{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/opt/app/libcrypto.so.1.1", FoundBy: "disk search", Capabilities: []string{"TLS 1.3"}},
 			{Name: "OpenSSL", UpstreamVersion: "3.0.16", FoundBy: "disk search", Description: libfiles.InsideNode, Path: "/usr/bin/node"},
 			{Name: "OpenSSL", UpstreamVersion: "1.1.1w", FoundBy: "disk search", Description: libfiles.InsideCryptography},
 			{Name: "LibreSSL", UpstreamVersion: "3.9.2", FoundBy: "library folder", Capabilities: []string{"TLS 1.3"}},
 		},
-		Packages: []Package{{Manager: "dpkg", Name: "openssh-server", Version: "1:10.0p1-7"}},
-		GoPrograms: []GoProgram{
+		Packages: []hostreport.Package{{Manager: "dpkg", Name: "openssh-server", Version: "1:10.0p1-7"}},
+		GoPrograms: []hostreport.GoProgram{
 			{Path: "/usr/bin/new", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"}},
 			{Path: "/usr/bin/old", GoVersion: "go1.23.1", UsesTLS: true, Primitives: []string{"Kyber-draft"}},
 			{Path: "/usr/bin/notls", GoVersion: "go1.25.3"},
@@ -131,7 +132,7 @@ func TestReadinessDebian(t *testing.T) {
 	r := report.PQReadiness
 	want := "GnuTLS 3.8.9=no; OpenSSL 1.1.1n (bundled copy)=no; OpenSSL 3.0.16 in node=no; LibreSSL 3.9.2=no; Go program new (go1.25.3)=yes; Go program old (go1.23.1)=no; " +
 		"OpenSSH server 10.0 (package openssh-server)=yes"
-	if got := answers(r); got != want || r.TLS != ReadyPartly || r.SSH != ReadyYes {
+	if got := answers(r); got != want || r.TLS != hostreport.ReadyPartly || r.SSH != hostreport.ReadyYes {
 		t.Errorf("\n got %s (TLS %s, SSH %s)\nwant %s", got, r.TLS, r.SSH, want)
 	}
 	if r.Parts[0].Why != "built without ML-KEM (no leancrypto or liboqs)" {
@@ -141,31 +142,31 @@ func TestReadinessDebian(t *testing.T) {
 
 // TestReadinessWindows: SChannel by its ML-KEM groups' status.
 func TestReadinessWindows(t *testing.T) {
-	group := func(status string) *SChannel {
-		return &SChannel{WindowsBuild: 26100, Groups: []SChannelEntry{
+	group := func(status string) *hostreport.SChannel {
+		return &hostreport.SChannel{WindowsBuild: 26100, Groups: []hostreport.SChannelEntry{
 			{Name: "x25519", Status: sysconfig.StatusEnabled, Primitives: []string{"X25519"}},
 			{Name: "X25519MLKEM768", Status: status, Primitives: []string{"X25519", "ML-KEM-768"}}}}
 	}
-	for status, want := range map[string]string{sysconfig.StatusEnabled: ReadyYes, sysconfig.StatusDisabled: ReadyNo} {
-		report := &Report{SChannel: group(status)}
+	for status, want := range map[string]string{sysconfig.StatusEnabled: hostreport.ReadyYes, sysconfig.StatusDisabled: hostreport.ReadyNo} {
+		report := &hostreport.Report{SChannel: group(status)}
 		summariseReadiness(report, nil, nil)
-		if r := report.PQReadiness; r.TLS != want || r.SSH != ReadyNone {
+		if r := report.PQReadiness; r.TLS != want || r.SSH != hostreport.ReadyNone {
 			t.Errorf("%s: TLS %s, SSH %s (%s)", status, r.TLS, r.SSH, answers(r))
 		}
 	}
 }
 
 func TestOverallAndUpstream(t *testing.T) {
-	parts := []PQPart{{Protocol: "TLS", PostQuantum: ReadyUnknown}}
-	if overall(parts, "TLS", false) != ReadyUnknown || overall(parts, "SSH", false) != ReadyNone {
+	parts := []hostreport.PQPart{{Protocol: "TLS", PostQuantum: hostreport.ReadyUnknown}}
+	if overall(parts, "TLS", false) != hostreport.ReadyUnknown || overall(parts, "SSH", false) != hostreport.ReadyNone {
 		t.Error("overall")
 	}
-	parts = append(parts, PQPart{Protocol: "TLS", PostQuantum: ReadyNo})
-	if overall(parts, "TLS", false) != ReadyNo {
+	parts = append(parts, hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo})
+	if overall(parts, "TLS", false) != hostreport.ReadyNo {
 		t.Error("none ready and one certainly not should be no")
 	}
-	parts = append(parts, PQPart{Protocol: "TLS", PostQuantum: ReadyYes})
-	if overall(parts, "TLS", false) != ReadyPartly {
+	parts = append(parts, hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes})
+	if overall(parts, "TLS", false) != hostreport.ReadyPartly {
 		t.Error("one ready should be partly")
 	}
 	for version, want := range map[string]string{"1:10.0p1-7": "10.0", "9.9p1-7.el10": "9.9", "9.6.p1": "9.6", "": ""} {
@@ -183,9 +184,9 @@ func TestPackageVersionIsLibrarys(t *testing.T) {
 			t.Errorf("%s", pkg)
 		}
 	}
-	report := &Report{Libraries: []Library{{Name: "NSS", FoundBy: "disk search"}}}
+	report := &hostreport.Report{Libraries: []hostreport.Library{{Name: "NSS", FoundBy: "disk search"}}}
 	summariseReadiness(report, nil, nil)
-	if got := answers(report.PQReadiness); got != "NSS (bundled copy)=unknown" || report.PQReadiness.TLS != ReadyUnknown {
+	if got := answers(report.PQReadiness); got != "NSS (bundled copy)=unknown" || report.PQReadiness.TLS != hostreport.ReadyUnknown {
 		t.Errorf("%s %s", got, report.PQReadiness.TLS)
 	}
 }
@@ -195,7 +196,7 @@ func TestPackageVersionIsLibrarys(t *testing.T) {
 // OpenSSH server's (on AlmaLinux 10 FIPS libssh has an ML-KEM exchange that
 // the OpenSSH server lacks).
 func TestReadinessOtherBackEnds(t *testing.T) {
-	mlkemGroup := []Algorithm{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}}
+	mlkemGroup := []hostreport.Algorithm{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}}
 	report, found := redHat(classicalGroups, classicalKex, "3.0.7")
 	report.CryptoPolicy.GnuTLSSet, report.CryptoPolicy.GnuTLSGroups = true, classicalGroups // GnuTLS: none
 	report.CryptoPolicy.NSSSet, report.CryptoPolicy.NSSGroups = true, mlkemGroup            // NSS: yes
@@ -214,7 +215,7 @@ func TestReadinessOtherBackEnds(t *testing.T) {
 // with what the program was built from only when that adds something, and
 // the reason says only why (for rustls, which provider decided it).
 func TestBuiltInNames(t *testing.T) {
-	report := &Report{Libraries: []Library{
+	report := &hostreport.Report{Libraries: []hostreport.Library{
 		{Name: "BoringSSL", Path: "/opt/google/chrome/chrome", Description: libfiles.InsideChromium,
 			Capabilities: []string{"ML-KEM"}, Primitives: []string{"x"}},
 		{Name: "BoringSSL", Path: "/usr/lib/claude-desktop/claude-desktop", Description: libfiles.InsideElectron + " 45.6.1",
