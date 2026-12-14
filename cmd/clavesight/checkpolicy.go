@@ -37,10 +37,10 @@ func checkPolicyUse(path, site string, pol *policy.Policy) error {
 
 	pol.TrackUse()
 	for _, record := range servers {
-		scanner.Reclassify(record.Server, pol)
+		scanner.Judge(record.Server, pol)
 	}
 	for _, record := range clients {
-		listener.Reclassify(record.Client, pol)
+		listener.Judge(record.Client, pol)
 	}
 	for _, record := range hosts {
 		hostscan.Reclassify(record.Host, pol)

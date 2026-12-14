@@ -164,6 +164,7 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 		}
 		failures = 0
 		report := handleClient(conn, listener.Addr().String(), listeningPort, options)
+		report.Verdicts = options.Policy.JudgeClient(report)
 		conn.Close()
 		if err := handle(report); err != nil {
 			return err
@@ -222,15 +223,12 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 			report.ProtocolDetection += "; the client then started TLS straight away, without the plain-text exchange"
 		}
 		report.TLS = tlsscan.ScanClient(accepted.Reader, accepted.Writer)
-		options.Policy.ApplyTLSClient(report.TLS)
 	case protocol == ProtocolTLS:
 		report.Protocol = protocol
 		report.TLS = tlsscan.ScanClient(reader, conn)
-		options.Policy.ApplyTLSClient(report.TLS)
 	case protocol == ProtocolSSH:
 		report.Protocol = protocol
 		report.SSH = sshscan.ScanClient(reader, conn)
-		options.Policy.ApplySSHClient(report.SSH)
 	}
 	return report
 }
@@ -356,7 +354,7 @@ func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		report.Protocol = ProtocolIKE
 		report.ProtocolDetection = how
 		report.IKE = ikeReport
-		options.Policy.ApplyIKEClient(report.IKE)
+		report.Verdicts = options.Policy.JudgeClient(report)
 		handled++
 		if err := handle(report); err != nil {
 			return err
@@ -365,16 +363,9 @@ func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Clien
 	return nil
 }
 
-// Reclassify classifies a client report again with a policy; see
-// scanner.Reclassify.
-func Reclassify(report *netreport.Client, pol *policy.Policy) {
-	if report.TLS != nil {
-		pol.ApplyTLSClient(report.TLS)
-	}
-	if report.SSH != nil {
-		pol.ApplySSHClient(report.SSH)
-	}
-	if report.IKE != nil {
-		pol.ApplyIKEClient(report.IKE)
-	}
+// Judge judges a client report with a policy, and keeps the verdicts with
+// it (report.Verdicts). It is used on reports read back from a results
+// file (clavesight -check-policy).
+func Judge(report *netreport.Client, pol *policy.Policy) {
+	report.Verdicts = pol.JudgeClient(report)
 }

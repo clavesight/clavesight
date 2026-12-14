@@ -42,13 +42,11 @@ func scanSQLServer(report *netreport.Server, template *tlsscan.Scanner, pol *pol
 		return starttls.Negotiate(conn, starttls.MSSQL, "")
 	}
 	tds7Report := tds7.Scan()
-	pol.ApplyTLS(tds7Report)
 
 	// TDS 8.0: plain TLS from the first byte, so nothing to prepare.
 	strict := *template
 	strict.Prepare = nil
 	strictReport := strict.Scan()
-	pol.ApplyTLS(strictReport)
 
 	tds7Works := acceptedAnyVersion(tds7Report)
 	strictWorks := acceptedAnyVersion(strictReport)

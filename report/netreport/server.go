@@ -54,6 +54,10 @@ type Server struct {
 	RedirectScan        *Server              `json:"redirect_scan,omitempty"`
 	QUICScan            *Server              `json:"quic_scan,omitempty"`
 	Policy              *policyinfo.Info     `json:"policy"`
+
+	// Verdicts is what the policy says about this report (see
+	// ServerVerdicts). A redirect or QUIC scan has its own.
+	Verdicts *ServerVerdicts `json:"-"`
 }
 
 // Target says what was scanned.

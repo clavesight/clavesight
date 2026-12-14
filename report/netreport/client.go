@@ -32,6 +32,10 @@ type Client struct {
 	IKE                *ikereport.ClientReport `json:"ike,omitempty"`
 	Problems           []string                `json:"problems"`
 	Policy             *policyinfo.Info        `json:"policy"`
+
+	// Verdicts is what the policy says about this report (see
+	// ClientVerdicts).
+	Verdicts *ClientVerdicts `json:"-"`
 }
 
 // ClientAddress says where a connection came from.

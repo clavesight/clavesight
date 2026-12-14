@@ -87,6 +87,7 @@ var notProtocols = map[string]bool{
 	"RedirectScan": true, // a whole report of its own
 	"QUICScan":     true, // a whole report of its own
 	"Policy":       true,
+	"Verdicts":     true, // the policy's judgement of the others
 }
 
 func oldTLS() *tlsreport.Report {
@@ -150,10 +151,10 @@ func TestServerProtocolsReachEveryReport(t *testing.T) {
 			// CBOM.
 			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.Build(emptyServer())), asJSON(t, cbom.Build(report)))
 
-			// Reclassify (used by -from) gives it a verdict.
-			scanner.Reclassify(report, policy.Default())
-			if !strings.Contains(asJSON(t, report), `classification":"`) {
-				t.Error("scanner.Reclassify: nothing was classified")
+			// Judging it (as -check-policy does) gives it a verdict.
+			scanner.Judge(report, policy.Default())
+			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
+				t.Error("scanner.Judge: nothing was judged")
 			}
 
 			// Readiness report.
@@ -203,7 +204,7 @@ func TestEveryClientProtocolHasASample(t *testing.T) {
 	for _, sample := range clientSamples {
 		sampled[sample.field] = true
 	}
-	checkFieldsCovered(t, reflect.TypeOf(netreport.Client{}), sampled, map[string]bool{"Policy": true})
+	checkFieldsCovered(t, reflect.TypeOf(netreport.Client{}), sampled, map[string]bool{"Policy": true, "Verdicts": true})
 }
 
 func TestClientProtocolsReachEveryReport(t *testing.T) {
@@ -225,9 +226,9 @@ func TestClientProtocolsReachEveryReport(t *testing.T) {
 				t.Errorf("CBOM: the client is not described as a client of kind %s", sample.field)
 			}
 
-			listener.Reclassify(report, policy.Default())
-			if !strings.Contains(asJSON(t, report), `classification":"`) {
-				t.Error("listener.Reclassify: nothing was classified")
+			listener.Judge(report, policy.Default())
+			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
+				t.Error("listener.Judge: nothing was judged")
 			}
 
 			record := results.NewClientRecord(report, results.Origin{}, "")

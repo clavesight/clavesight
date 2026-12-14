@@ -58,6 +58,8 @@ import (
 
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/report/policyinfo"
+
+	"github.com/clavesight/clavesight/report/judgement"
 )
 
 // Classifications.
@@ -208,11 +210,9 @@ type Policy struct {
 	usage *usage
 }
 
-// Verdict is the result of classifying one algorithm.
-type Verdict struct {
-	Classification string
-	Reason         string
-}
+// Verdict is the result of classifying one algorithm (see package
+// judgement, where it is defined, so the reports can hold it).
+type Verdict = judgement.Verdict
 
 // DefaultJSON returns the built-in policy file's text.
 func DefaultJSON() []byte {
@@ -499,10 +499,10 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// A rule for this exact algorithm wins.
 	if rule, found := p.Algorithms[protocol][name]; found {
 		p.noteUse("algorithms", protocol, name)
-		return Verdict{rule.Classification, rule.Reason}
+		return Verdict{Classification: rule.Classification, Reason: rule.Reason}
 	}
 	if len(primitives) == 0 {
-		return Verdict{Unclassified, "not covered by the policy"}
+		return Verdict{Classification: Unclassified, Reason: "not covered by the policy"}
 	}
 
 	// Otherwise: the worst of the primitives. Unknown primitives are
@@ -544,9 +544,9 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// An unknown primitive makes the result "unclassified", unless a
 	// known one already makes it non-compliant.
 	if len(unknown) > 0 && worst != NonCompliant {
-		return Verdict{Unclassified, "not covered by the policy: " + strings.Join(unknown, ", ")}
+		return Verdict{Classification: Unclassified, Reason: "not covered by the policy: " + strings.Join(unknown, ", ")}
 	}
-	return Verdict{worst, joinReasons(reasons)}
+	return Verdict{Classification: worst, Reason: joinReasons(reasons)}
 }
 
 // ruleFor finds the rule for a primitive used in the given way: the most

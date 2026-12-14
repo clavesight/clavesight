@@ -84,6 +84,5 @@ search:
 	s := &tlsscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName,
 		Timeout: options.Timeout, Dial: dialer(network, protect, options.Timeout)}
 	report.TLS = s.Scan()
-	options.Policy.ApplyTLS(report.TLS)
 	return nil
 }

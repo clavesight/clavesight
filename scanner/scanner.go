@@ -204,6 +204,7 @@ func Scan(options Options) (*netreport.Server, error) {
 		if err := scanOpenVPN(report, options, address); err != nil {
 			return nil, err
 		}
+		report.Verdicts = options.Policy.JudgeServer(report)
 		report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
 		return report, nil
 	}
@@ -212,6 +213,8 @@ func Scan(options Options) (*netreport.Server, error) {
 		return nil, err
 	}
 	runScan(report, options, address)
+	// The redirect and QUIC scans, if any, were judged by their own Scan.
+	report.Verdicts = options.Policy.JudgeServer(report)
 
 	report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
 	return report, nil
@@ -290,7 +293,6 @@ func runScan(report *netreport.Server, options Options, address string) {
 			}
 		}
 		report.TLS = s.Scan()
-		options.Policy.ApplyTLS(report.TLS)
 		// A plain TLS server may be a web server that sends visitors
 		// elsewhere: check (see redirect.go).
 		if report.StartTLS == "" && acceptedAnyVersion(report.TLS) {
@@ -300,18 +302,14 @@ func runScan(report *netreport.Server, options Options, address string) {
 	case ProtocolSSH:
 		s := &sshscan.Scanner{Address: address, Timeout: options.Timeout}
 		report.SSH = s.Scan()
-		options.Policy.ApplySSH(report.SSH)
 	case ProtocolVNC:
 		s := &vncscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 		report.VNC, report.TLS = s.Scan()
-		options.Policy.ApplyVNC(report.VNC)
 		if report.TLS != nil {
-			options.Policy.ApplyTLS(report.TLS)
 		}
 	case ProtocolDTLS:
 		s := &dtlsscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 		report.TLS = s.Scan()
-		options.Policy.ApplyTLS(report.TLS)
 	case ProtocolQUIC:
 		s := &quicscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 		report.TLS = s.Scan()
@@ -319,7 +317,6 @@ func runScan(report *netreport.Server, options Options, address string) {
 			// Nothing spoke QUIC: perhaps it is DTLS (see dtlsInstead).
 			dtlsInstead(report, options, address)
 		}
-		options.Policy.ApplyTLS(report.TLS)
 		// Say what actually answered, rather than guessing from the port.
 		names := []string{}
 		for _, application := range s.Applications {
@@ -335,15 +332,12 @@ func runScan(report *netreport.Server, options Options, address string) {
 			NATTraversal: options.Port == "4500",
 		}
 		report.IKE = s.Scan()
-		options.Policy.ApplyIKE(report.IKE)
 	case ProtocolOracle:
 		s := &oraclescan.Scanner{Address: address, Timeout: options.Timeout}
 		report.Oracle = s.Scan()
-		options.Policy.ApplyOracle(report.Oracle)
 	case ProtocolPPTP:
 		s := &pptpscan.Scanner{Address: address, Timeout: options.Timeout}
 		report.PPTP = s.Scan()
-		options.Policy.ApplyPPTP(report.PPTP)
 	}
 }
 
@@ -582,36 +576,16 @@ func lookUpHost(host string) (string, error) {
 	return addresses[0], nil
 }
 
-// Reclassify classifies a report again with a policy, as when the report
-// was made. It is used on reports read back from a results file, to see
-// which rules of a policy they would use (clavesight -check-policy); the
-// report is changed, so pass a copy that is not kept.
-func Reclassify(report *netreport.Server, pol *policy.Policy) {
-	if report.TLS != nil {
-		pol.ApplyTLS(report.TLS)
-	}
-	if report.TLSStrict != nil {
-		pol.ApplyTLS(report.TLSStrict)
-	}
-	if report.SSH != nil {
-		pol.ApplySSH(report.SSH)
-	}
-	if report.VNC != nil {
-		pol.ApplyVNC(report.VNC)
-	}
-	if report.IKE != nil {
-		pol.ApplyIKE(report.IKE)
-	}
-	if report.Oracle != nil {
-		pol.ApplyOracle(report.Oracle)
-	}
-	if report.PPTP != nil {
-		pol.ApplyPPTP(report.PPTP)
-	}
+// Judge judges a server's report with a policy, and keeps the verdicts
+// with it (report.Verdicts), and those of a redirect or QUIC scan with
+// theirs. A scan judges its report when it is done; this is for reports
+// read back from a results file (clavesight -check-policy).
+func Judge(report *netreport.Server, pol *policy.Policy) {
+	report.Verdicts = pol.JudgeServer(report)
 	if report.RedirectScan != nil {
-		Reclassify(report.RedirectScan, pol)
+		Judge(report.RedirectScan, pol)
 	}
 	if report.QUICScan != nil {
-		Reclassify(report.QUICScan, pol)
+		Judge(report.QUICScan, pol)
 	}
 }
