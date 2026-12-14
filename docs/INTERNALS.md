@@ -18,6 +18,7 @@ report, not only read it. How to run the program is in the
 6. [What is in use, and why two checks are made](#what-is-in-use-and-why-two-checks-are-made)
 7. [Results, history and the CBOM](#results-history-and-the-cbom)
 8. [What clavesight does not do](#what-clavesight-does-not-do)
+9. [How clavesight is tested](#how-clavesight-is-tested)
 
 ---
 
@@ -464,3 +465,31 @@ assemblies. Those are the cases the running check exists to cover.
 - It does not read users' own SSH settings, users' certificate stores on
   Windows, or browsers' own certificate databases.
 - It does not log in to other machines to scan them: run it on each one.
+
+---
+
+## How clavesight is tested
+
+- **Tests:** `go test ./...` runs every test. The network tests start
+  their own small servers and clients on the computer's own loopback
+  address, and the host-scan tests build sample machines in temporary
+  folders, so no network, test machine or other outside service is
+  needed. Real products are tried by hand; the results are in
+  [PROTOCOLS.md](PROTOCOLS.md).
+- **Fuzz tests:** everything clavesight reads comes from somewhere it does
+  not control: a server's or a client's messages, files on a scanned
+  machine (where any user may have written them), and results files that
+  people keep and edit. Each reader has a fuzz test (the `Fuzz...`
+  functions in the `fuzz_test.go` files), which feeds it random changes of
+  real messages or files, to find input that makes it crash, hang or use
+  too much memory. `go test ./...` runs each one only on its starting
+  inputs, which takes milliseconds. To search for new problems, run one
+  at a time for as long as you like, for example:
+
+  ```sh
+  go test ./protocols/tlsscan -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 10m
+  ```
+
+  An input that causes a problem is saved in the package's
+  `testdata/fuzz` folder. Keep it there once the problem is fixed: from
+  then on `go test ./...` tries it every time.
