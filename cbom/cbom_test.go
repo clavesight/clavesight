@@ -1388,3 +1388,31 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildHostWithPartsMissing: a host record from a damaged or hand-edited
+// results file may lack a key that a fresh scan always fills in. The CBOM
+// is still made, and lists each item.
+func TestBuildHostWithPartsMissing(t *testing.T) {
+	report := &hostscan.Report{Mode: "host", Machine: hostscan.Machine{HostName: "web01", OS: "linux"},
+		// A certificate without its public key.
+		CertificateFiles: []hostscan.CertificateFile{{Path: "/etc/app.crt", Owner: "machine", Format: "PEM",
+			Subject: "CN=app", SHA256Fingerprint: strings.Repeat("6", 64)}},
+		// A signing key with neither a fingerprint nor the file it is in.
+		SigningKeys: []hostscan.SigningKey{{Manager: "pkg", Algorithm: "RSA", Bits: 4096}},
+		// Secure Boot keys without their public keys, one of each kind.
+		SecureBoot: &hostscan.SecureBootReport{Keys: []hostscan.SecureBootKey{
+			{Variable: "db", Kind: "X.509", Subject: "CN=Signer", SHA256Fingerprint: strings.Repeat("7", 64)},
+			{Variable: "MokListRT", Kind: "RSA-2048", SHA256Fingerprint: strings.Repeat("8", 64)},
+		}},
+	}
+	bom := BuildHost(report)
+	properties := map[string]int{}
+	for _, property := range bom.Metadata.Component.Properties {
+		properties[property.Name]++
+	}
+	for name, want := range map[string]int{"clavesight:certificate-file": 1, "clavesight:secure-boot-key": 2} {
+		if properties[name] != want {
+			t.Errorf("%d %s properties, want %d", properties[name], name, want)
+		}
+	}
+}

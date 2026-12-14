@@ -353,6 +353,18 @@ func (b *builder) addMachineCertificates(certificates []hostscan.MachineCertific
 	}
 }
 
+// keyOrNone gives the public key a host report describes, or an empty one
+// if the report has none. A key that could not be read comes with a
+// "not read" reason instead, so a missing one means a damaged or
+// hand-edited results file: the certificate is still listed, with nothing
+// known about its key.
+func keyOrNone(key *tlsscan.PublicKeyReport) tlsscan.PublicKeyReport {
+	if key == nil {
+		return tlsscan.PublicKeyReport{}
+	}
+	return *key
+}
+
 // addCertificateFiles adds the certificates found in files by the disk
 // search, or in the machine's other Windows certificate stores, and says
 // on the machine where each is (clavesight:certificate-file, or
@@ -372,7 +384,7 @@ func (b *builder) addCertificateFiles(files []hostscan.CertificateFile) {
 				notBefore:          c.NotBefore,
 				notAfter:           c.NotAfter,
 				serialNumber:       c.SerialNumber,
-				key:                *c.PublicKey,
+				key:                keyOrNone(c.PublicKey),
 				signatureAlgorithm: c.SignatureAlgorithm,
 				fingerprint:        c.SHA256Fingerprint,
 			})
@@ -444,7 +456,7 @@ func (b *builder) addSigningKeys(keys []hostscan.SigningKey) {
 				name = "signing subkey of " + name
 			}
 			id := k.Fingerprint
-			if id == "" { // a pkg "pubkey" file: named by its file
+			if id == "" && len(k.TrustedBy) > 0 { // a pkg "pubkey" file: named by its file
 				id = k.TrustedBy[0].File
 			}
 			ref := b.addPublicKey(publicKey{
@@ -492,7 +504,7 @@ func (b *builder) addSecureBoot(s *hostscan.SecureBootReport) {
 		case k.Kind == "RSA-2048":
 			ref := b.addPublicKey(publicKey{
 				ref: "secure-boot-key:" + k.SHA256Fingerprint, name: "Secure Boot " + k.Variable + " RSA key",
-				id: k.SHA256Fingerprint, algorithm: "RSA", bits: k.PublicKey.Bits,
+				id: k.SHA256Fingerprint, algorithm: "RSA", bits: keyOrNone(k.PublicKey).Bits,
 			})
 			text = ref + " in " + k.Variable
 		default:
@@ -503,7 +515,7 @@ func (b *builder) addSecureBoot(s *hostscan.SecureBootReport) {
 				notBefore:          k.NotBefore,
 				notAfter:           k.NotAfter,
 				serialNumber:       k.SerialNumber,
-				key:                *k.PublicKey,
+				key:                keyOrNone(k.PublicKey),
 				signatureAlgorithm: k.SignatureAlgorithm,
 				fingerprint:        k.SHA256Fingerprint,
 			})

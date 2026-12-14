@@ -439,21 +439,28 @@ func printFromResults(path, site, format string, compact bool) error {
 		fmt.Fprintf(os.Stderr, "; %s whose latest scan failed", wording.Count(len(failed), "target"))
 	}
 	fmt.Fprintln(os.Stderr, ".")
+	return writeFromResults(os.Stdout, servers, clients, hosts, failed, path, format, compact)
+}
+
+// writeFromResults writes what printFromResults prints, from the newest
+// records (as results.Latest picks them) to w. source names where they came
+// from, for the report.
+func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool) error {
 	if format == "cbom" {
-		return printJSON(cbom.BuildEnvironment(servers, clients, hosts, failed, path), compact)
+		return writeJSON(w, cbom.BuildEnvironment(servers, clients, hosts, failed, source), compact)
 	}
-	report := estate.Build(servers, clients, hosts, failed, path)
+	report := estate.Build(servers, clients, hosts, failed, source)
 	switch format {
 	case "html":
-		return estate.WriteHTML(os.Stdout, report)
+		return estate.WriteHTML(w, report)
 	case "csv":
-		return estate.WriteCSV(os.Stdout, report)
+		return estate.WriteCSV(w, report)
 	case "markdown":
-		return output.WriteReadinessMarkdown(os.Stdout, report)
+		return output.WriteReadinessMarkdown(w, report)
 	case "json":
-		return printJSON(report, compact)
+		return writeJSON(w, report, compact)
 	}
-	return output.WriteReadinessText(os.Stdout, report)
+	return output.WriteReadinessText(w, report)
 }
 
 // listen runs listening mode: it waits for clients on address and prints
@@ -569,7 +576,12 @@ func printPolicyWarnings(p *policy.Policy) {
 // printJSON prints the report (or CBOM) as JSON, indented unless compact
 // is true.
 func printJSON(report any, compact bool) error {
-	encoder := json.NewEncoder(os.Stdout)
+	return writeJSON(os.Stdout, report, compact)
+}
+
+// writeJSON is printJSON, writing to w.
+func writeJSON(w io.Writer, report any, compact bool) error {
+	encoder := json.NewEncoder(w)
 	if !compact {
 		encoder.SetIndent("", "  ")
 	}
