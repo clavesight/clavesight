@@ -258,6 +258,19 @@ func Scan(options Options) (*Report, error) {
 		return report, nil
 	}
 
+	if err := chooseProtocol(report, options, address); err != nil {
+		return nil, err
+	}
+	runScan(report, options, address)
+
+	report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
+	return report, nil
+}
+
+// chooseProtocol fills in the report's protocol, how it was chosen, and the
+// service's name: from what the user asked for, or else by looking at the
+// server (or its port number).
+func chooseProtocol(report *Report, options Options, address string) error {
 	// Which protocol?
 	switch {
 	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolSSH || options.Protocol == ProtocolIKE || options.Protocol == ProtocolOracle || options.Protocol == ProtocolPPTP || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
@@ -281,13 +294,13 @@ func Scan(options Options) (*Report, error) {
 			protocol, startTLS = ProtocolDTLS, ""
 			how = "guessed from the port number (nothing answers over TCP, and this is a usual DTLS port); use -protocol to override"
 		case err != nil:
-			return nil, err
+			return err
 		}
 		report.Protocol = protocol
 		report.StartTLS = startTLS
 		report.ProtocolDetection = how
 	default:
-		return nil, fmt.Errorf("unknown protocol %q (use one of: %s)", options.Protocol, strings.Join(AllProtocols(), ", "))
+		return fmt.Errorf("unknown protocol %q (use one of: %s)", options.Protocol, strings.Join(AllProtocols(), ", "))
 	}
 
 	// Give it a readable name.
@@ -296,8 +309,12 @@ func Scan(options Options) (*Report, error) {
 	if guessedFromPort && !strings.Contains(report.ProtocolDetection, "port number") {
 		report.ProtocolDetection += "; service name guessed from the port number"
 	}
+	return nil
+}
 
-	// Run the scan.
+// runScan scans with the protocol chosen, puts its results in the report and
+// classifies them with the policy.
+func runScan(report *Report, options Options, address string) {
 	switch report.Protocol {
 	case ProtocolTLS:
 		s := &tlsscan.Scanner{
@@ -378,9 +395,6 @@ func Scan(options Options) (*Report, error) {
 		report.PPTP = s.Scan()
 		options.Policy.ApplyPPTP(report.PPTP)
 	}
-
-	report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
-	return report, nil
 }
 
 // acceptedAnyVersion says whether a TLS scan got as far as a handshake
