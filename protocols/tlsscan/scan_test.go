@@ -55,7 +55,7 @@ func startTestServer(t *testing.T, config *tls.Config) string {
 }
 
 // makeCertificate creates a self-signed certificate for the given key.
-func makeCertificate(t *testing.T, key crypto.Signer, name string) tls.Certificate {
+func makeCertificate(t testing.TB, key crypto.Signer, name string) tls.Certificate {
 	t.Helper()
 
 	template := &x509.Certificate{
@@ -76,7 +76,7 @@ func makeCertificate(t *testing.T, key crypto.Signer, name string) tls.Certifica
 
 // testServerConfig returns a server setup with an ECDSA P-256 and an RSA
 // 2048-bit certificate, accepting TLS 1.2 and 1.3.
-func testServerConfig(t *testing.T) *tls.Config {
+func testServerConfig(t testing.TB) *tls.Config {
 	t.Helper()
 
 	ecdsaKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
