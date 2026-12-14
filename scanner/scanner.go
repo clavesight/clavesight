@@ -28,7 +28,6 @@ import (
 
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/dtlsscan"
-	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/openvpn"
 	"github.com/clavesight/clavesight/protocols/oraclescan"
@@ -38,6 +37,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
+	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/vncreport"
@@ -212,7 +212,7 @@ type Report struct {
 	IKE                 *ikescan.Report      `json:"ike,omitempty"`
 	Oracle              *oraclereport.Report `json:"oracle,omitempty"`
 	PPTP                *pptpreport.Report   `json:"pptp,omitempty"`
-	HTTPS               *httpcheck.Report    `json:"https_check,omitempty"`
+	HTTPS               *httpreport.Report   `json:"https_check,omitempty"`
 	HTTPSNote           string               `json:"https_check_note,omitempty"`
 	RedirectScan        *Report              `json:"redirect_scan,omitempty"`
 	QUICScan            *Report              `json:"quic_scan,omitempty"`

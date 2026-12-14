@@ -17,15 +17,9 @@ package httpcheck
 // away.
 
 import (
+	"github.com/clavesight/clavesight/report/httpreport"
 	"regexp"
 	"strings"
-)
-
-// The kinds of redirect, for Report.LocationSource.
-const (
-	SourceHTTP        = "http"
-	SourceMetaRefresh = "meta-refresh"
-	SourceJavaScript  = "javascript"
 )
 
 // maxPageBytes is how much of a page is read. Redirecting pages are tiny;
@@ -70,7 +64,7 @@ func findPageRedirect(page string) (string, string) {
 		}
 		content := firstGroup(contentAttribute.FindStringSubmatch(tag))
 		if match := refreshURL.FindStringSubmatch(content); match != nil && usable(match[1]) {
-			return match[1], SourceMetaRefresh
+			return match[1], httpreport.SourceMetaRefresh
 		}
 		// A refresh tag without an address only reloads the same page.
 	}
@@ -80,7 +74,7 @@ func findPageRedirect(page string) (string, string) {
 		for _, pattern := range []*regexp.Regexp{scriptAssignment, scriptCall} {
 			for _, match := range pattern.FindAllStringSubmatch(script, -1) {
 				if target := firstGroup(match); usable(target) {
-					return target, SourceJavaScript
+					return target, httpreport.SourceJavaScript
 				}
 			}
 		}
@@ -109,18 +103,4 @@ func usable(target string) bool {
 	lower := strings.ToLower(target)
 	return target != "" && !strings.HasPrefix(target, "#") &&
 		!strings.HasPrefix(lower, "javascript:") && !strings.HasPrefix(lower, "about:")
-}
-
-// SourceText describes how a redirect was found, for the text report and
-// the CBOM, for example "an HTTP redirect".
-func SourceText(source string) string {
-	switch source {
-	case SourceHTTP:
-		return "an HTTP redirect"
-	case SourceMetaRefresh:
-		return "a meta refresh tag in the page"
-	case SourceJavaScript:
-		return "JavaScript in the page (read, not run, so a well-founded guess)"
-	}
-	return source
 }

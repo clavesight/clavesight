@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/vncreport"
@@ -104,7 +104,7 @@ func (b *builder) addRedirects(report *scanner.Report, hop int) {
 	check := report.HTTPS
 	text := check.Requested + ": " + check.Status
 	if check.Location != "" {
-		text += ", redirects to " + check.Location + " (found in " + httpcheck.SourceText(check.LocationSource) + ")"
+		text += ", redirects to " + check.Location + " (found in " + httpreport.SourceText(check.LocationSource) + ")"
 	}
 	if check.RedirectNote != "" {
 		text += " (" + check.RedirectNote + ")"

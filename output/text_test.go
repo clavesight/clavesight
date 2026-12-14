@@ -13,10 +13,10 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/vncreport"
@@ -276,14 +276,14 @@ func TestWriteTextRedirect(t *testing.T) {
 		Service: "HTTPS (TLS)",
 		Policy:  &policy.Info{Name: "Test policy", Source: "built-in"},
 		TLS:     &tlsscan.Report{},
-		HTTPS: &httpcheck.Report{Requested: "https://vpn.example.test/", Status: "302 Found",
+		HTTPS: &httpreport.Report{Requested: "https://vpn.example.test/", Status: "302 Found",
 			Location: "https://gw2.example.test/portal", LocationSource: "javascript", RedirectNote: "scanned: see the redirect target's report"},
 		RedirectScan: &scanner.Report{
 			Target:            scanner.Target{Host: "gw2.example.test", Port: "443", IPAddress: "192.0.2.2"},
 			ProtocolDetection: "followed an HTTPS redirect from vpn.example.test port 443",
 			Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
 			TLS:               &tlsscan.Report{},
-			HTTPS:             &httpcheck.Report{Requested: "https://gw2.example.test/", Status: "200 OK"},
+			HTTPS:             &httpreport.Report{Requested: "https://gw2.example.test/", Status: "200 OK"},
 		},
 	}
 	var out bytes.Buffer
@@ -317,7 +317,7 @@ func TestWriteTextQUIC(t *testing.T) {
 		Service: "HTTPS (TLS)",
 		Policy:  &policy.Info{Name: "Test policy", Source: "built-in"},
 		TLS:     tcp,
-		HTTPS: &httpcheck.Report{Requested: "https://www.example.test/", Status: "200 OK",
+		HTTPS: &httpreport.Report{Requested: "https://www.example.test/", Status: "200 OK",
 			HTTP3: `h3=":443"; ma=86400`, HTTP3Note: "scanned: see the QUIC report"},
 		QUICScan: &scanner.Report{
 			Target:            scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},

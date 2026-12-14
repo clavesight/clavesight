@@ -2,6 +2,7 @@ package httpcheck
 
 import (
 	"crypto/tls"
+	"github.com/clavesight/clavesight/report/httpreport"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -34,7 +35,7 @@ func TestRedirect(t *testing.T) {
 	checker := checkerFor(t, server.Listener.Addr().String())
 	report := checker.Check()
 	want := "https://www.example.test:" + checker.Port + "/login"
-	if report.Problem != "" || report.Status != "302 Found" || report.Location != want || report.LocationSource != SourceHTTP {
+	if report.Problem != "" || report.Status != "302 Found" || report.Location != want || report.LocationSource != httpreport.SourceHTTP {
 		t.Errorf("got %+v, want status 302 and location %s", report, want)
 	}
 }

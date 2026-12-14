@@ -13,10 +13,10 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/results"
@@ -626,7 +626,7 @@ func TestFollowedRedirect(t *testing.T) {
 		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
 		KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{group}},
 	}
-	report.HTTPS = &httpcheck.Report{Requested: "https://server.test/", Status: "302 Found",
+	report.HTTPS = &httpreport.Report{Requested: "https://server.test/", Status: "302 Found",
 		Location: "https://gw.server.test/", LocationSource: "meta-refresh", RedirectNote: "scanned: see the redirect target's report"}
 	next := baseReport()
 	next.Target = scanner.Target{Host: "gw.server.test", Port: "443", IPAddress: "192.0.2.2"}
@@ -635,7 +635,7 @@ func TestFollowedRedirect(t *testing.T) {
 		KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{group}},
 		NonCompliant:     []string{"TLS 1.2 is old"},
 	}
-	next.HTTPS = &httpcheck.Report{Requested: "https://gw.server.test/", Status: "200 OK"}
+	next.HTTPS = &httpreport.Report{Requested: "https://gw.server.test/", Status: "200 OK"}
 	report.RedirectScan = next
 
 	bom := Build(report)
@@ -673,7 +673,7 @@ func TestQUICScan(t *testing.T) {
 	}
 	report := baseReport()
 	report.TLS = tls13()
-	report.HTTPS = &httpcheck.Report{Requested: "https://server.test/", Status: "200 OK",
+	report.HTTPS = &httpreport.Report{Requested: "https://server.test/", Status: "200 OK",
 		HTTP3: `h3=":443"`, HTTP3Note: "scanned: see the QUIC report"}
 	quic := baseReport()
 	quic.Target = scanner.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"}

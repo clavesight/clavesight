@@ -20,11 +20,11 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/httpcheck"
 	"github.com/clavesight/clavesight/protocols/ikescan"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/vncreport"
@@ -155,7 +155,7 @@ func writeReport(text *document, report *scanner.Report) {
 
 // writeHTTPS writes the result of the web request made after a TLS scan,
 // including where a redirect points and whether it was scanned.
-func writeHTTPS(text *document, report *httpcheck.Report) {
+func writeHTTPS(text *document, report *httpreport.Report) {
 	section(text, "HTTPS REQUEST")
 	rows := [][]string{
 		{"Requested:", report.Requested},
@@ -163,7 +163,7 @@ func writeHTTPS(text *document, report *httpcheck.Report) {
 	}
 	if report.Location != "" {
 		rows = append(rows, []string{"Redirects to:", report.Location})
-		rows = append(rows, []string{"Found in:", httpcheck.SourceText(report.LocationSource)})
+		rows = append(rows, []string{"Found in:", httpreport.SourceText(report.LocationSource)})
 	}
 	if report.RedirectNote != "" {
 		rows = append(rows, []string{"Redirect:", report.RedirectNote})

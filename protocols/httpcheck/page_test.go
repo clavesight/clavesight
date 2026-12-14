@@ -1,6 +1,7 @@
 package httpcheck
 
 import (
+	"github.com/clavesight/clavesight/report/httpreport"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,17 +12,17 @@ func TestFindPageRedirect(t *testing.T) {
 		page, target, source string
 	}{
 		// Meta refresh tags, in their usual variations.
-		{`<html><head><meta http-equiv="refresh" content="0; url=/portal/"></head></html>`, "/portal/", SourceMetaRefresh},
-		{`<META HTTP-EQUIV=Refresh CONTENT="5;URL='https://gw.example.com/'">`, "https://gw.example.com/", SourceMetaRefresh},
-		{`<meta content="0;url=https://gw.example.com/x" http-equiv="refresh" />`, "https://gw.example.com/x", SourceMetaRefresh},
+		{`<html><head><meta http-equiv="refresh" content="0; url=/portal/"></head></html>`, "/portal/", httpreport.SourceMetaRefresh},
+		{`<META HTTP-EQUIV=Refresh CONTENT="5;URL='https://gw.example.com/'">`, "https://gw.example.com/", httpreport.SourceMetaRefresh},
+		{`<meta content="0;url=https://gw.example.com/x" http-equiv="refresh" />`, "https://gw.example.com/x", httpreport.SourceMetaRefresh},
 		{`<meta http-equiv="refresh" content="30">`, "", ""}, // reloads the same page
 		{`<meta name="description" content="url=/nope">`, "", ""},
 
 		// JavaScript.
-		{`<script>window.location = "/portal/";</script>`, "/portal/", SourceJavaScript},
-		{`<script type="text/javascript">document.location.replace("/+CSCOE+/logon.html");</script>`, "/+CSCOE+/logon.html", SourceJavaScript},
-		{"<script>\n  location.href='https://gw.example.com/'\n</script>", "https://gw.example.com/", SourceJavaScript},
-		{`<script>top.location.assign('https://gw.example.com/')</script>`, "https://gw.example.com/", SourceJavaScript},
+		{`<script>window.location = "/portal/";</script>`, "/portal/", httpreport.SourceJavaScript},
+		{`<script type="text/javascript">document.location.replace("/+CSCOE+/logon.html");</script>`, "/+CSCOE+/logon.html", httpreport.SourceJavaScript},
+		{"<script>\n  location.href='https://gw.example.com/'\n</script>", "https://gw.example.com/", httpreport.SourceJavaScript},
+		{`<script>top.location.assign('https://gw.example.com/')</script>`, "https://gw.example.com/", httpreport.SourceJavaScript},
 		{`<script>if (location.href == "https://x/") {}</script>`, "", ""},     // a comparison
 		{`<script>window.location = base + "/portal";</script>`, "", ""},       // built from pieces
 		{`<script>window.location = "/start" + path;</script>`, "", ""},        // built from pieces
@@ -30,7 +31,7 @@ func TestFindPageRedirect(t *testing.T) {
 		{`<script>var mylocation = "/nope";</script>`, "", ""},                 // a different variable
 
 		// A meta refresh wins over JavaScript.
-		{`<script>location = "/js";</script><meta http-equiv="refresh" content="0;url=/meta">`, "/meta", SourceMetaRefresh},
+		{`<script>location = "/js";</script><meta http-equiv="refresh" content="0;url=/meta">`, "/meta", httpreport.SourceMetaRefresh},
 		{`<html><body>Hello</body></html>`, "", ""},
 	}
 	for _, test := range tests {
@@ -50,7 +51,7 @@ func TestPageRedirectMadeAbsolute(t *testing.T) {
 	checker := checkerFor(t, server.Listener.Addr().String())
 	report := checker.Check()
 	want := "https://www.example.test:" + checker.Port + "/+CSCOE+/logon.html"
-	if report.Status != "200 OK" || report.Location != want || report.LocationSource != SourceJavaScript {
+	if report.Status != "200 OK" || report.Location != want || report.LocationSource != httpreport.SourceJavaScript {
 		t.Errorf("got %+v, want location %s from JavaScript", report, want)
 	}
 }
