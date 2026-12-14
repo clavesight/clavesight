@@ -48,9 +48,9 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/wording"
 )
 
@@ -963,7 +963,7 @@ func (b *builder) addSChannel(s *hostscan.SChannel) {
 				continue
 			}
 			cs := CipherSuite{Name: suite.Name, Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives)}
-			if _, id, _, found := tlsscan.CipherSuiteByName(suite.Name); found {
+			if _, id, _, found := tlsreport.CipherSuiteByName(suite.Name); found {
 				cs.Identifiers = suiteIdentifiers(fmt.Sprintf("0x%04X", id))
 			}
 			suites = append(suites, cs)
@@ -1014,7 +1014,7 @@ func (b *builder) addProvides(report *hostscan.Report) {
 	tlsGroups := func() []string {
 		refs := []string{}
 		for _, name := range providedTLSGroups {
-			canonical, primitives, _ := tlsscan.GroupByName(name)
+			canonical, primitives, _ := tlsreport.GroupByName(name)
 			refs = append(refs, b.addAlgorithm(algorithm{name: canonical, role: roleKeyExchange, primitives: primitives}))
 		}
 		return refs

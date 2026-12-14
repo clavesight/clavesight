@@ -1,4 +1,4 @@
-package tlsscan
+package tlsreport
 
 // This file holds the "dictionary" of TLS numbers the scanner knows about.
 //
@@ -23,26 +23,26 @@ import (
 
 // TLS protocol version numbers, as they appear in TLS messages.
 const (
-	versionSSL30 uint16 = 0x0300 // only seen from old clients (listening mode)
-	versionTLS10 uint16 = 0x0301
-	versionTLS11 uint16 = 0x0302
-	versionTLS12 uint16 = 0x0303
-	versionTLS13 uint16 = 0x0304
+	VersionSSL30 uint16 = 0x0300 // only seen from old clients (listening mode)
+	VersionTLS10 uint16 = 0x0301
+	VersionTLS11 uint16 = 0x0302
+	VersionTLS12 uint16 = 0x0303
+	VersionTLS13 uint16 = 0x0304
 )
 
-// allVersions lists the versions we test, oldest first.
-var allVersions = []uint16{versionTLS10, versionTLS11, versionTLS12, versionTLS13}
+// AllVersions lists the versions we test, oldest first.
+var AllVersions = []uint16{VersionTLS10, VersionTLS11, VersionTLS12, VersionTLS13}
 
-// versionName turns a version number into its everyday name.
-func versionName(version uint16) string {
+// VersionName turns a version number into its everyday name.
+func VersionName(version uint16) string {
 	switch version {
-	case versionTLS10:
+	case VersionTLS10:
 		return "TLS 1.0"
-	case versionTLS11:
+	case VersionTLS11:
 		return "TLS 1.1"
-	case versionTLS12:
+	case VersionTLS12:
 		return "TLS 1.2"
-	case versionTLS13:
+	case VersionTLS13:
 		return "TLS 1.3"
 	}
 	return fmt.Sprintf("unknown version 0x%04X", version)
@@ -77,14 +77,14 @@ func versionName(version uint16) string {
 //
 // Authentication "none" means an anonymous suite: the server proves
 // nothing about who it is.
-type cipherSuiteInfo struct {
+type CipherSuiteInfo struct {
 	ID             uint16
 	Name           string
 	KeyExchange    string
 	Authentication string
 }
 
-// offerRank says how early a careful client would offer a TLS 1.0 to 1.2
+// OfferRank says how early a careful client would offer a TLS 1.0 to 1.2
 // suite: the lower the number, the earlier. In order of importance:
 //
 //  1. suites that are weak whatever the key exchange (RC4, 3DES, DES, export,
@@ -95,7 +95,7 @@ type cipherSuiteInfo struct {
 //  4. AES-256 and ChaCha20 before AES-128 (the built-in policy prefers them).
 //
 // Suites that rank the same keep the order they have in the list below.
-func offerRank(suite cipherSuiteInfo) int {
+func OfferRank(suite CipherSuiteInfo) int {
 	name := suite.Name
 	weak := 0
 	for _, word := range []string{"NULL", "anon", "EXPORT", "RC4", "RC2", "3DES", "_DES_", "IDEA", "MD5"} {
@@ -124,18 +124,18 @@ func offerRank(suite cipherSuiteInfo) int {
 	return weak*1000 + cipher*100 + exchange*10 + smaller
 }
 
-// The suites are offered best first (see offerRank), so that a server that
+// The suites are offered best first (see OfferRank), so that a server that
 // follows the client's order shows what a careful client is given.
 func init() {
-	sort.SliceStable(legacyCipherSuites, func(i, j int) bool {
-		return offerRank(legacyCipherSuites[i]) < offerRank(legacyCipherSuites[j])
+	sort.SliceStable(LegacyCipherSuites, func(i, j int) bool {
+		return OfferRank(LegacyCipherSuites[i]) < OfferRank(LegacyCipherSuites[j])
 	})
 }
 
-// legacyCipherSuites are the TLS 1.0 to 1.2 suites we test for. The list
+// LegacyCipherSuites are the TLS 1.0 to 1.2 suites we test for. The list
 // includes old and weak suites on purpose: finding them is part of the job.
-// They are offered best first (see offerRank).
-var legacyCipherSuites = []cipherSuiteInfo{
+// They are offered best first (see OfferRank).
+var LegacyCipherSuites = []CipherSuiteInfo{
 	// Ephemeral elliptic-curve Diffie-Hellman, ECDSA certificate.
 	{0xC02B, "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", "ECDHE", "ECDSA"},
 	{0xC02C, "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384", "ECDHE", "ECDSA"},
@@ -245,7 +245,7 @@ var legacyCipherSuites = []cipherSuiteInfo{
 	{0xC019, "TLS_ECDH_anon_WITH_AES_256_CBC_SHA", "ECDHE", "none"},
 }
 
-// pskCipherSuites are the pre-shared key (PSK) suites. A server that uses
+// PSKCipherSuites are the pre-shared key (PSK) suites. A server that uses
 // them has no certificate: client and server already share a secret.
 //
 // They are offered only when scanning DTLS (Scanner.Datagram), where PSK is
@@ -256,7 +256,7 @@ var legacyCipherSuites = []cipherSuiteInfo{
 //
 // Key exchange "PSK" uses the shared secret alone, so it has no public-key
 // cryptography. "ECDHE_PSK" and "DHE_PSK" add a Diffie-Hellman exchange.
-var pskCipherSuites = []cipherSuiteInfo{
+var PSKCipherSuites = []CipherSuiteInfo{
 	// Shared secret only.
 	{0xCCAB, "TLS_PSK_WITH_CHACHA20_POLY1305_SHA256", "PSK", "PSK"},
 	{0x00A8, "TLS_PSK_WITH_AES_128_GCM_SHA256", "PSK", "PSK"},
@@ -298,20 +298,20 @@ var pskCipherSuites = []cipherSuiteInfo{
 	{0x0091, "TLS_DHE_PSK_WITH_AES_256_CBC_SHA", "DHE_PSK", "PSK"},
 }
 
-// findLegacyCipherSuite looks up a suite by number. The second result is
+// FindLegacyCipherSuite looks up a suite by number. The second result is
 // false if we do not know the suite.
-func findLegacyCipherSuite(id uint16) (cipherSuiteInfo, bool) {
-	for _, suite := range legacyCipherSuites {
+func FindLegacyCipherSuite(id uint16) (CipherSuiteInfo, bool) {
+	for _, suite := range LegacyCipherSuites {
 		if suite.ID == id {
 			return suite, true
 		}
 	}
-	for _, suite := range pskCipherSuites {
+	for _, suite := range PSKCipherSuites {
 		if suite.ID == id {
 			return suite, true
 		}
 	}
-	return cipherSuiteInfo{}, false
+	return CipherSuiteInfo{}, false
 }
 
 // In TLS 1.3 a cipher suite covers only the symmetric encryption and the
@@ -320,37 +320,37 @@ func findLegacyCipherSuite(id uint16) (cipherSuiteInfo, bool) {
 // lists. The suites are still listed in the report, for completeness, with
 // these labels in place of a key exchange and authentication.
 const (
-	tls13KeyExchangeLabel    = "see TLS 1.3 groups"
-	tls13AuthenticationLabel = "see TLS 1.3 signature schemes"
+	TLS13KeyExchangeLabel    = "see TLS 1.3 groups"
+	TLS13AuthenticationLabel = "see TLS 1.3 signature schemes"
 )
 
-// tls13CipherSuites are the five TLS 1.3 suites.
-var tls13CipherSuites = []cipherSuiteInfo{
-	{0x1302, "TLS_AES_256_GCM_SHA384", tls13KeyExchangeLabel, tls13AuthenticationLabel},
-	{0x1303, "TLS_CHACHA20_POLY1305_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
-	{0x1301, "TLS_AES_128_GCM_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
-	{0x1304, "TLS_AES_128_CCM_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
-	{0x1305, "TLS_AES_128_CCM_8_SHA256", tls13KeyExchangeLabel, tls13AuthenticationLabel},
+// TLS13CipherSuites are the five TLS 1.3 suites.
+var TLS13CipherSuites = []CipherSuiteInfo{
+	{0x1302, "TLS_AES_256_GCM_SHA384", TLS13KeyExchangeLabel, TLS13AuthenticationLabel},
+	{0x1303, "TLS_CHACHA20_POLY1305_SHA256", TLS13KeyExchangeLabel, TLS13AuthenticationLabel},
+	{0x1301, "TLS_AES_128_GCM_SHA256", TLS13KeyExchangeLabel, TLS13AuthenticationLabel},
+	{0x1304, "TLS_AES_128_CCM_SHA256", TLS13KeyExchangeLabel, TLS13AuthenticationLabel},
+	{0x1305, "TLS_AES_128_CCM_8_SHA256", TLS13KeyExchangeLabel, TLS13AuthenticationLabel},
 }
 
-// tls13CipherSuiteIDs returns the numbers of the TLS 1.3 suites.
-func tls13CipherSuiteIDs() []uint16 {
+// TLS13CipherSuiteIDs returns the numbers of the TLS 1.3 suites.
+func TLS13CipherSuiteIDs() []uint16 {
 	ids := []uint16{}
-	for _, suite := range tls13CipherSuites {
+	for _, suite := range TLS13CipherSuites {
 		ids = append(ids, suite.ID)
 	}
 	return ids
 }
 
-// findTLS13CipherSuite looks up a TLS 1.3 suite by number. The second result
+// FindTLS13CipherSuite looks up a TLS 1.3 suite by number. The second result
 // is false if we do not know the suite.
-func findTLS13CipherSuite(id uint16) (cipherSuiteInfo, bool) {
-	for _, suite := range tls13CipherSuites {
+func FindTLS13CipherSuite(id uint16) (CipherSuiteInfo, bool) {
+	for _, suite := range TLS13CipherSuites {
 		if suite.ID == id {
 			return suite, true
 		}
 	}
-	return cipherSuiteInfo{}, false
+	return CipherSuiteInfo{}, false
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +360,7 @@ func findTLS13CipherSuite(id uint16) (cipherSuiteInfo, bool) {
 // A "group" is the mathematical setting used for key exchange: an elliptic
 // curve, a finite-field Diffie-Hellman group, or a post-quantum algorithm
 // (ML-KEM), possibly combined with a classical curve ("hybrid").
-type groupInfo struct {
+type GroupInfo struct {
 	ID   uint16
 	Name string
 	Type string
@@ -379,11 +379,11 @@ const (
 	groupPreStandardPQ   = "ML-KEM under a pre-standard number"
 )
 
-// tls13Groups are the groups we test for TLS 1.3. They are offered in this
+// TLS13Groups are the groups we test for TLS 1.3. They are offered in this
 // order, best first, as a careful client would: post-quantum, then the sound
 // classical groups, then the weak or obsolete ones. A server that follows the
 // client's order therefore shows what such a client is given.
-var tls13Groups = []groupInfo{
+var TLS13Groups = []GroupInfo{
 	{0x11EC, "X25519MLKEM768", groupHybridPQ, []string{"X25519", "ML-KEM-768"}},
 	{0x11EB, "SecP256r1MLKEM768", groupHybridPQ, []string{"P-256", "ML-KEM-768"}},
 	{0x11ED, "SecP384r1MLKEM1024", groupHybridPQ, []string{"P-384", "ML-KEM-1024"}},
@@ -408,8 +408,8 @@ var tls13Groups = []groupInfo{
 	{0x0104, "ffdhe8192", groupFiniteField, []string{"FFDH-8192"}},
 }
 
-// legacyCurves are the elliptic curves we test for ECDHE in TLS 1.0 to 1.2.
-var legacyCurves = []groupInfo{
+// LegacyCurves are the elliptic curves we test for ECDHE in TLS 1.0 to 1.2.
+var LegacyCurves = []GroupInfo{
 	{0x001D, "x25519", groupEllipticCurve, []string{"X25519"}},
 	{0x001E, "x448", groupEllipticCurve, []string{"X448"}},
 	{0x0017, "secp256r1 (P-256)", groupEllipticCurve, []string{"P-256"}},
@@ -423,14 +423,14 @@ var legacyCurves = []groupInfo{
 	{0x0013, "secp192r1", groupEllipticCurve, []string{"P-192"}},
 }
 
-// preStandardGroups are numbers some software gave pure ML-KEM before
+// PreStandardGroups are numbers some software gave pure ML-KEM before
 // IANA assigned 0x0200-0x0202. They are never offered by the scan (no
 // server is expected to choose them), only named when a client offers
 // one, so it is classified rather than "unknown": a server that knows
 // only the standard numbers will not choose them, so the client gets no
 // post-quantum key exchange from them. They are not counted as
 // post-quantum, like the Kyber draft.
-var preStandardGroups = []groupInfo{
+var PreStandardGroups = []GroupInfo{
 	// Bouncy Castle 1.80 and older (org.bouncycastle.tls.NamedGroup):
 	// the numbers spell the size. 1.81 moved to IANA's numbers.
 	{0x0512, "MLKEM512 (pre-standard number)", groupPreStandardPQ, []string{"Pre-standard-ML-KEM"}},
@@ -445,14 +445,14 @@ var preStandardGroups = []groupInfo{
 
 // Group numbers we need to refer to by name in the code.
 const (
-	groupX25519    uint16 = 0x001D
-	groupSecp256r1 uint16 = 0x0017
-	groupSecp384r1 uint16 = 0x0018
-	groupSecp521r1 uint16 = 0x0019
+	GroupX25519    uint16 = 0x001D
+	GroupSecp256r1 uint16 = 0x0017
+	GroupSecp384r1 uint16 = 0x0018
+	GroupSecp521r1 uint16 = 0x0019
 )
 
-// groupIDs returns just the numbers from a list of groups.
-func groupIDs(groups []groupInfo) []uint16 {
+// GroupIDs returns just the numbers from a list of groups.
+func GroupIDs(groups []GroupInfo) []uint16 {
 	ids := []uint16{}
 	for _, group := range groups {
 		ids = append(ids, group.ID)
@@ -466,7 +466,7 @@ func groupIDs(groups []groupInfo) []uint16 {
 
 // A signature scheme is how the server signs the handshake to prove it owns
 // the private key behind its certificate. TLS 1.2 and 1.3 negotiate these.
-type signatureSchemeInfo struct {
+type SignatureSchemeInfo struct {
 	ID   uint16
 	Name string
 	// Primitives are the building blocks the scheme is made of, used to
@@ -474,8 +474,8 @@ type signatureSchemeInfo struct {
 	Primitives []string
 }
 
-// signatureSchemes are the schemes we test, newest and strongest first.
-var signatureSchemes = []signatureSchemeInfo{
+// SignatureSchemes are the schemes we test, newest and strongest first.
+var SignatureSchemes = []SignatureSchemeInfo{
 	{0x0904, "mldsa44", []string{"ML-DSA-44"}},
 	{0x0905, "mldsa65", []string{"ML-DSA-65"}},
 	{0x0906, "mldsa87", []string{"ML-DSA-87"}},
@@ -514,7 +514,7 @@ var signatureSchemes = []signatureSchemeInfo{
 // well sign with it. Reporting P-256 there would be wrong.
 var curveOnlyInTLS13 = map[uint16]bool{0x0403: true, 0x0503: true, 0x0603: true}
 
-// describeTLS12Scheme describes a signature scheme as used in TLS 1.2.
+// DescribeTLS12Scheme describes a signature scheme as used in TLS 1.2.
 // Most schemes mean the same as in TLS 1.3. The three in curveOnlyInTLS13
 // get a different name, so they are not mixed up with the TLS 1.3 meaning
 // in the policy or the CBOM, and their curve primitive is replaced by
@@ -525,8 +525,8 @@ var curveOnlyInTLS13 = map[uint16]bool{0x0403: true, 0x0503: true, 0x0603: true}
 // "ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, using the server's
 // P-384 key)" and "ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, on any
 // curve)". A policy rule for one of these schemes must use the name as shown.
-func describeTLS12Scheme(scheme signatureSchemeInfo, keyCurve string) SchemeReport {
-	report := SchemeReport{ID: hexID(scheme.ID), Name: scheme.Name, Primitives: scheme.Primitives}
+func DescribeTLS12Scheme(scheme SignatureSchemeInfo, keyCurve string) SchemeReport {
+	report := SchemeReport{ID: HexID(scheme.ID), Name: scheme.Name, Primitives: scheme.Primitives}
 	if !curveOnlyInTLS13[scheme.ID] {
 		return report
 	}
@@ -550,10 +550,10 @@ func describeTLS12Scheme(scheme signatureSchemeInfo, keyCurve string) SchemeRepo
 	return report
 }
 
-// signatureSchemeIDs returns the numbers of every scheme we know.
-func signatureSchemeIDs() []uint16 {
+// SignatureSchemeIDs returns the numbers of every scheme we know.
+func SignatureSchemeIDs() []uint16 {
 	ids := []uint16{}
-	for _, scheme := range signatureSchemes {
+	for _, scheme := range SignatureSchemes {
 		ids = append(ids, scheme.ID)
 	}
 	return ids
@@ -563,30 +563,9 @@ func signatureSchemeIDs() []uint16 {
 // Small helpers
 // ---------------------------------------------------------------------------
 
-// hexID formats a TLS number the way the standards documents write it.
-func hexID(id uint16) string {
+// HexID formats a TLS number the way the standards documents write it.
+func HexID(id uint16) string {
 	return fmt.Sprintf("0x%04X", id)
-}
-
-// containsID reports whether a list of numbers contains the given number.
-func containsID(list []uint16, id uint16) bool {
-	for _, item := range list {
-		if item == id {
-			return true
-		}
-	}
-	return false
-}
-
-// removeID returns the list without the given number.
-func removeID(list []uint16, id uint16) []uint16 {
-	result := []uint16{}
-	for _, item := range list {
-		if item != id {
-			result = append(result, item)
-		}
-	}
-	return result
 }
 
 // ---------------------------------------------------------------------------
@@ -597,12 +576,12 @@ func removeID(list []uint16, id uint16) []uint16 {
 // such as "P-256" or "SHA-1". These functions say which building blocks each
 // TLS algorithm is made of. They describe facts, not policy.
 
-// cipherSuitePrimitives works out the building blocks of a cipher suite.
+// CipherSuitePrimitives works out the building blocks of a cipher suite.
 //
 // Cipher suite names are systematic, so most of the work is reading the
 // name: for example TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 is ECDHE key
 // exchange, RSA authentication, AES-128 in GCM mode, and SHA-256.
-func cipherSuitePrimitives(suite cipherSuiteInfo) []string {
+func CipherSuitePrimitives(suite CipherSuiteInfo) []string {
 	primitives := []string{}
 
 	// Key exchange and authentication (not part of TLS 1.3 suites).
@@ -705,15 +684,15 @@ func cipherSuitePrimitives(suite cipherSuiteInfo) []string {
 	return primitives
 }
 
-// versionPrimitives gives the building block for a TLS version, such as
+// VersionPrimitives gives the building block for a TLS version, such as
 // "TLS-1.2".
-func versionPrimitives(version uint16) []string {
-	return []string{strings.ReplaceAll(versionName(version), " ", "-")}
+func VersionPrimitives(version uint16) []string {
+	return []string{strings.ReplaceAll(VersionName(version), " ", "-")}
 }
 
-// ffdhPrimitive names a finite-field Diffie-Hellman group by its size,
+// FFDHPrimitive names a finite-field Diffie-Hellman group by its size,
 // rounded down to a standard size: a 2050-bit prime counts as "FFDH-2048".
-func ffdhPrimitive(bits int) string {
+func FFDHPrimitive(bits int) string {
 	sizes := []int{8192, 6144, 4096, 3072, 2048, 1536, 1024, 768}
 	for _, size := range sizes {
 		if bits >= size {
@@ -723,30 +702,34 @@ func ffdhPrimitive(bits int) string {
 	return "FFDH-below-768"
 }
 
+// dtlsPrimitives are the building blocks of the DTLS versions. DTLS 1.0 and
+// 1.2 are also named by the Windows settings, so the policy knows them.
+var dtlsPrimitives = []string{"DTLS-1.0", "DTLS-1.2", "DTLS-1.3"}
+
 // AllPrimitives lists every building block any TLS algorithm we test can
 // be made of. The tests use it to check the built-in policy covers them all.
 func AllPrimitives() []string {
 	all := append([]string{"SSL-3.0"}, dtlsPrimitives...) // SSL 3.0 only from clients: see describeOfferedVersion
-	for _, version := range allVersions {
-		all = append(all, versionPrimitives(version)...)
+	for _, version := range AllVersions {
+		all = append(all, VersionPrimitives(version)...)
 	}
-	for _, suite := range legacyCipherSuites {
-		all = append(all, cipherSuitePrimitives(suite)...)
+	for _, suite := range LegacyCipherSuites {
+		all = append(all, CipherSuitePrimitives(suite)...)
 	}
-	for _, suite := range tls13CipherSuites {
-		all = append(all, cipherSuitePrimitives(suite)...)
+	for _, suite := range TLS13CipherSuites {
+		all = append(all, CipherSuitePrimitives(suite)...)
 	}
-	for _, suite := range pskCipherSuites {
-		all = append(all, cipherSuitePrimitives(suite)...)
+	for _, suite := range PSKCipherSuites {
+		all = append(all, CipherSuitePrimitives(suite)...)
 	}
-	for _, group := range append(append(append([]groupInfo{}, tls13Groups...), legacyCurves...), preStandardGroups...) {
+	for _, group := range append(append(append([]GroupInfo{}, TLS13Groups...), LegacyCurves...), PreStandardGroups...) {
 		all = append(all, group.Primitives...)
 	}
-	for _, scheme := range signatureSchemes {
+	for _, scheme := range SignatureSchemes {
 		all = append(all, scheme.Primitives...)
 	}
 	for _, bits := range []int{512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192} {
-		all = append(all, ffdhPrimitive(bits))
+		all = append(all, FFDHPrimitive(bits))
 	}
 	return all
 }
@@ -757,20 +740,20 @@ func AllPrimitives() []string {
 // uses the list to catch a misspelt one.
 func AllAlgorithmNames() []string {
 	names := []string{"SSL 3.0", "DTLS 1.0", "DTLS 1.2", "DTLS 1.3"} // SSL 3.0 only from clients
-	for _, version := range allVersions {
-		names = append(names, versionName(version))
+	for _, version := range AllVersions {
+		names = append(names, VersionName(version))
 	}
-	for _, list := range [][]cipherSuiteInfo{legacyCipherSuites, tls13CipherSuites, pskCipherSuites} {
+	for _, list := range [][]CipherSuiteInfo{LegacyCipherSuites, TLS13CipherSuites, PSKCipherSuites} {
 		for _, suite := range list {
 			names = append(names, suite.Name)
 		}
 	}
-	for _, list := range [][]groupInfo{tls13Groups, legacyCurves, preStandardGroups} {
+	for _, list := range [][]GroupInfo{TLS13Groups, LegacyCurves, PreStandardGroups} {
 		for _, group := range list {
 			names = append(names, group.Name)
 		}
 	}
-	for _, scheme := range signatureSchemes {
+	for _, scheme := range SignatureSchemes {
 		names = append(names, scheme.Name)
 	}
 	return names
@@ -780,21 +763,21 @@ func AllAlgorithmNames() []string {
 // signature schemes the tables above know, best first within each kind.
 // The reports use it to put their findings in a fixed order, so that they
 // do not depend on the order a client or server sent. The tables are
-// already best first (the TLS 1.0 to 1.2 suites are sorted by offerRank);
+// already best first (the TLS 1.0 to 1.2 suites are sorted by OfferRank);
 // the versions are written out here newest first.
 func BestFirst() []string {
 	names := []string{"TLS 1.3", "TLS 1.2", "TLS 1.1", "TLS 1.0", "SSL 3.0", "DTLS 1.3", "DTLS 1.2", "DTLS 1.0"}
-	for _, list := range [][]cipherSuiteInfo{tls13CipherSuites, legacyCipherSuites, pskCipherSuites} {
+	for _, list := range [][]CipherSuiteInfo{TLS13CipherSuites, LegacyCipherSuites, PSKCipherSuites} {
 		for _, suite := range list {
 			names = append(names, suite.Name)
 		}
 	}
-	for _, list := range [][]groupInfo{tls13Groups, legacyCurves, preStandardGroups} {
+	for _, list := range [][]GroupInfo{TLS13Groups, LegacyCurves, PreStandardGroups} {
 		for _, group := range list {
 			names = append(names, group.Name)
 		}
 	}
-	for _, scheme := range signatureSchemes {
+	for _, scheme := range SignatureSchemes {
 		names = append(names, scheme.Name)
 	}
 	return names

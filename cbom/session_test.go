@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // TestSessionFeatureProperties checks that each feature goes on the
@@ -12,7 +12,7 @@ import (
 // out.
 func TestSessionFeatureProperties(t *testing.T) {
 	yes, no := true, false
-	f := &tlsscan.SessionFeatures{
+	f := &tlsreport.SessionFeatures{
 		TestedWith:           "TLS 1.2",
 		ExtendedMasterSecret: &yes,
 		SecureRenegotiation:  &yes,
@@ -38,7 +38,7 @@ func TestSessionFeatureProperties(t *testing.T) {
 		t.Errorf("no features: got %v", got)
 	}
 
-	client := clientSessionFeatureProperties(tlsscan.ClientSessionFeatures{ExtendedMasterSecret: true, Compression: []string{"none"}})
+	client := clientSessionFeatureProperties(tlsreport.ClientSessionFeatures{ExtendedMasterSecret: true, Compression: []string{"none"}})
 	if client[0] != (Property{"clavesight:extended-master-secret", "offered"}) || client[2] != (Property{"clavesight:encrypt-then-mac", "not offered"}) ||
 		client[len(client)-1] != (Property{"clavesight:compression", "offered: none"}) {
 		t.Errorf("client: got %v", client)

@@ -1,4 +1,4 @@
-package tlsscan
+package tlsreport
 
 // This file defines the shape of a TLS *client* report: what a client
 // offered when it connected to clavesight in listening mode (see
@@ -87,5 +87,5 @@ type KeyShareReport struct {
 // IsTLS13 says whether a cipher suite is a TLS 1.3 suite. Clients offer
 // TLS 1.3 suites and older ones in a single list.
 func (s CipherSuiteReport) IsTLS13() bool {
-	return s.KeyExchange == tls13KeyExchangeLabel
+	return s.KeyExchange == TLS13KeyExchangeLabel
 }

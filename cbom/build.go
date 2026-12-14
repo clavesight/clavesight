@@ -9,12 +9,12 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/protocols/starttls"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
@@ -388,7 +388,7 @@ func labelled(label string, items []string) []string {
 // addTLS adds a protocol component for each supported TLS version, with
 // the groups, signature schemes and certificates it uses. mode is empty
 // for ordinary TLS (see tlsMode).
-func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
+func (b *builder) addTLS(report *tlsreport.Report, mode tlsMode) {
 	// TLS 1.3 and the older versions negotiate key exchange and
 	// signatures separately, so they get separate lists.
 	tls13 := []string{}
@@ -492,7 +492,7 @@ func (b *builder) addTLS(report *tlsscan.Report, mode tlsMode) {
 
 // addTLSCertificates adds every certificate, including the rest of each
 // chain, and returns the bom-refs of the servers' own certificates.
-func (b *builder) addTLSCertificates(certificates []tlsscan.CertificateReport) []string {
+func (b *builder) addTLSCertificates(certificates []tlsreport.CertificateReport) []string {
 	refs := []string{}
 	for _, c := range certificates {
 		refs = append(refs, b.addX509(x509Certificate{

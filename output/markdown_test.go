@@ -15,8 +15,8 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -74,20 +74,20 @@ func tlsExample() *scanner.Report {
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
 		Policy:            &policy.Info{Name: "Test policy", Version: "1", Source: "built-in"},
-		TLS: &tlsscan.Report{
+		TLS: &tlsreport.Report{
 			NonCompliant: []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
-			ProtocolVersions: []tlsscan.VersionReport{
+			ProtocolVersions: []tlsreport.VersionReport{
 				{Version: "TLS 1.2", Supported: true, Classification: "acceptable"},
 				{Version: "TLS 1.0", Supported: false},
 			},
-			KeyExchange: tlsscan.KeyExchangeReport{
-				TLS13Groups: []tlsscan.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum", Classification: "recommended"}},
+			KeyExchange: tlsreport.KeyExchangeReport{
+				TLS13Groups: []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum", Classification: "recommended"}},
 			},
-			CipherSuites: []tlsscan.CipherSuiteListing{{
+			CipherSuites: []tlsreport.CipherSuiteListing{{
 				Version: "TLS 1.2",
-				Suites:  []tlsscan.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", KeyExchange: "ECDHE", Authentication: "RSA"}},
+				Suites:  []tlsreport.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", KeyExchange: "ECDHE", Authentication: "RSA"}},
 			}},
-			Certificates: []tlsscan.CertificateReport{{
+			Certificates: []tlsreport.CertificateReport{{
 				Subject:           "CN=example.test",
 				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
 				VerificationError: "x509: certificate signed by unknown authority",
@@ -145,7 +145,7 @@ func TestWriteMarkdownHostileTLS(t *testing.T) {
 	report.TLS.Certificates[0].Issuer = hostile
 	report.TLS.Certificates[0].DNSNames = []string{hostile}
 	report.TLS.Certificates[0].VerificationError = hostile
-	report.TLS.Certificates[0].Chain = []tlsscan.ChainCertReport{{Subject: hostile, Issuer: hostile}}
+	report.TLS.Certificates[0].Chain = []tlsreport.ChainCertReport{{Subject: hostile, Issuer: hostile}}
 
 	var out strings.Builder
 	if err := WriteMarkdown(&out, report); err != nil {

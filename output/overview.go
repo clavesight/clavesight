@@ -18,9 +18,9 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/quicscan"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -32,7 +32,7 @@ type overview struct {
 
 // postQuantumGroupNames lists the post-quantum TLS 1.3 groups, and says
 // whether a classical group is accepted as well.
-func postQuantumGroupNames(groups []tlsscan.GroupReport) (names []string, classical bool) {
+func postQuantumGroupNames(groups []tlsreport.GroupReport) (names []string, classical bool) {
 	for _, group := range groups {
 		if group.IsPostQuantum() {
 			names = append(names, group.Name)
@@ -46,7 +46,7 @@ func postQuantumGroupNames(groups []tlsscan.GroupReport) (names []string, classi
 // oldVersionAccepted is true if the server accepts any version older than
 // TLS 1.3 (or DTLS 1.3). Those versions have no post-quantum key exchange,
 // so a client that cannot do TLS 1.3 gets a classical one.
-func oldVersionAccepted(versions []tlsscan.VersionReport) bool {
+func oldVersionAccepted(versions []tlsreport.VersionReport) bool {
 	for _, version := range versions {
 		if version.Supported && !strings.HasSuffix(version.Version, " 1.3") {
 			return true
@@ -56,7 +56,7 @@ func oldVersionAccepted(versions []tlsscan.VersionReport) bool {
 }
 
 // summarise works out the two summary lines for a TLS report.
-func summarise(report *tlsscan.Report) overview {
+func summarise(report *tlsreport.Report) overview {
 	return summariseTLSWith(report, false)
 }
 
@@ -64,7 +64,7 @@ func summarise(report *tlsscan.Report) overview {
 // server among others: otherWays is true when the server also accepts
 // connections that do not go through this TLS (a VNC server's other
 // security types), which count as classical key exchange.
-func summariseTLSWith(report *tlsscan.Report, otherWays bool) overview {
+func summariseTLSWith(report *tlsreport.Report, otherWays bool) overview {
 	names, classicalGroup := postQuantumGroupNames(report.KeyExchange.TLS13Groups)
 	post, classicalScheme := signatureKinds(report.SignatureSchemes.TLS13)
 	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions) || otherWays
@@ -90,7 +90,7 @@ func summariseTLSWith(report *tlsscan.Report, otherWays bool) overview {
 }
 
 // anyVersionAccepted says whether the server accepted any version at all.
-func anyVersionAccepted(versions []tlsscan.VersionReport) bool {
+func anyVersionAccepted(versions []tlsreport.VersionReport) bool {
 	for _, version := range versions {
 		if version.Supported {
 			return true
@@ -151,7 +151,7 @@ func firstWord(line string) string {
 // go through the TLS the scan examined; every other type (no encryption,
 // a password, RSA-AES, anonymous TLS) is a classical way in. A server
 // with no TLS at all is exposed.
-func summariseVNC(report *vncreport.Report, tls *tlsscan.Report) overview {
+func summariseVNC(report *vncreport.Report, tls *tlsreport.Report) overview {
 	if len(report.SecurityTypes) == 0 {
 		return overview{"unknown (no security types were read)", "unknown"}
 	}
@@ -274,7 +274,7 @@ func summariseIKE(report *ikereport.Report) overview {
 //     certificates or host keys from the server.
 
 // summariseTLSClient works out the two summary lines for a TLS client.
-func summariseTLSClient(report *tlsscan.ClientReport) overview {
+func summariseTLSClient(report *tlsreport.ClientReport) overview {
 	names, classicalAccepted := postQuantumGroupNames(report.Groups)
 	for _, version := range report.ProtocolVersions {
 		if !strings.HasSuffix(version.Version, " 1.3") {

@@ -42,6 +42,7 @@ import (
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -207,9 +208,9 @@ type Report struct {
 	ProtocolDetection   string               `json:"protocol_detection"`
 	ScanStarted         time.Time            `json:"scan_started"`
 	ScanDurationSeconds float64              `json:"scan_duration_seconds"`
-	TLS                 *tlsscan.Report      `json:"tls,omitempty"`
+	TLS                 *tlsreport.Report    `json:"tls,omitempty"`
 	VNC                 *vncreport.Report    `json:"vnc,omitempty"`
-	TLSStrict           *tlsscan.Report      `json:"tls_strict,omitempty"`
+	TLSStrict           *tlsreport.Report    `json:"tls_strict,omitempty"`
 	SSH                 *sshreport.Report    `json:"ssh,omitempty"`
 	IKE                 *ikereport.Report    `json:"ike,omitempty"`
 	Oracle              *oraclereport.Report `json:"oracle,omitempty"`
@@ -404,7 +405,7 @@ func runScan(report *Report, options Options, address string) {
 
 // acceptedAnyVersion says whether a TLS scan got as far as a handshake
 // with at least one TLS version.
-func acceptedAnyVersion(report *tlsscan.Report) bool {
+func acceptedAnyVersion(report *tlsreport.Report) bool {
 	for _, version := range report.ProtocolVersions {
 		if version.Supported {
 			return true

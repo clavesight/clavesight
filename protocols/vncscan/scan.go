@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -152,7 +153,7 @@ func veNCryptSubtypes(conn net.Conn) ([]uint32, error) {
 
 // Scan lists the server's security types. The second result describes the
 // one TLS handshake made, or is nil if there was none.
-func (s *Scanner) Scan() (*vncreport.Report, *tlsscan.Report) {
+func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
@@ -180,7 +181,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsscan.Report) {
 
 	// VeNCrypt is only a wrapper: list what is inside it, and make the TLS
 	// handshake, on this first connection.
-	var throughTLS *tlsscan.Report
+	var throughTLS *tlsreport.Report
 	if slices.Contains(types, vncreport.TypeVeNCrypt) && version != "3.3" {
 		subtypes := []uint32{}
 		if _, err = conn.Write([]byte{vncreport.TypeVeNCrypt}); err == nil {
@@ -246,7 +247,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsscan.Report) {
 
 // handshake picks a VeNCrypt subtype with a certificate and makes one TLS
 // handshake.
-func (s *Scanner) handshake(conn net.Conn, subtype uint32) (*tlsscan.Report, error) {
+func (s *Scanner) handshake(conn net.Conn, subtype uint32) (*tlsreport.Report, error) {
 	if _, err := conn.Write(binary.BigEndian.AppendUint32(nil, subtype)); err != nil {
 		return nil, err
 	}

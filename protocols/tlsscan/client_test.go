@@ -8,6 +8,7 @@ package tlsscan
 import (
 	"bytes"
 	"crypto/tls"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"io"
 	"net"
 	"reflect"
@@ -17,7 +18,7 @@ import (
 )
 
 // findGroup returns the group with the given name, or nil.
-func findGroup(groups []GroupReport, name string) *GroupReport {
+func findGroup(groups []tlsreport.GroupReport, name string) *tlsreport.GroupReport {
 	for i := range groups {
 		if groups[i].Name == name {
 			return &groups[i]
@@ -94,7 +95,7 @@ func TestScanClientWithGoClient(t *testing.T) {
 	// Go's client asks for these, offers no compression, does not do
 	// encrypt-then-MAC, and asks for session tickets only when it has a
 	// session cache to keep them in (this one has none).
-	want := ClientSessionFeatures{
+	want := tlsreport.ClientSessionFeatures{
 		ExtendedMasterSecret: true, SecureRenegotiation: true, OCSPStapling: true,
 		Compression: []string{"none"},
 	}
@@ -110,10 +111,10 @@ func TestScanClientHandBuilt(t *testing.T) {
 	// A TLS 1.3 ClientHello with GREASE values, an unknown suite, the
 	// renegotiation signal, and an unknown group.
 	hello := buildClientHello(clientHelloOptions{
-		Version:          versionTLS13,
+		Version:          tlsreport.VersionTLS13,
 		CipherSuites:     []uint16{greaseGroup, 0x1301, 0xC02F, 0xFFF0, suiteEmptyRenegotiationInfo},
-		Groups:           []uint16{greaseGroup, 0x11EC, groupX25519, 0x9999},
-		KeyShares:        []keyShare{{Group: groupX25519, PublicKey: make([]byte, 32)}},
+		Groups:           []uint16{greaseGroup, 0x11EC, tlsreport.GroupX25519, 0x9999},
+		KeyShares:        []keyShare{{Group: tlsreport.GroupX25519, PublicKey: make([]byte, 32)}},
 		SignatureSchemes: []uint16{0x0804, greaseGroup},
 		ServerName:       "hand.test",
 	})
@@ -149,8 +150,8 @@ func TestScanClientHandBuilt(t *testing.T) {
 	}
 	// buildClientHello also sends signature_algorithms_cert, with every
 	// scheme we know.
-	if len(report.CertificateSignatureSchemes) != len(signatureSchemes) {
-		t.Errorf("got %d certificate signature schemes, want %d", len(report.CertificateSignatureSchemes), len(signatureSchemes))
+	if len(report.CertificateSignatureSchemes) != len(tlsreport.SignatureSchemes) {
+		t.Errorf("got %d certificate signature schemes, want %d", len(report.CertificateSignatureSchemes), len(tlsreport.SignatureSchemes))
 	}
 	signals := strings.Join(report.Signals, "\n")
 	if !strings.Contains(signals, "TLS_EMPTY_RENEGOTIATION_INFO_SCSV") || !strings.Contains(signals, "GREASE") {
@@ -164,7 +165,7 @@ func TestScanClientHandBuilt(t *testing.T) {
 func TestScanClientOldClient(t *testing.T) {
 	// A TLS 1.2 ClientHello has no supported_versions list, so only the
 	// newest version is known, and the report should say so.
-	hello := buildClientHello(clientHelloOptions{Version: versionTLS12, CipherSuites: []uint16{0x002F}, Groups: []uint16{groupSecp256r1},
+	hello := buildClientHello(clientHelloOptions{Version: tlsreport.VersionTLS12, CipherSuites: []uint16{0x002F}, Groups: []uint16{tlsreport.GroupSecp256r1},
 		SignatureSchemes: []uint16{0x0403, 0x0804}})
 	report := ScanClient(bytes.NewReader(hello), io.Discard)
 
@@ -182,7 +183,7 @@ func TestScanClientOldClient(t *testing.T) {
 	}
 
 	// SSL 3.0 gets a name and a primitive, so the policy can flag it.
-	if version := describeOfferedVersion(versionSSL30); version.Version != "SSL 3.0" || len(version.Primitives) != 1 {
+	if version := describeOfferedVersion(tlsreport.VersionSSL30); version.Version != "SSL 3.0" || len(version.Primitives) != 1 {
 		t.Errorf("SSL 3.0 = %+v", version)
 	}
 }
@@ -231,8 +232,8 @@ func TestPreStandardGroupNames(t *testing.T) {
 	if group := describeOfferedGroup(0x0201); group.Name != "MLKEM768" || !group.IsPostQuantum() {
 		t.Errorf("the standard number 0x0201 gave %+v", group)
 	}
-	for _, pre := range preStandardGroups {
-		for _, offered := range groupIDs(tls13Groups) {
+	for _, pre := range tlsreport.PreStandardGroups {
+		for _, offered := range tlsreport.GroupIDs(tlsreport.TLS13Groups) {
 			if pre.ID == offered {
 				t.Errorf("%s is offered by the scan", pre.Name)
 			}

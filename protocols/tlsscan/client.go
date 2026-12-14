@@ -18,6 +18,7 @@ package tlsscan
 import (
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"io"
 	"slices"
 )
@@ -78,15 +79,15 @@ const (
 // reader and writer are normally the same network connection. They are
 // separate so the caller can first peek at the opening bytes (to tell TLS
 // from SSH) through a buffered reader.
-func ScanClient(reader io.Reader, writer io.Writer) *ClientReport {
-	report := &ClientReport{
+func ScanClient(reader io.Reader, writer io.Writer) *tlsreport.ClientReport {
+	report := &tlsreport.ClientReport{
 		ALPNProtocols:               []string{},
-		ProtocolVersions:            []VersionReport{},
-		CipherSuites:                []CipherSuiteReport{},
-		Groups:                      []GroupReport{},
-		KeyShares:                   []KeyShareReport{},
-		SignatureSchemes:            []SchemeReport{},
-		CertificateSignatureSchemes: []SchemeReport{},
+		ProtocolVersions:            []tlsreport.VersionReport{},
+		CipherSuites:                []tlsreport.CipherSuiteReport{},
+		Groups:                      []tlsreport.GroupReport{},
+		KeyShares:                   []tlsreport.KeyShareReport{},
+		SignatureSchemes:            []tlsreport.SchemeReport{},
+		CertificateSignatureSchemes: []tlsreport.SchemeReport{},
 		Signals:                     []string{},
 		Extensions:                  []string{},
 		NonCompliant:                []string{},
@@ -174,7 +175,7 @@ func readClientHello(reader io.Reader) ([]byte, error) {
 }
 
 // parseClientHello decodes a ClientHello body into the report.
-func parseClientHello(body []byte, report *ClientReport) error {
+func parseClientHello(body []byte, report *tlsreport.ClientReport) error {
 	reader := &byteReader{data: body}
 
 	legacyVersion := reader.uint16()
@@ -256,7 +257,7 @@ func parseClientHello(body []byte, report *ClientReport) error {
 						sawGREASE = true
 						continue
 					}
-					report.KeyShares = append(report.KeyShares, KeyShareReport{ID: hexID(id), Name: describeOfferedGroup(id).Name, KeyBytes: len(key)})
+					report.KeyShares = append(report.KeyShares, tlsreport.KeyShareReport{ID: tlsreport.HexID(id), Name: describeOfferedGroup(id).Name, KeyBytes: len(key)})
 				}
 			case extensionSignatureAlgorithms:
 				list := &byteReader{data: data.bytes(int(data.uint16()))}
@@ -302,7 +303,7 @@ func parseClientHello(body []byte, report *ClientReport) error {
 	// accept a key on any curve (see describeTLS12Scheme).
 	offersTLS13 := false
 	for _, version := range supportedVersions {
-		if version == versionTLS13 {
+		if version == tlsreport.VersionTLS13 {
 			offersTLS13 = true
 		}
 	}
@@ -324,12 +325,12 @@ func parseClientHello(body []byte, report *ClientReport) error {
 
 // withTLS12Meaning redescribes a client's offered signature schemes as
 // TLS 1.2 uses them, for a client that does not offer TLS 1.3.
-func withTLS12Meaning(schemes []SchemeReport) []SchemeReport {
-	result := []SchemeReport{}
+func withTLS12Meaning(schemes []tlsreport.SchemeReport) []tlsreport.SchemeReport {
+	result := []tlsreport.SchemeReport{}
 	for _, offered := range schemes {
-		for _, known := range signatureSchemes {
-			if hexID(known.ID) == offered.ID {
-				offered = describeTLS12Scheme(known, "")
+		for _, known := range tlsreport.SignatureSchemes {
+			if tlsreport.HexID(known.ID) == offered.ID {
+				offered = tlsreport.DescribeTLS12Scheme(known, "")
 			}
 		}
 		result = append(result, offered)
@@ -378,20 +379,20 @@ func extensionName(id uint16) string {
 // unknownName is how numbers missing from registry.go are named. They have
 // no primitives, so the policy reports them as not covered.
 func unknownName(id uint16) string {
-	return "unknown (" + hexID(id) + ")"
+	return "unknown (" + tlsreport.HexID(id) + ")"
 }
 
 // describeOfferedVersion describes a TLS version a client offered.
-func describeOfferedVersion(id uint16) VersionReport {
-	report := VersionReport{Version: versionName(id), Supported: true}
-	for _, known := range allVersions {
+func describeOfferedVersion(id uint16) tlsreport.VersionReport {
+	report := tlsreport.VersionReport{Version: tlsreport.VersionName(id), Supported: true}
+	for _, known := range tlsreport.AllVersions {
 		if id == known {
-			report.Primitives = versionPrimitives(id)
+			report.Primitives = tlsreport.VersionPrimitives(id)
 		}
 	}
 	// SSL 3.0 is never probed on servers, but an old client may still
 	// offer it.
-	if id == versionSSL30 {
+	if id == tlsreport.VersionSSL30 {
 		report.Version, report.Primitives = "SSL 3.0", []string{"SSL-3.0"}
 	}
 	return report
@@ -399,48 +400,48 @@ func describeOfferedVersion(id uint16) VersionReport {
 
 // describeOfferedSuite describes a cipher suite a client offered, TLS 1.3
 // or older.
-func describeOfferedSuite(id uint16) CipherSuiteReport {
-	suite, found := findTLS13CipherSuite(id)
+func describeOfferedSuite(id uint16) tlsreport.CipherSuiteReport {
+	suite, found := tlsreport.FindTLS13CipherSuite(id)
 	if !found {
-		suite, found = findLegacyCipherSuite(id)
+		suite, found = tlsreport.FindLegacyCipherSuite(id)
 	}
 	if !found {
-		return CipherSuiteReport{ID: hexID(id), Name: unknownName(id), KeyExchange: "unknown", Authentication: "unknown"}
+		return tlsreport.CipherSuiteReport{ID: tlsreport.HexID(id), Name: unknownName(id), KeyExchange: "unknown", Authentication: "unknown"}
 	}
-	return CipherSuiteReport{
-		ID:             hexID(id),
+	return tlsreport.CipherSuiteReport{
+		ID:             tlsreport.HexID(id),
 		Name:           suite.Name,
 		KeyExchange:    suite.KeyExchange,
 		Authentication: suite.Authentication,
-		Primitives:     cipherSuitePrimitives(suite),
+		Primitives:     tlsreport.CipherSuitePrimitives(suite),
 	}
 }
 
 // describeOfferedGroup describes a key exchange group a client offered.
 // The TLS 1.3 table is checked first, then the older curves, then the
 // numbers ML-KEM had before it was standardised.
-func describeOfferedGroup(id uint16) GroupReport {
-	for _, table := range [][]groupInfo{tls13Groups, legacyCurves, preStandardGroups} {
+func describeOfferedGroup(id uint16) tlsreport.GroupReport {
+	for _, table := range [][]tlsreport.GroupInfo{tlsreport.TLS13Groups, tlsreport.LegacyCurves, tlsreport.PreStandardGroups} {
 		for _, group := range table {
 			if group.ID == id {
-				return GroupReport{ID: hexID(id), Name: group.Name, Type: group.Type, Primitives: group.Primitives}
+				return tlsreport.GroupReport{ID: tlsreport.HexID(id), Name: group.Name, Type: group.Type, Primitives: group.Primitives}
 			}
 		}
 	}
-	return GroupReport{ID: hexID(id), Name: unknownName(id), Type: "unknown"}
+	return tlsreport.GroupReport{ID: tlsreport.HexID(id), Name: unknownName(id), Type: "unknown"}
 }
 
 // describeOfferedSchemes describes a list of signature schemes a client
 // offered, leaving out GREASE values (and noting that it saw some).
-func describeOfferedSchemes(ids []uint16, sawGREASE *bool) []SchemeReport {
-	schemes := []SchemeReport{}
+func describeOfferedSchemes(ids []uint16, sawGREASE *bool) []tlsreport.SchemeReport {
+	schemes := []tlsreport.SchemeReport{}
 	for _, id := range ids {
 		if isGREASE(id) {
 			*sawGREASE = true
 			continue
 		}
-		scheme := SchemeReport{ID: hexID(id), Name: unknownName(id)}
-		for _, known := range signatureSchemes {
+		scheme := tlsreport.SchemeReport{ID: tlsreport.HexID(id), Name: unknownName(id)}
+		for _, known := range tlsreport.SignatureSchemes {
 			if known.ID == id {
 				scheme.Name, scheme.Primitives = known.Name, known.Primitives
 			}

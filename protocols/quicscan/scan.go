@@ -36,6 +36,7 @@ import (
 	"golang.org/x/net/quic"
 
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // UnansweredPostQuantum starts the problem reported when an ML-KEM offer got
@@ -82,7 +83,7 @@ type Scanner struct {
 
 // Scan scans the server and returns the report. Problems are listed in the
 // report rather than stopping the scan.
-func (s *Scanner) Scan() *tlsscan.Report {
+func (s *Scanner) Scan() *tlsreport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}

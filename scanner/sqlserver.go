@@ -10,6 +10,7 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // scanSQLServer scans a SQL Server both ways it can start TLS:
@@ -82,7 +83,7 @@ func scanSQLServer(report *Report, template *tlsscan.Scanner, pol *policy.Policy
 // The general "did not accept any TLS handshake ... choose -protocol"
 // problem is skipped: the note already says that, and the advice does not
 // apply here.
-func firstProblem(report *tlsscan.Report) string {
+func firstProblem(report *tlsreport.Report) string {
 	for _, problem := range report.Problems {
 		if strings.HasPrefix(problem, "the server did not accept any TLS handshake") {
 			continue

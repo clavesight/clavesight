@@ -10,14 +10,14 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/protocols/quicscan"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // postQuantumGroups names the post-quantum groups in a TLS list.
-func postQuantumGroups(groups []tlsscan.GroupReport) []string {
+func postQuantumGroups(groups []tlsreport.GroupReport) []string {
 	names := []string{}
 	for _, group := range groups {
 		if pqc.HasKEM(group.Primitives) {
@@ -39,7 +39,7 @@ func postQuantumSSH(algorithms []sshreport.AlgorithmReport) []string {
 }
 
 // tlsAnswer answers for a TLS server scan.
-func tlsAnswer(report *tlsscan.Report) (answer, why string) {
+func tlsAnswer(report *tlsreport.Report) (answer, why string) {
 	newest, hasTLS13 := "", false
 	for _, version := range report.ProtocolVersions {
 		if version.Supported {
@@ -74,7 +74,7 @@ func tlsAnswer(report *tlsscan.Report) (answer, why string) {
 
 // vncAnswer answers for a VNC server. Only its TLS types can use
 // post-quantum key exchange, and a client may choose another type.
-func vncAnswer(report *vncreport.Report, throughTLS *tlsscan.Report) (answer, why string) {
+func vncAnswer(report *vncreport.Report, throughTLS *tlsreport.Report) (answer, why string) {
 	if len(report.SecurityTypes) == 0 {
 		return Unknown, "its security types could not be listed"
 	}

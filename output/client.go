@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // WriteClientText writes one client report as plain text.
@@ -99,7 +99,7 @@ func clientOrderNote(text *document) {
 
 // clientSignatureNote says in one sentence what the signature schemes a
 // client accepts mean, as signatureNote does for a server.
-func clientSignatureNote(schemes []tlsscan.SchemeReport) string {
+func clientSignatureNote(schemes []tlsreport.SchemeReport) string {
 	post, classical := signatureKinds(schemes)
 	switch {
 	case post && classical:
@@ -112,7 +112,7 @@ func clientSignatureNote(schemes []tlsscan.SchemeReport) string {
 
 // writeTLSClient writes every section of a TLS client report, in the same
 // order and under the same names as a TLS server report (writeTLS).
-func writeTLSClient(text *document, report *tlsscan.ClientReport, whole *listener.Report) {
+func writeTLSClient(text *document, report *tlsreport.ClientReport, whole *listener.Report) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{
 		{"Server name requested:", noneIfEmpty(report.ServerNameRequested)},

@@ -25,6 +25,7 @@ package tlsscan
 
 import (
 	"crypto/rand"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"net"
 )
 
@@ -89,7 +90,7 @@ type clientHelloOptions struct {
 
 // buildClientHello returns a complete ClientHello record, ready to send.
 func buildClientHello(options clientHelloOptions) []byte {
-	isTLS13 := options.Version == versionTLS13
+	isTLS13 := options.Version == tlsreport.VersionTLS13
 
 	// --- The body of the ClientHello -----------------------------------
 
@@ -98,7 +99,7 @@ func buildClientHello(options clientHelloOptions) []byte {
 	// Client version. TLS 1.3 keeps "TLS 1.2" here for compatibility with
 	// old equipment and asks for 1.3 in the supported_versions extension.
 	if isTLS13 {
-		body = append(body, uint16Bytes(versionTLS12)...)
+		body = append(body, uint16Bytes(tlsreport.VersionTLS12)...)
 	} else {
 		body = append(body, uint16Bytes(options.Version)...)
 	}
@@ -137,7 +138,7 @@ func buildClientHello(options clientHelloOptions) []byte {
 	record := []byte{22} // record type 22 = handshake
 	// Record version: "TLS 1.0" is the most widely accepted value here,
 	// whatever version we are really asking for.
-	record = append(record, uint16Bytes(versionTLS10)...)
+	record = append(record, uint16Bytes(tlsreport.VersionTLS10)...)
 	record = append(record, withLength16(handshake)...)
 
 	return record
@@ -145,7 +146,7 @@ func buildClientHello(options clientHelloOptions) []byte {
 
 // buildExtensions writes the extensions part of a ClientHello.
 func buildExtensions(options clientHelloOptions) []byte {
-	isTLS13 := options.Version == versionTLS13
+	isTLS13 := options.Version == tlsreport.VersionTLS13
 	extensions := []byte{}
 
 	// Server Name Indication. Only host names are allowed here, never
@@ -178,7 +179,7 @@ func buildExtensions(options clientHelloOptions) []byte {
 
 	// Signature schemes. TLS 1.0 and 1.1 have no such extension: their
 	// signature method is fixed.
-	if options.Version >= versionTLS12 {
+	if options.Version >= tlsreport.VersionTLS12 {
 		schemes := []byte{}
 		for _, scheme := range options.SignatureSchemes {
 			schemes = append(schemes, uint16Bytes(scheme)...)
@@ -191,7 +192,7 @@ func buildExtensions(options clientHelloOptions) []byte {
 		// server might refuse us only because its CA used a different
 		// algorithm. We want to test the server's own key.
 		allSchemes := []byte{}
-		for _, scheme := range signatureSchemeIDs() {
+		for _, scheme := range tlsreport.SignatureSchemeIDs() {
 			allSchemes = append(allSchemes, uint16Bytes(scheme)...)
 		}
 		extensions = append(extensions, extension(extensionSignatureAlgsCert, withLength16(allSchemes))...)
@@ -199,7 +200,7 @@ func buildExtensions(options clientHelloOptions) []byte {
 
 	if isTLS13 {
 		// Ask for TLS 1.3, and only TLS 1.3.
-		versions := withLength8(uint16Bytes(versionTLS13))
+		versions := withLength8(uint16Bytes(tlsreport.VersionTLS13))
 		extensions = append(extensions, extension(extensionSupportedVersions, versions)...)
 
 		// Public keys for key exchange.

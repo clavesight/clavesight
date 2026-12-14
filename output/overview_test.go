@@ -5,37 +5,37 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // TestSummarise checks the two summary lines for the cases that matter:
 // no post-quantum key exchange, a hybrid one next to classical fallbacks,
 // and a server that accepts nothing classical.
 func TestSummarise(t *testing.T) {
-	hybrid := tlsscan.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
-	classicalGroup := tlsscan.GroupReport{Name: "x25519", Type: "classical"}
-	post := tlsscan.SchemeReport{Primitives: []string{"ML-DSA-65"}}
-	classical := tlsscan.SchemeReport{Primitives: []string{"ECDSA", "P-256"}}
-	tls13Only := []tlsscan.VersionReport{{Version: "TLS 1.2"}, {Version: "TLS 1.3", Supported: true}}
-	withTLS12 := []tlsscan.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}}
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
+	classicalGroup := tlsreport.GroupReport{Name: "x25519", Type: "classical"}
+	post := tlsreport.SchemeReport{Primitives: []string{"ML-DSA-65"}}
+	classical := tlsreport.SchemeReport{Primitives: []string{"ECDSA", "P-256"}}
+	tls13Only := []tlsreport.VersionReport{{Version: "TLS 1.2"}, {Version: "TLS 1.3", Supported: true}}
+	withTLS12 := []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}}
 
-	build := func(groups []tlsscan.GroupReport, schemes []tlsscan.SchemeReport, versions []tlsscan.VersionReport) *tlsscan.Report {
-		report := &tlsscan.Report{ProtocolVersions: versions}
+	build := func(groups []tlsreport.GroupReport, schemes []tlsreport.SchemeReport, versions []tlsreport.VersionReport) *tlsreport.Report {
+		report := &tlsreport.Report{ProtocolVersions: versions}
 		report.KeyExchange.TLS13Groups = groups
 		report.SignatureSchemes.TLS13 = schemes
 		return report
 	}
 	cases := []struct {
 		name            string
-		report          *tlsscan.Report
+		report          *tlsreport.Report
 		harvest, status string
 	}{
-		{"classical only", build([]tlsscan.GroupReport{classicalGroup}, []tlsscan.SchemeReport{classical}, tls13Only), "exposed", "not yet"},
-		{"hybrid with fallbacks, classical certificate", build([]tlsscan.GroupReport{hybrid, classicalGroup}, []tlsscan.SchemeReport{classical}, withTLS12), "partly protected", "not yet (certificate is classical)"},
-		{"hybrid with fallbacks, post-quantum certificate", build([]tlsscan.GroupReport{hybrid, classicalGroup}, []tlsscan.SchemeReport{post, classical}, withTLS12), "partly protected", "PQC capable"},
-		{"nothing classical", build([]tlsscan.GroupReport{hybrid}, []tlsscan.SchemeReport{post}, tls13Only), "protected", "PQC safe"},
+		{"classical only", build([]tlsreport.GroupReport{classicalGroup}, []tlsreport.SchemeReport{classical}, tls13Only), "exposed", "not yet"},
+		{"hybrid with fallbacks, classical certificate", build([]tlsreport.GroupReport{hybrid, classicalGroup}, []tlsreport.SchemeReport{classical}, withTLS12), "partly protected", "not yet (certificate is classical)"},
+		{"hybrid with fallbacks, post-quantum certificate", build([]tlsreport.GroupReport{hybrid, classicalGroup}, []tlsreport.SchemeReport{post, classical}, withTLS12), "partly protected", "PQC capable"},
+		{"nothing classical", build([]tlsreport.GroupReport{hybrid}, []tlsreport.SchemeReport{post}, tls13Only), "protected", "PQC safe"},
 	}
 	for _, c := range cases {
 		got := summarise(c.report)
@@ -150,24 +150,24 @@ func TestSummariseHost(t *testing.T) {
 // client protects its connections only if it offers nothing classical, and
 // an IKE client's additional key exchange counts only if it is required.
 func TestSummariseClients(t *testing.T) {
-	hybrid := tlsscan.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
-	classicalGroup := tlsscan.GroupReport{Name: "x25519", Type: "classical"}
-	tls13 := []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}}
-	withTLS12 := []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}, {Version: "TLS 1.2", Supported: true}}
-	post := tlsscan.SchemeReport{Primitives: []string{"ML-DSA-65"}}
-	classical := tlsscan.SchemeReport{Primitives: []string{"ECDSA", "P-256"}}
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
+	classicalGroup := tlsreport.GroupReport{Name: "x25519", Type: "classical"}
+	tls13 := []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}}
+	withTLS12 := []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}, {Version: "TLS 1.2", Supported: true}}
+	post := tlsreport.SchemeReport{Primitives: []string{"ML-DSA-65"}}
+	classical := tlsreport.SchemeReport{Primitives: []string{"ECDSA", "P-256"}}
 	tlsCases := []struct {
 		name            string
-		report          *tlsscan.ClientReport
+		report          *tlsreport.ClientReport
 		harvest, status string
 	}{
-		{"nothing offered", &tlsscan.ClientReport{}, "unknown", "unknown"},
-		{"classical only", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{classicalGroup}, ProtocolVersions: tls13}, "exposed", "not yet (no post-quantum"},
-		{"hybrid only, TLS 1.3 only", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{hybrid}, ProtocolVersions: tls13,
-			SignatureSchemes: []tlsscan.SchemeReport{classical}}, "protected", "not yet (only classical certificates accepted)"},
-		{"hybrid, also TLS 1.2", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{hybrid}, ProtocolVersions: withTLS12,
-			SignatureSchemes: []tlsscan.SchemeReport{post, classical}}, "partly protected", "PQC capable"},
-		{"hybrid and classical", &tlsscan.ClientReport{Groups: []tlsscan.GroupReport{hybrid, classicalGroup}, ProtocolVersions: tls13}, "partly protected", "not yet"},
+		{"nothing offered", &tlsreport.ClientReport{}, "unknown", "unknown"},
+		{"classical only", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{classicalGroup}, ProtocolVersions: tls13}, "exposed", "not yet (no post-quantum"},
+		{"hybrid only, TLS 1.3 only", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybrid}, ProtocolVersions: tls13,
+			SignatureSchemes: []tlsreport.SchemeReport{classical}}, "protected", "not yet (only classical certificates accepted)"},
+		{"hybrid, also TLS 1.2", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybrid}, ProtocolVersions: withTLS12,
+			SignatureSchemes: []tlsreport.SchemeReport{post, classical}}, "partly protected", "PQC capable"},
+		{"hybrid and classical", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybrid, classicalGroup}, ProtocolVersions: tls13}, "partly protected", "not yet"},
 	}
 	for _, c := range tlsCases {
 		got := summariseTLSClient(c.report)
@@ -235,7 +235,7 @@ func TestWithQUIC(t *testing.T) {
 // service that did not answer) is unknown, as in the readiness report,
 // not exposed.
 func TestSummariseNoAnswer(t *testing.T) {
-	report := &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3"}}}
+	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3"}}}
 	if got := summarise(report); got.harvest != "unknown (no TLS version was accepted)" || got.status != "unknown" {
 		t.Errorf("got %+v", got)
 	}

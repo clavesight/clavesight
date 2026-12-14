@@ -37,35 +37,10 @@ package tlsscan
 
 import (
 	"crypto/tls"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"strconv"
 	"strings"
 )
-
-// SessionFeatures are the server's session features (see the top of this
-// file). A feature that could not be tested is left out of the JSON: true
-// and false both mean it was tested.
-type SessionFeatures struct {
-	// TestedWith is the version the TLS 1.2-and-older features were
-	// tested with ("TLS 1.2"); empty when the server accepts only TLS 1.3.
-	TestedWith string `json:"tested_with,omitempty"`
-
-	ExtendedMasterSecret *bool `json:"extended_master_secret,omitempty"`
-	SecureRenegotiation  *bool `json:"secure_renegotiation,omitempty"`
-
-	// EncryptThenMAC is left out when the server has no CBC suites, as
-	// it does not apply.
-	EncryptThenMAC *bool `json:"encrypt_then_mac,omitempty"`
-
-	// Compression is what the server picked when offered DEFLATE and
-	// none: "none" or "DEFLATE".
-	Compression    string `json:"compression,omitempty"`
-	SessionTickets *bool  `json:"session_tickets,omitempty"`
-
-	// OCSPStapling says whether the server sent an OCSP response with its
-	// certificate; OCSPTestedWith is the version of that connection.
-	OCSPStapling   *bool  `json:"ocsp_stapling,omitempty"`
-	OCSPTestedWith string `json:"ocsp_tested_with,omitempty"`
-}
 
 // yesNo makes a *bool for SessionFeatures.
 func yesNo(value bool) *bool {
@@ -92,18 +67,18 @@ func compressionName(method byte) string {
 //     standardWorked says whether it did.
 //
 // It returns nil when nothing could be tested.
-func (s *Scanner) scanSessionFeatures(version uint16, firstAnswer *serverResponse, listings []CipherSuiteListing, standard tls.ConnectionState, standardWorked bool) *SessionFeatures {
-	features := &SessionFeatures{}
+func (s *Scanner) scanSessionFeatures(version uint16, firstAnswer *serverResponse, listings []tlsreport.CipherSuiteListing, standard tls.ConnectionState, standardWorked bool) *tlsreport.SessionFeatures {
+	features := &tlsreport.SessionFeatures{}
 	tested := false
 
 	if standardWorked {
 		features.OCSPStapling = yesNo(len(standard.OCSPResponse) > 0)
-		features.OCSPTestedWith = versionName(standard.Version)
+		features.OCSPTestedWith = tlsreport.VersionName(standard.Version)
 		tested = true
 	}
 
 	if version != 0 && firstAnswer != nil && firstAnswer.Hello != nil {
-		features.TestedWith = versionName(version)
+		features.TestedWith = tlsreport.VersionName(version)
 		hello := firstAnswer.Hello
 		features.ExtendedMasterSecret = yesNo(containsID(hello.Extensions, extensionExtendedMasterSecret))
 		features.SecureRenegotiation = yesNo(containsID(hello.Extensions, extensionRenegotiationInfo))
@@ -112,7 +87,7 @@ func (s *Scanner) scanSessionFeatures(version uint16, firstAnswer *serverRespons
 		// The server's suites for this version; the CBC ones on their own.
 		all, cbc := []uint16{}, []uint16{}
 		for _, listing := range listings {
-			if listing.Version != versionName(version) {
+			if listing.Version != tlsreport.VersionName(version) {
 				continue
 			}
 			for _, suite := range listing.Suites {
@@ -154,24 +129,9 @@ func (s *Scanner) scanSessionFeatures(version uint16, firstAnswer *serverRespons
 // OneHandshakeFeatures gives the session features one handshake made by
 // Go's TLS client shows (QUIC and VNC make only one): OCSP stapling, which
 // Go's client always asks for.
-func OneHandshakeFeatures(state tls.ConnectionState) *SessionFeatures {
-	return &SessionFeatures{
+func OneHandshakeFeatures(state tls.ConnectionState) *tlsreport.SessionFeatures {
+	return &tlsreport.SessionFeatures{
 		OCSPStapling:   yesNo(len(state.OCSPResponse) > 0),
-		OCSPTestedWith: versionName(state.Version),
+		OCSPTestedWith: tlsreport.VersionName(state.Version),
 	}
-}
-
-// ClientSessionFeatures are the session features a client offered (see the
-// top of this file): what its ClientHello asked for.
-type ClientSessionFeatures struct {
-	ExtendedMasterSecret bool `json:"extended_master_secret"`
-	// SecureRenegotiation is offered with the extension or with the
-	// TLS_EMPTY_RENEGOTIATION_INFO_SCSV cipher suite value.
-	SecureRenegotiation bool `json:"secure_renegotiation"`
-	EncryptThenMAC      bool `json:"encrypt_then_mac"`
-	SessionTickets      bool `json:"session_tickets"`
-	OCSPStapling        bool `json:"ocsp_stapling"`
-	// Compression lists the compression methods offered, in order:
-	// "none", "DEFLATE".
-	Compression []string `json:"compression"`
 }

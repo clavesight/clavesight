@@ -14,9 +14,9 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // BuildClient makes a CycloneDX CBOM from one client report.
@@ -83,7 +83,7 @@ func clientComponent(report *listener.Report) *Component {
 
 // addTLSClient adds a protocol component for each TLS version the client
 // offered, pointing at the groups and signature schemes it offered.
-func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
+func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 	// TLS 1.3 can use every group. Older versions can only use the
 	// elliptic curves and finite-field groups (not post-quantum ones),
 	// and TLS 1.0 and 1.1 have no signature scheme negotiation.
@@ -100,7 +100,7 @@ func (b *builder) addTLSClient(report *tlsscan.ClientReport) {
 		}
 	}
 	schemes := []string{}
-	for _, list := range [][]tlsscan.SchemeReport{report.SignatureSchemes, report.CertificateSignatureSchemes} {
+	for _, list := range [][]tlsreport.SchemeReport{report.SignatureSchemes, report.CertificateSignatureSchemes} {
 		for _, s := range list {
 			ref := b.addAlgorithm(algorithm{
 				name: s.Name, role: roleSignature, primitives: s.Primitives,

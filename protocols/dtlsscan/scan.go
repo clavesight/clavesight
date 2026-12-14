@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // Scanner holds the settings for scanning one DTLS server.
@@ -42,7 +43,7 @@ type Scanner struct {
 
 // Scan scans the server and returns the report. Problems are listed in the
 // report rather than stopping the scan.
-func (s *Scanner) Scan() *tlsscan.Report {
+func (s *Scanner) Scan() *tlsreport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
@@ -122,7 +123,7 @@ func (s *Scanner) Answers() bool {
 
 // onlyPlainPSK is true if the server accepted cipher suites and every one is
 // a PSK suite with no Diffie-Hellman part.
-func onlyPlainPSK(report *tlsscan.Report) bool {
+func onlyPlainPSK(report *tlsreport.Report) bool {
 	found := false
 	for _, listing := range report.CipherSuites {
 		for _, suite := range listing.Suites {
@@ -135,7 +136,7 @@ func onlyPlainPSK(report *tlsscan.Report) bool {
 	return found
 }
 
-func anySupported(report *tlsscan.Report) bool {
+func anySupported(report *tlsreport.Report) bool {
 	for _, version := range report.ProtocolVersions {
 		if version.Supported {
 			return true

@@ -1,4 +1,4 @@
-package tlsscan
+package tlsreport
 
 import (
 	"strings"

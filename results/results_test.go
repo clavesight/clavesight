@@ -11,8 +11,8 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -21,7 +21,7 @@ var laptop = Origin{Name: "laptop", ID: "0123456789abcdef", IDSource: IDFromSyst
 
 // server makes a small server report.
 func server(host, port, service string) *scanner.Report {
-	return &scanner.Report{Target: scanner.Target{Host: host, Port: port}, Service: service, TLS: &tlsscan.Report{}}
+	return &scanner.Report{Target: scanner.Target{Host: host, Port: port}, Service: service, TLS: &tlsreport.Report{}}
 }
 
 func TestAppendAndRead(t *testing.T) {

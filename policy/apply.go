@@ -14,11 +14,11 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/pqc"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -285,9 +285,9 @@ func groupReason(reason string) string {
 // classical group, so the post-quantum one protects nothing. (If the server
 // follows the client's order, the client's own first choice wins, so there is
 // nothing to say.) The groups are listed in the server's order in that case.
-func (f *findings) notePreferredClassicalGroup(name string, kex tlsscan.KeyExchangeReport) {
+func (f *findings) notePreferredClassicalGroup(name string, kex tlsreport.KeyExchangeReport) {
 	groups := kex.TLS13Groups
-	if kex.TLS13GroupsPreference != tlsscan.PreferenceServer || len(groups) < 2 || groups[0].IsPostQuantum() {
+	if kex.TLS13GroupsPreference != tlsreport.PreferenceServer || len(groups) < 2 || groups[0].IsPostQuantum() {
 		return
 	}
 	for _, group := range groups[1:] {
@@ -336,8 +336,8 @@ func appendOnce(list []string, item string) []string {
 // ---------------------------------------------------------------------------
 
 // ApplyTLS classifies everything in a TLS report.
-func (p *Policy) ApplyTLS(report *tlsscan.Report) {
-	f := rankedFindings(tlsscan.BestFirst())
+func (p *Policy) ApplyTLS(report *tlsreport.Report) {
+	f := rankedFindings(tlsreport.BestFirst())
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
 		if category == "Protocol version" {
@@ -539,8 +539,8 @@ func applySSHSymmetric(p *Policy, f *findings, encryption, macs []sshreport.Algo
 // algorithm names as the server reports, so one policy covers both.
 
 // ApplyTLSClient classifies everything in a TLS client report.
-func (p *Policy) ApplyTLSClient(report *tlsscan.ClientReport) {
-	f := rankedFindings(tlsscan.BestFirst())
+func (p *Policy) ApplyTLSClient(report *tlsreport.ClientReport) {
+	f := rankedFindings(tlsreport.BestFirst())
 	classify := func(use, category, name string, primitives []string) Verdict {
 		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
 		if category == "Protocol version" {
@@ -711,7 +711,7 @@ func (p *Policy) ApplyVNC(report *vncreport.Report) {
 		if t.KeyBits > 0 {
 			size := certinfo.KeyPrimitives("RSA", t.KeyBits, "")
 			if t.Name == "Apple Diffie-Hellman" {
-				size = []string{tlsscan.FFDHPrimitive(t.KeyBits)}
+				size = []string{tlsreport.FFDHPrimitive(t.KeyBits)}
 			}
 			t.Primitives = append(append([]string{}, t.Primitives...), size...)
 		}

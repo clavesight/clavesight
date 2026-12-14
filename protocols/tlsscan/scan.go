@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // Scanner holds the settings for scanning one TLS server.
@@ -84,7 +85,7 @@ type Scanner struct {
 //
 // Keep the number of connections low: MySQL and MariaDB block a client after
 // 100 part-finished ones (max_connect_errors).
-func (s *Scanner) Scan() *Report {
+func (s *Scanner) Scan() *tlsreport.Report {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
@@ -92,20 +93,20 @@ func (s *Scanner) Scan() *Report {
 		s.ServerName = s.Host
 	}
 
-	report := &Report{
+	report := &tlsreport.Report{
 		ServerNameSent:   s.ServerName,
-		ProtocolVersions: []VersionReport{},
-		KeyExchange: KeyExchangeReport{
-			TLS13Groups:       []GroupReport{},
-			LegacyECDHECurves: []GroupReport{},
-			LegacyDHEGroups:   []DHEGroupReport{},
+		ProtocolVersions: []tlsreport.VersionReport{},
+		KeyExchange: tlsreport.KeyExchangeReport{
+			TLS13Groups:       []tlsreport.GroupReport{},
+			LegacyECDHECurves: []tlsreport.GroupReport{},
+			LegacyDHEGroups:   []tlsreport.DHEGroupReport{},
 		},
-		SignatureSchemes: SignatureReport{
-			TLS13: []SchemeReport{},
-			TLS12: []SchemeReport{},
+		SignatureSchemes: tlsreport.SignatureReport{
+			TLS13: []tlsreport.SchemeReport{},
+			TLS12: []tlsreport.SchemeReport{},
 		},
-		CipherSuites:       []CipherSuiteListing{},
-		Certificates:       []CertificateReport{},
+		CipherSuites:       []tlsreport.CipherSuiteListing{},
+		Certificates:       []tlsreport.CertificateReport{},
 		NonCompliant:       []string{},
 		NotCoveredByPolicy: []string{},
 		Notes:              []string{},
@@ -127,15 +128,15 @@ func (s *Scanner) Scan() *Report {
 			s.problems = s.problems[:problemsBefore] // do not list them twice
 		}
 	}
-	for _, version := range allVersions {
-		report.ProtocolVersions = append(report.ProtocolVersions, VersionReport{
-			Version:    versionName(version),
+	for _, version := range tlsreport.AllVersions {
+		report.ProtocolVersions = append(report.ProtocolVersions, tlsreport.VersionReport{
+			Version:    tlsreport.VersionName(version),
 			Supported:  supported[version],
-			Primitives: versionPrimitives(version),
+			Primitives: tlsreport.VersionPrimitives(version),
 		})
 	}
 
-	if !supported[versionTLS10] && !supported[versionTLS11] && !supported[versionTLS12] && !supported[versionTLS13] && s.blocked == nil {
+	if !supported[tlsreport.VersionTLS10] && !supported[tlsreport.VersionTLS11] && !supported[tlsreport.VersionTLS12] && !supported[tlsreport.VersionTLS13] && s.blocked == nil {
 		if s.Datagram {
 			s.addProblem("the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
 				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
@@ -151,7 +152,7 @@ func (s *Scanner) Scan() *Report {
 	// oldest first, and listed in the report newest first (see below), as
 	// the groups and signature schemes are.
 	dhePrimeSizes := map[int]bool{}
-	for _, version := range []uint16{versionTLS10, versionTLS11, versionTLS12} {
+	for _, version := range []uint16{tlsreport.VersionTLS10, tlsreport.VersionTLS11, tlsreport.VersionTLS12} {
 		if !supported[version] {
 			continue
 		}
@@ -164,8 +165,8 @@ func (s *Scanner) Scan() *Report {
 			}
 		}
 	}
-	if supported[versionTLS13] {
-		report.CipherSuites = append(report.CipherSuites, s.scanTLS13CipherSuites(versionAnswers[versionTLS13]))
+	if supported[tlsreport.VersionTLS13] {
+		report.CipherSuites = append(report.CipherSuites, s.scanTLS13CipherSuites(versionAnswers[tlsreport.VersionTLS13]))
 	}
 	slices.Reverse(report.CipherSuites) // the best (newest) version first
 	sizes := []int{}
@@ -174,14 +175,14 @@ func (s *Scanner) Scan() *Report {
 	}
 	sort.Ints(sizes)
 	for _, size := range sizes {
-		report.KeyExchange.LegacyDHEGroups = append(report.KeyExchange.LegacyDHEGroups, DHEGroupReport{
+		report.KeyExchange.LegacyDHEGroups = append(report.KeyExchange.LegacyDHEGroups, tlsreport.DHEGroupReport{
 			Bits:       size,
-			Primitives: []string{ffdhPrimitive(size)},
+			Primitives: []string{tlsreport.FFDHPrimitive(size)},
 		})
 	}
 
 	// Step 3: key exchange groups.
-	if supported[versionTLS13] {
+	if supported[tlsreport.VersionTLS13] {
 		report.KeyExchange.TLS13Groups, report.KeyExchange.TLS13GroupsPreference = s.scanTLS13Groups()
 	}
 	newestLegacy := newestLegacyVersion(supported)
@@ -190,7 +191,7 @@ func (s *Scanner) Scan() *Report {
 	}
 
 	// Step 4: signature schemes.
-	if supported[versionTLS13] {
+	if supported[tlsreport.VersionTLS13] {
 		report.SignatureSchemes.TLS13 = s.scanTLS13SignatureSchemes()
 		if len(report.SignatureSchemes.TLS13) == 0 && s.blocked == nil {
 			s.addProblem("TLS 1.3 signature schemes could not be determined: the server would not complete a ServerHello " +
@@ -200,7 +201,7 @@ func (s *Scanner) Scan() *Report {
 			"TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. "+
 				"The signature itself is encrypted in TLS 1.3, so it was not verified directly.")
 	}
-	if supported[versionTLS12] {
+	if supported[tlsreport.VersionTLS12] {
 		report.SignatureSchemes.TLS12 = s.scanTLS12SignatureSchemes(certificates)
 	}
 
@@ -214,7 +215,7 @@ func (s *Scanner) Scan() *Report {
 	if s.Datagram {
 		// Certificates of DTLS 1.2 and older came with the cipher suite
 		// scan. DTLS 1.3's are encrypted, so they are not read.
-		if supported[versionTLS13] {
+		if supported[tlsreport.VersionTLS13] {
 			report.Notes = append(report.Notes, "DTLS 1.3 certificates are encrypted and were not read; "+
 				"the certificate shown, if any, came from DTLS 1.2 or older.")
 		}
@@ -224,8 +225,8 @@ func (s *Scanner) Scan() *Report {
 		chain, version, standardWorked = standard.PeerCertificates, standard.Version, err == nil
 	}
 	if err == nil {
-		certificates.add(chain, "standard connection ("+versionName(version)+")")
-	} else if supported[versionTLS13] && s.blocked == nil {
+		certificates.add(chain, "standard connection ("+tlsreport.VersionName(version)+")")
+	} else if supported[tlsreport.VersionTLS13] && s.blocked == nil {
 		// Go's TLS client cannot get the certificate of a server that
 		// signs only with ML-DSA (see tls13fetch.go): try our own.
 		if own, ownErr := s.fetchCertificatesWithOwnTLS13(); ownErr == nil {
@@ -278,13 +279,13 @@ func (s *Scanner) Scan() *Report {
 func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 	supported := map[uint16]bool{}
 	answers := map[uint16]*serverResponse{}
-	order := allVersions
+	order := tlsreport.AllVersions
 	if s.Datagram {
 		// Over UDP a server that refuses an offer stays silent, and the
 		// wait for it is short only once an answer has shown how far away
 		// the server is. DTLS 1.2 is the likeliest to be answered, so it
 		// goes first (see dtlsscan/conn.go).
-		order = []uint16{versionTLS12, versionTLS13, versionTLS11, versionTLS10}
+		order = []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS10}
 	}
 	for _, version := range order {
 		if ok, answer := s.supportsVersion(version); ok {
@@ -299,7 +300,7 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 // returned too, so the cipher suite scan can reuse it.
 func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 	var options clientHelloOptions
-	if version == versionTLS13 {
+	if version == tlsreport.VersionTLS13 {
 		options = s.tls13Options()
 	} else {
 		options = s.legacyOptions(version, s.legacySuiteIDs())
@@ -320,7 +321,7 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 // newestLegacyVersion returns the newest supported version below TLS 1.3,
 // or 0 if there is none.
 func newestLegacyVersion(supported map[uint16]bool) uint16 {
-	for _, version := range []uint16{versionTLS12, versionTLS11, versionTLS10} {
+	for _, version := range []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS11, tlsreport.VersionTLS10} {
 		if supported[version] {
 			return version
 		}
@@ -343,8 +344,8 @@ func newestLegacyVersion(supported map[uint16]bool) uint16 {
 //
 // Along the way it collects the certificates the server sends and the size
 // of any DHE primes it uses.
-func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, certificates *certificateCollection, dhePrimeSizes map[int]bool) CipherSuiteListing {
-	listing := CipherSuiteListing{Version: versionName(version), Suites: []CipherSuiteReport{}}
+func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, certificates *certificateCollection, dhePrimeSizes map[int]bool) tlsreport.CipherSuiteListing {
+	listing := tlsreport.CipherSuiteListing{Version: tlsreport.VersionName(version), Suites: []tlsreport.CipherSuiteReport{}}
 	all := s.legacySuiteIDs()
 	remaining := all
 	var firstChosen uint16 // the server's pick from everything we offered
@@ -360,11 +361,11 @@ func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, 
 		}
 
 		chosen := response.Hello.CipherSuite
-		suite, known := findLegacyCipherSuite(chosen)
+		suite, known := tlsreport.FindLegacyCipherSuite(chosen)
 		if !known || !containsID(remaining, chosen) {
 			// A well-behaved server only picks from what we
 			// offered. Stop rather than loop for ever.
-			s.addProblem(fmt.Sprintf("%s: server picked cipher suite %s, which was not offered", versionName(version), hexID(chosen)))
+			s.addProblem(fmt.Sprintf("%s: server picked cipher suite %s, which was not offered", tlsreport.VersionName(version), tlsreport.HexID(chosen)))
 			break
 		}
 		remaining = removeID(remaining, chosen)
@@ -372,17 +373,17 @@ func (s *Scanner) scanCipherSuites(version uint16, firstAnswer *serverResponse, 
 			firstChosen = chosen
 		}
 
-		listing.Suites = append(listing.Suites, CipherSuiteReport{
-			ID:             hexID(suite.ID),
+		listing.Suites = append(listing.Suites, tlsreport.CipherSuiteReport{
+			ID:             tlsreport.HexID(suite.ID),
 			Name:           suite.Name,
 			KeyExchange:    suite.KeyExchange,
 			Authentication: suite.Authentication,
-			Primitives:     cipherSuitePrimitives(suite),
+			Primitives:     tlsreport.CipherSuitePrimitives(suite),
 		})
 
 		// Keep the certificate the server sent with this suite.
 		if len(response.Certificates) > 0 {
-			when := fmt.Sprintf("%s handshake, %s authentication", versionName(version), suite.Authentication)
+			when := fmt.Sprintf("%s handshake, %s authentication", tlsreport.VersionName(version), suite.Authentication)
 			if err := certificates.addRaw(response.Certificates, when); err != nil {
 				s.addProblem("could not read a certificate: " + err.Error())
 			}
@@ -416,9 +417,9 @@ func (s *Scanner) checkPreference(version uint16, firstChosen uint16, options cl
 		return ""
 	}
 	if response.Hello.CipherSuite == firstChosen {
-		return PreferenceServer
+		return tlsreport.PreferenceServer
 	}
-	return PreferenceClient
+	return tlsreport.PreferenceClient
 }
 
 // reversedIDs returns a copy of a list of cipher suite numbers, backwards.
@@ -435,9 +436,9 @@ func reversedIDs(ids []uint16) []uint16 {
 // A HelloRetryRequest also names the suite the server picked, so it counts
 // as acceptance too. As for older versions, the first round reuses the
 // version check's answer (firstAnswer).
-func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuiteListing {
-	listing := CipherSuiteListing{Version: versionName(versionTLS13), Suites: []CipherSuiteReport{}}
-	all := tls13CipherSuiteIDs()
+func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) tlsreport.CipherSuiteListing {
+	listing := tlsreport.CipherSuiteListing{Version: tlsreport.VersionName(tlsreport.VersionTLS13), Suites: []tlsreport.CipherSuiteReport{}}
+	all := tlsreport.TLS13CipherSuiteIDs()
 	remaining := all
 	var firstChosen uint16 // the server's pick from everything we offered
 
@@ -449,14 +450,14 @@ func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuite
 			options.CipherSuites = remaining
 			response, err = s.probe(options)
 		}
-		if err != nil || response.Hello.Version != versionTLS13 {
+		if err != nil || response.Hello.Version != tlsreport.VersionTLS13 {
 			break // the server accepts none of the remaining suites
 		}
 
 		chosen := response.Hello.CipherSuite
-		suite, known := findTLS13CipherSuite(chosen)
+		suite, known := tlsreport.FindTLS13CipherSuite(chosen)
 		if !known || !containsID(remaining, chosen) {
-			s.addProblem(fmt.Sprintf("TLS 1.3: server picked cipher suite %s, which was not offered", hexID(chosen)))
+			s.addProblem(fmt.Sprintf("TLS 1.3: server picked cipher suite %s, which was not offered", tlsreport.HexID(chosen)))
 			break
 		}
 		remaining = removeID(remaining, chosen)
@@ -464,18 +465,18 @@ func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuite
 			firstChosen = chosen
 		}
 
-		listing.Suites = append(listing.Suites, CipherSuiteReport{
-			ID:             hexID(suite.ID),
+		listing.Suites = append(listing.Suites, tlsreport.CipherSuiteReport{
+			ID:             tlsreport.HexID(suite.ID),
 			Name:           suite.Name,
 			KeyExchange:    suite.KeyExchange,
 			Authentication: suite.Authentication,
-			Primitives:     cipherSuitePrimitives(suite),
+			Primitives:     tlsreport.CipherSuitePrimitives(suite),
 		})
 	}
 	if len(listing.Suites) >= 2 {
 		options := s.tls13Options()
 		options.CipherSuites = reversedIDs(all)
-		listing.Preference = s.checkPreference(versionTLS13, firstChosen, options)
+		listing.Preference = s.checkPreference(tlsreport.VersionTLS13, firstChosen, options)
 	}
 	return listing
 }
@@ -485,11 +486,11 @@ func (s *Scanner) scanTLS13CipherSuites(firstAnswer *serverResponse) CipherSuite
 // suites too (see pskCipherSuites).
 func (s *Scanner) legacySuiteIDs() []uint16 {
 	ids := []uint16{}
-	for _, suite := range legacyCipherSuites {
+	for _, suite := range tlsreport.LegacyCipherSuites {
 		ids = append(ids, suite.ID)
 	}
 	if s.Datagram {
-		for _, suite := range pskCipherSuites {
+		for _, suite := range tlsreport.PSKCipherSuites {
 			ids = append(ids, suite.ID)
 		}
 	}
@@ -501,9 +502,9 @@ func (s *Scanner) legacySuiteIDs() []uint16 {
 // are among them for DTLS (see legacySuiteIDs).
 func (s *Scanner) suiteIDsWhere(keyExchanges ...string) []uint16 {
 	ids := []uint16{}
-	suites := legacyCipherSuites
+	suites := tlsreport.LegacyCipherSuites
 	if s.Datagram {
-		suites = append(append([]cipherSuiteInfo{}, legacyCipherSuites...), pskCipherSuites...)
+		suites = append(append([]tlsreport.CipherSuiteInfo{}, tlsreport.LegacyCipherSuites...), tlsreport.PSKCipherSuites...)
 	}
 	for _, suite := range suites {
 		if suite.Authentication == "none" {
@@ -536,9 +537,9 @@ func (s *Scanner) suiteIDsWhere(keyExchanges ...string) []uint16 {
 // whose order the server goes by (see CipherSuiteListing.Preference). If it
 // is the server's own, the groups are listed in that order (its preference);
 // if not, in our usual one. The second result is that answer.
-func (s *Scanner) scanTLS13Groups() ([]GroupReport, string) {
+func (s *Scanner) scanTLS13Groups() ([]tlsreport.GroupReport, string) {
 	supported := map[uint16]bool{}
-	all := groupIDs(tls13Groups)
+	all := tlsreport.GroupIDs(tlsreport.TLS13Groups)
 	remaining := all
 	picked := []uint16{} // in the order the server picked them
 
@@ -548,12 +549,12 @@ func (s *Scanner) scanTLS13Groups() ([]GroupReport, string) {
 		options.KeyShares = []keyShare{} // deliberately empty, see above
 
 		response, err := s.probe(options)
-		if err != nil || response.Hello.Version != versionTLS13 {
+		if err != nil || response.Hello.Version != tlsreport.VersionTLS13 {
 			break // the server supports none of the remaining groups
 		}
 		chosen := response.Hello.KeyShareGroup
 		if !containsID(remaining, chosen) {
-			s.addProblem(fmt.Sprintf("TLS 1.3: server asked for group %s, which was not offered", hexID(chosen)))
+			s.addProblem(fmt.Sprintf("TLS 1.3: server asked for group %s, which was not offered", tlsreport.HexID(chosen)))
 			break
 		}
 		supported[chosen] = true
@@ -567,31 +568,31 @@ func (s *Scanner) scanTLS13Groups() ([]GroupReport, string) {
 		options.Groups = reversedIDs(all)
 		options.KeyShares = []keyShare{}
 		response, err := s.probe(options)
-		if err == nil && response.Hello.Version == versionTLS13 {
+		if err == nil && response.Hello.Version == tlsreport.VersionTLS13 {
 			preference = preferenceFrom(response.Hello.KeyShareGroup == picked[0])
 		}
 	}
-	return listGroups(tls13Groups, supported, picked, preference), preference
+	return listGroups(tlsreport.TLS13Groups, supported, picked, preference), preference
 }
 
 // preferenceFrom turns "the server picked the same first group or suite when
 // the offer was reversed" into the value of a Preference field.
 func preferenceFrom(sameFirstPick bool) string {
 	if sameFirstPick {
-		return PreferenceServer
+		return tlsreport.PreferenceServer
 	}
-	return PreferenceClient
+	return tlsreport.PreferenceClient
 }
 
 // listGroups makes the list of accepted groups for the report: in the order
 // the server picked them if that is the server's own preference, otherwise in
 // our usual order, so that reports are easy to compare.
-func listGroups(known []groupInfo, supported map[uint16]bool, picked []uint16, preference string) []GroupReport {
-	accepted := []GroupReport{}
-	add := func(group groupInfo) {
-		accepted = append(accepted, GroupReport{ID: hexID(group.ID), Name: group.Name, Type: group.Type, Primitives: group.Primitives})
+func listGroups(known []tlsreport.GroupInfo, supported map[uint16]bool, picked []uint16, preference string) []tlsreport.GroupReport {
+	accepted := []tlsreport.GroupReport{}
+	add := func(group tlsreport.GroupInfo) {
+		accepted = append(accepted, tlsreport.GroupReport{ID: tlsreport.HexID(group.ID), Name: group.Name, Type: group.Type, Primitives: group.Primitives})
 	}
-	if preference == PreferenceServer {
+	if preference == tlsreport.PreferenceServer {
 		for _, id := range picked {
 			for _, group := range known {
 				if group.ID == id {
@@ -621,9 +622,9 @@ func listGroups(known []groupInfo, supported map[uint16]bool, picked []uint16, p
 //
 // As for the TLS 1.3 groups, the curves are offered once more in reverse to
 // find whose order the server goes by (the second result).
-func (s *Scanner) scanLegacyCurves(version uint16) ([]GroupReport, string) {
+func (s *Scanner) scanLegacyCurves(version uint16) ([]tlsreport.GroupReport, string) {
 	supported := map[uint16]bool{}
-	all := groupIDs(legacyCurves)
+	all := tlsreport.GroupIDs(tlsreport.LegacyCurves)
 	remaining := all
 	picked := []uint16{} // in the order the server picked them
 	// The pre-shared key suites with ECDHE name their curve too.
@@ -651,7 +652,7 @@ func (s *Scanner) scanLegacyCurves(version uint16) ([]GroupReport, string) {
 		if needed == 0 {
 			needed = certificateCurve(response.Certificates)
 		}
-		suite, known := findLegacyCipherSuite(response.Hello.CipherSuite)
+		suite, known := tlsreport.FindLegacyCipherSuite(response.Hello.CipherSuite)
 		if !known {
 			break
 		}
@@ -677,14 +678,14 @@ func (s *Scanner) scanLegacyCurves(version uint16) ([]GroupReport, string) {
 		options.Groups = reversedIDs(all)
 		response, err := s.probe(options)
 		if err == nil && response.Hello.Version == version && response.ServerKeyExchange != nil {
-			if suite, known := findLegacyCipherSuite(response.Hello.CipherSuite); known {
+			if suite, known := tlsreport.FindLegacyCipherSuite(response.Hello.CipherSuite); known {
 				if details, err := parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, version); err == nil {
 					preference = preferenceFrom(details.Curve == picked[0])
 				}
 			}
 		}
 	}
-	return listGroups(legacyCurves, supported, picked, preference), preference
+	return listGroups(tlsreport.LegacyCurves, supported, picked, preference), preference
 }
 
 // certificateCurve gives the curve of the server's certificate if it holds an
@@ -728,11 +729,11 @@ func certificateCurve(chain [][]byte) uint16 {
 // and so on). Only if the server accepts a family are its members tested
 // one by one. Most servers have one kind of key, so most families are ruled
 // out with a single connection.
-func (s *Scanner) scanTLS13SignatureSchemes() []SchemeReport {
+func (s *Scanner) scanTLS13SignatureSchemes() []tlsreport.SchemeReport {
 	// Group the schemes into families, keeping our usual order.
 	familyNames := []string{}
 	families := map[string][]uint16{}
-	for _, scheme := range signatureSchemes {
+	for _, scheme := range tlsreport.SignatureSchemes {
 		family := signatureSchemeFamily(scheme)
 		if families[family] == nil {
 			familyNames = append(familyNames, family)
@@ -757,10 +758,10 @@ func (s *Scanner) scanTLS13SignatureSchemes() []SchemeReport {
 		}
 	}
 
-	accepted := []SchemeReport{}
-	for _, scheme := range signatureSchemes {
+	accepted := []tlsreport.SchemeReport{}
+	for _, scheme := range tlsreport.SignatureSchemes {
 		if supported[scheme.ID] {
-			accepted = append(accepted, SchemeReport{ID: hexID(scheme.ID), Name: scheme.Name, Primitives: scheme.Primitives})
+			accepted = append(accepted, tlsreport.SchemeReport{ID: tlsreport.HexID(scheme.ID), Name: scheme.Name, Primitives: scheme.Primitives})
 		}
 	}
 	return accepted
@@ -779,13 +780,13 @@ func (s *Scanner) tls13AcceptsSignatureSchemes(ids []uint16) bool {
 	// A HelloRetryRequest would come before the server chooses its
 	// certificate, so it proves nothing here. Only a real ServerHello
 	// counts.
-	return response.Hello.Version == versionTLS13 && !response.Hello.IsHelloRetryRequest
+	return response.Hello.Version == tlsreport.VersionTLS13 && !response.Hello.IsHelloRetryRequest
 }
 
 // signatureSchemeFamily names the family of a signature scheme, by the kind
 // of key it needs: "RSA RSA-PSS", "RSA PKCS1-v1.5", "ECDSA", "Ed25519",
 // "Ed448", "ML-DSA" or "DSA".
-func signatureSchemeFamily(scheme signatureSchemeInfo) string {
+func signatureSchemeFamily(scheme tlsreport.SignatureSchemeInfo) string {
 	first := scheme.Primitives[0]
 	switch {
 	case strings.HasPrefix(first, "ML-DSA"):
@@ -805,25 +806,25 @@ func signatureSchemeFamily(scheme signatureSchemeInfo) string {
 // In TLS 1.2 the ECDSA schemes named after a curve may be used with a key
 // on any curve (see describeTLS12Scheme), so the curve of the key that
 // signed is noted for each scheme.
-func (s *Scanner) scanTLS12SignatureSchemes(certificates *certificateCollection) []SchemeReport {
+func (s *Scanner) scanTLS12SignatureSchemes(certificates *certificateCollection) []tlsreport.SchemeReport {
 	supported := map[uint16]bool{}
 	keyCurves := map[uint16]string{} // scheme -> curve of the signing key, if ECDSA
-	remaining := signatureSchemeIDs()
+	remaining := tlsreport.SignatureSchemeIDs()
 	signedSuites := s.suiteIDsWhere("ECDHE", "DHE")
 
 	for len(remaining) > 0 {
-		options := s.legacyOptions(versionTLS12, signedSuites)
+		options := s.legacyOptions(tlsreport.VersionTLS12, signedSuites)
 		options.SignatureSchemes = remaining
 
 		response, err := s.probe(options)
-		if err != nil || response.Hello.Version != versionTLS12 || response.ServerKeyExchange == nil {
+		if err != nil || response.Hello.Version != tlsreport.VersionTLS12 || response.ServerKeyExchange == nil {
 			break // the server can use none of the remaining schemes
 		}
-		suite, known := findLegacyCipherSuite(response.Hello.CipherSuite)
+		suite, known := tlsreport.FindLegacyCipherSuite(response.Hello.CipherSuite)
 		if !known {
 			break
 		}
-		details, err := parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, versionTLS12)
+		details, err := parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, tlsreport.VersionTLS12)
 		if err != nil {
 			s.addProblem(err.Error())
 			break
@@ -847,10 +848,10 @@ func (s *Scanner) scanTLS12SignatureSchemes(certificates *certificateCollection)
 		}
 	}
 
-	accepted := []SchemeReport{}
-	for _, scheme := range signatureSchemes {
+	accepted := []tlsreport.SchemeReport{}
+	for _, scheme := range tlsreport.SignatureSchemes {
 		if supported[scheme.ID] {
-			accepted = append(accepted, describeTLS12Scheme(scheme, keyCurves[scheme.ID]))
+			accepted = append(accepted, tlsreport.DescribeTLS12Scheme(scheme, keyCurves[scheme.ID]))
 		}
 	}
 	return accepted
@@ -884,8 +885,8 @@ func (s *Scanner) legacyOptions(version uint16, suites []uint16) clientHelloOpti
 	return clientHelloOptions{
 		Version:          version,
 		CipherSuites:     suites,
-		Groups:           groupIDs(legacyCurves),
-		SignatureSchemes: signatureSchemeIDs(),
+		Groups:           tlsreport.GroupIDs(tlsreport.LegacyCurves),
+		SignatureSchemes: tlsreport.SignatureSchemeIDs(),
 		ServerName:       s.ServerName,
 	}
 }
@@ -907,11 +908,11 @@ func (s *Scanner) tls13Options() clientHelloOptions {
 	}
 
 	return clientHelloOptions{
-		Version:          versionTLS13,
-		CipherSuites:     tls13CipherSuiteIDs(),
+		Version:          tlsreport.VersionTLS13,
+		CipherSuites:     tlsreport.TLS13CipherSuiteIDs(),
 		Groups:           groups,
 		KeyShares:        shares,
-		SignatureSchemes: signatureSchemeIDs(),
+		SignatureSchemes: tlsreport.SignatureSchemeIDs(),
 		ServerName:       s.ServerName,
 	}
 }
@@ -924,10 +925,10 @@ func standardKeyShares() []keyShare {
 		group uint16
 		curve ecdh.Curve
 	}{
-		{groupX25519, ecdh.X25519()},
-		{groupSecp256r1, ecdh.P256()},
-		{groupSecp384r1, ecdh.P384()},
-		{groupSecp521r1, ecdh.P521()},
+		{tlsreport.GroupX25519, ecdh.X25519()},
+		{tlsreport.GroupSecp256r1, ecdh.P256()},
+		{tlsreport.GroupSecp384r1, ecdh.P384()},
+		{tlsreport.GroupSecp521r1, ecdh.P521()},
 	}
 
 	shares := []keyShare{}

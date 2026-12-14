@@ -14,11 +14,11 @@ import (
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/sysconfig"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 )
 
@@ -29,7 +29,7 @@ func TestDefaultPolicyCoversEverything(t *testing.T) {
 	p := Default()
 
 	used := map[string]bool{}
-	for _, list := range [][]string{tlsscan.AllPrimitives(), sshreport.AllPrimitives(), ikereport.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
+	for _, list := range [][]string{tlsreport.AllPrimitives(), sshreport.AllPrimitives(), ikereport.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), diskcrypt.AllPrimitives()} {
 		for _, primitive := range list {
 			used[primitive] = true
 			if _, found := p.Primitives[primitive]; !found {
@@ -148,14 +148,14 @@ func TestNoP256CAPolicy(t *testing.T) {
 	// P-256 key and P-256 key exchange, whose intermediate CA has a
 	// P-256 key, under a root (from the trust store) with a P-384 key
 	// and a SHA-1 signature on itself.
-	report := &tlsscan.Report{
-		KeyExchange: tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}}}},
-		Certificates: []tlsscan.CertificateReport{{
+	report := &tlsreport.Report{
+		KeyExchange: tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}}}},
+		Certificates: []tlsreport.CertificateReport{{
 			Subject: "CN=www.test", Issuer: "CN=Intermediate",
 			PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
 			SignatureAlgorithm: "ECDSA-SHA256",
 			IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
-			Chain: []tlsscan.ChainCertReport{
+			Chain: []tlsreport.ChainCertReport{
 				{
 					Subject: "CN=Intermediate", Issuer: "CN=Root",
 					PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"},
@@ -235,22 +235,22 @@ func TestRootAndIntermediateUses(t *testing.T) {
 // an intermediate it signed with SHA-1 is flagged, and one it signed with
 // SHA-256 is not.
 func TestSHA1RootAndIntermediates(t *testing.T) {
-	root := tlsscan.ChainCertReport{
+	root := tlsreport.ChainCertReport{
 		Subject: "CN=Root", Issuer: "CN=Root",
 		PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: "SHA1-RSA",
 	}
-	intermediate := func(name, signature string) tlsscan.ChainCertReport {
-		return tlsscan.ChainCertReport{
+	intermediate := func(name, signature string) tlsreport.ChainCertReport {
+		return tlsreport.ChainCertReport{
 			Subject: "CN=" + name, Issuer: "CN=Root",
 			PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}, SignatureAlgorithm: signature,
 			IssuerKey: &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096},
 		}
 	}
-	report := &tlsscan.Report{Certificates: []tlsscan.CertificateReport{
+	report := &tlsreport.Report{Certificates: []tlsreport.CertificateReport{
 		{Subject: "CN=a.test", Issuer: "CN=Old", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
-			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsscan.ChainCertReport{intermediate("Old", "SHA1-RSA"), root}},
+			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsreport.ChainCertReport{intermediate("Old", "SHA1-RSA"), root}},
 		{Subject: "CN=b.test", Issuer: "CN=New", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
-			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsscan.ChainCertReport{intermediate("New", "SHA256-RSA"), root}},
+			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsreport.ChainCertReport{intermediate("New", "SHA256-RSA"), root}},
 	}}
 	classicalDefault().ApplyTLS(report)
 
@@ -286,7 +286,7 @@ func TestSSHCertificateAuthorityKey(t *testing.T) {
 // TestSelfSignedServerCertificate checks that a self-signed server
 // certificate's signature on itself is not classified, as for a root.
 func TestSelfSignedServerCertificate(t *testing.T) {
-	report := &tlsscan.Report{Certificates: []tlsscan.CertificateReport{{
+	report := &tlsreport.Report{Certificates: []tlsreport.CertificateReport{{
 		Subject: "CN=self.test", Issuer: "CN=self.test",
 		PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 		SignatureAlgorithm: "SHA1-RSA",
@@ -346,12 +346,12 @@ func TestApplyIKE(t *testing.T) {
 }
 
 func TestApplyTLSCertificates(t *testing.T) {
-	report := &tlsscan.Report{
-		Certificates: []tlsscan.CertificateReport{{
+	report := &tlsreport.Report{
+		Certificates: []tlsreport.CertificateReport{{
 			Subject:            "CN=old.test",
 			PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024},
 			SignatureAlgorithm: "SHA1-RSA",
-			Chain: []tlsscan.ChainCertReport{{
+			Chain: []tlsreport.ChainCertReport{{
 				// A self-signed root using SHA-1: its own signature is
 				// not checked by clients, so it must not be flagged.
 				Subject: "CN=Root", Issuer: "CN=Root",
@@ -427,12 +427,12 @@ func TestUnknownPolicyProtocol(t *testing.T) {
 }
 
 func TestApplyTLSClient(t *testing.T) {
-	report := &tlsscan.ClientReport{
-		ProtocolVersions:            []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true, Primitives: []string{"TLS-1.3"}}, {Version: "SSL 3.0", Supported: true, Primitives: []string{"SSL-3.0"}}},
-		CipherSuites:                []tlsscan.CipherSuiteReport{{Name: "TLS_RSA_WITH_RC4_128_MD5", Primitives: []string{"RSA-key-transport", "RSA", "RC4", "HMAC-MD5"}}},
-		Groups:                      []tlsscan.GroupReport{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}, {Name: "unknown (0x9999)"}},
-		SignatureSchemes:            []tlsscan.SchemeReport{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
-		CertificateSignatureSchemes: []tlsscan.SchemeReport{{Name: "rsa_pkcs1_sha1 (legacy)", Primitives: []string{"RSA", "PKCS1-v1.5", "SHA-1"}}},
+	report := &tlsreport.ClientReport{
+		ProtocolVersions:            []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true, Primitives: []string{"TLS-1.3"}}, {Version: "SSL 3.0", Supported: true, Primitives: []string{"SSL-3.0"}}},
+		CipherSuites:                []tlsreport.CipherSuiteReport{{Name: "TLS_RSA_WITH_RC4_128_MD5", Primitives: []string{"RSA-key-transport", "RSA", "RC4", "HMAC-MD5"}}},
+		Groups:                      []tlsreport.GroupReport{{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}}, {Name: "unknown (0x9999)"}},
+		SignatureSchemes:            []tlsreport.SchemeReport{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
+		CertificateSignatureSchemes: []tlsreport.SchemeReport{{Name: "rsa_pkcs1_sha1 (legacy)", Primitives: []string{"RSA", "PKCS1-v1.5", "SHA-1"}}},
 	}
 	classicalDefault().ApplyTLSClient(report)
 
@@ -784,9 +784,9 @@ func TestLoadChecksAlgorithmNames(t *testing.T) {
 // Findings for a DTLS report say "DTLS", for a TLS report "TLS".
 func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 	for _, tc := range []struct{ version, want string }{{"DTLS 1.2", "DTLS 1.2 signature scheme: "}, {"TLS 1.2", "TLS 1.2 signature scheme: "}} {
-		report := &tlsscan.Report{
-			ProtocolVersions: []tlsscan.VersionReport{{Version: tc.version, Supported: true}},
-			SignatureSchemes: tlsscan.SignatureReport{TLS12: []tlsscan.SchemeReport{
+		report := &tlsreport.Report{
+			ProtocolVersions: []tlsreport.VersionReport{{Version: tc.version, Supported: true}},
+			SignatureSchemes: tlsreport.SignatureReport{TLS12: []tlsreport.SchemeReport{
 				{ID: "0x0303", Name: "ecdsa_sha224 (legacy)", Primitives: []string{"ECDSA", "SHA-224"}}}},
 		}
 		Default().ApplyTLS(report)
@@ -879,10 +879,10 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 // offerRank puts authenticated encryption before forward secrecy), not
 // the order the suites were found in.
 func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
-	suite := func(name string, primitives ...string) tlsscan.CipherSuiteReport {
-		return tlsscan.CipherSuiteReport{Name: name, Primitives: primitives}
+	suite := func(name string, primitives ...string) tlsreport.CipherSuiteReport {
+		return tlsreport.CipherSuiteReport{Name: name, Primitives: primitives}
 	}
-	report := &tlsscan.Report{CipherSuites: []tlsscan.CipherSuiteListing{{Version: "TLS 1.2", Suites: []tlsscan.CipherSuiteReport{
+	report := &tlsreport.Report{CipherSuites: []tlsreport.CipherSuiteListing{{Version: "TLS 1.2", Suites: []tlsreport.CipherSuiteReport{
 		suite("TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA", "ECDHE", "RSA", "AES-256", "CBC", "HMAC-SHA-1"),
 		suite("TLS_DHE_RSA_WITH_AES_256_CBC_SHA", "DHE", "RSA", "AES-256", "CBC", "HMAC-SHA-1"),
 		suite("TLS_RSA_WITH_AES_256_GCM_SHA384", "RSA-key-transport", "RSA", "AES-256", "GCM", "SHA-384"),
@@ -903,10 +903,10 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 // the non-compliant ones, the recommended ones first, each line saying
 // which verdict it is and, for the acceptable ones, why.
 func TestCompliantFindingsAreGrouped(t *testing.T) {
-	suite := func(name string, primitives ...string) tlsscan.CipherSuiteReport {
-		return tlsscan.CipherSuiteReport{Name: name, Primitives: primitives}
+	suite := func(name string, primitives ...string) tlsreport.CipherSuiteReport {
+		return tlsreport.CipherSuiteReport{Name: name, Primitives: primitives}
 	}
-	report := &tlsscan.Report{CipherSuites: []tlsscan.CipherSuiteListing{{Version: "TLS 1.3", Suites: []tlsscan.CipherSuiteReport{
+	report := &tlsreport.Report{CipherSuites: []tlsreport.CipherSuiteListing{{Version: "TLS 1.3", Suites: []tlsreport.CipherSuiteReport{
 		suite("TLS_AES_128_GCM_SHA256", "AES-128", "GCM", "SHA-256"),
 		suite("TLS_AES_256_GCM_SHA384", "AES-256", "GCM", "SHA-384"),
 		suite("TLS_CHACHA20_POLY1305_SHA256", "ChaCha20-Poly1305", "SHA-256"),
@@ -930,14 +930,14 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 // per category, while a finding with another reason (a small key) and a lone
 // finding stay on their own, and each group in the report keeps its verdict.
 func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
-	report := &tlsscan.Report{KeyExchange: tlsscan.KeyExchangeReport{
-		TLS13Groups: []tlsscan.GroupReport{
+	report := &tlsreport.Report{KeyExchange: tlsreport.KeyExchangeReport{
+		TLS13Groups: []tlsreport.GroupReport{
 			{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}},
 			{Name: "x25519", Primitives: []string{"X25519"}},
 			{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}},
 			{Name: "ffdhe1024", Primitives: []string{"FFDH-1024"}},
 		},
-		LegacyDHEGroups: []tlsscan.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}}},
+		LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}}},
 	}}
 	Default().ApplyTLS(report)
 
@@ -998,23 +998,23 @@ func TestQuantumReasonsAreAlike(t *testing.T) {
 // gets a finding; one that ranks the post-quantum group first, one that
 // follows the client's order, and one with no post-quantum group do not.
 func TestClassicalGroupPreferredToPostQuantum(t *testing.T) {
-	classical := tlsscan.GroupReport{Name: "x25519", Type: "elliptic curve", Primitives: []string{"X25519"}}
-	hybrid := tlsscan.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
-	finding := func(preference string, groups ...tlsscan.GroupReport) bool {
-		report := &tlsscan.Report{KeyExchange: tlsscan.KeyExchangeReport{TLS13Groups: groups, TLS13GroupsPreference: preference}}
+	classical := tlsreport.GroupReport{Name: "x25519", Type: "elliptic curve", Primitives: []string{"X25519"}}
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
+	finding := func(preference string, groups ...tlsreport.GroupReport) bool {
+		report := &tlsreport.Report{KeyExchange: tlsreport.KeyExchangeReport{TLS13Groups: groups, TLS13GroupsPreference: preference}}
 		Default().ApplyTLS(report)
 		return strings.Contains(strings.Join(report.NonCompliant, "\n"), "key exchange preference: x25519 is preferred to X25519MLKEM768")
 	}
-	if !finding(tlsscan.PreferenceServer, classical, hybrid) {
+	if !finding(tlsreport.PreferenceServer, classical, hybrid) {
 		t.Error("a server that prefers x25519 to the hybrid group got no finding")
 	}
-	if finding(tlsscan.PreferenceServer, hybrid, classical) {
+	if finding(tlsreport.PreferenceServer, hybrid, classical) {
 		t.Error("a server that prefers the hybrid group got a finding")
 	}
-	if finding(tlsscan.PreferenceClient, classical, hybrid) {
+	if finding(tlsreport.PreferenceClient, classical, hybrid) {
 		t.Error("a server that follows the client's order got a finding")
 	}
-	if finding(tlsscan.PreferenceServer, classical, tlsscan.GroupReport{Name: "x448", Primitives: []string{"X448"}}) {
+	if finding(tlsreport.PreferenceServer, classical, tlsreport.GroupReport{Name: "x448", Primitives: []string{"X448"}}) {
 		t.Error("a server with no post-quantum group got a finding")
 	}
 }
@@ -1023,7 +1023,7 @@ func TestClassicalGroupPreferredToPostQuantum(t *testing.T) {
 // reason does not start with the version's own name: "TLS 1.2 (TLS-1.2: ...)"
 // would say it twice.
 func TestVersionReasonDoesNotRepeatItsName(t *testing.T) {
-	report := &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{
+	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{
 		{Version: "TLS 1.2", Supported: true, Primitives: []string{"TLS-1.2"}},
 	}}
 	Default().ApplyTLS(report)

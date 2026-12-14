@@ -21,12 +21,12 @@ import (
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/starttls"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -199,7 +199,7 @@ func writeSummary(text *document, report *scanner.Report) {
 
 // isDTLS is true for a report made by the DTLS scanner, whose versions are
 // named "DTLS 1.2" and so on.
-func isDTLS(report *tlsscan.Report) bool {
+func isDTLS(report *tlsreport.Report) bool {
 	for _, version := range report.ProtocolVersions {
 		if strings.HasPrefix(version.Version, "DTLS ") {
 			return true
@@ -209,13 +209,13 @@ func isDTLS(report *tlsscan.Report) bool {
 }
 
 // writeTLS writes every section of a TLS report.
-func writeTLS(text *document, report *tlsscan.Report) {
+func writeTLS(text *document, report *tlsreport.Report) {
 	writeTLSSummarised(text, report, summarise(report))
 }
 
 // writeTLSSummarised is writeTLS with the summary lines given: a web
 // server's lines also cover the QUIC service it advertised.
-func writeTLSSummarised(text *document, report *tlsscan.Report, sum overview) {
+func writeTLSSummarised(text *document, report *tlsreport.Report, sum overview) {
 	writeTLSIdentity(text, report, nil)
 
 	// The two summary lines, then the findings that matter most.
@@ -229,7 +229,7 @@ func writeTLSSummarised(text *document, report *tlsscan.Report, sum overview) {
 
 // writeTLSIdentity writes the identity rows of a TLS report: the server
 // name sent, if any, and any rows of another protocol around it (more).
-func writeTLSIdentity(text *document, report *tlsscan.Report, more [][]string) {
+func writeTLSIdentity(text *document, report *tlsreport.Report, more [][]string) {
 	rows := more
 	if report != nil && report.ServerNameSent != "" {
 		rows = append(rows, []string{"Server name sent:", report.ServerNameSent})
@@ -242,7 +242,7 @@ func writeTLSIdentity(text *document, report *tlsscan.Report, more [][]string) {
 
 // writeTLSDetails writes the detail sections of a TLS report, from
 // PROTOCOL VERSIONS to CERTIFICATES.
-func writeTLSDetails(text *document, report *tlsscan.Report) {
+func writeTLSDetails(text *document, report *tlsreport.Report) {
 	// Protocol versions. Only supported versions are classified. The report
 	// holds them oldest first; they are shown newest first, like the other
 	// sections.
@@ -331,7 +331,7 @@ func writeTLSDetails(text *document, report *tlsscan.Report) {
 }
 
 // writeCertificate writes the details of one certificate and its chain.
-func writeCertificate(text *document, number int, certificate tlsscan.CertificateReport) {
+func writeCertificate(text *document, number int, certificate tlsreport.CertificateReport) {
 	subheading(text, fmt.Sprintf("Certificate %d", number))
 
 	trusted := "yes"
@@ -361,8 +361,8 @@ func writeCertificate(text *document, number int, certificate tlsscan.Certificat
 			if link.FromTrustStore {
 				subject += " [root from this machine's trust store, not sent by the server]"
 			}
-			if link.IssuerMatch == tlsscan.IssuerMatchName {
-				subject += " [issuer matched by " + tlsscan.IssuerMatchName + "]"
+			if link.IssuerMatch == tlsreport.IssuerMatchName {
+				subject += " [issuer matched by " + tlsreport.IssuerMatchName + "]"
 			}
 			if link.Subject != link.Issuer && link.IssuerFingerprint == "" {
 				subject += " [issuer not known: not sent, and not in this machine's trust store]"
@@ -437,7 +437,7 @@ func isPostQuantumSignature(primitives []string) bool {
 
 // signatureKinds says whether the schemes include post-quantum ones
 // (ML-DSA or SLH-DSA) and whether they include classical ones.
-func signatureKinds(schemes []tlsscan.SchemeReport) (post, classical bool) {
+func signatureKinds(schemes []tlsreport.SchemeReport) (post, classical bool) {
 	for _, scheme := range schemes {
 		if isPostQuantumSignature(scheme.Primitives) {
 			post = true
@@ -454,7 +454,7 @@ func signatureKinds(schemes []tlsscan.SchemeReport) (post, classical bool) {
 // certificate. A classical certificate does not matter for harvest now,
 // decrypt later (HNDL): only the key exchange does. The TLS 1.3 list is
 // used because only TLS 1.3 can offer one.
-func signatureNote(tls13 []tlsscan.SchemeReport) string {
+func signatureNote(tls13 []tlsreport.SchemeReport) string {
 	post, classical := signatureKinds(tls13)
 	switch {
 	case post && classical:
@@ -465,7 +465,7 @@ func signatureNote(tls13 []tlsscan.SchemeReport) string {
 	return "No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
 }
 
-func schemeRows(schemes []tlsscan.SchemeReport) [][]string {
+func schemeRows(schemes []tlsreport.SchemeReport) [][]string {
 	rows := [][]string{}
 	for _, scheme := range schemes {
 		rows = append(rows, []string{scheme.Name, scheme.ID, classText(scheme.Classification, scheme.Reason)})
@@ -662,7 +662,7 @@ func writeIKE(text *document, report *ikereport.Report) {
 // writeVNC writes a VNC server's report: one set of summary lines and
 // findings covering its security types and its TLS (if it offers TLS),
 // then the security types, then the TLS sections.
-func writeVNC(text *document, report *vncreport.Report, tls *tlsscan.Report) {
+func writeVNC(text *document, report *vncreport.Report, tls *tlsreport.Report) {
 	writeTLSIdentity(text, tls, [][]string{{"VNC protocol version:", "RFB " + report.ProtocolVersion}})
 	summaryLines(text, summariseVNC(report, tls))
 
@@ -988,9 +988,9 @@ func title(text *document, words string) {
 // or curves.
 func orderNote(text *document, preference string) {
 	switch preference {
-	case tlsscan.PreferenceServer:
+	case tlsreport.PreferenceServer:
 		note(text, "The server enforces its own order: this is its preference.")
-	case tlsscan.PreferenceClient:
+	case tlsreport.PreferenceClient:
 		note(text, "The server follows the client's order: clavesight offered best to worst.")
 	}
 }

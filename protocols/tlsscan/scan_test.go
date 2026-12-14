@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // startTestServer starts a TLS server on a free local port and returns its
@@ -149,7 +150,7 @@ func TestScanFindsCapabilities(t *testing.T) {
 	tls13Suites := []string{}
 	for _, suite := range report.CipherSuites[0].Suites {
 		tls13Suites = append(tls13Suites, suite.Name)
-		if suite.KeyExchange != tls13KeyExchangeLabel || suite.Authentication != tls13AuthenticationLabel {
+		if suite.KeyExchange != tlsreport.TLS13KeyExchangeLabel || suite.Authentication != tlsreport.TLS13AuthenticationLabel {
 			t.Errorf("TLS 1.3 suite %s has labels %q / %q", suite.Name, suite.KeyExchange, suite.Authentication)
 		}
 	}
@@ -190,7 +191,7 @@ func checkNames(t *testing.T, what string, got, want, notWant []string) {
 	}
 }
 
-func groupNames(groups []GroupReport) []string {
+func groupNames(groups []tlsreport.GroupReport) []string {
 	names := []string{}
 	for _, group := range groups {
 		names = append(names, group.Name)
@@ -198,7 +199,7 @@ func groupNames(groups []GroupReport) []string {
 	return names
 }
 
-func schemeNames(schemes []SchemeReport) []string {
+func schemeNames(schemes []tlsreport.SchemeReport) []string {
 	names := []string{}
 	for _, scheme := range schemes {
 		names = append(names, scheme.Name)
@@ -382,7 +383,7 @@ func TestCipherSuitePreferenceIsChecked(t *testing.T) {
 	s := &Scanner{Address: "127.0.0.1:" + port, Host: "127.0.0.1", Timeout: 2 * time.Second}
 	report := s.Scan()
 	for _, listing := range report.CipherSuites {
-		if len(listing.Suites) >= 2 && listing.Preference != PreferenceServer && listing.Preference != PreferenceClient {
+		if len(listing.Suites) >= 2 && listing.Preference != tlsreport.PreferenceServer && listing.Preference != tlsreport.PreferenceClient {
 			t.Errorf("%s has %d suites and preference %q", listing.Version, len(listing.Suites), listing.Preference)
 		}
 		if len(listing.Suites) < 2 && listing.Preference != "" {

@@ -32,7 +32,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/wording"
@@ -222,12 +222,12 @@ func keyIDMatch(authorityKeyID, subjectKeyID string) (string, bool) {
 // serverCertificates lists every certificate report in a server report:
 // both SQL Server modes, the QUIC service an HTTPS server advertised, and
 // the servers HTTPS redirects led to.
-func serverCertificates(report *scanner.Report) []tlsscan.CertificateReport {
+func serverCertificates(report *scanner.Report) []tlsreport.CertificateReport {
 	if report == nil {
 		return nil
 	}
-	list := []tlsscan.CertificateReport{}
-	for _, tls := range []*tlsscan.Report{report.TLS, report.TLSStrict} {
+	list := []tlsreport.CertificateReport{}
+	for _, tls := range []*tlsreport.Report{report.TLS, report.TLSStrict} {
 		if tls != nil {
 			list = append(list, tls.Certificates...)
 		}

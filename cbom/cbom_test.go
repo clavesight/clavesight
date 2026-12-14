@@ -13,12 +13,12 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -124,28 +124,28 @@ func property(c Component, name string) string {
 
 func TestTLS(t *testing.T) {
 	report := baseReport()
-	report.TLS = &tlsscan.Report{
-		ProtocolVersions: []tlsscan.VersionReport{
+	report.TLS = &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{
 			{Version: "TLS 1.3", Supported: true, Classification: "recommended"},
 			{Version: "TLS 1.2", Supported: true, Classification: "acceptable", Reason: "TLS 1.3 is preferred"},
 			{Version: "TLS 1.0", Supported: false},
 		},
-		KeyExchange: tlsscan.KeyExchangeReport{
-			TLS13Groups: []tlsscan.GroupReport{
+		KeyExchange: tlsreport.KeyExchangeReport{
+			TLS13Groups: []tlsreport.GroupReport{
 				{ID: "0x11EC", Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}, Classification: "recommended"},
 				{ID: "0x0017", Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}, Classification: "recommended"},
 			},
-			LegacyECDHECurves: []tlsscan.GroupReport{{ID: "0x0017", Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}, Classification: "recommended"}},
-			LegacyDHEGroups:   []tlsscan.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}, Classification: "acceptable"}},
+			LegacyECDHECurves: []tlsreport.GroupReport{{ID: "0x0017", Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}, Classification: "recommended"}},
+			LegacyDHEGroups:   []tlsreport.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}, Classification: "acceptable"}},
 		},
-		SignatureSchemes: tlsscan.SignatureReport{
-			TLS13: []tlsscan.SchemeReport{{ID: "0x0804", Name: "rsa_pss_rsae_sha256", Primitives: []string{"RSA", "RSA-PSS", "SHA-256"}}},
+		SignatureSchemes: tlsreport.SignatureReport{
+			TLS13: []tlsreport.SchemeReport{{ID: "0x0804", Name: "rsa_pss_rsae_sha256", Primitives: []string{"RSA", "RSA-PSS", "SHA-256"}}},
 		},
-		CipherSuites: []tlsscan.CipherSuiteListing{{
+		CipherSuites: []tlsreport.CipherSuiteListing{{
 			Version: "TLS 1.2",
-			Suites:  []tlsscan.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", Classification: "recommended"}},
+			Suites:  []tlsreport.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", Classification: "recommended"}},
 		}},
-		Certificates: []tlsscan.CertificateReport{{
+		Certificates: []tlsreport.CertificateReport{{
 			Subject:            "",
 			DNSNames:           []string{"server.test"},
 			Issuer:             "CN=Test CA",
@@ -156,7 +156,7 @@ func TestTLS(t *testing.T) {
 			IssuerKey:          &certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 			SHA256Fingerprint:  "aa11",
 			IssuerFingerprint:  "bb22",
-			IssuerMatch:        tlsscan.IssuerMatchSignature,
+			IssuerMatch:        tlsreport.IssuerMatchSignature,
 			SerialNumber:       "1234",
 			SubjectKeyID:       "0a0b",
 			Details: certinfo.CertificateDetails{
@@ -171,7 +171,7 @@ func TestTLS(t *testing.T) {
 				TBSSHA256: strings.Repeat("cd", 32),
 				DER:       "MIIB",
 			},
-			Chain: []tlsscan.ChainCertReport{{
+			Chain: []tlsreport.ChainCertReport{{
 				Subject: "CN=Test CA", Issuer: "CN=Test CA",
 				PublicKey:          certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"},
 				SignatureAlgorithm: "ECDSA-SHA384",
@@ -282,17 +282,17 @@ func TestTLS(t *testing.T) {
 // and strict TDS 8.0) get separate protocol components, share algorithm
 // components, and have labelled findings.
 func TestSQLServerBothModes(t *testing.T) {
-	group := tlsscan.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
 	report := baseReport()
 	report.StartTLS = "mssql"
-	report.TLS = &tlsscan.Report{
-		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.2", Supported: true}},
-		KeyExchange:      tlsscan.KeyExchangeReport{LegacyECDHECurves: []tlsscan.GroupReport{group}},
+	report.TLS = &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}},
+		KeyExchange:      tlsreport.KeyExchangeReport{LegacyECDHECurves: []tlsreport.GroupReport{group}},
 		NonCompliant:     []string{"something old"},
 	}
-	report.TLSStrict = &tlsscan.Report{
-		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
-		KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{group}, LegacyECDHECurves: []tlsscan.GroupReport{group}},
+	report.TLSStrict = &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
+		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}, LegacyECDHECurves: []tlsreport.GroupReport{group}},
 	}
 
 	bom := Build(report)
@@ -504,23 +504,23 @@ func baseClientReport() *listener.Report {
 func TestTLSClient(t *testing.T) {
 	report := baseClientReport()
 	report.Protocol = "tls"
-	report.TLS = &tlsscan.ClientReport{
+	report.TLS = &tlsreport.ClientReport{
 		ServerNameRequested: "www.example.test",
-		ProtocolVersions: []tlsscan.VersionReport{
+		ProtocolVersions: []tlsreport.VersionReport{
 			{Version: "TLS 1.3", Supported: true, Classification: "recommended"},
 			{Version: "TLS 1.2", Supported: true, Classification: "acceptable"},
 			{Version: "SSL 3.0", Supported: true, Classification: "non-compliant"},
 		},
-		CipherSuites: []tlsscan.CipherSuiteReport{
+		CipherSuites: []tlsreport.CipherSuiteReport{
 			{ID: "0x1301", Name: "TLS_AES_128_GCM_SHA256", KeyExchange: "see TLS 1.3 groups"},
 			{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", KeyExchange: "ECDHE", Classification: "recommended"},
 		},
-		Groups: []tlsscan.GroupReport{
+		Groups: []tlsreport.GroupReport{
 			{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}},
 			{ID: "0x001D", Name: "x25519", Type: "elliptic curve", Primitives: []string{"X25519"}},
 		},
-		SignatureSchemes:            []tlsscan.SchemeReport{{ID: "0x0807", Name: "ed25519", Primitives: []string{"Ed25519"}}},
-		CertificateSignatureSchemes: []tlsscan.SchemeReport{{ID: "0x0807", Name: "ed25519", Primitives: []string{"Ed25519"}}},
+		SignatureSchemes:            []tlsreport.SchemeReport{{ID: "0x0807", Name: "ed25519", Primitives: []string{"Ed25519"}}},
+		CertificateSignatureSchemes: []tlsreport.SchemeReport{{ID: "0x0807", Name: "ed25519", Primitives: []string{"Ed25519"}}},
 		NonCompliant:                []string{"Protocol version: SSL 3.0"},
 	}
 
@@ -620,19 +620,19 @@ func TestIKEClient(t *testing.T) {
 }
 
 func TestFollowedRedirect(t *testing.T) {
-	group := tlsscan.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
 	report := baseReport()
-	report.TLS = &tlsscan.Report{
-		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
-		KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{group}},
+	report.TLS = &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
+		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}},
 	}
 	report.HTTPS = &httpreport.Report{Requested: "https://server.test/", Status: "302 Found",
 		Location: "https://gw.server.test/", LocationSource: "meta-refresh", RedirectNote: "scanned: see the redirect target's report"}
 	next := baseReport()
 	next.Target = scanner.Target{Host: "gw.server.test", Port: "443", IPAddress: "192.0.2.2"}
-	next.TLS = &tlsscan.Report{
-		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
-		KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{group}},
+	next.TLS = &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
+		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}},
 		NonCompliant:     []string{"TLS 1.2 is old"},
 	}
 	next.HTTPS = &httpreport.Report{Requested: "https://gw.server.test/", Status: "200 OK"}
@@ -664,11 +664,11 @@ func TestFollowedRedirect(t *testing.T) {
 // own protocol component, apart from the TCP one, and the HTTPS check says
 // it was advertised and scanned.
 func TestQUICScan(t *testing.T) {
-	group := tlsscan.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
-	tls13 := func() *tlsscan.Report {
-		return &tlsscan.Report{
-			ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
-			KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{group}},
+	group := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	tls13 := func() *tlsreport.Report {
+		return &tlsreport.Report{
+			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
+			KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}},
 		}
 	}
 	report := baseReport()
@@ -703,13 +703,13 @@ func TestQUICScan(t *testing.T) {
 }
 
 func TestEnvironment(t *testing.T) {
-	x25519 := tlsscan.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
+	x25519 := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
 	tlsServer := func(host string) *scanner.Report {
 		report := baseReport()
 		report.Target = scanner.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
-		report.TLS = &tlsscan.Report{
-			ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
-			KeyExchange:      tlsscan.KeyExchangeReport{TLS13Groups: []tlsscan.GroupReport{x25519}},
+		report.TLS = &tlsreport.Report{
+			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
+			KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{x25519}},
 			NonCompliant:     []string{host + " finding"},
 		}
 		return report
@@ -722,9 +722,9 @@ func TestEnvironment(t *testing.T) {
 		{Kind: results.KindServer, SavedAt: saved, ScannedFrom: "server1", MachineID: "1111111111111111", Site: "london", Server: tlsServer("localhost")},
 	}
 	client := baseClientReport()
-	client.TLS = &tlsscan.ClientReport{
-		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
-		Groups:           []tlsscan.GroupReport{x25519},
+	client.TLS = &tlsreport.ClientReport{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
+		Groups:           []tlsreport.GroupReport{x25519},
 	}
 	clients := []results.Record{{Kind: results.KindClient, SavedAt: saved, Client: client}}
 
@@ -1105,23 +1105,23 @@ func TestLinkRoots(t *testing.T) {
 	public := hostRoot("CN=Public Root", strings.Repeat("e", 64), "ee")
 	unused := hostRoot("CN=Unused Root", strings.Repeat("f", 64), "ff")
 
-	server := func(host string, certificate tlsscan.CertificateReport) results.Record {
+	server := func(host string, certificate tlsreport.CertificateReport) results.Record {
 		report := baseReport()
 		report.Target = scanner.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
-		report.TLS = &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
-			Certificates: []tlsscan.CertificateReport{certificate}}
+		report.TLS = &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
+			Certificates: []tlsreport.CertificateReport{certificate}}
 		return results.Record{Kind: results.KindServer, SavedAt: later, Server: report}
 	}
 	// Server A: an internal server whose issuer the scanning machine
 	// did not know, so its chain stops at the leaf.
-	leafA := tlsscan.CertificateReport{Subject: "CN=a.internal", Issuer: "CN=Corp Root", AuthorityKeyID: "aa", NotAfter: later,
-		PublicKey: key, SignatureAlgorithm: "ECDSA-SHA256", SHA256Fingerprint: strings.Repeat("1", 64), Chain: []tlsscan.ChainCertReport{}}
+	leafA := tlsreport.CertificateReport{Subject: "CN=a.internal", Issuer: "CN=Corp Root", AuthorityKeyID: "aa", NotAfter: later,
+		PublicKey: key, SignatureAlgorithm: "ECDSA-SHA256", SHA256Fingerprint: strings.Repeat("1", 64), Chain: []tlsreport.ChainCertReport{}}
 	// Server B: a public server whose chain already ends at a root the
 	// host also trusts.
-	leafB := tlsscan.CertificateReport{Subject: "CN=b.example", Issuer: "CN=Public Root", NotAfter: later, PublicKey: key,
+	leafB := tlsreport.CertificateReport{Subject: "CN=b.example", Issuer: "CN=Public Root", NotAfter: later, PublicKey: key,
 		SignatureAlgorithm: "ECDSA-SHA256", SHA256Fingerprint: strings.Repeat("2", 64), IssuerFingerprint: public.SHA256Fingerprint,
-		IssuerMatch: tlsscan.IssuerMatchSignature,
-		Chain: []tlsscan.ChainCertReport{{Subject: "CN=Public Root", Issuer: "CN=Public Root", NotAfter: later, PublicKey: key,
+		IssuerMatch: tlsreport.IssuerMatchSignature,
+		Chain: []tlsreport.ChainCertReport{{Subject: "CN=Public Root", Issuer: "CN=Public Root", NotAfter: later, PublicKey: key,
 			SignatureAlgorithm: "ECDSA-SHA256", SHA256Fingerprint: public.SHA256Fingerprint, FromTrustStore: true}}}
 	servers := []results.Record{server("a.internal", leafA), server("b.example", leafB)}
 
@@ -1316,11 +1316,11 @@ func TestBuildHostMachineCertificates(t *testing.T) {
 func TestDTLS(t *testing.T) {
 	report := baseReport()
 	report.Protocol = scanner.ProtocolDTLS
-	report.TLS = &tlsscan.Report{
-		ProtocolVersions: []tlsscan.VersionReport{{Version: "DTLS 1.2", Supported: true}, {Version: "DTLS 1.0"}},
-		CipherSuites: []tlsscan.CipherSuiteListing{{
+	report.TLS = &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "DTLS 1.2", Supported: true}, {Version: "DTLS 1.0"}},
+		CipherSuites: []tlsreport.CipherSuiteListing{{
 			Version: "DTLS 1.2",
-			Suites:  []tlsscan.CipherSuiteReport{{ID: "0xC0A8", Name: "TLS_PSK_WITH_AES_128_CCM_8"}},
+			Suites:  []tlsreport.CipherSuiteReport{{ID: "0xC0A8", Name: "TLS_PSK_WITH_AES_128_CCM_8"}},
 		}},
 	}
 	byRef := checkStructure(t, Build(report))

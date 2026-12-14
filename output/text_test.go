@@ -13,12 +13,12 @@ import (
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -32,22 +32,22 @@ func TestWriteTextTLS(t *testing.T) {
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
 		Policy:            &policy.Info{Name: "Test policy", Version: "1", Source: "built-in"},
-		TLS: &tlsscan.Report{
+		TLS: &tlsreport.Report{
 			NonCompliant:       []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
 			NotCoveredByPolicy: []string{"Cipher suite: TLS_MYSTERY"},
-			ProtocolVersions: []tlsscan.VersionReport{
+			ProtocolVersions: []tlsreport.VersionReport{
 				{Version: "TLS 1.2", Supported: true},
 				{Version: "TLS 1.0", Supported: false},
 			},
-			KeyExchange: tlsscan.KeyExchangeReport{
-				TLS13Groups:     []tlsscan.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum"}},
-				LegacyDHEGroups: []tlsscan.DHEGroupReport{{Bits: 2048, Classification: "acceptable"}},
+			KeyExchange: tlsreport.KeyExchangeReport{
+				TLS13Groups:     []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum"}},
+				LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048, Classification: "acceptable"}},
 			},
-			CipherSuites: []tlsscan.CipherSuiteListing{{
+			CipherSuites: []tlsreport.CipherSuiteListing{{
 				Version: "TLS 1.2",
-				Suites:  []tlsscan.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", KeyExchange: "ECDHE", Authentication: "RSA"}},
+				Suites:  []tlsreport.CipherSuiteReport{{ID: "0xC02F", Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", KeyExchange: "ECDHE", Authentication: "RSA"}},
 			}},
-			Certificates: []tlsscan.CertificateReport{{
+			Certificates: []tlsreport.CertificateReport{{
 				Subject:           "CN=example.test",
 				PublicKey:         certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256", Classification: "non-compliant", Reason: "P-256: moving away from P-256"},
 				VerificationError: "x509: certificate signed by unknown authority",
@@ -95,11 +95,11 @@ func TestWriteTextSQLServer(t *testing.T) {
 		StartTLS: "mssql",
 		Service:  "SQL Server (TLS inside TDS 7.x, and strict TDS 8.0)",
 		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
-		TLS: &tlsscan.Report{
-			ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: false}},
+		TLS: &tlsreport.Report{
+			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: false}},
 		},
-		TLSStrict: &tlsscan.Report{
-			ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
+		TLSStrict: &tlsreport.Report{
+			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
 		},
 	}
 
@@ -275,14 +275,14 @@ func TestWriteTextRedirect(t *testing.T) {
 		Target:  scanner.Target{Host: "vpn.example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service: "HTTPS (TLS)",
 		Policy:  &policy.Info{Name: "Test policy", Source: "built-in"},
-		TLS:     &tlsscan.Report{},
+		TLS:     &tlsreport.Report{},
 		HTTPS: &httpreport.Report{Requested: "https://vpn.example.test/", Status: "302 Found",
 			Location: "https://gw2.example.test/portal", LocationSource: "javascript", RedirectNote: "scanned: see the redirect target's report"},
 		RedirectScan: &scanner.Report{
 			Target:            scanner.Target{Host: "gw2.example.test", Port: "443", IPAddress: "192.0.2.2"},
 			ProtocolDetection: "followed an HTTPS redirect from vpn.example.test port 443",
 			Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
-			TLS:               &tlsscan.Report{},
+			TLS:               &tlsreport.Report{},
 			HTTPS:             &httpreport.Report{Requested: "https://gw2.example.test/", Status: "200 OK"},
 		},
 	}
@@ -307,11 +307,11 @@ func TestWriteTextRedirect(t *testing.T) {
 // lines at the top cover both (here the TCP side has a post-quantum group
 // and the QUIC side none).
 func TestWriteTextQUIC(t *testing.T) {
-	version := []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}}
-	tcp := &tlsscan.Report{ProtocolVersions: version}
-	tcp.KeyExchange.TLS13Groups = []tlsscan.GroupReport{{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}}
-	quic := &tlsscan.Report{ProtocolVersions: version}
-	quic.KeyExchange.TLS13Groups = []tlsscan.GroupReport{{Name: "x25519", Type: "classical"}}
+	version := []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}}
+	tcp := &tlsreport.Report{ProtocolVersions: version}
+	tcp.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}}
+	quic := &tlsreport.Report{ProtocolVersions: version}
+	quic.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "x25519", Type: "classical"}}
 	report := &scanner.Report{
 		Target:  scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service: "HTTPS (TLS)",
@@ -464,10 +464,10 @@ func TestWriteTextDTLS(t *testing.T) {
 	report := &scanner.Report{
 		Target:   scanner.Target{Host: "coap.test", Port: "5684", IPAddress: "192.0.2.5"},
 		Protocol: scanner.ProtocolDTLS,
-		TLS: &tlsscan.Report{
-			ProtocolVersions: []tlsscan.VersionReport{{Version: "DTLS 1.2", Supported: true}, {Version: "DTLS 1.3"}},
-			KeyExchange: tlsscan.KeyExchangeReport{
-				LegacyECDHECurves: []tlsscan.GroupReport{{ID: "0x0017", Name: "secp256r1 (P-256)"}},
+		TLS: &tlsreport.Report{
+			ProtocolVersions: []tlsreport.VersionReport{{Version: "DTLS 1.2", Supported: true}, {Version: "DTLS 1.3"}},
+			KeyExchange: tlsreport.KeyExchangeReport{
+				LegacyECDHECurves: []tlsreport.GroupReport{{ID: "0x0017", Name: "secp256r1 (P-256)"}},
 			},
 		},
 	}
@@ -491,15 +491,15 @@ func TestWriteTextDTLS(t *testing.T) {
 // TestSignatureNote checks the sentence under the signature schemes heading
 // for a classical certificate, a post-quantum one, and both.
 func TestSignatureNote(t *testing.T) {
-	classical := tlsscan.SchemeReport{Name: "ecdsa_secp256r1_sha256", Primitives: []string{"ECDSA", "P-256"}}
-	post := tlsscan.SchemeReport{Name: "mldsa65", Primitives: []string{"ML-DSA-65"}}
+	classical := tlsreport.SchemeReport{Name: "ecdsa_secp256r1_sha256", Primitives: []string{"ECDSA", "P-256"}}
+	post := tlsreport.SchemeReport{Name: "mldsa65", Primitives: []string{"ML-DSA-65"}}
 	cases := []struct {
-		schemes []tlsscan.SchemeReport
+		schemes []tlsreport.SchemeReport
 		want    string
 	}{
-		{[]tlsscan.SchemeReport{classical}, "No post-quantum certificate presented"},
-		{[]tlsscan.SchemeReport{post}, "Post-quantum certificate presented."},
-		{[]tlsscan.SchemeReport{post, classical}, "also accepted"},
+		{[]tlsreport.SchemeReport{classical}, "No post-quantum certificate presented"},
+		{[]tlsreport.SchemeReport{post}, "Post-quantum certificate presented."},
+		{[]tlsreport.SchemeReport{post, classical}, "also accepted"},
 	}
 	for _, c := range cases {
 		if got := signatureNote(c.schemes); !strings.Contains(got, c.want) {
@@ -837,13 +837,13 @@ func TestFindingsBeforeDetail(t *testing.T) {
 // findings covering both the security types and the TLS, no "VNC" in the
 // headings, and the security types before the TLS sections.
 func TestWriteTextVNC(t *testing.T) {
-	hybrid := tlsscan.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Classification: "recommended"}
-	tls := &tlsscan.Report{
-		ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}},
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Classification: "recommended"}
+	tls := &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 		NonCompliant:     []string{"Certificate key: RSA 2048 bits (RSA: quantum-vulnerable)"},
 		Problems:         []string{},
 	}
-	tls.KeyExchange.TLS13Groups = []tlsscan.GroupReport{hybrid}
+	tls.KeyExchange.TLS13Groups = []tlsreport.GroupReport{hybrid}
 	report := &scanner.Report{
 		Target:   scanner.Target{Host: "desk.test", Port: "5900", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolVNC,

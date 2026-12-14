@@ -17,8 +17,8 @@ import (
 	"github.com/clavesight/clavesight/host/libfiles"
 	"github.com/clavesight/clavesight/host/packages"
 	"github.com/clavesight/clavesight/host/sysconfig"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // readsLibraryFolders says whether this system's library folders are
@@ -300,13 +300,13 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 
 	if policy.OpenSSLSettingsFile != "" {
 		described.Files = append(described.Files, policy.OpenSSLSettingsFile)
-		names, primitives := tlsscan.VersionsBetween(policy.TLSMinProtocol, policy.TLSMaxProtocol)
+		names, primitives := tlsreport.VersionsBetween(policy.TLSMinProtocol, policy.TLSMaxProtocol)
 		for i, name := range names {
 			described.TLSVersions = append(described.TLSVersions, Algorithm{Name: name, Primitives: primitives[i]})
 		}
 		seen := map[string]bool{} // aliases ("x25519_mlkem768") repeat a group
 		for _, name := range policy.TLSGroups {
-			canonical, primitives, _ := tlsscan.GroupByName(name)
+			canonical, primitives, _ := tlsreport.GroupByName(name)
 			if !seen[canonical] {
 				seen[canonical] = true
 				described.TLSGroups = append(described.TLSGroups, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
@@ -316,7 +316,7 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 			described.TLSGroupsNote = "not set by the policy: OpenSSL's own default groups apply"
 		}
 		for _, name := range policy.TLSSignatures {
-			canonical, primitives, _ := tlsscan.SignatureSchemeByName(name)
+			canonical, primitives, _ := tlsreport.SignatureSchemeByName(name)
 			if !seen[canonical] {
 				seen[canonical] = true
 				described.TLSSignatureSchemes = append(described.TLSSignatureSchemes, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
@@ -345,7 +345,7 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 			if strings.Contains(strings.ToUpper(short), "MLKEM") {
 				short = strings.ReplaceAll(short, "-", "")
 			}
-			canonical, primitives, _ := tlsscan.GroupByName(short)
+			canonical, primitives, _ := tlsreport.GroupByName(short)
 			described.GnuTLSGroups = append(described.GnuTLSGroups, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 		}
 	}
@@ -354,7 +354,7 @@ func describeCryptoPolicy(policy *sysconfig.CryptoPolicy) *CryptoPolicy {
 	if policy.NSSSettingsFile != "" {
 		described.Files = append(described.Files, policy.NSSSettingsFile)
 		for _, name := range policy.NSSAllowed {
-			if canonical, primitives, found := tlsscan.GroupByName(name); found {
+			if canonical, primitives, found := tlsreport.GroupByName(name); found {
 				described.NSSGroups = append(described.NSSGroups, Algorithm{Name: canonical, Primitives: orEmpty(primitives)})
 			}
 		}

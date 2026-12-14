@@ -27,6 +27,7 @@ package tlsscan
 import (
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"io"
 	"net"
 )
@@ -171,7 +172,7 @@ func handleMessage(response *serverResponse, messageType byte, message []byte) (
 		}
 		response.Hello = hello
 		// In TLS 1.3 the rest is encrypted, so we are done.
-		return hello.Version == versionTLS13, nil
+		return hello.Version == tlsreport.VersionTLS13, nil
 
 	case handshakeCertificate:
 		certificates, err := parseCertificateMessage(message)
@@ -330,7 +331,7 @@ func parseServerKeyExchange(message []byte, keyExchange string, version uint16) 
 
 	// TLS 1.2 then names the signature scheme. Anonymous suites have no
 	// signature at all, so the message ends here for them.
-	if version == versionTLS12 && reader.remaining() >= 2 {
+	if version == tlsreport.VersionTLS12 && reader.remaining() >= 2 {
 		details.SignatureScheme = reader.uint16()
 	}
 

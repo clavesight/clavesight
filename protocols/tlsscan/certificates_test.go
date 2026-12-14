@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"math/big"
 	"testing"
 	"time"
@@ -102,8 +103,8 @@ func TestChainRootAndIssuerKeys(t *testing.T) {
 
 		// Each certificate names its issuer by fingerprint, found by its
 		// signature, and carries its key identifiers.
-		if report.IssuerFingerprint != sent.SHA256Fingerprint || report.IssuerMatch != IssuerMatchSignature ||
-			sent.IssuerFingerprint != added.SHA256Fingerprint || sent.IssuerMatch != IssuerMatchSignature ||
+		if report.IssuerFingerprint != sent.SHA256Fingerprint || report.IssuerMatch != tlsreport.IssuerMatchSignature ||
+			sent.IssuerFingerprint != added.SHA256Fingerprint || sent.IssuerMatch != tlsreport.IssuerMatchSignature ||
 			added.IssuerFingerprint != "" || added.IssuerMatch != "" {
 			t.Errorf("%s: issuers: leaf %s (%s), intermediate %s (%s), root %q", hostName,
 				report.IssuerFingerprint, report.IssuerMatch, sent.IssuerFingerprint, sent.IssuerMatch, added.IssuerFingerprint)

@@ -11,11 +11,11 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
@@ -34,7 +34,7 @@ func headings(text string) []string {
 }
 
 func TestEveryReportSharesTheLayout(t *testing.T) {
-	tls := &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true}}, Problems: []string{}}
+	tls := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}}, Problems: []string{}}
 	server := func(report scanner.Report) string {
 		var out strings.Builder
 		if err := WriteText(&out, &report); err != nil {
@@ -57,7 +57,7 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 		return out.String()
 	}
 	tlsClient := baseClientReport()
-	tlsClient.TLS = &tlsscan.ClientReport{Problems: []string{}}
+	tlsClient.TLS = &tlsreport.ClientReport{Problems: []string{}}
 	sshClient := baseClientReport()
 	sshClient.SSH = &sshreport.ClientReport{Problems: []string{}}
 	ikeClient := baseClientReport()

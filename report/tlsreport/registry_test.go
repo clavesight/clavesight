@@ -1,4 +1,4 @@
-package tlsscan
+package tlsreport
 
 import (
 	"strings"
@@ -20,7 +20,7 @@ func TestOfferedBestFirst(t *testing.T) {
 	}
 
 	suites := []string{}
-	for _, suite := range legacyCipherSuites {
+	for _, suite := range LegacyCipherSuites {
 		suites = append(suites, suite.Name)
 	}
 	if !strings.Contains(suites[0], "ECDHE") || !strings.Contains(suites[0], "GCM") && !strings.Contains(suites[0], "CHACHA20") {
@@ -28,8 +28,8 @@ func TestOfferedBestFirst(t *testing.T) {
 	}
 	// Weak suites after every sound one, forward secrecy before key transport.
 	lastSound := 0
-	for i, suite := range legacyCipherSuites {
-		if offerRank(suite) < 1000 {
+	for i, suite := range LegacyCipherSuites {
+		if OfferRank(suite) < 1000 {
 			lastSound = i
 		}
 	}
@@ -49,7 +49,7 @@ func TestOfferedBestFirst(t *testing.T) {
 	}
 
 	tls13 := []string{}
-	for _, suite := range tls13CipherSuites {
+	for _, suite := range TLS13CipherSuites {
 		tls13 = append(tls13, suite.Name)
 	}
 	if tls13[0] != "TLS_AES_256_GCM_SHA384" || position(tls13, "TLS_AES_128_GCM_SHA256") < position(tls13, "TLS_CHACHA20_POLY1305_SHA256") {
@@ -57,7 +57,7 @@ func TestOfferedBestFirst(t *testing.T) {
 	}
 
 	groups := []string{}
-	for _, group := range tls13Groups {
+	for _, group := range TLS13Groups {
 		groups = append(groups, group.Name)
 	}
 	if groups[0] != "X25519MLKEM768" || position(groups, "X25519Kyber768Draft00") < position(groups, "x25519") ||

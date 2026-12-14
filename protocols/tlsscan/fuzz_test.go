@@ -15,6 +15,7 @@ package tlsscan
 import (
 	"bytes"
 	"crypto/tls"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"net"
 	"testing"
 	"time"
@@ -37,12 +38,12 @@ func FuzzServerReply(f *testing.F) {
 		// probe, a reply without a ServerHello counts as a refusal.
 		response, err := readServerResponse(&replayConn{reply: bytes.NewReader(reply)})
 		if err == nil && response.Hello != nil {
-			if suite, known := findLegacyCipherSuite(response.Hello.CipherSuite); known {
+			if suite, known := tlsreport.FindLegacyCipherSuite(response.Hello.CipherSuite); known {
 				parseServerKeyExchange(response.ServerKeyExchange, suite.KeyExchange, response.Hello.Version)
 			}
 			// Each kind of key exchange, whatever suite the server named.
 			for _, keyExchange := range []string{"ECDHE", "DHE", "DHE_EXPORT", "ECDHE_PSK", "DHE_PSK", "RSA"} {
-				parseServerKeyExchange(response.ServerKeyExchange, keyExchange, versionTLS12)
+				parseServerKeyExchange(response.ServerKeyExchange, keyExchange, tlsreport.VersionTLS12)
 			}
 			certificateCurve(response.Certificates)
 			leafKeyCurve(response.Certificates)

@@ -25,11 +25,11 @@ import (
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/starttls"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
@@ -88,8 +88,8 @@ var notProtocols = map[string]bool{
 	"Policy":       true,
 }
 
-func oldTLS() *tlsscan.Report {
-	return &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{
+func oldTLS() *tlsreport.Report {
+	return &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{
 		{Version: "TLS 1.0", Supported: true, Primitives: []string{"TLS 1.0"}}}}
 }
 
@@ -177,7 +177,7 @@ type clientSample struct {
 
 var clientSamples = []clientSample{
 	{"TLS", "TLS 1.0", func(r *listener.Report) {
-		r.TLS = &tlsscan.ClientReport{ProtocolVersions: oldTLS().ProtocolVersions}
+		r.TLS = &tlsreport.ClientReport{ProtocolVersions: oldTLS().ProtocolVersions}
 	}},
 	{"SSH", "diffie-hellman-group1-sha1", func(r *listener.Report) {
 		r.SSH = &sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}

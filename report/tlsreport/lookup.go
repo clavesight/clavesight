@@ -1,4 +1,4 @@
-package tlsscan
+package tlsreport
 
 // This file looks up TLS versions, groups and signature schemes by name,
 // for other parts of clavesight that read names from configuration files
@@ -15,7 +15,7 @@ import (
 )
 
 // groupAliases are other names for groups, as OpenSSL and its
-// configuration files write them, mapped to the names in tls13Groups
+// configuration files write them, mapped to the names in TLS13Groups
 // (lower case on both sides).
 var groupAliases = map[string]string{
 	"x25519_mlkem768": "x25519mlkem768",
@@ -45,7 +45,7 @@ func GroupByName(name string) (canonical string, primitives []string, found bool
 	if alias, isAlias := groupAliases[wanted]; isAlias {
 		wanted = alias
 	}
-	for _, group := range append(append([]groupInfo{}, tls13Groups...), legacyCurves...) {
+	for _, group := range append(append([]GroupInfo{}, TLS13Groups...), LegacyCurves...) {
 		if strings.ToLower(shortName(group.Name)) == wanted {
 			return group.Name, group.Primitives, true
 		}
@@ -113,7 +113,7 @@ func SignatureSchemeByName(name string) (canonical string, primitives []string, 
 	if alias, isAlias := signatureAliases[wanted]; isAlias {
 		wanted = alias
 	}
-	for _, scheme := range signatureSchemes {
+	for _, scheme := range SignatureSchemes {
 		if strings.ToLower(shortName(scheme.Name)) == wanted {
 			return scheme.Name, scheme.Primitives, true
 		}
@@ -132,20 +132,14 @@ func CipherSuiteByName(name string) (canonical string, id uint16, primitives []s
 	for _, curve := range []string{"_P256", "_P384", "_P521"} {
 		wanted = strings.TrimSuffix(wanted, curve)
 	}
-	for _, list := range [][]cipherSuiteInfo{legacyCipherSuites, tls13CipherSuites, pskCipherSuites} {
+	for _, list := range [][]CipherSuiteInfo{LegacyCipherSuites, TLS13CipherSuites, PSKCipherSuites} {
 		for _, suite := range list {
 			if suite.Name == wanted {
-				return suite.Name, suite.ID, cipherSuitePrimitives(suite), true
+				return suite.Name, suite.ID, CipherSuitePrimitives(suite), true
 			}
 		}
 	}
 	return name, 0, nil, false
-}
-
-// FFDHPrimitive names a finite-field Diffie-Hellman size as the policy
-// knows it ("FFDH-2048"), for settings that give a minimum size.
-func FFDHPrimitive(bits int) string {
-	return ffdhPrimitive(bits)
 }
 
 // VersionsBetween lists the TLS versions from lowest to highest, as the
@@ -155,7 +149,7 @@ func FFDHPrimitive(bits int) string {
 // out.
 func VersionsBetween(lowest, highest string) (names []string, primitives [][]string) {
 	order := map[string]int{"tlsv1": 0, "tlsv1.0": 0, "tlsv1.1": 1, "tlsv1.2": 2, "tlsv1.3": 3}
-	from, to := 0, len(allVersions)-1
+	from, to := 0, len(AllVersions)-1
 	if position, known := order[strings.ToLower(strings.TrimSpace(lowest))]; known {
 		from = position
 	}
@@ -163,8 +157,8 @@ func VersionsBetween(lowest, highest string) (names []string, primitives [][]str
 		to = position
 	}
 	for i := from; i <= to; i++ {
-		names = append(names, versionName(allVersions[i]))
-		primitives = append(primitives, versionPrimitives(allVersions[i]))
+		names = append(names, VersionName(AllVersions[i]))
+		primitives = append(primitives, VersionPrimitives(AllVersions[i]))
 	}
 	return names, primitives
 }

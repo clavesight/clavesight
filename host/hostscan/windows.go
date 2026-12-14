@@ -13,7 +13,7 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/host/wincrypto"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // collectWindows adds SChannel's settings and Windows' cryptography to
@@ -79,15 +79,15 @@ func describeSChannel(s *sysconfig.SChannel) *SChannel {
 		described.Protocols = append(described.Protocols, entry(p, p.Name, p.Primitives))
 	}
 	for _, suite := range s.CipherSuites {
-		name, _, primitives, _ := tlsscan.CipherSuiteByName(suite.Name)
+		name, _, primitives, _ := tlsreport.CipherSuiteByName(suite.Name)
 		described.CipherSuites = append(described.CipherSuites, entry(suite, name, primitives))
 	}
 	for _, group := range s.Groups {
-		name, primitives, _ := tlsscan.WindowsGroupByName(group.Name)
+		name, primitives, _ := tlsreport.WindowsGroupByName(group.Name)
 		described.Groups = append(described.Groups, entry(group, name, primitives))
 	}
 	for _, scheme := range s.SignatureSchemes {
-		name, primitives, _ := tlsscan.SignatureSchemeByName(scheme.Name)
+		name, primitives, _ := tlsreport.SignatureSchemeByName(scheme.Name)
 		described.SignatureSchemes = append(described.SignatureSchemes, entry(scheme, name, primitives))
 	}
 
@@ -106,7 +106,7 @@ func describeSChannel(s *sysconfig.SChannel) *SChannel {
 		keySize := SChannelKeySize{Name: size.Name, Bits: size.Bits, Setting: size.Setting, Primitives: []string{}}
 		switch {
 		case strings.HasPrefix(size.Name, "Diffie-Hellman") && usable("TLS_DHE_"):
-			keySize.Primitives = []string{tlsscan.FFDHPrimitive(size.Bits)}
+			keySize.Primitives = []string{tlsreport.FFDHPrimitive(size.Bits)}
 		case strings.HasPrefix(size.Name, "RSA") && usable("TLS_RSA_"):
 			keySize.Primitives = certinfo.KeyPrimitives("RSA", size.Bits, "")
 		}

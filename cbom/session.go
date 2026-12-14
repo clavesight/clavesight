@@ -12,12 +12,12 @@ package cbom
 import (
 	"strings"
 
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // sessionFeatureProperties gives the properties of a server's session
 // features that were tested with this version ("TLS 1.2"), or none.
-func sessionFeatureProperties(f *tlsscan.SessionFeatures, version string) []Property {
+func sessionFeatureProperties(f *tlsreport.SessionFeatures, version string) []Property {
 	properties := []Property{}
 	if f == nil {
 		return properties
@@ -49,7 +49,7 @@ func sessionFeatureProperties(f *tlsscan.SessionFeatures, version string) []Prop
 
 // clientSessionFeatureProperties gives the properties of what a client
 // offered.
-func clientSessionFeatureProperties(f tlsscan.ClientSessionFeatures) []Property {
+func clientSessionFeatureProperties(f tlsreport.ClientSessionFeatures) []Property {
 	offered := func(name string, value bool) Property {
 		if value {
 			return Property{"clavesight:" + name, "offered"}

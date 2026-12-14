@@ -45,6 +45,7 @@ import (
 	"hash"
 	"net"
 
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
@@ -94,14 +95,14 @@ func readCertificatesTLS13(conn net.Conn, serverName string, suites []uint16) ([
 	hybridShare := append(mlkemKey.EncapsulationKey().Bytes(), x25519Key.PublicKey().Bytes()...)
 
 	hello := buildClientHello(clientHelloOptions{
-		Version:      versionTLS13,
+		Version:      tlsreport.VersionTLS13,
 		CipherSuites: suites,
-		Groups:       []uint16{groupX25519MLKEM768, groupX25519, groupSecp256r1, groupSecp384r1},
+		Groups:       []uint16{groupX25519MLKEM768, tlsreport.GroupX25519, tlsreport.GroupSecp256r1, tlsreport.GroupSecp384r1},
 		KeyShares: []keyShare{
 			{Group: groupX25519MLKEM768, PublicKey: hybridShare},
-			{Group: groupX25519, PublicKey: x25519Key.PublicKey().Bytes()},
+			{Group: tlsreport.GroupX25519, PublicKey: x25519Key.PublicKey().Bytes()},
 		},
-		SignatureSchemes: signatureSchemeIDs(),
+		SignatureSchemes: tlsreport.SignatureSchemeIDs(),
 		ServerName:       serverName,
 	})
 	if _, err := conn.Write(hello); err != nil {
@@ -138,7 +139,7 @@ func readCertificatesTLS13(conn net.Conn, serverName string, suites []uint16) ([
 	// The shared secret.
 	var secret []byte
 	switch group {
-	case groupX25519:
+	case tlsreport.GroupX25519:
 		secret, err = x25519Secret(x25519Key, share)
 	case groupX25519MLKEM768:
 		if len(share) != mlkem.CiphertextSize768+32 {
@@ -296,7 +297,7 @@ func parseServerHelloShare(body []byte) (suite, group uint16, share []byte, retr
 	if reader.failed || extensions.failed {
 		return 0, 0, nil, false, errors.New("could not read the server's ServerHello")
 	}
-	if version != versionTLS13 {
+	if version != tlsreport.VersionTLS13 {
 		return 0, 0, nil, false, errors.New("the server did not agree to TLS 1.3")
 	}
 	return suite, group, share, retry, nil

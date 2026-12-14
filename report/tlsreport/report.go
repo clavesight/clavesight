@@ -1,4 +1,4 @@
-package tlsscan
+package tlsreport
 
 import "github.com/clavesight/clavesight/certinfo"
 
@@ -236,3 +236,9 @@ type ChainCertReport struct {
 	// Details: see CertificateReport.
 	Details certinfo.CertificateDetails `json:"details"`
 }
+
+// How a certificate's issuer was found (CertificateReport.IssuerMatch).
+const (
+	IssuerMatchSignature = "signature checked"
+	IssuerMatchName      = "issuer name and key identifier (signature not checked)"
+)

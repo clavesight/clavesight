@@ -9,20 +9,19 @@ package tlsscan
 //	TLS 1.1's twin is DTLS 1.0, TLS 1.2's is DTLS 1.2, TLS 1.3's is DTLS 1.3.
 //	There is no DTLS 1.1, and no DTLS version matches TLS 1.0.
 
-import "strings"
+import (
+	"github.com/clavesight/clavesight/report/tlsreport"
+	"strings"
+)
 
 // dtlsNames gives the DTLS name of the TLS version with each name.
 var dtlsNames = map[string]string{"TLS 1.1": "DTLS 1.0", "TLS 1.2": "DTLS 1.2", "TLS 1.3": "DTLS 1.3"}
 
-// dtlsPrimitives are the building blocks of the DTLS versions. DTLS 1.0 and
-// 1.2 are also named by the Windows settings, so the policy knows them.
-var dtlsPrimitives = []string{"DTLS-1.0", "DTLS-1.2", "DTLS-1.3"}
-
 // ConvertToDTLS renames what a TLS scan, made through the DTLS translating
 // connection, found: the versions, their building blocks and the cipher
 // suite groups. TLS 1.0, which has no DTLS twin, is left out.
-func ConvertToDTLS(report *Report) {
-	versions := []VersionReport{}
+func ConvertToDTLS(report *tlsreport.Report) {
+	versions := []tlsreport.VersionReport{}
 	for _, version := range report.ProtocolVersions {
 		name, found := dtlsNames[version.Version]
 		if !found {

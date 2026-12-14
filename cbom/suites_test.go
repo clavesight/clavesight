@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // TestSuiteAlgorithms checks which algorithm components each kind of
@@ -30,7 +30,7 @@ func TestSuiteAlgorithms(t *testing.T) {
 	}
 	b := newBuilder(time.Now(), &Component{Type: "application", Name: "test"})
 	for _, c := range cases {
-		_, _, primitives, found := tlsscan.CipherSuiteByName(c.suite)
+		_, _, primitives, found := tlsreport.CipherSuiteByName(c.suite)
 		if !found {
 			t.Fatalf("%s is not in the scanner's tables", c.suite)
 		}

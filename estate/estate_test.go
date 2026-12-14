@@ -5,17 +5,17 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 )
 
 // tlsReport is a TLS scan accepting the given version and TLS 1.3 group.
-func tlsReport(version, group, primitive string) *tlsscan.Report {
-	report := &tlsscan.Report{ProtocolVersions: []tlsscan.VersionReport{{Version: version, Supported: true}}}
+func tlsReport(version, group, primitive string) *tlsreport.Report {
+	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: version, Supported: true}}}
 	if group != "" {
-		report.KeyExchange.TLS13Groups = []tlsscan.GroupReport{{Name: group, Primitives: []string{primitive}}}
+		report.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: group, Primitives: []string{primitive}}}
 	}
 	return report
 }

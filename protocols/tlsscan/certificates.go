@@ -24,6 +24,7 @@ import (
 	"sort"
 
 	"github.com/clavesight/clavesight/certinfo"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // certificateCollection remembers each distinct certificate chain we see.
@@ -83,13 +84,13 @@ func (c *certificateCollection) add(chain []*x509.Certificate, when string) {
 // reports describes every collected certificate for the final report.
 // hostName is used to check that the certificate matches the host; pass
 // an empty string to skip that check.
-func (c *certificateCollection) reports(hostName string) []CertificateReport {
-	reports := []CertificateReport{}
+func (c *certificateCollection) reports(hostName string) []tlsreport.CertificateReport {
+	reports := []tlsreport.CertificateReport{}
 	for _, fingerprint := range c.order {
 		chain := c.chains[fingerprint]
 		leaf := chain[0]
 
-		report := CertificateReport{
+		report := tlsreport.CertificateReport{
 			Subject:            certinfo.DistinguishedName(leaf.Subject),
 			Issuer:             certinfo.DistinguishedName(leaf.Issuer),
 			SerialNumber:       leaf.SerialNumber.Text(16),
@@ -100,7 +101,7 @@ func (c *certificateCollection) reports(hostName string) []CertificateReport {
 			SignatureAlgorithm: certinfo.SignatureAlgorithmName(leaf),
 			SHA256Fingerprint:  fingerprint,
 			SeenDuring:         c.seenDuring[fingerprint],
-			Chain:              []ChainCertReport{},
+			Chain:              []tlsreport.ChainCertReport{},
 			Details:            certinfo.DescribeDetails(leaf),
 		}
 		if report.DNSNames == nil {
@@ -128,7 +129,7 @@ func (c *certificateCollection) reports(hostName string) []CertificateReport {
 		report.SubjectKeyID, report.AuthorityKeyID = keyID(leaf.SubjectKeyId), keyID(leaf.AuthorityKeyId)
 		for _, certificate := range known {
 			found := findIssuer(certificate, known)
-			report.Chain = append(report.Chain, ChainCertReport{
+			report.Chain = append(report.Chain, tlsreport.ChainCertReport{
 				Subject:            certinfo.DistinguishedName(certificate.Subject),
 				Issuer:             certinfo.DistinguishedName(certificate.Issuer),
 				SerialNumber:       certificate.SerialNumber.Text(16),
@@ -219,7 +220,7 @@ func findIssuer(certificate *x509.Certificate, candidates []*x509.Certificate) i
 			continue
 		}
 		if certificate.CheckSignatureFrom(candidate) == nil {
-			return newIssuer(candidate, IssuerMatchSignature)
+			return newIssuer(candidate, tlsreport.IssuerMatchSignature)
 		}
 	}
 	for _, candidate := range candidates {
@@ -227,17 +228,11 @@ func findIssuer(certificate *x509.Certificate, candidates []*x509.Certificate) i
 			bytes.Equal(certificate.RawIssuer, candidate.RawSubject) &&
 			len(certificate.AuthorityKeyId) > 0 &&
 			bytes.Equal(certificate.AuthorityKeyId, candidate.SubjectKeyId) {
-			return newIssuer(candidate, IssuerMatchName)
+			return newIssuer(candidate, tlsreport.IssuerMatchName)
 		}
 	}
 	return issuer{}
 }
-
-// How a certificate's issuer was found (CertificateReport.IssuerMatch).
-const (
-	IssuerMatchSignature = "signature checked"
-	IssuerMatchName      = "issuer name and key identifier (signature not checked)"
-)
 
 // issuer is the certificate that signed another, as findIssuer found it;
 // all empty if not found.

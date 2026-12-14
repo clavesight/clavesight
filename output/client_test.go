@@ -10,9 +10,9 @@ import (
 
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // baseClientReport is the part of a client report every test shares.
@@ -31,14 +31,14 @@ func baseClientReport() *listener.Report {
 func TestWriteClientTextTLS(t *testing.T) {
 	report := baseClientReport()
 	report.Protocol = "tls"
-	report.TLS = &tlsscan.ClientReport{
+	report.TLS = &tlsreport.ClientReport{
 		ServerNameRequested: "www.example.test",
 		ALPNProtocols:       []string{"h2", "http/1.1"},
-		ProtocolVersions:    []tlsscan.VersionReport{{Version: "TLS 1.3", Supported: true, Classification: "recommended"}},
-		CipherSuites:        []tlsscan.CipherSuiteReport{{ID: "0x1301", Name: "TLS_AES_128_GCM_SHA256"}},
-		Groups:              []tlsscan.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}},
-		KeyShares:           []tlsscan.KeyShareReport{{ID: "0x11EC", Name: "X25519MLKEM768", KeyBytes: 1216}},
-		SignatureSchemes:    []tlsscan.SchemeReport{{ID: "0x0807", Name: "ed25519"}},
+		ProtocolVersions:    []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true, Classification: "recommended"}},
+		CipherSuites:        []tlsreport.CipherSuiteReport{{ID: "0x1301", Name: "TLS_AES_128_GCM_SHA256"}},
+		Groups:              []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}},
+		KeyShares:           []tlsreport.KeyShareReport{{ID: "0x11EC", Name: "X25519MLKEM768", KeyBytes: 1216}},
+		SignatureSchemes:    []tlsreport.SchemeReport{{ID: "0x0807", Name: "ed25519"}},
 		Signals:             []string{"GREASE: random placeholder values"},
 		Extensions:          []string{"server_name (0)", "key_share (51)"},
 		NonCompliant:        []string{"Cipher suite: TLS_RSA_WITH_RC4_128_MD5 (RC4: broken)"},
@@ -98,7 +98,7 @@ func TestWriteClientTextSSHAndFailure(t *testing.T) {
 	mail := baseClientReport()
 	mail.Protocol, mail.StartTLS = "tls", "smtp"
 	mail.StartTLSTranscript = []string{"server: 220 clavesight ESMTP ready", "client: EHLO laptop.test"}
-	mail.TLS = &tlsscan.ClientReport{}
+	mail.TLS = &tlsreport.ClientReport{}
 	text.Reset()
 	_ = WriteClientText(&text, mail)
 	for _, want := range []string{"TLS (after SMTP STARTTLS)", "CONVERSATION BEFORE TLS (SMTP)", "client: EHLO laptop.test"} {

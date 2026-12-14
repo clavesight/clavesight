@@ -2,6 +2,7 @@ package tlsscan
 
 import (
 	"crypto/tls"
+	"github.com/clavesight/clavesight/report/tlsreport"
 	"testing"
 	"time"
 )
@@ -71,19 +72,19 @@ func TestSessionFeaturesTLS13Only(t *testing.T) {
 // asks for DEFLATE, session tickets and encrypt-then-MAC, and ordinary
 // probes do not.
 func TestClientHelloSessionFeatures(t *testing.T) {
-	options := clientHelloOptions{Version: versionTLS12, CipherSuites: []uint16{0xC013}}
+	options := clientHelloOptions{Version: tlsreport.VersionTLS12, CipherSuites: []uint16{0xC013}}
 	plain := buildClientHello(options)
 	options.SessionFeatures = true
 	asking := buildClientHello(options)
 
-	report := &ClientReport{}
+	report := &tlsreport.ClientReport{}
 	if err := parseClientHello(plain[9:], report); err != nil {
 		t.Fatal(err)
 	}
 	if report.SessionFeatures.SessionTickets || report.SessionFeatures.EncryptThenMAC || len(report.SessionFeatures.Compression) != 1 {
 		t.Errorf("ordinary probe asks for %+v", report.SessionFeatures)
 	}
-	report = &ClientReport{}
+	report = &tlsreport.ClientReport{}
 	if err := parseClientHello(asking[9:], report); err != nil {
 		t.Fatal(err)
 	}
