@@ -4,12 +4,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/report/judgement"
 	"github.com/clavesight/clavesight/report/policyinfo"
 )
 
 // Report is the result of scanning one machine. Its JSON form is what
 // "clavesight host -format json" prints and what the results file stores.
 type Report struct {
+	// Verdicts is what the policy says about this report. The policy makes
+	// it and never changes the report itself; the writers read both.
+	Verdicts *judgement.Report `json:"-"`
+
 	// Mode is always "host", so JSON readers can tell these reports from
 	// server reports and client reports ("client").
 	Mode string `json:"mode"`

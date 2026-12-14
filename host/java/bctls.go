@@ -54,11 +54,11 @@ const (
 
 	// CapabilityBCTLSHybridLater: X25519MLKEM768 is offered by default,
 	// after the classical groups (1.81 to 1.86).
-	CapabilityBCTLSHybridLater = "X25519MLKEM768 in TLS (offered after the classical groups)"
+	CapabilityBCTLSHybridLater = hostreport.JavaBCTLSHybridLater
 
 	// CapabilityBCTLSHybridFirst: X25519MLKEM768 is offered first by
 	// default (1.87 and later).
-	CapabilityBCTLSHybridFirst = "X25519MLKEM768 in TLS (offered first)"
+	CapabilityBCTLSHybridFirst = hostreport.JavaBCTLSHybridFirst
 )
 
 // The class files read, as their paths end (a shaded copy has more in

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/results"
@@ -43,7 +42,7 @@ func checkPolicyUse(path, site string, pol *policy.Policy) error {
 		listener.Judge(record.Client, pol)
 	}
 	for _, record := range hosts {
-		hostscan.Reclassify(record.Host, pol)
+		record.Host.Verdicts = pol.JudgeHost(record.Host)
 	}
 
 	fmt.Printf("Policy %s, checked against the newest results in %s (%s, %s, %s).\n",

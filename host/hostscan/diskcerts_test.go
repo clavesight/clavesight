@@ -89,7 +89,7 @@ func TestCertificateFiles(t *testing.T) {
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}},
 		RefusedCAs: map[string]string{truststore.Fingerprint(refusedCert): "/etc/ssl/untrusted/refused.pem"}}
 	collectCertificateFiles(report, found, "/", trusted, time.Now())
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 
 	byPath := map[string][]hostreport.CertificateFile{}
 	for _, c := range report.CertificateFiles {

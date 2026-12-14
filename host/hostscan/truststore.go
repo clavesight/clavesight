@@ -260,15 +260,6 @@ func addTrustStores(report *hostreport.Report, read *truststore.Result, folders 
 	}
 }
 
-// rootName names a root in findings: its subject, or its fingerprint if
-// it has none.
-func rootName(r hostreport.TrustedRoot) string {
-	if strings.TrimSpace(r.Subject) != "" {
-		return r.Subject
-	}
-	return "SHA-256 " + r.SHA256Fingerprint
-}
-
 // unique removes repeats from a sorted list.
 func unique(sorted []string) []string {
 	result := []string{}

@@ -7,6 +7,8 @@ package hostreport
 import (
 	"slices"
 	"strings"
+
+	"github.com/clavesight/clavesight/certinfo"
 )
 
 // LibraryItem names a library in the findings.
@@ -75,4 +77,45 @@ func GoItem(g GoProgram) string {
 // DotNetItem names a .NET Framework program in the findings.
 func DotNetItem(d DotNetProgram) string {
 	return ".NET Framework program " + d.Path + " (" + d.Why + ")"
+}
+
+// KeyText names a key as the network scan does: "RSA 2048 bits",
+// "ECDSA P-256", "Ed25519".
+func KeyText(key certinfo.PublicKeyReport) string {
+	return certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
+}
+
+// ShortName is a distinguished name's common name if it has one, or the
+// whole name.
+func ShortName(name string) string {
+	for _, part := range strings.Split(name, ",") {
+		if strings.HasPrefix(part, "CN=") {
+			return strings.TrimPrefix(part, "CN=")
+		}
+	}
+	return name
+}
+
+// RootName names a root in the findings: its subject, or its fingerprint
+// if it has none.
+func RootName(r TrustedRoot) string {
+	if strings.TrimSpace(r.Subject) != "" {
+		return r.Subject
+	}
+	return "SHA-256 " + r.SHA256Fingerprint
+}
+
+// CertificateFileItem names a certificate found in a file in the findings
+// ("Certificate file /etc/app/server.crt (www.example.com)"); the host
+// report shows these in their own section (output/host.go).
+func CertificateFileItem(c CertificateFile) string {
+	if c.Store != "" {
+		return "Certificate in Windows store " + c.Store + " (" + ShortName(c.Subject) + ")"
+	}
+	return "Certificate file " + c.Path + " (" + ShortName(c.Subject) + ")"
+}
+
+// PrivateKeyFileItem names a private key file in the findings.
+func PrivateKeyFileItem(k KeyFile) string {
+	return "Private key file " + k.Path
 }

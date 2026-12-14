@@ -25,7 +25,7 @@ func TestStoreCertificates(t *testing.T) {
 	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedRoot}}}}
 	addStoreCertificates(report, found, trusted, time.Now())
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 
 	if len(report.StoreCertificates) != 2 || report.StoreCertificates[1].NotRead == "" {
 		t.Fatalf("listed: %+v", report.StoreCertificates)
@@ -39,7 +39,7 @@ func TestStoreCertificates(t *testing.T) {
 		report.StoreCertificatesLeftOut[1].Reason != leftMachine {
 		t.Errorf("left out: %+v", report.StoreCertificatesLeftOut)
 	}
-	if certificateFileItem(c) != "Certificate in Windows store Certificate Enrollment Requests (Issuing CA)" {
-		t.Errorf("item: %s", certificateFileItem(c))
+	if hostreport.CertificateFileItem(c) != "Certificate in Windows store Certificate Enrollment Requests (Issuing CA)" {
+		t.Errorf("item: %s", hostreport.CertificateFileItem(c))
 	}
 }

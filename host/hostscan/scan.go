@@ -134,8 +134,8 @@ func Scan(options Options) *hostreport.Report {
 	release()
 	release = func() {}
 	nameContainers(report, options.root)                     // containers.go
-	sortAuthorizedKeys(found.authorizedKeys, options.Policy) // apply.go: needs the policy
-	classify(report, options.Policy)
+	sortAuthorizedKeys(found.authorizedKeys, options.Policy) // authorizedkeys.go: needs the policy
+	report.Verdicts = options.Policy.JudgeHost(report)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()
 	return report

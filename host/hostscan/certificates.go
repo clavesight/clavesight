@@ -293,13 +293,13 @@ func postQuantumAnswer(c hostreport.MachineCertificate) (answer, why string) {
 		}
 	}
 	keyOf := func(k certinfo.PublicKeyReport) []string { return certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve) }
-	add("key "+keyText(c.PublicKey), keyOf(c.PublicKey))
+	add("key "+hostreport.KeyText(c.PublicKey), keyOf(c.PublicKey))
 	if !c.SelfSigned {
 		add("signature "+certinfo.SignatureName(c.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 	}
 	for _, link := range c.Chain {
-		name := "issuer " + shortName(link.Subject)
-		add(name+" key "+keyText(link.PublicKey), keyOf(link.PublicKey))
+		name := "issuer " + hostreport.ShortName(link.Subject)
+		add(name+" key "+hostreport.KeyText(link.PublicKey), keyOf(link.PublicKey))
 		if !link.Root {
 			add(name+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 		}
@@ -323,17 +323,6 @@ func postQuantumAnswer(c hostreport.MachineCertificate) (answer, why string) {
 	return answer, strings.Join(parts, "; ")
 }
 
-// shortName is a distinguished name's common name if it has one, or the
-// whole name.
-func shortName(name string) string {
-	for _, part := range strings.Split(name, ",") {
-		if strings.HasPrefix(part, "CN=") {
-			return strings.TrimPrefix(part, "CN=")
-		}
-	}
-	return name
-}
-
 // certificateParts are the certificates' entries in the readiness summary.
 // Expired ones are not counted.
 func certificateParts(certificates []hostreport.MachineCertificate) []hostreport.PQPart {
@@ -342,7 +331,7 @@ func certificateParts(certificates []hostreport.MachineCertificate) []hostreport
 		if c.Expired {
 			continue
 		}
-		part := hostreport.PQPart{Protocol: "Certificate", What: shortName(c.Subject) + " (" + c.KeyLocationText() + ")",
+		part := hostreport.PQPart{Protocol: "Certificate", What: hostreport.ShortName(c.Subject) + " (" + c.KeyLocationText() + ")",
 			Path: c.Store, In: c.Container, PostQuantum: c.PostQuantum, Why: c.Why}
 		if len(c.UsedBy) > 0 {
 			names := []string{}

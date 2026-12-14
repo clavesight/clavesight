@@ -46,7 +46,7 @@ func sampleSChannel() *sysconfig.SChannel {
 
 func TestDescribeAndClassifySChannel(t *testing.T) {
 	report := &hostreport.Report{SChannel: describeSChannel(sampleSChannel())}
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 	s := report.SChannel
 
 	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || g.Classification != policy.NonCompliant {

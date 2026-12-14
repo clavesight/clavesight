@@ -43,7 +43,7 @@ func TestSigningKeys(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
 	report := &hostreport.Report{SigningKeys: signingKeysFrom(root, keyrings, now)}
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 
 	byID := map[string]hostreport.SigningKey{}
 	for _, k := range report.SigningKeys {
@@ -115,7 +115,7 @@ func TestSecureBoot(t *testing.T) {
 		"dbx": append(efiList(sha256Kind, make([]byte, 32), make([]byte, 32)), efiList(x509Kind, certificate)...),
 	}}
 	report := &hostreport.Report{SecureBoot: secureBootFrom(read, now)}
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 	s := report.SecureBoot
 	if s.State != "on" || len(s.Keys) != 2 || s.AllowedHashes != 1 || s.RefusedHashes != 2 || s.RefusedCertificates != 1 {
 		t.Fatalf("secure boot: %+v", s)
@@ -144,7 +144,7 @@ func TestKernelKeysReport(t *testing.T) {
 			{Keyring: ".secondary_trusted_keys", Name: "Post-quantum key", Algorithm: "ML-DSA-65"},
 		}}
 	report := &hostreport.Report{KernelKeys: kernelKeysReport(read)}
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 	k := report.KernelKeys
 	if k.ModuleSignatures != "required" || k.RequiredBy != "lockdown (integrity)" || k.Hash != "SHA-1" ||
 		k.HashClassification != policy.NonCompliant || k.Refused != 3 {

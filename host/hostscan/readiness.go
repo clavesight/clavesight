@@ -223,13 +223,13 @@ func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, p
 		}
 		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + hostreport.JavaLibraryPart(l) + ")",
 			Path: hostreport.JavaLibraryPath(l)}, usedFile: l.Archive}
-		primitive := bouncyCastleTLSPrimitive(l)
+		primitive := hostreport.BouncyCastleTLSPrimitive(l)
 		switch primitive {
-		case java.PrimitiveBCTLSFirst:
+		case hostreport.PrimitiveBCTLSFirst:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 first by default"
-		case java.PrimitiveBCTLSLater:
+		case hostreport.PrimitiveBCTLSLater:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default, after the classical groups"
-		case java.PrimitiveBCTLSWithout:
+		case hostreport.PrimitiveBCTLSWithout:
 			part.PostQuantum, part.Why = hostreport.ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)"
 			if strings.Contains(hostreport.JavaLibraryPart(l), "fips") {
 				part.Why = "the FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM"

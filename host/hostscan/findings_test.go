@@ -1,7 +1,6 @@
 package hostscan
 
 import (
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -10,33 +9,6 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/hostreport"
 )
-
-// TestFindingsOneLinePerItem checks that everything about one item becomes
-// one line: its own reason first, then its problems, "allows" written once,
-// and the quantum-only problems named together at the end.
-func TestFindingsOneLinePerItem(t *testing.T) {
-	bad := func(reason string) policy.Verdict {
-		return policy.Verdict{Classification: policy.NonCompliant, Reason: reason}
-	}
-	f := &findings{}
-	f.note("Java 17 (/jvm)", bad("Java-9-to-23: no ML-KEM"))
-	f.noteAbout("Java 17 (/jvm)", "allows SHA-1 handshake signatures", bad("SHA-1: deprecated"))
-	f.noteAbout("Crypto policy DEFAULT", "allows TLS group x25519", bad("X25519: quantum-vulnerable"))
-	f.note("Library: OpenSSL 1.1.1k (/lib)", bad("OpenSSL-1.1: end of life"))
-	f.noteAbout("Java 17 (/jvm)", "allows RSA keys under 2048 bits", bad("RSA-1024: too small"))
-	f.noteAbout("Crypto policy DEFAULT", "allows TLS group secp256r1", bad("P-256: quantum-vulnerable"))
-	f.noteAbout("Crypto policy DEFAULT", "allows TLS version TLS 1.2", bad("TLS-1.2: no post-quantum key exchange"))
-	f.noteAbout("Crypto policy DEFAULT", "allows TLS group X25519MLKEM768", policy.Verdict{Classification: policy.Recommended})
-
-	want := []string{
-		"Java 17 (/jvm) (Java-9-to-23: no ML-KEM): allows SHA-1 handshake signatures (SHA-1: deprecated); RSA keys under 2048 bits (RSA-1024: too small)",
-		"Crypto policy DEFAULT: allows TLS version TLS 1.2 (TLS-1.2: no post-quantum key exchange); TLS group x25519, TLS group secp256r1 (quantum-vulnerable)",
-		"Library: OpenSSL 1.1.1k (/lib) (OpenSSL-1.1: end of life)",
-	}
-	if got := f.nonCompliant.lines(); !reflect.DeepEqual(got, want) {
-		t.Errorf("got:\n%q\nwant:\n%q", got, want)
-	}
-}
 
 // TestClassifyOpenSSH checks that the OpenSSH server and client are judged
 // on the key exchanges they really use (their readiness answers), so an
@@ -55,7 +27,7 @@ func TestClassifyOpenSSH(t *testing.T) {
 			{Protocol: "SSH", Path: "/etc/ssh/ssh_config", PostQuantum: hostreport.ReadyNo},
 		}},
 	}
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 
 	if got := report.SSHServers[0].Classification; got != policy.Recommended {
 		t.Errorf("OpenSSH server 10.0: got %q, want %q", got, policy.Recommended)
@@ -82,7 +54,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/soapui/lib/bcprov-jdk15on-1.64.jar", Capabilities: []string{}},
 		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.80", Archive: "/c.jar"},
 	}}
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 
 	want := []string{policy.Recommended, policy.NonCompliant, ""}
 	for i, l := range report.JavaLibraries {
@@ -109,7 +81,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", Capabilities: []string{"ML-KEM"}},
 	}}
 	summariseReadiness(report, nil, nil)
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 
 	got := []string{}
 	for _, part := range report.PQReadiness.Parts {

@@ -68,7 +68,7 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	}
 	got := map[string]hostreport.MachineCertificate{}
 	for _, c := range describeCertificates(read, time.Now()) {
-		got[shortName(c.Subject)] = c
+		got[hostreport.ShortName(c.Subject)] = c
 	}
 	for name, want := range map[string]string{
 		"pq-leaf": hostreport.ReadyYes, "mixed-leaf": hostreport.ReadyPartly, "classic-leaf": hostreport.ReadyNo, "self": hostreport.ReadyNo,
@@ -96,14 +96,13 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	// name the certificate.
 	report := &hostreport.Report{Certificates: describeCertificates(&certificates.Result{
 		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now())}
-	f := &findings{}
-	classifyCertificates(report, policy.Default(), f)
+	policy.Default().JudgeHost(report)
 	if report.Certificates[0].PublicKey.Classification == "" || report.Certificates[0].SignatureClass == "" {
 		t.Errorf("not classified: %+v", report.Certificates[0])
 	}
 	expired := &hostreport.Report{Certificates: describeCertificates(&certificates.Result{
 		Certificates: []certificates.Own{own(classicLeaf)}}, time.Now().Add(48*time.Hour))}
-	classifyCertificates(expired, policy.Default(), &findings{})
+	policy.Default().JudgeHost(expired)
 	if !expired.Certificates[0].Expired || expired.Certificates[0].PublicKey.Classification != "" {
 		t.Errorf("an expired certificate was judged: %+v", expired.Certificates[0])
 	}

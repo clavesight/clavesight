@@ -178,7 +178,7 @@ func missing2023(keys []hostreport.SecureBootKey) bool {
 		if !strings.Contains(k.Subject, "O=Microsoft Corporation") {
 			continue
 		}
-		name := shortName(k.Subject)
+		name := hostreport.ShortName(k.Subject)
 		has2011 = has2011 || strings.HasSuffix(name, " 2011")
 		has2023 = has2023 || strings.HasSuffix(name, " 2023")
 	}

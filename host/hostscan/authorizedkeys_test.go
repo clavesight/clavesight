@@ -64,7 +64,7 @@ func TestAuthorizedKeys(t *testing.T) {
 	a, keys := readAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "")
 	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
 	sortAuthorizedKeys(map[*hostreport.AuthorizedKeys][]authorizedKey{a: keys}, policy.Default())
-	classify(report, policy.Default())
+	policy.Default().JudgeHost(report)
 
 	if a.Users != 3 || a.Keys != 6 {
 		t.Errorf("users %d, keys %d", a.Users, a.Keys)
@@ -120,7 +120,7 @@ func TestIsPoorKey(t *testing.T) {
 		poor      bool
 	}{{"RSA", 1024, true}, {"RSA", 2048, false}, {"RSA", 4096, false}, {"Ed25519", 256, false}, {"DSA", 1024, true}, {"unknown", 0, true}} {
 		verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, "key", certinfo.KeyPrimitives(c.algorithm, c.bits, ""))
-		if got := isPoorKey(verdict); got != c.poor {
+		if got := policy.IsPoorKey(verdict); got != c.poor {
 			t.Errorf("%s %d: poor %v (%s: %s)", c.algorithm, c.bits, got, verdict.Classification, verdict.Reason)
 		}
 	}

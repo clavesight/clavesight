@@ -26,7 +26,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/regularfile"
+	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/report/hostreport"
 	"golang.org/x/crypto/ssh"
@@ -221,4 +223,41 @@ func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve s
 	}
 	sort.SliceStable(kinds, func(i, j int) bool { return kinds[i].Count > kinds[j].Count })
 	return kinds
+}
+
+// sortAuthorizedKeys sorts every key a fresh scan read (authorizedkeys.go)
+// into each SSH server's report: a key the policy rejects for a reason
+// other than being quantum-vulnerable is "poor" and listed by user; a
+// certificate authority is listed; the others are only counted by kind.
+// The policy then judges what is listed (policy/host.go). A report read back
+// from a file has no keys left to sort, so only its lists are classified
+// again.
+func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey, p *policy.Policy) {
+	for a, keys := range keysOf {
+		ordinary := []authorizedKey{}
+		poor := map[string]int{} // user, file and kind: place in a.Poor
+		a.Poor, a.Authorities = nil, nil
+		for _, k := range keys {
+			text := certinfo.KeyText(k.algorithm, k.bits, k.curve)
+			if k.authority {
+				a.Authorities = append(a.Authorities, hostreport.AuthorizedAuthority{User: k.user, File: k.file, Line: k.line,
+					Key: text, Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
+				continue
+			}
+			ordinary = append(ordinary, k)
+			if !policy.IsPoorKey(p.JudgeLoginKey(k.algorithm, k.bits, k.curve)) {
+				continue
+			}
+			id := k.user + "\x00" + k.file + "\x00" + text
+			i, seen := poor[id]
+			if !seen {
+				i = len(a.Poor)
+				poor[id] = i
+				a.Poor = append(a.Poor, hostreport.PoorAuthorizedKeys{User: k.user, File: k.file, Key: text,
+					Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
+			}
+			a.Poor[i].Lines = append(a.Poor[i].Lines, k.line)
+		}
+		a.Kinds = kindsOf(ordinary, certinfo.KeyText)
+	}
 }
