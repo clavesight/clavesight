@@ -26,7 +26,7 @@ import (
 //	  2020 and a one-year life (expired 2020-12-31), and a P-256 key with
 //	  its revocation imported.
 
-func readTestFile(t *testing.T, name string) []byte {
+func readTestFile(t testing.TB, name string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
@@ -300,7 +300,7 @@ var (
 )
 
 // testCertificate makes a self-signed P-256 certificate.
-func testCertificate(t *testing.T, name string, notAfter time.Time) []byte {
+func testCertificate(t testing.TB, name string, notAfter time.Time) []byte {
 	t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: name},

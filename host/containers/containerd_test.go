@@ -14,7 +14,7 @@ import (
 // boltFile builds a small bbolt database for tests: a tree of
 // map[string]any, where a map is a bucket and a string a value. Every bucket
 // gets one page of its own, so each must fit in one page.
-func boltFile(t *testing.T, tree map[string]any) []byte {
+func boltFile(t testing.TB, tree map[string]any) []byte {
 	const pageSize = 4096
 	pages := [][]byte{make([]byte, pageSize), make([]byte, pageSize)} // the two meta pages
 	var add func(bucket map[string]any) uint64
