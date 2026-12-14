@@ -39,10 +39,6 @@ import (
 	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
-// UnansweredPostQuantum starts the problem reported when an ML-KEM offer got
-// no answer. The readiness report looks for it, to say "unknown" not "no".
-const UnansweredPostQuantum = "no answer to some post-quantum offers"
-
 // applications are the protocols offered inside QUIC (the "ALPN" names). A
 // QUIC server requires one it knows: HTTP/3, DNS over QUIC, or SMB.
 var applications = []string{"h3", "doq", "smb"}
@@ -169,7 +165,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		}
 	}
 	if len(unansweredPostQuantum) > 0 {
-		report.Problems = append(report.Problems, UnansweredPostQuantum+" ("+strings.Join(unansweredPostQuantum, ", ")+
+		report.Problems = append(report.Problems, tlsreport.UnansweredPostQuantum+" ("+strings.Join(unansweredPostQuantum, ", ")+
 			"), so they may or may not be supported. These offers need two packets: a server or firewall may be mishandling them, which real clients would meet too")
 	}
 	if len(unanswered) > 0 {

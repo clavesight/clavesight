@@ -15,7 +15,9 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
+	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -24,14 +26,14 @@ import (
 )
 
 func TestWriteTextTLS(t *testing.T) {
-	report := &scanner.Report{
-		Target:            scanner.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:            netreport.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Protocol:          scanner.ProtocolTLS,
 		StartTLS:          "ldap",
 		Service:           "LDAP (StartTLS)",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:            &policy.Info{Name: "Test policy", Version: "1", Source: "built-in"},
+		Policy:            &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"},
 		TLS: &tlsreport.Report{
 			NonCompliant:       []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
 			NotCoveredByPolicy: []string{"Cipher suite: TLS_MYSTERY"},
@@ -89,12 +91,12 @@ func TestWriteTextTLS(t *testing.T) {
 // TestWriteTextSQLServer checks that SQL Server's two TLS reports (TDS 7.x
 // and strict TDS 8.0) are both shown, each under its own banner.
 func TestWriteTextSQLServer(t *testing.T) {
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "sql.test", Port: "1433", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "sql.test", Port: "1433", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolTLS,
 		StartTLS: "mssql",
 		Service:  "SQL Server (TLS inside TDS 7.x, and strict TDS 8.0)",
-		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:   &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 		TLS: &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: false}},
 		},
@@ -123,11 +125,11 @@ func TestWriteTextSQLServer(t *testing.T) {
 }
 
 func TestWriteTextOracle(t *testing.T) {
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "db.test", Port: "1521", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "db.test", Port: "1521", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolOracle,
 		Service:  "Oracle Database (Oracle Net, no TLS)",
-		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:   &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 		Oracle: &oraclereport.Report{
 			ListenerDetected: true,
 			ListenerReply:    "refused the connection (error 12514: unknown service), as expected",
@@ -162,11 +164,11 @@ func TestWriteTextOracle(t *testing.T) {
 }
 
 func TestWriteTextPPTP(t *testing.T) {
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "vpn.test", Port: "1723", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "vpn.test", Port: "1723", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolPPTP,
 		Service:  "PPTP VPN",
-		Policy:   &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:   &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 		PPTP: &pptpreport.Report{
 			ServerDetected:  true,
 			ServerReply:     "accepted the control connection",
@@ -201,8 +203,8 @@ func TestWriteTextPPTP(t *testing.T) {
 }
 
 func TestWriteTextSSH(t *testing.T) {
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolSSH,
 		SSH: &sshreport.Report{
 			ServerBanner: "SSH-2.0-OpenSSH_10.0",
@@ -234,8 +236,8 @@ func TestWriteTextSSH(t *testing.T) {
 }
 
 func TestWriteTextIKE(t *testing.T) {
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "vpn.example.test", Port: "500", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "vpn.example.test", Port: "500", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolIKE,
 		Service:  "IKE / IPsec VPN (UDP)",
 		IKE: &ikereport.Report{
@@ -271,17 +273,17 @@ func TestWriteTextIKE(t *testing.T) {
 }
 
 func TestWriteTextRedirect(t *testing.T) {
-	report := &scanner.Report{
-		Target:  scanner.Target{Host: "vpn.example.test", Port: "443", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:  netreport.Target{Host: "vpn.example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service: "HTTPS (TLS)",
-		Policy:  &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:  &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 		TLS:     &tlsreport.Report{},
 		HTTPS: &httpreport.Report{Requested: "https://vpn.example.test/", Status: "302 Found",
 			Location: "https://gw2.example.test/portal", LocationSource: "javascript", RedirectNote: "scanned: see the redirect target's report"},
-		RedirectScan: &scanner.Report{
-			Target:            scanner.Target{Host: "gw2.example.test", Port: "443", IPAddress: "192.0.2.2"},
+		RedirectScan: &netreport.Server{
+			Target:            netreport.Target{Host: "gw2.example.test", Port: "443", IPAddress: "192.0.2.2"},
 			ProtocolDetection: "followed an HTTPS redirect from vpn.example.test port 443",
-			Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
+			Policy:            &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 			TLS:               &tlsreport.Report{},
 			HTTPS:             &httpreport.Report{Requested: "https://gw2.example.test/", Status: "200 OK"},
 		},
@@ -312,18 +314,18 @@ func TestWriteTextQUIC(t *testing.T) {
 	tcp.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}}
 	quic := &tlsreport.Report{ProtocolVersions: version}
 	quic.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "x25519", Type: "classical"}}
-	report := &scanner.Report{
-		Target:  scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:  netreport.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service: "HTTPS (TLS)",
-		Policy:  &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:  &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 		TLS:     tcp,
 		HTTPS: &httpreport.Report{Requested: "https://www.example.test/", Status: "200 OK",
 			HTTP3: `h3=":443"; ma=86400`, HTTP3Note: "scanned: see the QUIC report"},
-		QUICScan: &scanner.Report{
-			Target:            scanner.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
+		QUICScan: &netreport.Server{
+			Target:            netreport.Target{Host: "www.example.test", Port: "443", IPAddress: "192.0.2.1"},
 			Service:           "QUIC (HTTP/3)",
 			ProtocolDetection: "advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",
-			Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
+			Policy:            &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 			TLS:               quic,
 		},
 	}
@@ -431,10 +433,10 @@ func TestHostReportLayout(t *testing.T) {
 // codes to the terminal through its banner, or add lines of its own to the
 // report through a certificate field.
 func TestWriteTextRemovesControlCharacters(t *testing.T) {
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "example.test", Port: "22", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolSSH,
-		Policy:   &policy.Info{Name: "Test policy"},
+		Policy:   &policyinfo.Info{Name: "Test policy"},
 		SSH: &sshreport.Report{
 			ServerBanner: "SSH-2.0-Evil\x1b]0;title\x07\x1b[2J\u009b31m",
 			Problems:     []string{"first line\n  * a line of its own"},
@@ -461,9 +463,9 @@ func TestWriteTextRemovesControlCharacters(t *testing.T) {
 
 // A DTLS report is worded for DTLS, and has no empty DTLS 1.3 sections.
 func TestWriteTextDTLS(t *testing.T) {
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "coap.test", Port: "5684", IPAddress: "192.0.2.5"},
-		Protocol: scanner.ProtocolDTLS,
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "coap.test", Port: "5684", IPAddress: "192.0.2.5"},
+		Protocol: netreport.ProtocolDTLS,
 		TLS: &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "DTLS 1.2", Supported: true}, {Version: "DTLS 1.3"}},
 			KeyExchange: tlsreport.KeyExchangeReport{
@@ -818,7 +820,7 @@ func TestNewerVersion(t *testing.T) {
 // TestFindingsBeforeDetail checks that Oracle Net and PPTP reports put
 // their findings before the detail section, as every report does.
 func TestFindingsBeforeDetail(t *testing.T) {
-	for _, report := range []*scanner.Report{
+	for _, report := range []*netreport.Server{
 		{Oracle: &oraclereport.Report{ListenerDetected: true}},
 		{PPTP: &pptpreport.Report{ServerDetected: true}},
 	} {
@@ -844,8 +846,8 @@ func TestWriteTextVNC(t *testing.T) {
 		Problems:         []string{},
 	}
 	tls.KeyExchange.TLS13Groups = []tlsreport.GroupReport{hybrid}
-	report := &scanner.Report{
-		Target:   scanner.Target{Host: "desk.test", Port: "5900", IPAddress: "192.0.2.1"},
+	report := &netreport.Server{
+		Target:   netreport.Target{Host: "desk.test", Port: "5900", IPAddress: "192.0.2.1"},
 		Protocol: scanner.ProtocolVNC,
 		Service:  "VNC",
 		TLS:      tls,

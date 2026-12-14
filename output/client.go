@@ -9,30 +9,30 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // WriteClientText writes one client report as plain text.
-func WriteClientText(w io.Writer, report *listener.Report) error {
+func WriteClientText(w io.Writer, report *netreport.Client) error {
 	return writeClient(w, report, &document{})
 }
 
 // WriteClientMarkdown writes one client report as Markdown.
-func WriteClientMarkdown(w io.Writer, report *listener.Report) error {
+func WriteClientMarkdown(w io.Writer, report *netreport.Client) error {
 	return writeClient(w, report, &document{markdown: true})
 }
 
 // WriteClientHTML writes one client report as a web page.
-func WriteClientHTML(w io.Writer, report *listener.Report) error {
+func WriteClientHTML(w io.Writer, report *netreport.Client) error {
 	return writeClient(w, report, &document{html: true})
 }
 
 // writeClient writes one client report into doc, which says whether it is to
 // be plain text, Markdown or a web page.
-func writeClient(w io.Writer, report *listener.Report, doc *document) error {
+func writeClient(w io.Writer, report *netreport.Client, doc *document) error {
 	text := *doc
 	writeClientReport(&text, report)
 	return writeOut(w, &text)
@@ -40,7 +40,7 @@ func writeClient(w io.Writer, report *listener.Report, doc *document) error {
 
 // writeClientReport writes one client's report into a document: on its
 // own (writeClient), or as one of several (combined.go).
-func writeClientReport(text *document, report *listener.Report) {
+func writeClientReport(text *document, report *netreport.Client) {
 	title(text, "CLAVESIGHT CLIENT REPORT")
 	table(text, 0, [][]string{
 		{"Client:", fmt.Sprintf("%s port %s", report.Client.IPAddress, report.Client.Port)},
@@ -67,7 +67,7 @@ func writeClientReport(text *document, report *listener.Report) {
 
 // clientProtocolText names the client's protocol, for example "SSH" or
 // "TLS (after SMTP STARTTLS)".
-func clientProtocolText(report *listener.Report) string {
+func clientProtocolText(report *netreport.Client) string {
 	switch {
 	case report.StartTLS != "" && report.Protocol != "":
 		return strings.ToUpper(report.Protocol) + " (after " + strings.ToUpper(report.StartTLS) + " STARTTLS)"
@@ -80,7 +80,7 @@ func clientProtocolText(report *listener.Report) string {
 // writeTranscript writes, for a STARTTLS client, what was said before TLS
 // started. It is particular to the protocol, so it comes after the detail
 // sections, just before NOTES.
-func writeTranscript(text *document, report *listener.Report) {
+func writeTranscript(text *document, report *netreport.Client) {
 	if len(report.StartTLSTranscript) == 0 {
 		return
 	}
@@ -112,7 +112,7 @@ func clientSignatureNote(schemes []tlsreport.SchemeReport) string {
 
 // writeTLSClient writes every section of a TLS client report, in the same
 // order and under the same names as a TLS server report (writeTLS).
-func writeTLSClient(text *document, report *tlsreport.ClientReport, whole *listener.Report) {
+func writeTLSClient(text *document, report *tlsreport.ClientReport, whole *netreport.Client) {
 	fmt.Fprintln(text)
 	table(text, 0, [][]string{
 		{"Server name requested:", noneIfEmpty(report.ServerNameRequested)},

@@ -19,12 +19,13 @@ package scanner
 
 import (
 	"github.com/clavesight/clavesight/protocols/dtlsscan"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // dtlsInstead is called when a QUIC scan got no answer at all. It replaces
 // the QUIC report with a DTLS one if a DTLS server answers, or adds to the
 // problem otherwise. The policy is applied by the caller afterwards.
-func dtlsInstead(report *Report, options Options, address string) {
+func dtlsInstead(report *netreport.Server, options Options, address string) {
 	s := &dtlsscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 	if !s.Answers() {
 		report.TLS.Problems = append(report.TLS.Problems,

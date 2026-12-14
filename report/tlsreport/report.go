@@ -242,3 +242,8 @@ const (
 	IssuerMatchSignature = "signature checked"
 	IssuerMatchName      = "issuer name and key identifier (signature not checked)"
 )
+
+// UnansweredPostQuantum starts the problem the QUIC scan reports when an
+// ML-KEM offer got no answer. The readiness report looks for it, to say
+// "unknown" not "no".
+const UnansweredPostQuantum = "no answer to some post-quantum offers"

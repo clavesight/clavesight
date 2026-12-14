@@ -2,8 +2,8 @@ package main
 
 // A safety net for adding a protocol.
 //
-// Each protocol has its own field in scanner.Report (and, for listening
-// mode, in listener.Report), and several packages have a "which protocol is
+// Each protocol has its own field in netreport.Server (and, for listening
+// mode, in netreport.Client), and several packages have a "which protocol is
 // this?" list of their own. Forgetting one of those lists does not stop the
 // program building: the report is just silently empty in one place.
 //
@@ -24,9 +24,10 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
+	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -39,47 +40,47 @@ import (
 // is a text that comes from that protocol's part of the report, so seeing
 // it in an output shows the output read that part.
 type serverSample struct {
-	field  string // the field of scanner.Report it fills in
+	field  string // the field of netreport.Server it fills in
 	marker string
-	fill   func(report *scanner.Report)
+	fill   func(report *netreport.Server)
 }
 
 var serverSamples = []serverSample{
-	{"TLS", "TLS 1.0", func(r *scanner.Report) {
+	{"TLS", "TLS 1.0", func(r *netreport.Server) {
 		r.TLS = oldTLS()
 	}},
-	{"TLS", "TLS 1.0", func(r *scanner.Report) {
-		r.StartTLS = starttls.MSSQL // SQL Server's two reports have their own path
+	{"TLS", "TLS 1.0", func(r *netreport.Server) {
+		r.StartTLS = netreport.StartTLSMSSQL // SQL Server's two reports have their own path
 		r.TLS = oldTLS()
 	}},
-	{"TLSStrict", "TLS 1.0", func(r *scanner.Report) {
-		r.StartTLS = starttls.MSSQL // only SQL Server has a strict report
+	{"TLSStrict", "TLS 1.0", func(r *netreport.Server) {
+		r.StartTLS = netreport.StartTLSMSSQL // only SQL Server has a strict report
 		r.TLSStrict = oldTLS()
 	}},
-	{"SSH", "diffie-hellman-group1-sha1", func(r *scanner.Report) {
+	{"SSH", "diffie-hellman-group1-sha1", func(r *netreport.Server) {
 		r.SSH = &sshreport.Report{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}
 	}},
-	{"IKE", "MODP-1024", func(r *scanner.Report) {
+	{"IKE", "MODP-1024", func(r *netreport.Server) {
 		r.IKE = &ikereport.Report{IKEv2Supported: true, KeyExchange: []ikereport.AlgorithmReport{oldIKEGroup()}}
 	}},
-	{"VNC", "VNC Authentication", func(r *scanner.Report) {
+	{"VNC", "VNC Authentication", func(r *netreport.Server) {
 		r.VNC = &vncreport.Report{SecurityTypes: []vncreport.TypeReport{
 			{ID: 2, Name: "VNC Authentication", Primitives: []string{"DES"}}}}
 	}},
-	{"VNC", "TLS 1.0", func(r *scanner.Report) {
+	{"VNC", "TLS 1.0", func(r *netreport.Server) {
 		// VNC can carry TLS, reported beside the VNC part.
 		r.VNC = &vncreport.Report{SecurityTypes: []vncreport.TypeReport{{ID: 19, Name: "VeNCrypt"}}}
 		r.TLS = oldTLS()
 	}},
-	{"Oracle", "Oracle Net", func(r *scanner.Report) {
+	{"Oracle", "Oracle Net", func(r *netreport.Server) {
 		r.Oracle = &oraclereport.Report{ListenerDetected: true, Primitives: oraclereport.NNEPrimitives}
 	}},
-	{"PPTP", "PPTP", func(r *scanner.Report) {
+	{"PPTP", "PPTP", func(r *netreport.Server) {
 		r.PPTP = &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.PPTPPrimitives}
 	}},
 }
 
-// notProtocols are the fields of scanner.Report that hold something other
+// notProtocols are the fields of netreport.Server that hold something other
 // than one protocol's results.
 var notProtocols = map[string]bool{
 	"HTTPS":        true, // one web request, not a protocol scan
@@ -102,22 +103,22 @@ func oldIKEGroup() ikereport.AlgorithmReport {
 }
 
 // emptyServer is a server report with no protocol filled in.
-func emptyServer() *scanner.Report {
-	return &scanner.Report{
-		Target:      scanner.Target{Host: "host.example", Port: "1", IPAddress: "192.0.2.1"},
+func emptyServer() *netreport.Server {
+	return &netreport.Server{
+		Target:      netreport.Target{Host: "host.example", Port: "1", IPAddress: "192.0.2.1"},
 		ScanStarted: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
-// TestEveryServerProtocolHasASample fails when scanner.Report gains a field
+// TestEveryServerProtocolHasASample fails when netreport.Server gains a field
 // that serverSamples does not cover.
 func TestEveryServerProtocolHasASample(t *testing.T) {
 	sampled := map[string]bool{}
 	for _, sample := range serverSamples {
 		sampled[sample.field] = true
 	}
-	checkFieldsCovered(t, reflect.TypeOf(scanner.Report{}), sampled, notProtocols)
+	checkFieldsCovered(t, reflect.TypeOf(netreport.Server{}), sampled, notProtocols)
 }
 
 // checkFieldsCovered reports every part of a report (a field holding a
@@ -170,30 +171,30 @@ func TestServerProtocolsReachEveryReport(t *testing.T) {
 
 // clientSample is serverSample for listening mode.
 type clientSample struct {
-	field  string // the field of listener.Report it fills in
+	field  string // the field of netreport.Client it fills in
 	marker string
-	fill   func(report *listener.Report)
+	fill   func(report *netreport.Client)
 }
 
 var clientSamples = []clientSample{
-	{"TLS", "TLS 1.0", func(r *listener.Report) {
+	{"TLS", "TLS 1.0", func(r *netreport.Client) {
 		r.TLS = &tlsreport.ClientReport{ProtocolVersions: oldTLS().ProtocolVersions}
 	}},
-	{"SSH", "diffie-hellman-group1-sha1", func(r *listener.Report) {
+	{"SSH", "diffie-hellman-group1-sha1", func(r *netreport.Client) {
 		r.SSH = &sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}
 	}},
-	{"IKE", "MODP-1024", func(r *listener.Report) {
+	{"IKE", "MODP-1024", func(r *netreport.Client) {
 		r.IKE = &ikereport.ClientReport{Version: "IKEv2", Proposals: []ikereport.ClientProposal{
 			{Number: 1, KeyExchange: []ikereport.AlgorithmReport{oldIKEGroup()}}}}
 	}},
 }
 
-func emptyClient() *listener.Report {
-	return &listener.Report{
+func emptyClient() *netreport.Client {
+	return &netreport.Client{
 		Mode:        "client",
-		Client:      listener.Client{IPAddress: "192.0.2.2", Port: "1"},
+		Client:      netreport.ClientAddress{IPAddress: "192.0.2.2", Port: "1"},
 		ConnectedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -202,7 +203,7 @@ func TestEveryClientProtocolHasASample(t *testing.T) {
 	for _, sample := range clientSamples {
 		sampled[sample.field] = true
 	}
-	checkFieldsCovered(t, reflect.TypeOf(listener.Report{}), sampled, map[string]bool{"Policy": true})
+	checkFieldsCovered(t, reflect.TypeOf(netreport.Client{}), sampled, map[string]bool{"Policy": true})
 }
 
 func TestClientProtocolsReachEveryReport(t *testing.T) {
@@ -252,7 +253,7 @@ func checkMarker(t *testing.T, what, marker, empty, filled string) {
 	}
 }
 
-func serverText(t *testing.T, report *scanner.Report) string {
+func serverText(t *testing.T, report *netreport.Server) string {
 	var out bytes.Buffer
 	if err := output.WriteText(&out, report); err != nil {
 		t.Fatal(err)
@@ -260,7 +261,7 @@ func serverText(t *testing.T, report *scanner.Report) string {
 	return out.String()
 }
 
-func clientText(t *testing.T, report *listener.Report) string {
+func clientText(t *testing.T, report *netreport.Client) string {
 	var out bytes.Buffer
 	if err := output.WriteClientText(&out, report); err != nil {
 		t.Fatal(err)
@@ -270,11 +271,11 @@ func clientText(t *testing.T, report *listener.Report) string {
 
 // overviewRow is a server's line in the overview table of a combined
 // report.
-func overviewRow(t *testing.T, report *scanner.Report) string {
+func overviewRow(t *testing.T, report *netreport.Server) string {
 	return combinedRow(t, output.Part{Server: report}, "host.example port 1")
 }
 
-func clientOverviewRow(t *testing.T, report *listener.Report) string {
+func clientOverviewRow(t *testing.T, report *netreport.Client) string {
 	return combinedRow(t, output.Part{Client: report}, "192.0.2.2 port 1")
 }
 

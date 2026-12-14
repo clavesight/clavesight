@@ -57,6 +57,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/pqc"
+	"github.com/clavesight/clavesight/report/policyinfo"
 )
 
 // Classifications.
@@ -164,18 +165,9 @@ type Rule struct {
 	Reason         string `json:"reason,omitempty"`
 }
 
-// Info says which security policy classified a report. Every kind of report
-// (server, client and host) carries one.
-type Info struct {
-	Name        string `json:"name"`
-	Version     string `json:"version,omitempty"`
-	Description string `json:"description,omitempty"`
-	Source      string `json:"source"`
-}
-
 // Info gives the details of this policy to put in a report.
-func (p *Policy) Info() *Info {
-	return &Info{Name: p.Name, Version: p.Version, Description: p.Description, Source: p.Source}
+func (p *Policy) Info() *policyinfo.Info {
+	return &policyinfo.Info{Name: p.Name, Version: p.Version, Description: p.Description, Source: p.Source}
 }
 
 // Policy is a complete security policy.

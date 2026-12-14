@@ -32,7 +32,7 @@ import (
 
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/tpm"
-	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/policyinfo"
 )
 
 // Report is the result of scanning one machine. Its JSON form is what
@@ -178,7 +178,7 @@ type Report struct {
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
 
-	Policy *policy.Info `json:"policy"`
+	Policy *policyinfo.Info `json:"policy"`
 }
 
 // Machine describes the scanned machine.

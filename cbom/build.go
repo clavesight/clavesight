@@ -8,24 +8,23 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/certinfo"
-	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
-	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
 )
 
 // Build makes a CycloneDX CBOM from a scan report.
-func Build(report *scanner.Report) *BOM {
+func Build(report *netreport.Server) *BOM {
 	b := newBuilder(report.ScanStarted, targetComponent(report))
 
 	switch {
-	case report.StartTLS == starttls.MSSQL:
+	case report.StartTLS == netreport.StartTLSMSSQL:
 		// SQL Server can have two TLS reports, one for each way of
 		// starting TLS. Each gets its own protocol components and its
 		// findings are labelled; algorithms and certificates they share
@@ -74,7 +73,7 @@ func Build(report *scanner.Report) *BOM {
 // 1.3 (QUIC on <host> UDP port <port>)"), apart from the TCP ones, and its
 // findings are labelled, as a redirect target's are. Algorithms and
 // certificates it shares with the TCP service are added only once.
-func (b *builder) addQUIC(report *scanner.Report) {
+func (b *builder) addQUIC(report *netreport.Server) {
 	quic := report.QUICScan
 	if quic == nil || quic.TLS == nil {
 		return
@@ -97,7 +96,7 @@ func (b *builder) addQUIC(report *scanner.Report) {
 // the two SQL Server modes are kept apart. Algorithms and certificates it
 // shares with the first server are added only once. hop counts the
 // redirects (1 for the first).
-func (b *builder) addRedirects(report *scanner.Report, hop int) {
+func (b *builder) addRedirects(report *netreport.Server, hop int) {
 	if report.HTTPS == nil {
 		return
 	}
@@ -212,7 +211,7 @@ func (b *builder) provides(ref string, what ...string) {
 }
 
 // targetComponent describes the server that was scanned.
-func targetComponent(report *scanner.Report) *Component {
+func targetComponent(report *netreport.Server) *Component {
 	properties := []Property{
 		{"clavesight:ip-address", report.Target.IPAddress},
 		{"clavesight:protocol-detection", report.ProtocolDetection},

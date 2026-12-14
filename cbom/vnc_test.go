@@ -4,13 +4,14 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/vncreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
 // A VNC server that offers TLS must have both parts in its CBOM.
 func TestVNCWithTLSHasBoth(t *testing.T) {
-	report := &scanner.Report{
+	report := &netreport.Server{
 		Protocol: scanner.ProtocolVNC,
 		TLS:      tlsscan.NewTLS13Report("", true),
 		VNC: &vncreport.Report{ProtocolVersion: "3.8", SecurityTypes: []vncreport.TypeReport{

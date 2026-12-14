@@ -37,13 +37,8 @@ import (
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
 	"github.com/clavesight/clavesight/protocols/vncscan"
-	"github.com/clavesight/clavesight/report/httpreport"
-	"github.com/clavesight/clavesight/report/ikereport"
-	"github.com/clavesight/clavesight/report/oraclereport"
-	"github.com/clavesight/clavesight/report/pptpreport"
-	"github.com/clavesight/clavesight/report/sshreport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
-	"github.com/clavesight/clavesight/report/vncreport"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -66,10 +61,10 @@ const (
 	// ProtocolVNC is VNC remote desktop, which may switch to TLS.
 	ProtocolVNC = policy.ProtocolVNC
 	// ProtocolQUIC is TLS 1.3 inside QUIC, over UDP (HTTP/3 and others).
-	ProtocolQUIC = "quic"
+	ProtocolQUIC = netreport.ProtocolQUIC
 
 	// ProtocolDTLS is TLS over UDP (CoAP, some VPN data channels).
-	ProtocolDTLS = "dtls"
+	ProtocolDTLS = netreport.ProtocolDTLS
 	// ProtocolOpenVPN is TLS inside OpenVPN's control channel (openvpn.go).
 	ProtocolOpenVPN = "openvpn"
 )
@@ -178,60 +173,9 @@ type Options struct {
 	advertisedQUIC bool
 }
 
-// Report is the complete result of scanning one server. Normally exactly
-// one of TLS, SSH, IKE, Oracle and PPTP is filled in, depending on
-// Protocol. StartTLS
-// names the plain-text protocol used before TLS, if any. Service is a
-// human-readable name for what was scanned, such as "LDAPS (TLS)" or
-// "SMTP (STARTTLS)".
-//
-// SQL Server is the exception: it has two ways to start TLS, and both are
-// scanned (see scanSQLServer). TLS holds the result of the usual way
-// (TDS 7.x, where TLS travels inside SQL Server's own packets) and
-// TLSStrict the result of "strict" encryption (TDS 8.0, where TLS starts
-// at the first byte, as with HTTPS). A way the server refused is left
-// out (nil), and the other report has a note saying so.
-//
-// For plain TLS servers, HTTPS is the result of one ordinary web request
-// (see redirect.go): whether the server is a web server, and whether it
-// sends visitors to another server. RedirectScan is the full report on
-// that other server, if it was scanned (Options.FollowRedirects). The
-// request is made only on usual web ports unless Options.RedirectCheck
-// says otherwise; HTTPSNote says when it was left out for that reason.
-// QUICScan is the full report on the QUIC (HTTP/3) service the server
-// advertised in that answer, if it was scanned (see http3.go).
-type Report struct {
-	Target              Target               `json:"target"`
-	Protocol            string               `json:"protocol"`
-	StartTLS            string               `json:"starttls,omitempty"`
-	Service             string               `json:"service"`
-	ProtocolDetection   string               `json:"protocol_detection"`
-	ScanStarted         time.Time            `json:"scan_started"`
-	ScanDurationSeconds float64              `json:"scan_duration_seconds"`
-	TLS                 *tlsreport.Report    `json:"tls,omitempty"`
-	VNC                 *vncreport.Report    `json:"vnc,omitempty"`
-	TLSStrict           *tlsreport.Report    `json:"tls_strict,omitempty"`
-	SSH                 *sshreport.Report    `json:"ssh,omitempty"`
-	IKE                 *ikereport.Report    `json:"ike,omitempty"`
-	Oracle              *oraclereport.Report `json:"oracle,omitempty"`
-	PPTP                *pptpreport.Report   `json:"pptp,omitempty"`
-	HTTPS               *httpreport.Report   `json:"https_check,omitempty"`
-	HTTPSNote           string               `json:"https_check_note,omitempty"`
-	RedirectScan        *Report              `json:"redirect_scan,omitempty"`
-	QUICScan            *Report              `json:"quic_scan,omitempty"`
-	Policy              *policy.Info         `json:"policy"`
-}
-
-// Target says what was scanned.
-type Target struct {
-	Host      string `json:"host"`
-	Port      string `json:"port"`
-	IPAddress string `json:"ip_address"`
-}
-
 // Scan scans one server. It returns an error only if the scan could not
 // start at all (unknown host, nothing listening, and so on).
-func Scan(options Options) (*Report, error) {
+func Scan(options Options) (*netreport.Server, error) {
 	started := time.Now()
 	if options.Timeout == 0 {
 		options.Timeout = 5 * time.Second
@@ -248,8 +192,8 @@ func Scan(options Options) (*Report, error) {
 	}
 	address := net.JoinHostPort(ip, options.Port)
 
-	report := &Report{
-		Target:      Target{Host: options.Host, Port: options.Port, IPAddress: ip},
+	report := &netreport.Server{
+		Target:      netreport.Target{Host: options.Host, Port: options.Port, IPAddress: ip},
 		ScanStarted: started.UTC(),
 		Policy:      options.Policy.Info(),
 	}
@@ -276,7 +220,7 @@ func Scan(options Options) (*Report, error) {
 // chooseProtocol fills in the report's protocol, how it was chosen, and the
 // service's name: from what the user asked for, or else by looking at the
 // server (or its port number).
-func chooseProtocol(report *Report, options Options, address string) error {
+func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
 	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolSSH || options.Protocol == ProtocolIKE || options.Protocol == ProtocolOracle || options.Protocol == ProtocolPPTP || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
@@ -320,7 +264,7 @@ func chooseProtocol(report *Report, options Options, address string) error {
 
 // runScan scans with the protocol chosen, puts its results in the report and
 // classifies them with the policy.
-func runScan(report *Report, options Options, address string) {
+func runScan(report *netreport.Server, options Options, address string) {
 	switch report.Protocol {
 	case ProtocolTLS:
 		s := &tlsscan.Scanner{
@@ -642,7 +586,7 @@ func lookUpHost(host string) (string, error) {
 // was made. It is used on reports read back from a results file, to see
 // which rules of a policy they would use (clavesight -check-policy); the
 // report is changed, so pass a copy that is not kept.
-func Reclassify(report *Report, pol *policy.Policy) {
+func Reclassify(report *netreport.Server, pol *policy.Policy) {
 	if report.TLS != nil {
 		pol.ApplyTLS(report.TLS)
 	}

@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"github.com/clavesight/clavesight/report/netreport"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -128,7 +129,7 @@ func TestRedirectCircle(t *testing.T) {
 
 func TestNoHTTPSCheckOnMailPorts(t *testing.T) {
 	// checkHTTPS does nothing on a port that never carries HTTPS.
-	report := &Report{}
+	report := &netreport.Server{}
 	checkHTTPS(report, Options{Host: "127.0.0.1", Port: "993", Timeout: time.Second}, "127.0.0.1:1")
 	if report.HTTPS != nil || report.HTTPSNote != "" {
 		t.Errorf("checked IMAPS for a web page: %+v %q", report.HTTPS, report.HTTPSNote)
@@ -152,7 +153,7 @@ func requestCounter(t *testing.T) (string, *int32) {
 func TestRedirectCheckModes(t *testing.T) {
 	// The test server's port is random, so it is not a usual web port.
 	port, count := requestCounter(t)
-	scan := func(mode string) *Report {
+	scan := func(mode string) *netreport.Server {
 		report, err := Scan(Options{Host: "127.0.0.1", Port: port, Timeout: 2 * time.Second, RedirectCheck: mode})
 		if err != nil {
 			t.Fatal(err)
@@ -187,7 +188,7 @@ func TestWebPortsGetTheCheckInAutoMode(t *testing.T) {
 	// Nothing listens at the address, so the request fails, but it is made:
 	// an answer or a problem is recorded, and no "not made" note.
 	for _, port := range []string{"443", "8443", "10443"} {
-		report := &Report{}
+		report := &netreport.Server{}
 		checkHTTPS(report, Options{Host: "127.0.0.1", Port: port, Timeout: time.Second}, "127.0.0.1:1")
 		if report.HTTPS == nil || report.HTTPSNote != "" {
 			t.Errorf("port %s: HTTPS %+v, note %q", port, report.HTTPS, report.HTTPSNote)

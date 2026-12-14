@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/openvpn"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/wording"
@@ -153,7 +154,7 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 	// Run the scans. Each report is printed (and saved, with -save) as
 	// soon as it is ready; a target that fails does not stop the others.
 	printed, failures, finished := 0, 0, 0
-	scanTargets(targets, options, parallel, func(place int, t target, report *scanner.Report, scanErr error) {
+	scanTargets(targets, options, parallel, func(place int, t target, report *netreport.Server, scanErr error) {
 		finished++
 		targetSite := o.site
 		if t.Site != "" {

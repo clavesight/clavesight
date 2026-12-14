@@ -41,8 +41,8 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
-	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
 	"github.com/clavesight/clavesight/wording"
 )
@@ -133,7 +133,7 @@ func printCombined(parts []output.Part, format string) error {
 
 // printServerReport prints one server report in the chosen format: text,
 // json, cbom, markdown or html.
-func printServerReport(report *scanner.Report, format string, compact bool) error {
+func printServerReport(report *netreport.Server, format string, compact bool) error {
 	switch format {
 	case formatJSON:
 		return printJSON(report, compact)
@@ -230,7 +230,7 @@ func listen(address string, options listener.Options, format string, compact boo
 
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
-	printReport := func(report *listener.Report) error {
+	printReport := func(report *netreport.Client) error {
 		printed++
 		if err := save(saveFile, results.NewClientRecord(report, origin, site)); err != nil {
 			return err

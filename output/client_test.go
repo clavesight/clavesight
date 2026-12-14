@@ -8,23 +8,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
+	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // baseClientReport is the part of a client report every test shares.
-func baseClientReport() *listener.Report {
-	return &listener.Report{
+func baseClientReport() *netreport.Client {
+	return &netreport.Client{
 		Mode:              "client",
 		ListeningOn:       "127.0.0.1:8443",
-		Client:            listener.Client{IPAddress: "192.0.2.7", Port: "50000"},
+		Client:            netreport.ClientAddress{IPAddress: "192.0.2.7", Port: "50000"},
 		ProtocolDetection: "detected from the client's first message (a TLS handshake)",
 		ConnectedAt:       time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Problems:          []string{},
-		Policy:            &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:            &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 

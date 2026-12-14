@@ -38,9 +38,7 @@ import (
 	"github.com/clavesight/clavesight/protocols/sshscan"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
-	"github.com/clavesight/clavesight/report/ikereport"
-	"github.com/clavesight/clavesight/report/sshreport"
-	"github.com/clavesight/clavesight/report/tlsreport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -120,38 +118,6 @@ type Options struct {
 	Policy *policy.Policy
 }
 
-// Report is the result of one client connection. Normally exactly one of
-// TLS, SSH and IKE is filled in. If the client could not be read at all (for
-// example it sent something that is neither TLS nor SSH), neither is, and
-// Problems says why.
-//
-// For a STARTTLS client, Protocol is "tls", StartTLS names the plain-text
-// protocol (such as "smtp"), and StartTLSTranscript shows what each side
-// said before TLS started.
-type Report struct {
-	// Mode is always "client", so JSON readers can tell these reports
-	// from server scans.
-	Mode               string                  `json:"mode"`
-	ListeningOn        string                  `json:"listening_on"`
-	Client             Client                  `json:"client"`
-	Protocol           string                  `json:"protocol,omitempty"`
-	StartTLS           string                  `json:"starttls,omitempty"`
-	ProtocolDetection  string                  `json:"protocol_detection"`
-	ConnectedAt        time.Time               `json:"connected_at"`
-	StartTLSTranscript []string                `json:"starttls_transcript,omitempty"`
-	TLS                *tlsreport.ClientReport `json:"tls,omitempty"`
-	SSH                *sshreport.ClientReport `json:"ssh,omitempty"`
-	IKE                *ikereport.ClientReport `json:"ike,omitempty"`
-	Problems           []string                `json:"problems"`
-	Policy             *policy.Info            `json:"policy"`
-}
-
-// Client says where a connection came from.
-type Client struct {
-	IPAddress string `json:"ip_address"`
-	Port      string `json:"port"`
-}
-
 // How listening mode treats a failed Accept: wait acceptRetryWait and try
 // again, giving up after maxAcceptFailures failures in a row.
 const maxAcceptFailures = 30
@@ -162,7 +128,7 @@ var acceptRetryWait = time.Second
 // Serve accepts clients on listener and calls handle with the report on
 // each one, as soon as it is ready. It returns after Count clients (nil
 // error), when handle returns an error, or when the listener fails.
-func Serve(listener net.Listener, options Options, handle func(*Report) error) error {
+func Serve(listener net.Listener, options Options, handle func(*netreport.Client) error) error {
 	if options.Timeout == 0 {
 		options.Timeout = 5 * time.Second
 	}
@@ -207,8 +173,8 @@ func Serve(listener net.Listener, options Options, handle func(*Report) error) e
 }
 
 // newReport starts the report on one client.
-func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Policy) *Report {
-	report := &Report{
+func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Policy) *netreport.Client {
+	report := &netreport.Client{
 		Mode:        "client",
 		ListeningOn: listeningOn,
 		ConnectedAt: time.Now().UTC(),
@@ -216,13 +182,13 @@ func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Polic
 		Policy:      securityPolicy.Info(),
 	}
 	if host, port, err := net.SplitHostPort(client.String()); err == nil {
-		report.Client = Client{IPAddress: host, Port: port}
+		report.Client = netreport.ClientAddress{IPAddress: host, Port: port}
 	}
 	return report
 }
 
 // handleClient reads one client and builds its report.
-func handleClient(conn net.Conn, listeningOn string, listeningPort string, options Options) *Report {
+func handleClient(conn net.Conn, listeningOn string, listeningPort string, options Options) *netreport.Client {
 	report := newReport(listeningOn, conn.RemoteAddr(), options.Policy)
 
 	// One buffered reader for everything, so the bytes looked at to
@@ -350,7 +316,7 @@ func isPostgresRequest(code uint32) bool {
 // UDP can lose messages, so clients send their first message again if no
 // answer comes. A repeat (same initiator SPI) is answered again but not
 // reported again.
-func ServeIKE(conn net.PacketConn, options Options, handle func(*Report) error) error {
+func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Client) error) error {
 	if options.Policy == nil {
 		options.Policy = policy.Default()
 	}
@@ -401,7 +367,7 @@ func ServeIKE(conn net.PacketConn, options Options, handle func(*Report) error) 
 
 // Reclassify classifies a client report again with a policy; see
 // scanner.Reclassify.
-func Reclassify(report *Report, pol *policy.Policy) {
+func Reclassify(report *netreport.Client, pol *policy.Policy) {
 	if report.TLS != nil {
 		pol.ApplyTLSClient(report.TLS)
 	}

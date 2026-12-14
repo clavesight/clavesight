@@ -10,6 +10,7 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
@@ -34,7 +35,7 @@ import (
 //
 // template holds the settings shared by both scans (address, names and
 // timeout).
-func scanSQLServer(report *Report, template *tlsscan.Scanner, pol *policy.Policy) {
+func scanSQLServer(report *netreport.Server, template *tlsscan.Scanner, pol *policy.Policy) {
 	// TDS 7.x: TLS inside SQL Server's packets.
 	tds7 := *template
 	tds7.Prepare = func(conn net.Conn) (net.Conn, error) {

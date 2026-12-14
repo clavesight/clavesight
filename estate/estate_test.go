@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/results"
@@ -20,8 +21,8 @@ func tlsReport(version, group, primitive string) *tlsreport.Report {
 	return report
 }
 
-func server(host, address string, report scanner.Report) results.Record {
-	report.Target = scanner.Target{Host: host, Port: "443", IPAddress: address}
+func server(host, address string, report netreport.Server) results.Record {
+	report.Target = netreport.Target{Host: host, Port: "443", IPAddress: address}
 	return results.Record{Kind: results.KindServer, MachineID: "scanner", Server: &report}
 }
 
@@ -32,15 +33,15 @@ func testReport() *Report {
 	// Names come from the machines scanned, so they may be hostile.
 	hostile := &sshreport.Report{KeyExchange: []sshreport.AlgorithmReport{{Name: "<script>alert(1)</script>\x1b[2J", Primitives: []string{"ML-KEM-768"}}}}
 	servers := []results.Record{
-		server("ready.example", "192.0.2.1", scanner.Report{TLS: ready}),
-		server("draft.example", "192.0.2.2", scanner.Report{TLS: draft}),
-		server("=old.example", "192.0.2.3", scanner.Report{TLS: old}),
-		server("sql.example", "192.0.2.4", scanner.Report{TLS: old, TLSStrict: ready}),
-		server("ssh.example", "192.0.2.5", scanner.Report{SSH: hostile}),
-		server("front.example", "192.0.2.6", scanner.Report{TLS: ready,
-			RedirectScan: &scanner.Report{TLS: old, Target: scanner.Target{Host: "back.example", Port: "443"}}}),
-		server("web.example", "192.0.2.7", scanner.Report{TLS: ready,
-			QUICScan: &scanner.Report{TLS: old, Target: scanner.Target{Host: "web.example", Port: "8443", IPAddress: "192.0.2.7"}}}),
+		server("ready.example", "192.0.2.1", netreport.Server{TLS: ready}),
+		server("draft.example", "192.0.2.2", netreport.Server{TLS: draft}),
+		server("=old.example", "192.0.2.3", netreport.Server{TLS: old}),
+		server("sql.example", "192.0.2.4", netreport.Server{TLS: old, TLSStrict: ready}),
+		server("ssh.example", "192.0.2.5", netreport.Server{SSH: hostile}),
+		server("front.example", "192.0.2.6", netreport.Server{TLS: ready,
+			RedirectScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "back.example", Port: "443"}}}),
+		server("web.example", "192.0.2.7", netreport.Server{TLS: ready,
+			QUICScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "web.example", Port: "8443", IPAddress: "192.0.2.7"}}}),
 	}
 	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostscan.Report{
 		Machine: hostscan.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
@@ -124,11 +125,11 @@ func TestQUICScannedTwiceHasOneLine(t *testing.T) {
 	// server advertises HTTP/3, so its QUIC is scanned too) and
 	// "web.example 443 protocol=quic". The QUIC service gets one line.
 	ready := tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768")
-	advertised := &scanner.Report{Protocol: scanner.ProtocolQUIC, TLS: ready,
-		Target: scanner.Target{Host: "web.example", Port: "443", IPAddress: "192.0.2.7"}}
+	advertised := &netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready,
+		Target: netreport.Target{Host: "web.example", Port: "443", IPAddress: "192.0.2.7"}}
 	servers := []results.Record{
-		server("web.example", "192.0.2.7", scanner.Report{Protocol: scanner.ProtocolTLS, TLS: ready, QUICScan: advertised}),
-		server("web.example", "192.0.2.7", scanner.Report{Protocol: scanner.ProtocolQUIC, TLS: ready}),
+		server("web.example", "192.0.2.7", netreport.Server{Protocol: scanner.ProtocolTLS, TLS: ready, QUICScan: advertised}),
+		server("web.example", "192.0.2.7", netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready}),
 	}
 	names := []string{}
 	for _, item := range Build(servers, nil, nil, nil, "results.jsonl").Servers {

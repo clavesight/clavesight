@@ -40,6 +40,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/report/netreport"
 	"net"
 )
 
@@ -59,8 +60,8 @@ const (
 	Sieve      = "managesieve"
 	IRC        = "irc"
 	LMTP       = "lmtp"
-	MySQL      = "mysql" // also MariaDB
-	MSSQL      = "mssql" // Microsoft SQL Server
+	MySQL      = "mysql"                 // also MariaDB
+	MSSQL      = netreport.StartTLSMSSQL // Microsoft SQL Server
 )
 
 // Protocols lists every protocol Negotiate supports.

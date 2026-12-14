@@ -22,9 +22,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // fromFormats are the formats -from writes.
@@ -94,10 +93,10 @@ func recordLine(t testing.TB, kind string, keep []byte) []byte {
 	// what is inside it follows keep.
 	switch kind {
 	case results.KindServer:
-		record.Server = &scanner.Report{}
+		record.Server = &netreport.Server{}
 		parts.fill(reflect.ValueOf(record.Server).Elem())
 	case results.KindClient:
-		record.Client = &listener.Report{}
+		record.Client = &netreport.Client{}
 		parts.fill(reflect.ValueOf(record.Client).Elem())
 	case results.KindHost:
 		record.Host = &hostscan.Report{}

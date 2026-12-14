@@ -7,10 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/pqc"
-	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
@@ -57,7 +56,7 @@ func tlsAnswer(report *tlsreport.Report) (answer, why string) {
 		}
 	}
 	for _, problem := range report.Problems {
-		if strings.HasPrefix(problem, quicscan.UnansweredPostQuantum) {
+		if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
 			return Unknown, "the post-quantum offers got no answer over QUIC"
 		}
 	}
@@ -130,7 +129,7 @@ func ikeAnswer(report *ikereport.Report) (answer, why string) {
 }
 
 // clientItem answers for a client, from what it offered.
-func clientItem(client *listener.Report) Item {
+func clientItem(client *netreport.Client) Item {
 	item := Item{Service: strings.ToUpper(client.Protocol)}
 	var answer, why string
 	switch {

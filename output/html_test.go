@@ -15,8 +15,7 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // The only elements, attributes and classes clavesight writes. A page with
@@ -143,9 +142,9 @@ func TestWriteHTMLTLS(t *testing.T) {
 func filledHTMLReports(text string) map[string]func(*strings.Builder) error {
 	hostReport := &hostscan.Report{}
 	fillText(reflect.ValueOf(hostReport).Elem(), text, 0)
-	scanReport := &scanner.Report{}
+	scanReport := &netreport.Server{}
 	fillText(reflect.ValueOf(scanReport).Elem(), text, 0)
-	clientReport := &listener.Report{}
+	clientReport := &netreport.Client{}
 	fillText(reflect.ValueOf(clientReport).Elem(), text, 0)
 	return map[string]func(*strings.Builder) error{
 		"host report":   func(out *strings.Builder) error { return WriteHostHTML(out, hostReport) },

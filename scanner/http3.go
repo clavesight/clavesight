@@ -19,6 +19,7 @@ package scanner
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/report/netreport"
 	"net"
 	"strings"
 )
@@ -34,7 +35,7 @@ const (
 
 // checkHTTP3 scans the QUIC service the HTTPS server advertised, if it
 // did, and records what happened in report.HTTPS.HTTP3Note.
-func checkHTTP3(report *Report, options Options) {
+func checkHTTP3(report *netreport.Server, options Options) {
 	if report.HTTPS == nil || report.HTTPS.HTTP3 == "" {
 		return
 	}

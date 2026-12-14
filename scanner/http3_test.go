@@ -19,6 +19,7 @@ import (
 	"golang.org/x/net/quic"
 
 	"github.com/clavesight/clavesight/report/httpreport"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 func TestHTTP3Target(t *testing.T) {
@@ -55,7 +56,7 @@ func TestHTTP3NotScanned(t *testing.T) {
 		{`h3="nonsense"`, Options{Host: "www.example.com", Port: "443"}, "could not be read"},
 	}
 	for _, test := range tests {
-		report := &Report{HTTPS: &httpreport.Report{HTTP3: test.advert}}
+		report := &netreport.Server{HTTPS: &httpreport.Report{HTTP3: test.advert}}
 		checkHTTP3(report, test.options)
 		if report.QUICScan != nil || !strings.Contains(report.HTTPS.HTTP3Note, test.note) {
 			t.Errorf("%s: note %q, scanned %v", test.advert, report.HTTPS.HTTP3Note, report.QUICScan != nil)

@@ -10,18 +10,17 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/listener"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // laptop is the machine the test records come from.
 var laptop = Origin{Name: "laptop", ID: "0123456789abcdef", IDSource: IDFromSystem}
 
 // server makes a small server report.
-func server(host, port, service string) *scanner.Report {
-	return &scanner.Report{Target: scanner.Target{Host: host, Port: port}, Service: service, TLS: &tlsreport.Report{}}
+func server(host, port, service string) *netreport.Server {
+	return &netreport.Server{Target: netreport.Target{Host: host, Port: port}, Service: service, TLS: &tlsreport.Report{}}
 }
 
 func TestAppendAndRead(t *testing.T) {
@@ -35,7 +34,7 @@ func TestAppendAndRead(t *testing.T) {
 	file.WriteString(`{"record":"server","server_rep` + "\n" + `{"something":"else"}` + "\n")
 	file.Close()
 	Append(path, NewErrorRecord("b.example", "22", errors.New("connection refused"), laptop, ""))
-	Append(path, NewClientRecord(&listener.Report{Client: listener.Client{IPAddress: "192.0.2.9"}, Protocol: "ssh",
+	Append(path, NewClientRecord(&netreport.Client{Client: netreport.ClientAddress{IPAddress: "192.0.2.9"}, Protocol: "ssh",
 		SSH: &sshreport.ClientReport{ClientBanner: "SSH-2.0-OpenSSH_10.0"}}, laptop, "leeds"))
 
 	records, warnings, err := Read(path)
@@ -95,8 +94,8 @@ func TestLatest(t *testing.T) {
 func TestMachineAndSite(t *testing.T) {
 	server1 := Origin{Name: "server1", ID: "1111111111111111", IDSource: IDFromSystem}
 	server2 := Origin{Name: "server2", ID: "2222222222222222", IDSource: IDFromMAC}
-	client := func() *listener.Report {
-		return &listener.Report{Client: listener.Client{IPAddress: "127.0.0.1"}, ListeningOn: ":8443", Protocol: "tls"}
+	client := func() *netreport.Client {
+		return &netreport.Client{Client: netreport.ClientAddress{IPAddress: "127.0.0.1"}, ListeningOn: ":8443", Protocol: "tls"}
 	}
 
 	records := []Record{

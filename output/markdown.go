@@ -18,11 +18,11 @@ import (
 	"unicode"
 
 	"github.com/clavesight/clavesight/mdtext"
-	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // WriteMarkdown writes the report as Markdown.
-func WriteMarkdown(w io.Writer, report *scanner.Report) error {
+func WriteMarkdown(w io.Writer, report *netreport.Server) error {
 	text := document{markdown: true}
 	writeReport(&text, report)
 	return writeOut(w, &text)

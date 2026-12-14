@@ -1,7 +1,7 @@
 package vncreport
 
 // Report is the result of scanning one VNC server. If it offers TLS, the TLS
-// results are reported separately (see scanner.Report).
+// results are reported separately (see netreport.Server).
 type Report struct {
 	ProtocolVersion string `json:"protocol_version"`
 	// Offered names the security types as the server listed them.

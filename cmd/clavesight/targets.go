@@ -47,6 +47,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/openvpn"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/scanner"
 )
 
@@ -292,7 +293,7 @@ scan:
 // in the list (0 for the first), so results that finish out of order can
 // be put back in the list's order. done is never called by two scans at
 // once, so it can print and save without mixing them up.
-func scanTargets(targets []target, template scanner.Options, parallel int, done func(int, target, *scanner.Report, error)) {
+func scanTargets(targets []target, template scanner.Options, parallel int, done func(int, target, *netreport.Server, error)) {
 	work := make(chan int) // each target's place in the list
 	var finished sync.WaitGroup
 	var oneAtATime sync.Mutex

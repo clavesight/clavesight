@@ -11,6 +11,7 @@ import (
 
 	"github.com/clavesight/clavesight/protocols/openvpn"
 	"github.com/clavesight/clavesight/protocols/tlsscan"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // openVPNPort is OpenVPN's registered port.
@@ -18,7 +19,7 @@ const openVPNPort = "1194"
 
 // scanOpenVPN tries UDP (OpenVPN's default) and then TCP on the same port,
 // and scans whichever answers.
-func scanOpenVPN(report *Report, options Options, address string) error {
+func scanOpenVPN(report *netreport.Server, options Options, address string) error {
 	dialer := func(network string, protect *openvpn.Protection, wait time.Duration) func() (net.Conn, error) {
 		return func() (net.Conn, error) {
 			conn, err := net.DialTimeout(network, address, options.Timeout)

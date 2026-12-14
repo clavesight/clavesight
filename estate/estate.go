@@ -21,8 +21,8 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/hostscan"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // The answers. They are the host scan's, so the words match everywhere.
@@ -155,7 +155,7 @@ func Build(servers, clients, hosts []results.Record, failed []string, source str
 	// then left out below, so each QUIC service has one line.
 	scannedOnItsOwn := map[string]bool{}
 	for _, record := range servers {
-		if record.Server.Protocol == scanner.ProtocolQUIC {
+		if record.Server.Protocol == netreport.ProtocolQUIC {
 			scannedOnItsOwn[results.ServerKey(record)] = true
 		}
 	}
@@ -166,7 +166,7 @@ func Build(servers, clients, hosts []results.Record, failed []string, source str
 		// QUIC (HTTP/3) service it advertised: each gets its own line, so
 		// the readiness report shows which of them needs work.
 		name := results.ServerLabel(record)
-		addLine := func(server *scanner.Report, label string) {
+		addLine := func(server *netreport.Server, label string) {
 			item := serverItem(server)
 			item.Name, item.Site, item.Checked = label, record.Site, record.SavedAt
 			target := server.Target
@@ -227,7 +227,7 @@ func worstFirst(items []Item) {
 }
 
 // serverItem answers for one server scan.
-func serverItem(server *scanner.Report) Item {
+func serverItem(server *netreport.Server) Item {
 	item := Item{Service: server.Service}
 	var reason string
 	switch {
@@ -382,7 +382,7 @@ func combine(answers ...string) string {
 // alsoOnItsOwn says whether a QUIC scan made because a web server
 // advertised it is the same service as one scanned on its own: the same
 // host, port, server name sent, site and machine (results.ServerKey).
-func alsoOnItsOwn(record results.Record, quic *scanner.Report, scannedOnItsOwn map[string]bool) bool {
+func alsoOnItsOwn(record results.Record, quic *netreport.Server, scannedOnItsOwn map[string]bool) bool {
 	copied := record
 	copied.Server = quic
 	return scannedOnItsOwn[results.ServerKey(copied)]

@@ -13,14 +13,14 @@ package cbom
 import (
 	"strings"
 
-	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 )
 
 // BuildClient makes a CycloneDX CBOM from one client report.
-func BuildClient(report *listener.Report) *BOM {
+func BuildClient(report *netreport.Client) *BOM {
 	b := newBuilder(report.ConnectedAt, clientComponent(report))
 	switch {
 	case report.TLS != nil:
@@ -39,7 +39,7 @@ func BuildClient(report *listener.Report) *BOM {
 }
 
 // clientComponent describes the client that connected.
-func clientComponent(report *listener.Report) *Component {
+func clientComponent(report *netreport.Client) *Component {
 	properties := []Property{
 		{"clavesight:role", "client"},
 		{"clavesight:ip-address", report.Client.IPAddress},

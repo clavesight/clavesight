@@ -17,7 +17,6 @@ import (
 
 	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/pqc"
-	"github.com/clavesight/clavesight/protocols/quicscan"
 	"github.com/clavesight/clavesight/report/ikereport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
@@ -76,7 +75,7 @@ func summariseTLSWith(report *tlsreport.Report, otherWays bool) overview {
 			if strings.Contains(problem, "SCAN STOPPED EARLY") {
 				return overview{"unknown (the scan stopped early)", "unknown"}
 			}
-			if strings.HasPrefix(problem, quicscan.UnansweredPostQuantum) {
+			if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
 				return overview{"unknown (the post-quantum offers got no answer over QUIC)", "unknown"}
 			}
 		}

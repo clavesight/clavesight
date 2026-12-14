@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/protocols/httpcheck"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // maxRedirects is how many redirects one scan follows, one after another,
@@ -62,7 +63,7 @@ var notHTTPPorts = map[string]bool{
 // checkHTTPS makes the HTTPS request and, if the answer is a redirect,
 // decides what to do about it: report it, or scan the server it points to.
 // It is only called for plain TLS servers that accepted a handshake.
-func checkHTTPS(report *Report, options Options, address string) {
+func checkHTTPS(report *netreport.Server, options Options, address string) {
 	switch {
 	case options.RedirectCheck == RedirectOff:
 		return // the user asked for no request, so there is nothing to say
@@ -107,7 +108,7 @@ func checkHTTPS(report *Report, options Options, address string) {
 // followRedirect scans the server a redirect points to, as plain TLS, and
 // puts its report inside this one. seen lists the servers scanned so far
 // in this chain of redirects.
-func followRedirect(report *Report, options Options, seen []string, host, port string) {
+func followRedirect(report *netreport.Server, options Options, seen []string, host, port string) {
 	next := options
 	next.Host = host
 	next.Port = port

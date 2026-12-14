@@ -59,8 +59,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/version"
 )
 
@@ -118,10 +117,10 @@ type Record struct {
 	Site string `json:"site,omitempty"`
 
 	// Server is the report of a server scan (kind "server").
-	Server *scanner.Report `json:"server_report,omitempty"`
+	Server *netreport.Server `json:"server_report,omitempty"`
 
 	// Client is the report on a client (kind "client").
-	Client *listener.Report `json:"client_report,omitempty"`
+	Client *netreport.Client `json:"client_report,omitempty"`
 
 	// Host is the report on the machine clavesight ran on (kind "host").
 	Host *hostscan.Report `json:"host_report,omitempty"`
@@ -140,13 +139,13 @@ type FailedTarget struct {
 // NewServerRecord, NewClientRecord and NewErrorRecord make a record of each
 // kind, stamped with the time, the machine (from ThisMachine) and the site
 // ("" if none was given).
-func NewServerRecord(report *scanner.Report, from Origin, site string) Record {
+func NewServerRecord(report *netreport.Server, from Origin, site string) Record {
 	record := newRecord(KindServer, from, site)
 	record.Server = report
 	return record
 }
 
-func NewClientRecord(report *listener.Report, from Origin, site string) Record {
+func NewClientRecord(report *netreport.Client, from Origin, site string) Record {
 	record := newRecord(KindClient, from, site)
 	record.Client = report
 	return record
@@ -403,10 +402,10 @@ func ServerKey(record Record) string {
 		key += ":" + strings.ToLower(report.TLS.ServerNameSent)
 	}
 	// QUIC (UDP) and TLS (TCP) on one port are two different services.
-	if report.Protocol == scanner.ProtocolQUIC {
+	if report.Protocol == netreport.ProtocolQUIC {
 		key += "/quic"
 	}
-	if report.Protocol == scanner.ProtocolDTLS {
+	if report.Protocol == netreport.ProtocolDTLS {
 		key += "/dtls"
 	}
 	return key + placeKey(IsLocal(report.Target.Host), record)
@@ -493,10 +492,10 @@ func ServerLabel(record Record) string {
 	if report.TLS != nil && report.TLS.ServerNameSent != "" && !strings.EqualFold(report.TLS.ServerNameSent, report.Target.Host) {
 		label += " (" + report.TLS.ServerNameSent + ")"
 	}
-	if report.Protocol == scanner.ProtocolQUIC {
+	if report.Protocol == netreport.ProtocolQUIC {
 		label += " over QUIC"
 	}
-	if report.Protocol == scanner.ProtocolDTLS {
+	if report.Protocol == netreport.ProtocolDTLS {
 		label += " over DTLS"
 	}
 	return label + where(report.Target.Host, record)

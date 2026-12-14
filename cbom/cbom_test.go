@@ -11,25 +11,25 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
+	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/results"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // baseReport is the part of a report every test shares.
-func baseReport() *scanner.Report {
-	return &scanner.Report{
-		Target:      scanner.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"},
+func baseReport() *netreport.Server {
+	return &netreport.Server{
+		Target:      netreport.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service:     "TLS",
 		ScanStarted: time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -491,13 +491,13 @@ func TestIKE(t *testing.T) {
 }
 
 // baseClientReport is the part of a client report the client tests share.
-func baseClientReport() *listener.Report {
-	return &listener.Report{
+func baseClientReport() *netreport.Client {
+	return &netreport.Client{
 		Mode:        "client",
 		ListeningOn: "127.0.0.1:8443",
-		Client:      listener.Client{IPAddress: "192.0.2.7", Port: "50000"},
+		Client:      netreport.ClientAddress{IPAddress: "192.0.2.7", Port: "50000"},
 		ConnectedAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
-		Policy:      &policy.Info{Name: "Test policy", Source: "built-in"},
+		Policy:      &policyinfo.Info{Name: "Test policy", Source: "built-in"},
 	}
 }
 
@@ -629,7 +629,7 @@ func TestFollowedRedirect(t *testing.T) {
 	report.HTTPS = &httpreport.Report{Requested: "https://server.test/", Status: "302 Found",
 		Location: "https://gw.server.test/", LocationSource: "meta-refresh", RedirectNote: "scanned: see the redirect target's report"}
 	next := baseReport()
-	next.Target = scanner.Target{Host: "gw.server.test", Port: "443", IPAddress: "192.0.2.2"}
+	next.Target = netreport.Target{Host: "gw.server.test", Port: "443", IPAddress: "192.0.2.2"}
 	next.TLS = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}},
@@ -676,7 +676,7 @@ func TestQUICScan(t *testing.T) {
 	report.HTTPS = &httpreport.Report{Requested: "https://server.test/", Status: "200 OK",
 		HTTP3: `h3=":443"`, HTTP3Note: "scanned: see the QUIC report"}
 	quic := baseReport()
-	quic.Target = scanner.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"}
+	quic.Target = netreport.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"}
 	quic.TLS = tls13()
 	report.QUICScan = quic
 
@@ -704,9 +704,9 @@ func TestQUICScan(t *testing.T) {
 
 func TestEnvironment(t *testing.T) {
 	x25519 := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}, Classification: "recommended"}
-	tlsServer := func(host string) *scanner.Report {
+	tlsServer := func(host string) *netreport.Server {
 		report := baseReport()
-		report.Target = scanner.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
+		report.Target = netreport.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
 		report.TLS = &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 			KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{x25519}},
@@ -1107,7 +1107,7 @@ func TestLinkRoots(t *testing.T) {
 
 	server := func(host string, certificate tlsreport.CertificateReport) results.Record {
 		report := baseReport()
-		report.Target = scanner.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
+		report.Target = netreport.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
 		report.TLS = &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 			Certificates: []tlsreport.CertificateReport{certificate}}
 		return results.Record{Kind: results.KindServer, SavedAt: later, Server: report}
@@ -1315,7 +1315,7 @@ func TestBuildHostMachineCertificates(t *testing.T) {
 // DTLS has its own CycloneDX protocol type since 1.7, "dtls".
 func TestDTLS(t *testing.T) {
 	report := baseReport()
-	report.Protocol = scanner.ProtocolDTLS
+	report.Protocol = netreport.ProtocolDTLS
 	report.TLS = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "DTLS 1.2", Supported: true}, {Version: "DTLS 1.0"}},
 		CipherSuites: []tlsreport.CipherSuiteListing{{

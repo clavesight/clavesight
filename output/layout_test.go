@@ -10,14 +10,13 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // headings lists the section headings of a plain text report, in order: a
@@ -35,14 +34,14 @@ func headings(text string) []string {
 
 func TestEveryReportSharesTheLayout(t *testing.T) {
 	tls := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}}, Problems: []string{}}
-	server := func(report scanner.Report) string {
+	server := func(report netreport.Server) string {
 		var out strings.Builder
 		if err := WriteText(&out, &report); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
 	}
-	client := func(report *listener.Report) string {
+	client := func(report *netreport.Client) string {
 		var out strings.Builder
 		if err := WriteClientText(&out, report); err != nil {
 			t.Fatal(err)
@@ -64,12 +63,12 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 	ikeClient.IKE = &ikereport.ClientReport{Version: "IKEv2", Problems: []string{}}
 
 	reports := map[string]string{
-		"TLS server": server(scanner.Report{TLS: tls}),
-		"SSH server": server(scanner.Report{SSH: &sshreport.Report{Problems: []string{}}}),
-		"IKE server": server(scanner.Report{IKE: &ikereport.Report{Problems: []string{}}}),
-		"VNC server": server(scanner.Report{VNC: &vncreport.Report{Problems: []string{}}, TLS: tls}),
-		"Oracle Net": server(scanner.Report{Oracle: &oraclereport.Report{ListenerDetected: true}}),
-		"PPTP":       server(scanner.Report{PPTP: &pptpreport.Report{ServerDetected: true}}),
+		"TLS server": server(netreport.Server{TLS: tls}),
+		"SSH server": server(netreport.Server{SSH: &sshreport.Report{Problems: []string{}}}),
+		"IKE server": server(netreport.Server{IKE: &ikereport.Report{Problems: []string{}}}),
+		"VNC server": server(netreport.Server{VNC: &vncreport.Report{Problems: []string{}}, TLS: tls}),
+		"Oracle Net": server(netreport.Server{Oracle: &oraclereport.Report{ListenerDetected: true}}),
+		"PPTP":       server(netreport.Server{PPTP: &pptpreport.Report{ServerDetected: true}}),
 		"TLS client": client(tlsClient),
 		"SSH client": client(sshClient),
 		"IKE client": client(ikeClient),

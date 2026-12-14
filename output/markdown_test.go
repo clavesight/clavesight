@@ -13,11 +13,10 @@ import (
 
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/netreport"
+	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // hostile is text a malicious server might send: it tries to start a
@@ -67,13 +66,13 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 	}
 }
 
-func tlsExample() *scanner.Report {
-	return &scanner.Report{
-		Target:            scanner.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
+func tlsExample() *netreport.Server {
+	return &netreport.Server{
+		Target:            netreport.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
-		Policy:            &policy.Info{Name: "Test policy", Version: "1", Source: "built-in"},
+		Policy:            &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"},
 		TLS: &tlsreport.Report{
 			NonCompliant: []string{"Certificate key: ECDSA P-256 (moving away from P-256)"},
 			ProtocolVersions: []tlsreport.VersionReport{
@@ -157,8 +156,8 @@ func TestWriteMarkdownHostileTLS(t *testing.T) {
 // TestWriteMarkdownHostileSSH: the same for an SSH scan, whose banner,
 // algorithm names and host key fields all come from the server.
 func TestWriteMarkdownHostileSSH(t *testing.T) {
-	report := &scanner.Report{
-		Target:  scanner.Target{Host: "ssh.test", Port: "22", IPAddress: "192.0.2.2"},
+	report := &netreport.Server{
+		Target:  netreport.Target{Host: "ssh.test", Port: "22", IPAddress: "192.0.2.2"},
 		Service: "SSH",
 		SSH: &sshreport.Report{
 			ServerBanner:      hostile,
@@ -217,9 +216,9 @@ func fillText(value reflect.Value, text string, depth int) {
 func filledReports(text string) map[string]func(*strings.Builder) error {
 	hostReport := &hostscan.Report{}
 	fillText(reflect.ValueOf(hostReport).Elem(), text, 0)
-	scanReport := &scanner.Report{}
+	scanReport := &netreport.Server{}
 	fillText(reflect.ValueOf(scanReport).Elem(), text, 0)
-	clientReport := &listener.Report{}
+	clientReport := &netreport.Client{}
 	fillText(reflect.ValueOf(clientReport).Elem(), text, 0)
 	return map[string]func(*strings.Builder) error{
 		"host report":   func(out *strings.Builder) error { return WriteHostMarkdown(out, hostReport) },

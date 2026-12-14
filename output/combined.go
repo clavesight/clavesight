@@ -18,16 +18,15 @@ import (
 	"html"
 	"io"
 
-	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // Part is one server or client in a combined report. Server or Client
 // holds its report; if both are nil the scan failed, and Name and Failure
 // say which target it was and what went wrong.
 type Part struct {
-	Server  *scanner.Report
-	Client  *listener.Report
+	Server  *netreport.Server
+	Client  *netreport.Client
 	Name    string // only for a failed scan, for example "example.com port 443"
 	Failure string // only for a failed scan: the error
 }
@@ -129,7 +128,7 @@ func partSummary(part Part) (name, kind string, sum overview) {
 // one; for a followed redirect, the server scanned, not the one it
 // points to). A web server's lines cover the QUIC (HTTP/3) service it
 // advertised as well, if that was scanned (see withQUIC).
-func serverSummary(report *scanner.Report) overview {
+func serverSummary(report *netreport.Server) overview {
 	switch {
 	case report.VNC != nil:
 		return summariseVNC(report.VNC, report.TLS)
@@ -154,7 +153,7 @@ func serverSummary(report *scanner.Report) overview {
 
 // clientSummary gives the summary lines of a client's report, or
 // "unknown" for a client that could not be read.
-func clientSummary(report *listener.Report) overview {
+func clientSummary(report *netreport.Client) overview {
 	switch {
 	case report.TLS != nil:
 		return summariseTLSClient(report.TLS)

@@ -20,19 +20,19 @@ import (
 	"github.com/clavesight/clavesight/certinfo"
 	"github.com/clavesight/clavesight/mdtext"
 	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/starttls"
 	"github.com/clavesight/clavesight/report/httpreport"
 	"github.com/clavesight/clavesight/report/ikereport"
+	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/report/oraclereport"
+	"github.com/clavesight/clavesight/report/policyinfo"
 	"github.com/clavesight/clavesight/report/pptpreport"
 	"github.com/clavesight/clavesight/report/sshreport"
 	"github.com/clavesight/clavesight/report/tlsreport"
 	"github.com/clavesight/clavesight/report/vncreport"
-	"github.com/clavesight/clavesight/scanner"
 )
 
 // WriteText writes the report as plain text.
-func WriteText(w io.Writer, report *scanner.Report) error {
+func WriteText(w io.Writer, report *netreport.Server) error {
 	// Build the whole text first, then write it in one go. This keeps the
 	// functions below simple: they never have to check for write errors.
 	var text document
@@ -101,9 +101,9 @@ func writeOut(w io.Writer, text *document) error {
 // writeReport writes one server's report. If an HTTPS redirect was
 // followed, the report on the server it points to follows, under a
 // banner (and so on, for a chain of redirects).
-func writeReport(text *document, report *scanner.Report) {
+func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
-	if report.StartTLS == starttls.MSSQL {
+	if report.StartTLS == netreport.StartTLSMSSQL {
 		// SQL Server can have two TLS reports, one for each way of
 		// starting TLS, so each gets a banner saying which it is.
 		if report.TLS != nil {
@@ -182,7 +182,7 @@ func writeHTTPS(text *document, report *httpreport.Report) {
 }
 
 // writeSummary writes the lines at the top: what was scanned, and when.
-func writeSummary(text *document, report *scanner.Report) {
+func writeSummary(text *document, report *netreport.Server) {
 	title(text, "CLAVESIGHT REPORT")
 	table(text, 0, [][]string{
 		{"Target:", fmt.Sprintf("%s port %s (IP address %s)", report.Target.Host, report.Target.Port, report.Target.IPAddress)},
@@ -782,7 +782,7 @@ func algorithmRows(algorithms []ikereport.AlgorithmReport) [][]string {
 // ---------------------------------------------------------------------------
 
 // policyText describes the policy used, for the summary at the top.
-func policyText(info *policy.Info) string {
+func policyText(info *policyinfo.Info) string {
 	if info == nil {
 		return "(none)"
 	}

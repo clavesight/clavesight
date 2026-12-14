@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/protocols/starttls"
+	"github.com/clavesight/clavesight/report/netreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -83,8 +84,8 @@ func TestServeDetectsEachClient(t *testing.T) {
 		}
 	}()
 
-	reports := []*Report{}
-	err = Serve(socket, Options{Count: 4, Timeout: 5 * time.Second}, func(report *Report) error {
+	reports := []*netreport.Client{}
+	err = Serve(socket, Options{Count: 4, Timeout: 5 * time.Second}, func(report *netreport.Client) error {
 		reports = append(reports, report)
 		return nil
 	})
@@ -141,7 +142,7 @@ func TestServeRejectsOtherProtocols(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer socket.Close()
-	err = Serve(socket, Options{Protocol: "gopher"}, func(*Report) error { return nil })
+	err = Serve(socket, Options{Protocol: "gopher"}, func(*netreport.Client) error { return nil })
 	if err == nil || !strings.Contains(err.Error(), "does not support the protocol") {
 		t.Errorf("err = %v", err)
 	}
@@ -183,8 +184,8 @@ func TestServeSTARTTLSClients(t *testing.T) {
 		if !detectedFromBytes[protocol] {
 			options.Protocol = protocol
 		}
-		var report *Report
-		err = Serve(socket, options, func(r *Report) error { report = r; return nil })
+		var report *netreport.Client
+		err = Serve(socket, options, func(r *netreport.Client) error { report = r; return nil })
 		socket.Close()
 		if err != nil {
 			t.Fatalf("%s: %v", protocol, err)
@@ -289,8 +290,8 @@ func TestServeIKE(t *testing.T) {
 		}
 	}()
 
-	reports := []*Report{}
-	err = ServeIKE(socket, Options{Protocol: ProtocolIKE, Count: 2}, func(r *Report) error {
+	reports := []*netreport.Client{}
+	err = ServeIKE(socket, Options{Protocol: ProtocolIKE, Count: 2}, func(r *netreport.Client) error {
 		reports = append(reports, r)
 		return nil
 	})
@@ -365,7 +366,7 @@ func TestServeCarriesOnAfterAcceptError(t *testing.T) {
 	acceptRetryWait = time.Millisecond
 	defer func() { acceptRetryWait = old }()
 	l := &failingListener{}
-	err := Serve(l, Options{Count: 0}, func(*Report) error { return nil })
+	err := Serve(l, Options{Count: 0}, func(*netreport.Client) error { return nil })
 	if !errors.Is(err, net.ErrClosed) || l.calls != 2 {
 		t.Errorf("error %v after %d calls", err, l.calls)
 	}

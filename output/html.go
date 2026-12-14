@@ -24,11 +24,11 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/report/netreport"
 )
 
 // WriteHTML writes the report as a web page.
-func WriteHTML(w io.Writer, report *scanner.Report) error {
+func WriteHTML(w io.Writer, report *netreport.Server) error {
 	text := document{html: true}
 	writeReport(&text, report)
 	return writeOut(w, &text)
