@@ -30,3 +30,16 @@ func TestContainerFilesAlwaysCount(t *testing.T) {
 		}
 	}
 }
+
+// markUse records the use of the parts' files as a scan would, then marks
+// the parts from what was recorded, as reading a report does.
+func markUse(report *hostreport.Report, parts []readinessPart, result running.Result) []hostreport.PQPart {
+	files := []watchedFile{}
+	for _, part := range parts {
+		if part.usedFile != "" {
+			files = append(files, watchedFile{part.usedFile, part.usedFolder})
+		}
+	}
+	recordUse(report, files, result)
+	return applyUse(report, parts)
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/host/hostscan"
 	"os"
 
 	"github.com/clavesight/clavesight/listener"
@@ -42,6 +43,7 @@ func checkPolicyUse(path, site string, pol *policy.Policy) error {
 		listener.Judge(record.Client, pol)
 	}
 	for _, record := range hosts {
+		hostscan.AssessSaved(record.Host)
 		record.Host.Verdicts = pol.JudgeHost(record.Host)
 	}
 

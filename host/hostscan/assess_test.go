@@ -1,0 +1,57 @@
+package hostscan
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/clavesight/clavesight/host/running"
+	"github.com/clavesight/clavesight/report/hostreport"
+)
+
+// A saved result holds no readiness answer. Worked out again from the
+// record alone, it must be the one the scan gave.
+func TestSavedReportGivesTheSameReadiness(t *testing.T) {
+	report := redHat(hybridGroups, classicalKex, "3.5.9")
+	report.Machine.Administrator = "yes"
+	report.CryptoPolicy.GnuTLSSet, report.CryptoPolicy.GnuTLSGroups = true, classicalGroups
+	report.ContainerFolders = []hostreport.ContainerFolder{{Folder: "/usr/lib/jvm", Is: "an image"}}
+	recordUse(report, watchedFiles(report), running.Result{
+		Processes: []running.Process{{Program: "/usr/sbin/nginx", Files: []string{"/usr/lib64/libcrypto.so.3.5.9"}, Ports: []int{443},
+			Replaced: []string{"/usr/lib64/libssl.so.3", "/usr/lib64/libgnutls.so.30"}}},
+	})
+	report.ReadinessFacts.Images = []hostreport.ContainerImage{{Name: "image", Layers: []string{"/usr/lib/jvm"}}}
+	report.PQReadiness = Assess(report)
+
+	line, err := json.Marshal(report.Facts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := &hostreport.Report{}
+	if err := json.Unmarshal(line, saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.PQReadiness != nil {
+		t.Fatal("the record holds the answer")
+	}
+	AssessSaved(saved)
+	want, _ := json.Marshal(report.PQReadiness)
+	got, _ := json.Marshal(saved.PQReadiness)
+	if string(got) != string(want) {
+		t.Errorf("readiness read back:\n%s\nat the scan:\n%s", got, want)
+	}
+	if parts := report.PQReadiness.Parts; parts[0].Use != hostreport.UseListening || len(report.PQReadiness.Images) != 1 {
+		t.Errorf("the test should cover use and images: %+v", report.PQReadiness)
+	}
+}
+
+// A result saved by an earlier version has the answer and no facts.
+func TestEarlierReportKeepsItsReadiness(t *testing.T) {
+	report := &hostreport.Report{PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes}}
+	if report.Facts().PQReadiness == nil {
+		t.Error("the answer would be lost when saved again")
+	}
+	AssessSaved(report)
+	if report.PQReadiness.TLS != hostreport.ReadyYes {
+		t.Errorf("%+v", report.PQReadiness)
+	}
+}

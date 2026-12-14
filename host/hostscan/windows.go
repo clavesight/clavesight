@@ -6,6 +6,8 @@ package hostscan
 // return nothing and the report has neither part.
 
 import (
+	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -25,6 +27,10 @@ func collectWindows(report *hostreport.Report) {
 	}
 	if s := sysconfig.ReadSystemSChannel(windowsBuild(report.Machine.OSVersion)); s != nil {
 		report.SChannel = describeSChannel(s)
+		// Programs use SChannel by loading its DLL.
+		if root := os.Getenv("SystemRoot"); root != "" {
+			report.SChannel.DLL = filepath.Join(root, "System32", "schannel.dll")
+		}
 		report.Notes = append(report.Notes,
 			"SChannel's settings are what Windows allows; a program can still ask for less (some older .NET Framework programs ask for TLS 1.0 only). A network scan of a Windows service (Remote Desktop on port 3389, IIS on 443) shows what it really offers.")
 	}

@@ -1,7 +1,9 @@
 package hostscan
 
-// This file marks which parts of the readiness summary are in use, from
-// the programs running when the scan was made (host/running).
+// This file records which programs were using the files the scan found
+// (recordUse, from the programs running when the scan was made, see
+// host/running), and marks from that which parts of the readiness summary
+// are in use (applyUse, which needs only the report).
 //
 // Only parts that are a file or folder can be marked: a library, a Go
 // program, a Java installation. Each is "listening" (a program using it
@@ -59,9 +61,46 @@ func samePath(path string) string {
 	return path
 }
 
-// markUse fills in report.Running and each part's Use and UsedBy, and
-// returns the parts with one added for each old library copy still running.
-func markUse(report *hostreport.Report, parts []readinessPart, result running.Result) []hostreport.PQPart {
+// watchedFile is a file to look for among the files programs use; folder
+// means any file in it counts (a Java installation).
+type watchedFile struct {
+	path   string
+	folder bool
+}
+
+// watchedFiles are the files of the report that programs can be seen to
+// use. It takes all of them, not only those today's rules count, so that a
+// later rule finds what it needs in a saved result.
+func watchedFiles(report *hostreport.Report) []watchedFile {
+	files := []watchedFile{}
+	add := func(path string, folder bool) {
+		if path != "" {
+			files = append(files, watchedFile{path, folder})
+		}
+	}
+	for _, l := range report.Libraries {
+		add(l.Path, false)
+	}
+	for _, j := range report.Java {
+		add(j.Path, true)
+	}
+	for _, l := range report.JavaLibraries {
+		add(l.Archive, false)
+	}
+	for _, d := range report.DotNetPrograms {
+		add(d.Path, false)
+	}
+	for _, g := range report.GoPrograms {
+		add(g.Path, false)
+	}
+	if report.SChannel != nil {
+		add(report.SChannel.DLL, false)
+	}
+	return files
+}
+
+// recordUse fills in report.Running and the use of each watched file.
+func recordUse(report *hostreport.Report, files []watchedFile, result running.Result) {
 	info := &hostreport.RunningPrograms{
 		Seen:       len(result.Processes),
 		Hidden:     result.Hidden,
@@ -86,7 +125,7 @@ func markUse(report *hostreport.Report, parts []readinessPart, result running.Re
 	copies := map[string]string{}   // where each old copy can be read, if anywhere
 	record := func(m map[string]*usage, key, program string, ports []int) {
 		if m[key] == nil {
-			m[key] = &usage{programs: map[string]bool{}, ports: map[int]bool{}}
+			m[key] = newUsage()
 		}
 		m[key].add(program, ports)
 	}
@@ -105,10 +144,6 @@ func markUse(report *hostreport.Report, parts []readinessPart, result running.Re
 		}
 	}
 
-	// An old copy is a part of its own: it may be older than the one now on
-	// disk. Where the running copy can still be read, it is judged like any
-	// library; where not, what it can do is not known.
-	old := []hostreport.PQPart{}
 	paths := []string{}
 	for path := range replaced {
 		paths = append(paths, path)
@@ -116,48 +151,64 @@ func markUse(report *hostreport.Report, parts []readinessPart, result running.Re
 	sort.Strings(paths)
 	for _, path := range paths {
 		u := replaced[path]
-		info.Replaced = append(info.Replaced, hostreport.ReplacedLibrary{Path: path, Programs: sortedNames(u.programs)})
-		for prefix, library := range replacedStacks {
-			if !strings.HasPrefix(filepath.Base(path), prefix) {
-				continue
+		old := hostreport.ReplacedLibrary{Path: path, Programs: sortedNames(u.programs), Ports: sortedPorts(u.ports)}
+		// The running copy may be older than the one now on disk, so it
+		// is read where that is still possible.
+		if readFrom := copies[path]; readFrom != "" {
+			if found, ok, err := libfiles.IdentifyRunning(path, readFrom); err == nil && ok {
+				old.Name, old.Version, old.Capabilities = found.Name, found.Version, found.Capabilities
 			}
-			part := hostreport.PQPart{Protocol: library.protocol, What: "old copy of " + library.name + " still running", Path: path,
-				PostQuantum: hostreport.ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
-				Use: hostreport.UseRunning, UsedBy: u.describe()}
-			if readFrom := copies[path]; readFrom != "" {
-				if found, ok, err := libfiles.IdentifyRunning(path, readFrom); err == nil && ok && (found.Version != "" || judgedByFile[found.Name]) {
-					part.What = "old " + hostreport.VersionText(found.Name, found.Version) + " still running"
-					if slices.Contains(found.Capabilities, "ML-KEM") {
-						part.PostQuantum, part.Why = hostreport.ReadyYes, "the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it"
-					} else {
-						part.PostQuantum, part.Why = hostreport.ReadyNo, "the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk"
-					}
-				}
-			}
-			if len(u.ports) > 0 {
-				part.Use = hostreport.UseListening
-			}
-			old = append(old, part)
 		}
+		info.Replaced = append(info.Replaced, old)
 	}
 
+	if report.ReadinessFacts == nil {
+		report.ReadinessFacts = &hostreport.ReadinessFacts{}
+	}
+	report.ReadinessFacts.Files = []hostreport.FileUse{}
+	done := map[string]bool{}
+	for _, file := range files {
+		if done[file.path] {
+			continue
+		}
+		done[file.path] = true
+		wanted := same(file.path)
+		total := newUsage()
+		for path, u := range users {
+			if path == wanted || (file.folder && strings.HasPrefix(path, wanted+string(filepath.Separator))) {
+				total.merge(u)
+			}
+		}
+		if len(total.programs) > 0 {
+			report.ReadinessFacts.Files = append(report.ReadinessFacts.Files,
+				hostreport.FileUse{Path: file.path, Programs: sortedNames(total.programs), Ports: sortedPorts(total.ports)})
+		}
+	}
+}
+
+// applyUse sets each part's Use and UsedBy, and returns the parts with one
+// added for each old library copy still running. Where the programs were
+// not read, nothing is marked.
+func applyUse(report *hostreport.Report, parts []readinessPart) []hostreport.PQPart {
+	if report.Running == nil {
+		return reportParts(parts)
+	}
+	users := map[string]*usage{}
+	if report.ReadinessFacts != nil {
+		for _, file := range report.ReadinessFacts.Files {
+			users[file.Path] = usageOf(file.Programs, file.Ports)
+		}
+	}
 	for i := range parts {
 		part := &parts[i]
 		if part.usedFile == "" {
 			continue
 		}
-		wanted := same(part.usedFile)
-		total := &usage{programs: map[string]bool{}, ports: map[int]bool{}}
-		for path, u := range users {
-			// A folder (a Java installation) is used if a file in it is.
-			if path == wanted || (part.usedFolder && strings.HasPrefix(path, wanted+string(filepath.Separator))) {
-				total.merge(u)
-			}
-		}
+		total := users[part.usedFile]
 		switch {
-		case len(total.ports) > 0:
+		case total != nil && len(total.ports) > 0:
 			part.Use, part.UsedBy = hostreport.UseListening, total.describe()
-		case len(total.programs) > 0:
+		case total != nil:
 			part.Use, part.UsedBy = hostreport.UseRunning, total.describe()
 		case len(linkedBy(report, part.usedFile)) > 0:
 			part.Use, part.UsedBy = hostreport.UseLinked, describeNames(linkedBy(report, part.usedFile))
@@ -168,7 +219,37 @@ func markUse(report *hostreport.Report, parts []readinessPart, result running.Re
 			}
 		}
 	}
-	return append(reportParts(parts), old...)
+	return append(reportParts(parts), replacedParts(report.Running.Replaced)...)
+}
+
+// replacedParts are the parts for old copies of TLS and SSH libraries
+// still running: each is a part of its own.
+func replacedParts(replaced []hostreport.ReplacedLibrary) []hostreport.PQPart {
+	old := []hostreport.PQPart{}
+	for _, was := range replaced {
+		for prefix, library := range replacedStacks {
+			if !strings.HasPrefix(filepath.Base(was.Path), prefix) {
+				continue
+			}
+			u := usageOf(was.Programs, was.Ports)
+			part := hostreport.PQPart{Protocol: library.protocol, What: "old copy of " + library.name + " still running", Path: was.Path,
+				PostQuantum: hostreport.ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
+				Use: hostreport.UseRunning, UsedBy: u.describe()}
+			if was.Name != "" && (was.Version != "" || judgedByFile[was.Name]) {
+				part.What = "old " + hostreport.VersionText(was.Name, was.Version) + " still running"
+				if slices.Contains(was.Capabilities, "ML-KEM") {
+					part.PostQuantum, part.Why = hostreport.ReadyYes, "the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it"
+				} else {
+					part.PostQuantum, part.Why = hostreport.ReadyNo, "the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk"
+				}
+			}
+			if len(u.ports) > 0 {
+				part.Use = hostreport.UseListening
+			}
+			old = append(old, part)
+		}
+	}
+	return old
 }
 
 // linkedBy gives the programs and modules on the disk that need a
@@ -186,11 +267,10 @@ func linkedBy(report *hostreport.Report, path string) []string {
 // describeNames is, for example, "curl, wget and 40 more": the names of
 // the first few files.
 func describeNames(paths []string) string {
-	names := map[string]bool{}
+	u := newUsage()
 	for _, path := range paths {
-		names[filepath.Base(path)] = true
+		u.programs[filepath.Base(path)] = true
 	}
-	u := &usage{programs: names, ports: map[int]bool{}}
 	return u.describe()
 }
 
@@ -201,6 +281,20 @@ var replacedStacks = map[string]struct{ name, protocol string }{
 	"libgnutls.": {"GnuTLS", "TLS"},
 	"libnss3.":   {"NSS", "TLS"},
 	"libssh.":    {"libssh", "SSH"},
+}
+
+// newUsage is a file nobody has been seen using yet.
+func newUsage() *usage {
+	return &usage{programs: map[string]bool{}, ports: map[int]bool{}}
+}
+
+// usageOf is the use recorded in a report.
+func usageOf(programs []string, ports []int) *usage {
+	u := newUsage()
+	for _, program := range programs {
+		u.add(program, ports)
+	}
+	return u
 }
 
 // usage collects who uses one file.
@@ -232,12 +326,7 @@ func (u *usage) describe() string {
 		names = append(names[:5], "and "+strconv.Itoa(len(names)-5)+" more")
 	}
 	text := strings.Join(names, ", ")
-	ports := []int{}
-	for port := range u.ports {
-		ports = append(ports, port)
-	}
-	sort.Ints(ports)
-	if len(ports) > 0 {
+	if ports := sortedPorts(u.ports); len(ports) > 0 {
 		list := []string{}
 		for _, port := range ports {
 			list = append(list, strconv.Itoa(port))
@@ -248,6 +337,15 @@ func (u *usage) describe() string {
 		text += "; listening on " + strings.Join(list, ", ")
 	}
 	return text
+}
+
+func sortedPorts(set map[int]bool) []int {
+	ports := []int{}
+	for port := range set {
+		ports = append(ports, port)
+	}
+	sort.Ints(ports)
+	return ports
 }
 
 func sortedNames(set map[string]bool) []string {

@@ -17,10 +17,14 @@ func TestImageAnswers(t *testing.T) {
 		{Name: "updated", Layers: []string{"/l/base", "/l/top"}},
 		{Name: "empty", Layers: []string{"/l/other"}},
 	}}
+	report := &hostreport.Report{Libraries: []hostreport.Library{
+		{Path: "/l/base/usr/lib/libcrypto.so.3"}, {Path: "/l/top/usr/lib/libcrypto.so.3"},
+	}}
+	recordImages(report, names, root)
 	got := imageAnswers([]hostreport.PQPart{
 		{Protocol: "TLS", PostQuantum: hostreport.ReadyNo, Path: "/l/base/usr/lib/libcrypto.so.3"},
 		{Protocol: "TLS", PostQuantum: hostreport.ReadyYes, Path: "/l/top/usr/lib/libcrypto.so.3"},
-	}, names, root)
+	}, report.ReadinessFacts.Images)
 	answers := map[string]string{}
 	for _, image := range got {
 		answers[image.Name] = image.TLS

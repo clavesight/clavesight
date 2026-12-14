@@ -1073,7 +1073,10 @@ The format is chosen so that the file is safe to carry around:
   every earlier release wrote, and older versions read newer files as well
   as they can. If a file was written in a newer format than the version
   reading it knows, `-from` says so in a warning: use the newest
-  clavesight to read a file that several versions have added to.
+  clavesight to read a file that several versions have added to. Version
+  0.4.0 reading a newer file cannot answer for a machine: it says the
+  machine was "scanned by an older version" and asks for another scan,
+  when what is needed is a newer clavesight to read the file.
 
 Avoid having several machines write to one file on a network share **at
 the same time**. Their lines can get mixed up, and a mixed-up line is
@@ -1186,10 +1189,15 @@ machine and client, and lists them as **not ready**, **partly**,
 - **Servers**: ready if they accept a post-quantum key exchange (ML-KEM,
   or for SSH also sntrup761). Oracle Net without TLS and PPTP never are.
   SQL Server is "partly" if only one of its two modes is.
-- **Machines** (from `clavesight host`): the host scan's own answer for
-  its TLS and SSH software and its VPN settings, naming each part that is not ready: what is
+- **Machines** (from `clavesight host`): the answer for its TLS and SSH
+  software and its VPN settings, naming each part that is not ready: what is
   in use (listening first), then what programs on the disk need, before
-  what is only on the disk.
+  what is only on the disk. The answer for TLS and SSH software is worked
+  out when the file is read, with the rules of the clavesight reading it,
+  from what the scan found, so a better rule reaches machines without
+  scanning them again. (The answers for each VPN connection, encrypted
+  volume and certificate are still the scan's own, and so is the whole
+  answer of a result saved by version 0.4.0 or earlier.)
 - **Clients** (from listening mode): ready if they offer one.
 - **Not scanned**: targets whose latest scan failed.
 
@@ -1420,7 +1428,8 @@ the readiness report's `-format json` use short fixed values for programs:
 `yes`, `partly`, `no`, `unknown` and `none`. Both
 are in brackets on the first summary line, and each stack, with why, is a
 row of *TLS and SSH software* (the JSON report has them under
-`pq_readiness`). For example, on RHEL 9 OpenSSL 3.5 and
+`pq_readiness`; a results file holds `readiness_facts` instead, what the
+answer is worked out from). For example, on RHEL 9 OpenSSL 3.5 and
 GnuTLS 3.8.10 have ML-KEM, but the DEFAULT crypto policy allows no
 ML-KEM group, so both say "not ready" for that reason. The answer takes into
 account:

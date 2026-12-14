@@ -126,12 +126,16 @@ func Scan(options Options) *hostreport.Report {
 		processes = collectRunning(report)
 	}
 	markServiceUse(report, found.serviceSigns, found.containerRuns, processes) // certificates.go: whether each certificate's service runs
-	summariseReadiness(report, libraries, processes)                           // readiness.go: needs the packages and the above
-	renameMounted(report, mounted)                                             // containers.go: before naming
+	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
+	if processes != nil {
+		recordUse(report, watchedFiles(report), *processes) // inuse.go
+	}
+	renameMounted(report, mounted) // containers.go: before naming
 	release()
 	release = func() {}
 	nameContainers(report, options.root)     // containers.go
 	sortAuthorizedKeys(found.authorizedKeys) // authorizedkeys.go
+	report.PQReadiness = Assess(report)      // readiness.go: after all the facts
 	report.Verdicts = options.Policy.JudgeHost(report)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()

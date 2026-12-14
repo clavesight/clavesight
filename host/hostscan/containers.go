@@ -63,27 +63,89 @@ func renameMounted(report *hostreport.Report, mounted []containers.Mounted) {
 	*report = *renamed
 }
 
-// imageAnswers judges each image on the parts a container made from it
-// would see.
-func imageAnswers(parts []hostreport.PQPart, names *containers.Names, root string) []hostreport.ImageReadiness {
+// findPaths are the files and folders of the report that may be in a
+// container or image.
+func findPaths(report *hostreport.Report) []string {
+	paths := []string{}
+	add := func(path string) {
+		if path != "" {
+			paths = append(paths, path)
+		}
+	}
+	for _, l := range report.Libraries {
+		add(l.Path)
+	}
+	for _, g := range report.GoPrograms {
+		add(g.Path)
+	}
+	for _, j := range report.Java {
+		add(j.Path)
+	}
+	for _, l := range report.JavaLibraries {
+		add(l.Archive)
+		add(hostreport.JavaLibraryPath(l))
+	}
+	for _, d := range report.DotNetPrograms {
+		add(d.Path)
+	}
+	for _, s := range report.SSHServers {
+		add(s.Path)
+	}
+	for _, c := range report.SSHClients {
+		add(c.Path)
+	}
+	if report.Running != nil {
+		for _, r := range report.Running.Replaced {
+			add(r.Path)
+		}
+	}
+	if report.DiskEncryption != nil {
+		for _, v := range report.DiskEncryption.Volumes {
+			add(v.Device)
+		}
+	}
+	if report.VPN != nil {
+		for _, c := range report.VPN.IPsec {
+			add(c.File)
+		}
+		for _, t := range report.VPN.WireGuard {
+			add(t.File)
+		}
+		for _, path := range report.VPN.NotRead {
+			add(path)
+		}
+	}
+	for _, c := range report.Certificates {
+		add(c.Store)
+	}
+	return paths
+}
+
+// recordImages records each image's layers, and which of the report's
+// files in them a container made from it would not see.
+func recordImages(report *hostreport.Report, names *containers.Names, root string) {
+	paths := findPaths(report)
 	images := append([]containers.Image{}, names.Images...)
 	// Incus containers are not in a list: each is a single folder, known
 	// from the paths found in it.
 	listed := map[string]bool{}
-	for _, part := range parts {
-		folder, is := names.Of(part.Path)
+	for _, path := range paths {
+		folder, is := names.Of(path)
 		if strings.Contains(is, "Incus container") && !listed[folder] {
 			listed[folder] = true
 			images = append(images, containers.Image{Name: is, Layers: []string{folder}})
 		}
 	}
 
-	result := []hostreport.ImageReadiness{}
+	if report.ReadinessFacts == nil {
+		report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
+	}
+	report.ReadinessFacts.Images = nil
 	for _, image := range images {
-		own := []hostreport.PQPart{}
+		recorded := hostreport.ContainerImage{Name: image.Name, Layers: image.Layers}
 		for level, folder := range image.Layers {
-			for _, part := range parts {
-				inside, found := strings.CutPrefix(part.Path, folder+"/")
+			for _, path := range paths {
+				inside, found := strings.CutPrefix(path, folder+"/")
 				if !found {
 					continue
 				}
@@ -93,64 +155,35 @@ func imageAnswers(parts []hostreport.PQPart, names *containers.Names, root strin
 					_, err := os.Lstat(inRoot(root, above+"/"+inside))
 					return err == nil
 				})
-				if !hidden {
-					part.Path, part.In = "/"+inside, ""
-					// Within its image it is not "bundled": it may well be the
-					// image's own system library.
-					part.What = strings.TrimSuffix(part.What, bundledMark)
-					own = append(own, part)
+				if hidden && !slices.Contains(recorded.Hidden, path) {
+					recorded.Hidden = append(recorded.Hidden, path)
 				}
 			}
 		}
-		// A container with no TLS or SSH files of its own says nothing.
-		if len(own) == 0 && strings.HasSuffix(image.Name, "(its own files)") {
-			continue
-		}
-		result = append(result, hostreport.ImageReadiness{Name: image.Name, Parts: own,
-			TLS: overall(own, "TLS", false), SSH: overall(own, "SSH", false)})
+		report.ReadinessFacts.Images = append(report.ReadinessFacts.Images, recorded)
 	}
-	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
-	return result
 }
 
-// nameContainers fills in each part's In, and lists the folders for every
-// find, so any path in the report can be looked up.
+// nameContainers lists the container folders for every find, so any path in
+// the report can be looked up, and records the images.
 func nameContainers(report *hostreport.Report, root string) {
 	if runtime.GOOS == "windows" {
 		return
 	}
 	names := containers.Read(root)
 	folders := map[string]string{}
-	look := func(path string) string {
-		folder, is := names.Of(path)
-		if is != "" {
+	for _, path := range findPaths(report) {
+		if folder, is := names.Of(path); is != "" {
 			folders[folder] = is
 		}
-		return is
 	}
-	for _, l := range report.Libraries {
-		look(l.Path)
-	}
-	for _, g := range report.GoPrograms {
-		look(g.Path)
-	}
+	// A Java installation can be a whole layer folder.
 	for _, j := range report.Java {
-		look(j.Path + "/")
-	}
-	for _, l := range report.JavaLibraries {
-		look(l.Archive)
-	}
-	if report.PQReadiness != nil {
-		for i := range report.PQReadiness.Parts {
-			part := &report.PQReadiness.Parts[i]
-			if is := look(part.Path); is != "" {
-				part.In = is // not for a certificate in a running container, which has its own
-			}
+		if folder, is := names.Of(j.Path + "/"); is != "" {
+			folders[folder] = is
 		}
 	}
-	if report.PQReadiness != nil {
-		report.PQReadiness.Images = imageAnswers(report.PQReadiness.Parts, names, root)
-	}
+	recordImages(report, names, root)
 	for folder, is := range folders {
 		report.ContainerFolders = append(report.ContainerFolders, hostreport.ContainerFolder{Folder: folder, Is: is})
 	}

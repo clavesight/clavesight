@@ -83,7 +83,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bctls-fips", Version: "2.1.25", Archive: "/d.jar", Capabilities: []string{java.CapabilityBCTLS}},
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", Capabilities: []string{"ML-KEM"}},
 	}}
-	summariseReadiness(report, nil, nil)
+	report.PQReadiness = Assess(report)
 	report.Verdicts = policy.Default().JudgeHost(report)
 
 	got := []string{}

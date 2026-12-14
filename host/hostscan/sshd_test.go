@@ -88,13 +88,13 @@ func TestSSHServerParts(t *testing.T) {
 	report := &hostreport.Report{PackageManager: "dpkg",
 		Packages:   []hostreport.Package{{Name: "openssh-server", Version: "1:10.0p1-7"}},
 		SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config"}}}
-	summariseReadiness(report, nil, nil)
+	report.PQReadiness = Assess(report)
 	if r := report.PQReadiness; r.SSH != hostreport.ReadyNo {
 		t.Errorf("SSH %s: %+v", r.SSH, r.Parts)
 	}
 	// Settings left behind by a removed server do not count.
 	report.Packages = nil
-	summariseReadiness(report, nil, nil)
+	report.PQReadiness = Assess(report)
 	if r := report.PQReadiness; r.SSH != hostreport.ReadyNone {
 		t.Errorf("without the package: %s", r.SSH)
 	}
