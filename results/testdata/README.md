@@ -5,7 +5,8 @@ in `cmd/clavesight/oldresults_test.go` to make sure that today's version
 still reads them correctly, in every format `-from` offers.
 
 Each was made with the release built from its tag, on the AlmaLinux test
-machine, with the same scans:
+machine, with the same scans (spelt as those releases took them: from
+v0.5.0, `-output` is `-save`):
 
 ```sh
 clavesight -output vX.Y.Z.jsonl 172.28.135.80 22          # its own SSH server

@@ -102,9 +102,9 @@ func netCommand(args []string) {
 	}
 
 	// Find a results file that cannot be written now, not after a scan.
-	if o.outputFile != "" {
-		if err := results.CheckWritable(o.outputFile); err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", o.outputFile, err)
+	if o.saveFile != "" {
+		if err := results.CheckWritable(o.saveFile); err != nil {
+			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", o.saveFile, err)
 			os.Exit(2)
 		}
 	}
@@ -125,7 +125,7 @@ func netCommand(args []string) {
 // page (format html) or one Markdown document (format markdown), starting
 // with an overview table.
 func printCombined(parts []output.Part, format string) error {
-	if format == "html" {
+	if format == formatHTML {
 		return output.WriteCombinedHTML(os.Stdout, parts)
 	}
 	return output.WriteCombinedMarkdown(os.Stdout, parts)
@@ -135,19 +135,19 @@ func printCombined(parts []output.Part, format string) error {
 // json, cbom, markdown or html.
 func printServerReport(report *scanner.Report, format string, compact bool) error {
 	switch format {
-	case "json":
+	case formatJSON:
 		return printJSON(report, compact)
-	case "cbom":
+	case formatCBOM:
 		return printJSON(cbom.Build(report), compact)
-	case "markdown":
+	case formatMarkdown:
 		return output.WriteMarkdown(os.Stdout, report)
-	case "html":
+	case formatHTML:
 		return output.WriteHTML(os.Stdout, report)
 	}
 	return output.WriteText(os.Stdout, report)
 }
 
-// save adds a record to the results file, if -output was given. A failure
+// save adds a record to the results file, if -save was given. A failure
 // is reported straight away, because results would otherwise be lost.
 func save(path string, record results.Record) error {
 	if path == "" {
@@ -194,18 +194,18 @@ func printFromResults(path, site, format string, compact bool) error {
 // records (as results.Latest picks them) to w. source names where they came
 // from, for the report.
 func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool) error {
-	if format == "cbom" {
+	if format == formatCBOM {
 		return writeJSON(w, cbom.BuildEnvironment(servers, clients, hosts, failed, source), compact)
 	}
 	report := estate.Build(servers, clients, hosts, failed, source)
 	switch format {
-	case "html":
+	case formatHTML:
 		return output.WriteReadinessHTML(w, report)
-	case "csv":
+	case formatCSV:
 		return output.WriteReadinessCSV(w, report)
-	case "markdown":
+	case formatMarkdown:
 		return output.WriteReadinessMarkdown(w, report)
-	case "json":
+	case formatJSON:
 		return writeJSON(w, report, compact)
 	}
 	return output.WriteReadinessText(w, report)
@@ -213,26 +213,26 @@ func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, fai
 
 // listen runs listening mode: it waits for clients on address and prints
 // a report on each one as soon as it is ready, in the chosen format. With
-// -json or -cbom each client gets its own JSON document; with -compact
-// that is one line per client (JSON Lines). With -html or -markdown and
+// -format json or cbom each client gets its own JSON document; with -compact
+// that is one line per client (JSON Lines). With html or markdown and
 // more than one client (-count other than 1), the reports are kept and
 // printed together as one page or document when the last client is done,
 // or when Ctrl-C is pressed. The protocol and count have already been
 // checked by runListen.
-func listen(address string, options listener.Options, format string, compact bool, outputFile string, origin results.Origin, site string) error {
+func listen(address string, options listener.Options, format string, compact bool, saveFile string, origin results.Origin, site string) error {
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
 		waitingFor = "for " + wording.Count(options.Count, "client")
 	}
-	combine := options.Count != 1 && (format == "html" || format == "markdown")
+	combine := options.Count != 1 && (format == formatHTML || format == formatMarkdown)
 	var parts []output.Part
 
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
 	printReport := func(report *listener.Report) error {
 		printed++
-		if err := save(outputFile, results.NewClientRecord(report, origin, site)); err != nil {
+		if err := save(saveFile, results.NewClientRecord(report, origin, site)); err != nil {
 			return err
 		}
 		if combine {
@@ -241,18 +241,18 @@ func listen(address string, options listener.Options, format string, compact boo
 			return nil
 		}
 		switch format {
-		case "json":
+		case formatJSON:
 			return printJSON(report, compact)
-		case "cbom":
+		case formatCBOM:
 			return printJSON(cbom.BuildClient(report), compact)
 		}
 		if printed > 1 {
 			fmt.Println() // a blank line between text reports
 		}
 		switch format {
-		case "markdown":
+		case formatMarkdown:
 			return output.WriteClientMarkdown(os.Stdout, report)
-		case "html":
+		case formatHTML:
 			return output.WriteClientHTML(os.Stdout, report)
 		}
 		return output.WriteClientText(os.Stdout, report)
@@ -359,7 +359,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] host:port")
 	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -targets file        (many servers)")
 	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -listen [address]:port   (report on clients instead)")
-	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -cbom for one CBOM)")
+	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -format cbom for one CBOM)")
 	fmt.Fprintln(os.Stderr, "       clavesight host [flags]                       (scan this machine; clavesight host -h for its flags)")
 	fmt.Fprintln(os.Stderr, "       clavesight nmap-to-list file.xml > targets.txt   (nmap's output into a list for -targets; scans nothing)")
 	fmt.Fprintln(os.Stderr, "       clavesight -version                           (which version this is)")

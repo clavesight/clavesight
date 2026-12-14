@@ -436,7 +436,7 @@ assemblies. Those are the cases the running check exists to cover.
 
 ## Results, history and the CBOM
 
-- **Results file:** `-output results.jsonl` adds each report as one JSON
+- **Results file:** `-save results.jsonl` adds each report as one JSON
   line. Network scans, client reports and host scans from many machines can
   share one file, so it becomes a history of the environment.
 - **Machines and sites:** reports are told apart by machine and by

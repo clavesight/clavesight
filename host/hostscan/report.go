@@ -36,7 +36,7 @@ import (
 )
 
 // Report is the result of scanning one machine. Its JSON form is what
-// "clavesight host -json" prints and what the results file stores.
+// "clavesight host -format json" prints and what the results file stores.
 type Report struct {
 	// Mode is always "host", so JSON readers can tell these reports from
 	// server reports and client reports ("client").

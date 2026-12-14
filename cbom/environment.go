@@ -2,7 +2,7 @@ package cbom
 
 // This file builds an environment-wide CBOM: one CycloneDX document for
 // every server and client in a results file (see the results package),
-// made with "clavesight -from results.jsonl -cbom".
+// made with "clavesight -from results.jsonl -format cbom".
 //
 // It is made by building the usual one-server CBOM for each newest report
 // (Build, BuildClient or BuildHost) and putting them together:

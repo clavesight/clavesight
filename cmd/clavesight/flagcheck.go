@@ -10,8 +10,8 @@ import (
 // values of the ones that decide whether another flag has any effect.
 type flagUse struct {
 	given          map[string]bool // flags typed on the command line
-	json, cbom     bool
-	listen, target bool // -listen or -targets was given a value
+	format         string          // the format chosen (formatflag.go)
+	listen, target bool            // -listen or -targets was given a value
 }
 
 // flagsGiven lists the flags typed on the command line, from a flag set
@@ -27,8 +27,8 @@ func flagsGiven(flags *flag.FlagSet) map[string]bool {
 // expects something to happen, and silence would hide that it did not.
 func checkFlagUse(use flagUse) error {
 	switch {
-	case use.given["compact"] && !use.json && !use.cbom:
-		return errors.New("-compact only changes -json and -cbom output; add one of them")
+	case use.given["compact"] && use.format != formatJSON && use.format != formatCBOM:
+		return errors.New("-compact only changes -format json and -format cbom; add one of them")
 	case use.given["count"] && !use.listen:
 		return errors.New("-count is used with -listen only")
 	case use.given["parallel"] && !use.target:

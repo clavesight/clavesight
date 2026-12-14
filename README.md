@@ -109,13 +109,13 @@ Or build it yourself. You need [Go](https://go.dev/dl/):
 CGO_ENABLED=0 go build -o clavesight ./cmd/clavesight
 
 ./clavesight example.com 443                   # scan a server
-./clavesight -json example.com 443             # the same, as JSON
-./clavesight -cbom example.com 443             # the same, as a CBOM
+./clavesight -format json example.com 443      # the same, as JSON
+./clavesight -format cbom example.com 443      # the same, as a CBOM
 ./clavesight host                              # scan this machine
 ./clavesight -listen :8443                     # report what clients offer
 
 # a list of servers, then the readiness report
-./clavesight -targets servers.txt -output results.jsonl
+./clavesight -targets servers.txt -save results.jsonl
 ./clavesight -from results.jsonl
 ```
 

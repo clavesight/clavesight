@@ -4,16 +4,17 @@ package main
 // on (see package hostscan).
 //
 //	clavesight host                          text report
-//	clavesight host -markdown                Markdown
-//	clavesight host -html                    one web page
-//	clavesight host -json                    JSON
-//	clavesight host -cbom                    CycloneDX CBOM
-//	clavesight host -output results.jsonl    also add it to a results file
+//	clavesight host -format markdown         Markdown
+//	clavesight host -format html             one web page
+//	clavesight host -format json             JSON
+//	clavesight host -format cbom             CycloneDX CBOM
+//	clavesight host -save results.jsonl      also add it to a results file
 //	clavesight host -skip-path /srv/share    leave a folder out of the search
 //	clavesight host -include-caches          search caches too
 //
-// The flags it shares with the network scan (-json, -cbom, -markdown, -html, -compact,
-// -policy, -output, -site, -machine) mean the same in both.
+// The flags it shares with the network scan (-format and the older options
+// it replaced, -compact, -policy, -save, -site, -machine) mean the same in
+// both (formatflag.go).
 
 import (
 	"flag"
@@ -35,14 +36,11 @@ import (
 // in the policy file.
 func hostCommand(args []string) int {
 	flags := flag.NewFlagSet("clavesight host", flag.ContinueOnError)
-	asJSON := flags.Bool("json", false, "print the report as JSON instead of text")
-	asCBOM := flags.Bool("cbom", false, "print the report as a CycloneDX 1.7 CBOM (Cryptography Bill of Materials) instead of text")
-	asMarkdown := flags.Bool("markdown", false, "print the report as Markdown, for a ticket or a wiki, instead of text")
-	asHTML := flags.Bool("html", false, "print the report as one web page instead of text")
-	compact := flags.Bool("compact", false, "with -json or -cbom: print the JSON on one line instead of indented")
+	formats := addFormatFlags(flags, "how to print the report: text (the default), json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials)", hostOldFlags)
+	compact := flags.Bool("compact", false, "with -format json or cbom: print the JSON on one line instead of indented")
 	policyFile := flags.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
-	outputFile := flags.String("output", "", "also add the report to the end of this results file (JSON Lines); build an environment-wide CBOM from it with \"clavesight -from file -cbom\"")
-	site := flags.String("site", "", "with -output: the name of the network this machine is in (for example london), saved with the result")
+	saves := addSaveFlags(flags, "also add the report to the end of this results file (JSON Lines); build an environment-wide CBOM from it with \"clavesight -from file -format cbom\"")
+	site := flags.String("site", "", "with -save: the name of the network this machine is in (for example london), saved with the result")
 	searchPath := flags.String("search-path", "", "search only these folders for bundled copies and programs, separated by commas (for example /opt,/srv), instead of the whole machine")
 	skipPath := flags.String("skip-path", "", "do not search these folders, separated by commas (for example a file server's storage area)")
 	includeCaches := flags.Bool("include-caches", false, "search caches too (~/.cache, Go's module cache, ~/Library/Caches, Windows temporary folders), which are left out by default")
@@ -72,25 +70,31 @@ func hostCommand(args []string) int {
 	}
 	searchPaths := pathList(*searchPath)
 	skipPaths := pathList(*skipPath)
-	chosen := 0
-	for _, on := range []bool{*asJSON, *asCBOM, *asMarkdown, *asHTML} {
-		if on {
-			chosen++
-		}
-	}
-	if chosen > 1 {
-		fmt.Fprintln(os.Stderr, "error: choose one of -json, -cbom, -markdown and -html, not several")
-		return 2
-	}
-	if err := checkFlagUse(flagUse{given: flagsGiven(flags), json: *asJSON, cbom: *asCBOM}); err != nil {
+	// The older names of -format and -save still work, with a warning
+	// (printed below, once the command line has passed its checks).
+	saveFile, saveWarning, err := saves.path()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
 	}
+	format, err := formats.choose("clavesight host", scanFormats)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 2
+	}
+	if err := checkFlagUse(flagUse{given: flagsGiven(flags), format: format}); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 2
+	}
+	printWarnings(formats.warnings())
+	if saveWarning != "" {
+		printWarnings([]string{saveWarning})
+	}
 	// Find a results file that cannot be written now, not after the
 	// minutes a disk search can take.
-	if *outputFile != "" {
-		if err := results.CheckWritable(*outputFile); err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", *outputFile, err)
+	if saveFile != "" {
+		if err := results.CheckWritable(saveFile); err != nil {
+			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", saveFile, err)
 			return 2
 		}
 	}
@@ -119,15 +123,14 @@ func hostCommand(args []string) int {
 	})
 
 	exitCode := 0
-	var err error
-	switch {
-	case *asJSON:
+	switch format {
+	case formatJSON:
 		err = printJSON(report, *compact)
-	case *asCBOM:
+	case formatCBOM:
 		err = printJSON(cbom.BuildHost(report), *compact)
-	case *asMarkdown:
+	case formatMarkdown:
 		err = output.WriteHostMarkdown(os.Stdout, report)
-	case *asHTML:
+	case formatHTML:
 		err = output.WriteHostHTML(os.Stdout, report)
 	default:
 		err = output.WriteHostText(os.Stdout, report)
@@ -136,7 +139,7 @@ func hostCommand(args []string) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		exitCode = 1
 	}
-	if err := save(*outputFile, results.NewHostRecord(report, origin, *site)); err != nil {
+	if err := save(saveFile, results.NewHostRecord(report, origin, *site)); err != nil {
 		exitCode = 1
 	}
 	return exitCode

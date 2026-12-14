@@ -6,7 +6,7 @@ package main
 //	nmap -p 22,443,993 -oX scan.xml 10.0.0.0/24
 //	clavesight nmap-to-list scan.xml > targets.txt
 //	(read targets.txt, edit it)
-//	clavesight -targets targets.txt -output results.jsonl
+//	clavesight -targets targets.txt -save results.jsonl
 //
 // or, with no file in between, "-" reads standard input:
 //

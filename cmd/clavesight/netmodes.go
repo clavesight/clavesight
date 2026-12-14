@@ -43,8 +43,8 @@ func loadPolicy(path string) *policy.Policy {
 // runCheckPolicy is -check-policy: which rules of a policy file decided
 // something for the results in a file.
 func runCheckPolicy(o *netOptions, securityPolicy *policy.Policy) {
-	if o.policyFile == "" || len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.outputFile != "" ||
-		o.fromFile != "" || o.asJSON || o.asCBOM || o.asHTML || o.asCSV || o.asMarkdown {
+	if o.policyFile == "" || len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveFile != "" ||
+		o.fromFile != "" || o.formats.given() {
 		usageError("-check-policy needs -policy (the file to check), may use -site, and nothing to scan")
 	}
 	if err := checkPolicyUse(o.checkPolicy, o.site, securityPolicy); err != nil {
@@ -52,14 +52,13 @@ func runCheckPolicy(o *netOptions, securityPolicy *policy.Policy) {
 	}
 }
 
-// runFromResults is -from: the readiness report (text, or -html, -csv,
-// -markdown, -json), or one CBOM (-cbom), of a results file.
+// runFromResults is -from: the readiness report (text, or -format html, csv,
+// markdown or json), or one CBOM (-format cbom), of a results file.
 func runFromResults(o *netOptions) {
-	if formats(o.asJSON, o.asCBOM, o.asHTML, o.asCSV, o.asMarkdown) > 1 || len(o.args) > 0 ||
-		o.targetsFile != "" || o.listenAddress != "" || o.outputFile != "" {
-		usageError("use -from with at most one of -cbom, -html, -csv, -markdown and -json, and nothing to scan")
+	if len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveFile != "" {
+		usageError("-from reports on a results file: give it nothing to scan, and no -save")
 	}
-	if err := printFromResults(o.fromFile, o.site, o.readinessFormat(), o.compact); err != nil {
+	if err := printFromResults(o.fromFile, o.site, o.format, o.compact); err != nil {
 		failed(err)
 	}
 }
@@ -82,7 +81,7 @@ func runListen(o *netOptions, securityPolicy *policy.Policy, origin results.Orig
 		Count:    o.count,
 		Timeout:  o.timeout,
 		Policy:   securityPolicy,
-	}, o.scanFormat(), o.compact, o.outputFile, origin, o.site)
+	}, o.format, o.compact, o.saveFile, origin, o.site)
 	if err != nil {
 		failed(err)
 	}
@@ -143,15 +142,15 @@ func chooseTargets(o *netOptions) ([]target, int) {
 func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origin) {
 	options := sharedScanOptions(o, securityPolicy)
 	targets, parallel := chooseTargets(o)
-	format := o.scanFormat()
+	format := o.format
 
-	// With -html or -markdown, several targets make one page (or
+	// With -format html or markdown, several targets make one page (or
 	// document): the reports are kept in parts, in the list's order, and
 	// written when every scan has finished.
-	combine := len(targets) > 1 && (format == "html" || format == "markdown")
+	combine := len(targets) > 1 && (format == formatHTML || format == formatMarkdown)
 	parts := make([]output.Part, len(targets))
 
-	// Run the scans. Each report is printed (and saved, with -output) as
+	// Run the scans. Each report is printed (and saved, with -save) as
 	// soon as it is ready; a target that fails does not stop the others.
 	printed, failures, finished := 0, 0, 0
 	scanTargets(targets, options, parallel, func(place int, t target, report *scanner.Report, scanErr error) {
@@ -164,13 +163,13 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 			failures++
 			fmt.Fprintf(os.Stderr, "error: %s: %v\n", targetName(t), scanErr)
 			parts[place] = output.Part{Name: targetName(t), Failure: scanErr.Error()}
-			if err := save(o.outputFile, results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
+			if err := save(o.saveFile, results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
 				failures++
 			}
 			return
 		}
 		printed++
-		if err := save(o.outputFile, results.NewServerRecord(report, origin, targetSite)); err != nil {
+		if err := save(o.saveFile, results.NewServerRecord(report, origin, targetSite)); err != nil {
 			failures++
 		}
 		if combine {
@@ -178,7 +177,7 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 			fmt.Fprintf(os.Stderr, "Scanned %s (%d of %d).\n", targetName(t), finished, len(targets))
 			return
 		}
-		if printed > 1 && format != "json" && format != "cbom" {
+		if printed > 1 && format != formatJSON && format != formatCBOM {
 			fmt.Println() // a blank line between text reports
 		}
 		if err := printServerReport(report, format, o.compact); err != nil {

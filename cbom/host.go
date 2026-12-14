@@ -1,6 +1,6 @@
 package cbom
 
-// This file builds a CBOM from a host report ("clavesight host -cbom"): a
+// This file builds a CBOM from a host report ("clavesight host -format cbom"): a
 // scan of the machine clavesight ran on.
 //
 //   - The CBOM's subject (metadata.component) is the machine, as a

@@ -5,7 +5,7 @@
 // # THE FILE
 //
 // The file is "JSON Lines": one complete JSON record per line, added to the
-// end after each scan (clavesight -output results.jsonl). Nothing already
+// end after each scan (clavesight -save results.jsonl). Nothing already
 // in the file is ever changed, so:
 //
 //   - The history is kept: every scan is there, with its time.
@@ -16,14 +16,14 @@
 //
 // Each record is one of four kinds:
 //
-//	server  a server scan: the full report, as printed with -json
+//	server  a server scan: the full report, as printed with -format json
 //	client  a client seen in listening mode: the full client report
 //	host    a scan of the machine clavesight ran on (clavesight host)
 //	error   a target that could not be scanned (host not found, nothing
 //	        listening, and so on)
 //
 // Latest picks the newest result for each server, client and host, which is what
-// the environment CBOM is built from (clavesight -from results.jsonl -cbom).
+// the environment CBOM is built from (clavesight -from results.jsonl -format cbom).
 //
 // # TELLING SERVERS APART
 //

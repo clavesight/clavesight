@@ -77,7 +77,7 @@ func writeReadiness(text *document, report *estate.Report) {
 	explain(text, "Every machine scanned with \"clavesight host\": can its TLS and SSH software use post-quantum key exchange?")
 	if len(report.Machines) == 0 {
 		note(text, "(none found)")
-		note(text, "Run \"clavesight host -output ...\" on each machine to see why its servers are not ready.")
+		note(text, "Run \"clavesight host -save ...\" on each machine to see why its servers are not ready.")
 	}
 	for _, item := range report.Machines {
 		writeReadinessMachine(text, item)
@@ -182,7 +182,7 @@ func firstFewCertificates(lines []string) []string {
 		return lines
 	}
 	kept := slices.Clone(lines[:maxCertificateLines])
-	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with -csv, -html or -json)", len(lines)-maxCertificateLines))
+	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with -format csv, html or json)", len(lines)-maxCertificateLines))
 }
 
 // maxGoPrograms is how many of a machine's Go programs are listed.
@@ -205,7 +205,7 @@ func shortenedReasons(reasons []string) []string {
 		kept = append(kept, reason)
 	}
 	if more := goPrograms - maxGoPrograms; more > 0 {
-		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more Go programs (all are listed with -csv, -html or -json)", more))
+		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more Go programs (all are listed with -format csv, html or json)", more))
 	}
 	return kept
 }
