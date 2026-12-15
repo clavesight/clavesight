@@ -92,8 +92,9 @@ type Scannable interface {
 // ScanTarget says what a Carrier is to scan: where the server is, and the
 // names the user gave for it.
 type ScanTarget struct {
-	// Address is the "ip:port" to send to.
+	// Address is the "ip:port" to send to, and Port the port alone.
 	Address string
+	Port    string
 	// Host is the host name or IP address the user asked for, and
 	// ServerName the name to send in the handshake (empty to let the
 	// scanner choose).
@@ -115,13 +116,26 @@ type Carrier interface {
 
 	// Service is the readable name of what was scanned, used until the
 	// scan has found out better ("QUIC"); port is the port scanned.
-	Service(port string) string
+	// guess is true if the name is only a guess from the port number.
+	Service(port string) (label string, guess bool)
+
+	// FallbackPorts are the UDP ports where the protocol is taken to be
+	// there, in automatic mode, when nothing answers over TCP.
+	FallbackPorts() []string
 
 	// Scan scans the server and puts the TLS report in report.TLS. It may
 	// also set report.Service to say what actually answered. noAnswer is
 	// true when nothing answered at all, so the caller may try another
 	// protocol on the same port.
 	Scan(report *netreport.Server, target ScanTarget) (noAnswer bool)
+
+	// Instead is called after another carrier's scan got no answer at all
+	// (UDP port 443 is usually QUIC, but may be DTLS). It sends one cheap
+	// probe: if the protocol answers, it scans the server, replaces the
+	// report's TLS report, protocol and service and returns true. If not
+	// it adds what it tried to the problems of report.TLS and returns
+	// false. A carrier that is never a second guess just returns false.
+	Instead(report *netreport.Server, target ScanTarget) bool
 }
 
 // Host is one section of the machine's host report (hostreport.Report),

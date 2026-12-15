@@ -29,7 +29,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/protocols/dtlsscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
@@ -69,7 +68,7 @@ func AllProtocols() []string {
 	for _, carrier := range list.Carriers() {
 		names = append(names, carrier.Protocol())
 	}
-	names = append(names, ProtocolDTLS, ProtocolVNC)
+	names = append(names, ProtocolVNC)
 	return append(names, starttls.Protocols...)
 }
 
@@ -86,18 +85,6 @@ var portHints = map[string]string{
 	"5222": starttls.XMPP,       // XMPP client connections
 	"5269": starttls.XMPPServer, // XMPP server-to-server connections
 	"6667": starttls.IRC,        // IRC (servers that wait for the client; most greet with a NOTICE)
-}
-
-// dtlsPorts are the UDP ports usually used by DTLS services. In auto mode, a
-// port here that does not answer over TCP is scanned as DTLS, and dtlsLabels
-// names what is usually there.
-var dtlsPorts = map[string]bool{"5684": true, "5683": true, "2083": true, "10161": true}
-
-var dtlsLabels = map[string]string{
-	"5684":  "CoAP over DTLS",
-	"5683":  "CoAP over DTLS",
-	"2083":  "RADIUS over DTLS",
-	"10161": "SNMP over DTLS",
 }
 
 // vncPorts are the usual VNC ports (5900 plus the display number).
@@ -213,7 +200,7 @@ func Scan(options Options) (*netreport.Server, error) {
 func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || list.Scannable(options.Protocol) != nil || list.Carrier(options.Protocol) != nil || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
+	case options.Protocol == ProtocolTLS || list.Scannable(options.Protocol) != nil || list.Carrier(options.Protocol) != nil || options.Protocol == ProtocolVNC:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 	case starttls.IsSupported(options.Protocol):
@@ -228,11 +215,11 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 	case options.Protocol == ProtocolAuto || options.Protocol == "":
 		protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
 		switch {
-		case err != nil && dtlsPorts[options.Port] && strings.HasPrefix(err.Error(), "cannot connect to"):
-			// Nothing answers over TCP, and this is a port DTLS services
-			// use over UDP.
-			protocol, startTLS = ProtocolDTLS, ""
-			how = "guessed from the port number (nothing answers over TCP, and this is a usual DTLS port); use -protocol to override"
+		case err != nil && list.CarrierOnFallbackPort(options.Port) != nil && strings.HasPrefix(err.Error(), "cannot connect to"):
+			// Nothing answers over TCP, and this is a port that a
+			// protocol over UDP (DTLS) usually uses.
+			protocol, startTLS = list.CarrierOnFallbackPort(options.Port).Protocol(), ""
+			how = "guessed from the port number (nothing answers over TCP, and this is a usual " + strings.ToUpper(protocol) + " port); use -protocol to override"
 		case err != nil:
 			return err
 		}
@@ -291,19 +278,21 @@ func runScan(report *netreport.Server, options Options, address string) {
 		report.VNC, report.TLS = s.Scan()
 		if report.TLS != nil {
 		}
-	case ProtocolDTLS:
-		s := &dtlsscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
-		report.TLS = s.Scan()
 	default:
 		// A protocol that is a subject scans itself.
 		if scannable := list.Scannable(report.Protocol); scannable != nil {
 			scannable.Scan(report, address, options.Timeout)
 		} else if carrier := list.Carrier(report.Protocol); carrier != nil {
 			// A protocol that carries TLS (QUIC) fills in the TLS report.
-			target := subject.ScanTarget{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
+			target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 			if noAnswer := carrier.Scan(report, target); noAnswer && !options.advertisedQUIC {
-				// Nothing spoke it: perhaps it is DTLS (see dtlsInstead).
-				dtlsInstead(report, options, address)
+				// Nothing spoke it: perhaps it is another carrier's
+				// protocol (UDP 443 may be DTLS, not QUIC).
+				for _, other := range list.Carriers() {
+					if other != carrier && other.Instead(report, target) {
+						break
+					}
+				}
 			}
 		}
 	}
@@ -382,13 +371,7 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 		return scannable.Service(port), false
 	}
 	if carrier := list.Carrier(protocol); carrier != nil {
-		return carrier.Service(port), false
-	}
-	if protocol == ProtocolDTLS {
-		if label, found := dtlsLabels[port]; found {
-			return label, true
-		}
-		return "DTLS (TLS over UDP)", false
+		return carrier.Service(port)
 	}
 	if startTLS != "" {
 		if label, found := startTLSLabels[startTLS]; found {

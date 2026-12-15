@@ -1,4 +1,4 @@
-package dtlsscan
+package dtls
 
 import (
 	"bytes"

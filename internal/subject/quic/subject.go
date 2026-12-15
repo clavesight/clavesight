@@ -21,7 +21,14 @@ var _ subject.Carrier = Carrier{}
 func (Carrier) Protocol() string { return netreport.ProtocolQUIC }
 
 // Service is a general name: Scan replaces it with what actually answered.
-func (Carrier) Service(string) string { return "QUIC" }
+func (Carrier) Service(string) (string, bool) { return "QUIC", false }
+
+// FallbackPorts: QUIC is never assumed from a port; nmap-to-list writes
+// "protocol=quic" for UDP 443, and a web server's advert names it.
+func (Carrier) FallbackPorts() []string { return nil }
+
+// Instead: QUIC is not tried after another protocol went unanswered.
+func (Carrier) Instead(*netreport.Server, subject.ScanTarget) bool { return false }
 
 // labels name the protocols a server can speak inside QUIC.
 var labels = map[string]string{

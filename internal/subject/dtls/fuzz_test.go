@@ -1,4 +1,4 @@
-package dtlsscan
+package dtls
 
 // Fuzz tests: they feed the code that reads a DTLS server's packets with
 // random changes of realistic packets, to find input that makes it crash
@@ -9,7 +9,7 @@ package dtlsscan
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run one test at a time, for example:
 //
-//	go test ./protocols/dtlsscan -run '^$' -fuzz '^FuzzServerPackets$' -fuzztime 5m
+//	go test ./subject/dtls -run '^$' -fuzz '^FuzzServerPackets$' -fuzztime 5m
 
 import (
 	"net"
