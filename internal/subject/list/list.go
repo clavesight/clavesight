@@ -46,6 +46,14 @@ var carriers = []subject.Carrier{
 	dtls.Carrier{},
 }
 
+// clients are the protocols that are subjects in listening mode, in report
+// order. A subject has a Server and a Client when it has both sides.
+var clients = []subject.Client{
+	tls.ClientSubject{},
+	ssh.ClientSubject{},
+	ike.ClientSubject{},
+}
+
 var hosts = []subject.Host{
 	vpn.Subject{},
 }
@@ -73,6 +81,10 @@ func Standalone(report *netreport.Server) []subject.Server {
 	}
 	return found
 }
+
+// Clients are the protocols that are subjects in listening mode, in report
+// order.
+func Clients() []subject.Client { return clients }
 
 // Hosts are the host report's sections that are subjects, in report order.
 func Hosts() []subject.Host { return hosts }

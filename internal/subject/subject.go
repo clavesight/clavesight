@@ -189,6 +189,43 @@ type Carrier interface {
 	Instead(report *netreport.Server, target ScanTarget) bool
 }
 
+// Client is a protocol clavesight reads from a client that connects in
+// listening mode (netreport.Client), for example SSH. It is the client's
+// counterpart of Server, with the same names for the same things: a
+// subject has a Server and a Client when it has both sides.
+//
+// The callers go through the list of clients in report order. A client
+// report holds one of them, or none when the client could not be read.
+type Client interface {
+	// Name is the subject's short name: the key of its verdicts in the
+	// JSON report ("ssh"). It is the same as the server subject's.
+	Name() string
+
+	// Present says whether the report holds this subject's part.
+	Present(report *netreport.Client) bool
+
+	// Judge records the policy's verdicts on the client's offer, as
+	// Server.Judge does.
+	Judge(report *netreport.Client, c Classifier, f Findings)
+
+	// Summary gives the two lines at the top of the report: whether
+	// traffic recorded now is safe from a quantum computer later, and
+	// whether the client is ready.
+	Summary(report *netreport.Client) Summary
+
+	// Readiness is the answer for the readiness report (-from): whether
+	// the client offers post-quantum key exchange, and why.
+	Readiness(report *netreport.Client) Answer
+
+	// Draw writes the subject's sections of the report. v is the
+	// subject's own verdicts, from Judge (never nil).
+	Draw(report *netreport.Client, v *judgement.Report, d Drawing)
+
+	// AddToCBOM adds the subject's components to the CBOM, and describes
+	// the client (see CBOM.DescribeClient).
+	AddToCBOM(report *netreport.Client, b CBOM)
+}
+
 // Host is one section of the machine's host report (hostreport.Report),
 // for example the VPN settings.
 type Host interface {
@@ -231,6 +268,11 @@ type Answer struct {
 	// Answer is hostreport.ReadyYes, ReadyNo, ReadyUnknown or ReadyPartly.
 	Answer string
 	Why    string
+
+	// Service, if not empty, is the readable name of what was scanned, in
+	// place of the one the report has ("SSH OpenSSH_9.6": a client's own
+	// banner).
+	Service string
 
 	// Reasons are several reasons, in place of Why, for a server that
 	// answers in more than one way (SQL Server's two ways of starting

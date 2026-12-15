@@ -4,6 +4,7 @@ package output
 
 import (
 	"bytes"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func TestWriteClientTextTLS(t *testing.T) {
 	}
 	verdicts := judged([4]string{tlsreport.PartVersion, "TLS 1.3", "recommended", ""})
 	verdicts.NonCompliant = []string{"Cipher suite: TLS_RSA_WITH_RC4_128_MD5 (RC4: broken)"}
-	report.Verdicts.TLS = verdicts
+	report.Verdicts.Subjects = map[string]*judgement.Report{"tls": verdicts}
 
 	var text bytes.Buffer
 	if err := WriteClientText(&text, report); err != nil {
@@ -137,8 +138,8 @@ func TestWriteClientTextIKE(t *testing.T) {
 		VendorIDs:        []string{"strongSwan (882fe56d6fd20dbc2251613b2ebe5beb)"},
 		Problems:         []string{},
 	}
-	report.Verdicts = &netreport.ClientVerdicts{IKE: judged(
-		[4]string{ikereport.PartProposalEncryption, ikereport.ProposalItem(1, "AES-GCM-16 (256-bit key)"), "recommended", ""})}
+	report.Verdicts = &netreport.ClientVerdicts{Subjects: map[string]*judgement.Report{"ike": judged(
+		[4]string{ikereport.PartProposalEncryption, ikereport.ProposalItem(1, "AES-GCM-16 (256-bit key)"), "recommended", ""})}}
 	var text bytes.Buffer
 	_ = WriteClientText(&text, report)
 	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSALS", "Proposal 1", "AES-GCM-16 (256-bit key)",
@@ -152,7 +153,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 	v1.Protocol = "ike"
 	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode",
 		IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}, Problems: []string{}}
-	v1.Verdicts = &netreport.ClientVerdicts{IKE: judged([4]string{ikereport.PartIKEv1, ikereport.IKEv1Item, "non-compliant", ""})}
+	v1.Verdicts = &netreport.ClientVerdicts{Subjects: map[string]*judgement.Report{"ike": judged([4]string{ikereport.PartIKEv1, ikereport.IKEv1Item, "non-compliant", ""})}}
 	text.Reset()
 	_ = WriteClientText(&text, v1)
 	for _, want := range []string{"Main Mode [non-compliant]", "IKEv1 TRANSFORMS", "pre-shared key, MODP-2048"} {

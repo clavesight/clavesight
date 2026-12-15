@@ -3,6 +3,7 @@ package subject
 import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
@@ -92,6 +93,11 @@ type Drawing interface {
 	HeadedTable(indent int, rows [][]string)
 	NamedTable(indent int, names []string, rows [][]string)
 
+	// List writes a section of bullet points, with the standard sentence
+	// for its title; nothing if there are none (except for PROBLEMS, which
+	// says "(none)").
+	List(title string, items []string)
+
 	// Line writes one line of text. Gap writes a blank line in plain text
 	// (a web page spaces its parts itself). Label introduces the table or list
 	// below it. Note writes a line that explains the report rather than
@@ -151,6 +157,18 @@ type CBOM interface {
 	// suites and certificates it uses. Many protocols carry TLS, and the
 	// CBOM builds the same components for each; mode tells them apart.
 	AddTLS(report *tlsreport.Report, mode TLSMode)
+
+	// AddTLSClient adds the components of a TLS client's offer (a protocol
+	// component for each version it offered, with the groups, signature
+	// schemes and cipher suites) and describes the client, with the server
+	// name it asked for, its application protocols and its session
+	// features. A TLS client has more of these than the CBOM could take
+	// from a neutral description, so like AddTLS this is a service.
+	AddTLSClient(report *netreport.Client)
+
+	// DescribeClient says in the CBOM what kind of client connected
+	// ("SSH client OpenSSH_9.6"), and adds facts about it as properties.
+	DescribeClient(description string, properties []Property)
 
 	// AddNotes adds the scan's notes and problems, which the CBOM keeps
 	// among its own properties.
