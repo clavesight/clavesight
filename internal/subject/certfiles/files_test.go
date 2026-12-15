@@ -1,4 +1,4 @@
-package hostscan
+package certfiles_test
 
 import (
 	"crypto/ecdsa"
@@ -19,6 +19,8 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/certfiles"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 	"golang.org/x/crypto/ssh"
 )
@@ -80,16 +82,17 @@ func TestCertificateFiles(t *testing.T) {
 
 	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: "elsewhere",
 		KeyLocation: certificates.KeyFile, KeyProvider: machineKeyPath}}}
-	found := newCollection()
+	found := newWorkspace()
+	search := certfiles.Subject{}.Search(report, "/", found)
 	filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
-		if err == nil && entry.Type().IsRegular() && mayBeInventoryFile(path) {
-			addInventoryFile(found, path)
+		if err == nil {
+			search.Inspect(path, path, entry)
 		}
 		return nil
 	})
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}},
 		RefusedCAs: map[string]string{truststore.Fingerprint(refusedCert): "/etc/ssl/untrusted/refused.pem"}}
-	collectCertificateFiles(report, found, "/", trusted, time.Now())
+	certfiles.CollectCertificateFiles(report, found, "/", trusted, time.Now())
 	report.Verdicts = policy.Default().JudgeHost(report)
 
 	byPath := map[string][]hostreport.CertificateFile{}
@@ -126,8 +129,8 @@ func TestCertificateFiles(t *testing.T) {
 	for _, l := range report.FilesLeftOut {
 		left[l.Reason] = l.Files
 	}
-	if left[leftTests] != 1 || left[leftPackages] != 1 || left[leftBundles] != 1 || left[leftTrusted] != 1 ||
-		left[leftRefused] != 1 {
+	if left[certfiles.LeftTests] != 1 || left[certfiles.LeftPackages] != 1 || left[certfiles.LeftBundles] != 1 || left[certfiles.LeftTrusted] != 1 ||
+		left[certfiles.LeftRefused] != 1 {
 		t.Errorf("left out: %+v", report.FilesLeftOut)
 	}
 }
@@ -147,25 +150,41 @@ func TestFileOwner(t *testing.T) {
 		"/srv/home/eve/certs/cert.pem": "machine",
 	}
 	for path, want := range cases {
-		if got := fileOwner(path); got != want {
+		if got := certfiles.FileOwner(path); got != want {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
 	}
 }
 
-func TestKeyPairs(t *testing.T) {
-	paths := []string{"/a/server.crt", "/a/server.key", "/b/web-cert.pem", "/b/web-key.pem",
-		"/c/fullchain.pem", "/c/privkey.pem", "/d/lonely.key", "/e/x.pem"}
-	pairs := keyPairs(paths)
-	for _, key := range []string{"/a/server.key", "/b/web-key.pem", "/c/privkey.pem"} {
-		if !pairs.keyHasCertificate[key] {
-			t.Errorf("%s: no certificate found", key)
-		}
-	}
-	if pairs.keyHasCertificate["/d/lonely.key"] || pairs.keyHasCertificate["/e/x.pem"] {
-		t.Error("paired a key that has no certificate")
-	}
-	if pairs.certificateKey["/a/server.crt"] != "/a/server.key" {
-		t.Errorf("server.crt: %q", pairs.certificateKey["/a/server.crt"])
+// class is the classification a report's verdicts give an item.
+func class(report *hostreport.Report, part, item string) string {
+	return report.Verdicts.Of(part, item).Classification
+}
+
+// workspace is a scan's workspace and the disk search's place to note files
+// (subject.Workspace and subject.Found), kept in memory.
+type workspace struct{ notes map[string][]string }
+
+func newWorkspace() *workspace { return &workspace{notes: map[string][]string{}} }
+
+func (w *workspace) Note(topic, path string)     { w.notes[topic] = append(w.notes[topic], path) }
+func (w *workspace) Unreadable()                 {}
+func (w *workspace) Notes(topic string) []string { return w.notes[topic] }
+func (w *workspace) Keep(string, any)            {}
+func (w *workspace) Kept(string) any             { return nil }
+
+var (
+	_ subject.Workspace = (*workspace)(nil)
+	_ subject.Found     = (*workspace)(nil)
+)
+
+// The subject keeps its own copies of the policy's rule names (it may not
+// import policy); this fails if they ever drift apart.
+func TestPolicyNamesMatch(t *testing.T) {
+	if certfiles.PolicyTLS != policy.ProtocolTLS || certfiles.PolicySSH != policy.ProtocolSSH ||
+		subject.UseEndEntity != policy.UseEndEntity {
+		t.Errorf("subject uses %q, %q and %q, policy uses %q, %q and %q",
+			certfiles.PolicyTLS, certfiles.PolicySSH, subject.UseEndEntity,
+			policy.ProtocolTLS, policy.ProtocolSSH, policy.UseEndEntity)
 	}
 }

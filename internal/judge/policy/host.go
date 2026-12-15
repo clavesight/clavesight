@@ -10,7 +10,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 
 // hostFindings collects the summary lists. Everything found about one item
@@ -172,7 +171,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyJava(report, f)
 	p.judgeFinders(report, f)
 	p.judgeSubjects(report, f)
-	p.classifyFiles(report, f)
 
 	f.judged.NonCompliant, f.judged.NotCovered = f.nonCompliant.lines(), f.notCovered.lines()
 	if f.quantum {
@@ -229,63 +227,4 @@ func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
 			s.Judge(report, p, hostSubjectFindings{f})
 		}
 	}
-}
-
-// classifyFiles classifies the certificates and private keys found in
-// files (diskcerts.go). A certificate's key is judged by its role (a
-// self-signed CA is a root, another CA an intermediate, the rest
-// end-entities), and its signature too unless it is self-signed. Expired
-// certificates are listed and not judged, as the machine's are.
-func (p *Policy) classifyFiles(report *hostreport.Report, f *hostFindings) {
-	for _, list := range [][]hostreport.CertificateFile{report.CertificateFiles, report.StoreCertificates} {
-		for i := range list {
-			classifyCertificateFile(&list[i], p, f)
-		}
-	}
-	for i := range report.KeyFiles {
-		classifyKeyFile(&report.KeyFiles[i], p, f)
-	}
-}
-
-// classifyCertificateFile classifies one certificate found in a file or a
-// Windows store (see classifyFiles).
-func classifyCertificateFile(c *hostreport.CertificateFile, p *Policy, f *hostFindings) {
-	if c.PublicKey == nil || c.Expired {
-		return
-	}
-	use, role := UseEndEntity, "certificate "
-	switch {
-	case c.CA && c.SelfSigned:
-		use, role = UseCertificateAuthorityRoot, "root CA certificate "
-	case c.CA:
-		use, role = UseCertificateAuthorityIntermediate, "intermediate CA certificate "
-	}
-	item := hostreport.CertificateFileItem(*c)
-	key := c.PublicKey
-	verdict := p.ClassifyAs(ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
-		certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-	f.judge(hostreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
-	f.noteAbout(item, "key "+hostreport.KeyText(*key), verdict)
-	if !c.SelfSigned {
-		verdict = p.ClassifyAs(ProtocolTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
-			certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-		f.judge(hostreport.PartCertificateFileSig, c.SHA256Fingerprint, verdict)
-		f.noteAbout(item, "signature "+certinfo.SignatureName(c.SignatureAlgorithm), verdict)
-	}
-}
-
-// classifyKeyFile classifies one private key file.
-func classifyKeyFile(k *hostreport.KeyFile, p *Policy, f *hostFindings) {
-	if k.Algorithm == "" || strings.HasPrefix(k.Algorithm, "not known") {
-		return // encrypted PKCS #8: the kind of key is not known
-	}
-	protocol := ProtocolTLS
-	if k.SSHType != "" {
-		protocol = ProtocolSSH
-	}
-	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
-	verdict := p.ClassifyAs(protocol, UseEndEntity, text+" in key file "+k.Path,
-		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
-	f.judge(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, text), verdict)
-	f.noteAbout(hostreport.PrivateKeyFileItem(*k), "key "+text, verdict)
 }

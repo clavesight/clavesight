@@ -12,6 +12,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/certfiles"
 	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	"github.com/clavesight/clavesight/internal/subject/disk"
 	"github.com/clavesight/clavesight/internal/subject/dotnet"
@@ -94,6 +95,7 @@ var hosts = []subject.Host{
 	// The machine's certificates come last: their readiness parts always
 	// followed every other subject's.
 	machinecerts.Subject{},
+	certfiles.Subject{}, // after the machine's certificates, which it leaves out
 }
 
 // Servers are the network protocols that are subjects, in report order.

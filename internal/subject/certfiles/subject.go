@@ -1,0 +1,403 @@
+package certfiles
+
+// The certificate and key files as a subject (see package subject): reading
+// is in collect.go; this file notes the files during the disk search, judges
+// what was read, draws the three sections (CERTIFICATE FILES, WINDOWS
+// CERTIFICATE STORES, PRIVATE KEY FILES) and adds the CBOM components.
+
+import (
+	"fmt"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/scan/host/certificates"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/scan/host/keyfiles"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
+)
+
+// Name is the subject's name.
+const Name = "certificate-files"
+
+// The policy's names for the TLS and SSH rules (policy.ProtocolTLS and
+// ProtocolSSH): a subject may not import policy, so a test keeps the copies
+// the same.
+const (
+	policyTLS = "tls"
+	policySSH = "ssh"
+)
+
+// Subject is the certificate and key files found on disk, and the machine's
+// other Windows certificate stores. It holds nothing.
+type Subject struct{}
+
+var (
+	_ subject.Host        = Subject{}
+	_ subject.Placed      = Subject{}
+	_ subject.AfterSearch = Subject{}
+	_ subject.Searcher    = Subject{}
+)
+
+// Place says the sections are drawn after the machine's own certificates,
+// where they always were (see subject.Placed).
+func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
+
+// AfterSearch says it is collected right after the disk search, after the
+// trust stores and the machine's certificates, which it reads (see
+// subject.AfterSearch).
+func (Subject) AfterSearch() {}
+
+func (Subject) Name() string { return Name }
+
+// ReadinessProtocol is empty: the inventory gives no readiness answer.
+func (Subject) ReadinessProtocol() string { return "" }
+
+// Readiness gives no parts: none of this changes the machine's answers.
+func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Present says whether there is anything to show.
+func (Subject) Present(report *hostreport.Report) bool {
+	return len(report.CertificateFiles) > 0 || len(report.FilesLeftOut) > 0 || len(report.KeyFiles) > 0 ||
+		len(report.StoreCertificates) > 0 || len(report.StoreCertificatesLeftOut) > 0
+}
+
+// Search notes the files whose names suit the inventory, to be read once the
+// trust stores and the machine's certificates are known, or counts them as
+// left out by where they are.
+func (Subject) Search(_ *hostreport.Report, _ string, found subject.Found) subject.Search {
+	return &search{found: found}
+}
+
+// search is the inventory's part of one disk search.
+type search struct{ found subject.Found }
+
+// ByName never picks a file out: the files noted are also read by others.
+func (*search) ByName(string, string, fs.DirEntry) subject.Outcome { return subject.Continue }
+
+// Inspect looks at a regular file whose name suits the inventory.
+func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
+	if !entry.Type().IsRegular() || !(certificates.MayBeCertificateFile(path) || keyfiles.MayBeKey(path)) {
+		return
+	}
+	reason := ""
+	switch {
+	case truststore.MayBeBundle(path) || truststore.IsRubyGemsCertificate(path):
+		reason = leftTrustLists
+	case containers.Top(path) != "":
+		reason = leftContainers
+	default:
+		reason = leftOutByFolder(path)
+	}
+	if reason != "" {
+		s.found.Note(leftOutTopic+reason, path)
+		return
+	}
+	s.found.Note(FileTopic, path)
+}
+
+// Finish has nothing to do.
+func (*search) Finish() {}
+
+// Judge classifies the certificates and private keys found in files. A
+// certificate's key is judged by its role (a self-signed CA is a root,
+// another CA an intermediate, the rest end-entities), and its signature too
+// unless it is self-signed. Expired certificates are listed and not judged,
+// as the machine's are.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	for _, list := range [][]hostreport.CertificateFile{report.CertificateFiles, report.StoreCertificates} {
+		for i := range list {
+			judgeCertificateFile(&list[i], c, f)
+		}
+	}
+	for i := range report.KeyFiles {
+		judgeKeyFile(&report.KeyFiles[i], c, f)
+	}
+}
+
+// judgeCertificateFile classifies one certificate found in a file or a
+// Windows store.
+func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classifier, f subject.HostFindings) {
+	if c.PublicKey == nil || c.Expired {
+		return
+	}
+	use, role := subject.UseEndEntity, "certificate "
+	switch {
+	case c.CA && c.SelfSigned:
+		use, role = subject.UseCertificateAuthorityRoot, "root CA certificate "
+	case c.CA:
+		use, role = subject.UseCertificateAuthorityIntermediate, "intermediate CA certificate "
+	}
+	item := hostreport.CertificateFileItem(*c)
+	key := c.PublicKey
+	verdict := classify.ClassifyAs(policyTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
+		certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+	f.Judge(hostreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
+	f.NoteAbout(item, "key "+hostreport.KeyText(*key), verdict)
+	if !c.SelfSigned {
+		verdict = classify.ClassifyAs(policyTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
+			certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
+		f.Judge(hostreport.PartCertificateFileSig, c.SHA256Fingerprint, verdict)
+		f.NoteAbout(item, "signature "+certinfo.SignatureName(c.SignatureAlgorithm), verdict)
+	}
+}
+
+// judgeKeyFile classifies one private key file.
+func judgeKeyFile(k *hostreport.KeyFile, classify subject.Classifier, f subject.HostFindings) {
+	if k.Algorithm == "" || strings.HasPrefix(k.Algorithm, "not known") {
+		return // encrypted PKCS #8: the kind of key is not known
+	}
+	protocol := policyTLS
+	if k.SSHType != "" {
+		protocol = policySSH
+	}
+	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
+	verdict := classify.ClassifyAs(protocol, subject.UseEndEntity, text+" in key file "+k.Path,
+		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+	f.Judge(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, text), verdict)
+	f.NoteAbout(hostreport.PrivateKeyFileItem(*k), "key "+text, verdict)
+}
+
+// Draw writes the sections that have something to show, one compact row
+// for each certificate or key, then what was left out.
+func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	drawCertificateFiles(report, v, d)
+	drawStoreCertificates(report, v, d)
+	drawKeyFiles(report.KeyFiles, v, d)
+}
+
+// drawCertificateFiles lists the certificates found in files.
+func drawCertificateFiles(report *hostreport.Report, v *judgement.Report, d subject.Drawing) {
+	if len(report.CertificateFiles) == 0 && len(report.FilesLeftOut) == 0 {
+		return
+	}
+	d.Heading("CERTIFICATE FILES")
+	d.Explain("Certificates found in files by the disk search: an inventory of what is on disk, beyond the certificates " +
+		"the machine presents. They do not change the Certificates answer.")
+	rows := [][]string{}
+	for _, c := range report.CertificateFiles {
+		rows = append(rows, append([]string{c.Path, c.Owner}, certificateCells(c, v, d)...))
+	}
+	d.NamedTable(2, []string{"PATH", "OWNER", "SUBJECT", "KEY", "SIGNATURE", "VALID TO", "PRIVATE KEY", d.VerdictColumn()}, rows)
+	if len(report.FilesLeftOut) > 0 {
+		parts := []string{}
+		for _, left := range report.FilesLeftOut {
+			parts = append(parts, fmt.Sprintf("%d %s", left.Files, left.Reason))
+		}
+		d.Note("Certificate and key files left out: " + strings.Join(parts, "; ") + ".")
+	}
+}
+
+// drawStoreCertificates lists the certificates in the machine's other
+// Windows certificate stores.
+func drawStoreCertificates(report *hostreport.Report, v *judgement.Report, d subject.Drawing) {
+	if len(report.StoreCertificates) == 0 && len(report.StoreCertificatesLeftOut) == 0 {
+		return
+	}
+	d.Heading("WINDOWS CERTIFICATE STORES")
+	d.Explain("Certificates in the machine's other certificate stores (users' stores are not read): an inventory, " +
+		"like CERTIFICATE FILES. They do not change the Certificates answer.")
+	rows := [][]string{}
+	for _, c := range report.StoreCertificates {
+		cells := certificateCells(c, v, d)
+		if c.FriendlyName != "" {
+			cells[0] += " (" + c.FriendlyName + ")"
+		}
+		rows = append(rows, append([]string{c.Store}, cells...))
+	}
+	d.NamedTable(2, []string{"STORE", "SUBJECT", "KEY", "SIGNATURE", "VALID TO", "PRIVATE KEY", d.VerdictColumn()}, rows)
+	if len(report.StoreCertificatesLeftOut) > 0 {
+		parts := []string{}
+		for _, left := range report.StoreCertificatesLeftOut {
+			parts = append(parts, fmt.Sprintf("%d %s", left.Certificates, left.Reason))
+		}
+		d.Note("Certificates left out: " + strings.Join(parts, "; ") + ".")
+	}
+}
+
+// certificateCells are a certificate's SUBJECT, KEY, SIGNATURE, VALID TO,
+// PRIVATE KEY and COMPLIANCE cells, for a certificate file or a store.
+func certificateCells(c hostreport.CertificateFile, v *judgement.Report, d subject.Drawing) []string {
+	if c.NotRead != "" {
+		return []string{"not read: " + c.NotRead, "", "", "", c.PrivateKey, ""}
+	}
+	name := commonNameOf(c.Subject)
+	switch {
+	case c.CA && c.SelfSigned:
+		name += " (root CA)"
+	case c.CA:
+		name += " (CA)"
+	}
+	key := ""
+	if c.PublicKey != nil {
+		key = certinfo.KeyText(c.PublicKey.Algorithm, c.PublicKey.Bits, c.PublicKey.Curve)
+	}
+	signature := "self-signed"
+	if !c.SelfSigned {
+		signature = certinfo.SignatureName(c.SignatureAlgorithm)
+	}
+	validTo := formatDate(c.NotAfter)
+	if c.Expired {
+		validTo += " (expired)"
+	}
+	return []string{name, key, signature, validTo, c.PrivateKey, verdictCell(c, v, d)}
+}
+
+// verdictCell is a certificate's COMPLIANCE cell: its key's and its
+// signature's verdicts, as one when they agree.
+func verdictCell(c hostreport.CertificateFile, v *judgement.Report, d subject.Drawing) string {
+	if c.Expired {
+		return d.NotAssessed("expired")
+	}
+	if c.PublicKey == nil {
+		return ""
+	}
+	key := v.Of(hostreport.PartCertificateFileKey, c.SHA256Fingerprint)
+	signature := v.Of(hostreport.PartCertificateFileSig, c.SHA256Fingerprint)
+	if c.SelfSigned || signature.Classification == "" || signature.Classification == key.Classification {
+		reasons := []string{}
+		for _, reason := range []string{d.ExtraReasons(key.Reason), d.ExtraReasons(signature.Reason)} {
+			if reason != "" && !strings.Contains(strings.Join(reasons, "; "), reason) {
+				reasons = append(reasons, reason)
+			}
+		}
+		if c.SelfSigned {
+			reasons = reasons[:min(len(reasons), 1)]
+		}
+		return d.ClassCell(key.Classification, strings.Join(reasons, "; "))
+	}
+	return "key " + d.ClassCell(key.Classification, d.ExtraReasons(key.Reason)) +
+		"; signature " + d.ClassCell(signature.Classification, d.ExtraReasons(signature.Reason))
+}
+
+// drawKeyFiles lists the private key files found.
+func drawKeyFiles(keys []hostreport.KeyFile, v *judgement.Report, d subject.Drawing) {
+	if len(keys) == 0 {
+		return
+	}
+	d.Heading("PRIVATE KEY FILES")
+	d.Explain("Private keys found in files by the disk search, described from their public part only: the secret part " +
+		"is never read. A key with its certificate beside it is shown with the certificate (CERTIFICATE FILES); " +
+		"SSH servers' host keys are shown with the server.")
+	rows := [][]string{}
+	for _, k := range keys {
+		key := "not known (encrypted)"
+		if k.Algorithm != "" {
+			key = certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
+		}
+		format := k.Format
+		if k.DescribedFrom != "" {
+			format += " (described from " + filepath.Base(k.DescribedFrom) + "; the key file was not opened)"
+		}
+		password := k.Encrypted
+		if password == "" {
+			password = "not known"
+		}
+		judged := v.Of(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
+		rows = append(rows, []string{k.Path, k.Owner, key, format, password, d.ExtraReasonsCell(judged)})
+	}
+	d.NamedTable(2, []string{"PATH", "OWNER", "KEY", "FORMAT", "PASSWORD", d.VerdictColumn()}, rows)
+}
+
+// formatDate shows a date the way every report does.
+func formatDate(t time.Time) string { return t.UTC().Format("2006-01-02") }
+
+// commonNameOf is a distinguished name's common name if it has one, or the
+// whole name.
+func commonNameOf(name string) string {
+	for _, part := range strings.Split(name, ",") {
+		if value, ok := strings.CutPrefix(part, "CN="); ok {
+			return value
+		}
+	}
+	if name == "" {
+		return "(no subject)"
+	}
+	return name
+}
+
+// AddToCBOM adds the certificates found in files or in the machine's other
+// Windows stores, each saying on the machine where it is
+// (clavesight:certificate-file, or clavesight:store-certificate); their
+// issuers are not looked for, as they are an inventory. Then the private key
+// files, from their public part (the secret is never read): the kind of
+// key, its size, and for SSH keys the public key's fingerprint.
+func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	addCertificateFiles(report.CertificateFiles, b)
+	addCertificateFiles(report.StoreCertificates, b)
+	for _, k := range report.KeyFiles {
+		text := k.Path + " (" + k.Owner + ", " + k.Format
+		if k.Encrypted != "" {
+			text += ", password: " + k.Encrypted
+		}
+		text += ")"
+		if k.Algorithm != "" && !strings.HasPrefix(k.Algorithm, "not known") {
+			ref := b.AddPublicKey(subject.KeyComponent{
+				Ref: "private-key:" + k.Path, Name: k.Path, ID: k.SHA256Fingerprint,
+				Algorithm: k.Algorithm, Bits: k.Bits, Curve: k.Curve, Private: true,
+			})
+			text = ref + " in " + text
+		} else {
+			text += ": the kind of key is not known without the password"
+		}
+		b.AddMachineProperty(subject.Property{Name: "clavesight:key-file", Value: text})
+	}
+}
+
+// addCertificateFiles adds certificates found in files or Windows stores.
+func addCertificateFiles(files []hostreport.CertificateFile, b subject.CBOM) {
+	for _, c := range files {
+		text := ""
+		if c.NotRead != "" {
+			text = c.Path + " (" + c.Owner + ", " + c.Format + "): not read: " + c.NotRead
+		} else {
+			key := certinfo.PublicKeyReport{}
+			if c.PublicKey != nil {
+				key = *c.PublicKey
+			}
+			ref := b.AddCertificate(subject.CertificateComponent{
+				Name:               certificateName(c.Subject, c.SHA256Fingerprint),
+				Subject:            c.Subject,
+				Issuer:             c.Issuer,
+				NotBefore:          c.NotBefore,
+				NotAfter:           c.NotAfter,
+				SerialNumber:       c.SerialNumber,
+				Key:                key,
+				SignatureAlgorithm: c.SignatureAlgorithm,
+				Fingerprint:        c.SHA256Fingerprint,
+			})
+			text = ref + " in " + c.Path + " (" + c.Owner + ", " + c.Format + ")"
+			if c.Store != "" {
+				text = ref + " in Windows store " + c.Store + " (" + c.Path + ")"
+			}
+			if c.Expired {
+				text += "; expired"
+			}
+		}
+		if c.PrivateKey != "" {
+			text += "; private key: " + c.PrivateKey
+		}
+		name := "clavesight:certificate-file"
+		if c.Store != "" {
+			name = "clavesight:store-certificate"
+		}
+		b.AddMachineProperty(subject.Property{Name: name, Value: text})
+	}
+}
+
+// certificateName names a certificate by its subject, or, when that is
+// empty, by the start of its fingerprint.
+func certificateName(name, fingerprint string) string {
+	switch {
+	case name != "":
+		return name
+	case len(fingerprint) > 16:
+		return "SHA-256 " + fingerprint[:16] + "..."
+	}
+	return "(no name)"
+}

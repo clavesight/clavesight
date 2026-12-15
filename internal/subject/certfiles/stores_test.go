@@ -1,4 +1,4 @@
-package hostscan
+package certfiles_test
 
 import (
 	"crypto/x509"
@@ -8,6 +8,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
+	"github.com/clavesight/clavesight/internal/subject/certfiles"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
@@ -24,7 +25,7 @@ func TestStoreCertificates(t *testing.T) {
 	}
 	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedRoot}}}}
-	addStoreCertificates(report, found, trusted, time.Now())
+	certfiles.AddStoreCertificates(report, found, trusted, time.Now())
 	report.Verdicts = policy.Default().JudgeHost(report)
 
 	if len(report.StoreCertificates) != 2 || report.StoreCertificates[1].NotRead == "" {
@@ -35,8 +36,8 @@ func TestStoreCertificates(t *testing.T) {
 		c.PrivateKey != certificates.KeySoftware+" (Microsoft Software Key Storage Provider)" || class(report, hostreport.PartCertificateFileKey, c.SHA256Fingerprint) == "" {
 		t.Errorf("entry: %+v", c)
 	}
-	if len(report.StoreCertificatesLeftOut) != 2 || report.StoreCertificatesLeftOut[0].Reason != leftTrusted ||
-		report.StoreCertificatesLeftOut[1].Reason != leftMachine {
+	if len(report.StoreCertificatesLeftOut) != 2 || report.StoreCertificatesLeftOut[0].Reason != certfiles.LeftTrusted ||
+		report.StoreCertificatesLeftOut[1].Reason != certfiles.LeftMachine {
 		t.Errorf("left out: %+v", report.StoreCertificatesLeftOut)
 	}
 	if hostreport.CertificateFileItem(c) != "Certificate in Windows store Certificate Enrollment Requests (Issuing CA)" {

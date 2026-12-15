@@ -38,7 +38,7 @@ type hostSample struct {
 var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
-var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true}
+var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true}
@@ -130,6 +130,14 @@ var hostSamples = []hostSample{
 			SHA256Fingerprint: "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 			SignatureAlgorithm: "SHA256-RSA", KeyLocation: "/etc/ssl/private/sample.key", Chain: []hostreport.CertificateLink{}, UsedBy: []hostreport.CertificateService{},
 			PostQuantum: hostreport.ReadyNo, Why: "key RSA 2048 bits classical",
+		}}
+	}},
+	{"certificate-files", "Sample File Certificate", func(r *hostreport.Report) {
+		key := certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024}
+		r.CertificateFiles = []hostreport.CertificateFile{{
+			Path: "/srv/sample/server.crt", Owner: "machine", Format: "PEM", Subject: "CN=Sample File Certificate", Issuer: "CN=Sample File Certificate",
+			NotBefore: r.ScanStarted.AddDate(-1, 0, 0), NotAfter: r.ScanStarted.AddDate(1, 0, 0), SelfSigned: true,
+			SHA256Fingerprint: "0a1b2c", PublicKey: &key, SignatureAlgorithm: "SHA256-RSA", PrivateKey: "key file next to it: server.key",
 		}}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
