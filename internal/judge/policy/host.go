@@ -172,7 +172,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyLibraries(report, f)
 	p.classifyJava(report, f)
 	p.judgeFinders(report, f)
-	p.classifyCryptoPolicy(report, f)
 	p.judgeSubjects(report, f)
 	p.classifyTrustStores(report, f)
 	p.classifyCertificates(report, f)
@@ -225,39 +224,6 @@ func (p *Policy) classifyJava(report *hostreport.Report, f *hostFindings) {
 				what += " (" + check.Detail + ")"
 			}
 			f.noteAbout(where, what, verdict)
-		}
-	}
-}
-
-// classifyCryptoPolicy classifies what the crypto policy allows.
-func (p *Policy) classifyCryptoPolicy(report *hostreport.Report, f *hostFindings) {
-	// The crypto policy's algorithms, as the network scan classifies
-	// them.
-	if c := report.CryptoPolicy; c != nil {
-		lists := []struct {
-			protocol   string
-			use        string // see ClassifyAs
-			what       string
-			part       string
-			algorithms []hostreport.Algorithm
-		}{
-			{ProtocolTLS, "", "allows TLS version", hostreport.PartPolicyTLSVersion, c.TLSVersions},
-			{ProtocolTLS, UseKeyExchange, "allows TLS group", hostreport.PartPolicyTLSGroup, c.TLSGroups},
-			{ProtocolTLS, UseEndEntity, "allows TLS signature scheme", hostreport.PartPolicyTLSScheme, c.TLSSignatureSchemes},
-			{ProtocolSSH, UseKeyExchange, "allows SSH server key exchange", hostreport.PartPolicySSHKex, c.SSHServerKeyExchange},
-			{ProtocolSSH, UseEndEntity, "allows SSH server host key algorithm", hostreport.PartPolicySSHHostKey, c.SSHServerHostKeys},
-			{ProtocolTLS, UseKeyExchange, "allows GnuTLS group", hostreport.PartPolicyGnuTLSGroup, c.GnuTLSGroups},
-			{ProtocolTLS, UseKeyExchange, "allows NSS group", hostreport.PartPolicyNSSGroup, c.NSSGroups},
-			{ProtocolSSH, UseKeyExchange, "allows libssh key exchange", hostreport.PartPolicyLibsshKex, c.LibsshKeyExchange},
-			{ProtocolSSH, UseKeyExchange, "allows SSH client key exchange", hostreport.PartPolicySSHClientKex, c.SSHClientKeyExchange},
-		}
-		for _, list := range lists {
-			for i := range list.algorithms {
-				algorithm := &list.algorithms[i]
-				verdict := p.ClassifyAs(list.protocol, list.use, algorithm.Name, algorithm.Primitives)
-				f.judge(list.part, algorithm.Name, verdict)
-				f.noteAbout("Crypto policy "+c.Name, list.what+" "+algorithm.Name, verdict)
-			}
 		}
 	}
 }

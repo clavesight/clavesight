@@ -69,9 +69,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 	for _, p := range report.Packages {
 		b.add(packageComponent(p))
 	}
-	if report.CryptoPolicy != nil {
-		b.addCryptoPolicy(report.CryptoPolicy)
-	}
 	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
@@ -111,9 +108,6 @@ func hostComponent(report *hostreport.Report) *Component {
 	}
 	if report.PackageManager != "" {
 		properties = append(properties, Property{"clavesight:package-manager", report.PackageManager})
-	}
-	if report.CryptoPolicy != nil {
-		properties = append(properties, Property{"clavesight:crypto-policy", report.CryptoPolicy.Name})
 	}
 	if report.TPM != nil {
 		properties = append(properties, Property{"clavesight:tpm", report.TPM.String()})
@@ -709,65 +703,6 @@ func javaComponent(j hostreport.Java) Component {
 // turned into a CBOM on another, so filepath.Base is not enough.
 func baseName(path string) string {
 	return path[strings.LastIndexAny(path, `/\`)+1:]
-}
-
-// addCryptoPolicy adds what the crypto policy allows, as protocol
-// components pointing at algorithm components.
-func (b *builder) addCryptoPolicy(policy *hostreport.CryptoPolicy) {
-	allowedBy := " (allowed by crypto policy " + policy.Name + ")"
-	source := []Property{{"clavesight:source", "crypto policy " + policy.Name + ": " + strings.Join(policy.Files, ", ")}}
-
-	tlsRefs := []string{}
-	for _, g := range policy.TLSGroups {
-		tlsRefs = append(tlsRefs, b.addAlgorithm(algorithm{name: g.Name, role: roleKeyExchange, primitives: g.Primitives}))
-	}
-	for _, s := range policy.TLSSignatureSchemes {
-		tlsRefs = append(tlsRefs, b.addAlgorithm(algorithm{name: s.Name, role: roleSignature, primitives: s.Primitives}))
-	}
-	for _, version := range policy.TLSVersions {
-		properties := append([]Property{}, source...)
-		if policy.TLSGroupsNote != "" {
-			properties = append(properties, Property{"clavesight:note", "groups " + policy.TLSGroupsNote})
-		}
-		b.add(Component{
-			Type:   "cryptographic-asset",
-			BOMRef: "protocol:crypto-policy:" + version.Name,
-			Name:   version.Name + allowedBy,
-			CryptoProperties: &CryptoProperties{
-				AssetType: "protocol",
-				ProtocolProperties: &ProtocolProperties{
-					Type:                       "tls",
-					Version:                    strings.TrimPrefix(version.Name, "TLS "),
-					RelatedCryptographicAssets: related(tlsRefs),
-				},
-			},
-			Properties: properties,
-		})
-	}
-
-	sshRefs := []string{}
-	for _, kex := range policy.SSHServerKeyExchange {
-		sshRefs = append(sshRefs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives}))
-	}
-	for _, key := range policy.SSHServerHostKeys {
-		sshRefs = append(sshRefs, b.addAlgorithm(algorithm{name: key.Name, role: roleSignature, primitives: key.Primitives}))
-	}
-	if len(sshRefs) > 0 {
-		b.add(Component{
-			Type:   "cryptographic-asset",
-			BOMRef: "protocol:crypto-policy:SSH server",
-			Name:   "SSH server" + allowedBy,
-			CryptoProperties: &CryptoProperties{
-				AssetType: "protocol",
-				ProtocolProperties: &ProtocolProperties{
-					Type:                       "ssh",
-					Version:                    "2.0",
-					RelatedCryptographicAssets: related(sshRefs),
-				},
-			},
-			Properties: source,
-		})
-	}
 }
 
 // packageComponent describes another cryptography package, or on Windows

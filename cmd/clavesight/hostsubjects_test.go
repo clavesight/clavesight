@@ -37,7 +37,7 @@ type hostSample struct {
 var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
-var noReadiness = map[string]bool{"windows-crypto": true}
+var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true}
@@ -91,6 +91,16 @@ var hostSamples = []hostSample{
 	}},
 	{"winhttp", "WinHTTP (64-bit programs)", func(r *hostreport.Report) {
 		r.WinHTTP = []hostreport.WinHTTPSetting{{Programs: "64-bit", Protocols: []string{"TLS 1.0", "TLS 1.2"}}}
+	}},
+	{"crypto-policy", "SAMPLE-POLICY", func(r *hostreport.Report) {
+		r.CryptoPolicy = &hostreport.CryptoPolicy{
+			Name: "SAMPLE-POLICY", Files: []string{"/etc/crypto-policies/state/current"},
+			TLSVersions:          []hostreport.Algorithm{{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}},
+			TLSGroups:            []hostreport.Algorithm{{Name: "secp256r1", Primitives: []string{"ECDH", "P-256"}}},
+			TLSSignatureSchemes:  []hostreport.Algorithm{},
+			SSHServerKeyExchange: []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
+			SSHServerHostKeys:    []hostreport.Algorithm{},
+		}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{

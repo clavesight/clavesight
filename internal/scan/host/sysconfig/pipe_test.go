@@ -14,7 +14,7 @@ import (
 // read from. Nothing ever writes to them, so opening one would wait for ever.
 func TestNamedPipesDoNotStopTheScan(t *testing.T) {
 	root := t.TempDir()
-	for _, name := range []string{"etc/ssh/sshd_config", "etc/sysconfig/sshd", "etc/ssl/openssl.cnf", policyStateFile, fipsFile} {
+	for _, name := range []string{"etc/ssh/sshd_config", "etc/sysconfig/sshd", "etc/ssl/openssl.cnf", fipsFile} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -30,7 +30,6 @@ func TestNamedPipesDoNotStopTheScan(t *testing.T) {
 		ReadSSHDConfig(root, "/etc/ssh/sshd_config")
 		SSHCryptoPolicyOptOut(root)
 		ReadOpenSSLConfig(root, "/etc/ssl")
-		ReadCryptoPolicy(root)
 		ReadFIPS(root)
 	}()
 	select {
