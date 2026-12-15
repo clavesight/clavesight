@@ -1,6 +1,7 @@
-package hostscan
+package openssh
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestSSHClientParts(t *testing.T) {
 		Path: "/etc/ssh/ssh_config", Program: "/usr/bin/ssh", Version: "10.0",
 		Overrides: []hostreport.SSHClientOverride{{Condition: "Host old", Value: "curve25519-sha256"}},
 	}}}
-	parts := sshClientParts(report)
+	parts := clientParts(report)
 	if len(parts) != 1 || parts[0].PostQuantum != hostreport.ReadyYes {
 		t.Fatalf("default list on 10.0: %+v", parts)
 	}
@@ -60,11 +61,11 @@ func TestSSHClientParts(t *testing.T) {
 	}
 
 	report.SSHClients[0].KexSetting = "curve25519-sha256"
-	if parts := sshClientParts(report); parts[0].PostQuantum != hostreport.ReadyNo {
+	if parts := clientParts(report); parts[0].PostQuantum != hostreport.ReadyNo {
 		t.Errorf("a list with no post-quantum entry: %+v", parts)
 	}
 	report.SSHClients[0].Unreadable = "/etc/ssh/ssh_config"
-	if parts := sshClientParts(report); len(parts) != 0 {
+	if parts := clientParts(report); len(parts) != 0 {
 		t.Errorf("an unreadable file gives no answer: %+v", parts)
 	}
 }
@@ -79,7 +80,7 @@ func TestJudgedByConfig(t *testing.T) {
 		`C:\Windows\Sysnative\OpenSSH\ssh.exe`: true,
 		`C:\Program Files\Git\usr\bin\ssh.exe`: false,
 	} {
-		if got := judgedByConfig(report, path); got != want {
+		if got := JudgedByConfig(report, path); got != want {
 			t.Errorf("%s: %v, want %v", path, got, want)
 		}
 	}
@@ -88,11 +89,11 @@ func TestJudgedByConfig(t *testing.T) {
 // TestWindowsSSHClientParts: Microsoft's build is post-quantum only from 10.0.
 func TestWindowsSSHClientParts(t *testing.T) {
 	report := &hostreport.Report{SSHClients: []hostreport.SSHClient{{Path: "ssh_config", Program: "ssh.exe", Version: "9.5", WindowsBuild: true}}}
-	if parts := sshClientParts(report); len(parts) != 1 || parts[0].PostQuantum != hostreport.ReadyNo {
+	if parts := clientParts(report); len(parts) != 1 || parts[0].PostQuantum != hostreport.ReadyNo {
 		t.Errorf("9.5: %+v", parts)
 	}
 	report.SSHClients[0].Version = "10.0"
-	if parts := sshClientParts(report); parts[0].PostQuantum != hostreport.ReadyYes {
+	if parts := clientParts(report); parts[0].PostQuantum != hostreport.ReadyYes {
 		t.Errorf("10.0: %+v", parts)
 	}
 }
@@ -137,5 +138,16 @@ func TestMatchConditions(t *testing.T) {
 	config := sysconfig.ReadSSHClientConfig(root, "/etc/ssh/ssh_config")
 	if config.KexAlgorithms != "curve25519-sha256" || len(config.UserIncludes) != 1 || config.UserIncludes[0] != "~/.ssh/config.d/*.conf" {
 		t.Errorf("user include: %+v", config)
+	}
+}
+
+// write creates a file, and the folders above it, for a test.
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

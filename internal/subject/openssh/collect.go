@@ -1,4 +1,4 @@
-package hostscan
+package openssh
 
 // This file reads the OpenSSH client's settings (ssh_config, package
 // sysconfig) and works out whether its key exchange list includes a
@@ -64,11 +64,11 @@ func sshClientPlaces() []sshClientPlace {
 	}
 }
 
-// collectSSHClients finds each ssh program, and reads its version and
+// collectClients finds each ssh program, and reads its version and
 // settings. Users' own ~/.ssh/config files are deliberately not read: the
 // report is about what the administrator sets, and a user can change theirs
 // at any time, or override it on the command line.
-func collectSSHClients(report *hostreport.Report, root string) {
+func collectClients(report *hostreport.Report, root string) {
 	for _, place := range sshClientPlaces() {
 		version, windowsBuild, found := sysconfig.SSHDVersion(root, place.program)
 		if !found {
@@ -86,11 +86,11 @@ func collectSSHClients(report *hostreport.Report, root string) {
 		}
 		// The names the file itself allows. Those from the crypto policy
 		// are already listed and classified there.
-		client.KeyExchange = allowedNames(client.KexSetting, client.KexSetIn, sshreport.KeyExchangePrimitives)
+		client.KeyExchange = AllowedNames(client.KexSetting, client.KexSetIn, sshreport.KeyExchangePrimitives)
 		client.CiphersSetting, client.CiphersSetIn = config.Ciphers, config.CiphersFile
 		client.MACsSetting, client.MACsSetIn = config.MACs, config.MACsFile
-		client.Ciphers = symmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
-		client.MACs = symmetricNames(client.MACsSetting, sshreport.MACPrimitives)
+		client.Ciphers = SymmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
+		client.MACs = SymmetricNames(client.MACsSetting, sshreport.MACPrimitives)
 		for _, other := range config.HostSettings {
 			client.Overrides = append(client.Overrides, hostreport.SSHClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,
@@ -100,7 +100,7 @@ func collectSSHClients(report *hostreport.Report, root string) {
 		// The authorities the machine's known hosts file trusts to sign host
 		// certificates. (Users' own known_hosts files are not read, as
 		// with their ssh config.)
-		client.HostAuthorities = readAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), "ssh_known_hosts"), true)
+		client.HostAuthorities = ReadAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), "ssh_known_hosts"), true)
 		if client.Unreadable != "" {
 			report.Notes = append(report.Notes, "Could not read "+client.Unreadable+
 				", so the SSH client's key exchange settings are not known; run as administrator (root).")
@@ -113,26 +113,26 @@ func collectSSHClients(report *hostreport.Report, root string) {
 // key exchange.
 func namesPostQuantum(setting string) bool {
 	for _, name := range strings.Split(strings.TrimLeft(setting, "+^-"), ",") {
-		if isPQKex(strings.TrimSpace(name)) {
+		if IsPQKex(strings.TrimSpace(name)) {
 			return true
 		}
 	}
 	return false
 }
 
-// sshClientParts gives the readiness of each OpenSSH client whose settings
+// clientParts gives the readiness of each OpenSSH client whose settings
 // were read.
-func sshClientParts(report *hostreport.Report) []hostreport.PQPart {
+func clientParts(report *hostreport.Report) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, client := range report.SSHClients {
 		if client.Unreadable != "" {
 			continue
 		}
 		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH client", client.Version), Path: client.Path}
-		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
+		part.PostQuantum, part.Why = KexAnswer(client.KexSetting, client.Version)
 		if client.WindowsBuild {
 			part.What = hostreport.VersionText("Windows OpenSSH client", client.Version)
-			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)
+			part.PostQuantum, part.Why = WindowsKexAnswer(client.KexSetting, client.Version)
 		}
 		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")
 		if client.KexSetIn != "" {
@@ -155,11 +155,11 @@ func overrideText(overrides []hostreport.SSHClientOverride) string {
 	return strconv.Itoa(len(overrides)) + " other settings apply only to some hosts"
 }
 
-// judgedByConfig says whether an ssh program is one whose settings were read
+// JudgedByConfig says whether an ssh program is one whose settings were read
 // (the client's own part gives its answer), so the version-only answer for
 // the same file is left out. Windows file names are not case-sensitive, and
 // a 32-bit scan sees System32 as Sysnative.
-func judgedByConfig(report *hostreport.Report, path string) bool {
+func JudgedByConfig(report *hostreport.Report, path string) bool {
 	same := func(p string) string {
 		return strings.ReplaceAll(strings.ToLower(strings.ReplaceAll(p, `\`, "/")), "/sysnative/", "/system32/")
 	}

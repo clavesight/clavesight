@@ -1,0 +1,230 @@
+// Package openssh is the OpenSSH settings subject (see package subject):
+// what the machine's own OpenSSH client (ssh_config) allows, and whether it
+// offers a post-quantum key exchange.
+//
+// Everything about the client is here: reading its settings (collect.go),
+// judging them, its readiness part, the SSH CLIENT SETTINGS section of the
+// report and its CBOM component (this file). The server's settings are
+// still read in package hostscan (sshd.go), which uses the functions in
+// shared.go until the server becomes a subject too.
+package openssh
+
+import (
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
+)
+
+// ClientName is the client subject's name.
+const ClientName = "openssh-client"
+
+// The policy's names for what is classified (the test checks they still
+// match the policy's constants): the client's algorithms are judged by the
+// SSH rules, and OpenSSH itself by the host rules.
+const (
+	policySSH  = "ssh"
+	policyHost = "host"
+)
+
+// Client is the machine's OpenSSH client as a subject. It holds nothing.
+type Client struct{}
+
+var (
+	_ subject.Host    = Client{}
+	_ subject.Stacked = Client{}
+)
+
+func (Client) Name() string { return ClientName }
+
+// ReadinessProtocol is empty: the client's part counts towards the SSH
+// answer, which is worked out with the libraries' (see subject.Stacked).
+func (Client) ReadinessProtocol() string { return "" }
+
+func (Client) Present(report *hostreport.Report) bool { return len(report.SSHClients) > 0 }
+
+// Collect finds each ssh program and reads its settings.
+func (Client) Collect(report *hostreport.Report, root string) { collectClients(report, root) }
+
+// Readiness gives no parts: see Stacks.
+func (Client) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Stacks gives the readiness of each client whose settings were read.
+func (Client) Stacks(report *hostreport.Report) []hostreport.PQPart { return clientParts(report) }
+
+// Judge classifies OpenSSH itself (by what its readiness part found), the
+// key exchanges, ciphers and MACs its ssh_config allows, and the
+// certificate authorities its known hosts file trusts.
+func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	for i := range report.SSHClients {
+		client := &report.SSHClients[i]
+		if primitive := primitiveOf(report, client.Path); primitive != "" {
+			verdict := c.Classify(policyHost, "OpenSSH client", []string{primitive})
+			f.Judge(hostreport.PartOpenSSHClient, client.Path, verdict)
+			f.NoteItem(hostreport.OpenSSHClientItem(*client), verdict)
+		}
+	}
+	for _, client := range report.SSHClients {
+		for i := range client.KeyExchange {
+			algorithm := &client.KeyExchange[i]
+			verdict := c.ClassifyAs(policySSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+			f.Judge(hostreport.PartSSHClientKex, algorithm.Name, verdict)
+			f.Note(client.KexSetIn+" allows SSH client key exchange", algorithm.Name, verdict)
+		}
+		for _, list := range []struct {
+			setIn, what, part string
+			algorithms        []hostreport.Algorithm
+		}{
+			{client.CiphersSetIn, "cipher", hostreport.PartSSHCipher, client.Ciphers},
+			{client.MACsSetIn, "MAC", hostreport.PartSSHMAC, client.MACs},
+		} {
+			for i := range list.algorithms {
+				algorithm := &list.algorithms[i]
+				verdict := c.ClassifyAs(policySSH, "", algorithm.Name, algorithm.Primitives)
+				f.Judge(list.part, algorithm.Name, verdict)
+				f.Note(list.setIn+" allows SSH client "+list.what, algorithm.Name, verdict)
+			}
+		}
+	}
+	for _, client := range report.SSHClients {
+		for i := range client.HostAuthorities {
+			key := &client.HostAuthorities[i]
+			if key.Note != "" {
+				continue
+			}
+			name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
+			verdict := c.ClassifyAs(policySSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
+			f.Judge(hostreport.PartHostCA, hostreport.AuthorityItem(key.File, name), verdict)
+			f.Note("SSH host certificate authority key in "+key.File, name, verdict)
+		}
+	}
+}
+
+// primitiveOf gives the policy's rule name for the client whose settings
+// are at path, from its readiness answer: the post-quantum one when it
+// uses a post-quantum key exchange, the other when it does not, and "" when
+// that is not known (then it is not classified).
+func primitiveOf(report *hostreport.Report, path string) string {
+	if report.PQReadiness == nil {
+		return ""
+	}
+	for _, part := range report.PQReadiness.Parts {
+		if part.Protocol != "SSH" || part.Path != path {
+			continue
+		}
+		switch part.PostQuantum {
+		case hostreport.ReadyYes:
+			return hostreport.PrimitiveSSHClientPQ
+		case hostreport.ReadyNo:
+			return hostreport.PrimitiveSSHClientNoPQ
+		}
+	}
+	return ""
+}
+
+// Draw shows each client's key exchange setting, the ciphers and MACs, the
+// authorities it trusts, and the settings that apply only to some hosts.
+func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	d.Heading("SSH CLIENT SETTINGS")
+	d.Explain("How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.")
+	for _, client := range report.SSHClients {
+		d.Subheading(client.Path)
+		setting := client.KexSetting
+		switch {
+		case client.Unreadable != "":
+			setting = "not known: could not read " + client.Unreadable
+		case setting == "":
+			setting = "not set: ssh's default list applies"
+		}
+		version := client.Program + " (version not known)"
+		if client.Version != "" {
+			version = client.Program + " (OpenSSH " + client.Version + ")"
+		}
+		rows := [][]string{{"Program:", version}, {"KexAlgorithms:", setting}}
+		if client.KexSetIn != "" {
+			rows = append(rows, []string{"Set in:", client.KexSetIn})
+		}
+		rows = append(rows, layout.SymmetricSettingRows(client.CiphersSetting, client.CiphersSetIn, client.MACsSetting, client.MACsSetIn, "ssh")...)
+		d.Table(4, rows)
+		rows = [][]string{}
+		for _, a := range client.KeyExchange {
+			rows = append(rows, []string{a.Name, d.VerdictCell(v.Of(hostreport.PartSSHClientKex, a.Name))})
+		}
+		rows = append(rows, layout.SymmetricRows(d, v, hostreport.PartSSHCipher, client.Ciphers, hostreport.PartSSHMAC, client.MACs)...)
+		if len(rows) > 0 {
+			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
+		}
+		layout.AuthorityKeys(d, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities, v, hostreport.PartHostCA)
+		if len(client.UserIncludes) > 0 {
+			d.Line(4, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
+		}
+		if len(client.Overrides) > 0 {
+			d.Label(4, "Only for some hosts:")
+			rows = [][]string{}
+			for _, o := range client.Overrides {
+				ready := "no post-quantum key exchange named"
+				if o.PostQuantum {
+					ready = "names a post-quantum key exchange"
+				}
+				rows = append(rows, []string{o.File, o.Condition, o.Value, ready})
+			}
+			d.NamedTable(6, []string{"FILE", "CONDITION", "SETTING", "POST-QUANTUM"}, rows)
+		}
+	}
+}
+
+// AddToCBOM adds, for each client, a protocol component pointing at the key
+// exchanges, ciphers, MACs and authority keys its own ssh_config allows.
+// (Names that come from the crypto policy are added with the policy.)
+func (Client) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	for _, client := range report.SSHClients {
+		assets := []subject.Asset{}
+		for _, kex := range client.KeyExchange {
+			assets = append(assets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
+		}
+		assets = append(assets, symmetricAssets(client.Ciphers, client.MACs)...)
+		for _, key := range client.HostAuthorities {
+			if key.Note != "" {
+				continue
+			}
+			assets = append(assets, subject.Algorithm{Name: certinfo.KeyAlgorithmName(key.Kind, key.Bits, key.Curve),
+				Role: subject.Signature, Primitives: key.Algorithm.Primitives})
+		}
+		if len(assets) == 0 {
+			continue
+		}
+		b.AddProtocol(subject.ProtocolComponent{
+			Ref:        "protocol:ssh-client:" + client.Path,
+			Name:       "SSH client (" + client.Path + ")",
+			Kind:       "ssh",
+			Version:    "2.0",
+			Properties: []subject.Property{{Name: "clavesight:source", Value: strings.Join(client.Files, ", ")}},
+			Assets:     assets,
+		})
+	}
+}
+
+// symmetricAssets are the ciphers and MACs a setting allows, as the same
+// components a network scan of an SSH server gives (the cipher's name is
+// part of its reference, so one cipher is one component however many
+// settings name it).
+func symmetricAssets(ciphers, macs []hostreport.Algorithm) []subject.Asset {
+	assets := []subject.Asset{}
+	for _, list := range []struct {
+		kind string
+		role subject.Role
+		list []hostreport.Algorithm
+	}{
+		{"encryption", subject.Encryption, ciphers},
+		{"mac", subject.MAC, macs},
+	} {
+		for _, a := range list.list {
+			assets = append(assets, subject.Algorithm{Ref: "algorithm:ssh-" + list.kind + ":" + a.Name,
+				Name: a.Name, Role: list.role, Primitives: a.Primitives})
+		}
+	}
+	return assets
+}

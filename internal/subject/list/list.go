@@ -16,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
+	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
@@ -57,6 +58,7 @@ var clients = []subject.Client{
 
 var hosts = []subject.Host{
 	disk.Subject{},
+	openssh.Client{},
 	vpn.Subject{},
 }
 

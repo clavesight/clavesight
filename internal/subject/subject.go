@@ -242,7 +242,7 @@ type Host interface {
 	Present(report *hostreport.Report) bool
 
 	// Judge records the policy's verdicts, as Server.Judge does.
-	Judge(report *hostreport.Report, c Classifier, f Findings)
+	Judge(report *hostreport.Report, c Classifier, f HostFindings)
 
 	// Readiness gives the subject's parts of the machine's post-quantum
 	// readiness: one for each thing that is or is not ready. Every part
@@ -251,7 +251,9 @@ type Host interface {
 
 	// ReadinessProtocol names the machine's summary answer the parts
 	// belong to ("VPN"): the machine's answer for it is worked out from
-	// the parts that carry the name.
+	// the parts that carry the name. It is "" for a subject whose parts
+	// belong to an answer worked out with the libraries' (see Stacked),
+	// which then returns no parts from Readiness.
 	ReadinessProtocol() string
 
 	// Draw writes the subject's section of the host report. v is the
@@ -297,3 +299,25 @@ type Summary struct {
 // report keeps its order while some sections are not subjects yet; when all
 // are, the order of the list is the order of the report and this goes.
 type Early interface{ Early() }
+
+// Stacked is implemented by a host subject whose readiness parts are TLS or
+// SSH software, such as an SSH client. The machine's TLS and SSH answers are
+// worked out from every such part together (the libraries' too), after
+// looking at which were in use, so these parts are gathered with theirs
+// instead of being added later by Readiness. A Stacked subject returns no
+// parts from Readiness and "" from ReadinessProtocol.
+type Stacked interface {
+	// Stacks gives the parts, each with the protocol ("TLS" or "SSH") it
+	// counts towards.
+	Stacks(report *hostreport.Report) []hostreport.PQPart
+}
+
+// HostFindings is Findings for the host report. It can also add a finding
+// about an item as a whole, named as the report names it ("OpenSSH client
+// 10.0 (/etc/ssh/ssh_config)"), which is not "category: name".
+type HostFindings interface {
+	Findings
+
+	// NoteItem is Note for an item named in full.
+	NoteItem(item string, verdict judgement.Verdict)
+}
