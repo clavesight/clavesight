@@ -15,6 +15,7 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"html"
 	"io"
 
@@ -145,8 +146,13 @@ func serverSummary(report *netreport.Server) overview {
 		return summariseIKE(report.IKE)
 	case report.Oracle != nil:
 		return summariseNoPostQuantum(report.Oracle.ListenerDetected, "Oracle Net")
-	case report.PPTP != nil:
-		return summariseNoPostQuantum(report.PPTP.ServerDetected, "PPTP")
+	}
+	// The protocols that are subjects give their own.
+	for _, s := range list.Servers() {
+		if s.Present(report) {
+			summary := s.Summary(report)
+			return overview{harvest: summary.Harvest, status: summary.Status}
+		}
 	}
 	return overview{harvest: "unknown", status: "unknown"}
 }

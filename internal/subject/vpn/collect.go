@@ -1,6 +1,6 @@
-package hostscan
+package vpn
 
-// This file reports the machine's VPN settings (host/vpnconfig) and answers
+// This file collects the VPN settings and answers (see subject.go). It reports the machine's VPN settings (vpnconfig/) and answers
 // "VPN" in the post-quantum readiness: will traffic recorded today stay
 // secret once quantum computers exist?
 //
@@ -40,7 +40,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/scan/host/vpnconfig"
+	"github.com/clavesight/clavesight/internal/subject/vpn/vpnconfig"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 

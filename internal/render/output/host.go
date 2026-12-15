@@ -6,6 +6,7 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
 	"sort"
@@ -15,7 +16,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
-	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // WriteHostText writes one host report as plain text.
@@ -96,7 +96,11 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	}
 	writeSSHServers(&text, report.SSHServers, report.Verdicts)
 	writeSSHClients(&text, report.SSHClients, report.Verdicts)
-	writeVPN(&text, report.VPN, report.PQReadiness, report.Verdicts)
+	for _, s := range list.Hosts() { // the subjects: VPN settings
+		if s.Present(report) {
+			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{&text})
+		}
+	}
 	if report.SChannel != nil {
 		writeSChannel(&text, report.SChannel, report.Verdicts)
 	}
@@ -522,62 +526,6 @@ func writeSSHClients(text *document, clients []hostreport.SSHClient, v *judgemen
 			}
 			namedTable(text, 6, []string{"FILE", "CONDITION", "SETTING", "POST-QUANTUM"}, rows)
 		}
-	}
-}
-
-// writeVPN lists the IPsec connections and WireGuard tunnels found in the
-// machine's VPN settings, and whether each protects recorded traffic.
-func writeVPN(text *document, vpn *hostreport.VPNSettings, r *hostreport.PQReadiness, v *judgement.Report) {
-	if vpn == nil {
-		return
-	}
-	heading(text, "VPN SETTINGS")
-	explain(text, "The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would keep recorded traffic secret from a quantum computer.")
-	if r != nil && r.VPN != "" {
-		table(text, 2, [][]string{{"Post-quantum (VPN):", answerText(r.VPN)}})
-	}
-	for _, c := range vpn.IPsec {
-		subheading(text, c.Software+" connection "+c.Name)
-		proposals := c.Proposals
-		if proposals == "" {
-			proposals = "not set: " + c.Software + "'s default proposals apply"
-		}
-		rows := [][]string{{"File:", c.File}, {"IKE version:", c.IKEVersion}, {"IKE proposals:", proposals}}
-		if c.ProposalsSetIn != "" && c.ProposalsSetIn != c.File {
-			rows = append(rows, []string{"Set in:", c.ProposalsSetIn})
-		}
-		for _, esp := range c.ESPProposals {
-			rows = append(rows, []string{"ESP proposals:", esp})
-		}
-		rows = append(rows, []string{"Post-quantum:", answerText(c.PostQuantum) + " (" + c.Why + ")"})
-		table(text, 4, rows)
-		rows = [][]string{}
-		for _, a := range c.KeyExchange {
-			rows = append(rows, []string{a.Name + " (key exchange)", verdictText(v.Of(hostreport.PartVPNKex, a.Name))})
-		}
-		if len(rows) > 0 {
-			namedTable(text, 6, algorithmColumns, rows)
-		}
-	}
-	for _, t := range vpn.WireGuard {
-		subheading(text, "WireGuard tunnel "+t.Name)
-		peers := wording.Count(t.Peers, "peer") + ", " + strconv.Itoa(t.PeersWithPresharedKey) + " with a pre-shared key"
-		if t.PeersKeyElsewhere > 0 {
-			peers += ", " + strconv.Itoa(t.PeersKeyElsewhere) + " with one kept outside the file"
-		}
-		rows := [][]string{{"File:", t.File + " (" + t.Source + ")"}, {"Peers:", peers}}
-		if t.PostQuantum != "" {
-			rows = append(rows, []string{"Post-quantum:", answerText(t.PostQuantum) + " (" + t.Why + ")"})
-		}
-		table(text, 4, rows)
-		rows = [][]string{}
-		for _, a := range t.KeyExchange {
-			rows = append(rows, []string{a.Name + " (key exchange)", verdictText(v.Of(hostreport.PartWireGuardKex, a.Name))})
-		}
-		namedTable(text, 6, algorithmColumns, rows)
-	}
-	if len(vpn.NotRead) > 0 {
-		line(text, 2, "Not readable (run as root to read them): "+strings.Join(vpn.NotRead, ", "))
 	}
 }
 

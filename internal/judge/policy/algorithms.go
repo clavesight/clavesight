@@ -29,6 +29,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // maxNameDistance is how many characters a name may differ from a known one
@@ -53,8 +54,10 @@ func knownAlgorithmNames(protocol string) []string {
 		return vncreport.AllAlgorithmNames()
 	case ProtocolOracle:
 		return []string{OracleAlgorithmName}
-	case ProtocolPPTP:
-		return []string{PPTPAlgorithmName}
+	}
+	// A protocol that is a subject gives its own names.
+	if scannable := list.Scannable(protocol); scannable != nil {
+		return scannable.AlgorithmNames()
 	}
 	return nil
 }

@@ -10,8 +10,9 @@
 //	ikescan    - IKE (IPsec VPNs), over UDP
 //	oraclescan - Oracle Database's plain (non-TLS) Oracle Net port; Oracle's
 //	             TLS port (TCPS) is scanned by tlsscan
-//	pptpscan   - PPTP VPN servers (no public-key cryptography; detected
-//	             so they can be replaced)
+//	subject/   - the protocols that are subjects (see package subject),
+//	             such as PPTP VPN servers: each scans itself, and the
+//	             scanner finds them through subject/list
 //	starttls   - the plain-text start of services that switch to TLS on
 //	             request (mail, LDAP, RDP and so on); tlsscan does the rest
 //
@@ -33,12 +34,12 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/ikescan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/protocols/oraclescan"
-	"github.com/clavesight/clavesight/internal/scan/protocols/pptpscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/quicscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/sshscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/vncscan"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -55,8 +56,6 @@ const (
 	// ProtocolOracle is Oracle Database's plain Oracle Net port, which does
 	// not use TLS (see the oraclescan package).
 	ProtocolOracle = policy.ProtocolOracle
-	// ProtocolPPTP is the PPTP VPN protocol (see the pptpscan package).
-	ProtocolPPTP = policy.ProtocolPPTP
 
 	// ProtocolVNC is VNC remote desktop, which may switch to TLS.
 	ProtocolVNC = policy.ProtocolVNC
@@ -71,7 +70,12 @@ const (
 
 // AllProtocols lists every value Options.Protocol accepts, for help text.
 func AllProtocols() []string {
-	return append([]string{ProtocolAuto, ProtocolTLS, ProtocolSSH, ProtocolIKE, ProtocolOracle, ProtocolPPTP, ProtocolOpenVPN, ProtocolQUIC, ProtocolDTLS, ProtocolVNC}, starttls.Protocols...)
+	names := []string{ProtocolAuto, ProtocolTLS, ProtocolSSH, ProtocolIKE, ProtocolOracle}
+	for _, scannable := range list.Scannables() { // the protocols that are subjects
+		names = append(names, scannable.Protocol())
+	}
+	names = append(names, ProtocolOpenVPN, ProtocolQUIC, ProtocolDTLS, ProtocolVNC)
+	return append(names, starttls.Protocols...)
 }
 
 // portHints says which STARTTLS protocol a silent server on a well-known
@@ -115,10 +119,6 @@ var vncPorts = map[string]bool{"5900": true, "5901": true, "5902": true, "5903":
 // lmtpPort is where Dovecot's LMTP service usually listens. Its greeting
 // ("220 host Dovecot ready.") does not say LMTP, so the port decides.
 const lmtpPort = "24"
-
-// pptpPort is the port of PPTP VPN servers. A silent server on it is
-// checked as PPTP rather than TLS.
-const pptpPort = "1723"
 
 // Options says what to scan and how.
 type Options struct {
@@ -225,7 +225,7 @@ func Scan(options Options) (*netreport.Server, error) {
 func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolSSH || options.Protocol == ProtocolIKE || options.Protocol == ProtocolOracle || options.Protocol == ProtocolPPTP || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
+	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolSSH || options.Protocol == ProtocolIKE || options.Protocol == ProtocolOracle || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 	case starttls.IsSupported(options.Protocol):
@@ -334,9 +334,11 @@ func runScan(report *netreport.Server, options Options, address string) {
 	case ProtocolOracle:
 		s := &oraclescan.Scanner{Address: address, Timeout: options.Timeout}
 		report.Oracle = s.Scan()
-	case ProtocolPPTP:
-		s := &pptpscan.Scanner{Address: address, Timeout: options.Timeout}
-		report.PPTP = s.Scan()
+	default:
+		// A protocol that is a subject scans itself.
+		if scannable := list.Scannable(report.Protocol); scannable != nil {
+			scannable.Scan(report, address, options.Timeout)
+		}
 	}
 }
 
@@ -419,8 +421,8 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 	if protocol == ProtocolVNC {
 		return "VNC remote desktop", false
 	}
-	if protocol == ProtocolPPTP {
-		return "PPTP VPN", false
+	if scannable := list.Scannable(protocol); scannable != nil {
+		return scannable.Service(), false
 	}
 	if protocol == ProtocolOracle {
 		return "Oracle Database (Oracle Net, no TLS)", false
@@ -504,8 +506,8 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 		if vncPorts[port] {
 			return ProtocolVNC, "", "guessed from the port number; use -protocol to override", nil
 		}
-		if port == pptpPort {
-			return ProtocolPPTP, "", "guessed from the port number; use -protocol to override", nil
+		if scannable := list.ScannableOnPort(port); scannable != nil {
+			return scannable.Protocol(), "", "guessed from the port number; use -protocol to override", nil
 		}
 		if hint, found := portHints[port]; found {
 			return ProtocolTLS, hint, "guessed from the port number; use -protocol to override", nil

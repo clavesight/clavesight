@@ -5,6 +5,7 @@ package policy
 // policy's algorithms ("tls", "ssh"), so they are judged exactly alike.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"strconv"
 	"strings"
@@ -202,7 +203,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyJavaLibraries(report, f)
 	p.classifyOpenSSH(report, f)
 	p.classifySSHClients(report, f)
-	p.classifyVPN(report, f)
+	p.judgeSubjects(report, f)
 	p.classifySSHHostCertificates(report, f)
 	p.classifySSHTrustedKeys(report, f)
 	p.classifySChannelSettings(report, f)
@@ -451,26 +452,13 @@ func (p *Policy) classifySSHClients(report *hostreport.Report, f *hostFindings) 
 	}
 }
 
-// classifyVPN classifies what the VPN settings allow.
-func (p *Policy) classifyVPN(report *hostreport.Report, f *hostFindings) {
-	// What the VPN settings allow (vpn.go): IPsec key exchanges by the IKE
-	// rules, and WireGuard's X25519.
-	if report.VPN != nil {
-		for _, c := range report.VPN.IPsec {
-			for i := range c.KeyExchange {
-				algorithm := &c.KeyExchange[i]
-				verdict := p.ClassifyAs(ProtocolIKE, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-				f.judge(hostreport.PartVPNKex, algorithm.Name, verdict)
-				f.note(c.ProposalsSetIn+" allows "+c.Software+" key exchange: "+algorithm.Name, verdict)
-			}
-		}
-		for _, t := range report.VPN.WireGuard {
-			for i := range t.KeyExchange {
-				algorithm := &t.KeyExchange[i]
-				verdict := p.ClassifyAs(ProtocolIKE, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-				f.judge(hostreport.PartWireGuardKex, algorithm.Name, verdict)
-				f.note(t.File+" uses WireGuard key exchange: "+algorithm.Name, verdict)
-			}
+// judgeSubjects lets each subject (package subject) judge its own part of
+// the machine's report, where the machine's findings come in order after the
+// SSH client's.
+func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
+	for _, s := range list.Hosts() {
+		if s.Present(report) {
+			s.Judge(report, p, hostSubjectFindings{f})
 		}
 	}
 }

@@ -1,0 +1,60 @@
+// Package list is the list of subjects: the one place that names them. The
+// shared packages (policy, output, cbom, estate, scanner, hostscan) loop
+// over what it gives and name no subject, so adding a check is a new
+// package under internal/subject and one line here.
+//
+// The order is the order of the sections in a report.
+package list
+
+import (
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/pptp"
+	"github.com/clavesight/clavesight/internal/subject/vpn"
+)
+
+var servers = []subject.Server{
+	pptp.Subject{},
+}
+
+var hosts = []subject.Host{
+	vpn.Subject{},
+}
+
+// Servers are the network protocols that are subjects, in report order.
+func Servers() []subject.Server { return servers }
+
+// Hosts are the host report's sections that are subjects, in report order.
+func Hosts() []subject.Host { return hosts }
+
+// Scannable gives the network subject that scans the protocol with this
+// name (-protocol), or nil if there is none.
+func Scannable(protocol string) subject.Scannable {
+	for _, s := range servers {
+		if scannable, ok := s.(subject.Scannable); ok && scannable.Protocol() == protocol {
+			return scannable
+		}
+	}
+	return nil
+}
+
+// ScannableOnPort gives the network subject whose usual port is this, or
+// nil. A silent server on that port is taken to speak it.
+func ScannableOnPort(port string) subject.Scannable {
+	for _, s := range servers {
+		if scannable, ok := s.(subject.Scannable); ok && scannable.Port() == port {
+			return scannable
+		}
+	}
+	return nil
+}
+
+// Scannables are all the protocols the subjects can scan.
+func Scannables() []subject.Scannable {
+	var found []subject.Scannable
+	for _, s := range servers {
+		if scannable, ok := s.(subject.Scannable); ok {
+			found = append(found, scannable)
+		}
+	}
+	return found
+}

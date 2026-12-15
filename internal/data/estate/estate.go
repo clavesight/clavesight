@@ -15,6 +15,7 @@
 package estate
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"sort"
 	"strings"
@@ -256,10 +257,16 @@ func serverItem(server *netreport.Server) Item {
 		item.Answer, reason = ikeAnswer(server.IKE)
 	case server.Oracle != nil:
 		item.Answer, reason = No, "Oracle Net without TLS has no post-quantum key exchange"
-	case server.PPTP != nil:
-		item.Answer, reason = No, "PPTP has no post-quantum key exchange"
 	default:
 		item.Answer, reason = Unknown, "the report has no results"
+		// The protocols that are subjects answer for themselves.
+		for _, s := range list.Servers() {
+			if s.Present(server) {
+				answer := s.Readiness(server)
+				item.Answer, reason = answer.Answer, answer.Why
+				break
+			}
+		}
 	}
 	item.Reasons = []string{reason}
 	return item

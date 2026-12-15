@@ -1,0 +1,50 @@
+package output
+
+import (
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// drawing is what a subject draws with (subject.Drawing). It is the report
+// document with the layout helpers of this package, so a subject's section
+// looks like every other and comes out as text, Markdown or HTML alike:
+// the document decides, not the subject.
+type drawing struct{ text *document }
+
+var _ subject.Drawing = drawing{}
+
+func (d drawing) Section(title, sentence string) {
+	heading(d.text, title)
+	if sentence != "" {
+		explain(d.text, sentence)
+	}
+}
+func (d drawing) Heading(title string)    { heading(d.text, title) }
+func (d drawing) Subheading(title string) { subheading(d.text, title) }
+func (d drawing) Explain(sentence string) { explain(d.text, sentence) }
+
+func (d drawing) Table(indent int, rows [][]string) { table(d.text, indent, rows) }
+func (d drawing) NamedTable(indent int, names []string, rows [][]string) {
+	namedTable(d.text, indent, names, rows)
+}
+func (d drawing) Line(indent int, text string) { line(d.text, indent, text) }
+
+func (d drawing) Summary(s subject.Summary) {
+	summaryLines(d.text, overview{harvest: s.Harvest, status: s.Status})
+}
+func (d drawing) Findings(v *judgement.Report, problems []string) {
+	writeVerdictFindings(d.text, v, problems)
+}
+func (d drawing) Notes(notes []string, v *judgement.Report) {
+	writeList(d.text, "NOTES", "", readableNotes(notesWith(notes, v)))
+}
+func (d drawing) Problems(problems []string) { writeList(d.text, "PROBLEMS", "", problems) }
+
+func (d drawing) VerdictSuffix(v judgement.Verdict) string { return withVerdict(v) }
+func (d drawing) VerdictCell(v judgement.Verdict) string   { return verdictText(v) }
+func (d drawing) AnswerText(answer string) string          { return answerText(answer) }
+
+func (d drawing) YesNo(value bool) string         { return yesNo(value) }
+func (d drawing) NoneIfEmpty(value string) string { return noneIfEmpty(value) }
+
+func (d drawing) AlgorithmColumns() []string { return algorithmColumns }

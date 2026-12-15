@@ -54,6 +54,16 @@ type PQReadiness struct {
 	Parts        []PQPart `json:"parts"`
 }
 
+// SetAnswer sets the machine's summary answer for a protocol named as a
+// part's Protocol ("VPN"). A subject (package subject) names its own
+// protocol, so a new one that has an answer of its own adds a case here.
+func (r *PQReadiness) SetAnswer(protocol, answer string) {
+	switch protocol {
+	case "VPN":
+		r.VPN = answer
+	}
+}
+
 // PQPart is one TLS or SSH stack and whether it can use post-quantum key
 // exchange.
 type PQPart struct {

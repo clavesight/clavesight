@@ -23,13 +23,13 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
-	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/mdtext"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // WriteText writes the report as plain text.
@@ -132,8 +132,11 @@ func writeReport(text *document, report *netreport.Server) {
 	} else if report.Oracle != nil {
 		writeOracle(text, report.Oracle, v.Oracle)
 	}
-	if report.PPTP != nil {
-		writePPTP(text, report.PPTP, v.PPTP)
+	// The protocols that are subjects draw themselves.
+	for _, s := range list.Servers() {
+		if s.Present(report) {
+			s.Draw(report, v.Of(s.Name()), drawing{text})
+		}
 	}
 	if report.HTTPS != nil {
 		writeHTTPS(text, report.HTTPS)
@@ -730,34 +733,6 @@ func writeOracle(text *document, report *oraclereport.Report, v *judgement.Repor
 	}
 	if report.ListenerDetected {
 		rows = append(rows, []string{"Encryption:", report.Encryption + withVerdict(v.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet))})
-	}
-	table(text, 2, rows)
-
-	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
-	writeList(text, "PROBLEMS", "", report.Problems)
-}
-
-// ---------------------------------------------------------------------------
-// PPTP
-// ---------------------------------------------------------------------------
-
-// writePPTP writes a PPTP report.
-func writePPTP(text *document, report *pptpreport.Report, v *judgement.Report) {
-	summaryLines(text, summariseNoPostQuantum(report.ServerDetected, "PPTP"))
-	writeVerdictFindings(text, v, report.Problems)
-
-	section(text, "PPTP VPN SERVER")
-	rows := [][]string{
-		{"Server found:", yesNo(report.ServerDetected)},
-		{"Server reply:", report.ServerReply},
-	}
-	if report.ServerDetected {
-		rows = append(rows,
-			[]string{"Protocol version:", report.ProtocolVersion},
-			[]string{"Host name:", noneIfEmpty(report.HostName)},
-			[]string{"Vendor:", noneIfEmpty(report.Vendor)},
-			[]string{"Firmware revision:", noneIfEmpty(report.FirmwareRevision)},
-			[]string{"Security:", report.Security + withVerdict(v.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP))})
 	}
 	table(text, 2, rows)
 

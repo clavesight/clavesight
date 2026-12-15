@@ -1,4 +1,4 @@
-package pptpscan
+package pptp
 
 // These tests use a stand-in PPTP server that reads our start request and
 // answers as a real server would (RFC 2637).

@@ -5,6 +5,7 @@ package output
 
 import (
 	"bytes"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"strings"
 	"testing"
 	"time"
@@ -171,7 +172,7 @@ func TestWriteTextOracle(t *testing.T) {
 func TestWriteTextPPTP(t *testing.T) {
 	report := &netreport.Server{
 		Target:   netreport.Target{Host: "vpn.test", Port: "1723", IPAddress: "192.0.2.1"},
-		Protocol: scanner.ProtocolPPTP,
+		Protocol: "pptp",
 		Service:  "PPTP VPN",
 		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 		PPTP: &pptpreport.Report{
@@ -185,7 +186,7 @@ func TestWriteTextPPTP(t *testing.T) {
 	}
 	verdicts := judged([4]string{pptpreport.PartPPTP, pptpreport.ItemPPTP, "non-compliant", "PPTP: broken"})
 	verdicts.NonCompliant = []string{"VPN protocol: PPTP (PPTP: broken)"}
-	report.Verdicts.PPTP = verdicts
+	report.Verdicts.Subjects = map[string]*judgement.Report{"pptp": verdicts}
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {

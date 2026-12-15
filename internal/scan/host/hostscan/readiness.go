@@ -27,6 +27,7 @@ package hostscan
 // SecP256r1MLKEM768, so FIPS mode alone does not stop GnuTLS or NSS.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -302,9 +303,11 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		r.Parts = append(r.Parts, diskParts(report.DiskEncryption)...)
 		r.DataAtRest = overall(r.Parts, "Disk", false)
 	}
-	if report.VPN != nil {
-		r.Parts = append(r.Parts, vpnParts(report.VPN)...)
-		r.VPN = overall(r.Parts, "VPN", false)
+	for _, s := range list.Hosts() { // the subjects: VPN settings
+		if s.Present(report) {
+			r.Parts = append(r.Parts, s.Readiness(report)...)
+			r.SetAnswer(s.ReadinessProtocol(), overall(r.Parts, s.ReadinessProtocol(), false))
+		}
 	}
 	if len(report.Certificates) > 0 {
 		r.Parts = append(r.Parts, certificateParts(report.Certificates)...)
