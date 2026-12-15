@@ -401,17 +401,9 @@ type StackPart struct {
 	Folder bool
 }
 
-// Leading is implemented by a finder whose readiness parts come before the
-// Java installations' (the libraries', where they always were). It is only
-// there to keep the report's order of parts, and can go if that order is
-// reconsidered.
-type Leading interface {
-	Leading()
-}
-
 // Trailing is implemented by a finder with readiness parts that come after
 // the machine's other SSH parts (libssh's, where they always were), as well
-// as, or instead of, its Stacks. Like Leading, it only keeps the order.
+// as, or instead of, its Stacks. It only keeps the order.
 type Trailing interface {
 	TrailingStacks(report *hostreport.Report) []StackPart
 }

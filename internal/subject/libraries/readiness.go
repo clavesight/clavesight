@@ -34,13 +34,8 @@ import (
 
 var (
 	_ subject.Stacked  = Finder{}
-	_ subject.Leading  = Finder{}
 	_ subject.Trailing = Finder{}
 )
-
-// Leading says the libraries' parts come before the Java installations'
-// (see subject.Leading).
-func (Finder) Leading() {}
 
 // Stacks gives the readiness parts of the TLS libraries, the SSH clients with
 // their own cryptography, and the TLS built into programs.

@@ -60,17 +60,8 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	// The parts are gathered with the files that tell whether they are
 	// used, until applyUse has looked.
 	var parts []readinessPart
-	// The finders that come first: the libraries.
-	for _, finder := range list.Finders() {
-		if _, leading := finder.(subject.Leading); leading {
-			parts = append(parts, finderParts(finder, report)...)
-		}
-	}
-
-	for _, finder := range list.Finders() { // the other finders: Bouncy Castle in Java archives, .NET Framework programs, Go programs
-		if _, leading := finder.(subject.Leading); !leading {
-			parts = append(parts, finderParts(finder, report)...)
-		}
+	for _, finder := range list.Finders() { // the finders: the libraries, the Java installations, Bouncy Castle in Java archives, .NET Framework programs, Go programs
+		parts = append(parts, finderParts(finder, report)...)
 	}
 
 	for _, s := range list.Hosts() { // the subjects collected early (SChannel, the .NET Framework, WinHTTP), where their parts always were
