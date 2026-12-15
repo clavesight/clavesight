@@ -122,7 +122,6 @@ func Scan(options Options) *hostreport.Report {
 	collectCertificateFiles(report, found, options.root, trusted, started) // diskcerts.go: needs both
 	collectStoreCertificates(report, trusted, started)                     // storecerts.go: Windows only
 	collectPackages(report)
-	collectSigningKeys(report, options.root, started) // signingkeys.go: needs the package manager
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
 	for _, s := range list.Hosts() {

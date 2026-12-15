@@ -29,6 +29,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/pptp"
 	"github.com/clavesight/clavesight/internal/subject/quic"
 	"github.com/clavesight/clavesight/internal/subject/schannel"
+	"github.com/clavesight/clavesight/internal/subject/signingkeys"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/tls"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
@@ -77,6 +78,7 @@ var finders = []subject.Finder{
 
 var hosts = []subject.Host{
 	installed.Subject{},
+	signingkeys.Subject{},
 	disk.Subject{},
 	cryptopolicy.Subject{},
 	openssh.Server{},

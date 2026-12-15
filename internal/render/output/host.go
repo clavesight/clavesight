@@ -90,17 +90,15 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	writeDiskSearch(&text, report.DiskSearch)
 
 	others := writeCryptographyFound(&text, report)
-	drawHosts(&text, report, true)
-	drawHosts(&text, report, false)
+	drawHosts(&text, report, placeEarly)
+	drawHosts(&text, report, placeUsual)
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
 	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows", report.Verdicts)
 	writeCertificates(&text, report.Certificates, report.Verdicts)
 	writeCertificateFiles(&text, report)
 	writeStoreCertificates(&text, report)
 	writeKeyFiles(&text, report.KeyFiles, report.Verdicts)
-	writeSigningKeys(&text, report)
-	writeSecureBoot(&text, report.SecureBoot, report.Verdicts)
-	writeKernelKeys(&text, report.KernelKeys, report.Verdicts)
+	drawHosts(&text, report, placeLate)
 	writeJava(&text, report.Java, report.PQReadiness, report.Verdicts)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
@@ -110,19 +108,40 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	return writeOut(w, &text)
 }
 
-// drawHosts draws the sections of the subjects (disk encryption, VPN
-// settings). Those that are Early come where the report first lists what
-// the machine holds, the rest after the SSH clients: the sections that are
-// not subjects yet sit between them, and the report keeps its order until
-// they are (then the order of the list is the order of the report).
-func drawHosts(text *document, report *hostreport.Report, early bool) {
+// Where a subject's section is drawn: Early where the report first lists what
+// the machine holds, Late (just before the Java installations) for the
+// sections that follow the ones that are not subjects yet, and the usual
+// place after the SSH clients for the rest. The report keeps its order until
+// every section is a subject (then the order of the list is the order of the
+// report).
+const (
+	placeEarly = iota
+	placeUsual
+	placeLate
+)
+
+// drawHosts draws the sections of the subjects that belong in one place.
+func drawHosts(text *document, report *hostreport.Report, place int) {
 	for _, s := range list.Hosts() {
-		_, isEarly := s.(subject.Early)
-		if isEarly == early && s.Present(report) {
+		if placeOf(s) == place && s.Present(report) {
 			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
 		}
 	}
 }
+
+// placeOf says where a subject's section is drawn.
+func placeOf(s subject.Host) int {
+	switch {
+	case isEarly(s):
+		return placeEarly
+	case isLate(s):
+		return placeLate
+	}
+	return placeUsual
+}
+
+func isEarly(s subject.Host) bool { _, ok := s.(subject.Early); return ok }
+func isLate(s subject.Host) bool  { _, ok := s.(subject.Late); return ok }
 
 // writeOtherFindings lists the non-compliant findings that no other
 // section shows with its verdict. Almost every finding is beside what it

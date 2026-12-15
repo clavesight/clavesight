@@ -1,10 +1,13 @@
 package subject
 
 import (
+	"time"
+
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 
 // Classifier is the policy, as a subject sees it: it asks how one thing is
@@ -191,6 +194,69 @@ type CBOM interface {
 	// post-quantum SSH key exchange (mlkem768x25519-sha256 and
 	// sntrup761x25519-sha512).
 	ProvidesPostQuantumSSH(ref string)
+
+	// AddPublicKey adds a component for a public key (or a private key, for
+	// a key file, described from its public part) and its algorithm, and
+	// gives its reference.
+	AddPublicKey(k KeyComponent) string
+
+	// AddCertificate adds a component for an X.509 certificate, with its
+	// public key and signature algorithm, and gives its reference
+	// ("certificate:<fingerprint>"). A certificate added twice is one
+	// component.
+	AddCertificate(c CertificateComponent) string
+
+	// AddMachineProperty adds a fact about the machine to its own component,
+	// after those already there, where the CBOM has no field for it.
+	AddMachineProperty(p Property)
+}
+
+// KeyComponent describes a key for the CBOM.
+type KeyComponent struct {
+	// Ref is the component's unique name ("signing-key:apt:<fingerprint>"),
+	// Name what it is called and ID a fingerprint, if there is one.
+	Ref, Name, ID string
+	// Algorithm is "RSA", "ECDSA", "Ed25519" and so on, with the size or
+	// the curve where it has one.
+	Algorithm string
+	Bits      int
+	Curve     string
+	// Expires is when the key stops being valid; zero for never or not
+	// known.
+	Expires time.Time
+	// Private says that it is a private key file, whose public part is what
+	// is described.
+	Private bool
+}
+
+// CertificateComponent describes an X.509 certificate for the CBOM.
+type CertificateComponent struct {
+	// Name is how the certificate is called; the CBOM makes one up from the
+	// subject, a host name or the fingerprint if it is empty.
+	Name, Subject, Issuer string
+	NotBefore, NotAfter   time.Time
+	// SerialNumber, SubjectKeyID and AuthorityKeyID are in hexadecimal; empty
+	// if not known. DNSNames are the names in the subject alternative name.
+	SerialNumber, SubjectKeyID, AuthorityKeyID string
+	DNSNames                                   []string
+	// Details holds the extensions, the hash without the signature and the
+	// whole certificate; nil where they are not known (public roots from a
+	// trust store).
+	Details *certinfo.CertificateDetails
+	// Key is the certificate's own public key, SignatureAlgorithm how it was
+	// signed and IssuerKey the key that signed it, if known.
+	Key                certinfo.PublicKeyReport
+	SignatureAlgorithm string
+	IssuerKey          *certinfo.PublicKeyReport
+	// Fingerprint is the SHA-256 of the certificate, in lower-case
+	// hexadecimal.
+	Fingerprint string
+	// FromTrustStore says it is a root found in the scanning machine's
+	// trust store. IssuerFingerprint is the certificate that signed it, if
+	// known, and IssuerMatch how that was found.
+	FromTrustStore    bool
+	IssuerFingerprint string
+	IssuerMatch       string
 }
 
 // ApplicationComponent describes a program that was found, for the CBOM.

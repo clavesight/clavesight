@@ -1,12 +1,11 @@
-package hostscan
+package signingkeys
 
-// The keys the machine trusts to sign the software it installs or starts
-// (host/signingkeys): package-signing keys and Secure Boot's keys. They
-// are an inventory, graded with the policy's "software-signing" rules
-// (policy/host.go), and give no readiness answer of their own (the user's
-// choice, 2026-12-13): nearly every machine has only RSA or elliptic
-// curve keys here for years to come, and only their publishers can
-// change that.
+// Collecting the keys the machine trusts to sign the software it installs or
+// starts: package-signing keys, Secure Boot's and the kernel's. They are an
+// inventory, graded with the policy's "software-signing" rules, and give no
+// readiness answer of their own (the user's choice, 2026-12-13): nearly
+// every machine has only RSA or elliptic curve keys here for years to come,
+// and only their publishers can change that.
 
 import (
 	"crypto/sha256"
@@ -23,46 +22,48 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
-	"github.com/clavesight/clavesight/internal/scan/host/signingkeys"
 )
 
-// collectSigningKeys reads the package managers' signing keys and Secure
-// Boot's.
-func collectSigningKeys(report *hostreport.Report, root string, now time.Time) {
+// Collect reads the package managers' signing keys, the kernel's and Secure
+// Boot's. It needs the package manager, which an earlier part of the scan
+// has put in the report. A key has expired if it had by the time the scan
+// started.
+func (Subject) Collect(report *hostreport.Report, root string) {
+	now := report.ScanStarted
 	if root == "" {
 		root = "/"
 	}
-	keyrings := []signingkeys.Keyring{}
-	keyrings = append(keyrings, signingkeys.AptKeyrings(root)...)
+	keyrings := []Keyring{}
+	keyrings = append(keyrings, AptKeyrings(root)...)
 	if report.PackageManager == packages.ManagerRPM && root == "/" {
 		if rpm := packages.FindRPM(report.Machine.OSID); rpm != nil {
 			imported, err := rpm.ImportedKeys()
 			if err != nil {
 				report.Problems = append(report.Problems, "Package-signing keys: "+err.Error())
 			} else if len(imported) > 0 {
-				keyrings = append(keyrings, signingkeys.Keyring{Manager: "rpm", Path: "rpm database", Inline: imported})
+				keyrings = append(keyrings, Keyring{Manager: "rpm", Path: "rpm database", Inline: imported})
 			}
 		}
 	}
-	keyrings = append(keyrings, signingkeys.RPMKeyrings(root)...)
+	keyrings = append(keyrings, RPMKeyrings(root)...)
 	if report.Machine.OS == "freebsd" || root != "/" {
-		pkg := signingkeys.PkgKeyrings(root, report.Machine.OSVersion)
+		pkg := PkgKeyrings(root, report.Machine.OSVersion)
 		keyrings = append(keyrings, pkg.Keyrings...)
 		report.UnsignedRepositories = append(report.UnsignedRepositories, pkg.Unsigned...)
 	}
 	report.SigningKeys = signingKeysFrom(root, keyrings, now)
 
 	if report.Machine.OS == "linux" {
-		report.KernelKeys = kernelKeysReport(signingkeys.ReadKernelKeys(root))
+		report.KernelKeys = kernelKeysReport(ReadKernelKeys(root))
 	}
 	if system := report.Machine.OS; system == "linux" || system == "windows" || system == "freebsd" {
-		report.SecureBoot = secureBootFrom(signingkeys.ReadSecureBoot(root), now)
+		report.SecureBoot = secureBootFrom(ReadSecureBoot(root), now)
 	}
 }
 
 // signingKeysFrom reads each keyring and lists its keys, each key once
 // with every file it was found in.
-func signingKeysFrom(root string, keyrings []signingkeys.Keyring, now time.Time) []hostreport.SigningKey {
+func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostreport.SigningKey {
 	keys := []hostreport.SigningKey{}
 	at := map[string]int{} // a key's place in keys, by manager and fingerprint
 	add := func(key hostreport.SigningKey, source hostreport.KeySource) {
@@ -100,7 +101,7 @@ func signingKeysFrom(root string, keyrings []signingkeys.Keyring, now time.Time)
 			}
 		}
 		if keyring.Manager == "pkg" { // a "pubkey" file: a PEM public key
-			algorithm, bits, curve, err := signingkeys.ReadPEMPublicKey(data)
+			algorithm, bits, curve, err := ReadPEMPublicKey(data)
 			key := hostreport.SigningKey{Manager: "pkg", Algorithm: algorithm, Bits: bits, Curve: curve}
 			if err != nil {
 				key.NotRead = "not read: " + err.Error()
@@ -108,7 +109,7 @@ func signingKeysFrom(root string, keyrings []signingkeys.Keyring, now time.Time)
 			add(key, source)
 			continue
 		}
-		found, err := signingkeys.ReadKeyring(data)
+		found, err := ReadKeyring(data)
 		if err != nil {
 			add(hostreport.SigningKey{Manager: keyring.Manager, NotRead: "not read: " + err.Error()}, source)
 		}
@@ -125,7 +126,7 @@ func signingKeysFrom(root string, keyrings []signingkeys.Keyring, now time.Time)
 }
 
 // secureBootFrom turns what was read into the report's form.
-func secureBootFrom(read *signingkeys.SecureBoot, now time.Time) *hostreport.SecureBootReport {
+func secureBootFrom(read *SecureBoot, now time.Time) *hostreport.SecureBootReport {
 	if read == nil {
 		return nil
 	}
@@ -138,12 +139,12 @@ func secureBootFrom(read *signingkeys.SecureBoot, now time.Time) *hostreport.Sec
 	case result.State == "":
 		result.State = "not read"
 	}
-	for _, name := range signingkeys.VariableOrder {
+	for _, name := range VariableOrder {
 		data, set := read.Variables[name]
 		if !set {
 			continue
 		}
-		entries, err := signingkeys.ParseSignatureLists(data)
+		entries, err := ParseSignatureLists(data)
 		if err != nil {
 			result.Note = joinNote(result.Note, name+" could not be read fully: "+err.Error())
 		}
@@ -186,7 +187,7 @@ func missing2023(keys []hostreport.SecureBootKey) bool {
 }
 
 // secureBootKey describes one certificate or bare RSA key.
-func secureBootKey(variable string, entry signingkeys.SignatureEntry, now time.Time) hostreport.SecureBootKey {
+func secureBootKey(variable string, entry SignatureEntry, now time.Time) hostreport.SecureBootKey {
 	key := hostreport.SecureBootKey{Variable: variable, Owner: entry.Owner, Kind: entry.Kind}
 	if entry.Kind == "RSA-2048" { // the 256-byte modulus alone
 		key.PublicKey = &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: new(big.Int).SetBytes(entry.Data).BitLen()}
@@ -220,7 +221,7 @@ func joinNote(note, more string) string {
 }
 
 // kernelKeysReport turns what was read into the report's form.
-func kernelKeysReport(read *signingkeys.KernelKeys) *hostreport.KernelKeysReport {
+func kernelKeysReport(read *KernelKeys) *hostreport.KernelKeysReport {
 	if read == nil {
 		return nil
 	}

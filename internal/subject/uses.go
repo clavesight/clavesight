@@ -10,6 +10,7 @@ const (
 	UseCertificateAuthorityRoot         = "certificate-authority-root"
 	UseCertificateAuthorityIntermediate = "certificate-authority-intermediate"
 	UseHybridClassical                  = "hybrid-classical"
+	UseSoftwareSigning                  = "software-signing"
 )
 
 // KeyExchangeUse gives the use for the classical key exchange of an IKE

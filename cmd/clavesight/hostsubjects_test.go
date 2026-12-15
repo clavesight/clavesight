@@ -37,7 +37,7 @@ type hostSample struct {
 var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
-var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true}
+var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true}
@@ -105,6 +105,12 @@ var hostSamples = []hostSample{
 	{"packages", "Sample Crypto Tool", func(r *hostreport.Report) {
 		r.PackageManager = "Windows installed programs"
 		r.Packages = []hostreport.Package{{Manager: "windows", Name: "Sample Crypto Tool", Version: "1.0", Publisher: "Example Ltd"}}
+	}},
+	{"signing-keys", "Sample Signing Key", func(r *hostreport.Report) {
+		r.SigningKeys = []hostreport.SigningKey{{
+			Manager: "apt", Name: "Sample Signing Key", Algorithm: "RSA", Bits: 3072, Fingerprint: "0123456789ABCDEF0123456789ABCDEF01234567",
+			TrustedBy: []hostreport.KeySource{{File: "/usr/share/keyrings/sample.gpg"}},
+		}}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{
