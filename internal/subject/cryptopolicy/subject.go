@@ -35,6 +35,7 @@ type Subject struct{}
 var (
 	_ subject.Host      = Subject{}
 	_ subject.Described = Subject{}
+	_ subject.Showing   = Subject{}
 )
 
 func (Subject) Name() string { return Name }

@@ -40,6 +40,7 @@ type Subject struct{}
 var (
 	_ subject.Host    = Subject{}
 	_ subject.Stacked = Subject{}
+	_ subject.Showing = Subject{}
 )
 
 func (Subject) Name() string { return Name }

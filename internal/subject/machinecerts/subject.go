@@ -31,6 +31,14 @@ const policyTLS = "tls"
 // Subject is the machine's own certificates.
 type Subject struct{}
 
+var (
+	_ subject.Host         = Subject{}
+	_ subject.Placed       = Subject{}
+	_ subject.AfterRunning = Subject{}
+	_ subject.Pathed       = Subject{}
+	_ subject.Showing      = Subject{}
+)
+
 // The optional parts of a host subject it takes part in: placed where the
 // section always was (after the trust stores), collected after them (the list
 // order), and told what was running.

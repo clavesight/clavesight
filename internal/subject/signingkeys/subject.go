@@ -37,8 +37,9 @@ const (
 type Subject struct{}
 
 var (
-	_ subject.Host   = Subject{}
-	_ subject.Placed = Subject{}
+	_ subject.Host    = Subject{}
+	_ subject.Placed  = Subject{}
+	_ subject.Showing = Subject{}
 )
 
 // Late says the sections come just before the Java installations (see

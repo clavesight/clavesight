@@ -1,0 +1,160 @@
+package list
+
+// A safety net for the optional interfaces of package subject.
+//
+// The shared code asks each subject whether it also does something more
+// ("subject.Showing?") and passes over one that does not. A method with a
+// misspelt name or a changed parameter therefore means "no", and the
+// feature is gone from the reports without an error. Two things guard
+// against that:
+//
+//   - beside each subject, a line such as "var _ subject.Showing =
+//     Subject{}", which does not compile if the method no longer matches;
+//   - the table in this test, which says what every subject offers, so that
+//     a removed method, or a new subject with such a line forgotten, is seen
+//     as well.
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// offers says whether a subject meets an interface.
+type offers struct {
+	name string
+	asks func(s any) bool
+}
+
+// meets makes an offers for the interface T.
+func meets[T any](name string) offers {
+	return offers{name, func(s any) bool { _, ok := s.(T); return ok }}
+}
+
+// The optional interfaces the shared code asks each kind of subject for. A
+// new one in package subject is added here too. They are listed by kind
+// because two can have the same methods: a finder's Owned has the Paths of a
+// host subject's Pathed, but nothing asks a finder for Pathed.
+var (
+	serverOptions = []offers{
+		meets[subject.Embedding]("Embedding"),
+		meets[subject.Certificated]("Certificated"),
+		meets[subject.Conditional]("Conditional"),
+		meets[subject.Ranked]("Ranked"),
+		meets[subject.Scannable]("Scannable"),
+	}
+	clientOptions = []offers{
+		meets[subject.Ranked]("Ranked"),
+	}
+	hostOptions = []offers{
+		meets[subject.Placed]("Placed"),
+		meets[subject.Described]("Described"),
+		meets[subject.BeforeSearch]("BeforeSearch"),
+		meets[subject.AfterRunning]("AfterRunning"),
+		meets[subject.Pathed]("Pathed"),
+		meets[subject.Showing]("Showing"),
+		meets[subject.Stacked]("Stacked"),
+		meets[subject.Searcher]("Searcher"),
+	}
+	finderOptions = []offers{
+		meets[subject.Placed]("Placed"),
+		meets[subject.Described]("Described"),
+		meets[subject.Showing]("Showing"),
+		meets[subject.Stacked]("Stacked"),
+		meets[subject.Trailing]("Trailing"),
+		meets[subject.Collecting]("Collecting"),
+		meets[subject.Searcher]("Searcher"),
+		meets[subject.Owned]("Owned"),
+		meets[subject.Owning]("Owning"),
+		meets[subject.Folders]("Folders"),
+		meets[subject.Drawn]("Drawn"),
+		meets[subject.Tabled]("Tabled"),
+		meets[subject.Providing]("Providing"),
+		meets[subject.Crowded]("Crowded"),
+		meets[subject.Listed]("Listed"),
+		meets[subject.Unowned]("Unowned"),
+		meets[subject.Unanswered]("Unanswered"),
+	}
+)
+
+// offered is what each subject offers, by its name. When a subject gains or
+// loses one on purpose, change its line; if this test fails and nothing was
+// meant to change, a method has been renamed or its parameters have.
+var offered = map[string]map[string][]string{
+	"servers": {
+		"vnc":        {"Embedding", "Scannable"},
+		"tls_strict": {"Embedding", "Certificated", "Conditional", "Ranked"},
+		"tls":        {"Certificated", "Ranked"},
+		"ssh":        {"Ranked", "Scannable"},
+		"ike":        {"Ranked", "Scannable"},
+		"oracle":     {"Scannable"},
+		"pptp":       {"Scannable"},
+	},
+	"clients": {
+		"tls": {"Ranked"},
+		"ssh": {"Ranked"},
+		"ike": {"Ranked"},
+	},
+	"hosts": {
+		"packages":             {},
+		"signing-keys":         {"Placed", "Showing"},
+		"trust-stores":         {"Placed", "Showing", "Searcher"},
+		"disk":                 {"Placed", "Pathed", "Showing"},
+		"crypto-policy":        {"Described", "Showing"},
+		"openssh-server":       {"Described", "Pathed", "Showing", "Stacked"},
+		"openssh-client":       {"Described", "Pathed", "Showing", "Stacked"},
+		"vpn":                  {"Pathed", "Showing"},
+		"schannel":             {"Showing", "Stacked"},
+		"dotnet-framework":     {"Described", "BeforeSearch", "Stacked"},
+		"winhttp":              {"Stacked"},
+		"windows-crypto":       {},
+		"machine-certificates": {"Placed", "AfterRunning", "Pathed", "Showing"},
+		"certificate-files":    {"Placed", "Showing", "Searcher"},
+	},
+	"finders": {
+		"library":        {"Placed", "Described", "Stacked", "Trailing", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Listed", "Unowned", "Unanswered"},
+		"java":           {"Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Unowned"},
+		"java-library":   {"Stacked", "Owned", "Tabled", "Listed"},
+		"dotnet-program": {"Stacked", "Tabled"},
+		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded"},
+	},
+}
+
+func TestEachSubjectOffersWhatItShould(t *testing.T) {
+	check(t, "servers", Servers(), serverOptions)
+	check(t, "clients", Clients(), clientOptions)
+	check(t, "hosts", Hosts(), hostOptions)
+	check(t, "finders", Finders(), finderOptions)
+}
+
+// check compares what each subject of one kind offers with the table, and
+// makes sure that every interface is offered by one of them: otherwise the
+// shared code asks for something nobody does.
+func check[S interface{ Name() string }](t *testing.T, kind string, subjects []S, options []offers) {
+	t.Helper()
+	used := map[string]bool{}
+	for _, s := range subjects {
+		got := []string{}
+		for _, option := range options {
+			if option.asks(s) {
+				got = append(got, option.name)
+				used[option.name] = true
+			}
+		}
+		want, listed := offered[kind][s.Name()]
+		if !listed {
+			t.Errorf("%s: %q is not in the table of this test: add it, with %q", kind, s.Name(), got)
+			continue
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q offers %q, but should offer %q", kind, s.Name(), got, want)
+		}
+	}
+	for _, option := range options {
+		// Only a finder needs Showing to be possible: none uses it today.
+		if !used[option.name] && !(kind == "finders" && option.name == "Showing") {
+			t.Errorf("%s: no subject offers %s", kind, option.name)
+		}
+	}
+}
