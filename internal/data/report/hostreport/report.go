@@ -529,7 +529,7 @@ type DotNetFramework struct {
 }
 
 // DotNetProgram is a .NET Framework program, found by the disk search (see
-// package host/dotnetprog), that will not use TLS 1.3 and so not ML-KEM:
+// package subject/dotnetprog), that will not use TLS 1.3 and so not ML-KEM:
 // programs that can are not listed.
 type DotNetProgram struct {
 	Path   string `json:"path"`

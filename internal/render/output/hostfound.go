@@ -153,9 +153,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			}
 		}
 	}
-	for _, d := range report.DotNetPrograms {
-		verdicts[d.Path] = column(hostreport.PartDotNetProgram, d.Path, nil)
-	}
 	for _, l := range report.JavaLibraries {
 		if verdict := column(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l), nil); hostreport.IsBouncyCastleTLS(l) && verdict != "" {
 			verdicts[hostreport.JavaLibraryPath(l)] = verdict
@@ -409,9 +406,6 @@ func tableFindings(report *hostreport.Report, lines []string) []string {
 			if tabled, ok := finder.(subject.Tabled); ok {
 				items = append(items, tabled.TableItems(report)...)
 			}
-		}
-		for _, d := range report.DotNetPrograms {
-			items = append(items, hostreport.DotNetItem(d))
 		}
 	}
 	kept := []string{}

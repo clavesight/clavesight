@@ -241,12 +241,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		parts = append(parts, part)
 	}
 
-	// .NET Framework programs that will not use TLS 1.3: one entry each.
-	for _, d := range report.DotNetPrograms {
-		parts = append(parts, readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: ".NET Framework program " + filepath.Base(d.Path),
-			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why}, usedFile: d.Path})
-	}
-	for _, finder := range list.Finders() { // the finders: Go programs
+	for _, finder := range list.Finders() { // the finders: .NET Framework programs, Go programs
 		if stacked, ok := finder.(subject.Stacked); ok {
 			for _, part := range stacked.Stacks(report) {
 				parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})

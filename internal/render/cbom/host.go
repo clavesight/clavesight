@@ -66,9 +66,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 	for _, f := range list.Finders() { // the finders: Go programs
 		f.AddToCBOM(report, b)
 	}
-	for _, d := range report.DotNetPrograms {
-		b.add(dotNetComponent(d))
-	}
 	for _, l := range report.JavaLibraries {
 		b.add(javaLibraryComponent(l))
 	}
@@ -715,22 +712,6 @@ func javaComponent(j hostreport.Java) Component {
 		Description: j.Vendor,
 		Purl:        purl,
 		Properties:  properties,
-	}
-}
-
-// dotNetComponent describes one .NET Framework program that stays below
-// TLS 1.3.
-func dotNetComponent(d hostreport.DotNetProgram) Component {
-	properties := []Property{
-		{"clavesight:path", d.Path},
-		{"clavesight:built-for", ".NET Framework " + d.Target},
-		{"clavesight:why", d.Why},
-	}
-	return Component{
-		Type:       "application",
-		BOMRef:     "dotnet:" + d.Path,
-		Name:       baseName(d.Path),
-		Properties: properties,
 	}
 }
 
