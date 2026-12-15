@@ -15,6 +15,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
@@ -99,11 +100,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		}
 		rows = append(rows, []string{"Post-quantum:", d.AnswerText(c.PostQuantum) + " (" + c.Why + ")"})
 		d.Table(4, rows)
-		rows = [][]string{}
+		names := []string{}
 		for _, a := range c.KeyExchange {
-			rows = append(rows, []string{a.Name + " (key exchange)", d.VerdictCell(v.Of(hostreport.PartVPNKex, a.Name))})
+			names = append(names, a.Name)
 		}
-		if len(rows) > 0 {
+		if rows := layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartVPNKex); len(rows) > 0 {
 			d.NamedTable(6, d.AlgorithmColumns(), rows)
 		}
 	}
@@ -118,11 +119,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 			rows = append(rows, []string{"Post-quantum:", d.AnswerText(t.PostQuantum) + " (" + t.Why + ")"})
 		}
 		d.Table(4, rows)
-		rows = [][]string{}
+		names := []string{}
 		for _, a := range t.KeyExchange {
-			rows = append(rows, []string{a.Name + " (key exchange)", d.VerdictCell(v.Of(hostreport.PartWireGuardKex, a.Name))})
+			names = append(names, a.Name)
 		}
-		d.NamedTable(6, d.AlgorithmColumns(), rows)
+		d.NamedTable(6, d.AlgorithmColumns(), layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartWireGuardKex))
 	}
 	if len(vpn.NotRead) > 0 {
 		d.Line(2, "Not readable (run as root to read them): "+strings.Join(vpn.NotRead, ", "))

@@ -37,50 +37,82 @@ type Findings interface {
 // `output`) is the same for plain text, Markdown and a web page, so a
 // subject never sees which: it asks for a heading, a table or a line, and
 // the layout rules in `output` decide how each looks.
+//
+// # What belongs here, and what does not
+//
+// A method is here only when the format changes how the thing looks. That
+// gives three groups, and no others:
+//
+//   - Text: the pieces a section is made of (headings, tables, lines).
+//   - Standard blocks: the pieces every report has in the same place (the
+//     summary lines, the findings, the notes and problems), whose look is
+//     output's decision.
+//   - Wording: how a verdict or an answer is written in a table cell,
+//     which differs by format (marks in a web page, words in plain text).
+//
+// Anything built from these, such as a table of algorithms with their
+// verdicts, is not a method: it is a function in package layout, written
+// once on top of Drawing and shared by every subject. So Drawing does not
+// grow with the number of subjects, only when a new kind of output is
+// needed, and a subject's layout is never copied from another's.
 type Drawing interface {
 	// Section starts a section of a server's report, with the sentence
-	// saying what it covers.
+	// saying what it covers. Heading starts a section of a host report,
+	// Subheading a part of one, and Explain writes the sentence under a
+	// heading that says what it is about, for a reader new to the subject.
 	Section(title, sentence string)
-
-	// Heading starts a section of a host report, and Subheading a part of
-	// one; Explain writes the sentence under a heading that says what it
-	// is about, for a reader new to the subject.
 	Heading(title string)
 	Subheading(title string)
 	Explain(sentence string)
 
 	// Table writes rows of two columns, a name and a value, indented by
-	// that many spaces in plain text. NamedTable writes rows of several
-	// columns under the given column names. Line writes one line of text.
+	// that many spaces in plain text. HeadedTable is a table whose first
+	// row is the column names. NamedTable writes rows of several columns
+	// under the given column names.
 	Table(indent int, rows [][]string)
+	HeadedTable(indent int, rows [][]string)
 	NamedTable(indent int, names []string, rows [][]string)
+
+	// Line writes one line of text. Label introduces the table or list
+	// below it. Note writes a line that explains the report rather than
+	// reports a finding (grey on a web page), indented like a table in
+	// plain text (NoteAt: by that many spaces). Bullet writes one bullet
+	// point.
 	Line(indent int, text string)
+	Label(indent int, text string)
+	Note(text string)
+	NoteAt(indent int, text string)
+	Bullet(text string)
 
 	// Summary writes the two lines at the top of a server's report, and
-	// Findings the policy's summary lists below them and the scan's own
-	// problems.
+	// Findings the policy's summary lists below them with the scan's own
+	// problems. Notes writes the scan's notes together with the policy's
+	// (v's), and Problems the scan's problems, as the lists at the end.
 	Summary(s Summary)
 	Findings(v *judgement.Report, problems []string)
-
-	// Notes writes the scan's notes together with the policy's (v's), and
-	// Problems the scan's problems, as the lists at the end of a report.
 	Notes(notes []string, v *judgement.Report)
 	Problems(problems []string)
 
-	// VerdictSuffix is the text added after a value to show its verdict,
-	// and VerdictCell what goes in a verdict column (both empty if the
-	// item was not judged). AnswerText turns a readiness answer into words.
+	// VerdictSuffix is the text added after a value to show its verdict
+	// ("RSA 2048 bits [acceptable]"), and VerdictCell what goes in a
+	// verdict column; both are empty if the item was not judged.
+	// NotAssessed is what stands in a verdict column for something the
+	// policy did not judge. RootVerdict shows a root key's verdict with the
+	// reason only when it needs attention, and PolicyColumn a host row's
+	// verdict with what else the program allows that the policy does not.
 	VerdictSuffix(v judgement.Verdict) string
 	VerdictCell(v judgement.Verdict) string
-	AnswerText(answer string) string
+	NotAssessed(reason string) string
+	RootVerdict(v judgement.Verdict) string
+	PolicyColumn(v judgement.Verdict, also []string) string
 
-	// YesNo writes a true or false as "yes" or "no", and NoneIfEmpty an
-	// empty value as "(none)": every report writes them the same way.
+	// AnswerText turns a readiness answer into words. YesNo writes a true
+	// or false as "yes" or "no", and NoneIfEmpty an empty value as
+	// "(none)": every report writes them the same way. AlgorithmColumns
+	// are the column names of a table of algorithms and their verdicts.
+	AnswerText(answer string) string
 	YesNo(value bool) string
 	NoneIfEmpty(value string) string
-
-	// AlgorithmColumns are the column names for a table of algorithms and
-	// their verdicts.
 	AlgorithmColumns() []string
 }
 
