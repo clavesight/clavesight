@@ -6,6 +6,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"slices"
 	"strings"
@@ -31,9 +32,9 @@ func failed(err error) {
 // or the built-in one if none was.
 func loadPolicy(path string) *policy.Policy {
 	if path == "" {
-		return policy.Default()
+		return policy.Default(list.All())
 	}
-	loaded, err := policy.Load(path)
+	loaded, err := policy.Load(path, list.All())
 	if err != nil {
 		usageError(err)
 	}

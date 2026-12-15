@@ -6,6 +6,7 @@ package output
 // change to one, that breaks the rules is caught.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -36,21 +37,21 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 	tls := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}}, Problems: []string{}}
 	server := func(report netreport.Server) string {
 		var out strings.Builder
-		if err := WriteText(&out, &report); err != nil {
+		if err := WriteText(list.All(), &out, &report); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
 	}
 	client := func(report *netreport.Client) string {
 		var out strings.Builder
-		if err := WriteClientText(&out, report); err != nil {
+		if err := WriteClientText(list.All(), &out, report); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
 	}
 	host := func() string {
 		var out strings.Builder
-		if err := WriteHostText(&out, &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}); err != nil {
+		if err := WriteHostText(list.All(), &out, &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()

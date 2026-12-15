@@ -29,6 +29,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"net"
 	"strings"
 	"time"
@@ -133,7 +134,7 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 		options.Timeout = 5 * time.Second
 	}
 	if options.Policy == nil {
-		options.Policy = policy.Default()
+		options.Policy = policy.Default(list.All())
 	}
 	if options.Protocol == "" {
 		options.Protocol = ProtocolAuto
@@ -315,7 +316,7 @@ func isPostgresRequest(code uint32) bool {
 // reported again.
 func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Client) error) error {
 	if options.Policy == nil {
-		options.Policy = policy.Default()
+		options.Policy = policy.Default(list.All())
 	}
 	how := "chosen by user"
 	if options.Protocol != ProtocolIKE {

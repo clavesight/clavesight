@@ -198,15 +198,15 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			sample.fill(report)
 			// Judge and assess first, as a scan and -from do.
 			report.PQReadiness = hostscan.Assess(report)
-			report.Verdicts = policy.Default().JudgeHost(report)
+			report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 			bare := emptyHost()
 			bare.PQReadiness = hostscan.Assess(bare)
-			bare.Verdicts = policy.Default().JudgeHost(bare)
+			bare.Verdicts = policy.Default(list.All()).JudgeHost(bare)
 
 			for name, write := range map[string]func(*bytes.Buffer, *hostreport.Report) error{
-				"text":     func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostText(b, r) },
-				"Markdown": func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostMarkdown(b, r) },
-				"HTML":     func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostHTML(b, r) },
+				"text":     func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostText(list.All(), b, r) },
+				"Markdown": func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostMarkdown(list.All(), b, r) },
+				"HTML":     func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostHTML(list.All(), b, r) },
 			} {
 				var empty, filled bytes.Buffer
 				if err := write(&empty, bare); err != nil {
@@ -218,7 +218,7 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 				checkMarker(t, name+" report", sample.marker, empty.String(), filled.String())
 			}
 			if !notInCBOM[sample.subject] {
-				checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildHost(bare)), asJSON(t, cbom.BuildHost(report)))
+				checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildHost(list.All(), bare)), asJSON(t, cbom.BuildHost(list.All(), report)))
 			}
 
 			if !unjudgedSubjects[sample.subject] && !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
@@ -258,9 +258,9 @@ func TestFindingsAreNotListedTwice(t *testing.T) {
 			report := emptyHost()
 			sample.fill(report)
 			report.PQReadiness = hostscan.Assess(report)
-			report.Verdicts = policy.Default().JudgeHost(report)
+			report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 			var text bytes.Buffer
-			if err := output.WriteHostText(&text, report); err != nil {
+			if err := output.WriteHostText(list.All(), &text, report); err != nil {
 				t.Fatal(err)
 			}
 			if _, again, found := strings.Cut(text.String(), "OTHER NON-COMPLIANT FINDINGS"); found {

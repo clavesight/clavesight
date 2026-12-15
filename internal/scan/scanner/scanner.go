@@ -145,7 +145,7 @@ func Scan(options Options) (*netreport.Server, error) {
 		options.Timeout = 5 * time.Second
 	}
 	if options.Policy == nil {
-		options.Policy = policy.Default()
+		options.Policy = policy.Default(list.All())
 	}
 
 	// Look the host up once, so every connection goes to the same machine

@@ -15,7 +15,7 @@
 package estate
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject"
 	"slices"
 	"sort"
 	"strings"
@@ -118,7 +118,7 @@ func CountItems(items []Item) Count {
 }
 
 // Build makes the report from the newest records (results.Latest).
-func Build(servers, clients, hosts []results.Record, failed []string, source string) *Report {
+func Build(subjects subject.Set, servers, clients, hosts []results.Record, failed []string, source string) *Report {
 	report := &Report{
 		Source:     source,
 		Made:       time.Now().UTC(),
@@ -168,7 +168,7 @@ func Build(servers, clients, hosts []results.Record, failed []string, source str
 		// the readiness report shows which of them needs work.
 		name := results.ServerLabel(record)
 		addLine := func(server *netreport.Server, label string) {
-			item := serverItem(server)
+			item := serverItem(subjects, server)
 			item.Name, item.Site, item.Checked = label, record.Site, record.SavedAt
 			target := server.Target
 			local := results.IsLocal(target.Host) || results.IsLocal(target.IPAddress)
@@ -193,7 +193,7 @@ func Build(servers, clients, hosts []results.Record, failed []string, source str
 	}
 
 	for _, record := range clients {
-		item := clientItem(record.Client)
+		item := clientItem(subjects, record.Client)
 		item.Name, item.Site, item.Checked = results.ClientLabel(record), record.Site, record.SavedAt
 		address := record.Client.Client.IPAddress
 		link(&item, record, address, results.IsLocal(address), false)
@@ -228,12 +228,12 @@ func worstFirst(items []Item) {
 }
 
 // serverItem answers for one server scan.
-func serverItem(server *netreport.Server) Item {
+func serverItem(subjects subject.Set, server *netreport.Server) Item {
 	item := Item{Service: server.Service}
 	reason := "the report has no results"
 	item.Answer = Unknown
 	// The protocols that are subjects answer for themselves.
-	for _, s := range list.All().Servers {
+	for _, s := range subjects.Servers {
 		if s.Present(server) {
 			answer := s.Readiness(server)
 			if len(answer.Reasons) > 0 {

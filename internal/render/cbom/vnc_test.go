@@ -1,6 +1,7 @@
 package cbom
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestVNCWithTLSHasBoth(t *testing.T) {
 	}
 
 	found := map[string]bool{}
-	for _, component := range Build(report).Components {
+	for _, component := range Build(list.All(), report).Components {
 		found[component.BOMRef] = true
 	}
 	for _, ref := range []string{"protocol:VNC", "algorithm:vnc:RSA-3072 (VNC RSA-AES)", "protocol:TLS 1.3"} {

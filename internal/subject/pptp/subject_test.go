@@ -5,6 +5,7 @@ package pptp_test
 // holds PPTP.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 // TestJudge checks that a detected PPTP server is classified through its
 // primitive, and that nothing is classified when none is found.
 func TestJudge(t *testing.T) {
-	p := policy.Default()
+	p := policy.Default(list.All())
 
 	found := &netreport.Server{PPTP: &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.AllPrimitives()}}
 	verdicts := p.JudgeServer(found).Of("pptp")

@@ -1,6 +1,7 @@
 package schannel_test
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -46,7 +47,7 @@ func sampleSChannel() *schannel.SChannel {
 
 func TestDescribeAndJudge(t *testing.T) {
 	report := &hostreport.Report{SChannel: schannel.Describe(sampleSChannel())}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	class := func(report *hostreport.Report, part, item string) string {
 		return report.Verdicts.Of(part, item).Classification
 	}

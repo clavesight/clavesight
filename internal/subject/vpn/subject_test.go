@@ -5,6 +5,7 @@ package vpn_test
 // holds this subject.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestJudgeKeyExchanges(t *testing.T) {
 			KeyExchange: []hostreport.Algorithm{{Name: "X25519", Primitives: []string{"X25519"}}},
 		}},
 	}}
-	verdicts := policy.Default().JudgeHost(report)
+	verdicts := policy.Default(list.All()).JudgeHost(report)
 
 	if got := verdicts.Of(hostreport.PartVPNKex, "MODP-2048").Classification; got == "" {
 		t.Errorf("the IPsec key exchange was not judged")

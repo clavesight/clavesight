@@ -5,6 +5,7 @@ package oracle_test
 // Oracle Net.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 // TestJudge checks that a detected Oracle listener is classified through its
 // primitive, and that nothing is classified when none is found.
 func TestJudge(t *testing.T) {
-	p := policy.Default()
+	p := policy.Default(list.All())
 
 	found := &netreport.Server{Oracle: &oraclereport.Report{ListenerDetected: true, Encryption: "NNE or none", Primitives: oraclereport.AllPrimitives()}}
 	verdicts := p.JudgeServer(found).Of("oracle")

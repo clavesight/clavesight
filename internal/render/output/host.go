@@ -7,7 +7,6 @@ package output
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
 	"strconv"
@@ -17,21 +16,21 @@ import (
 )
 
 // WriteHostText writes one host report as plain text.
-func WriteHostText(w io.Writer, report *hostreport.Report) error {
-	return writeHost(w, report, &document{})
+func WriteHostText(subjects subject.Set, w io.Writer, report *hostreport.Report) error {
+	return writeHost(w, report, &document{subjects: subjects})
 }
 
 // WriteHostMarkdown writes one host report as Markdown.
-func WriteHostMarkdown(w io.Writer, report *hostreport.Report) error {
+func WriteHostMarkdown(subjects subject.Set, w io.Writer, report *hostreport.Report) error {
 	// The host report is long, so it starts with a table of contents.
-	return writeHost(w, report, &document{markdown: true, contents: true, contentsAt: -1})
+	return writeHost(w, report, &document{subjects: subjects, markdown: true, contents: true, contentsAt: -1})
 }
 
 // WriteHostHTML writes one host report as a web page.
-func WriteHostHTML(w io.Writer, report *hostreport.Report) error {
+func WriteHostHTML(subjects subject.Set, w io.Writer, report *hostreport.Report) error {
 	// The host report is long, so its page starts with a table of
 	// contents.
-	return writeHost(w, report, &document{html: true, contents: true, contentsAt: -1})
+	return writeHost(w, report, &document{subjects: subjects, html: true, contents: true, contentsAt: -1})
 }
 
 // writeHost writes one host report into text, which says whether it is to
@@ -105,12 +104,12 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 // one, that belong in one place. Most are drawn after the SSH clients; some
 // keep the place they always had among the others (subject.Placed).
 func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
-	for _, s := range list.All().Hosts {
+	for _, s := range text.subjects.Hosts {
 		if subject.PlaceOf(s) == place && s.Present(report) {
 			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
 		}
 	}
-	for _, finder := range list.All().Finders { // drawn whether or not anything was found
+	for _, finder := range text.subjects.Finders { // drawn whether or not anything was found
 		if drawn, ok := finder.(subject.Drawn); ok && subject.PlaceOf(finder) == place {
 			drawn.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
 		}
@@ -128,8 +127,8 @@ func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
 func writeOtherFindings(text *document, report *hostreport.Report) {
 	other := func(lines []string) []string {
 		kept := []string{}
-		for _, line := range tableFindings(report, lines) {
-			if !shownInItsSection(line) {
+		for _, line := range tableFindings(text.subjects, report, lines) {
+			if !shownInItsSection(text.subjects, line) {
 				kept = append(kept, line)
 			}
 		}
@@ -144,7 +143,7 @@ func writeOtherFindings(text *document, report *hostreport.Report) {
 // the section about it. Each subject and finder that shows its findings
 // says how they are named (subject.Showing), so a new kind needs nothing
 // here.
-func shownInItsSection(finding string) bool {
+func shownInItsSection(subjects subject.Set, finding string) bool {
 	showing := func(shown subject.Shown) bool {
 		for _, start := range shown.Starts {
 			if strings.HasPrefix(finding, start) {
@@ -158,12 +157,12 @@ func shownInItsSection(finding string) bool {
 		}
 		return false
 	}
-	for _, s := range list.All().Hosts {
+	for _, s := range subjects.Hosts {
 		if shows, ok := s.(subject.Showing); ok && showing(shows.Shown()) {
 			return true
 		}
 	}
-	for _, finder := range list.All().Finders {
+	for _, finder := range subjects.Finders {
 		if shows, ok := finder.(subject.Showing); ok && showing(shows.Shown()) {
 			return true
 		}

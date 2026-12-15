@@ -15,7 +15,7 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject"
 	"html"
 	"io"
 
@@ -33,15 +33,15 @@ type Part struct {
 }
 
 // WriteCombinedHTML writes several reports as one web page.
-func WriteCombinedHTML(w io.Writer, parts []Part) error {
-	text := document{html: true}
+func WriteCombinedHTML(subjects subject.Set, w io.Writer, parts []Part) error {
+	text := document{subjects: subjects, html: true}
 	writeCombined(&text, parts)
 	return writeOut(w, &text)
 }
 
 // WriteCombinedMarkdown writes several reports as one Markdown document.
-func WriteCombinedMarkdown(w io.Writer, parts []Part) error {
-	text := document{markdown: true}
+func WriteCombinedMarkdown(subjects subject.Set, w io.Writer, parts []Part) error {
+	text := document{subjects: subjects, markdown: true}
 	writeCombined(&text, parts)
 	return writeOut(w, &text)
 }
@@ -81,7 +81,7 @@ func writeCombined(text *document, parts []Part) {
 	var rows [][]string
 	var linked []bool // whether the row has a report to link to
 	for _, part := range parts {
-		name, kind, sum := partSummary(part)
+		name, kind, sum := partSummary(text.subjects, part)
 		rows = append(rows, []string{name, kind, summaryValue(sum.harvest), summaryValue(sum.status)})
 		linked = append(linked, part.Server != nil || part.Client != nil)
 	}
@@ -99,7 +99,7 @@ func writeCombined(text *document, parts []Part) {
 		if part.Server == nil && part.Client == nil {
 			continue
 		}
-		name, _, _ := partSummary(part)
+		name, _, _ := partSummary(text.subjects, part)
 		partHeading(text, number+1, name)
 		if part.Server != nil {
 			writeReport(text, part.Server)
@@ -111,14 +111,14 @@ func writeCombined(text *document, parts []Part) {
 
 // partSummary gives the overview row of a part: its name, its service
 // (servers) or protocol (clients), and its two summary lines.
-func partSummary(part Part) (name, kind string, sum overview) {
+func partSummary(subjects subject.Set, part Part) (name, kind string, sum overview) {
 	switch {
 	case part.Server != nil:
 		target := part.Server.Target
-		return target.Host + " port " + target.Port, part.Server.Service, serverSummary(part.Server)
+		return target.Host + " port " + target.Port, part.Server.Service, serverSummary(subjects, part.Server)
 	case part.Client != nil:
 		client := part.Client.Client
-		return client.IPAddress + " port " + client.Port, clientProtocolText(part.Client), clientSummary(part.Client)
+		return client.IPAddress + " port " + client.Port, clientProtocolText(part.Client), clientSummary(subjects, part.Client)
 	}
 	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", status: "unknown"}
 }
@@ -129,9 +129,9 @@ func partSummary(part Part) (name, kind string, sum overview) {
 // one; for a followed redirect, the server scanned, not the one it
 // points to). A web server's lines cover the QUIC (HTTP/3) service it
 // advertised as well, if that was scanned (see withQUIC).
-func serverSummary(report *netreport.Server) overview {
+func serverSummary(subjects subject.Set, report *netreport.Server) overview {
 	// The protocols that are subjects give their own.
-	for _, s := range list.All().Servers {
+	for _, s := range subjects.Servers {
 		if s.Present(report) {
 			summary := s.Summary(report)
 			return overview{harvest: summary.Harvest, status: summary.Status}
@@ -142,9 +142,9 @@ func serverSummary(report *netreport.Server) overview {
 
 // clientSummary gives the summary lines of a client's report, or
 // "unknown" for a client that could not be read.
-func clientSummary(report *netreport.Client) overview {
+func clientSummary(subjects subject.Set, report *netreport.Client) overview {
 	// The protocols that are subjects give their own.
-	for _, s := range list.All().Clients {
+	for _, s := range subjects.Clients {
 		if s.Present(report) {
 			summary := s.Summary(report)
 			return overview{harvest: summary.Harvest, status: summary.Status}

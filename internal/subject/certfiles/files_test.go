@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -93,7 +94,7 @@ func TestCertificateFiles(t *testing.T) {
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}},
 		RefusedCAs: map[string]string{truststore.Fingerprint(refusedCert): "/etc/ssl/untrusted/refused.pem"}}
 	certfiles.CollectCertificateFiles(report, found, "/", trusted, time.Now())
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	byPath := map[string][]hostreport.CertificateFile{}
 	for _, c := range report.CertificateFiles {

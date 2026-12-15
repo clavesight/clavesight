@@ -30,6 +30,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"net"
 	"os"
@@ -129,9 +130,9 @@ func netCommand(args []string) {
 // with an overview table.
 func printCombined(parts []output.Part, format string) error {
 	if format == formatHTML {
-		return output.WriteCombinedHTML(os.Stdout, parts)
+		return output.WriteCombinedHTML(list.All(), os.Stdout, parts)
 	}
-	return output.WriteCombinedMarkdown(os.Stdout, parts)
+	return output.WriteCombinedMarkdown(list.All(), os.Stdout, parts)
 }
 
 // printServerReport prints one server report in the chosen format: text,
@@ -218,13 +219,13 @@ func writeServer(w io.Writer, report *netreport.Server, format string, compact b
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	case formatCBOM:
-		return writeJSON(w, cbom.Build(report), compact)
+		return writeJSON(w, cbom.Build(list.All(), report), compact)
 	case formatMarkdown:
-		return output.WriteMarkdown(w, report)
+		return output.WriteMarkdown(list.All(), w, report)
 	case formatHTML:
-		return output.WriteHTML(w, report)
+		return output.WriteHTML(list.All(), w, report)
 	}
-	return output.WriteText(w, report)
+	return output.WriteText(list.All(), w, report)
 }
 
 func writeClient(w io.Writer, report *netreport.Client, format string, compact bool) error {
@@ -232,13 +233,13 @@ func writeClient(w io.Writer, report *netreport.Client, format string, compact b
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	case formatCBOM:
-		return writeJSON(w, cbom.BuildClient(report), compact)
+		return writeJSON(w, cbom.BuildClient(list.All(), report), compact)
 	case formatMarkdown:
-		return output.WriteClientMarkdown(w, report)
+		return output.WriteClientMarkdown(list.All(), w, report)
 	case formatHTML:
-		return output.WriteClientHTML(w, report)
+		return output.WriteClientHTML(list.All(), w, report)
 	}
-	return output.WriteClientText(w, report)
+	return output.WriteClientText(list.All(), w, report)
 }
 
 func writeHost(w io.Writer, report *hostreport.Report, format string, compact bool) error {
@@ -246,13 +247,13 @@ func writeHost(w io.Writer, report *hostreport.Report, format string, compact bo
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	case formatCBOM:
-		return writeJSON(w, cbom.BuildHost(report), compact)
+		return writeJSON(w, cbom.BuildHost(list.All(), report), compact)
 	case formatMarkdown:
-		return output.WriteHostMarkdown(w, report)
+		return output.WriteHostMarkdown(list.All(), w, report)
 	case formatHTML:
-		return output.WriteHostHTML(w, report)
+		return output.WriteHostHTML(list.All(), w, report)
 	}
-	return output.WriteHostText(w, report)
+	return output.WriteHostText(list.All(), w, report)
 }
 
 // judgeRecords judges every record read from a results file with the
@@ -279,20 +280,20 @@ func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) 
 func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool, securityPolicy *policy.Policy) error {
 	judgeRecords(servers, clients, hosts, securityPolicy)
 	if format == formatCBOM {
-		return writeJSON(w, cbom.BuildEnvironment(servers, clients, hosts, failed, source), compact)
+		return writeJSON(w, cbom.BuildEnvironment(list.All(), servers, clients, hosts, failed, source), compact)
 	}
-	report := estate.Build(servers, clients, hosts, failed, source)
+	report := estate.Build(list.All(), servers, clients, hosts, failed, source)
 	switch format {
 	case formatHTML:
 		return output.WriteReadinessHTML(w, report)
 	case formatCSV:
 		return output.WriteReadinessCSV(w, report)
 	case formatMarkdown:
-		return output.WriteReadinessMarkdown(w, report)
+		return output.WriteReadinessMarkdown(list.All(), w, report)
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	}
-	return output.WriteReadinessText(w, report)
+	return output.WriteReadinessText(list.All(), w, report)
 }
 
 // listen runs listening mode: it waits for clients on address and prints

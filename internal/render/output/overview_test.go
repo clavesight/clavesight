@@ -2,6 +2,7 @@ package output
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -123,7 +124,7 @@ func TestSummariseClients(t *testing.T) {
 		{"hybrid and classical", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybrid, classicalGroup}, ProtocolVersions: tls13}, "partly protected", "not yet"},
 	}
 	for _, c := range tlsCases {
-		got := clientSummary(&netreport.Client{TLS: c.report})
+		got := clientSummary(list.All(), &netreport.Client{TLS: c.report})
 		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
 			t.Errorf("TLS %s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
 		}
@@ -131,7 +132,7 @@ func TestSummariseClients(t *testing.T) {
 
 	mlkem := sshreport.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
 	curve := sshreport.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
-	got := clientSummary(&netreport.Client{SSH: &sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{mlkem, curve}}})
+	got := clientSummary(list.All(), &netreport.Client{SSH: &sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{mlkem, curve}}})
 	if !strings.HasPrefix(got.harvest, "partly protected") {
 		t.Errorf("SSH client: got %q", got.harvest)
 	}
@@ -152,7 +153,7 @@ func TestSummariseClients(t *testing.T) {
 		{"IKEv1", &ikereport.ClientReport{Version: "IKEv1"}, "exposed (IKEv1"},
 	}
 	for _, c := range ikeCases {
-		if got := clientSummary(&netreport.Client{IKE: c.report}); !strings.HasPrefix(got.harvest, c.harvest) {
+		if got := clientSummary(list.All(), &netreport.Client{IKE: c.report}); !strings.HasPrefix(got.harvest, c.harvest) {
 			t.Errorf("IKE %s: got %q, want %q", c.name, got.harvest, c.harvest)
 		}
 	}

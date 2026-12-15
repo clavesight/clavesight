@@ -27,14 +27,13 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/mdtext"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // WriteText writes the report as plain text.
-func WriteText(w io.Writer, report *netreport.Server) error {
+func WriteText(subjects subject.Set, w io.Writer, report *netreport.Server) error {
 	// Build the whole text first, then write it in one go. This keeps the
 	// functions below simple: they never have to check for write errors.
-	var text document
+	text := document{subjects: subjects}
 	writeReport(&text, report)
 	return writeOut(w, &text)
 }
@@ -73,6 +72,10 @@ type document struct {
 	// written (combined.go): each is under a heading naming its server or
 	// client, so its own title is left out.
 	combined bool
+
+	// subjects are what draws each protocol's and each section's part of
+	// the report (see subject.Set).
+	subjects subject.Set
 }
 
 // writeOut writes a finished report, with any control characters left in
@@ -104,7 +107,7 @@ func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
 	v := serverVerdicts(report)
 	// The protocols that are subjects draw themselves.
-	for _, s := range list.All().Standalone(report) {
+	for _, s := range text.subjects.Standalone(report) {
 		s.Draw(report, v.Of(s.Name()), v, drawing{text})
 	}
 	if report.HTTPS != nil {

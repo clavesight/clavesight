@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,7 +20,7 @@ func TestUnusedRules(t *testing.T) {
 	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := Load(file)
+	p, err := Load(file, list.All())
 	if err != nil {
 		t.Fatal(err)
 	}

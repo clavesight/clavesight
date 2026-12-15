@@ -5,6 +5,7 @@ package disk_test
 // holds this subject.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func volume() hostreport.EncryptedVolume {
 // that a passphrase is not judged.
 func TestJudge(t *testing.T) {
 	report := &hostreport.Report{DiskEncryption: &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{volume()}}}
-	verdicts := policy.Default().JudgeHost(report)
+	verdicts := policy.Default(list.All()).JudgeHost(report)
 
 	if verdicts.Of(hostreport.PartDiskVolume, "/dev/sda3").Classification == "" {
 		t.Errorf("the data cipher was not judged")

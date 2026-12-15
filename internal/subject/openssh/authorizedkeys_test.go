@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -64,7 +65,7 @@ func TestAuthorizedKeys(t *testing.T) {
 
 	a := openssh.ReadAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "", true)
 	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	if a.Users != 3 || a.Keys != 6 {
 		t.Errorf("users %d, keys %d", a.Users, a.Keys)
@@ -123,7 +124,7 @@ func TestAuthorizedKeys(t *testing.T) {
 }
 
 func TestIsPoorKey(t *testing.T) {
-	p := policy.Default()
+	p := policy.Default(list.All())
 	for _, c := range []struct {
 		algorithm string
 		bits      int

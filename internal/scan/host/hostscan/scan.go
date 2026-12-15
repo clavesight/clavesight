@@ -52,7 +52,7 @@ type Options struct {
 func Scan(options Options) *hostreport.Report {
 	started := time.Now()
 	if options.Policy == nil {
-		options.Policy = policy.Default()
+		options.Policy = policy.Default(list.All())
 	}
 
 	// On Windows the root stays empty: file paths there start with a

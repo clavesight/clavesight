@@ -3,6 +3,7 @@ package cbom
 import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func TestLinkHosts(t *testing.T) {
 		server("bridge-away", "192.168.122.1", "", "9"), // inside machine 4, scanned from elsewhere
 		server("bridge-own", "192.168.122.1", "", "4"),
 	}
-	bom := BuildEnvironment(servers, nil, hosts, nil, "results.jsonl")
+	bom := BuildEnvironment(list.All(), servers, nil, hosts, nil, "results.jsonl")
 
 	for i, want := range []string{"host:machine=1", "host:machine=2", "", "", "host:site=london|machine=3",
 		"host:machine=2", "", "host:machine=4"} {

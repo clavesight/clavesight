@@ -5,7 +5,6 @@ package policy
 // policy's algorithms ("tls", "ssh"), so they are judged exactly alike.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -182,7 +181,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 // subject, Finder) judge its own items, where the machine's findings have
 // always had them: after the .NET programs'.
 func (p *Policy) judgeFinders(report *hostreport.Report, f *hostFindings) {
-	for _, finder := range list.All().Finders {
+	for _, finder := range p.subjects.Finders {
 		if finder.Present(report) {
 			finder.Judge(report, p, hostSubjectFindings{f})
 		}
@@ -193,7 +192,7 @@ func (p *Policy) judgeFinders(report *hostreport.Report, f *hostFindings) {
 // the machine's report, where the machine's findings come in order after the
 // SSH client's.
 func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
-	for _, s := range list.All().Hosts {
+	for _, s := range p.subjects.Hosts {
 		if s.Present(report) {
 			s.Judge(report, p, hostSubjectFindings{f})
 		}

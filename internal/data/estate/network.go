@@ -5,7 +5,7 @@ package estate
 
 import (
 	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
-	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -31,11 +31,11 @@ func tlsAnswer(report *tlsreport.Report) (answer, why string) {
 }
 
 // clientItem answers for a client, from what it offered.
-func clientItem(client *netreport.Client) Item {
+func clientItem(subjects subject.Set, client *netreport.Client) Item {
 	item := Item{Service: strings.ToUpper(client.Protocol)}
 	answer, why := Unknown, "nothing it offered could be read"
 	// The protocols that are subjects answer for themselves.
-	for _, s := range list.All().Clients {
+	for _, s := range subjects.Clients {
 		if s.Present(client) {
 			answered := s.Readiness(client)
 			answer, why = answered.Answer, answered.Why

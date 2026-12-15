@@ -53,7 +53,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
+
 	"os"
 	"sort"
 	"strings"
@@ -151,9 +151,9 @@ var useParent = map[string]string{
 // part of a policy file.
 //
 // A protocol that is a subject (package subject) gives its own name.
-func policyProtocols() []string {
+func policyProtocols(subjects subject.Set) []string {
 	names := []string{ProtocolTLS}
-	for _, scannable := range list.All().Scannables() {
+	for _, scannable := range subjects.Scannables() {
 		names = append(names, scannable.Protocol())
 	}
 	return append(names, ProtocolHost)
@@ -199,6 +199,10 @@ type Policy struct {
 	// policyUses), overriding Primitives for that use only.
 	Uses map[string]map[string]Rule `json:"uses,omitempty"`
 
+	// subjects are what the policy judges reports with, and whose protocol
+	// and algorithm names a policy file may use (see Default and Load).
+	subjects subject.Set
+
 	// Source says where the policy came from: "built-in" or a file path.
 	Source string `json:"-"`
 
@@ -221,9 +225,10 @@ func DefaultJSON() []byte {
 	return defaultPolicyJSON
 }
 
-// Default returns the built-in policy.
-func Default() *Policy {
-	p, err := parse(defaultPolicyJSON)
+// Default returns the built-in policy, judging with the given subjects
+// (package list has them all).
+func Default(subjects subject.Set) *Policy {
+	p, err := parse(defaultPolicyJSON, subjects)
 	if err != nil {
 		// The built-in policy is checked by the tests, so this means
 		// the program itself was built wrongly.
@@ -233,13 +238,13 @@ func Default() *Policy {
 	return p
 }
 
-// Load reads a policy file.
-func Load(path string) (*Policy, error) {
+// Load reads a policy file, to judge with the given subjects.
+func Load(path string, subjects subject.Set) (*Policy, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read policy file: %w", err)
 	}
-	p, err := parse(data)
+	p, err := parse(data, subjects)
 	if err != nil {
 		return nil, fmt.Errorf("policy file %s: %w", path, err)
 	}
@@ -260,7 +265,7 @@ func Load(path string) (*Policy, error) {
 
 	fileRules := ruleKeys(p)
 	if p.ExtendsDefault {
-		p = Default().with(p)
+		p = Default(subjects).with(p)
 		p.Source = path + ", extending the built-in policy"
 	}
 	p.Warnings = warnings
@@ -279,7 +284,7 @@ func Load(path string) (*Policy, error) {
 // and "P256"), it is an error: it is not clear which rule is meant.
 func spellPrimitivesProperly(file *Policy) error {
 	canonical := map[string]string{} // loose spelling -> the reported name
-	for name := range Default().Primitives {
+	for name := range Default(file.subjects).Primitives {
 		canonical[looseName(name)] = name
 	}
 
@@ -335,7 +340,7 @@ func sortedRuleNames(rules map[string]Rule) []string {
 // classifies (a test, TestDefaultPolicyCoversEverything, makes sure of
 // that), so the built-in policy serves as the list of known names.
 func unknownPrimitives(file *Policy) []string {
-	known := Default().Primitives
+	known := Default(file.subjects).Primitives
 
 	// Every place a primitive is named, with where it is, for the message.
 	type mention struct{ name, where string }
@@ -377,10 +382,10 @@ func looseName(name string) string {
 }
 
 // parse reads and checks policy JSON.
-func parse(data []byte) (*Policy, error) {
+func parse(data []byte, subjects subject.Set) (*Policy, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields() // catch misspelt field names
-	p := &Policy{}
+	p := &Policy{subjects: subjects}
 	if err := decoder.Decode(p); err != nil {
 		return nil, fmt.Errorf("not valid policy JSON: %w", err)
 	}
@@ -394,8 +399,8 @@ func parse(data []byte) (*Policy, error) {
 		}
 	}
 	for protocol, algorithms := range p.Algorithms {
-		if !isPolicyProtocol(protocol) {
-			return nil, fmt.Errorf("unknown protocol %q under \"algorithms\" (use one of: %s)", protocol, strings.Join(policyProtocols(), ", "))
+		if !isPolicyProtocol(protocol, subjects) {
+			return nil, fmt.Errorf("unknown protocol %q under \"algorithms\" (use one of: %s)", protocol, strings.Join(policyProtocols(subjects), ", "))
 		}
 		for name, rule := range algorithms {
 			if err := checkRule(rule); err != nil {
@@ -428,8 +433,8 @@ func isPolicyUse(use string) bool {
 
 // isPolicyProtocol says whether a policy file may use this protocol name
 // under "algorithms".
-func isPolicyProtocol(protocol string) bool {
-	for _, known := range policyProtocols() {
+func isPolicyProtocol(protocol string, subjects subject.Set) bool {
+	for _, known := range policyProtocols(subjects) {
 		if known == protocol {
 			return true
 		}
@@ -450,6 +455,7 @@ func checkRule(rule Rule) error {
 // The name and description come from changes.
 func (p *Policy) with(changes *Policy) *Policy {
 	result := &Policy{
+		subjects:    p.subjects,
 		Name:        changes.Name,
 		Version:     changes.Version,
 		Description: changes.Description,

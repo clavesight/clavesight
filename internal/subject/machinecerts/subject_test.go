@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
 	"testing"
 	"time"
@@ -98,14 +99,14 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	// name the certificate.
 	report := &hostreport.Report{Certificates: describe(&certificates.Result{
 		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now())}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	leaf := report.Certificates[0].SHA256Fingerprint
 	if class(report, hostreport.PartMachineKey, leaf) == "" || class(report, hostreport.PartMachineSignature, leaf) == "" {
 		t.Errorf("not classified: %+v", report.Certificates[0])
 	}
 	expired := &hostreport.Report{Certificates: describe(&certificates.Result{
 		Certificates: []certificates.Own{own(classicLeaf)}}, time.Now().Add(48*time.Hour))}
-	expired.Verdicts = policy.Default().JudgeHost(expired)
+	expired.Verdicts = policy.Default(list.All()).JudgeHost(expired)
 	if !expired.Certificates[0].Expired || class(expired, hostreport.PartMachineKey, expired.Certificates[0].SHA256Fingerprint) != "" {
 		t.Errorf("an expired certificate was judged: %+v", expired.Certificates[0])
 	}

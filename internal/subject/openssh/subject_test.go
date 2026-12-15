@@ -5,6 +5,7 @@ package openssh_test
 // holds this subject.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -37,7 +38,7 @@ func sample() *hostreport.Report {
 func TestJudge(t *testing.T) {
 	report := sample()
 	report.PQReadiness = hostscan.Assess(report)
-	verdicts := policy.Default().JudgeHost(report)
+	verdicts := policy.Default(list.All()).JudgeHost(report)
 
 	if verdicts.Of(hostreport.PartSSHClientKex, "ecdh-sha2-nistp256").Classification == "" {
 		t.Errorf("the key exchange was not judged")
@@ -99,7 +100,7 @@ func TestServerJudge(t *testing.T) {
 			Algorithm: hostreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
 	}}}
 	report.PQReadiness = hostscan.Assess(report)
-	verdicts := policy.Default().JudgeHost(report)
+	verdicts := policy.Default(list.All()).JudgeHost(report)
 
 	for part, item := range map[string]string{
 		hostreport.PartSSHDKex: "ecdh-sha2-nistp256", hostreport.PartSSHDHostAlgo: "ssh-rsa", hostreport.PartSSHDCipher: "aes256-ctr",

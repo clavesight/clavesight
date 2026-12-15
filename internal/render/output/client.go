@@ -6,7 +6,7 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject"
 	"io"
 	"strings"
 
@@ -14,18 +14,18 @@ import (
 )
 
 // WriteClientText writes one client report as plain text.
-func WriteClientText(w io.Writer, report *netreport.Client) error {
-	return writeClient(w, report, &document{})
+func WriteClientText(subjects subject.Set, w io.Writer, report *netreport.Client) error {
+	return writeClient(w, report, &document{subjects: subjects})
 }
 
 // WriteClientMarkdown writes one client report as Markdown.
-func WriteClientMarkdown(w io.Writer, report *netreport.Client) error {
-	return writeClient(w, report, &document{markdown: true})
+func WriteClientMarkdown(subjects subject.Set, w io.Writer, report *netreport.Client) error {
+	return writeClient(w, report, &document{subjects: subjects, markdown: true})
 }
 
 // WriteClientHTML writes one client report as a web page.
-func WriteClientHTML(w io.Writer, report *netreport.Client) error {
-	return writeClient(w, report, &document{html: true})
+func WriteClientHTML(subjects subject.Set, w io.Writer, report *netreport.Client) error {
+	return writeClient(w, report, &document{subjects: subjects, html: true})
 }
 
 // writeClient writes one client report into doc, which says whether it is to
@@ -52,7 +52,7 @@ func writeClientReport(text *document, report *netreport.Client) {
 	// The protocols that are subjects draw themselves.
 	v := clientVerdicts(report)
 	drawn := false
-	for _, s := range list.All().Clients {
+	for _, s := range text.subjects.Clients {
 		if s.Present(report) {
 			s.Draw(report, v.Of(s.Name()), drawing{text})
 			drawn = true

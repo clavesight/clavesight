@@ -2,6 +2,7 @@ package certfiles_test
 
 import (
 	"crypto/x509"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ func TestStoreCertificates(t *testing.T) {
 	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedRoot}}}}
 	certfiles.AddStoreCertificates(report, found, trusted, time.Now())
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	if len(report.StoreCertificates) != 2 || report.StoreCertificates[1].NotRead == "" {
 		t.Fatalf("listed: %+v", report.StoreCertificates)

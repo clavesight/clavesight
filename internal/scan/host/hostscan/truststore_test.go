@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
 	"path/filepath"
 	"runtime"
@@ -92,7 +93,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	policyFile := filepath.Join(t.TempDir(), "no-p256-roots.json")
 	write(t, policyFile, `{"name": "no P-256 roots", "extends_default": true, "uses": {"certificate-authority-root": {
 		"P-256": {"classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out"}}}}`)
-	noP256CA, err := policy.Load(policyFile)
+	noP256CA, err := policy.Load(policyFile, list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +300,7 @@ func TestApplicationCABundles(t *testing.T) {
 	write(t, filepath.Join(root, "opt/venv/lib/python3.12/site-packages/certifi/cacert.pem"), system+company.pem())
 	write(t, filepath.Join(root, "opt/private/cacert.pem"), company.pem()) // one certificate
 
-	report := Scan(Options{root: root, Policy: policy.Default()})
+	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
 	if len(report.TrustStores) != 2 {
 		t.Fatalf("want the system store and certifi, got %+v", report.TrustStores)
 	}
@@ -338,7 +339,7 @@ func TestNodeAndOtherBundleNames(t *testing.T) {
 	write(t, filepath.Join(root, "opt/venv/lib/python3.12/site-packages/grpc/_cython/_credentials/roots.pem"), a.pem()+b.pem()+d.pem())
 	write(t, filepath.Join(root, "opt/other/cert.pem"), a.pem()+b.pem()+c.pem()+d.pem())
 
-	report := Scan(Options{root: root, Policy: policy.Default()})
+	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
 	var nodeStore, grpc, certPem *hostreport.TrustStore
 	for i := range report.TrustStores {
 		store := &report.TrustStores[i]

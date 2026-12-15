@@ -14,6 +14,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"strings"
 	"testing"
@@ -147,17 +148,17 @@ func TestServerProtocolsReachEveryReport(t *testing.T) {
 			}
 
 			// CBOM.
-			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.Build(emptyServer())), asJSON(t, cbom.Build(report)))
+			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.Build(list.All(), emptyServer())), asJSON(t, cbom.Build(list.All(), report)))
 
 			// Judging it (as -check-policy does) gives it a verdict.
-			scanner.Judge(report, policy.Default())
+			scanner.Judge(report, policy.Default(list.All()))
 			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
 				t.Error("scanner.Judge: nothing was judged")
 			}
 
 			// Readiness report.
 			record := results.NewServerRecord(report, results.Origin{}, "")
-			items := estate.Build([]results.Record{record}, nil, nil, nil, "test").Servers
+			items := estate.Build(list.All(), []results.Record{record}, nil, nil, nil, "test").Servers
 			if len(items) != 1 {
 				t.Fatalf("readiness report: %d lines, want 1", len(items))
 			}
@@ -216,20 +217,20 @@ func TestClientProtocolsReachEveryReport(t *testing.T) {
 				t.Errorf("overview table: no summary: %s", row)
 			}
 
-			bom := cbom.BuildClient(report)
-			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildClient(emptyClient())), asJSON(t, bom))
+			bom := cbom.BuildClient(list.All(), report)
+			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildClient(list.All(), emptyClient())), asJSON(t, bom))
 			// The CBOM also says what kind of client it was.
 			if !strings.Contains(asJSON(t, bom.Metadata), sample.field+" ") {
 				t.Errorf("CBOM: the client is not described as a client of kind %s", sample.field)
 			}
 
-			listener.Judge(report, policy.Default())
+			listener.Judge(report, policy.Default(list.All()))
 			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
 				t.Error("listener.Judge: nothing was judged")
 			}
 
 			record := results.NewClientRecord(report, results.Origin{}, "")
-			items := estate.Build(nil, []results.Record{record}, nil, nil, "test").Clients
+			items := estate.Build(list.All(), nil, []results.Record{record}, nil, nil, "test").Clients
 			if len(items) != 1 {
 				t.Fatalf("readiness report: %d lines, want 1", len(items))
 			}
@@ -253,7 +254,7 @@ func checkMarker(t *testing.T, what, marker, empty, filled string) {
 
 func serverText(t *testing.T, report *netreport.Server) string {
 	var out bytes.Buffer
-	if err := output.WriteText(&out, report); err != nil {
+	if err := output.WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	return out.String()
@@ -261,7 +262,7 @@ func serverText(t *testing.T, report *netreport.Server) string {
 
 func clientText(t *testing.T, report *netreport.Client) string {
 	var out bytes.Buffer
-	if err := output.WriteClientText(&out, report); err != nil {
+	if err := output.WriteClientText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	return out.String()
@@ -280,7 +281,7 @@ func clientOverviewRow(t *testing.T, report *netreport.Client) string {
 // combinedRow finds the table line for name in a Markdown combined report.
 func combinedRow(t *testing.T, part output.Part, name string) string {
 	var out bytes.Buffer
-	if err := output.WriteCombinedMarkdown(&out, []output.Part{part}); err != nil {
+	if err := output.WriteCombinedMarkdown(list.All(), &out, []output.Part{part}); err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range strings.Split(out.String(), "\n") {
