@@ -104,7 +104,7 @@ func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
 	v := serverVerdicts(report)
 	// The protocols that are subjects draw themselves.
-	for _, s := range list.Standalone(report) {
+	for _, s := range list.All().Standalone(report) {
 		s.Draw(report, v.Of(s.Name()), v, drawing{text})
 	}
 	if report.HTTPS != nil {

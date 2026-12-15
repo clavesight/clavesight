@@ -93,13 +93,13 @@ func Scan(options Options) *hostreport.Report {
 	collectFIPS(report, options.root)
 	// The finders that look in the usual places (the libraries, with their
 	// OpenSSL configuration).
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if collecting, ok := finder.(subject.Collecting); ok {
 			collecting.Collect(report, options.root)
 		}
 	}
 	// The subjects whose settings the disk search reads (subject.BeforeSearch).
-	for _, s := range list.Hosts() {
+	for _, s := range list.All().Hosts {
 		if _, before := s.(subject.BeforeSearch); before {
 			s.Collect(report, options.root, found)
 		}
@@ -116,7 +116,7 @@ func Scan(options Options) *hostreport.Report {
 	collectPackages(report)
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
-	for _, s := range list.Hosts() {
+	for _, s := range list.All().Hosts {
 		if _, before := s.(subject.BeforeSearch); !before {
 			s.Collect(report, options.root, found)
 		}
@@ -130,7 +130,7 @@ func Scan(options Options) *hostreport.Report {
 	if options.root == "/" || options.root == "" {
 		processes = collectRunning(report)
 	}
-	for _, s := range list.Hosts() { // whether what each found is in use (a certificate's service)
+	for _, s := range list.All().Hosts { // whether what each found is in use (a certificate's service)
 		if marking, ok := s.(subject.AfterRunning); ok {
 			marking.MarkUse(report, found, processes)
 		}

@@ -182,7 +182,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 // subject, Finder) judge its own items, where the machine's findings have
 // always had them: after the .NET programs'.
 func (p *Policy) judgeFinders(report *hostreport.Report, f *hostFindings) {
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if finder.Present(report) {
 			finder.Judge(report, p, hostSubjectFindings{f})
 		}
@@ -193,7 +193,7 @@ func (p *Policy) judgeFinders(report *hostreport.Report, f *hostFindings) {
 // the machine's report, where the machine's findings come in order after the
 // SSH client's.
 func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
-	for _, s := range list.Hosts() {
+	for _, s := range list.All().Hosts {
 		if s.Present(report) {
 			s.Judge(report, p, hostSubjectFindings{f})
 		}

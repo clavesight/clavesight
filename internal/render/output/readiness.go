@@ -191,7 +191,7 @@ func firstFewCertificates(lines []string) []string {
 // say there can be dozens of (a developer's Go programs), which would bury
 // everything else. The CSV, web page and JSON list them all.
 func shortenedReasons(reasons []string) []string {
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if crowded, ok := finder.(subject.Crowded); ok {
 			reasons = shortenCrowd(reasons, crowded)
 		}

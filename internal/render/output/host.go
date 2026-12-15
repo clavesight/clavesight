@@ -105,12 +105,12 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 // one, that belong in one place. Most are drawn after the SSH clients; some
 // keep the place they always had among the others (subject.Placed).
 func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
-	for _, s := range list.Hosts() {
+	for _, s := range list.All().Hosts {
 		if subject.PlaceOf(s) == place && s.Present(report) {
 			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
 		}
 	}
-	for _, finder := range list.Finders() { // drawn whether or not anything was found
+	for _, finder := range list.All().Finders { // drawn whether or not anything was found
 		if drawn, ok := finder.(subject.Drawn); ok && subject.PlaceOf(finder) == place {
 			drawn.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
 		}
@@ -158,12 +158,12 @@ func shownInItsSection(finding string) bool {
 		}
 		return false
 	}
-	for _, s := range list.Hosts() {
+	for _, s := range list.All().Hosts {
 		if shows, ok := s.(subject.Showing); ok && showing(shows.Shown()) {
 			return true
 		}
 	}
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if shows, ok := finder.(subject.Showing); ok && showing(shows.Shown()) {
 			return true
 		}

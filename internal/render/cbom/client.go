@@ -25,7 +25,7 @@ func BuildClient(report *netreport.Client) *BOM {
 	// The protocols that are subjects add themselves, and describe the
 	// client.
 	added := false
-	for _, s := range list.Clients() {
+	for _, s := range list.All().Clients {
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
 			added = true

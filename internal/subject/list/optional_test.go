@@ -122,10 +122,10 @@ var offered = map[string]map[string][]string{
 }
 
 func TestEachSubjectOffersWhatItShould(t *testing.T) {
-	check(t, "servers", Servers(), serverOptions)
-	check(t, "clients", Clients(), clientOptions)
-	check(t, "hosts", Hosts(), hostOptions)
-	check(t, "finders", Finders(), finderOptions)
+	check(t, "servers", All().Servers, serverOptions)
+	check(t, "clients", All().Clients, clientOptions)
+	check(t, "hosts", All().Hosts, hostOptions)
+	check(t, "finders", All().Finders, finderOptions)
 }
 
 // check compares what each subject of one kind offers with the table, and

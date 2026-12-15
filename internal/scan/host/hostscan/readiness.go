@@ -59,18 +59,18 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	// The parts are gathered with the files that tell whether they are
 	// used, until applyUse has looked.
 	var parts []readinessPart
-	for _, finder := range list.Finders() { // the finders: the libraries, the Java installations, Bouncy Castle in Java archives, .NET Framework programs, Go programs
+	for _, finder := range list.All().Finders { // the finders: the libraries, the Java installations, Bouncy Castle in Java archives, .NET Framework programs, Go programs
 		parts = append(parts, finderParts(finder, report)...)
 	}
 
 	// The subjects whose parts count with the stacks (SChannel, the .NET
 	// Framework, WinHTTP, the OpenSSH server and client), in the order of
 	// the list.
-	for _, s := range list.Hosts() {
+	for _, s := range list.All().Hosts {
 		parts = append(parts, stackParts(s, report)...)
 	}
 	// What comes after the machine's other SSH parts: libssh.
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if trailing, ok := finder.(subject.Trailing); ok {
 			for _, part := range trailing.TrailingStacks(report) {
 				parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})
@@ -82,7 +82,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	complete := report.Running != nil && report.Running.Complete
 	r.TLS = overall(r.Parts, "TLS", complete)
 	r.SSH = overall(r.Parts, "SSH", complete)
-	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
+	for _, s := range list.All().Hosts { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			r.Parts = append(r.Parts, s.Readiness(report)...)
 			if protocol := s.ReadinessProtocol(); protocol != "" {

@@ -35,7 +35,7 @@ func clientItem(client *netreport.Client) Item {
 	item := Item{Service: strings.ToUpper(client.Protocol)}
 	answer, why := Unknown, "nothing it offered could be read"
 	// The protocols that are subjects answer for themselves.
-	for _, s := range list.Clients() {
+	for _, s := range list.All().Clients {
 		if s.Present(client) {
 			answered := s.Readiness(client)
 			answer, why = answered.Answer, answered.Why

@@ -1,16 +1,10 @@
 // Package list is the list of subjects: the one place that names them. The
-// shared packages (policy, output, cbom, estate, scanner, hostscan) loop
-// over what it gives and name no subject, so adding a check is a new
-// package under internal/subject and one line here.
-//
-// The order is the order of the sections in a report.
+// code that scans imports it; the code that judges and draws is handed it
+// (see subject.Set). Adding a check is a new package under internal/subject
+// and one line here.
 package list
 
 import (
-	"slices"
-	"strings"
-
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/certfiles"
 	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
@@ -99,130 +93,7 @@ var hosts = []subject.Host{
 	certfiles.Subject{}, // after the machine's certificates, which it leaves out
 }
 
-// Servers are the network protocols that are subjects, in report order.
-func Servers() []subject.Server { return servers }
-
-// Standalone gives the subjects present in a report whose own Draw and
-// AddToCBOM are called: all the present ones, except those another present
-// subject draws inside its own sections (see subject.Embedding).
-func Standalone(report *netreport.Server) []subject.Server {
-	embedded := map[string]bool{}
-	for _, s := range servers {
-		if e, ok := s.(subject.Embedding); ok && s.Present(report) {
-			for _, name := range e.Embeds() {
-				embedded[name] = true
-			}
-		}
-	}
-	var found []subject.Server
-	for _, s := range servers {
-		if s.Present(report) && !embedded[s.Name()] {
-			found = append(found, s)
-		}
-	}
-	return found
-}
-
-// Clients are the protocols that are subjects in listening mode, in report
-// order.
-func Clients() []subject.Client { return clients }
-
-// Finders are the kinds of thing the disk search finds, in the order a file
-// is offered to them.
-func Finders() []subject.Finder { return finders }
-
-// Hosts are the host report's sections that are subjects, in report order.
-func Hosts() []subject.Host { return hosts }
-
-// Scannable gives the network subject that scans the protocol with this
-// name (-protocol), or nil if there is none.
-func Scannable(protocol string) subject.Scannable {
-	for _, s := range servers {
-		if scannable, ok := s.(subject.Scannable); ok && scannable.Protocol() == protocol {
-			return scannable
-		}
-	}
-	return nil
-}
-
-// ScannableOnPort gives the network subject whose usual port is this, or
-// nil. A silent server on that port is taken to speak it.
-func ScannableOnPort(port string) subject.Scannable {
-	for _, s := range servers {
-		if scannable, ok := s.(subject.Scannable); ok && slices.Contains(scannable.Ports(), port) {
-			return scannable
-		}
-	}
-	return nil
-}
-
-// ScannableOnUDPPort gives the network subject that runs over UDP on this
-// port, or nil.
-func ScannableOnUDPPort(port string) subject.Scannable {
-	for _, s := range servers {
-		if scannable, ok := s.(subject.Scannable); ok && slices.Contains(scannable.UDPPorts(), port) {
-			return scannable
-		}
-	}
-	return nil
-}
-
-// ScannableByGreeting gives the network subject whose server starts its
-// first message with this greeting, or nil. A server of that protocol
-// speaks first, so it is recognised without being asked anything.
-func ScannableByGreeting(greeting string) subject.Scannable {
-	for _, s := range servers {
-		if scannable, ok := s.(subject.Scannable); ok && scannable.Greeting() != "" && strings.HasPrefix(greeting, scannable.Greeting()) {
-			return scannable
-		}
-	}
-	return nil
-}
-
-// Scannables are all the protocols the subjects can scan.
-func Scannables() []subject.Scannable {
-	var found []subject.Scannable
-	for _, s := range servers {
-		if scannable, ok := s.(subject.Scannable); ok {
-			found = append(found, scannable)
-		}
-	}
-	return found
-}
-
-// Carriers are the protocols whose scan result is a TLS report.
-func Carriers() []subject.Carrier { return carriers }
-
-// Carrier gives the carrier that scans the protocol with this name
-// (-protocol), or nil if there is none.
-func Carrier(protocol string) subject.Carrier {
-	for _, c := range carriers {
-		if c.Protocol() == protocol {
-			return c
-		}
-	}
-	return nil
-}
-
-// CarrierOnFallbackPort gives the carrier whose usual UDP port this is, or
-// nil. In automatic mode a port that nothing answers on over TCP is taken
-// to be that protocol.
-func CarrierOnFallbackPort(port string) subject.Carrier {
-	for _, c := range carriers {
-		if slices.Contains(c.FallbackPorts(), port) {
-			return c
-		}
-	}
-	return nil
-}
-
-// CarrierOnProbePort gives the carrier that is tried first on this port in
-// automatic mode, or nil.
-func CarrierOnProbePort(port string) subject.Carrier {
-	for _, c := range carriers {
-		if slices.Contains(c.ProbePorts(), port) {
-			return c
-		}
-	}
-	return nil
+// All are all the subjects there are.
+func All() subject.Set {
+	return subject.Set{Servers: servers, Carriers: carriers, Clients: clients, Finders: finders, Hosts: hosts}
 }

@@ -153,7 +153,7 @@ var useParent = map[string]string{
 // A protocol that is a subject (package subject) gives its own name.
 func policyProtocols() []string {
 	names := []string{ProtocolTLS}
-	for _, scannable := range list.Scannables() {
+	for _, scannable := range list.All().Scannables() {
 		names = append(names, scannable.Protocol())
 	}
 	return append(names, ProtocolHost)

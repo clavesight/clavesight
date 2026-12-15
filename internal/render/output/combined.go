@@ -131,7 +131,7 @@ func partSummary(part Part) (name, kind string, sum overview) {
 // advertised as well, if that was scanned (see withQUIC).
 func serverSummary(report *netreport.Server) overview {
 	// The protocols that are subjects give their own.
-	for _, s := range list.Servers() {
+	for _, s := range list.All().Servers {
 		if s.Present(report) {
 			summary := s.Summary(report)
 			return overview{harvest: summary.Harvest, status: summary.Status}
@@ -144,7 +144,7 @@ func serverSummary(report *netreport.Server) overview {
 // "unknown" for a client that could not be read.
 func clientSummary(report *netreport.Client) overview {
 	// The protocols that are subjects give their own.
-	for _, s := range list.Clients() {
+	for _, s := range list.All().Clients {
 		if s.Present(report) {
 			summary := s.Summary(report)
 			return overview{harvest: summary.Harvest, status: summary.Status}

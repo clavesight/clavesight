@@ -167,7 +167,7 @@ func emptyHost() *hostreport.Report {
 // TestEverySubjectHasASample fails when a subject is in the list but no
 // sample fills in its part.
 func TestEverySubjectHasASample(t *testing.T) {
-	for _, s := range list.Hosts() {
+	for _, s := range list.All().Hosts {
 		found := false
 		for _, sample := range hostSamples {
 			report := emptyHost()
@@ -178,7 +178,7 @@ func TestEverySubjectHasASample(t *testing.T) {
 			t.Errorf("host subject %q has no sample in hostsubjects_test.go: add one", s.Name())
 		}
 	}
-	for _, s := range list.Servers() {
+	for _, s := range list.All().Servers {
 		found := false
 		for _, sample := range serverSamples {
 			report := emptyServer()
@@ -225,7 +225,7 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 				t.Error("JudgeHost: nothing was judged")
 			}
 			protocol := ""
-			for _, s := range list.Hosts() {
+			for _, s := range list.All().Hosts {
 				if s.Name() == sample.subject {
 					protocol = s.ReadinessProtocol()
 					if stacked, ok := s.(subject.Stacked); ok {

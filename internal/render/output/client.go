@@ -52,7 +52,7 @@ func writeClientReport(text *document, report *netreport.Client) {
 	// The protocols that are subjects draw themselves.
 	v := clientVerdicts(report)
 	drawn := false
-	for _, s := range list.Clients() {
+	for _, s := range list.All().Clients {
 		if s.Present(report) {
 			s.Draw(report, v.Of(s.Name()), drawing{text})
 			drawn = true

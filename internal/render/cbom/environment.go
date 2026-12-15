@@ -229,7 +229,7 @@ func serverCertificates(report *netreport.Server) []tlsreport.CertificateReport 
 		return nil
 	}
 	found := []tlsreport.CertificateReport{}
-	for _, s := range list.Servers() {
+	for _, s := range list.All().Servers {
 		if c, ok := s.(subject.Certificated); ok && s.Present(report) {
 			found = append(found, c.Certificates(report)...)
 		}

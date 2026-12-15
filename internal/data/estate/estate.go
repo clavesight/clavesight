@@ -233,7 +233,7 @@ func serverItem(server *netreport.Server) Item {
 	reason := "the report has no results"
 	item.Answer = Unknown
 	// The protocols that are subjects answer for themselves.
-	for _, s := range list.Servers() {
+	for _, s := range list.All().Servers {
 		if s.Present(server) {
 			answer := s.Readiness(server)
 			if len(answer.Reasons) > 0 {
