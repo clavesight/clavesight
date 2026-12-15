@@ -90,15 +90,15 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	writeDiskSearch(&text, report.DiskSearch)
 
 	others := writeCryptographyFound(&text, report)
-	drawHosts(&text, report, placeEarly)
-	drawHosts(&text, report, placeUsual)
+	drawHosts(&text, report, subject.PlaceEarly)
+	drawHosts(&text, report, subject.PlaceUsual)
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
-	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows", report.Verdicts)
+	drawHosts(&text, report, subject.PlaceAfterConfigs)
 	writeCertificates(&text, report.Certificates, report.Verdicts)
 	writeCertificateFiles(&text, report)
 	writeStoreCertificates(&text, report)
 	writeKeyFiles(&text, report.KeyFiles, report.Verdicts)
-	drawHosts(&text, report, placeLate)
+	drawHosts(&text, report, subject.PlaceLate)
 	writeJava(&text, report.Java, report.PQReadiness, report.Verdicts)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
@@ -108,40 +108,16 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	return writeOut(w, &text)
 }
 
-// Where a subject's section is drawn: Early where the report first lists what
-// the machine holds, Late (just before the Java installations) for the
-// sections that follow the ones that are not subjects yet, and the usual
-// place after the SSH clients for the rest. The report keeps its order until
-// every section is a subject (then the order of the list is the order of the
-// report).
-const (
-	placeEarly = iota
-	placeUsual
-	placeLate
-)
-
 // drawHosts draws the sections of the subjects that belong in one place.
-func drawHosts(text *document, report *hostreport.Report, place int) {
+// Most are drawn after the SSH clients; some keep the place they always had
+// among the sections that are not subjects yet (subject.Placed).
+func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
 	for _, s := range list.Hosts() {
-		if placeOf(s) == place && s.Present(report) {
+		if subject.PlaceOf(s) == place && s.Present(report) {
 			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
 		}
 	}
 }
-
-// placeOf says where a subject's section is drawn.
-func placeOf(s subject.Host) int {
-	switch {
-	case isEarly(s):
-		return placeEarly
-	case isLate(s):
-		return placeLate
-	}
-	return placeUsual
-}
-
-func isEarly(s subject.Host) bool { _, ok := s.(subject.Early); return ok }
-func isLate(s subject.Host) bool  { _, ok := s.(subject.Late); return ok }
 
 // writeOtherFindings lists the non-compliant findings that no other
 // section shows with its verdict. Almost every finding is beside what it
@@ -214,232 +190,6 @@ func writeOpenSSLConfigs(text *document, configs []hostreport.OpenSSLConfig) {
 			[]string{"Own TLS settings:", noneIfEmpty(strings.Join(config.Settings, "; "))})
 		table(text, 4, rows)
 	}
-}
-
-// writeTrustStores shows the trust stores in three tables rather than a
-// block per store, so it is easy to see where one store ends: the stores
-// themselves, the roots that need attention (non-compliant, not covered by
-// the policy, or not CA certificates), and the roots added locally. A root
-// found in several stores is one row naming them all. The full lists of
-// roots, in the JSON, are long and mostly the same on every machine.
-func writeTrustStores(text *document, stores []hostreport.TrustStore, refused []hostreport.RefusedCAs, windows bool, v *judgement.Report) {
-	if len(stores) == 0 && len(refused) == 0 {
-		return
-	}
-	heading(text, "TRUST STORES")
-	explain(text, "Trusted root certificate authorities.")
-	if len(stores) == 0 {
-		note(text, "(none found)")
-	}
-
-	// One row per store.
-	if len(stores) > 0 {
-		// The long columns last, so the short ones stay together. Each
-		// different note gets a number, given in the KIND column and
-		// explained under the table.
-		rows := [][]string{{"STORE", "KIND", "ROOTS", "NOT IN SYSTEM STORE", "IGNORED", "DEFAULT FOR", "LINKED FROM", "IDENTICAL COPIES"}}
-		notes := []string{}
-		extra := false // some store trusts roots the system store does not
-		for _, store := range stores {
-			kind := store.Kind
-			if store.Note != "" {
-				number := slices.Index(notes, store.Note) + 1
-				if number == 0 {
-					notes = append(notes, store.Note)
-					number = len(notes)
-				}
-				kind += fmt.Sprintf(" (note %d)", number)
-			}
-			copies := []string{}
-			for _, name := range store.AlsoAt {
-				if !slices.Contains(store.Links, name) {
-					copies = append(copies, name)
-				}
-			}
-			roots := fmt.Sprintf("%d", len(store.Roots))
-			if store.AddedLocally > 0 {
-				roots += fmt.Sprintf(" (%d added locally)", store.AddedLocally)
-			}
-			leftOut := []string{}
-			if store.ExpiredLeftOut > 0 {
-				leftOut = append(leftOut, fmt.Sprintf("%d expired", store.ExpiredLeftOut))
-			}
-			if store.NotSelfSignedLeftOut > 0 {
-				leftOut = append(leftOut, fmt.Sprintf("%d not roots", store.NotSelfSignedLeftOut))
-			}
-			notInSystem := ""
-			if store.NotInSystemStore > 0 {
-				notInSystem = fmt.Sprintf("%d", store.NotInSystemStore)
-				extra = true
-			}
-			rows = append(rows, []string{store.Path, kind, roots, notInSystem, strings.Join(leftOut, ", "), strings.Join(store.UsedBy, ", "),
-				strings.Join(store.Links, ", "), strings.Join(copies, ", ")})
-		}
-		headedTable(text, 2, rows)
-		// The column's explanation straight after the table, before the
-		// numbered notes, so it is read with the table.
-		if extra {
-			note(text, "The NOT IN SYSTEM STORE column is a count of the particular store's roots which "+systemStoreName(stores)+" does not trust. "+
-				"A program using this store trusts them anyway; often it is an old copy that still holds roots the system has since removed, "+
-				"and it will not receive post-quantum roots when the system does. The JSON report names them.")
-		}
-		for i, noteText := range notes {
-			note(text, fmt.Sprintf("Note %d: %s.", i+1, upperFirst(noteText)))
-		}
-	}
-
-	// The roots needing attention and those added locally, each root once
-	// with every store it is in (matched by fingerprint).
-	type rootRow struct {
-		cells       []string
-		stores      []string
-		fingerprint string
-	}
-	collect := func(wanted func(hostreport.TrustedRoot) (bool, string)) []*rootRow {
-		rows := []*rootRow{}
-		seen := map[string]*rootRow{}
-		for _, store := range stores {
-			for _, root := range store.Roots {
-				want, from := wanted(root)
-				if !want {
-					continue
-				}
-				key := root.SHA256Fingerprint
-				if key == "" {
-					key = root.Subject + "|" + store.Path
-				}
-				if row := seen[key]; row != nil {
-					row.stores = append(row.stores, store.Path)
-					continue
-				}
-				name := root.Subject
-				if root.NotACA {
-					name += " (not a CA certificate: trusted only as itself)"
-				}
-				if len(root.TrustedFor) > 0 {
-					name += " (trusted for " + strings.Join(root.TrustedFor, ", ") + ")"
-				}
-				for _, limit := range root.Limits {
-					name += " (" + limit + ")"
-				}
-				key2 := root.PublicKey
-				verdict := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint)
-				cells := []string{name, keyText(key2.Algorithm, key2.Bits, key2.Curve), formatDate(root.NotAfter), rootVerdict(verdict.Classification, verdict.Reason)}
-				if from != "" {
-					cells = append(cells, from)
-				}
-				row := &rootRow{cells: cells, stores: []string{store.Path}, fingerprint: root.SHA256Fingerprint}
-				seen[key] = row
-				rows = append(rows, row)
-			}
-		}
-		return rows
-	}
-	// write writes one table of roots; missingFrom, if given, adds a
-	// last column naming the stores a root is missing from.
-	write := func(title string, columns []string, rows []*rootRow, missingFrom func(*rootRow) string) {
-		fmt.Fprintln(text) // a blank line between the parts, in plain text
-		label(text, 2, title)
-		if len(rows) == 0 {
-			noteAt(text, 4, "(none found)")
-			return
-		}
-		header := append(columns, "IN STORES")
-		if missingFrom != nil {
-			header = append(header, "NOT IN JAVA STORES")
-		}
-		table := [][]string{header}
-		for _, row := range rows {
-			cells := append(row.cells, strings.Join(row.stores, ", "))
-			if missingFrom != nil {
-				cells = append(cells, missingFrom(row))
-			}
-			table = append(table, cells)
-		}
-		headedTable(text, 4, table)
-	}
-
-	// The roots whose key fails the policy. Every root key is
-	// quantum-vulnerable today (there are no post-quantum roots yet), so
-	// the policy accepts sound classical ones; those listed here are weak
-	// even without a quantum computer (RSA 1024 bits), so worth removing
-	// now. A root is judged by its key only: its own signature is not
-	// relied on. Only written when there are some.
-	weak := collect(func(root hostreport.TrustedRoot) (bool, string) {
-		c := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
-		return c == "non-compliant" || c == "unclassified", ""
-	})
-	if len(weak) > 0 {
-		write("Non-compliant root certificates (weak keys, breakable without a quantum computer):",
-			[]string{"ROOT", "KEY", "UNTIL", verdictColumn}, weak, nil)
-	}
-
-	local := collect(func(root hostreport.TrustedRoot) (bool, string) {
-		switch root.Source {
-		case hostreport.SourceAddedLocally:
-			return true, root.AddedFrom
-		case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
-			return true, root.Source
-		}
-		return false, ""
-	})
-	title := "Locally added root certificates:"
-	if windows {
-		title = "Root certificates added locally, by group policy or by Active Directory:"
-	}
-	// The Java stores each root added locally is missing from.
-	missing := map[string][]string{} // fingerprint -> stores
-	for _, store := range stores {
-		for _, m := range store.MissingAddedLocally {
-			missing[m.SHA256Fingerprint] = append(missing[m.SHA256Fingerprint], store.Path)
-		}
-	}
-	var missingFrom func(*rootRow) string
-	if len(missing) > 0 {
-		missingFrom = func(row *rootRow) string { return strings.Join(missing[row.fingerprint], ", ") }
-	}
-	write(title, []string{"ROOT", "KEY", "UNTIL", verdictColumn, "FROM"}, local, missingFrom)
-	if len(missing) > 0 && len(local) > 0 {
-		hint := ""
-		if windows {
-			hint = " (such as Windows' own, with -Djavax.net.ssl.trustStoreType=Windows-ROOT)"
-		}
-		// Java trusts only its own cacerts file. A distribution's Java
-		// links it to one rebuilt from the system's CAs (Debian's
-		// /etc/ssl/certs/java/cacerts, Red Hat's extracted java/cacerts),
-		// so it gets a root added locally; a Java installed by hand or
-		// bundled with a program has its own copy, which nothing updates.
-		noteAt(text, 4, "The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its own store (cacerts): "+
-			"a Java from the distribution uses one rebuilt from the system's root certificates, so it has the root, but a Java installed by hand "+
-			"or bundled with a program has its own copy, which nothing updates. Java programs using these stores will not trust the root: "+
-			"import it into them with keytool, or have the program use a store that has it"+hint+".")
-	}
-
-	if len(refused) > 0 {
-		fmt.Fprintln(text) // a blank line between the parts, in plain text
-		label(text, 2, "Disabled root certificates:")
-		rows := [][]string{}
-		for _, r := range refused {
-			rows = append(rows, []string{r.Path + ":", withNote(fmt.Sprintf("%d", r.Count), r.Note)})
-		}
-		table(text, 4, rows)
-	}
-}
-
-// systemStoreName names the system's own store for the NOT IN SYSTEM
-// STORE note: its path when there is one store of that kind, otherwise
-// "the system store".
-func systemStoreName(stores []hostreport.TrustStore) string {
-	paths := []string{}
-	for _, store := range stores {
-		if store.Kind == hostreport.TrustStoreSystem {
-			paths = append(paths, store.Path)
-		}
-	}
-	if len(paths) == 1 {
-		return "the system store (" + paths[0] + ")"
-	}
-	return "the system store"
 }
 
 // writeJava describes the Java installations in one table, one row each:

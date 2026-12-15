@@ -68,7 +68,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 		}
 	}
 	b.addProvides(report)
-	b.addTrustStores(report)
 	b.addMachineCertificates(report.Certificates)
 	b.addCertificateFiles(report.CertificateFiles)
 	b.addCertificateFiles(report.StoreCertificates)
@@ -182,66 +181,6 @@ func hostComponent(report *hostreport.Report) *Component {
 		Version:     m.OSVersion,
 		Description: m.OSName,
 		Properties:  properties,
-	}
-}
-
-// addTrustStores describes the trust stores on the host component (one
-// clavesight:trust-store property each, and the refused CAs), and adds a
-// certificate component for every trusted root. All of them, not only the
-// weak ones: an inventory must answer questions such as "which machines
-// still trust this CA?" when a CA is distrusted. In an environment CBOM
-// each root is one component, shared by every host that trusts it, so the
-// long lists cost little there.
-//
-// The certificate component holds only facts about the certificate, so
-// the environment CBOM can share it between hosts and with the servers
-// whose chains lead to it. A root with something more to say on this
-// machine (added locally, from Group Policy, trusted only for some uses,
-// not a CA) also gets a clavesight:trusted-root property of the host,
-// naming its store. A plain root from the operating system's list gets
-// none: hundreds of identical lines would say nothing the host's
-// dependencies do not, and the JSON report says which stores hold it.
-func (b *builder) addTrustStores(report *hostreport.Report) {
-	host := b.bom.Metadata.Component
-	for _, store := range report.TrustStores {
-		text := fmt.Sprintf("%s (%s): %d roots, %d added locally, %d expired and %d not self-signed left out",
-			store.Path, store.Kind, len(store.Roots), store.AddedLocally, store.ExpiredLeftOut, store.NotSelfSignedLeftOut)
-		if len(store.AlsoAt) > 0 {
-			text += "; same list at " + strings.Join(store.AlsoAt, ", ")
-		}
-		if len(store.UsedBy) > 0 {
-			text += "; default for " + strings.Join(store.UsedBy, ", ")
-		}
-		host.Properties = append(host.Properties, Property{"clavesight:trust-store", text})
-
-		for _, root := range store.Roots {
-			ref := b.addX509(rootCertificate(root))
-			plain := root.Source == hostreport.SourceDistribution && len(root.TrustedFor) == 0 && len(root.Limits) == 0 && !root.NotACA
-			if plain {
-				continue
-			}
-			text := ref + " in " + store.Path
-			switch root.Source {
-			case hostreport.SourceAddedLocally:
-				text += "; added locally from " + root.AddedFrom
-			case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
-				text += "; from " + root.Source
-			}
-			if len(root.TrustedFor) > 0 {
-				text += "; trusted for " + strings.Join(root.TrustedFor, ", ")
-			}
-			for _, limit := range root.Limits {
-				text += "; " + limit
-			}
-			if root.NotACA {
-				text += "; not a CA certificate, trusted only as itself"
-			}
-			host.Properties = append(host.Properties, Property{"clavesight:trusted-root", text})
-		}
-	}
-	for _, refused := range report.RefusedCAs {
-		host.Properties = append(host.Properties, Property{"clavesight:refused-cas",
-			fmt.Sprintf("%s: %d", refused.Path, refused.Count)})
 	}
 }
 
@@ -417,25 +356,6 @@ func providerSuffix(provider string) string {
 		return ""
 	}
 	return ", " + provider
-}
-
-// rootCertificate describes a trusted root for addX509.
-func rootCertificate(root hostreport.TrustedRoot) x509Certificate {
-	key := root.PublicKey
-	return x509Certificate{
-		name:               certificateName(root.Subject, nil, root.SHA256Fingerprint),
-		subject:            root.Subject,
-		issuer:             root.Subject, // self-signed
-		notBefore:          root.NotBefore,
-		notAfter:           root.NotAfter,
-		key:                key,
-		signatureAlgorithm: root.SignatureAlgorithm,
-		issuerKey:          &key,
-		fingerprint:        root.SHA256Fingerprint,
-		serialNumber:       root.SerialNumber,
-		subjectKeyID:       root.SubjectKeyID,
-		details:            root.Details, // only for private roots (see hostscan.TrustedRoot)
-	}
 }
 
 // javaComponent describes one Java installation.

@@ -33,7 +33,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // collectCertificates reads the machine's own certificates: on Windows the

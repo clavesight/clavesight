@@ -37,13 +37,13 @@ const (
 type Subject struct{}
 
 var (
-	_ subject.Host = Subject{}
-	_ subject.Late = Subject{}
+	_ subject.Host   = Subject{}
+	_ subject.Placed = Subject{}
 )
 
 // Late says the sections come just before the Java installations (see
-// subject.Late).
-func (Subject) Late() {}
+// subject.Placed).
+func (Subject) Place() subject.Place { return subject.PlaceLate }
 
 func (Subject) Name() string { return Name }
 

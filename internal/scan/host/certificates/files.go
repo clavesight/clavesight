@@ -29,7 +29,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // More Key... words, for certificate files.

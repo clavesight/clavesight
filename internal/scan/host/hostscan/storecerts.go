@@ -15,7 +15,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // collectStoreCertificates reads the machine's other certificate stores

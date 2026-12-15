@@ -44,7 +44,7 @@ func (Subject) Present(report *hostreport.Report) bool { return report.WindowsCr
 
 // Collect lists the system files and CNG's algorithms. On other systems
 // than Windows there is nothing, and the report has no such part.
-func (Subject) Collect(report *hostreport.Report, root string) {
+func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
 	if runtime.GOOS != "windows" {
 		return
 	}

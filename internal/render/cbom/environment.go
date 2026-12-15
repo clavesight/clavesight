@@ -193,7 +193,7 @@ func (b *builder) linkRoots(servers, hosts []results.Record) {
 					if !ok {
 						continue
 					}
-					rootRef := b.addX509(rootCertificate(roots[fingerprint]))
+					rootRef := b.AddCertificate(subject.RootCertificate(roots[fingerprint]))
 					ref := "certificate:" + link.fingerprint
 					b.dependsOn(ref, rootRef)
 					b.addProperty(ref, Property{"clavesight:issued-by", rootRef + " (" + match + "; a root found by a host scan)"})

@@ -1,6 +1,7 @@
 package dotnet
 
 import (
+	"github.com/clavesight/clavesight/internal/subject"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -9,7 +10,7 @@ import (
 
 // Collect reads the .NET Framework's settings. On other systems than
 // Windows there is nothing.
-func (Subject) Collect(report *hostreport.Report, root string) {
+func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
 	is64 := report.Machine.Architecture != "386" || libfiles.Uses32BitView()
 	d := readSystem(is64)
 	if d == nil {

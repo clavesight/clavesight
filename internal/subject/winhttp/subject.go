@@ -46,7 +46,7 @@ func (Subject) Present(report *hostreport.Report) bool { return len(report.WinHT
 
 // Collect reads WinHTTP's protocol setting, and says what a list without
 // TLS 1.3 means. On other systems than Windows there is nothing.
-func (Subject) Collect(report *hostreport.Report, root string) {
+func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
 	is64 := report.Machine.Architecture != "386" || libfiles.Uses32BitView()
 	for _, s := range readSystem(is64) {
 		report.WinHTTP = append(report.WinHTTP, hostreport.WinHTTPSetting{Programs: s.Programs, Protocols: s.Versions(), AllowsTLS13: s.AllowsTLS13()})

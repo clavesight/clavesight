@@ -216,3 +216,14 @@ func (l *ownerLookup) BaseSystemNote(path string) string {
 	}
 	return ""
 }
+
+// unique removes repeats from a sorted list.
+func unique(sorted []string) []string {
+	result := []string{}
+	for i, item := range sorted {
+		if i == 0 || item != sorted[i-1] {
+			result = append(result, item)
+		}
+	}
+	return result
+}

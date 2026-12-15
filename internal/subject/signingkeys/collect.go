@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"errors"
+	"github.com/clavesight/clavesight/internal/subject"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -28,7 +29,7 @@ import (
 // Boot's. It needs the package manager, which an earlier part of the scan
 // has put in the report. A key has expired if it had by the time the scan
 // started.
-func (Subject) Collect(report *hostreport.Report, root string) {
+func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
 	now := report.ScanStarted
 	if root == "" {
 		root = "/"
