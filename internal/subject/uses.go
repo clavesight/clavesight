@@ -6,6 +6,7 @@ package subject
 const (
 	UseKeyExchange                      = "key-exchange"
 	UseEndEntity                        = "end-entity"
+	UseCertificateAuthority             = "certificate-authority"
 	UseCertificateAuthorityRoot         = "certificate-authority-root"
 	UseCertificateAuthorityIntermediate = "certificate-authority-intermediate"
 	UseHybridClassical                  = "hybrid-classical"

@@ -4,11 +4,10 @@ package estate
 // client that connected in listening mode.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/ssh"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/tls"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
@@ -34,49 +33,18 @@ func tlsAnswer(report *tlsreport.Report) (answer, why string) {
 // clientItem answers for a client, from what it offered.
 func clientItem(client *netreport.Client) Item {
 	item := Item{Service: strings.ToUpper(client.Protocol)}
-	var answer, why string
-	switch {
-	case client.TLS != nil:
-		names := postQuantumGroups(client.TLS.Groups)
-		switch {
-		case len(names) > 0:
-			answer, why = Yes, "offers "+strings.Join(names, ", ")
-		case len(client.TLS.ProtocolVersions) == 0:
-			answer, why = Unknown, "its offer could not be read"
-		default:
-			answer, why = No, "offers no ML-KEM group"
+	answer, why := Unknown, "nothing it offered could be read"
+	// The protocols that are subjects answer for themselves.
+	for _, s := range list.Clients() {
+		if s.Present(client) {
+			answered := s.Readiness(client)
+			answer, why = answered.Answer, answered.Why
+			if answered.Service != "" {
+				item.Service = answered.Service
+			}
+			break
 		}
-		if name := client.TLS.ServerNameRequested; name != "" {
-			why += " (asked for " + name + ")"
-		}
-	case client.SSH != nil:
-		answered := ssh.KeyExchangeAnswer(client.SSH.KeyExchange)
-		answer, why = answered.Answer, answered.Why
-		item.Service = "SSH " + strings.TrimPrefix(client.SSH.ClientBanner, "SSH-2.0-")
-	case client.IKE != nil:
-		answer, why = ikeClientAnswer(client.IKE)
-	default:
-		answer, why = Unknown, "nothing it offered could be read"
 	}
 	item.Answer, item.Reasons = answer, []string{why}
 	return item
-}
-
-// ikeClientAnswer looks for ML-KEM in any of an IKE client's proposals.
-func ikeClientAnswer(report *ikereport.ClientReport) (answer, why string) {
-	for _, proposal := range report.Proposals {
-		offered := append([]ikereport.AlgorithmReport{}, proposal.KeyExchange...)
-		for _, round := range proposal.AdditionalKeyExchanges {
-			offered = append(offered, round.Algorithms...)
-		}
-		for _, algorithm := range offered {
-			if pqc.HasKEM(algorithm.Primitives) {
-				return Yes, "offers " + algorithm.Name
-			}
-		}
-	}
-	if report.Version == "IKEv1" {
-		return No, "IKEv1, which has no post-quantum key exchange"
-	}
-	return No, "offers no ML-KEM key exchange"
 }

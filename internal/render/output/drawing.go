@@ -33,12 +33,13 @@ func (d drawing) HeadedTable(indent int, rows [][]string) { headedTable(d.text, 
 func (d drawing) NamedTable(indent int, names []string, rows [][]string) {
 	namedTable(d.text, indent, names, rows)
 }
-func (d drawing) Line(indent int, text string)   { line(d.text, indent, text) }
-func (d drawing) Gap()                           { fmt.Fprintln(d.text) }
-func (d drawing) Label(indent int, text string)  { label(d.text, indent, text) }
-func (d drawing) Note(text string)               { note(d.text, text) }
-func (d drawing) NoteAt(indent int, text string) { noteAt(d.text, indent, text) }
-func (d drawing) Bullet(text string)             { bullet(d.text, text) }
+func (d drawing) List(title string, items []string) { writeList(d.text, title, "", items) }
+func (d drawing) Line(indent int, text string)      { line(d.text, indent, text) }
+func (d drawing) Gap()                              { fmt.Fprintln(d.text) }
+func (d drawing) Label(indent int, text string)     { label(d.text, indent, text) }
+func (d drawing) Note(text string)                  { note(d.text, text) }
+func (d drawing) NoteAt(indent int, text string)    { noteAt(d.text, indent, text) }
+func (d drawing) Bullet(text string)                { bullet(d.text, text) }
 
 func (d drawing) Summary(s subject.Summary) {
 	summaryLines(d.text, overview{harvest: s.Harvest, status: s.Status})

@@ -11,17 +11,12 @@ package policy
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"sort"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -285,17 +280,6 @@ func groupReason(reason string) string {
 	return strings.Join(parts, "; ")
 }
 
-// withoutOwnName takes the primitive's name off the front of a reason when
-// the item is that primitive alone. A protocol version is one: "TLS 1.2"
-// has the single primitive "TLS-1.2", so "TLS 1.2 (TLS-1.2: no post-quantum
-// key exchange)" would say the same name twice.
-func withoutOwnName(verdict Verdict, primitives []string) Verdict {
-	if len(primitives) == 1 {
-		verdict.Reason = strings.TrimPrefix(verdict.Reason, primitives[0]+": ")
-	}
-	return verdict
-}
-
 // judge records a verdict in the judgement, by the part and item it is
 // about (see package judgement).
 func (f *findings) judge(part, item string, verdict Verdict) {
@@ -330,120 +314,6 @@ func appendOnce(list []string, item string) []string {
 // In listening mode (clavesight -listen) the reports describe what a client
 // offered. They use the same primitives and the same "tls" and "ssh"
 // algorithm names as the server reports, so one policy covers both.
-
-// ApplyTLSClient classifies everything in a TLS client report.
-func (p *Policy) ApplyTLSClient(report *tlsreport.ClientReport) *judgement.Report {
-	f := rankedFindings(tlsreport.BestFirst())
-	classify := func(use, category, name string, primitives []string) Verdict {
-		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
-		if category == "Protocol version" {
-			verdict = withoutOwnName(verdict, primitives)
-		}
-		f.note(category, name, verdict)
-		return verdict
-	}
-
-	for i := range report.ProtocolVersions {
-		v := &report.ProtocolVersions[i]
-		verdict := classify("", "Protocol version", v.Version, v.Primitives)
-		f.judge(tlsreport.PartVersion, v.Version, verdict)
-	}
-	for i := range report.CipherSuites {
-		s := &report.CipherSuites[i]
-		verdict := classify("", "Cipher suite", s.Name, s.Primitives)
-		f.judge(tlsreport.PartCipherSuite, s.Name, verdict)
-	}
-	for i := range report.Groups {
-		g := &report.Groups[i]
-		verdict := classify(UseKeyExchange, "Key exchange group", g.Name, g.Primitives)
-		f.judge(tlsreport.PartGroup, g.Name, verdict)
-	}
-	for i := range report.SignatureSchemes {
-		s := &report.SignatureSchemes[i]
-		verdict := classify(UseEndEntity, "Signature scheme", s.Name, s.Primitives)
-		f.judge(tlsreport.PartSignatureScheme, s.Name, verdict)
-	}
-	for i := range report.CertificateSignatureSchemes {
-		s := &report.CertificateSignatureSchemes[i]
-		verdict := classify(UseCertificateAuthority, "Certificate signature scheme", s.Name, s.Primitives)
-		f.judge(tlsreport.PartCertificateSignatureScheme, s.Name, verdict)
-	}
-
-	return f.finish()
-}
-
-// ApplySSHClient classifies everything in an SSH client report.
-func (p *Policy) ApplySSHClient(report *sshreport.ClientReport) *judgement.Report {
-	f := rankedFindings(sshreport.BestFirst())
-	for i := range report.KeyExchange {
-		a := &report.KeyExchange[i]
-		verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, a.Name, a.Primitives)
-		f.judge(sshreport.PartKeyExchange, a.Name, verdict)
-		f.note("Key exchange", a.Name, verdict)
-	}
-	for i := range report.HostKeyAlgorithms {
-		a := &report.HostKeyAlgorithms[i]
-		verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, a.Name, a.Primitives)
-		f.judge(sshreport.PartHostKeyAlgorithm, a.Name, verdict)
-		f.note("Host key algorithm", a.Name, verdict)
-	}
-	ssh.JudgeSymmetric(p, subjectFindings{f}, report.Encryption, report.MAC)
-	return f.finish()
-}
-
-// ApplyIKEClient classifies everything in an IKE client report. An IKEv1
-// client is classified as a whole, as IKEv1 servers are; its offers are
-// only listed.
-func (p *Policy) ApplyIKEClient(report *ikereport.ClientReport) *judgement.Report {
-	f := rankedFindings(ikereport.BestFirst())
-	classify := func(use, category, part, item string, a *ikereport.AlgorithmReport) {
-		verdict := p.ClassifyAs(ProtocolIKE, use, a.Name, a.Primitives)
-		f.judge(part, item, verdict)
-		f.note(category, a.Name, verdict)
-	}
-
-	if report.Version == "IKEv1" {
-		verdict := p.Classify(ProtocolIKE, "IKEv1", ikereport.IKEv1Primitives)
-		f.judge(ikereport.PartIKEv1, ikereport.IKEv1Item, verdict)
-		f.note("IKE version", "IKEv1 ("+report.IKEv1Mode+")", verdict)
-	}
-
-	for i := range report.Proposals {
-		proposal := &report.Proposals[i]
-		for _, list := range []struct {
-			use        string
-			category   string
-			part       string
-			algorithms []ikereport.AlgorithmReport
-		}{
-			{"", "Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
-			{"", "PRF", ikereport.PartProposalPRF, proposal.PRF},
-			{"", "Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
-			{keyExchangeUse(hasPostQuantum(proposal.AdditionalKeyExchanges)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
-		} {
-			for j := range list.algorithms {
-				a := &list.algorithms[j]
-				classify(list.use, list.category, list.part, ikereport.ProposalItem(proposal.Number, a.Name), a)
-			}
-		}
-		for j := range proposal.AdditionalKeyExchanges {
-			round := &proposal.AdditionalKeyExchanges[j]
-			for k := range round.Algorithms {
-				a := &round.Algorithms[k]
-				classify(UseKeyExchange, "Additional key exchange", ikereport.PartProposalAdditionalKeyExchange, ikereport.ProposalItem(proposal.Number, a.Name), a)
-			}
-		}
-	}
-	if a := report.KeyExchangeSent; a != nil {
-		classify(UseKeyExchange, "Key exchange", ikereport.PartKeyExchangeSent, a.Name, a)
-	}
-	for i := range report.SignatureHashes {
-		a := &report.SignatureHashes[i]
-		classify(UseEndEntity, "Signature hash", ikereport.PartSignatureHash, a.Name, a)
-	}
-
-	return f.finish()
-}
 
 // ---------------------------------------------------------------------------
 // Helpers for the above
@@ -503,29 +373,6 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 	return "(no name)"
 }
 
-// keyExchangeUse gives the use for the classical key exchange of an IKE
-// proposal or server. If an additional, post-quantum exchange goes with it
-// (RFC 9370) the two together are a hybrid, so the classical one is judged as
-// the classical half of a hybrid (see UseHybridClassical).
-func keyExchangeUse(hasPostQuantum bool) string {
-	return subject.KeyExchangeUse(hasPostQuantum)
-}
-
-// hasPostQuantum reports whether any of the proposal's additional key
-// exchange rounds uses a post-quantum KEM.
-func hasPostQuantum(rounds []ikereport.AdditionalKeyExchange) bool {
-	for _, round := range rounds {
-		for _, algorithm := range round.Algorithms {
-			for _, primitive := range algorithm.Primitives {
-				if pqc.IsKEM(primitive) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
 // JudgeServer judges every protocol report in a server's report, and
 // returns the verdicts. A redirect or QUIC scan inside it is a report of
 // its own, judged on its own.
@@ -555,14 +402,19 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 // returns the verdicts.
 func (p *Policy) JudgeClient(report *netreport.Client) *netreport.ClientVerdicts {
 	verdicts := &netreport.ClientVerdicts{Policy: p.Info()}
-	if report.TLS != nil {
-		verdicts.TLS = p.ApplyTLSClient(report.TLS)
-	}
-	if report.SSH != nil {
-		verdicts.SSH = p.ApplySSHClient(report.SSH)
-	}
-	if report.IKE != nil {
-		verdicts.IKE = p.ApplyIKEClient(report.IKE)
+	// The protocols that are subjects judge themselves.
+	for _, s := range list.Clients() {
+		if s.Present(report) {
+			f := &findings{judged: &judgement.Report{}}
+			if ranked, ok := s.(subject.Ranked); ok {
+				f = rankedFindings(ranked.BestFirst())
+			}
+			s.Judge(report, p, subjectFindings{f})
+			if verdicts.Subjects == nil {
+				verdicts.Subjects = map[string]*judgement.Report{}
+			}
+			verdicts.Subjects[s.Name()] = f.finish()
+		}
 	}
 	return verdicts
 }

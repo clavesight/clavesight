@@ -143,13 +143,12 @@ func serverSummary(report *netreport.Server) overview {
 // clientSummary gives the summary lines of a client's report, or
 // "unknown" for a client that could not be read.
 func clientSummary(report *netreport.Client) overview {
-	switch {
-	case report.TLS != nil:
-		return summariseTLSClient(report.TLS)
-	case report.SSH != nil:
-		return summariseSSHClient(report.SSH)
-	case report.IKE != nil:
-		return summariseIKEClient(report.IKE)
+	// The protocols that are subjects give their own.
+	for _, s := range list.Clients() {
+		if s.Present(report) {
+			summary := s.Summary(report)
+			return overview{harvest: summary.Harvest, status: summary.Status}
+		}
 	}
 	return overview{harvest: "unknown", status: "unknown"}
 }

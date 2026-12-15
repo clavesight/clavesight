@@ -45,24 +45,57 @@ type serverVerdictsPlain ServerVerdicts
 // order of its name, as one JSON object.
 func (v ServerVerdicts) MarshalJSON() ([]byte, error) {
 	out, err := json.Marshal(serverVerdictsPlain(v))
-	if err != nil || len(v.Subjects) == 0 {
+	if err != nil {
 		return out, err
 	}
-	names := make([]string, 0, len(v.Subjects))
-	for name := range v.Subjects {
+	return withSubjects(out, v.Subjects)
+}
+
+// withSubjects adds each subject's judgement, in the order of its name, as
+// keys to the JSON object out.
+func withSubjects(out []byte, subjects map[string]*judgement.Report) ([]byte, error) {
+	if len(subjects) == 0 {
+		return out, nil
+	}
+	names := make([]string, 0, len(subjects))
+	for name := range subjects {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	out = out[:len(out)-1] // the closing brace: more keys follow
 	for _, name := range names {
 		key, _ := json.Marshal(name)
-		value, err := json.Marshal(v.Subjects[name])
+		value, err := json.Marshal(subjects[name])
 		if err != nil {
 			return nil, err
 		}
 		out = append(append(append(append(out, ','), key...), ':'), value...)
 	}
 	return append(out, '}'), nil
+}
+
+// subjectsIn reads from a JSON object the judgement under every key that
+// is not one of the fields (own): they are the subjects'.
+func subjectsIn(data []byte, own map[string]bool) (map[string]*judgement.Report, error) {
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil {
+		return nil, err
+	}
+	var subjects map[string]*judgement.Report
+	for name, raw := range all {
+		if own[name] {
+			continue
+		}
+		judged := &judgement.Report{}
+		if err := json.Unmarshal(raw, judged); err != nil {
+			return nil, err
+		}
+		if subjects == nil {
+			subjects = map[string]*judgement.Report{}
+		}
+		subjects[name] = judged
+	}
+	return subjects, nil
 }
 
 // serverVerdictKeys are the keys of ServerVerdicts's own fields. Any other
@@ -77,23 +110,11 @@ func (v *ServerVerdicts) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &plain); err != nil {
 		return err
 	}
-	var all map[string]json.RawMessage
-	if err := json.Unmarshal(data, &all); err != nil {
+	subjects, err := subjectsIn(data, serverVerdictKeys)
+	if err != nil {
 		return err
 	}
-	for name, raw := range all {
-		if serverVerdictKeys[name] {
-			continue
-		}
-		judged := &judgement.Report{}
-		if err := json.Unmarshal(raw, judged); err != nil {
-			return err
-		}
-		if plain.Subjects == nil {
-			plain.Subjects = map[string]*judgement.Report{}
-		}
-		plain.Subjects[name] = judged
-	}
+	plain.Subjects = subjects
 	*v = ServerVerdicts(plain)
 	return nil
 }
@@ -101,10 +122,49 @@ func (v *ServerVerdicts) UnmarshalJSON(data []byte) error {
 // ClientVerdicts is the policy's judgement of a client's report, as
 // ServerVerdicts is of a server's.
 type ClientVerdicts struct {
-	Policy *policyinfo.Info  `json:"policy"`
-	TLS    *judgement.Report `json:"tls,omitempty"`
-	SSH    *judgement.Report `json:"ssh,omitempty"`
-	IKE    *judgement.Report `json:"ike,omitempty"`
+	Policy *policyinfo.Info `json:"policy"`
+
+	// Subjects holds the judgement of each protocol that is a subject,
+	// under the subject's name, as for a server (ServerVerdicts).
+	Subjects map[string]*judgement.Report `json:"-"`
+}
+
+// Of gives a subject's judgement of its part of the report, or an empty
+// one if it was not judged.
+func (v *ClientVerdicts) Of(subject string) *judgement.Report {
+	if v != nil {
+		if found := v.Subjects[subject]; found != nil {
+			return found
+		}
+	}
+	return &judgement.Report{}
+}
+
+type clientVerdictsPlain ClientVerdicts
+
+// MarshalJSON writes the policy, then each subject's judgement in the
+// order of its name, as one JSON object.
+func (v ClientVerdicts) MarshalJSON() ([]byte, error) {
+	out, err := json.Marshal(clientVerdictsPlain(v))
+	if err != nil {
+		return out, err
+	}
+	return withSubjects(out, v.Subjects)
+}
+
+// UnmarshalJSON reads the policy, and puts every other key in Subjects.
+func (v *ClientVerdicts) UnmarshalJSON(data []byte) error {
+	var plain clientVerdictsPlain
+	if err := json.Unmarshal(data, &plain); err != nil {
+		return err
+	}
+	subjects, err := subjectsIn(data, map[string]bool{"policy": true})
+	if err != nil {
+		return err
+	}
+	plain.Subjects = subjects
+	*v = ClientVerdicts(plain)
+	return nil
 }
 
 // Facts gives the report without the policy's verdicts, as a results file

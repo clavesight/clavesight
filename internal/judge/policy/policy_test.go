@@ -398,7 +398,7 @@ func TestApplyTLSClient(t *testing.T) {
 		SignatureSchemes:            []tlsreport.SchemeReport{{Name: "ed25519", Primitives: []string{"Ed25519"}}},
 		CertificateSignatureSchemes: []tlsreport.SchemeReport{{Name: "rsa_pkcs1_sha1 (legacy)", Primitives: []string{"RSA", "PKCS1-v1.5", "SHA-1"}}},
 	}
-	verdicts := classicalDefault().ApplyTLSClient(report)
+	verdicts := judgeClient(classicalDefault(), &netreport.Client{TLS: report}, "tls")
 	class := func(part, item string) string { return verdicts.Of(part, item).Classification }
 
 	if class(tlsreport.PartVersion, "TLS 1.3") != Recommended || class(tlsreport.PartVersion, "SSL 3.0") != NonCompliant {
@@ -461,7 +461,7 @@ func TestApplySSHClient(t *testing.T) {
 		KeyExchange:       []sshreport.AlgorithmReport{{Name: "diffie-hellman-group1-sha1", Primitives: []string{"FFDH-1024", "SHA-1"}}},
 		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
 	}
-	verdicts := classicalDefault().ApplySSHClient(report)
+	verdicts := judgeClient(classicalDefault(), &netreport.Client{SSH: report}, "ssh")
 	if verdicts.Of(sshreport.PartKeyExchange, "diffie-hellman-group1-sha1").Classification != NonCompliant ||
 		verdicts.Of(sshreport.PartHostKeyAlgorithm, "ssh-ed25519").Classification != Recommended {
 		t.Errorf("classifications: %+v", verdicts.Items)
@@ -484,7 +484,7 @@ func TestApplyIKEClient(t *testing.T) {
 		}},
 		SignatureHashes: []ikereport.AlgorithmReport{{Name: "SHA-1", Primitives: []string{"SHA-1"}}},
 	}
-	verdicts := Default().ApplyIKEClient(report)
+	verdicts := judgeClient(Default(), &netreport.Client{IKE: report}, "ike")
 	class := func(part, name string) string {
 		return verdicts.Of(part, ikereport.ProposalItem(report.Proposals[0].Number, name)).Classification
 	}
@@ -497,7 +497,7 @@ func TestApplyIKEClient(t *testing.T) {
 	}
 
 	v1 := &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Aggressive Mode"}
-	old := Default().ApplyIKEClient(v1)
+	old := judgeClient(Default(), &netreport.Client{IKE: v1}, "ike")
 	if old.Of(ikereport.PartIKEv1, ikereport.IKEv1Item).Classification != NonCompliant || len(old.NonCompliant) != 1 || !strings.Contains(old.NonCompliant[0], "IKEv1 (Aggressive Mode)") {
 		t.Errorf("IKEv1: %+v, %v", old.Items, old.NonCompliant)
 	}
@@ -1049,7 +1049,7 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 			},
 		},
 	}}
-	verdicts := Default().ApplyIKEClient(report)
+	verdicts := judgeClient(Default(), &netreport.Client{IKE: report}, "ike")
 
 	want := []string{
 		"Encryption: AES-CCM-16 (256-bit key) (acceptable)",
@@ -1100,6 +1100,11 @@ func TestSoftwareSigning(t *testing.T) {
 
 // judgeTLS judges a TLS report as the policy does for a server that has
 // one.
+// judgeClient judges a client report and gives one subject's verdicts.
+func judgeClient(p *Policy, report *netreport.Client, name string) *judgement.Report {
+	return p.JudgeClient(report).Of(name)
+}
+
 func judgeTLS(p *Policy, report *tlsreport.Report) *judgement.Report {
 	return p.JudgeServer(&netreport.Server{TLS: report}).Of("tls")
 }

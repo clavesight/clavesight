@@ -18,10 +18,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 )
 
 // overview holds the words for the two summary lines.
@@ -80,91 +77,6 @@ func decide(names []string, classicalAccepted, postSig, classicalSig bool, class
 //     classical connection), exposed when it offers none.
 //   - "Post-quantum status" asks whether the client accepts post-quantum
 //     certificates or host keys from the server.
-
-// summariseTLSClient works out the two summary lines for a TLS client.
-func summariseTLSClient(report *tlsreport.ClientReport) overview {
-	names, classicalAccepted := postQuantumGroupNames(report.Groups)
-	for _, version := range report.ProtocolVersions {
-		if !strings.HasSuffix(version.Version, " 1.3") {
-			classicalAccepted = true // TLS 1.2 and older have no post-quantum key exchange
-		}
-	}
-	if len(names) == 0 {
-		if len(report.Groups) == 0 && len(report.ProtocolVersions) == 0 {
-			return overview{"unknown (no key exchange list was read)", "unknown"}
-		}
-		return overview{"exposed (no post-quantum key exchange offered)", "not yet (no post-quantum key exchange)"}
-	}
-	post, classical := subject.SignatureKinds(report.SignatureSchemes)
-	return decide(names, classicalAccepted, post, classical, "only classical certificates accepted")
-}
-
-// summariseSSHClient works out the two summary lines for an SSH client.
-func summariseSSHClient(report *sshreport.ClientReport) overview {
-	names, classicalAccepted := []string{}, false
-	for _, kex := range report.KeyExchange {
-		if pqc.HasKEM(kex.Primitives) {
-			names = append(names, kex.Name)
-		} else {
-			classicalAccepted = true
-		}
-	}
-	if len(names) == 0 {
-		if len(report.KeyExchange) == 0 {
-			return overview{"unknown (no key exchange list was read)", "unknown"}
-		}
-		return overview{"exposed (no post-quantum key exchange offered)", "not yet (no post-quantum key exchange)"}
-	}
-	post, classicalSig := false, false
-	for _, algorithm := range report.HostKeyAlgorithms {
-		if isPostQuantumSignature(algorithm.Primitives) {
-			post = true
-		} else {
-			classicalSig = true
-		}
-	}
-	return decide(names, classicalAccepted, post, classicalSig, "only classical host keys accepted")
-}
-
-// summariseIKEClient works out the two summary lines for an IKE client. A
-// client's proposals say whether its additional (post-quantum) key exchange
-// is optional, so unlike a server scan this can tell whether it is
-// required: protected when every proposal requires one, partly protected
-// when some proposal does not. What the client authenticates with is not
-// looked at, so the second line says it was not assessed.
-func summariseIKEClient(report *ikereport.ClientReport) overview {
-	if report.Version == "IKEv1" {
-		return overview{"exposed (IKEv1 has no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
-	}
-	if report.Version == "" || len(report.Proposals) == 0 {
-		return overview{"unknown (no proposals were read)", "unknown"}
-	}
-	names, required := []string{}, true
-	for _, proposal := range report.Proposals {
-		requiredHere := false
-		for _, round := range proposal.AdditionalKeyExchanges {
-			for _, algorithm := range round.Algorithms {
-				if pqc.HasKEM(algorithm.Primitives) {
-					if !slices.Contains(names, algorithm.Name) {
-						names = append(names, algorithm.Name)
-					}
-					if !round.Optional {
-						requiredHere = true
-					}
-				}
-			}
-		}
-		required = required && requiredHere
-	}
-	notAssessed := "not assessed (the authentication key is not checked)"
-	switch {
-	case len(names) == 0:
-		return overview{"exposed (no post-quantum key exchange offered)", "not yet (no post-quantum key exchange)"}
-	case required:
-		return overview{"protected (" + strings.Join(names, ", ") + ")", notAssessed}
-	}
-	return overview{"partly protected (" + strings.Join(names, ", ") + "; optional, so a classical exchange alone is still accepted)", notAssessed}
-}
 
 // summariseHost works out the two summary lines for a host report, from the
 // machine's post-quantum readiness answers (hostscan/readiness.go). A machine

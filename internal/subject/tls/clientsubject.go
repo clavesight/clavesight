@@ -1,0 +1,211 @@
+package tls
+
+// This file makes TLS a subject for clients (see subject.Client): a TLS
+// client, or a STARTTLS one, that connects in listening mode. Reading what
+// the client sends is in package tlsscan (client.go).
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
+)
+
+// ClientSubject is a TLS client as a subject. It holds nothing.
+type ClientSubject struct{}
+
+var (
+	_ subject.Client = ClientSubject{}
+	_ subject.Ranked = ClientSubject{}
+)
+
+func (ClientSubject) Name() string { return Name }
+
+func (ClientSubject) Present(report *netreport.Client) bool { return report.TLS != nil }
+
+// BestFirst is the order the findings are listed in.
+func (ClientSubject) BestFirst() []string { return BestFirst() }
+
+// Judge classifies everything the client offered.
+func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f subject.Findings) {
+	tls := report.TLS
+	classify := func(use, category, name string, primitives []string) judgement.Verdict {
+		verdict := c.ClassifyAs(Name, use, name, primitives)
+		if category == "Protocol version" {
+			verdict = withoutOwnName(verdict, primitives)
+		}
+		f.Note(category, name, verdict)
+		return verdict
+	}
+
+	for i := range tls.ProtocolVersions {
+		v := &tls.ProtocolVersions[i]
+		f.Judge(tlsreport.PartVersion, v.Version, classify("", "Protocol version", v.Version, v.Primitives))
+	}
+	for i := range tls.CipherSuites {
+		s := &tls.CipherSuites[i]
+		f.Judge(tlsreport.PartCipherSuite, s.Name, classify("", "Cipher suite", s.Name, s.Primitives))
+	}
+	for i := range tls.Groups {
+		g := &tls.Groups[i]
+		f.Judge(tlsreport.PartGroup, g.Name, classify(subject.UseKeyExchange, "Key exchange group", g.Name, g.Primitives))
+	}
+	for i := range tls.SignatureSchemes {
+		s := &tls.SignatureSchemes[i]
+		f.Judge(tlsreport.PartSignatureScheme, s.Name, classify(subject.UseEndEntity, "Signature scheme", s.Name, s.Primitives))
+	}
+	for i := range tls.CertificateSignatureSchemes {
+		s := &tls.CertificateSignatureSchemes[i]
+		f.Judge(tlsreport.PartCertificateSignatureScheme, s.Name, classify(subject.UseCertificateAuthority, "Certificate signature scheme", s.Name, s.Primitives))
+	}
+}
+
+// Summary works out the two summary lines for a TLS client.
+func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
+	tls := report.TLS
+	names, classicalAccepted := PostQuantumGroupNames(tls.Groups)
+	for _, version := range tls.ProtocolVersions {
+		if !strings.HasSuffix(version.Version, " 1.3") {
+			classicalAccepted = true // TLS 1.2 and older have no post-quantum key exchange
+		}
+	}
+	if len(names) == 0 {
+		if len(tls.Groups) == 0 && len(tls.ProtocolVersions) == 0 {
+			return subject.Summary{Harvest: "unknown (no key exchange list was read)", Status: "unknown"}
+		}
+		return subject.Summary{Harvest: "exposed (no post-quantum key exchange offered)", Status: "not yet (no post-quantum key exchange)"}
+	}
+	post, classical := subject.SignatureKinds(tls.SignatureSchemes)
+	return subject.Decide(names, classicalAccepted, post, classical, "only classical certificates accepted")
+}
+
+// Readiness looks for a post-quantum group in what the client offered.
+func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
+	tls := report.TLS
+	var answer subject.Answer
+	names := postQuantumGroups(tls.Groups)
+	switch {
+	case len(names) > 0:
+		answer = subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + strings.Join(names, ", ")}
+	case len(tls.ProtocolVersions) == 0:
+		answer = subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its offer could not be read"}
+	default:
+		answer = subject.Answer{Answer: hostreport.ReadyNo, Why: "offers no ML-KEM group"}
+	}
+	if name := tls.ServerNameRequested; name != "" {
+		answer.Why += " (asked for " + name + ")"
+	}
+	return answer
+}
+
+// Draw writes every section of a TLS client report, in the same order and
+// under the same names as a TLS server report.
+func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d subject.Drawing) {
+	tls := report.TLS
+	d.Gap()
+	d.Table(0, [][]string{
+		{"Server name requested:", d.NoneIfEmpty(tls.ServerNameRequested)},
+		{"Application protocols:", d.NoneIfEmpty(strings.Join(tls.ALPNProtocols, ", "))},
+	})
+	d.Summary(s.Summary(report))
+	d.Findings(v, tls.Problems)
+
+	d.Section("PROTOCOL VERSIONS", "")
+	rows := [][]string{}
+	for _, version := range tls.ProtocolVersions {
+		rows = append(rows, []string{version.Version, d.VerdictCell(v.Of(tlsreport.PartVersion, version.Version))})
+	}
+	d.NamedTable(2, []string{"VERSION", d.VerdictColumn()}, rows)
+
+	d.Section("KEY EXCHANGE", "")
+	d.Subheading("Groups")
+	d.Note(orderNote)
+	rows = [][]string{}
+	for _, group := range tls.Groups {
+		rows = append(rows, []string{group.Name, group.Type, group.ID, d.VerdictCell(v.Of(tlsreport.PartGroup, group.Name))})
+	}
+	d.NamedTable(4, []string{"NAME", "TYPE", "ID", d.VerdictColumn()}, rows)
+	d.Subheading("Key shares sent")
+	d.Note("TLS 1.3 public keys sent up front, for the groups the client expects the server to choose.")
+	rows = [][]string{}
+	for _, share := range tls.KeyShares {
+		rows = append(rows, []string{share.Name, share.ID, fmt.Sprintf("%d bytes", share.KeyBytes)})
+	}
+	d.NamedTable(4, []string{"NAME", "ID", "KEY SIZE"}, rows)
+
+	d.Section("CIPHER SUITES", "")
+	d.Note(orderNote)
+	rows = [][]string{}
+	for _, suite := range tls.CipherSuites {
+		rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, d.VerdictCell(v.Of(tlsreport.PartCipherSuite, suite.Name))})
+	}
+	d.NamedTable(2, []string{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", d.VerdictColumn()}, rows)
+
+	d.Section("SIGNATURE SCHEMES", "")
+	d.Note(signatureNote(tls.SignatureSchemes))
+	d.Subheading("For the server's handshake signature")
+	layout.SchemeTable(d, 4, tls.SignatureSchemes, v, tlsreport.PartSignatureScheme)
+	// Most clients do not send a separate list for certificates; only
+	// show it if this one did.
+	if len(tls.CertificateSignatureSchemes) > 0 {
+		d.Subheading("For certificates")
+		layout.SchemeTable(d, 4, tls.CertificateSignatureSchemes, v, tlsreport.PartCertificateSignatureScheme)
+	}
+
+	// One thing per line, so a list rather than a table of one column.
+	d.List("OTHER SIGNALS", tls.Signals)
+
+	d.Section("EXTENSIONS SENT", "")
+	if len(tls.Extensions) == 0 {
+		d.Note("(none found)")
+	} else {
+		d.Line(2, strings.Join(tls.Extensions, ", "))
+	}
+
+	drawTranscript(d, report)
+	d.Notes(tls.Notes, v)
+	d.Problems(tls.Problems)
+}
+
+// orderNote says, under a list, that it is in the client's order. Clients
+// always list best first as they see it, so the order is the client's
+// preference.
+const orderNote = "In the client's order of preference."
+
+// signatureNote says in one sentence what the signature schemes a client
+// accepts mean.
+func signatureNote(schemes []tlsreport.SchemeReport) string {
+	post, classical := subject.SignatureKinds(schemes)
+	switch {
+	case post && classical:
+		return "Post-quantum certificates accepted; classical ones too."
+	case post:
+		return "Only post-quantum certificates accepted."
+	}
+	return "Only classical certificates accepted. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
+}
+
+// drawTranscript writes, for a STARTTLS client, what was said before TLS
+// started. It is particular to the protocol, so it comes after the detail
+// sections, just before NOTES.
+func drawTranscript(d subject.Drawing, report *netreport.Client) {
+	if len(report.StartTLSTranscript) == 0 {
+		return
+	}
+	d.Section("CONVERSATION BEFORE TLS ("+strings.ToUpper(report.StartTLS)+")", "")
+	for _, said := range report.StartTLSTranscript {
+		d.Line(2, said)
+	}
+}
+
+// AddToCBOM adds the TLS client's offer to the CBOM and describes the
+// client; the CBOM builds the components (see subject.CBOM.AddTLSClient).
+func (ClientSubject) AddToCBOM(report *netreport.Client, b subject.CBOM) {
+	b.AddTLSClient(report)
+	b.AddNotes(report.TLS.Notes, report.TLS.Problems)
+}

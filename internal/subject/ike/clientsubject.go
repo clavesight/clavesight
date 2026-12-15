@@ -1,0 +1,316 @@
+package ike
+
+// This file makes IKE a subject for clients (see subject.Client): an IKE
+// (IPsec VPN) client that connects in listening mode. Reading what the
+// client sends is in client.go.
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/judge/pqc"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
+)
+
+// ClientSubject is an IKE client as a subject. It holds nothing.
+type ClientSubject struct{}
+
+var (
+	_ subject.Client = ClientSubject{}
+	_ subject.Ranked = ClientSubject{}
+)
+
+func (ClientSubject) Name() string { return Name }
+
+func (ClientSubject) Present(report *netreport.Client) bool { return report.IKE != nil }
+
+// BestFirst is the order the findings are listed in.
+func (ClientSubject) BestFirst() []string { return ikereport.BestFirst() }
+
+// Judge classifies everything the client offered. An IKEv1 client is
+// classified as a whole, as IKEv1 servers are; its offers are only listed.
+func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f subject.Findings) {
+	ike := report.IKE
+	classify := func(use, category, part, item string, a *ikereport.AlgorithmReport) {
+		verdict := c.ClassifyAs(Name, use, a.Name, a.Primitives)
+		f.Judge(part, item, verdict)
+		f.Note(category, a.Name, verdict)
+	}
+
+	if ike.Version == "IKEv1" {
+		verdict := c.Classify(Name, "IKEv1", ikereport.IKEv1Primitives)
+		f.Judge(ikereport.PartIKEv1, ikereport.IKEv1Item, verdict)
+		f.Note("IKE version", "IKEv1 ("+ike.IKEv1Mode+")", verdict)
+	}
+
+	for i := range ike.Proposals {
+		proposal := &ike.Proposals[i]
+		for _, list := range []struct {
+			use        string
+			category   string
+			part       string
+			algorithms []ikereport.AlgorithmReport
+		}{
+			{"", "Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
+			{"", "PRF", ikereport.PartProposalPRF, proposal.PRF},
+			{"", "Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
+			{subject.KeyExchangeUse(hasPostQuantumRounds(proposal.AdditionalKeyExchanges)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
+		} {
+			for j := range list.algorithms {
+				a := &list.algorithms[j]
+				classify(list.use, list.category, list.part, ikereport.ProposalItem(proposal.Number, a.Name), a)
+			}
+		}
+		for j := range proposal.AdditionalKeyExchanges {
+			round := &proposal.AdditionalKeyExchanges[j]
+			for k := range round.Algorithms {
+				a := &round.Algorithms[k]
+				classify(subject.UseKeyExchange, "Additional key exchange", ikereport.PartProposalAdditionalKeyExchange, ikereport.ProposalItem(proposal.Number, a.Name), a)
+			}
+		}
+	}
+	if a := ike.KeyExchangeSent; a != nil {
+		classify(subject.UseKeyExchange, "Key exchange", ikereport.PartKeyExchangeSent, a.Name, a)
+	}
+	for i := range ike.SignatureHashes {
+		a := &ike.SignatureHashes[i]
+		classify(subject.UseEndEntity, "Signature hash", ikereport.PartSignatureHash, a.Name, a)
+	}
+}
+
+// hasPostQuantumRounds says whether any of a proposal's additional key
+// exchange rounds uses a post-quantum KEM.
+func hasPostQuantumRounds(rounds []ikereport.AdditionalKeyExchange) bool {
+	for _, round := range rounds {
+		for _, algorithm := range round.Algorithms {
+			for _, primitive := range algorithm.Primitives {
+				if pqc.IsKEM(primitive) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// Summary works out the two summary lines for an IKE client. A client's
+// proposals say whether its additional (post-quantum) key exchange is
+// optional, so unlike a server scan this can tell whether it is required:
+// protected when every proposal requires one, partly protected when some
+// proposal does not. What the client authenticates with is not looked at,
+// so the second line says it was not assessed.
+func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
+	ike := report.IKE
+	if ike.Version == "IKEv1" {
+		return subject.Summary{Harvest: "exposed (IKEv1 has no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+	}
+	if ike.Version == "" || len(ike.Proposals) == 0 {
+		return subject.Summary{Harvest: "unknown (no proposals were read)", Status: "unknown"}
+	}
+	names, required := []string{}, true
+	for _, proposal := range ike.Proposals {
+		requiredHere := false
+		for _, round := range proposal.AdditionalKeyExchanges {
+			for _, algorithm := range round.Algorithms {
+				if pqc.HasKEM(algorithm.Primitives) {
+					if !slices.Contains(names, algorithm.Name) {
+						names = append(names, algorithm.Name)
+					}
+					if !round.Optional {
+						requiredHere = true
+					}
+				}
+			}
+		}
+		required = required && requiredHere
+	}
+	notAssessed := "not assessed (the authentication key is not checked)"
+	switch {
+	case len(names) == 0:
+		return subject.Summary{Harvest: "exposed (no post-quantum key exchange offered)", Status: "not yet (no post-quantum key exchange)"}
+	case required:
+		return subject.Summary{Harvest: "protected (" + strings.Join(names, ", ") + ")", Status: notAssessed}
+	}
+	return subject.Summary{Harvest: "partly protected (" + strings.Join(names, ", ") + "; optional, so a classical exchange alone is still accepted)", Status: notAssessed}
+}
+
+// Readiness looks for ML-KEM in any of the client's proposals.
+func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
+	ike := report.IKE
+	for _, proposal := range ike.Proposals {
+		offered := append([]ikereport.AlgorithmReport{}, proposal.KeyExchange...)
+		for _, round := range proposal.AdditionalKeyExchanges {
+			offered = append(offered, round.Algorithms...)
+		}
+		for _, algorithm := range offered {
+			if pqc.HasKEM(algorithm.Primitives) {
+				return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + algorithm.Name}
+			}
+		}
+	}
+	if ike.Version == "IKEv1" {
+		return subject.Answer{Answer: hostreport.ReadyNo, Why: "IKEv1, which has no post-quantum key exchange"}
+	}
+	return subject.Answer{Answer: hostreport.ReadyNo, Why: "offers no ML-KEM key exchange"}
+}
+
+// Draw writes every section of an IKE (VPN) client report, as close to an
+// IKE server report as a list of proposals allows.
+func (s ClientSubject) Draw(report *netreport.Client, v *judgement.Report, d subject.Drawing) {
+	ike := report.IKE
+	d.Gap()
+	rows := [][]string{{"IKE version:", d.NoneIfEmpty(ike.Version)}}
+	if ike.IKEv1Mode != "" {
+		rows = append(rows, []string{"IKEv1 exchange:", ike.IKEv1Mode + d.VerdictSuffix(v.Of(ikereport.PartIKEv1, ikereport.IKEv1Item))})
+	}
+	if ike.KeyExchangeSent != nil {
+		rows = append(rows, []string{"Key sent for:", fmt.Sprintf("%s (%d bytes)", ike.KeyExchangeSent.Name, ike.KeyExchangeBytes)})
+	}
+	d.Table(0, rows)
+	d.Summary(s.Summary(report))
+	d.Findings(v, ike.Problems)
+
+	// IKEv2: one table per proposal, one row per algorithm. The rows are
+	// in the order of the server report's sections: the post-quantum
+	// (additional) key exchange first, then the key exchange, encryption,
+	// PRF and integrity.
+	if len(ike.Proposals) > 0 {
+		d.Section("PROPOSALS", "")
+		d.Note("In the client's order of preference.")
+	}
+	for _, proposal := range ike.Proposals {
+		d.Subheading(fmt.Sprintf("Proposal %d", proposal.Number))
+		rows = [][]string{}
+		for _, round := range proposal.AdditionalKeyExchanges {
+			label := fmt.Sprintf("Additional key exchange %d", round.Round)
+			if round.Optional {
+				label = fmt.Sprintf("Additional key exchange %d (optional)", round.Round)
+			}
+			for _, a := range round.Algorithms {
+				rows = append(rows, []string{label, a.Name, d.VerdictCell(v.Of(ikereport.PartProposalAdditionalKeyExchange, ikereport.ProposalItem(proposal.Number, a.Name)))})
+			}
+		}
+		for _, list := range []struct {
+			label      string
+			part       string
+			algorithms []ikereport.AlgorithmReport
+		}{
+			{"Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
+			{"Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
+			{"PRF", ikereport.PartProposalPRF, proposal.PRF},
+			{"Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
+		} {
+			for _, a := range list.algorithms {
+				rows = append(rows, []string{list.label, a.Name, d.VerdictCell(v.Of(list.part, ikereport.ProposalItem(proposal.Number, a.Name)))})
+			}
+		}
+		d.NamedTable(4, []string{"PART", "ALGORITHM", d.VerdictColumn()}, rows)
+	}
+
+	// IKEv1: one line per transform.
+	if len(ike.IKEv1Transforms) > 0 {
+		d.Section("IKEv1 TRANSFORMS", "")
+		d.Note("In the client's order of preference: encryption, hash, authentication, group.")
+		for _, transform := range ike.IKEv1Transforms {
+			d.Line(2, transform)
+		}
+	}
+
+	if ike.Version == "IKEv2" {
+		d.Section("AUTHENTICATION", "")
+		d.Subheading("Signature hash algorithms")
+		d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.SignatureHashes, v, ikereport.PartSignatureHash))
+	}
+
+	d.Section("FEATURES ANNOUNCED", "")
+	if len(ike.Features) == 0 {
+		d.Note("(none found)")
+	}
+	for _, feature := range ike.Features {
+		d.Bullet(feature)
+	}
+	d.List("VENDOR IDS", ike.VendorIDs)
+	d.Notes(ike.Notes, v)
+	d.Problems(ike.Problems)
+}
+
+// AddToCBOM adds a protocol component for the IKE version the client
+// offered. For IKEv2 it lists every algorithm from all the proposals, by
+// transform type, as for a server; for IKEv1 the component only carries
+// the offers, as text.
+func (ClientSubject) AddToCBOM(report *netreport.Client, b subject.CBOM) {
+	ike := report.IKE
+	b.DescribeClient("IKE (IPsec VPN) client, "+ike.Version, nil)
+
+	properties := []subject.Property{{Name: "clavesight:role", Value: "client"}}
+	for _, feature := range ike.Features {
+		properties = append(properties, subject.Property{Name: "clavesight:ike-feature", Value: feature})
+	}
+	for _, vendor := range ike.VendorIDs {
+		properties = append(properties, subject.Property{Name: "clavesight:vendor-id", Value: vendor})
+	}
+
+	if ike.Version == "IKEv1" {
+		for _, transform := range ike.IKEv1Transforms {
+			properties = append(properties, subject.Property{Name: "clavesight:ikev1-transform", Value: transform})
+		}
+		b.AddProtocol(subject.ProtocolComponent{
+			Ref:         "protocol:IKEv1",
+			Name:        "IKEv1 (offered by the client)",
+			Description: ike.IKEv1Mode,
+			Kind:        "ike",
+			Version:     "1",
+			Properties:  properties,
+		})
+		b.AddNotes(ike.Notes, ike.Problems)
+		return
+	}
+
+	// Gather the algorithms of every proposal, each only once, then
+	// describe them as for a server.
+	transforms := &subject.IKETransforms{}
+	for _, proposal := range ike.Proposals {
+		transforms.Encryption = onlyOnce(transforms.Encryption, proposal.Encryption)
+		transforms.PRF = onlyOnce(transforms.PRF, proposal.PRF)
+		transforms.Integrity = onlyOnce(transforms.Integrity, proposal.Integrity)
+		transforms.KeyExchange = onlyOnce(transforms.KeyExchange, proposal.KeyExchange)
+		for _, round := range proposal.AdditionalKeyExchanges {
+			transforms.Additional = onlyOnce(transforms.Additional, round.Algorithms)
+		}
+	}
+	if ike.KeyExchangeSent != nil {
+		properties = append(properties, subject.Property{Name: "clavesight:key-exchange-sent", Value: ike.KeyExchangeSent.Name})
+	}
+	b.AddProtocol(subject.ProtocolComponent{
+		Ref:        "protocol:IKEv2",
+		Name:       "IKEv2 (offered by the client)",
+		Kind:       "ike",
+		Version:    "2",
+		Properties: properties,
+		IKEv2:      transforms,
+		Assets:     Assets("signature-hash", subject.Hash, ike.SignatureHashes),
+	})
+	b.AddNotes(ike.Notes, ike.Problems)
+}
+
+// onlyOnce adds to list each algorithm of items that is not in it yet (the
+// same name and number), so that algorithms offered in several proposals
+// are listed once.
+func onlyOnce(list []ikereport.AlgorithmReport, items []ikereport.AlgorithmReport) []ikereport.AlgorithmReport {
+	for _, item := range items {
+		found := false
+		for _, existing := range list {
+			found = found || (existing.Name == item.Name && existing.ID == item.ID)
+		}
+		if !found {
+			list = append(list, item)
+		}
+	}
+	return list
+}
