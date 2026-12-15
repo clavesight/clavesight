@@ -34,7 +34,10 @@ type hostSample struct {
 }
 
 // unjudgedSubjects are the subjects whose facts the policy has no rule for.
-var unjudgedSubjects = map[string]bool{"dotnet-framework": true}
+var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true}
+
+// notInCBOM are the subjects whose facts are not in the CBOM.
+var notInCBOM = map[string]bool{"winhttp": true}
 
 var hostSamples = []hostSample{
 	{"disk", "/dev/sda3", func(r *hostreport.Report) {
@@ -75,6 +78,9 @@ var hostSamples = []hostSample{
 	{"dotnet-framework", "v4.0.30319", func(r *hostreport.Report) {
 		r.DotNet = &hostreport.DotNetFramework{Version: "4.8", Settings: []hostreport.DotNetSetting{
 			{Runtime: "v4.0.30319", Programs: "64-bit", SystemDefaultTLSVersions: "0"}}}
+	}},
+	{"winhttp", "WinHTTP (64-bit programs)", func(r *hostreport.Report) {
+		r.WinHTTP = []hostreport.WinHTTPSetting{{Programs: "64-bit", Protocols: []string{"TLS 1.0", "TLS 1.2"}}}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{
@@ -145,7 +151,9 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 				}
 				checkMarker(t, name+" report", sample.marker, empty.String(), filled.String())
 			}
-			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildHost(bare)), asJSON(t, cbom.BuildHost(report)))
+			if !notInCBOM[sample.subject] {
+				checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildHost(bare)), asJSON(t, cbom.BuildHost(report)))
+			}
 
 			if !unjudgedSubjects[sample.subject] && !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
 				t.Error("JudgeHost: nothing was judged")

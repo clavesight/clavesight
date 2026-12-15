@@ -30,6 +30,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/tls"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
+	"github.com/clavesight/clavesight/internal/subject/winhttp"
 )
 
 // VNC and SQL Server come before TLS: they have a TLS report as well, and
@@ -76,6 +77,7 @@ var hosts = []subject.Host{
 	vpn.Subject{},
 	schannel.Subject{},
 	dotnet.Subject{},
+	winhttp.Subject{},
 }
 
 // Servers are the network protocols that are subjects, in report order.

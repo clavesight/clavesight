@@ -58,11 +58,6 @@ func (r systemRegistry) SubKeys(key string) []string {
 // package (SChannel's).
 func SystemRegistry() Registry { return systemRegistry{} }
 
-// ReadSystemWinHTTP reads this machine's WinHTTP protocol settings.
-func ReadSystemWinHTTP(is64 bool) []WinHTTPSetting {
-	return ReadWinHTTP(systemRegistry{}, is64)
-}
-
 // ReadSystemWindowsFIPS reads this machine's FIPS mode switch.
 func ReadSystemWindowsFIPS() string {
 	return WindowsFIPS(systemRegistry{})

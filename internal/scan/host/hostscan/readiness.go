@@ -99,15 +99,6 @@ type readinessPart struct {
 	usedFolder bool   // usedFile is a folder: any file in it counts
 }
 
-// withoutFile makes readiness parts of parts with no file to watch.
-func withoutFile(parts []hostreport.PQPart) []readinessPart {
-	wrapped := make([]readinessPart, 0, len(parts))
-	for _, part := range parts {
-		wrapped = append(wrapped, readinessPart{PQPart: part})
-	}
-	return wrapped
-}
-
 // reportParts gives the report's parts of readiness parts.
 func reportParts(parts []readinessPart) []hostreport.PQPart {
 	plain := make([]hostreport.PQPart, 0, len(parts))
@@ -226,12 +217,11 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		}
 	}
 
-	for _, s := range list.Hosts() { // the subjects collected early (SChannel, the .NET Framework), where their parts always were
+	for _, s := range list.Hosts() { // the subjects collected early (SChannel, the .NET Framework, WinHTTP), where their parts always were
 		if _, prior := s.(subject.Prior); prior {
 			parts = append(parts, stackParts(s, report)...)
 		}
 	}
-	parts = append(parts, withoutFile(winHTTPParts(report.WinHTTP))...) // dotnet.go
 
 	// SSH: the OpenSSH server and client (the subjects whose parts count
 	// with the stacks), and libssh.

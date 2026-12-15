@@ -1,4 +1,4 @@
-package sysconfig
+package winhttp
 
 // This file reads WinHTTP's DefaultSecureProtocols. WinHTTP is the
 // Windows library that many installers, updaters, services and PowerShell
@@ -10,15 +10,19 @@ package sysconfig
 //
 // A copy under WOW6432Node is for 32-bit programs.
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+)
 
 const (
 	winHTTPKey   = `SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp`
 	winHTTPKey32 = `SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp`
 )
 
-// WinHTTPSetting is a DefaultSecureProtocols value that is set.
-type WinHTTPSetting struct {
+// Setting is a DefaultSecureProtocols value that is set.
+type Setting struct {
 	Programs  string // "64-bit" or "32-bit"
 	Protocols uint64 // the value: one bit for each protocol allowed
 }
@@ -34,7 +38,7 @@ var winHTTPProtocols = []struct {
 }
 
 // Versions names the protocols the value allows.
-func (s WinHTTPSetting) Versions() []string {
+func (s Setting) Versions() []string {
 	names := []string{}
 	for _, p := range winHTTPProtocols {
 		if s.Protocols&p.bit != 0 {
@@ -45,27 +49,27 @@ func (s WinHTTPSetting) Versions() []string {
 }
 
 // AllowsTLS13 says whether the value lets WinHTTP programs use TLS 1.3.
-func (s WinHTTPSetting) AllowsTLS13() bool {
+func (s Setting) AllowsTLS13() bool {
 	return s.Protocols&0x2000 != 0
 }
 
 // String is the value in words, for a report.
-func (s WinHTTPSetting) String() string {
+func (s Setting) String() string {
 	return strings.Join(s.Versions(), ", ")
 }
 
-// ReadWinHTTP reads the value for 64-bit and, on 64-bit Windows, 32-bit
+// Read reads the value for 64-bit and, on 64-bit Windows, 32-bit
 // programs. Only those that are set are returned: not set, or 0, means
 // Windows chooses.
-func ReadWinHTTP(r Registry, is64 bool) []WinHTTPSetting {
+func Read(r sysconfig.Registry, is64 bool) []Setting {
 	views := []struct{ programs, key string }{{"32-bit", winHTTPKey}}
 	if is64 {
 		views = []struct{ programs, key string }{{"64-bit", winHTTPKey}, {"32-bit", winHTTPKey32}}
 	}
-	settings := []WinHTTPSetting{}
+	settings := []Setting{}
 	for _, view := range views {
 		if value, found := r.Integer(view.key, "DefaultSecureProtocols"); found && value != 0 {
-			settings = append(settings, WinHTTPSetting{Programs: view.programs, Protocols: value})
+			settings = append(settings, Setting{Programs: view.programs, Protocols: value})
 		}
 	}
 	return settings

@@ -99,7 +99,6 @@ func Scan(options Options) *hostreport.Report {
 		}
 	}
 	collectWindows(report) // windows.go; nothing on other systems
-	collectWinHTTP(report) // winhttp.go; nothing on other systems
 	collectJava(report, options.root)
 	// Stopped Incus containers on ZFS are mounted for the disk search
 	// (containers.go), on a whole-machine scan of the real machine.
