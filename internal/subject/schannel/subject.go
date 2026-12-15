@@ -25,11 +25,6 @@ import (
 // Name is the subject's name.
 const Name = "schannel"
 
-// policyTLS is the policy's name for the TLS rules, which judge what
-// SChannel allows as the network scan judges what a server offers (the test
-// checks it still matches the policy's constant).
-const policyTLS = "tls"
-
 // findingsName is how the policy's findings name SChannel ("SChannel: allows
 // TLS 1.0 (server)").
 const findingsName = "SChannel"
@@ -124,7 +119,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		if len(k.Primitives) == 0 {
 			continue
 		}
-		verdict := c.Classify(policyTLS, k.Name, k.Primitives)
+		verdict := c.Classify(subject.ProtocolTLS, k.Name, k.Primitives)
 		f.Judge(hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits), verdict)
 		f.NoteAbout(findingsName, "accepts keys down to "+strconv.Itoa(k.Bits)+" bits for "+k.Name+" ("+k.Setting+")", verdict)
 	}
@@ -137,7 +132,7 @@ func judgeEntry(c subject.Classifier, f subject.HostFindings, use, part, item st
 	if e.Status != hostreport.StatusEnabled && e.Status != hostreport.StatusOnRequest {
 		return
 	}
-	verdict := c.ClassifyAs(policyTLS, use, e.Name, e.Primitives)
+	verdict := c.ClassifyAs(subject.ProtocolTLS, use, e.Name, e.Primitives)
 	f.Judge(part, item, verdict)
 	if e.Status == hostreport.StatusOnRequest {
 		what += " (" + e.Status + ")"

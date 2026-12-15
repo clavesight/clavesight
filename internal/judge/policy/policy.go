@@ -64,25 +64,26 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 )
 
-// Classifications.
+// Classifications (see package judgement, whose verdicts hold them).
 const (
-	Recommended  = "recommended"
-	Acceptable   = "acceptable"
-	NonCompliant = "non-compliant"
-	Unclassified = "unclassified"
+	Recommended  = judgement.Recommended
+	Acceptable   = judgement.Acceptable
+	NonCompliant = judgement.NonCompliant
+	Unclassified = judgement.Unclassified
 )
 
-// Protocol names used in the "algorithms" part of a policy file. The scanner
-// uses the same names for the protocols it shares with it.
+// Protocol names used in the "algorithms" part of a policy file. The
+// subjects use the same ones (see package subject), and so does the scanner
+// for the protocols it shares with the policy.
 const (
-	ProtocolTLS = "tls"
-	ProtocolSSH = "ssh"
-	ProtocolIKE = "ike"
-	ProtocolVNC = "vnc"
+	ProtocolTLS = subject.ProtocolTLS
+	ProtocolSSH = subject.ProtocolSSH
+	ProtocolIKE = subject.ProtocolIKE
+	ProtocolVNC = subject.ProtocolVNC
 	// ProtocolHost is for libraries found by "clavesight host": in a
 	// policy file, "algorithms": {"host": {"OpenSSL": {...}}} overrides
 	// the classification of a library by its name.
-	ProtocolHost = "host"
+	ProtocolHost = subject.ProtocolHost
 )
 
 // Uses, for the "uses" part of a policy file. Each place that classifies

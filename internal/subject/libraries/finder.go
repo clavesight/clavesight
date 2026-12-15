@@ -26,10 +26,6 @@ import (
 // Name is the finder's name.
 const Name = "library"
 
-// policyHost is the policy's name for the host rules (the test checks it
-// still matches the policy's constant).
-const policyHost = "host"
-
 // Finder is the cryptography libraries as a finder. It holds nothing.
 type Finder struct{}
 
@@ -75,7 +71,7 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 		if len(library.Primitives) == 0 {
 			continue
 		}
-		verdict := c.Classify(policyHost, library.Name, library.Primitives)
+		verdict := c.Classify(subject.ProtocolHost, library.Name, library.Primitives)
 		f.Judge(hostreport.PartLibrary, library.Path, verdict)
 		f.NoteItem(hostreport.LibraryItem(*library), verdict)
 	}

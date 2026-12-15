@@ -16,7 +16,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
-	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 )
 
@@ -127,13 +126,4 @@ func describe(read *certificates.Result, now time.Time) []hostreport.MachineCert
 // class is the classification a report's verdicts give an item.
 func class(report *hostreport.Report, part, item string) string {
 	return report.Verdicts.Of(part, item).Classification
-}
-
-// The subject keeps its own copies of the policy's rule names (it may not
-// import policy); this fails if they ever drift apart.
-func TestPolicyNamesMatch(t *testing.T) {
-	if machinecerts.PolicyTLS != policy.ProtocolTLS || subject.UseEndEntity != policy.UseEndEntity {
-		t.Errorf("subject uses %q and %q, policy uses %q and %q",
-			machinecerts.PolicyTLS, subject.UseEndEntity, policy.ProtocolTLS, policy.UseEndEntity)
-	}
 }

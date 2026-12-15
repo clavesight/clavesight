@@ -178,14 +178,3 @@ var (
 	_ subject.Workspace = (*workspace)(nil)
 	_ subject.Found     = (*workspace)(nil)
 )
-
-// The subject keeps its own copies of the policy's rule names (it may not
-// import policy); this fails if they ever drift apart.
-func TestPolicyNamesMatch(t *testing.T) {
-	if certfiles.PolicyTLS != policy.ProtocolTLS || certfiles.PolicySSH != policy.ProtocolSSH ||
-		subject.UseEndEntity != policy.UseEndEntity {
-		t.Errorf("subject uses %q, %q and %q, policy uses %q, %q and %q",
-			certfiles.PolicyTLS, certfiles.PolicySSH, subject.UseEndEntity,
-			policy.ProtocolTLS, policy.ProtocolSSH, policy.UseEndEntity)
-	}
-}

@@ -23,11 +23,6 @@ import (
 // Name is the subject's name.
 const Name = "machine-certificates"
 
-// policyTLS is the policy's name for TLS rules (policy.ProtocolTLS), which
-// judge a certificate as a server's chain is judged; a test keeps the two
-// the same (a subject may not import policy).
-const policyTLS = "tls"
-
 // Subject is the machine's own certificates.
 type Subject struct{}
 
@@ -85,13 +80,13 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		where := "certificate " + certificate.Subject + " (" + certificate.Store + ")"
 
 		key := &certificate.PublicKey
-		verdict := c.ClassifyAs(policyTLS, subject.UseEndEntity, hostreport.KeyText(*key)+" in "+where,
+		verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, hostreport.KeyText(*key)+" in "+where,
 			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 		f.Judge(hostreport.PartMachineKey, certificate.SHA256Fingerprint, verdict)
 		f.NoteItem("Machine "+where+": key "+hostreport.KeyText(*key), verdict)
 
 		if !certificate.SelfSigned {
-			verdict = c.ClassifyAs(policyTLS, subject.UseEndEntity, certinfo.SignatureText(certificate.SignatureAlgorithm, certificate.IssuerKey)+" on "+where,
+			verdict = c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, certinfo.SignatureText(certificate.SignatureAlgorithm, certificate.IssuerKey)+" on "+where,
 				certinfo.CertificateSignaturePrimitives(certificate.SignatureAlgorithm))
 			f.Judge(hostreport.PartMachineSignature, certificate.SHA256Fingerprint, verdict)
 			f.NoteItem("Machine "+where+": signature "+certinfo.SignatureText(certificate.SignatureAlgorithm, certificate.IssuerKey), verdict)
@@ -105,12 +100,12 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			}
 			role += link.Subject
 			key := &link.PublicKey
-			verdict := c.ClassifyAs(policyTLS, use, hostreport.KeyText(*key)+" in "+role,
+			verdict := c.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role,
 				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 			f.Judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
 			if !link.Root {
 				f.NoteItem("Machine "+where+": "+role+" key "+hostreport.KeyText(*key), verdict)
-				sig := c.ClassifyAs(policyTLS, use, certinfo.SignatureName(link.SignatureAlgorithm)+" on "+role,
+				sig := c.ClassifyAs(subject.ProtocolTLS, use, certinfo.SignatureName(link.SignatureAlgorithm)+" on "+role,
 					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
 				f.Judge(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint, sig)
 				f.NoteItem("Machine "+where+": "+role+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), sig)

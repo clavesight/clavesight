@@ -18,7 +18,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/signingkeys"
 )
 
@@ -198,13 +197,4 @@ func TestKernelKeysReport(t *testing.T) {
 // class is the policy's classification of one item.
 func class(report *hostreport.Report, part, item string) string {
 	return report.Verdicts.Of(part, item).Classification
-}
-
-// The subject keeps its own copies of the policy's rule names (it may not
-// import policy); this fails if they ever drift apart.
-func TestPolicyNamesMatch(t *testing.T) {
-	if signingkeys.PolicyTLS != policy.ProtocolTLS || subject.UseSoftwareSigning != policy.UseSoftwareSigning {
-		t.Errorf("subject uses %q and %q, policy uses %q and %q",
-			signingkeys.PolicyTLS, subject.UseSoftwareSigning, policy.ProtocolTLS, policy.UseSoftwareSigning)
-	}
 }

@@ -29,7 +29,6 @@ const Name = "signing-keys"
 // The policy's names for the rules these keys are judged by (a test checks
 // they still match the policy's constants).
 const (
-	policyTLS          = "tls"
 	useSoftwareSigning = subject.UseSoftwareSigning
 )
 
@@ -86,7 +85,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 // not known (the kernel does not show it) is judged as RSA only.
 func judgeKernelKeys(k *hostreport.KernelKeysReport, c subject.Classifier, f subject.HostFindings) {
 	if k.Hash != "" {
-		verdict := c.Classify(policyTLS, k.Hash, []string{k.Hash})
+		verdict := c.Classify(subject.ProtocolTLS, k.Hash, []string{k.Hash})
 		f.Judge(hostreport.PartKernelHash, k.Hash, verdict)
 		f.NoteAbout("Kernel module signatures", "hash "+k.Hash, verdict)
 	}
@@ -97,7 +96,7 @@ func judgeKernelKeys(k *hostreport.KernelKeysReport, c subject.Classifier, f sub
 			primitives = []string{"RSA"}
 		}
 		text := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
-		verdict := c.ClassifyAs(policyTLS, useSoftwareSigning, text+" in "+kernelKeyItem(*key), primitives)
+		verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" in "+kernelKeyItem(*key), primitives)
 		f.Judge(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text), verdict)
 		f.NoteAbout(kernelKeyItem(*key), "key "+text, verdict)
 	}
@@ -117,7 +116,7 @@ func judgeSigningKey(k *hostreport.SigningKey, c subject.Classifier, f subject.H
 		return
 	}
 	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
-	verdict := c.ClassifyAs(policyTLS, useSoftwareSigning, text+" "+signingKeyItem(*k),
+	verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" "+signingKeyItem(*k),
 		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 	f.Judge(hostreport.PartSigningKey, hostreport.SigningKeyItem(*k, text), verdict)
 	f.NoteAbout(signingKeyItem(*k), "key "+text, verdict)
@@ -132,7 +131,7 @@ func judgeSecureBootKey(k *hostreport.SecureBootKey, c subject.Classifier, f sub
 		return
 	}
 	text := hostreport.KeyText(*k.PublicKey)
-	verdict := c.ClassifyAs(policyTLS, useSoftwareSigning, text+" in "+secureBootKeyItem(*k),
+	verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" in "+secureBootKeyItem(*k),
 		certinfo.KeyPrimitives(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve))
 	f.Judge(hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint), verdict)
 	f.NoteAbout(secureBootKeyItem(*k), "key "+text, verdict)

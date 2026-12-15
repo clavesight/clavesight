@@ -25,14 +25,6 @@ import (
 // Name is the subject's name.
 const Name = "certificate-files"
 
-// The policy's names for the TLS and SSH rules (policy.ProtocolTLS and
-// ProtocolSSH): a subject may not import policy, so a test keeps the copies
-// the same.
-const (
-	policyTLS = "tls"
-	policySSH = "ssh"
-)
-
 // Subject is the certificate and key files found on disk, and the machine's
 // other Windows certificate stores. It holds nothing.
 type Subject struct{}
@@ -136,12 +128,12 @@ func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classi
 	}
 	item := hostreport.CertificateFileItem(*c)
 	key := c.PublicKey
-	verdict := classify.ClassifyAs(policyTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
+	verdict := classify.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
 		certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 	f.Judge(hostreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
 	f.NoteAbout(item, "key "+hostreport.KeyText(*key), verdict)
 	if !c.SelfSigned {
-		verdict = classify.ClassifyAs(policyTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
+		verdict = classify.ClassifyAs(subject.ProtocolTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
 			certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
 		f.Judge(hostreport.PartCertificateFileSig, c.SHA256Fingerprint, verdict)
 		f.NoteAbout(item, "signature "+certinfo.SignatureName(c.SignatureAlgorithm), verdict)
@@ -153,9 +145,9 @@ func judgeKeyFile(k *hostreport.KeyFile, classify subject.Classifier, f subject.
 	if k.Algorithm == "" || strings.HasPrefix(k.Algorithm, "not known") {
 		return // encrypted PKCS #8: the kind of key is not known
 	}
-	protocol := policyTLS
+	protocol := subject.ProtocolTLS
 	if k.SSHType != "" {
-		protocol = policySSH
+		protocol = subject.ProtocolSSH
 	}
 	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
 	verdict := classify.ClassifyAs(protocol, subject.UseEndEntity, text+" in key file "+k.Path,

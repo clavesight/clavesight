@@ -24,12 +24,6 @@ const Name = "disk"
 // the name its "data at rest" answer is set under.
 const readinessProtocol = "Disk"
 
-// policyProtocol is the policy's name for the host rules, which judge a
-// volume's cipher; the public-key algorithm of an unlock method is judged
-// by them as a key exchange. (The test checks this still matches the
-// policy's constant.)
-const policyProtocol = "host"
-
 // Subject is the disk encryption as a subject. It holds nothing.
 type Subject struct{}
 
@@ -85,7 +79,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	for i := range report.DiskEncryption.Volumes {
 		v := &report.DiskEncryption.Volumes[i]
 		if len(v.Primitives) > 0 {
-			verdict := c.Classify(policyProtocol, v.Algorithm, v.Primitives)
+			verdict := c.Classify(subject.ProtocolHost, v.Algorithm, v.Primitives)
 			f.Judge(hostreport.PartDiskVolume, v.Device, verdict)
 			f.Note("Disk encryption", v.Algorithm+" ("+v.Device+")", verdict)
 		}
@@ -94,7 +88,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			if len(method.Primitives) == 0 {
 				continue
 			}
-			verdict := c.ClassifyAs(policyProtocol, subject.UseKeyExchange, method.Type, method.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolHost, subject.UseKeyExchange, method.Type, method.Primitives)
 			f.Judge(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(v.Device, method.Type), verdict)
 			f.Note("Disk unlock", method.Type+" ("+v.Device+")", verdict)
 		}

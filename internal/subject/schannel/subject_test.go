@@ -105,11 +105,3 @@ func TestWindowsBuild(t *testing.T) {
 		}
 	}
 }
-
-// TestPolicyNamesMatch keeps the subject's copy of the policy's "tls" name
-// (it cannot import policy without a cycle) from drifting.
-func TestPolicyNamesMatch(t *testing.T) {
-	if schannel.PolicyTLS != policy.ProtocolTLS {
-		t.Errorf("subject uses %q, policy uses %q", schannel.PolicyTLS, policy.ProtocolTLS)
-	}
-}

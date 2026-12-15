@@ -25,10 +25,6 @@ const Name = "go-program"
 // root certificates is noted under, for the trust stores to read.
 const RootListTopic = "go-root-list"
 
-// policyHost is the policy's name for the host rules (the test checks it
-// still matches the policy's constant).
-const policyHost = "host"
-
 // The names the policy uses for the settings of a Go program and the
 // reasons the readiness answer gives.
 const (
@@ -119,7 +115,7 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 		g := &report.GoPrograms[i]
 		where := hostreport.GoItem(*g)
 		if len(g.Primitives) > 0 {
-			verdict := c.Classify(policyHost, "Go", g.Primitives)
+			verdict := c.Classify(subject.ProtocolHost, "Go", g.Primitives)
 			f.Judge(hostreport.PartGoProgram, g.Path, verdict)
 			f.NoteItem(where, verdict)
 		}
@@ -128,7 +124,7 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			if check.Status != "allowed" {
 				continue
 			}
-			verdict := c.Classify(policyHost, check.Name, check.Primitives)
+			verdict := c.Classify(subject.ProtocolHost, check.Name, check.Primitives)
 			f.Judge(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name), verdict)
 			f.NoteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
 		}
