@@ -172,7 +172,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyJava(report, f)
 	p.judgeFinders(report, f)
 	p.judgeSubjects(report, f)
-	p.classifyCertificates(report, f)
 	p.classifyFiles(report, f)
 
 	f.judged.NonCompliant, f.judged.NotCovered = f.nonCompliant.lines(), f.notCovered.lines()
@@ -228,56 +227,6 @@ func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
 	for _, s := range list.Hosts() {
 		if s.Present(report) {
 			s.Judge(report, p, hostSubjectFindings{f})
-		}
-	}
-}
-
-// classifyCertificates classifies the key and signature of each of the
-// machine's own certificates that has not expired, and of the issuers
-// above it, as the network scan does for a server's chain: the
-// certificate itself as an end-entity, the others by their role. A
-// self-signed certificate's signature is not classified. A root's key is
-// already a finding under its trust store, so only the other issuers get
-// findings of their own; every link gets a verdict.
-func (p *Policy) classifyCertificates(report *hostreport.Report, f *hostFindings) {
-	for i := range report.Certificates {
-		c := &report.Certificates[i]
-		if c.Expired {
-			continue
-		}
-		where := "certificate " + c.Subject + " (" + c.Store + ")"
-
-		key := &c.PublicKey
-		verdict := p.ClassifyAs(ProtocolTLS, UseEndEntity, hostreport.KeyText(*key)+" in "+where,
-			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-		f.judge(hostreport.PartMachineKey, c.SHA256Fingerprint, verdict)
-		f.note("Machine "+where+": key "+hostreport.KeyText(*key), verdict)
-
-		if !c.SelfSigned {
-			verdict = p.ClassifyAs(ProtocolTLS, UseEndEntity, certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
-				certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-			f.judge(hostreport.PartMachineSignature, c.SHA256Fingerprint, verdict)
-			f.note("Machine "+where+": signature "+certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey), verdict)
-		}
-
-		for j := range c.Chain {
-			link := &c.Chain[j]
-			use, role := UseCertificateAuthorityIntermediate, "intermediate CA certificate "
-			if link.Root {
-				use, role = UseCertificateAuthorityRoot, "root CA certificate "
-			}
-			role += link.Subject
-			key := &link.PublicKey
-			verdict := p.ClassifyAs(ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role,
-				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-			f.judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
-			if !link.Root {
-				f.note("Machine "+where+": "+role+" key "+hostreport.KeyText(*key), verdict)
-				sig := p.ClassifyAs(ProtocolTLS, use, certinfo.SignatureName(link.SignatureAlgorithm)+" on "+role,
-					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
-				f.judge(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint, sig)
-				f.note("Machine "+where+": "+role+" signature "+certinfo.SignatureName(link.SignatureAlgorithm), sig)
-			}
 		}
 	}
 }

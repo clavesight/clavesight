@@ -68,7 +68,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 		}
 	}
 	b.addProvides(report)
-	b.addMachineCertificates(report.Certificates)
 	b.addCertificateFiles(report.CertificateFiles)
 	b.addCertificateFiles(report.StoreCertificates)
 	b.addKeyFiles(report.KeyFiles)
@@ -184,81 +183,6 @@ func hostComponent(report *hostreport.Report) *Component {
 	}
 }
 
-// addMachineCertificates adds the machine's own certificates, each with the
-// issuers above it that were found, as certificate components (the same
-// kind a server's chain gives, so the environment CBOM shares a certificate
-// between the machine that holds it and the server that sends it). A host
-// property for each says where it is, where its private key is, which
-// service uses it and whether that service was running.
-func (b *builder) addMachineCertificates(certificates []hostreport.MachineCertificate) {
-	host := b.bom.Metadata.Component
-	for _, c := range certificates {
-		issuer := ""
-		if len(c.Chain) > 0 {
-			issuer = c.Chain[0].SHA256Fingerprint
-		}
-		ref := b.addX509(x509Certificate{
-			name:               certificateName(c.Subject, nil, c.SHA256Fingerprint),
-			subject:            c.Subject,
-			issuer:             c.Issuer,
-			notBefore:          c.NotBefore,
-			notAfter:           c.NotAfter,
-			serialNumber:       c.SerialNumber,
-			dnsNames:           c.DNSNames,
-			subjectKeyID:       c.SubjectKeyID,
-			authorityKeyID:     c.AuthorityKeyID,
-			details:            &c.Details,
-			key:                c.PublicKey,
-			signatureAlgorithm: c.SignatureAlgorithm,
-			issuerKey:          c.IssuerKey,
-			fingerprint:        c.SHA256Fingerprint,
-			issuerFingerprint:  issuer,
-			issuerMatch:        "found in this machine's certificate stores",
-		})
-		// The issuers above it, each pointing at the next.
-		for i, link := range c.Chain {
-			next := ""
-			if i+1 < len(c.Chain) {
-				next = c.Chain[i+1].SHA256Fingerprint
-			}
-			key := link.PublicKey
-			b.addX509(x509Certificate{
-				name:               certificateName(link.Subject, nil, link.SHA256Fingerprint),
-				subject:            link.Subject,
-				issuer:             link.Issuer,
-				notBefore:          link.NotBefore,
-				notAfter:           link.NotAfter,
-				serialNumber:       link.SerialNumber,
-				subjectKeyID:       link.SubjectKeyID,
-				authorityKeyID:     link.AuthorityKeyID,
-				details:            &link.Details,
-				key:                key,
-				signatureAlgorithm: link.SignatureAlgorithm,
-				issuerKey:          nextKey(c.Chain, i, &key, link.Root),
-				fingerprint:        link.SHA256Fingerprint,
-				issuerFingerprint:  next,
-				issuerMatch:        "found in this machine's certificate stores",
-			})
-		}
-
-		text := ref + " in " + c.Store + " (" + c.Owner + inContainer(c) + "); private key: " + c.KeyLocation + providerSuffix(c.KeyProvider)
-		for _, service := range c.UsedBy {
-			text += "; used by " + service.Service + " (named in " + service.Config + ")"
-			switch service.Use {
-			case hostreport.UseListening, hostreport.UseRunning:
-				text += ", running"
-			case hostreport.UseNotSeen:
-				text += ", not running"
-			}
-		}
-		if c.Expired {
-			text += "; expired"
-		}
-		text += "; post-quantum: " + hostreport.AnswerWord(c.PostQuantum)
-		host.Properties = append(host.Properties, Property{"clavesight:machine-certificate", text})
-	}
-}
-
 // keyOrNone gives the public key a host report describes, or an empty one
 // if the report has none. A key that could not be read comes with a
 // "not read" reason instead, so a missing one means a damaged or
@@ -335,27 +259,6 @@ func (b *builder) addKeyFiles(keys []hostreport.KeyFile) {
 		}
 		host.Properties = append(host.Properties, Property{"clavesight:key-file", text})
 	}
-}
-
-// nextKey is the key that signed link i of a chain: the next link's, its
-// own for a root (which signs itself), or nil if the chain stops there.
-func nextKey(chain []hostreport.CertificateLink, i int, own *certinfo.PublicKeyReport, root bool) *certinfo.PublicKeyReport {
-	if root {
-		return own
-	}
-	if i+1 >= len(chain) {
-		return nil
-	}
-	key := chain[i+1].PublicKey
-	return &key
-}
-
-// providerSuffix is ", provider" or nothing.
-func providerSuffix(provider string) string {
-	if provider == "" {
-		return ""
-	}
-	return ", " + provider
 }
 
 // javaComponent describes one Java installation.
@@ -472,12 +375,4 @@ func (b *builder) addProvides(report *hostreport.Report) {
 			p.Provides(report, b)
 		}
 	}
-}
-
-// inContainer is ", in <container>" for a certificate in a running container.
-func inContainer(c hostreport.MachineCertificate) string {
-	if c.Container == "" {
-		return ""
-	}
-	return ", in " + c.Container
 }

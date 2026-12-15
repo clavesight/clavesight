@@ -123,6 +123,15 @@ var hostSamples = []hostSample{
 			}},
 		}}
 	}},
+	{"machine-certificates", "sample.example.com", func(r *hostreport.Report) {
+		r.Certificates = []hostreport.MachineCertificate{{
+			Store: "/etc/ssl/private/sample.pem", Owner: "machine", Subject: "CN=sample.example.com", Issuer: "CN=sample.example.com",
+			NotBefore: r.ScanStarted.AddDate(-1, 0, 0), NotAfter: r.ScanStarted.AddDate(1, 0, 0), SelfSigned: true,
+			SHA256Fingerprint: "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
+			SignatureAlgorithm: "SHA256-RSA", KeyLocation: "/etc/ssl/private/sample.key", Chain: []hostreport.CertificateLink{}, UsedBy: []hostreport.CertificateService{},
+			PostQuantum: hostreport.ReadyNo, Why: "key RSA 2048 bits classical",
+		}}
+	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{
 			IPsec: []hostreport.IPsecConnection{{

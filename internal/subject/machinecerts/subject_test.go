@@ -1,4 +1,4 @@
-package hostscan
+package machinecerts_test
 
 import (
 	"crypto"
@@ -15,6 +15,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 )
 
 // makeCert makes a certificate with the given key, signed by issuerKey
@@ -67,7 +69,7 @@ func TestMachineCertificateAnswers(t *testing.T) {
 		Certificates: []certificates.Own{own(pqLeaf), own(mixedLeaf), own(classicLeaf), own(selfSigned)},
 	}
 	got := map[string]hostreport.MachineCertificate{}
-	for _, c := range describeCertificates(read, time.Now()) {
+	for _, c := range describe(read, time.Now()) {
 		got[hostreport.ShortName(c.Subject)] = c
 	}
 	for name, want := range map[string]string{
@@ -87,21 +89,21 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	// An issuer missing from the machine's stores: the chain is
 	// incomplete, so even an all-post-quantum certificate is not "yes".
 	read = &certificates.Result{Certificates: []certificates.Own{own(orphan)}}
-	c := describeCertificates(read, time.Now())[0]
+	c := describe(read, time.Now())[0]
 	if c.ChainComplete || c.PostQuantum != hostreport.ReadyPartly {
 		t.Errorf("orphan: complete %v answer %q (%s)", c.ChainComplete, c.PostQuantum, c.Why)
 	}
 
 	// Classification: expired ones are not judged, and the findings
 	// name the certificate.
-	report := &hostreport.Report{Certificates: describeCertificates(&certificates.Result{
+	report := &hostreport.Report{Certificates: describe(&certificates.Result{
 		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now())}
 	report.Verdicts = policy.Default().JudgeHost(report)
 	leaf := report.Certificates[0].SHA256Fingerprint
 	if class(report, hostreport.PartMachineKey, leaf) == "" || class(report, hostreport.PartMachineSignature, leaf) == "" {
 		t.Errorf("not classified: %+v", report.Certificates[0])
 	}
-	expired := &hostreport.Report{Certificates: describeCertificates(&certificates.Result{
+	expired := &hostreport.Report{Certificates: describe(&certificates.Result{
 		Certificates: []certificates.Own{own(classicLeaf)}}, time.Now().Add(48*time.Hour))}
 	expired.Verdicts = policy.Default().JudgeHost(expired)
 	if !expired.Certificates[0].Expired || class(expired, hostreport.PartMachineKey, expired.Certificates[0].SHA256Fingerprint) != "" {
@@ -109,8 +111,28 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	}
 
 	// Readiness: its own answer, expired ones left out.
-	parts := certificateParts(append(report.Certificates, expired.Certificates...))
+	parts := machinecerts.CertificateParts(append(report.Certificates, expired.Certificates...))
 	if len(parts) != 1 || parts[0].Protocol != "Certificate" {
 		t.Errorf("parts: %+v", parts)
+	}
+}
+
+// describe turns what was read into report entries, as the scan does.
+func describe(read *certificates.Result, now time.Time) []hostreport.MachineCertificate {
+	described, _ := machinecerts.DescribeIn(read, now, "")
+	return described
+}
+
+// class is the classification a report's verdicts give an item.
+func class(report *hostreport.Report, part, item string) string {
+	return report.Verdicts.Of(part, item).Classification
+}
+
+// The subject keeps its own copies of the policy's rule names (it may not
+// import policy); this fails if they ever drift apart.
+func TestPolicyNamesMatch(t *testing.T) {
+	if machinecerts.PolicyTLS != policy.ProtocolTLS || subject.UseEndEntity != policy.UseEndEntity {
+		t.Errorf("subject uses %q and %q, policy uses %q and %q",
+			machinecerts.PolicyTLS, subject.UseEndEntity, policy.ProtocolTLS, policy.UseEndEntity)
 	}
 }

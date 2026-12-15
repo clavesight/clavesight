@@ -8,6 +8,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/scan/host/running"
 )
 
 // Server is a network protocol, one part of a server's report
@@ -350,6 +351,14 @@ type Prior interface{ Prior() }
 // certificates). When those are subjects, the order of the list does it and
 // this goes.
 type AfterSearch interface{ AfterSearch() }
+
+// AfterRunning is implemented by a host subject that says, once the running
+// programs are known, whether what it found is in use (a certificate's
+// service, for example). processes is nil when the running programs were not
+// read (a scan of sample files). It runs after every subject has collected.
+type AfterRunning interface {
+	MarkUse(report *hostreport.Report, work Workspace, processes *running.Result)
+}
 
 // Workspace is what the parts of one scan leave for each other while it
 // runs. It is not part of the report: the report says what the machine has,

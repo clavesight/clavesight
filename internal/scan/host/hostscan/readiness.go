@@ -123,10 +123,6 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 			}
 		}
 	}
-	if len(report.Certificates) > 0 {
-		r.Parts = append(r.Parts, certificateParts(report.Certificates)...)
-		r.Certificates = overall(r.Parts, "Certificate", false)
-	}
 	for i := range r.Parts {
 		part := &r.Parts[i]
 		if is := containerOf(report.ContainerFolders, part.Path); is != "" {

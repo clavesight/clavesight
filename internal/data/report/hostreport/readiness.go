@@ -63,6 +63,8 @@ func (r *PQReadiness) SetAnswer(protocol, answer string) {
 		r.VPN = answer
 	case "Disk":
 		r.DataAtRest = answer
+	case "Certificate":
+		r.Certificates = answer
 	}
 }
 
