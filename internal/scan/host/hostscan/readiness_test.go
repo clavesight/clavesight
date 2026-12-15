@@ -1,12 +1,12 @@
 package hostscan
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // answers lists each part as "what=answer", for comparing.
@@ -142,10 +142,10 @@ func TestReadinessDebian(t *testing.T) {
 func TestReadinessWindows(t *testing.T) {
 	group := func(status string) *hostreport.SChannel {
 		return &hostreport.SChannel{WindowsBuild: 26100, Groups: []hostreport.SChannelEntry{
-			{Name: "x25519", Status: sysconfig.StatusEnabled, Primitives: []string{"X25519"}},
+			{Name: "x25519", Status: hostreport.StatusEnabled, Primitives: []string{"X25519"}},
 			{Name: "X25519MLKEM768", Status: status, Primitives: []string{"X25519", "ML-KEM-768"}}}}
 	}
-	for status, want := range map[string]string{sysconfig.StatusEnabled: hostreport.ReadyYes, sysconfig.StatusDisabled: hostreport.ReadyNo} {
+	for status, want := range map[string]string{hostreport.StatusEnabled: hostreport.ReadyYes, hostreport.StatusDisabled: hostreport.ReadyNo} {
 		report := &hostreport.Report{SChannel: group(status)}
 		report.PQReadiness = Assess(report)
 		if r := report.PQReadiness; r.TLS != want || r.SSH != hostreport.ReadyNone {

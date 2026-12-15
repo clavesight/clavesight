@@ -301,6 +301,14 @@ type Summary struct {
 // are, the order of the list is the order of the report and this goes.
 type Early interface{ Early() }
 
+// Prior is implemented by a host subject that is collected early, before
+// the Java installations and the disk search, instead of with the others at
+// the end. It exists while some Windows readers are not subjects yet: the
+// scan's notes keep their order, and the .NET Framework's settings are
+// ready for the disk search's .NET program finder. When they all are, this
+// goes with them.
+type Prior interface{ Prior() }
+
 // Stacked is implemented by a host subject, or a finder, whose readiness
 // parts are TLS or SSH software, such as an SSH client or a Go program. The
 // machine's TLS and SSH answers are worked out from every such part

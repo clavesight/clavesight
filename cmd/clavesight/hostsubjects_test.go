@@ -58,6 +58,17 @@ var hostSamples = []hostSample{
 			Overrides:   []hostreport.SSHClientOverride{},
 		}}
 	}},
+	{"schannel", "Windows build 26100", func(r *hostreport.Report) {
+		on := func(name, side string) hostreport.SChannelEntry {
+			return hostreport.SChannelEntry{Name: name, Side: side, Status: hostreport.StatusEnabled, Setting: "Windows default (build 26100)", Primitives: []string{"TLS-1.0"}}
+		}
+		r.SChannel = &hostreport.SChannel{
+			WindowsBuild: 26100, RegistryKeys: []string{"SCHANNEL"}, DLL: `C:\Windows\System32\schannel.dll`,
+			Protocols:    []hostreport.SChannelEntry{on("TLS 1.0", "server"), on("TLS 1.0", "client")},
+			CipherSuites: []hostreport.SChannelEntry{}, Groups: []hostreport.SChannelEntry{}, SignatureSchemes: []hostreport.SChannelEntry{},
+			KeySizes: []hostreport.SChannelKeySize{},
+		}
+	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{
 			IPsec: []hostreport.IPsecConnection{{
@@ -136,8 +147,11 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			for _, s := range list.Hosts() {
 				if s.Name() == sample.subject {
 					protocol = s.ReadinessProtocol()
-					if _, stacked := s.(subject.Stacked); stacked {
-						protocol = "SSH" // counted with the machine's SSH software
+					if stacked, ok := s.(subject.Stacked); ok {
+						// Counted with the machine's TLS or SSH software.
+						if parts := stacked.Stacks(report); len(parts) > 0 {
+							protocol = parts[0].Protocol
+						}
 					}
 				}
 			}

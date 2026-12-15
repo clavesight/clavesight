@@ -33,7 +33,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -227,10 +226,10 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		}
 	}
 
-	if report.SChannel != nil {
-		part := readinessPart{PQPart: schannelPart(report.SChannel)}
-		part.usedFile = report.SChannel.DLL
-		parts = append(parts, part)
+	for _, s := range list.Hosts() { // the subjects collected early (SChannel), where their parts always were
+		if _, prior := s.(subject.Prior); prior {
+			parts = append(parts, stackParts(s, report)...)
+		}
 	}
 	if report.DotNet != nil {
 		parts = append(parts, withoutFile(dotNetParts(report.DotNet))...) // dotnet.go
@@ -240,10 +239,8 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	// SSH: the OpenSSH server and client (the subjects whose parts count
 	// with the stacks), and libssh.
 	for _, s := range list.Hosts() {
-		if stacked, ok := s.(subject.Stacked); ok {
-			for _, part := range stacked.Stacks(report) {
-				parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})
-			}
+		if _, prior := s.(subject.Prior); !prior {
+			parts = append(parts, stackParts(s, report)...)
 		}
 	}
 	for _, library := range report.Libraries {
@@ -464,27 +461,6 @@ func noMLKEMWhy(library hostreport.Library) string {
 	return "no ML-KEM before " + library.Name + " " + since
 }
 
-// schannelPart judges Windows' SChannel by its TLS groups.
-func schannelPart(s *hostreport.SChannel) hostreport.PQPart {
-	part := hostreport.PQPart{Protocol: "TLS", What: "Windows SChannel (build " + strconv.Itoa(s.WindowsBuild) + ")",
-		PostQuantum: hostreport.ReadyNo, Why: "SChannel's group list has no ML-KEM group"}
-	for _, g := range s.Groups {
-		mlkem := false
-		for _, primitive := range g.Primitives {
-			mlkem = mlkem || strings.HasPrefix(primitive, "ML-KEM-")
-		}
-		if !mlkem {
-			continue
-		}
-		if g.Status == sysconfig.StatusEnabled {
-			part.PostQuantum, part.Why = hostreport.ReadyYes, g.Name+" is switched on"
-			return part
-		}
-		part.Why = "the ML-KEM groups are not switched on (" + g.Name + ": " + g.Status + ")"
-	}
-	return part
-}
-
 // overall turns the parts of one protocol into the machine's answer.
 //
 // If every running program was seen (complete) and some part of this
@@ -522,4 +498,18 @@ func overall(parts []hostreport.PQPart, protocol string, complete bool) string {
 		return hostreport.ReadyNo // none ready, and some certainly not
 	}
 	return hostreport.ReadyUnknown
+}
+
+// stackParts gives the readiness parts of a host subject that is Stacked
+// (none for one that is not).
+func stackParts(s subject.Host, report *hostreport.Report) []readinessPart {
+	stacked, ok := s.(subject.Stacked)
+	if !ok {
+		return nil
+	}
+	parts := []readinessPart{}
+	for _, part := range stacked.Stacks(report) {
+		parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})
+	}
+	return parts
 }

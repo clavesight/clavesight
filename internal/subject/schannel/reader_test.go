@@ -1,10 +1,12 @@
-package sysconfig
+package schannel
 
 import (
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // fakeRegistry is a registry made of maps, for the tests.
@@ -190,16 +192,10 @@ func TestReadSChannelOlderWindows(t *testing.T) {
 	}
 }
 
-func TestWindowsFIPS(t *testing.T) {
-	if got := WindowsFIPS(fakeRegistry{}); got != FIPSOff {
-		t.Errorf("not set: %q", got)
-	}
-	on := fakeRegistry{strings: server2025Lists(), integers: map[string]uint64{windowsFIPSKey + "|Enabled": 1}}
-	if got := WindowsFIPS(on); got != FIPSOn {
-		t.Errorf("set: %q", got)
-	}
-
-	// In FIPS mode curve25519 is left out; the other groups stay.
+// TestFIPSLeavesOutCurve25519: in FIPS mode curve25519 is left out; the
+// other groups stay.
+func TestFIPSLeavesOutCurve25519(t *testing.T) {
+	on := fakeRegistry{strings: server2025Lists(), integers: map[string]uint64{sysconfig.WindowsFIPSKey + "|Enabled": 1}}
 	s := ReadSChannel(on, 26100)
 	got := statuses(s.Groups)
 	want := []string{"curve25519: disabled", "NistP256: enabled", "NistP384: enabled"}

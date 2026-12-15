@@ -1,4 +1,4 @@
-package hostscan
+package schannel_test
 
 import (
 	"strings"
@@ -6,35 +6,35 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/subject/schannel"
 )
 
 // sampleSChannel is SChannel as Windows Server 2025 (build 26100) has it
 // with nothing changed (shortened lists), as package sysconfig gives it.
-func sampleSChannel() *sysconfig.SChannel {
+func sampleSChannel() *schannel.SChannel {
 	defaultSetting := "Windows default (build 26100)"
-	s := &sysconfig.SChannel{
+	s := &schannel.SChannel{
 		Build:                26100,
 		CipherSuitesFrom:     "Windows' own list",
 		GroupsFrom:           "Windows' own list",
 		SignatureSchemesFrom: "Windows' own list",
-		Protocols: []sysconfig.SChannelSetting{
-			{Name: "SSL 3.0", Side: "server", Status: sysconfig.StatusDisabled, Setting: defaultSetting, Primitives: []string{"SSL-3.0"}},
-			{Name: "SSL 3.0", Side: "client", Status: sysconfig.StatusDisabled, Setting: defaultSetting, Primitives: []string{"SSL-3.0"}},
-			{Name: "TLS 1.0", Side: "server", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.0"}},
-			{Name: "TLS 1.0", Side: "client", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.0"}},
-			{Name: "TLS 1.3", Side: "server", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.3"}},
-			{Name: "TLS 1.3", Side: "client", Status: sysconfig.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.3"}},
+		Protocols: []schannel.SChannelSetting{
+			{Name: "SSL 3.0", Side: "server", Status: schannel.StatusDisabled, Setting: defaultSetting, Primitives: []string{"SSL-3.0"}},
+			{Name: "SSL 3.0", Side: "client", Status: schannel.StatusDisabled, Setting: defaultSetting, Primitives: []string{"SSL-3.0"}},
+			{Name: "TLS 1.0", Side: "server", Status: schannel.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.0"}},
+			{Name: "TLS 1.0", Side: "client", Status: schannel.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.0"}},
+			{Name: "TLS 1.3", Side: "server", Status: schannel.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.3"}},
+			{Name: "TLS 1.3", Side: "client", Status: schannel.StatusEnabled, Setting: defaultSetting, Primitives: []string{"TLS-1.3"}},
 		},
-		CipherSuites: []sysconfig.SChannelSetting{
-			{Name: "TLS_AES_256_GCM_SHA384", Status: sysconfig.StatusEnabled},
-			{Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", Status: sysconfig.StatusEnabled},
-			{Name: "TLS_RSA_WITH_AES_256_GCM_SHA384", Status: sysconfig.StatusEnabled},
-			{Name: "TLS_RSA_WITH_NULL_SHA256", Status: sysconfig.StatusOnRequest},
+		CipherSuites: []schannel.SChannelSetting{
+			{Name: "TLS_AES_256_GCM_SHA384", Status: schannel.StatusEnabled},
+			{Name: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", Status: schannel.StatusEnabled},
+			{Name: "TLS_RSA_WITH_AES_256_GCM_SHA384", Status: schannel.StatusEnabled},
+			{Name: "TLS_RSA_WITH_NULL_SHA256", Status: schannel.StatusOnRequest},
 		},
-		Groups:           []sysconfig.SChannelSetting{{Name: "curve25519", Status: sysconfig.StatusEnabled}, {Name: "NistP256", Status: sysconfig.StatusEnabled}},
-		SignatureSchemes: []sysconfig.SChannelSetting{{Name: "RSAE-PSS/SHA256", Status: sysconfig.StatusEnabled}, {Name: "RSA/SHA1", Status: sysconfig.StatusEnabled}},
-		KeySizes: []sysconfig.SChannelKeySize{
+		Groups:           []schannel.SChannelSetting{{Name: "curve25519", Status: schannel.StatusEnabled}, {Name: "NistP256", Status: schannel.StatusEnabled}},
+		SignatureSchemes: []schannel.SChannelSetting{{Name: "RSAE-PSS/SHA256", Status: schannel.StatusEnabled}, {Name: "RSA/SHA1", Status: schannel.StatusEnabled}},
+		KeySizes: []schannel.SChannelKeySize{
 			{Name: "Diffie-Hellman, as a client", Bits: 1024, Setting: "Windows default"},
 			{Name: "RSA key exchange, as a client", Bits: 1024, Setting: "Windows default"},
 		},
@@ -44,9 +44,12 @@ func sampleSChannel() *sysconfig.SChannel {
 	return s
 }
 
-func TestDescribeAndClassifySChannel(t *testing.T) {
-	report := &hostreport.Report{SChannel: describeSChannel(sampleSChannel())}
+func TestDescribeAndJudge(t *testing.T) {
+	report := &hostreport.Report{SChannel: schannel.Describe(sampleSChannel())}
 	report.Verdicts = policy.Default().JudgeHost(report)
+	class := func(report *hostreport.Report, part, item string) string {
+		return report.Verdicts.Of(part, item).Classification
+	}
 	s := report.SChannel
 
 	if g := s.Groups[0]; g.Name != "x25519" || g.WindowsName != "curve25519" || class(report, hostreport.PartSChannelGroup, g.Name) != policy.NonCompliant {
@@ -96,8 +99,16 @@ func TestDescribeAndClassifySChannel(t *testing.T) {
 
 func TestWindowsBuild(t *testing.T) {
 	for version, want := range map[string]int{"26100.33650": 26100, "20348": 20348, "": 0, "x": 0} {
-		if got := windowsBuild(version); got != want {
+		if got := schannel.WindowsBuild(version); got != want {
 			t.Errorf("%q = %d, want %d", version, got, want)
 		}
+	}
+}
+
+// TestPolicyNamesMatch keeps the subject's copy of the policy's "tls" name
+// (it cannot import policy without a cycle) from drifting.
+func TestPolicyNamesMatch(t *testing.T) {
+	if schannel.PolicyTLS != policy.ProtocolTLS {
+		t.Errorf("subject uses %q, policy uses %q", schannel.PolicyTLS, policy.ProtocolTLS)
 	}
 }

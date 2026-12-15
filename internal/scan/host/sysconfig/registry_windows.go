@@ -1,7 +1,7 @@
 package sysconfig
 
-// This file reads SChannel's settings (schannel.go) from this machine's
-// registry.
+// This file reads this machine's registry for the readers of Windows'
+// settings (SChannel, .NET, WinHTTP, the FIPS switch).
 
 import (
 	"strings"
@@ -54,11 +54,9 @@ func (r systemRegistry) SubKeys(key string) []string {
 	return names
 }
 
-// ReadSystemSChannel reads SChannel's settings from this machine, for its
-// Windows build.
-func ReadSystemSChannel(build int) *SChannel {
-	return ReadSChannel(systemRegistry{}, build)
-}
+// SystemRegistry is this machine's registry, for readers outside this
+// package (SChannel's).
+func SystemRegistry() Registry { return systemRegistry{} }
 
 // ReadSystemWinHTTP reads this machine's WinHTTP protocol settings.
 func ReadSystemWinHTTP(is64 bool) []WinHTTPSetting {
