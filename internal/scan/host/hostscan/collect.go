@@ -8,50 +8,16 @@ package hostscan
 import (
 	"fmt"
 	"runtime"
-	"slices"
 	"sort"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
-
-// readsLibraryFolders says whether this system's library folders are
-// searched yet: Linux, FreeBSD and Windows. macOS comes in a later phase.
-func readsLibraryFolders() bool {
-	return runtime.GOOS == "linux" || runtime.GOOS == "freebsd" || runtime.GOOS == "windows"
-}
-
-// collectLibraries finds the libraries (see package libfiles). It also
-// returns them as libfiles found them, for the OpenSSL folders.
-func collectLibraries(report *hostreport.Report, root string) []libfiles.Found {
-	if !readsLibraryFolders() {
-		report.Notes = append(report.Notes, fmt.Sprintf(
-			"The system's library folders are only searched on Linux, FreeBSD and Windows so far, not on %s (the disk search covers every system).", runtime.GOOS))
-		return nil
-	}
-	found, problems := libfiles.Find(root)
-	report.Problems = append(report.Problems, problems...)
-	for _, f := range found {
-		report.Libraries = append(report.Libraries, hostreport.Library{
-			Name:            f.Name,
-			UpstreamVersion: f.Version,
-			Path:            f.Path,
-			Description:     f.Description,
-			FoundBy:         "library folder",
-			Capabilities:    f.Capabilities,
-			Primitives:      f.Primitives,
-			ProviderFolder:  f.ModulesDir,
-			FollowsFIPSMode: f.FollowsFIPSMode,
-		})
-	}
-	return found
-}
 
 // collectPackages asks the package manager which package each library
 // and each Java came from, and lists the other cryptography packages
@@ -171,9 +137,9 @@ func toPackage(p packages.Package) *hostreport.Package {
 	return &hostreport.Package{Manager: p.Manager, Name: p.Name, Version: p.FullVersion(), PURL: p.PURL(), Publisher: p.Publisher}
 }
 
-// collectConfiguration reads FIPS mode, the crypto policy and each
-// OpenSSL's openssl.cnf.
-func collectConfiguration(report *hostreport.Report, root string, libraries []libfiles.Found, found *collection) {
+// collectFIPS reads whether the system is in FIPS mode. The libraries'
+// configuration (OpenSSL's) depends on it, so it is read first.
+func collectFIPS(report *hostreport.Report, root string) {
 	report.FIPSMode = sysconfig.FIPSUnknown
 	switch runtime.GOOS {
 	case "linux":
@@ -185,56 +151,6 @@ func collectConfiguration(report *hostreport.Report, root string, libraries []li
 			report.Notes = append(report.Notes,
 				"Windows' FIPS mode switch is on: SChannel then leaves out curve25519 (x25519), which is not FIPS approved, even where its list names it; on Windows Server 2025 and the Server 2028 preview nothing else changed (the TLS versions, every cipher suite and the ML-KEM groups stayed). (Microsoft no longer recommends this switch.)")
 		}
-	}
-
-	// Each OpenSSL names the folder of its openssl.cnf; several versions
-	// often share one. users lists the libraries for each folder.
-	// followsFIPS notes the folders used by an OpenSSL that loads the
-	// FIPS provider itself in FIPS mode.
-	folders := []string{}
-	users := map[string][]string{}
-	followsFIPS := map[string]bool{}
-	for _, library := range libraries {
-		if library.OpenSSLDir == "" {
-			continue
-		}
-		if users[library.OpenSSLDir] == nil {
-			folders = append(folders, library.OpenSSLDir)
-		}
-		users[library.OpenSSLDir] = append(users[library.OpenSSLDir], library.Path)
-		if library.FollowsFIPSMode {
-			followsFIPS[library.OpenSSLDir] = true
-		}
-	}
-	for _, folder := range folders {
-		config, err := sysconfig.ReadOpenSSLConfig(root, folder)
-		if err != nil {
-			report.Problems = append(report.Problems, "could not read openssl.cnf: "+err.Error())
-			continue
-		}
-		if config == nil {
-			continue
-		}
-		automatic := []string{}
-		if followsFIPS[folder] && report.FIPSMode == sysconfig.FIPSOn {
-			automatic = []string{"base", "fips"} // seen with "openssl list -providers" on AlmaLinux 10
-		}
-		// An OpenSSL 3 without Red Hat's patch (one built by hand, or
-		// brought by other software) ignores FIPS mode unless its own
-		// openssl.cnf switches the fips provider on.
-		if !followsFIPS[folder] && report.FIPSMode == sysconfig.FIPSOn && !slices.Contains(config.Providers, "fips") {
-			for _, library := range libraries {
-				if library.OpenSSLDir == folder && library.ModulesDir != "" {
-					report.Notes = append(report.Notes, "OpenSSL at "+library.Path+" does not follow the system's FIPS mode, and its "+
-						config.Path+" does not switch on a fips provider, so programs using it are not limited to FIPS-approved algorithms.")
-				}
-			}
-		}
-		report.OpenSSLConfigs = append(report.OpenSSLConfigs, hostreport.OpenSSLConfig{
-			Path: config.Path, Libraries: users[folder], UsesCryptoPolicy: config.UsesCryptoPolicy,
-			Includes: config.Includes, Providers: config.Providers, AutomaticProviders: automatic,
-			Settings: config.Settings,
-		})
 	}
 }
 

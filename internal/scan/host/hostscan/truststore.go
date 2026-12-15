@@ -31,7 +31,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/truststore"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 )
@@ -39,7 +38,7 @@ import (
 // collectTrustStores reads the trust stores: on Windows the registry's,
 // elsewhere the files of the system's store and of each OpenSSL. It returns
 // what it read, for finding the issuers of the machine's own certificates.
-func collectTrustStores(report *hostreport.Report, found *collection, root string, libraries []libfiles.Found, now time.Time) *truststore.Result {
+func collectTrustStores(report *hostreport.Report, found *collection, root string, now time.Time) *truststore.Result {
 	var read *truststore.Result
 	var folders []string
 	var users map[string][]string
@@ -47,7 +46,7 @@ func collectTrustStores(report *hostreport.Report, found *collection, root strin
 		read = truststore.ReadSystemWindows()
 		report.Notes = append(report.Notes, "Only the machine's certificate stores are read, not each user's own (a user can add roots that only their programs trust).")
 	} else {
-		folders, users = openSSLFolders(libraries)
+		folders, users = libsubject.OpenSSLFolders(report)
 		read = truststore.Read(root, folders)
 	}
 
@@ -76,22 +75,6 @@ func onlyContainers(javaHomes []string) bool {
 		}
 	}
 	return len(javaHomes) > 0
-}
-
-// openSSLFolders lists the OPENSSLDIR folders of OpenSSL and LibreSSL,
-// and the libraries that use each.
-func openSSLFolders(libraries []libfiles.Found) (folders []string, users map[string][]string) {
-	folders, users = []string{}, map[string][]string{}
-	for _, library := range libraries {
-		if library.OpenSSLDir == "" { // OpenSSL and LibreSSL
-			continue
-		}
-		if users[library.OpenSSLDir] == nil {
-			folders = append(folders, library.OpenSSLDir)
-		}
-		users[library.OpenSSLDir] = append(users[library.OpenSSLDir], library.Path)
-	}
-	return folders, users
 }
 
 // addTrustStores adds what was read to the report. folders are the

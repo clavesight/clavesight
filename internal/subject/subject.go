@@ -420,6 +420,14 @@ type Finder interface {
 	AddToCBOM(report *hostreport.Report, b CBOM)
 }
 
+// Collecting is implemented by a finder that also looks in the usual places
+// before the disk search (the libraries in the system's library folders, and
+// the configuration they use). It is called once, after the machine's FIPS
+// mode is known.
+type Collecting interface {
+	Collect(report *hostreport.Report, root string)
+}
+
 // Searcher is implemented by a finder that does more in the disk search than
 // answer Wants and Recognise: it reads files by their names or places before
 // the other finders are offered them (cryptography libraries), and looks at

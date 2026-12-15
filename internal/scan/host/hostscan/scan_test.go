@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -94,7 +95,7 @@ func write(t *testing.T, path, text string) {
 // and a DEFAULT crypto policy that still allows SHA-1 signatures and sets
 // no groups. (Packages are not read: the sample has no rpm database.)
 func TestScanSampleRHEL8(t *testing.T) {
-	if !readsLibraryFolders() {
+	if !libsubject.ReadsFolders() {
 		t.Skip("library folders are not searched on " + runtime.GOOS)
 	}
 	root := t.TempDir()
@@ -240,7 +241,7 @@ func TestScanSampleRHELFIPS(t *testing.T) {
 // TestScanSampleDiskSearch runs the disk search over a sample folder holding
 // copies bundled with an application in /opt.
 func TestScanSampleDiskSearch(t *testing.T) {
-	if !readsLibraryFolders() {
+	if !libsubject.ReadsFolders() {
 		t.Skip("the sample layout is a Linux one")
 	}
 	root := t.TempDir()

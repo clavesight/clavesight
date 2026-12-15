@@ -90,8 +90,14 @@ func Scan(options Options) *hostreport.Report {
 	// (policy.JudgeHost).
 	// What one part finds for a later part to read (collection.go).
 	found := newCollection()
-	libraries := collectLibraries(report, options.root)
-	collectConfiguration(report, options.root, libraries, found)
+	collectFIPS(report, options.root)
+	// The finders that look in the usual places (the libraries, with their
+	// OpenSSL configuration).
+	for _, finder := range list.Finders() {
+		if collecting, ok := finder.(subject.Collecting); ok {
+			collecting.Collect(report, options.root)
+		}
+	}
 	// The subjects that are collected early (subject.Prior).
 	for _, s := range list.Hosts() {
 		if _, prior := s.(subject.Prior); prior {
@@ -111,7 +117,7 @@ func Scan(options Options) *hostreport.Report {
 	// The trust stores (truststore.go), after the Java installations
 	// (also those the disk search found), whose own lists are among them;
 	// a root is expired if it was when the scan started.
-	trusted := collectTrustStores(report, found, options.root, libraries, started)
+	trusted := collectTrustStores(report, found, options.root, started)
 	collectCertificates(report, found, options.root, trusted, started)     // certificates.go
 	collectCertificateFiles(report, found, options.root, trusted, started) // diskcerts.go: needs both
 	collectStoreCertificates(report, trusted, started)                     // storecerts.go: Windows only

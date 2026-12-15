@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"math/big"
 	"path/filepath"
 	"runtime"
@@ -103,7 +104,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	store := report.TrustStores[0]
 	if store.Kind != "system" || store.Path != "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem" ||
 		strings.Join(store.AlsoAt, ",") != "/etc/pki/tls/cert.pem" ||
-		(readsLibraryFolders() && strings.Join(store.UsedBy, ",") != filepath.Join(root, "usr/lib64/libcrypto.so.3.5.1")) {
+		(libsubject.ReadsFolders() && strings.Join(store.UsedBy, ",") != filepath.Join(root, "usr/lib64/libcrypto.so.3.5.1")) {
 		t.Errorf("store: %s %s also %v used by %v", store.Kind, store.Path, store.AlsoAt, store.UsedBy)
 	}
 	if len(store.Roots) != 3 || store.ExpiredLeftOut != 1 || store.NotSelfSignedLeftOut != 1 || store.AddedLocally != 1 {
@@ -134,7 +135,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	notes := strings.Join(report.Notes, "\n")
 	if !strings.Contains(notes, "/etc/pki/ca-trust/source/anchors/pending.pem was added locally but is not in the system trust store") ||
 		strings.Contains(notes, "corporate.pem") ||
-		(readsLibraryFolders() && !strings.Contains(notes, "/usr/local/lib/libcrypto.so.3 has no default CA file (/usr/local/ssl/cert.pem)")) {
+		(libsubject.ReadsFolders() && !strings.Contains(notes, "/usr/local/lib/libcrypto.so.3 has no default CA file (/usr/local/ssl/cert.pem)")) {
 		t.Errorf("notes: %v", report.Notes)
 	}
 }
