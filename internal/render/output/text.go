@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
 	"io"
 	"strings"
 	"text/tabwriter"
@@ -108,19 +109,15 @@ func writeReport(text *document, report *netreport.Server) {
 		// starting TLS, so each gets a banner saying which it is.
 		if report.TLS != nil {
 			banner(text, "SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)", "SQL Server, usual encryption (TDS 7.x: TLS inside TDS packets)")
-			writeTLS(text, report.TLS, v.TLS)
+			writeTLS(text, report.TLS, v.Of("tls"))
 		}
 		if report.TLSStrict != nil {
 			banner(text, "SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)", "SQL Server, strict encryption (TDS 8.0: TLS from the first byte)")
 			writeTLS(text, report.TLSStrict, v.TLSStrict)
 		}
-	} else if report.TLS != nil && report.VNC == nil { // VNC writes it with its own, below
-		// The summary lines cover the advertised QUIC service too, if it
-		// was scanned (see serverSummary).
-		writeTLSSummarised(text, report.TLS, v.TLS, serverSummary(report))
 	}
 	if report.VNC != nil {
-		writeVNC(text, report.VNC, v.VNC, report.TLS, v.TLS)
+		writeVNC(text, report.VNC, v.VNC, report.TLS, v.Of("tls"))
 	}
 	// The protocols that are subjects draw themselves.
 	for _, s := range list.Servers() {
@@ -192,17 +189,6 @@ func writeSummary(text *document, report *netreport.Server) {
 // TLS
 // ---------------------------------------------------------------------------
 
-// isDTLS is true for a report made by the DTLS scanner, whose versions are
-// named "DTLS 1.2" and so on.
-func isDTLS(report *tlsreport.Report) bool {
-	for _, version := range report.ProtocolVersions {
-		if strings.HasPrefix(version.Version, "DTLS ") {
-			return true
-		}
-	}
-	return false
-}
-
 // writeTLS writes every section of a TLS report, with the policy's
 // verdicts on it (v).
 func writeTLS(text *document, report *tlsreport.Report, v *judgement.Report) {
@@ -212,211 +198,15 @@ func writeTLS(text *document, report *tlsreport.Report, v *judgement.Report) {
 // writeTLSSummarised is writeTLS with the summary lines given: a web
 // server's lines also cover the QUIC service it advertised.
 func writeTLSSummarised(text *document, report *tlsreport.Report, v *judgement.Report, sum overview) {
-	writeTLSIdentity(text, report, nil)
+	layout.TLSIdentity(drawing{text}, report, nil)
 
 	// The two summary lines, then the findings that matter most.
 	summaryLines(text, sum)
 	writeVerdictFindings(text, v, report.Problems)
 
-	writeTLSDetails(text, report, v)
+	layout.TLSDetails(drawing{text}, report, v)
 	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)
-}
-
-// writeTLSIdentity writes the identity rows of a TLS report: the server
-// name sent, if any, and any rows of another protocol around it (more).
-func writeTLSIdentity(text *document, report *tlsreport.Report, more [][]string) {
-	rows := more
-	if report != nil && report.ServerNameSent != "" {
-		rows = append(rows, []string{"Server name sent:", report.ServerNameSent})
-	}
-	if len(rows) > 0 {
-		fmt.Fprintln(text)
-		table(text, 0, rows)
-	}
-}
-
-// writeTLSDetails writes the detail sections of a TLS report, from
-// PROTOCOL VERSIONS to CERTIFICATES.
-func writeTLSDetails(text *document, report *tlsreport.Report, v *judgement.Report) {
-	// Protocol versions. Only supported versions are classified. The report
-	// holds them oldest first; they are shown newest first, like the other
-	// sections.
-	section(text, "PROTOCOL VERSIONS")
-	rows := [][]string{}
-	for i := len(report.ProtocolVersions) - 1; i >= 0; i-- {
-		version := report.ProtocolVersions[i]
-		rows = append(rows, []string{version.Version, yesNo(version.Supported), verdictText(v.Of(tlsreport.PartVersion, version.Version))})
-	}
-	namedTable(text, 2, []string{"VERSION", "OFFERED", verdictColumn}, rows)
-
-	// A DTLS report is a TLS one with the versions renamed, so its
-	// headings use the DTLS names too, and a DTLS 1.3 section the server
-	// has nothing for is left out (few servers offer DTLS 1.3).
-	name, older := "TLS", "TLS 1.2 and older"
-	dtls := isDTLS(report)
-	if dtls {
-		name, older = "DTLS", "DTLS 1.2 and older"
-	}
-
-	// Key exchange.
-	section(text, "KEY EXCHANGE")
-	if !dtls || len(report.KeyExchange.TLS13Groups) > 0 {
-		subheading(text, name+" 1.3 groups")
-		orderNote(text, report.KeyExchange.TLS13GroupsPreference)
-		rows = [][]string{}
-		for _, group := range report.KeyExchange.TLS13Groups {
-			rows = append(rows, []string{group.Name, group.Type, group.ID, verdictText(v.Of(tlsreport.PartTLS13Group, group.Name))})
-		}
-		namedTable(text, 4, []string{"NAME", "TYPE", "ID", verdictColumn}, rows)
-	}
-
-	subheading(text, older+": ECDHE curves")
-	orderNote(text, report.KeyExchange.LegacyECDHECurvesPreference)
-	rows = [][]string{}
-	for _, curve := range report.KeyExchange.LegacyECDHECurves {
-		rows = append(rows, []string{curve.Name, curve.ID, verdictText(v.Of(tlsreport.PartECDHECurve, curve.Name))})
-	}
-	namedTable(text, 4, []string{"NAME", "ID", verdictColumn}, rows)
-
-	subheading(text, older+": DHE prime sizes")
-	rows = [][]string{}
-	for _, group := range report.KeyExchange.LegacyDHEGroups {
-		rows = append(rows, []string{fmt.Sprintf("%d bits", group.Bits), verdictText(v.Of(tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(group.Bits)))})
-	}
-	namedTable(text, 4, []string{"SIZE", verdictColumn}, rows)
-
-	subheading(text, older+": other")
-	table(text, 4, [][]string{
-		{"RSA key transport (no forward secrecy):", yesNo(report.KeyExchange.LegacyRSAKeyTransport)},
-	})
-
-	// Cipher suites, one table per version.
-	section(text, "CIPHER SUITES")
-	if len(report.CipherSuites) == 0 {
-		note(text, "(none found)")
-	}
-	for _, listing := range report.CipherSuites {
-		subheading(text, listing.Version)
-		orderNote(text, listing.Preference)
-		rows = [][]string{}
-		for _, suite := range listing.Suites {
-			rows = append(rows, []string{suite.Name, suite.KeyExchange, suite.Authentication, suite.ID, verdictText(v.Of(tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(listing.Version, suite.Name)))})
-		}
-		namedTable(text, 4, []string{"NAME", "KEY EXCHANGE", "AUTHENTICATION", "ID", verdictColumn}, rows)
-	}
-
-	// Signature schemes.
-	section(text, "SIGNATURE SCHEMES")
-	note(text, signatureNote(report.SignatureSchemes.TLS13))
-	if !dtls || len(report.SignatureSchemes.TLS13) > 0 {
-		subheading(text, name+" 1.3")
-		namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS13, v, tlsreport.PartTLS13SignatureScheme))
-	}
-	subheading(text, name+" 1.2")
-	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes.TLS12, v, tlsreport.PartTLS12SignatureScheme))
-
-	// Certificates.
-	section(text, "CERTIFICATES")
-	if len(report.Certificates) == 0 {
-		note(text, "(none found)")
-	}
-	for i, certificate := range report.Certificates {
-		writeCertificate(text, i+1, certificate, v)
-	}
-}
-
-// writeCertificate writes the details of one certificate and its chain.
-func writeCertificate(text *document, number int, certificate tlsreport.CertificateReport, v *judgement.Report) {
-	subheading(text, fmt.Sprintf("Certificate %d", number))
-
-	trusted := "yes"
-	if !certificate.TrustedBySystem {
-		trusted = "no: " + untrustedReason(certificate.VerificationError)
-	}
-	table(text, 4, [][]string{
-		{"Subject:", noneIfEmpty(certificate.Subject)},
-		{"Issuer:", noneIfEmpty(certificate.Issuer)},
-		{"Host names:", noneIfEmpty(strings.Join(certificate.DNSNames, ", "))},
-		{"Valid:", formatDate(certificate.NotBefore) + " to " + formatDate(certificate.NotAfter)},
-		{"Public key:", describeKey(certificate.PublicKey) + withVerdict(v.Of(tlsreport.PartEndEntityKey, certificate.SHA256Fingerprint))},
-		{"Signed with:", signatureDescription(certificate.SignatureAlgorithm, certificate.IssuerKey, certificate.Subject == certificate.Issuer,
-			v.Of(tlsreport.PartEndEntitySignature, certificate.SHA256Fingerprint))},
-		{"SHA-256:", certificate.SHA256Fingerprint},
-		{"Issuer found:", issuerFound(certificate.IssuerMatch, certificate.Subject == certificate.Issuer)},
-		{"Key identifiers:", keyIdentifiers(certificate.SubjectKeyID, certificate.AuthorityKeyID)},
-		{"Trusted:", trusted},
-		{"Seen during:", strings.Join(certificate.SeenDuring, "; ")},
-	})
-
-	if len(certificate.Chain) > 0 {
-		label(text, 4, "Rest of the chain (certificate authorities):")
-		rows := [][]string{}
-		for _, link := range certificate.Chain {
-			subject := link.Subject
-			if link.FromTrustStore {
-				subject += " [root from this machine's trust store, not sent by the server]"
-			}
-			if link.IssuerMatch == tlsreport.IssuerMatchName {
-				subject += " [issuer matched by " + tlsreport.IssuerMatchName + "]"
-			}
-			if link.Subject != link.Issuer && link.IssuerFingerprint == "" {
-				subject += " [issuer not known: not sent, and not in this machine's trust store]"
-			}
-			rows = append(rows, []string{
-				subject,
-				describeKey(link.PublicKey) + withVerdict(v.Of(link.KeyPart(), link.SHA256Fingerprint)),
-				signatureDescription(link.SignatureAlgorithm, link.IssuerKey, link.Subject == link.Issuer,
-					v.Of(tlsreport.PartIntermediateSignature, link.SHA256Fingerprint)),
-				formatDate(link.NotAfter),
-			})
-		}
-		namedTable(text, 6, []string{"CERTIFICATE AUTHORITY", "KEY", "SIGNED USING", "EXPIRES"}, rows)
-	}
-}
-
-// signatureDescription describes the signature on a certificate: the
-// algorithm, the key that made it if known, and its classification. A
-// self-signed certificate's signature on itself is not classified, and
-// says so.
-func signatureDescription(algorithm string, issuerKey *certinfo.PublicKeyReport, selfSigned bool, verdict judgement.Verdict) string {
-	if selfSigned {
-		return certinfo.SignatureName(algorithm) + " (self-signed: the signature is not relied on, so not classified)"
-	}
-	return certinfo.SignatureText(algorithm, issuerKey) + withVerdict(verdict)
-}
-
-// untrustedReason says in plain words why a certificate is not trusted.
-// The reason is Go's error message ("x509: certificate signed by unknown
-// authority"), which the JSON report keeps as it is; the common ones are
-// reworded here, and any other loses only its "x509: " prefix.
-func untrustedReason(goError string) string {
-	switch {
-	case strings.Contains(goError, "signed by unknown authority"):
-		return "it does not lead to a certificate authority this machine trusts"
-	case strings.Contains(goError, "has expired or is not yet valid"):
-		return "it has expired or is not yet valid"
-	case strings.HasPrefix(goError, "x509: certificate is valid for "):
-		return "it is issued for " + strings.TrimPrefix(goError, "x509: certificate is valid for ")
-	}
-	return strings.TrimPrefix(goError, "x509: ")
-}
-
-// issuerFound says whether, and how, the certificate that signed this
-// one was found among those the server sent and this machine's roots.
-func issuerFound(match string, selfSigned bool) string {
-	switch {
-	case selfSigned:
-		return "(self-signed)"
-	case match == "":
-		return "no: not sent, and not in this machine's trust store"
-	}
-	return "yes, " + match
-}
-
-// keyIdentifiers shows a certificate's key identifiers (hex).
-func keyIdentifiers(subject, authority string) string {
-	return "subject " + noneIfEmpty(subject) + ", authority " + noneIfEmpty(authority)
 }
 
 // schemeRows turns a list of signature schemes into table rows.
@@ -424,55 +214,6 @@ func keyIdentifiers(subject, authority string) string {
 // post-quantum signature (ML-DSA or SLH-DSA).
 func isPostQuantumSignature(primitives []string) bool {
 	return subject.IsPostQuantumSignature(primitives)
-}
-
-// signatureKinds says whether the schemes include post-quantum ones
-// (ML-DSA or SLH-DSA) and whether they include classical ones.
-func signatureKinds(schemes []tlsreport.SchemeReport) (post, classical bool) {
-	for _, scheme := range schemes {
-		if isPostQuantumSignature(scheme.Primitives) {
-			post = true
-		} else {
-			classical = true
-		}
-	}
-	return post, classical
-}
-
-// signatureNote says in one sentence what the signature schemes mean. A
-// server can only sign with the key in its own certificate, so a
-// post-quantum signature needs a post-quantum (ML-DSA or SLH-DSA)
-// certificate. A classical certificate does not matter for harvest now,
-// decrypt later (HNDL): only the key exchange does. The TLS 1.3 list is
-// used because only TLS 1.3 can offer one.
-func signatureNote(tls13 []tlsreport.SchemeReport) string {
-	post, classical := signatureKinds(tls13)
-	switch {
-	case post && classical:
-		return "Post-quantum certificate presented; classical signatures are also accepted."
-	case post:
-		return "Post-quantum certificate presented."
-	}
-	return "No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
-}
-
-// schemeRows makes the rows of a table of signature schemes, with their
-// verdicts from v, judged in the given part.
-func schemeRows(schemes []tlsreport.SchemeReport, v *judgement.Report, part string) [][]string {
-	rows := [][]string{}
-	for _, scheme := range schemes {
-		rows = append(rows, []string{scheme.Name, scheme.ID, verdictText(v.Of(part, scheme.Name))})
-	}
-	return rows
-}
-
-// schemeColumns are the column names of a table made by schemeRows.
-var schemeColumns = []string{"NAME", "ID", verdictColumn}
-
-// describeKey describes a certificate key in a few words, for example
-// "RSA 2048 bits" or "ECDSA P-256".
-func describeKey(key certinfo.PublicKeyReport) string {
-	return keyText(key.Algorithm, key.Bits, key.Curve)
 }
 
 // ---------------------------------------------------------------------------
@@ -487,7 +228,7 @@ func describeKey(key certinfo.PublicKeyReport) string {
 // findings covering its security types and its TLS (if it offers TLS),
 // then the security types, then the TLS sections.
 func writeVNC(text *document, report *vncreport.Report, v *judgement.Report, tls *tlsreport.Report, tlsVerdicts *judgement.Report) {
-	writeTLSIdentity(text, tls, [][]string{{"VNC protocol version:", "RFB " + report.ProtocolVersion}})
+	layout.TLSIdentity(drawing{text}, tls, [][]string{{"VNC protocol version:", "RFB " + report.ProtocolVersion}})
 	summaryLines(text, summariseVNC(report, tls))
 
 	// The VNC and TLS findings, notes and problems together.
@@ -524,7 +265,7 @@ func writeVNC(text *document, report *vncreport.Report, v *judgement.Report, tls
 	namedTable(text, 2, []string{"NAME", "KEY SIZE", verdictColumn}, rows)
 
 	if tls != nil {
-		writeTLSDetails(text, tls, tlsVerdicts)
+		layout.TLSDetails(drawing{text}, tls, tlsVerdicts)
 	}
 	writeList(text, "NOTES", "", notes)
 	writeList(text, "PROBLEMS", "", problems)
@@ -736,20 +477,6 @@ func title(text *document, words string) {
 	}
 	fmt.Fprintln(text, words)
 	fmt.Fprintln(text, strings.Repeat("=", len(words)))
-}
-
-// note writes a short line of explanation under a heading, such as
-// "(none found)".
-// orderNote says whose order a list of groups or curves is in (see
-// tlsscan.CipherSuiteListing.Preference), for a list of cipher suites, groups
-// or curves.
-func orderNote(text *document, preference string) {
-	switch preference {
-	case tlsreport.PreferenceServer:
-		note(text, "The server enforces its own order: this is its preference.")
-	case tlsreport.PreferenceClient:
-		note(text, "The server follows the client's order: clavesight offered best to worst.")
-	}
 }
 
 // explain writes the short sentence under a section's heading that says

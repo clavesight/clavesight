@@ -247,8 +247,6 @@ func serverItem(server *netreport.Server) Item {
 		}
 		item.Reasons = []string{"TDS 7 mode: " + firstWhy, "TDS 8 strict mode: " + secondWhy}
 		return item
-	case server.TLS != nil:
-		item.Answer, reason = tlsAnswer(server.TLS)
 	case server.TLSStrict != nil:
 		item.Answer, reason = tlsAnswer(server.TLSStrict)
 	default:

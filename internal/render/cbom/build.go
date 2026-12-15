@@ -43,9 +43,6 @@ func Build(report *netreport.Server) *BOM {
 			b.addTLS(report.TLS, tlsMode{})
 			b.addNotes(report.TLS.Notes, report.TLS.Problems)
 		}
-	case report.TLS != nil:
-		b.addTLS(report.TLS, tlsMode{})
-		b.addNotes(report.TLS.Notes, report.TLS.Problems)
 	default:
 		// The protocols that are subjects add themselves.
 		for _, s := range list.Servers() {

@@ -133,12 +133,7 @@ func serverSummary(report *netreport.Server) overview {
 	switch {
 	case report.VNC != nil:
 		return summariseVNC(report.VNC, report.TLS)
-	case report.TLS != nil:
-		if report.QUICScan != nil && report.QUICScan.TLS != nil {
-			return withQUIC(summarise(report.TLS), summarise(report.QUICScan.TLS))
-		}
-		return summarise(report.TLS)
-	case report.TLSStrict != nil:
+	case report.TLS == nil && report.TLSStrict != nil:
 		return summarise(report.TLSStrict)
 	}
 	// The protocols that are subjects give their own.

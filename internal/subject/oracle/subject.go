@@ -53,7 +53,7 @@ func (Subject) Scan(report *netreport.Server, address string, timeout time.Durat
 
 // Judge classifies the port's encryption, which is Native Network
 // Encryption or none: the one thing to classify, if a listener was found.
-func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.Findings) {
+func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.ServerFindings) {
 	if !report.Oracle.ListenerDetected {
 		return
 	}

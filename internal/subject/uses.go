@@ -4,10 +4,11 @@ package subject
 // different rules for each (see ClassAs in Classifier). The policy's own
 // names for them are these; its documentation says what each means.
 const (
-	UseKeyExchange              = "key-exchange"
-	UseEndEntity                = "end-entity"
-	UseCertificateAuthorityRoot = "certificate-authority-root"
-	UseHybridClassical          = "hybrid-classical"
+	UseKeyExchange                      = "key-exchange"
+	UseEndEntity                        = "end-entity"
+	UseCertificateAuthorityRoot         = "certificate-authority-root"
+	UseCertificateAuthorityIntermediate = "certificate-authority-intermediate"
+	UseHybridClassical                  = "hybrid-classical"
 )
 
 // KeyExchangeUse gives the use for the classical key exchange of an IKE

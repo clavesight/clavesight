@@ -14,6 +14,12 @@ func (s subjectFindings) Note(category, name string, verdict Verdict) {
 	s.f.note(category, name, verdict)
 }
 
+// NoteLine adds a line to the non-compliant list as it is given.
+func (s subjectFindings) NoteLine(category, name, line string) {
+	s.f.noteKind(category)
+	s.f.nonCompliant = append(s.f.nonCompliant, finding{category: category, name: name, line: line})
+}
+
 // hostSubjectFindings is subject.Findings for the host report: its
 // summary lists are made of items with their problems (see itemList), and
 // a subject's note is an item whose name is "category: name".

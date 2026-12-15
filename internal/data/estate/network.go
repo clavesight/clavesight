@@ -5,6 +5,7 @@ package estate
 
 import (
 	"github.com/clavesight/clavesight/internal/subject/ssh"
+	"github.com/clavesight/clavesight/internal/subject/tls"
 	"slices"
 	"strings"
 
@@ -26,38 +27,10 @@ func postQuantumGroups(groups []tlsreport.GroupReport) []string {
 	return names
 }
 
-// tlsAnswer answers for a TLS server scan.
+// tlsAnswer answers for a TLS server scan (see tls.Answer).
 func tlsAnswer(report *tlsreport.Report) (answer, why string) {
-	newest, hasTLS13 := "", false
-	for _, version := range report.ProtocolVersions {
-		if version.Supported {
-			newest = version.Version // the list runs from oldest to newest
-			hasTLS13 = hasTLS13 || version.Version == "TLS 1.3"
-		}
-	}
-	groups := report.KeyExchange.TLS13Groups
-	if names := postQuantumGroups(groups); len(names) > 0 {
-		return Yes, "accepts " + strings.Join(names, ", ")
-	}
-	for _, problem := range report.Problems {
-		if strings.Contains(problem, "SCAN STOPPED EARLY") {
-			return Unknown, "the scan stopped early, so the results are incomplete"
-		}
-	}
-	for _, problem := range report.Problems {
-		if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
-			return Unknown, "the post-quantum offers got no answer over QUIC"
-		}
-	}
-	switch {
-	case newest == "":
-		return Unknown, "no TLS version was accepted"
-	case !hasTLS13:
-		return No, "no TLS 1.3 (newest accepted is " + newest + "), which post-quantum key exchange needs"
-	case len(groups) == 0:
-		return Unknown, "TLS 1.3 accepted, but its key exchange groups could not be listed"
-	}
-	return No, "TLS 1.3, but no ML-KEM group accepted"
+	answered := tls.Answer(report)
+	return answered.Answer, answered.Why
 }
 
 // vncAnswer answers for a VNC server. Only its TLS types can use

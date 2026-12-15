@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"os"
 	"path/filepath"
@@ -171,7 +172,7 @@ func TestNoP256CAPolicy(t *testing.T) {
 			},
 		}},
 	}
-	verdicts := p.ApplyTLS(report)
+	verdicts := judgeTLS(p, report)
 
 	c := report.Certificates[0]
 	if verdicts.Of(tlsreport.PartTLS13Group, "secp256r1 (P-256)").Classification == NonCompliant || verdicts.Of(tlsreport.PartEndEntityKey, c.SHA256Fingerprint).Classification == NonCompliant {
@@ -253,7 +254,7 @@ func TestSHA1RootAndIntermediates(t *testing.T) {
 		{Subject: "CN=b.test", Issuer: "CN=New", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 			SignatureAlgorithm: "SHA256-RSA", Chain: []tlsreport.ChainCertReport{intermediate("New", "SHA256-RSA"), root}},
 	}}
-	verdicts := classicalDefault().ApplyTLS(report)
+	verdicts := judgeTLS(classicalDefault(), report)
 
 	if got := verdicts.Of(tlsreport.PartIntermediateSignature, report.Certificates[0].Chain[0].SHA256Fingerprint).Classification; got != NonCompliant {
 		t.Errorf("intermediate signed with SHA-1 = %q, want non-compliant", got)
@@ -293,7 +294,7 @@ func TestSelfSignedServerCertificate(t *testing.T) {
 		PublicKey:          certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048},
 		SignatureAlgorithm: "SHA1-RSA",
 	}}}
-	verdicts := classicalDefault().ApplyTLS(report)
+	verdicts := judgeTLS(classicalDefault(), report)
 	if verdicts.Of(tlsreport.PartEndEntitySignature, "").Classification != "" || len(verdicts.NonCompliant) != 0 {
 		t.Errorf("signature = %q, non-compliant = %v; want neither", verdicts.Of(tlsreport.PartEndEntitySignature, "").Classification, verdicts.NonCompliant)
 	}
@@ -362,7 +363,7 @@ func TestApplyTLSCertificates(t *testing.T) {
 			}},
 		}},
 	}
-	verdicts := classicalDefault().ApplyTLS(report)
+	verdicts := judgeTLS(classicalDefault(), report)
 
 	c := report.Certificates[0]
 	key := func(part string) string { return verdicts.Of(part, c.SHA256Fingerprint).Classification }
@@ -760,7 +761,7 @@ func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 			SignatureSchemes: tlsreport.SignatureReport{TLS12: []tlsreport.SchemeReport{
 				{ID: "0x0303", Name: "ecdsa_sha224 (legacy)", Primitives: []string{"ECDSA", "SHA-224"}}}},
 		}
-		verdicts := Default().ApplyTLS(report)
+		verdicts := judgeTLS(Default(), report)
 		if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], tc.want) {
 			t.Errorf("%s: %v", tc.version, verdicts.NonCompliant)
 		}
@@ -859,7 +860,7 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 		suite("TLS_RSA_WITH_AES_256_GCM_SHA384", "RSA-key-transport", "RSA", "AES-256", "GCM", "SHA-384"),
 		suite("TLS_RSA_WITH_AES_256_CCM", "RSA-key-transport", "RSA", "AES-256", "CCM", "SHA-256"),
 	}}}}
-	verdicts := Default().ApplyTLS(report)
+	verdicts := judgeTLS(Default(), report)
 
 	want := []string{
 		"2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_256_CCM (RSA-key-transport: no forward secrecy; quantum-vulnerable)",
@@ -882,7 +883,7 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 		suite("TLS_AES_256_GCM_SHA384", "AES-256", "GCM", "SHA-384"),
 		suite("TLS_CHACHA20_POLY1305_SHA256", "ChaCha20-Poly1305", "SHA-256"),
 	}}}}
-	verdicts := Default().ApplyTLS(report)
+	verdicts := judgeTLS(Default(), report)
 
 	want := []string{
 		"2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)",
@@ -910,7 +911,7 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 		},
 		LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}}},
 	}}
-	verdicts := Default().ApplyTLS(report)
+	verdicts := judgeTLS(Default(), report)
 
 	class := func(i int) string {
 		return verdicts.Of(tlsreport.PartTLS13Group, report.KeyExchange.TLS13Groups[i].Name).Classification
@@ -975,7 +976,7 @@ func TestClassicalGroupPreferredToPostQuantum(t *testing.T) {
 	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
 	finding := func(preference string, groups ...tlsreport.GroupReport) bool {
 		report := &tlsreport.Report{KeyExchange: tlsreport.KeyExchangeReport{TLS13Groups: groups, TLS13GroupsPreference: preference}}
-		verdicts := Default().ApplyTLS(report)
+		verdicts := judgeTLS(Default(), report)
 		return strings.Contains(strings.Join(verdicts.NonCompliant, "\n"), "key exchange preference: x25519 is preferred to X25519MLKEM768")
 	}
 	if !finding(tlsreport.PreferenceServer, classical, hybrid) {
@@ -999,7 +1000,7 @@ func TestVersionReasonDoesNotRepeatItsName(t *testing.T) {
 	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{
 		{Version: "TLS 1.2", Supported: true, Primitives: []string{"TLS-1.2"}},
 	}}
-	verdicts := Default().ApplyTLS(report)
+	verdicts := judgeTLS(Default(), report)
 
 	if got := verdicts.Of(tlsreport.PartVersion, "TLS 1.2").Reason; got != "no post-quantum key exchange" {
 		t.Errorf("reason = %q, want %q", got, "no post-quantum key exchange")
@@ -1095,4 +1096,10 @@ func TestSoftwareSigning(t *testing.T) {
 	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", certinfo.KeyPrimitives("RSA", 4096, "")); got.Classification != NonCompliant {
 		t.Errorf("an RSA server key: %s", got.Classification)
 	}
+}
+
+// judgeTLS judges a TLS report as the policy does for a server that has
+// one.
+func judgeTLS(p *Policy, report *tlsreport.Report) *judgement.Report {
+	return p.JudgeServer(&netreport.Server{TLS: report}).Of("tls")
 }

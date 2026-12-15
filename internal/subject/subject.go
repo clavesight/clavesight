@@ -27,7 +27,7 @@ type Server interface {
 	// Judge records the policy's verdicts on the subject's part of the
 	// report, using c to classify and f to record. It never changes the
 	// report: the facts stay as the scan found them.
-	Judge(report *netreport.Server, c Classifier, f Findings)
+	Judge(report *netreport.Server, c Classifier, f ServerFindings)
 
 	// Summary gives the two lines at the top of a report: whether traffic
 	// recorded now is safe from a quantum computer later, and whether the

@@ -62,7 +62,7 @@ func TestWriteTextTLS(t *testing.T) {
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	verdicts.NotCovered = []string{"Cipher suite: TLS_MYSTERY"}
-	report.Verdicts.TLS = verdicts
+	withTLSVerdicts(report.Verdicts, verdicts)
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
@@ -505,26 +505,6 @@ func TestWriteTextDTLS(t *testing.T) {
 	}
 }
 
-// TestSignatureNote checks the sentence under the signature schemes heading
-// for a classical certificate, a post-quantum one, and both.
-func TestSignatureNote(t *testing.T) {
-	classical := tlsreport.SchemeReport{Name: "ecdsa_secp256r1_sha256", Primitives: []string{"ECDSA", "P-256"}}
-	post := tlsreport.SchemeReport{Name: "mldsa65", Primitives: []string{"ML-DSA-65"}}
-	cases := []struct {
-		schemes []tlsreport.SchemeReport
-		want    string
-	}{
-		{[]tlsreport.SchemeReport{classical}, "No post-quantum certificate presented"},
-		{[]tlsreport.SchemeReport{post}, "Post-quantum certificate presented."},
-		{[]tlsreport.SchemeReport{post, classical}, "also accepted"},
-	}
-	for _, c := range cases {
-		if got := signatureNote(c.schemes); !strings.Contains(got, c.want) {
-			t.Errorf("signatureNote = %q, want it to contain %q", got, c.want)
-		}
-	}
-}
-
 // TestHostCryptographyFound checks the merged table: column headings, best
 // first (the stacks that can use post-quantum key exchange before those
 // that cannot), a library not counted in the answers last, and Go programs
@@ -891,7 +871,7 @@ func TestWriteTextVNC(t *testing.T) {
 	tlsVerdicts.NonCompliant = []string{"Certificate key: RSA 2048 bits (RSA: quantum-vulnerable)"}
 	vncVerdicts := judged([4]string{vncreport.PartSecurityType, "VNC password", "non-compliant", "VNC-no-encryption: the session is not encrypted"})
 	vncVerdicts.NonCompliant = []string{"Security type: VNC password (the session is not encrypted)"}
-	report.Verdicts = &netreport.ServerVerdicts{TLS: tlsVerdicts, VNC: vncVerdicts}
+	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": tlsVerdicts}, VNC: vncVerdicts}
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
 		t.Fatal(err)

@@ -62,7 +62,7 @@ func (Subject) BestFirst() []string { return sshreport.BestFirst() }
 // Judge classifies everything in the report: each key exchange method,
 // host key algorithm, cipher and MAC, and each host key with the
 // certificate authority key of its certificate, if it has one.
-func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.Findings) {
+func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.ServerFindings) {
 	ssh := report.SSH
 	classify := func(use, category, name string, primitives []string) judgement.Verdict {
 		verdict := c.ClassifyAs(Name, use, name, primitives)

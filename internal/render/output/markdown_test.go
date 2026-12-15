@@ -74,7 +74,7 @@ func tlsExample() *netreport.Server {
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	return &netreport.Server{
-		Verdicts:          &netreport.ServerVerdicts{TLS: verdicts, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
+		Verdicts:          &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": verdicts}, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
 		Target:            netreport.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
@@ -141,8 +141,8 @@ func TestWriteMarkdownHostileTLS(t *testing.T) {
 	report.Target.Host = hostile
 	report.Service = hostile
 	report.TLS.ServerNameSent = hostile
-	report.Verdicts.TLS = judgedWith([]string{hostile},
-		[4]string{tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(report.TLS.CipherSuites[0].Version, hostile), "non-compliant", hostile})
+	withTLSVerdicts(report.Verdicts, judgedWith([]string{hostile},
+		[4]string{tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(report.TLS.CipherSuites[0].Version, hostile), "non-compliant", hostile}))
 	report.TLS.Notes = []string{hostile}
 	report.TLS.Problems = []string{hostile}
 	report.TLS.CipherSuites[0].Suites[0].Name = hostile

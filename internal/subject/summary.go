@@ -1,6 +1,10 @@
 package subject
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+)
 
 // Decide turns what a scan found into the two summary lines, for the
 // protocols that offer post-quantum key exchanges: names are the
@@ -40,4 +44,17 @@ func IsPostQuantumSignature(primitives []string) bool {
 		}
 	}
 	return false
+}
+
+// SignatureKinds says whether TLS signature schemes include post-quantum
+// ones (ML-DSA or SLH-DSA) and whether they include classical ones.
+func SignatureKinds(schemes []tlsreport.SchemeReport) (post, classical bool) {
+	for _, scheme := range schemes {
+		if IsPostQuantumSignature(scheme.Primitives) {
+			post = true
+		} else {
+			classical = true
+		}
+	}
+	return post, classical
 }
