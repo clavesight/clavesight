@@ -89,10 +89,7 @@ func BuildHost(report *hostreport.Report) *BOM {
 	if report.SChannel != nil {
 		b.addSChannel(report.SChannel)
 	}
-	if report.DiskEncryption != nil {
-		b.addDiskEncryption(report.DiskEncryption)
-	}
-	for _, s := range list.Hosts() { // the subjects: VPN settings
+	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
 		}
@@ -1046,41 +1043,6 @@ func (b *builder) addProvides(report *hostreport.Report) {
 		if slices.Contains(g.Primitives, "Go-TLS-ML-KEM") {
 			b.provides(goComponent(g).BOMRef, tlsGroups()...)
 		}
-	}
-}
-
-// addDiskEncryption adds each encrypted volume as a "protocol" of type
-// other, pointing at its data cipher.
-func (b *builder) addDiskEncryption(d *hostreport.DiskEncryption) {
-	for _, v := range d.Volumes {
-		refs := []string{}
-		if v.Algorithm != "" {
-			refs = append(refs, b.addAlgorithm(algorithm{name: v.Algorithm, role: roleEncryption, primitives: v.Primitives}))
-		}
-		properties := []Property{}
-		for _, m := range v.Unlock {
-			text := m.Type + ": public-key " + m.PublicKey
-			if m.Detail != "" {
-				text += " (" + m.Detail + ")"
-			}
-			properties = append(properties, Property{"clavesight:disk-unlock", text})
-		}
-		if v.Unprotected {
-			properties = append(properties, Property{"clavesight:note", "protection is off: the key is stored on the disk"})
-		}
-		if v.Unread != "" {
-			properties = append(properties, Property{"clavesight:note", v.Unread})
-		}
-		b.add(Component{
-			Type:   "cryptographic-asset",
-			BOMRef: "protocol:disk:" + v.Device,
-			Name:   v.Format + " encrypted volume " + v.Device,
-			CryptoProperties: &CryptoProperties{
-				AssetType:          "protocol",
-				ProtocolProperties: &ProtocolProperties{Type: "other", RelatedCryptographicAssets: related(refs)},
-			},
-			Properties: properties,
-		})
 	}
 }
 

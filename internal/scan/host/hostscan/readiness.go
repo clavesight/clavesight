@@ -299,11 +299,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	complete := report.Running != nil && report.Running.Complete
 	r.TLS = overall(r.Parts, "TLS", complete)
 	r.SSH = overall(r.Parts, "SSH", complete)
-	if report.DiskEncryption != nil {
-		r.Parts = append(r.Parts, diskParts(report.DiskEncryption)...)
-		r.DataAtRest = overall(r.Parts, "Disk", false)
-	}
-	for _, s := range list.Hosts() { // the subjects: VPN settings
+	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			r.Parts = append(r.Parts, s.Readiness(report)...)
 			r.SetAnswer(s.ReadinessProtocol(), overall(r.Parts, s.ReadinessProtocol(), false))

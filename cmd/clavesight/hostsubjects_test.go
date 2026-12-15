@@ -19,6 +19,7 @@ import (
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -32,6 +33,14 @@ type hostSample struct {
 }
 
 var hostSamples = []hostSample{
+	{"disk", "/dev/sda3", func(r *hostreport.Report) {
+		algorithm, primitives := diskcrypt.CipherName("aes-xts-plain64", 512)
+		r.DiskEncryption = &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{{
+			Device: "/dev/sda3", MappedAs: "root", Format: "LUKS2", Cipher: "aes-xts-plain64", KeyBits: 512,
+			Algorithm: algorithm, Primitives: primitives,
+			Unlock: []hostreport.UnlockMethod{{Type: "tpm2", Detail: "bound to PCR 7", PublicKey: hostreport.ReadyYes, Primitives: []string{"P-256"}}},
+		}}}
+	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{
 			IPsec: []hostreport.IPsecConnection{{
@@ -106,9 +115,15 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
 				t.Error("JudgeHost: nothing was judged")
 			}
+			protocol := ""
+			for _, s := range list.Hosts() {
+				if s.Name() == sample.subject {
+					protocol = s.ReadinessProtocol()
+				}
+			}
 			parts := 0
 			for _, part := range report.PQReadiness.Parts {
-				if part.Protocol == "VPN" {
+				if part.Protocol == protocol {
 					parts++
 				}
 			}

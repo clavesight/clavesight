@@ -6,6 +6,7 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
@@ -89,18 +90,14 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	writeDiskSearch(&text, report.DiskSearch)
 
 	others := writeCryptographyFound(&text, report)
-	writeDiskEncryption(&text, report.DiskEncryption, report.PQReadiness, report.Verdicts)
+	drawHosts(&text, report, true)
 	writeHostPackages(&text, report.PackageManager, report.Packages)
 	if report.CryptoPolicy != nil {
 		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
 	}
 	writeSSHServers(&text, report.SSHServers, report.Verdicts)
 	writeSSHClients(&text, report.SSHClients, report.Verdicts)
-	for _, s := range list.Hosts() { // the subjects: VPN settings
-		if s.Present(report) {
-			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{&text})
-		}
-	}
+	drawHosts(&text, report, false)
 	if report.SChannel != nil {
 		writeSChannel(&text, report.SChannel, report.Verdicts)
 	}
@@ -126,6 +123,20 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	writeList(&text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
 
 	return writeOut(w, &text)
+}
+
+// drawHosts draws the sections of the subjects (disk encryption, VPN
+// settings). Those that are Early come where the report first lists what
+// the machine holds, the rest after the SSH clients: the sections that are
+// not subjects yet sit between them, and the report keeps its order until
+// they are (then the order of the list is the order of the report).
+func drawHosts(text *document, report *hostreport.Report, early bool) {
+	for _, s := range list.Hosts() {
+		_, isEarly := s.(subject.Early)
+		if isEarly == early && s.Present(report) {
+			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
+		}
+	}
 }
 
 // writeOtherFindings lists the non-compliant findings that no other
@@ -1006,65 +1017,6 @@ func addressText(m hostreport.Machine) string {
 		list = append(list, address)
 	}
 	return strings.Join(list, ", ")
-}
-
-// writeDiskEncryption lists encrypted volumes and what unlocks each.
-func writeDiskEncryption(text *document, d *hostreport.DiskEncryption, r *hostreport.PQReadiness, verdicts *judgement.Report) {
-	if d == nil {
-		return
-	}
-	heading(text, "DISK ENCRYPTION")
-	explain(text, "Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.")
-	rows := [][]string{}
-	if r != nil && r.DataAtRest != "" {
-		rows = append(rows, []string{"Post-quantum (disk unlock):", answerText(r.DataAtRest)})
-	}
-	if d.NotChecked != "" {
-		table(text, 2, append(rows, []string{"Not checked:", d.NotChecked}))
-		return
-	}
-	// How many encrypted disks there are, and how many could not be read
-	// to tell, in one line: "(none found)" on its own read as if the
-	// section had nothing to say.
-	found := fmt.Sprintf("%d", len(d.Volumes))
-	if len(d.Volumes) == 0 {
-		found = "none found"
-	}
-	if d.DisksNotReadable == 1 {
-		found += ", but 1 disk could not be read (run as root to look at it)"
-	} else if d.DisksNotReadable > 1 {
-		found += fmt.Sprintf(", but %d disks could not be read (run as root to look at them)", d.DisksNotReadable)
-	}
-	table(text, 2, append(rows, []string{"Encrypted disks:", found}))
-	for _, v := range d.Volumes {
-		name := v.Device + " (" + v.Format
-		if v.MappedAs != "" {
-			name += ", open as " + v.MappedAs
-		}
-		subheading(text, name+")")
-		rows := [][]string{}
-		if v.Unprotected {
-			rows = append(rows, []string{"Protection:", "OFF: the key is stored on the disk"})
-		}
-		if v.Unread != "" {
-			rows = append(rows, []string{"Not read:", v.Unread})
-			table(text, 4, rows)
-			continue
-		}
-		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", v.Algorithm, v.Cipher, v.KeyBits) + withVerdict(verdicts.Of(hostreport.PartDiskVolume, v.Device))})
-		table(text, 4, rows)
-		label(text, 4, "Unlocked by:")
-		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", verdictColumn, "DETAIL"}}
-		for _, m := range v.Unlock {
-			// Only a public-key method is judged (a passphrase is not).
-			verdict := ""
-			if judged := verdicts.Of(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(v.Device, m.Type)); judged.Classification != "" {
-				verdict = verdictText(judged)
-			}
-			unlock = append(unlock, []string{m.Type, m.PublicKey, verdict, m.Detail})
-		}
-		headedTable(text, 6, unlock)
-	}
 }
 
 // writeCertificates lists the machine's own certificates: each with its

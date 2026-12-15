@@ -194,7 +194,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	f := &hostFindings{judged: &judgement.Report{Policy: p.Info()}}
 
 	p.classifyLibraries(report, f)
-	p.classifyDiskEncryption(report, f)
 	p.classifyJava(report, f)
 	p.classifyDotNetPrograms(report, f)
 	p.classifyGoPrograms(report, f)
@@ -231,32 +230,6 @@ func (p *Policy) classifyLibraries(report *hostreport.Report, f *hostFindings) {
 		verdict := p.Classify(ProtocolHost, library.Name, library.Primitives)
 		f.judge(hostreport.PartLibrary, library.Path, verdict)
 		f.note(hostreport.LibraryItem(*library), verdict)
-	}
-}
-
-// classifyDiskEncryption classifies encrypted volumes and how they are
-// unlocked.
-func (p *Policy) classifyDiskEncryption(report *hostreport.Report, f *hostFindings) {
-	// Encrypted volumes: the data cipher, and the public-key algorithm of
-	// an unlock method (a curve, or RSA).
-	if report.DiskEncryption != nil {
-		for i := range report.DiskEncryption.Volumes {
-			v := &report.DiskEncryption.Volumes[i]
-			if len(v.Primitives) > 0 {
-				verdict := p.Classify(ProtocolHost, v.Algorithm, v.Primitives)
-				f.judge(hostreport.PartDiskVolume, v.Device, verdict)
-				f.note("Disk encryption: "+v.Algorithm+" ("+v.Device+")", verdict)
-			}
-			for k := range v.Unlock {
-				method := &v.Unlock[k]
-				if len(method.Primitives) == 0 {
-					continue
-				}
-				verdict := p.ClassifyAs(ProtocolHost, UseKeyExchange, method.Type, method.Primitives)
-				f.judge(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(v.Device, method.Type), verdict)
-				f.note("Disk unlock: "+method.Type+" ("+v.Device+")", verdict)
-			}
-		}
 	}
 }
 
