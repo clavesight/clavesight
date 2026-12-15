@@ -30,8 +30,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/scanner"
-	"github.com/clavesight/clavesight/wording"
+	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // nmapToListCommand runs "clavesight nmap-to-list" with the arguments after

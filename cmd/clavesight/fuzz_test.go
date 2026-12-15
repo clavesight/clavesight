@@ -21,10 +21,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/report/hostreport"
-	"github.com/clavesight/clavesight/report/netreport"
-	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 )
 
 // fromFormats are the formats -from writes.

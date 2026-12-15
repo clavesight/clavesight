@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/scanner"
+	"github.com/clavesight/clavesight/internal/scan/listener"
+	"github.com/clavesight/clavesight/internal/scan/scanner"
 )
 
 // netOptions is the network scan's command line, read into one place.

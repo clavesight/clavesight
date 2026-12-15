@@ -1,0 +1,248 @@
+package results
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+)
+
+// laptop is the machine the test records come from.
+var laptop = Origin{Name: "laptop", ID: "0123456789abcdef", IDSource: IDFromSystem}
+
+// server makes a small server report.
+func server(host, port, service string) *netreport.Server {
+	return &netreport.Server{Target: netreport.Target{Host: host, Port: port}, Service: service, TLS: &tlsreport.Report{}}
+}
+
+func TestAppendAndRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	if err := Append(path, NewServerRecord(server("a.example", "443", "first"), laptop, "")); err != nil {
+		t.Fatal(err)
+	}
+
+	// A damaged line, as left by a write cut short, then more records.
+	file, _ := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	file.WriteString(`{"record":"server","server_rep` + "\n" + `{"something":"else"}` + "\n")
+	file.Close()
+	Append(path, NewErrorRecord("b.example", "22", errors.New("connection refused"), laptop, ""))
+	Append(path, NewClientRecord(&netreport.Client{Client: netreport.ClientAddress{IPAddress: "192.0.2.9"}, Protocol: "ssh",
+		SSH: &sshreport.ClientReport{ClientBanner: "SSH-2.0-OpenSSH_10.0"}}, laptop, "leeds"))
+
+	records, warnings, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 3 || records[0].Server.Service != "first" || records[1].Error != "connection refused" || records[2].Client == nil {
+		t.Errorf("records: %+v", records)
+	}
+	if len(warnings) != 2 || !strings.Contains(warnings[0], "line 2") || !strings.Contains(warnings[1], "not a clavesight record") {
+		t.Errorf("warnings: %v", warnings)
+	}
+	if records[0].SavedAt.IsZero() {
+		t.Error("no time saved")
+	}
+	if r := records[2]; r.ScannedFrom != "laptop" || r.MachineID != "0123456789abcdef" || r.MachineIDSource != IDFromSystem || r.Site != "leeds" {
+		t.Errorf("origin not saved: %+v", r)
+	}
+}
+
+func TestLatest(t *testing.T) {
+	at := func(minutes int) time.Time { return time.Date(2026, 12, 6, 10, minutes, 0, 0, time.UTC) }
+	record := func(r Record, minutes int) Record { r.SavedAt = at(minutes); return r }
+
+	sniReport := server("192.0.2.1", "443", "with SNI")
+	sniReport.TLS.ServerNameSent = "www.example"
+
+	records := []Record{
+		record(NewServerRecord(server("a.example", "443", "old"), laptop, ""), 0),
+		record(NewServerRecord(server("A.example", "443", "new"), laptop, ""), 5), // same server, newer
+		record(NewServerRecord(server("192.0.2.1", "443", "no SNI"), laptop, ""), 1),
+		record(NewServerRecord(sniReport, laptop, ""), 2),                                  // a different server name on the same address
+		record(NewErrorRecord("a.example", "443", errors.New("timed out"), laptop, ""), 3), // older than the success
+		record(NewServerRecord(server("b.example", "22", "before failing"), laptop, ""), 1),
+		record(NewErrorRecord("b.example", "22", errors.New("refused"), laptop, ""), 9), // newer than the success
+		record(NewErrorRecord("c.example", "443", errors.New("no such host"), laptop, ""), 4),
+	}
+	servers, clients, _, failed := Latest(records)
+
+	services := []string{}
+	for _, s := range servers {
+		services = append(services, s.Server.Service)
+	}
+	if strings.Join(services, ",") != "no SNI,with SNI,new,before failing" {
+		t.Errorf("servers: %v", services)
+	}
+	if len(clients) != 0 {
+		t.Errorf("clients: %v", clients)
+	}
+	if len(failed) != 2 || !strings.HasPrefix(failed[0], "b.example port 22: refused") || !strings.HasPrefix(failed[1], "c.example port 443: no such host") {
+		t.Errorf("failed: %v", failed)
+	}
+}
+
+// TestMachineAndSite checks that the same name scanned from two machines,
+// or at two sites, is kept apart only when it should be.
+func TestMachineAndSite(t *testing.T) {
+	server1 := Origin{Name: "server1", ID: "1111111111111111", IDSource: IDFromSystem}
+	server2 := Origin{Name: "server2", ID: "2222222222222222", IDSource: IDFromMAC}
+	client := func() *netreport.Client {
+		return &netreport.Client{Client: netreport.ClientAddress{IPAddress: "127.0.0.1"}, ListeningOn: ":8443", Protocol: "tls"}
+	}
+
+	records := []Record{
+		NewServerRecord(server("localhost", "443", "on server1"), server1, ""),
+		NewServerRecord(server("localhost", "443", "on server2"), server2, ""),     // another machine's localhost
+		NewServerRecord(server("www.example", "443", "from server1"), server1, ""), // the same public server...
+		NewServerRecord(server("www.example", "443", "from server2"), server2, ""), // ...from two machines: one server
+		NewServerRecord(server("10.0.0.5", "443", "london"), server1, "london"),
+		NewServerRecord(server("10.0.0.5", "443", "leeds"), server1, "Leeds"), // the same laptop at another site
+		NewServerRecord(server("10.0.0.5", "443", "leeds again"), server2, "leeds"),
+		NewClientRecord(client(), server1, ""),
+		NewClientRecord(client(), server2, ""), // ":8443" on another machine
+		NewErrorRecord("127.0.0.1", "22", errors.New("refused"), server1, ""),
+	}
+	servers, clients, _, failed := Latest(records)
+
+	labels := []string{}
+	for _, s := range servers {
+		labels = append(labels, ServerLabel(s)+"="+s.Server.Service)
+	}
+	want := "10.0.0.5:443 at leeds=leeds again,10.0.0.5:443 at london=london," +
+		"localhost:443 on server1=on server1,localhost:443 on server2=on server2,www.example:443=from server2"
+	if strings.Join(labels, ",") != want {
+		t.Errorf("servers:\n got %s\nwant %s", strings.Join(labels, ","), want)
+	}
+	if len(clients) != 2 || ClientLabel(clients[0]) != "client 127.0.0.1 of server1" {
+		t.Errorf("clients: %d, first %q", len(clients), ClientLabel(clients[0]))
+	}
+	if len(failed) != 1 || !strings.HasPrefix(failed[0], "127.0.0.1 port 22 on server1: refused") {
+		t.Errorf("failed: %v", failed)
+	}
+	if key := ServerKey(records[0]); key != "localhost:443|machine=1111111111111111" {
+		t.Errorf("key %q", key)
+	}
+
+	// A record written before machine IDs were saved falls back to the name.
+	old := Record{Kind: KindServer, ScannedFrom: "OldBox", Server: server("::1", "443", "")}
+	if key, label := ServerKey(old), ServerLabel(old); key != "::1:443|machine=oldbox" || label != "[::1]:443 on OldBox" {
+		t.Errorf("old record: %q, %q", key, label)
+	}
+
+	// One site only.
+	if london := BySite(records, "LONDON"); len(london) != 1 || london[0].Server.Service != "london" {
+		t.Errorf("BySite: %+v", london)
+	}
+}
+
+func TestIsLocal(t *testing.T) {
+	for host, want := range map[string]bool{
+		"localhost": true, "LocalHost.": true, "app.localhost": true, "127.0.0.1": true, "127.1.2.3": true,
+		"::1": true, "0.0.0.0": true, "::": true,
+		"www.example": false, "10.0.0.5": false, "localhost.example.com": false, "192.0.2.1": false,
+	} {
+		if IsLocal(host) != want {
+			t.Errorf("IsLocal(%q) = %v", host, !want)
+		}
+	}
+}
+
+func TestThisMachine(t *testing.T) {
+	if o := ThisMachine("  lab-vm-3 "); o != (Origin{Name: "lab-vm-3", ID: "lab-vm-3", IDSource: IDFromOption}) {
+		t.Errorf("chosen name: %+v", o)
+	}
+	// Whatever this machine is, it should be found by one of the ways, and
+	// the ID should be a 16-character hash, not the raw value.
+	o := ThisMachine("")
+	if len(o.ID) != 16 || o.IDSource == "" {
+		t.Errorf("this machine: %+v", o)
+	}
+	if hashID("ABC") != hashID(" abc\n") {
+		t.Error("hashID should ignore case and spaces")
+	}
+}
+
+func TestLatestHosts(t *testing.T) {
+	host := func(name string) *hostreport.Report {
+		return &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: name}}
+	}
+	server1 := Origin{Name: "server1", ID: "1111111111111111", IDSource: IDFromSystem}
+	server2 := Origin{Name: "server2", ID: "2222222222222222", IDSource: IDFromSystem}
+	older := NewHostRecord(host("old name"), server1, "")
+	older.SavedAt = older.SavedAt.Add(-time.Hour)
+	records := []Record{
+		older,
+		NewHostRecord(host("server1"), server1, ""),       // the same machine, rescanned
+		NewHostRecord(host("server2"), server2, "london"), // another machine
+	}
+	_, _, hosts, _ := Latest(records)
+	labels := []string{}
+	for _, h := range hosts {
+		labels = append(labels, HostKey(h)+"="+HostLabel(h))
+	}
+	want := "machine=1111111111111111=server1,site=london|machine=2222222222222222=server2 at london"
+	if strings.Join(labels, ",") != want {
+		t.Errorf("hosts:\n got %s\nwant %s", strings.Join(labels, ","), want)
+	}
+}
+
+// CheckWritable finds a bad path before a scan, adds nothing, and a new
+// results file is private to its owner.
+func TestCheckWritable(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "results.jsonl")
+	if err := CheckWritable(path); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Size() != 0 {
+		t.Errorf("the check should leave an empty file: %v %v", info, err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("a new results file should be 0600, not %v", info.Mode().Perm())
+	}
+	if err := CheckWritable(filepath.Join(dir, "no", "such", "folder", "r.jsonl")); err == nil {
+		t.Error("a path in a missing folder should fail")
+	}
+}
+
+// TestRecordFormat checks that a new record says its format and version,
+// that a record from before formats were numbered counts as format 1, and
+// that a file from a newer format is read with one warning.
+func TestRecordFormat(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	Append(path, NewErrorRecord("a.example", "443", errors.New("refused"), laptop, ""))
+	file, _ := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	file.WriteString(`{"record":"error","saved_at":"2026-12-01T10:00:00Z","target":{"host":"old.example","port":"22"},"error":"refused"}` + "\n")
+	file.Close()
+
+	records, warnings, err := Read(path)
+	if err != nil || len(warnings) > 0 || len(records) != 2 {
+		t.Fatalf("records %d, warnings %v, error %v", len(records), warnings, err)
+	}
+	if r := records[0]; r.Format != CurrentFormat || r.ClavesightVersion == "" {
+		t.Errorf("new record: format %d, version %q", r.Format, r.ClavesightVersion)
+	}
+	if r := records[1]; r.Format != 0 || r.FormatOf() != 1 {
+		t.Errorf("old record: format %d, FormatOf %d, want 0 and 1", r.Format, r.FormatOf())
+	}
+
+	// Two records from a newer format: read, with one warning for the file.
+	file, _ = os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	for range 2 {
+		file.WriteString(`{"record":"error","format":99,"saved_at":"2027-06-01T10:00:00Z","target":{"host":"new.example","port":"22"},"error":"refused"}` + "\n")
+	}
+	file.Close()
+	records, warnings, _ = Read(path)
+	if len(records) != 4 || len(warnings) != 1 || !strings.Contains(warnings[0], "newer clavesight (record format 99") {
+		t.Errorf("records %d, warnings %v", len(records), warnings)
+	}
+}

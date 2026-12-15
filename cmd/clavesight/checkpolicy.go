@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/results"
-	"github.com/clavesight/clavesight/wording"
+	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // checkPolicyUse is "clavesight -policy my.json -check-policy results.jsonl":
