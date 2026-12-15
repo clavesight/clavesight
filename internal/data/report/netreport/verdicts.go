@@ -10,11 +10,10 @@ import (
 
 // ServerVerdicts is the policy's judgement of a server's report: which
 // policy judged it, and one judgement for each protocol report it holds,
-// under the same name (TLS judges Server.TLS). The policy makes it and
+// under the same name (the "tls" subject judges Server.TLS). The policy makes it and
 // never changes the report itself; the writers read both.
 type ServerVerdicts struct {
 	Policy    *policyinfo.Info  `json:"policy"`
-	TLS       *judgement.Report `json:"tls,omitempty"`
 	TLSStrict *judgement.Report `json:"tls_strict,omitempty"`
 	VNC       *judgement.Report `json:"vnc,omitempty"`
 
@@ -71,7 +70,7 @@ func (v ServerVerdicts) MarshalJSON() ([]byte, error) {
 // serverVerdictKeys are the keys of ServerVerdicts's own fields. Any other
 // key is a subject's.
 var serverVerdictKeys = map[string]bool{
-	"policy": true, "tls": true, "tls_strict": true, "vnc": true,
+	"policy": true, "tls_strict": true, "vnc": true,
 }
 
 // UnmarshalJSON reads the fields, and puts every other key in Subjects.

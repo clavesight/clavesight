@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
+	"github.com/clavesight/clavesight/internal/subject/tls"
 	"sort"
 	"strings"
 
@@ -286,28 +287,6 @@ func groupReason(reason string) string {
 	return strings.Join(parts, "; ")
 }
 
-// notePreferredClassicalGroup records a finding if the server enforces its
-// own order of groups and puts a classical group above a post-quantum one it
-// also accepts: a client that offers both is then likely to be given the
-// classical group, so the post-quantum one protects nothing. (If the server
-// follows the client's order, the client's own first choice wins, so there is
-// nothing to say.) The groups are listed in the server's order in that case.
-func (f *findings) notePreferredClassicalGroup(name string, kex tlsreport.KeyExchangeReport) {
-	groups := kex.TLS13Groups
-	if kex.TLS13GroupsPreference != tlsreport.PreferenceServer || len(groups) < 2 || groups[0].IsPostQuantum() {
-		return
-	}
-	for _, group := range groups[1:] {
-		if group.IsPostQuantum() {
-			line := fmt.Sprintf("%s 1.3 key exchange preference: %s is preferred to %s (the server enforces its own order, so a post-quantum client is likely to be given the classical group)", name, groups[0].Name, group.Name)
-			category := name + " 1.3 key exchange preference"
-			f.noteKind(category)
-			f.nonCompliant = append(f.nonCompliant, finding{category: category, name: groups[0].Name, line: line})
-			return
-		}
-	}
-}
-
 // withoutOwnName takes the primitive's name off the front of a reason when
 // the item is that primitive alone. A protocol version is one: "TLS 1.2"
 // has the single primitive "TLS-1.2", so "TLS 1.2 (TLS-1.2: no post-quantum
@@ -344,137 +323,6 @@ func appendOnce(list []string, item string) []string {
 		}
 	}
 	return append(list, item)
-}
-
-// ---------------------------------------------------------------------------
-// TLS
-// ---------------------------------------------------------------------------
-
-// ApplyTLS classifies everything in a TLS report.
-func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
-	f := rankedFindings(tlsreport.BestFirst())
-	classify := func(use, category, name string, primitives []string) Verdict {
-		verdict := p.ClassifyAs(ProtocolTLS, use, name, primitives)
-		if category == "Protocol version" {
-			verdict = withoutOwnName(verdict, primitives)
-		}
-		f.note(category, name, verdict)
-		return verdict
-	}
-
-	// A DTLS report (versions named "DTLS 1.2") words its findings for DTLS.
-	name := "TLS"
-	for _, v := range report.ProtocolVersions {
-		if strings.HasPrefix(v.Version, "DTLS ") {
-			name = "DTLS"
-		}
-	}
-
-	// Only versions the server supports are classified.
-	for i := range report.ProtocolVersions {
-		v := &report.ProtocolVersions[i]
-		if v.Supported {
-			verdict := classify("", "Protocol version", v.Version, v.Primitives)
-			f.judge(tlsreport.PartVersion, v.Version, verdict)
-		}
-	}
-
-	for i := range report.KeyExchange.TLS13Groups {
-		g := &report.KeyExchange.TLS13Groups[i]
-		verdict := classify(UseKeyExchange, name+" 1.3 key exchange group", g.Name, g.Primitives)
-		f.judge(tlsreport.PartTLS13Group, g.Name, verdict)
-	}
-	f.notePreferredClassicalGroup(name, report.KeyExchange)
-	for i := range report.KeyExchange.LegacyECDHECurves {
-		g := &report.KeyExchange.LegacyECDHECurves[i]
-		verdict := classify(UseKeyExchange, name+" 1.2 ECDHE curve", g.Name, g.Primitives)
-		f.judge(tlsreport.PartECDHECurve, g.Name, verdict)
-	}
-	for i := range report.KeyExchange.LegacyDHEGroups {
-		g := &report.KeyExchange.LegacyDHEGroups[i]
-		verdict := classify(UseKeyExchange, name+" 1.2 DHE group", fmt.Sprintf("%d-bit prime", g.Bits), g.Primitives)
-		f.judge(tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(g.Bits), verdict)
-	}
-
-	for i := range report.SignatureSchemes.TLS13 {
-		s := &report.SignatureSchemes.TLS13[i]
-		verdict := classify(UseEndEntity, name+" 1.3 signature scheme", s.Name, s.Primitives)
-		f.judge(tlsreport.PartTLS13SignatureScheme, s.Name, verdict)
-	}
-	for i := range report.SignatureSchemes.TLS12 {
-		s := &report.SignatureSchemes.TLS12[i]
-		// The policy sees the full name, which may say what the scheme
-		// means in TLS 1.2 ("ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with
-		// SHA-256, using the server's P-384 key)"), so that a rule can
-		// tell it from the TLS 1.3 scheme. The finding already says
-		// "TLS 1.2", and the reason names the curve, so it shows the
-		// scheme's own name only.
-		verdict := p.ClassifyAs(ProtocolTLS, UseEndEntity, s.Name, s.Primitives)
-		shortName, _, _ := strings.Cut(s.Name, " (TLS 1.2:")
-		f.note(name+" 1.2 signature scheme", shortName, verdict)
-		f.judge(tlsreport.PartTLS12SignatureScheme, s.Name, verdict)
-	}
-
-	for i := range report.CipherSuites {
-		listing := &report.CipherSuites[i]
-		for j := range listing.Suites {
-			s := &listing.Suites[j]
-			verdict := classify("", listing.Version+" cipher suite", s.Name, s.Primitives)
-			f.judge(tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(listing.Version, s.Name), verdict)
-		}
-	}
-
-	// Certificates. Each certificate is classified, key and signature, by
-	// the role it plays in the chain (see policy.go): the server's own as
-	// end-entity, the others as intermediate or root certificate
-	// authorities. A self-signed certificate (a root, or a server
-	// certificate that signs itself) is trusted because it is in a trust
-	// store (or because a client was told to trust it), not because of
-	// its signature, so that signature is not classified: a SHA-1
-	// signature on a root, for example, does no harm. The key that made a
-	// signature is not part of the signature's classification; it is
-	// classified on its own certificate.
-	for i := range report.Certificates {
-		c := &report.Certificates[i]
-		where := "certificate " + certificateName(c.Subject, c.DNSNames, c.SHA256Fingerprint)
-
-		key := &c.PublicKey
-		verdict := classify(UseEndEntity, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
-			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-		f.judge(tlsreport.PartEndEntityKey, c.SHA256Fingerprint, verdict)
-
-		if c.Subject != c.Issuer {
-			verdict = classify(UseEndEntity, "Certificate signature", certinfo.SignatureText(c.SignatureAlgorithm, c.IssuerKey)+" on "+where,
-				certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-			f.judge(tlsreport.PartEndEntitySignature, c.SHA256Fingerprint, verdict)
-		}
-
-		for j := range c.Chain {
-			link := &c.Chain[j]
-			isRoot := link.Subject == link.Issuer
-			use, where := UseCertificateAuthorityIntermediate, "intermediate CA certificate "
-			if isRoot {
-				use, where = UseCertificateAuthorityRoot, "root CA certificate "
-			}
-			where += certificateName(link.Subject, nil, link.SHA256Fingerprint)
-			if link.FromTrustStore {
-				where += " (from the scanning machine's trust store)"
-			}
-
-			key := &link.PublicKey
-			verdict := classify(use, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
-				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-			f.judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
-
-			if !isRoot {
-				verdict = classify(use, "Certificate signature", certinfo.SignatureText(link.SignatureAlgorithm, link.IssuerKey)+" on "+where,
-					certinfo.CertificateSignaturePrimitives(link.SignatureAlgorithm))
-				f.judge(tlsreport.PartIntermediateSignature, link.SHA256Fingerprint, verdict)
-			}
-		}
-	}
-
-	return f.finish()
 }
 
 // ---------------------------------------------------------------------------
@@ -705,11 +553,11 @@ func hasPostQuantum(rounds []ikereport.AdditionalKeyExchange) bool {
 // its own, judged on its own.
 func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts {
 	verdicts := &netreport.ServerVerdicts{Policy: p.Info()}
-	if report.TLS != nil {
-		verdicts.TLS = p.ApplyTLS(report.TLS)
-	}
 	if report.TLSStrict != nil {
-		verdicts.TLSStrict = p.ApplyTLS(report.TLSStrict)
+		// SQL Server's second TLS report, until SQL Server is a subject.
+		f := rankedFindings(tls.BestFirst())
+		tls.JudgeReport(report.TLSStrict, p, subjectFindings{f})
+		verdicts.TLSStrict = f.finish()
 	}
 	if report.VNC != nil {
 		verdicts.VNC = p.ApplyVNC(report.VNC)

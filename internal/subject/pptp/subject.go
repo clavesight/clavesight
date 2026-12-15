@@ -50,7 +50,7 @@ func (Subject) Scan(report *netreport.Server, address string, timeout time.Durat
 
 // Judge classifies PPTP itself, the one thing to classify, if a server was
 // found.
-func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.Findings) {
+func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.ServerFindings) {
 	if !report.PPTP.ServerDetected {
 		return
 	}

@@ -6,6 +6,7 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 	"io"
 	"strings"
@@ -103,7 +104,7 @@ func clientOrderNote(text *document) {
 // clientSignatureNote says in one sentence what the signature schemes a
 // client accepts mean, as signatureNote does for a server.
 func clientSignatureNote(schemes []tlsreport.SchemeReport) string {
-	post, classical := signatureKinds(schemes)
+	post, classical := subject.SignatureKinds(schemes)
 	switch {
 	case post && classical:
 		return "Post-quantum certificates accepted; classical ones too."
@@ -158,12 +159,12 @@ func writeTLSClient(text *document, report *tlsreport.ClientReport, v *judgement
 	section(text, "SIGNATURE SCHEMES")
 	note(text, clientSignatureNote(report.SignatureSchemes))
 	subheading(text, "For the server's handshake signature")
-	namedTable(text, 4, schemeColumns, schemeRows(report.SignatureSchemes, v, tlsreport.PartSignatureScheme))
+	layout.SchemeTable(drawing{text}, 4, report.SignatureSchemes, v, tlsreport.PartSignatureScheme)
 	// Most clients do not send a separate list for certificates; only
 	// show it if this one did.
 	if len(report.CertificateSignatureSchemes) > 0 {
 		subheading(text, "For certificates")
-		namedTable(text, 4, schemeColumns, schemeRows(report.CertificateSignatureSchemes, v, tlsreport.PartCertificateSignatureScheme))
+		layout.SchemeTable(drawing{text}, 4, report.CertificateSignatureSchemes, v, tlsreport.PartCertificateSignatureScheme)
 	}
 
 	// One thing per line, so a list rather than a table of one column.

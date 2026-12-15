@@ -109,7 +109,7 @@ const (
 	// UseCertificateAuthorityIntermediate: an intermediate certificate's
 	// key and the signature on it. A cross-signed root sent in a chain
 	// (signed by another root) is an intermediate there.
-	UseCertificateAuthorityIntermediate = "certificate-authority-intermediate"
+	UseCertificateAuthorityIntermediate = subject.UseCertificateAuthorityIntermediate
 	// UseHybridClassical: the classical half (X25519, P-256 and so on) of a
 	// hybrid key exchange such as X25519MLKEM768. It is judged separately
 	// because the hybrid is meant to stay safe if either half is broken:

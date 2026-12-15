@@ -3,6 +3,7 @@ package subject
 import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // Classifier is the policy, as a subject sees it: it asks how one thing is
@@ -31,6 +32,18 @@ type Findings interface {
 	// NonCompliant, NotCovered) as "category: name (reason)". An item that
 	// needs no attention is not listed.
 	Note(category, name string, verdict judgement.Verdict)
+}
+
+// ServerFindings is Findings for a network report. It can also add a
+// finding that is not about one item with a verdict.
+type ServerFindings interface {
+	Findings
+
+	// NoteLine adds a line to the non-compliant list as it is given, for
+	// a finding about the report as a whole (the server prefers a
+	// classical group to a post-quantum one). category and name place it
+	// among the others.
+	NoteLine(category, name, line string)
 }
 
 // Drawing is what a subject draws a report with. The implementation (in
@@ -128,9 +141,25 @@ type CBOM interface {
 	// of it, that was found.
 	AddProtocol(p ProtocolComponent)
 
+	// AddTLS adds the components of a TLS report: a protocol component for
+	// each supported version, with the groups, signature schemes, cipher
+	// suites and certificates it uses. Many protocols carry TLS, and the
+	// CBOM builds the same components for each; mode tells them apart.
+	AddTLS(report *tlsreport.Report, mode TLSMode)
+
 	// AddNotes adds the scan's notes and problems, which the CBOM keeps
 	// among its own properties.
 	AddNotes(notes, problems []string)
+}
+
+// TLSMode says which way of starting TLS a TLS report is for, so that two
+// TLS reports of one server (SQL Server's two ways of starting TLS, or a
+// redirect's) get different references and names. The zero value is
+// ordinary TLS.
+type TLSMode struct {
+	// RefPart goes in the reference ("protocol:<RefPart>:TLS 1.2"), and
+	// Label in names and findings, so readers can tell them apart.
+	RefPart, Label string
 }
 
 // ProtocolComponent describes one protocol, or one connection using it,

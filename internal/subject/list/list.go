@@ -15,10 +15,12 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
+	"github.com/clavesight/clavesight/internal/subject/tls"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 )
 
 var servers = []subject.Server{
+	tls.Subject{},
 	ssh.Subject{},
 	ike.Subject{},
 	oracle.Subject{},

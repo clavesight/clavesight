@@ -5,6 +5,7 @@ package cbom
 // description of a protocol and turning it into components.
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -93,6 +94,11 @@ func (b *builder) addSubjectCertificate(c subject.Certificate, keyRef string) st
 		},
 		Properties: properties,
 	})
+}
+
+// AddTLS adds the components of a TLS report (see addTLS).
+func (b *builder) AddTLS(report *tlsreport.Report, mode subject.TLSMode) {
+	b.addTLS(report, tlsMode{refPart: mode.RefPart, label: mode.Label})
 }
 
 // AddNotes adds the scan's notes and problems to the CBOM's own

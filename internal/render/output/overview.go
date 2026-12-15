@@ -13,6 +13,7 @@ package output
 
 import (
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/tls"
 	"slices"
 	"strings"
 
@@ -25,125 +26,31 @@ import (
 )
 
 // overview holds the words for the two summary lines.
-type overview struct {
-	harvest string // protected, partly protected, exposed or unknown
-	status  string // PQC safe, PQC capable or not yet
+// summarise works out the two summary lines for a TLS report.
+func summarise(report *tlsreport.Report) overview {
+	return asOverview(tls.Summarise(report))
+}
+
+// summariseTLSWith is summarise for a TLS report that is one way into a
+// server among others (see tls.SummariseWith).
+func summariseTLSWith(report *tlsreport.Report, otherWays bool) overview {
+	return asOverview(tls.SummariseWith(report, otherWays))
 }
 
 // postQuantumGroupNames lists the post-quantum TLS 1.3 groups, and says
 // whether a classical group is accepted as well.
-func postQuantumGroupNames(groups []tlsreport.GroupReport) (names []string, classical bool) {
-	for _, group := range groups {
-		if group.IsPostQuantum() {
-			names = append(names, group.Name)
-		} else {
-			classical = true
-		}
-	}
-	return names, classical
+func postQuantumGroupNames(groups []tlsreport.GroupReport) ([]string, bool) {
+	return tls.PostQuantumGroupNames(groups)
 }
 
-// oldVersionAccepted is true if the server accepts any version older than
-// TLS 1.3 (or DTLS 1.3). Those versions have no post-quantum key exchange,
-// so a client that cannot do TLS 1.3 gets a classical one.
-func oldVersionAccepted(versions []tlsreport.VersionReport) bool {
-	for _, version := range versions {
-		if version.Supported && !strings.HasSuffix(version.Version, " 1.3") {
-			return true
-		}
-	}
-	return false
-}
+// firstWord gives a summary line's verdict without its reason.
+func firstWord(line string) string { return tls.FirstWord(line) }
 
-// summarise works out the two summary lines for a TLS report.
-func summarise(report *tlsreport.Report) overview {
-	return summariseTLSWith(report, false)
-}
+func asOverview(s subject.Summary) overview { return overview{harvest: s.Harvest, status: s.Status} }
 
-// summariseTLSWith is summarise for a TLS report that is one way into a
-// server among others: otherWays is true when the server also accepts
-// connections that do not go through this TLS (a VNC server's other
-// security types), which count as classical key exchange.
-func summariseTLSWith(report *tlsreport.Report, otherWays bool) overview {
-	names, classicalGroup := postQuantumGroupNames(report.KeyExchange.TLS13Groups)
-	post, classicalScheme := signatureKinds(report.SignatureSchemes.TLS13)
-	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions) || otherWays
-
-	if len(names) == 0 {
-		// The same cases the readiness report calls unknown (see
-		// estate's tlsAnswer), so the two never disagree.
-		for _, problem := range report.Problems {
-			if strings.Contains(problem, "SCAN STOPPED EARLY") {
-				return overview{"unknown (the scan stopped early)", "unknown"}
-			}
-			if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
-				return overview{"unknown (the post-quantum offers got no answer over QUIC)", "unknown"}
-			}
-		}
-		if !anyVersionAccepted(report.ProtocolVersions) {
-			return overview{"unknown (no TLS version was accepted)", "unknown"}
-		}
-		return overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
-	}
-
-	return decide(names, classicalAccepted, post, classicalScheme, "certificate is classical")
-}
-
-// anyVersionAccepted says whether the server accepted any version at all.
-func anyVersionAccepted(versions []tlsreport.VersionReport) bool {
-	for _, version := range versions {
-		if version.Supported {
-			return true
-		}
-	}
-	return false
-}
-
-// withQUIC combines a web server's summary lines with those of the QUIC
-// (HTTP/3) service it advertised. A browser may use either, so both
-// count: if the two agree, the TLS lines stay as they are; if not, each
-// line takes the weaker word and names both, as the host report does
-// ("partly protected (TLS protected, QUIC exposed)").
-//
-// "Harvest now, decrypt later" mixes as the host report's answers do:
-// protected only if both are, partly protected if either is protected
-// or partly, exposed if both are exposed (an unknown QUIC answer leaves
-// the TLS one partly standing: "partly protected (TLS protected, QUIC
-// unknown)"). "Post-quantum status" takes the weaker of the two, unknown
-// counting as the weakest, as nothing can be claimed for it.
-func withQUIC(tls, quic overview) overview {
-	tlsHarvest, quicHarvest := firstWord(tls.harvest), firstWord(quic.harvest)
-	tlsStatus, quicStatus := firstWord(tls.status), firstWord(quic.status)
-
-	// A line whose verdict is the same for both stays as the TLS one.
-	result := tls
-	if tlsHarvest != quicHarvest {
-		switch {
-		case tlsHarvest == "exposed" && quicHarvest == "unknown",
-			quicHarvest == "exposed" && tlsHarvest == "unknown":
-			result.harvest = "exposed"
-		default:
-			result.harvest = "partly protected"
-		}
-		result.harvest += " (TLS " + tlsHarvest + ", QUIC " + quicHarvest + ")"
-	}
-	if tlsStatus != quicStatus {
-		rank := map[string]int{"PQC safe": 3, "PQC capable": 2, "not yet": 1, "unknown": 0}
-		weaker := tlsStatus
-		if rank[quicStatus] < rank[tlsStatus] {
-			weaker = quicStatus
-		}
-		result.status = weaker + " (TLS " + tlsStatus + ", QUIC " + quicStatus + ")"
-	}
-	return result
-}
-
-// firstWord gives a summary line's verdict without its reason: "partly
-// protected (X25519MLKEM768; ...)" becomes "partly protected", "PQC
-// capable (classical still accepted)" becomes "PQC capable".
-func firstWord(line string) string {
-	word, _, _ := strings.Cut(line, " (")
-	return word
+type overview struct {
+	harvest string // protected, partly protected, exposed or unknown
+	status  string // PQC safe, PQC capable or not yet
 }
 
 // summariseVNC works out the two summary lines for a VNC server. Only its
@@ -218,7 +125,7 @@ func summariseTLSClient(report *tlsreport.ClientReport) overview {
 		}
 		return overview{"exposed (no post-quantum key exchange offered)", "not yet (no post-quantum key exchange)"}
 	}
-	post, classical := signatureKinds(report.SignatureSchemes)
+	post, classical := subject.SignatureKinds(report.SignatureSchemes)
 	return decide(names, classicalAccepted, post, classical, "only classical certificates accepted")
 }
 

@@ -63,7 +63,7 @@ func (Subject) Scan(report *netreport.Server, address string, timeout time.Durat
 func (Subject) BestFirst() []string { return ikereport.BestFirst() }
 
 // Judge classifies IKEv1 and every algorithm in the report.
-func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.Findings) {
+func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.ServerFindings) {
 	ike := report.IKE
 	if ike.IKEv1Detected {
 		verdict := c.Classify(Name, "IKEv1", ikereport.IKEv1Primitives)
