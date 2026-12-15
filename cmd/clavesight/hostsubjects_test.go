@@ -34,10 +34,10 @@ type hostSample struct {
 }
 
 // unjudgedSubjects are the subjects whose facts the policy has no rule for.
-var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true}
+var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
-var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true}
+var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true}
@@ -101,6 +101,10 @@ var hostSamples = []hostSample{
 			SSHServerKeyExchange: []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
 			SSHServerHostKeys:    []hostreport.Algorithm{},
 		}
+	}},
+	{"packages", "Sample Crypto Tool", func(r *hostreport.Report) {
+		r.PackageManager = "Windows installed programs"
+		r.Packages = []hostreport.Package{{Manager: "windows", Name: "Sample Crypto Tool", Version: "1.0", Publisher: "Example Ltd"}}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{

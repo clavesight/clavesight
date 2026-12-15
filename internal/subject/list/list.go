@@ -19,6 +19,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/ike"
+	"github.com/clavesight/clavesight/internal/subject/installed"
 	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
@@ -73,6 +74,7 @@ var finders = []subject.Finder{
 }
 
 var hosts = []subject.Host{
+	installed.Subject{},
 	disk.Subject{},
 	cryptopolicy.Subject{},
 	openssh.Server{},

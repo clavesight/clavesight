@@ -66,9 +66,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 	for _, f := range list.Finders() { // the finders: Go programs
 		f.AddToCBOM(report, b)
 	}
-	for _, p := range report.Packages {
-		b.add(packageComponent(p))
-	}
 	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
@@ -703,25 +700,6 @@ func javaComponent(j hostreport.Java) Component {
 // turned into a CBOM on another, so filepath.Base is not enough.
 func baseName(path string) string {
 	return path[strings.LastIndexAny(path, `/\`)+1:]
-}
-
-// packageComponent describes another cryptography package, or on Windows
-// an installed program with cryptography of its own. Windows programs have
-// no purl, so their bom-ref is "package:windows:<name>@<version>".
-func packageComponent(p hostreport.Package) Component {
-	ref := "package:" + p.PURL
-	if p.PURL == "" {
-		ref = "package:" + p.Manager + ":" + p.Name + "@" + p.Version
-	}
-	properties := []Property{{"clavesight:package-manager", p.Manager}}
-	component := Component{Type: "library", BOMRef: ref, Name: p.Name, Version: p.Version, Purl: p.PURL, Properties: properties}
-	if p.Manager == "windows" {
-		component.Type = "application"
-	}
-	if p.Publisher != "" {
-		component.Publisher = p.Publisher
-	}
-	return component
 }
 
 // orNoneText shows "(none)" for an empty value.
