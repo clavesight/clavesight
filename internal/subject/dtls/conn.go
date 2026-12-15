@@ -1,4 +1,4 @@
-package dtlsscan
+package dtls
 
 // This file is a connection that lets the TLS scanner talk DTLS.
 //

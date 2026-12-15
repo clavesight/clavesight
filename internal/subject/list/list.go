@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
@@ -32,6 +33,7 @@ var servers = []subject.Server{
 // part of the report of their own, so they are not in servers.
 var carriers = []subject.Carrier{
 	quic.Carrier{},
+	dtls.Carrier{},
 }
 
 var hosts = []subject.Host{
@@ -108,6 +110,18 @@ func Carriers() []subject.Carrier { return carriers }
 func Carrier(protocol string) subject.Carrier {
 	for _, c := range carriers {
 		if c.Protocol() == protocol {
+			return c
+		}
+	}
+	return nil
+}
+
+// CarrierOnFallbackPort gives the carrier whose usual UDP port this is, or
+// nil. In automatic mode a port that nothing answers on over TCP is taken
+// to be that protocol.
+func CarrierOnFallbackPort(port string) subject.Carrier {
+	for _, c := range carriers {
+		if slices.Contains(c.FallbackPorts(), port) {
 			return c
 		}
 	}

@@ -1,4 +1,4 @@
-// Package dtlsscan scans a DTLS server: TLS over UDP, used by some VPNs
+// Package dtls scans a DTLS server: TLS over UDP, used by some VPNs
 // (their data channels), CoAP, RADIUS and SNMP over DTLS.
 //
 // The report is the same as for a TLS server (tlsscan.Report), made by the
@@ -15,7 +15,7 @@
 //   - Nothing is learned by completing a handshake, as in the TCP scan.
 //   - A server that answers a refused offer with silence, not an alert,
 //     makes each such check wait for the timeout.
-package dtlsscan
+package dtls
 
 import (
 	"crypto/tls"
