@@ -31,12 +31,6 @@ const (
 	RubyGemsTopic = "rubygems-certificate"
 )
 
-// The policy's names for the rules the roots are judged by (a test checks
-// they still match the policy's constants).
-const (
-	policyTLS = "tls"
-)
-
 // Subject is the trust stores as a subject. It holds nothing.
 type Subject struct{}
 
@@ -116,7 +110,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			root := &store.Roots[k]
 			key := &root.PublicKey
 			// Named as the network scan names a root's key.
-			verdict := c.ClassifyAs(policyTLS, subject.UseCertificateAuthorityRoot,
+			verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseCertificateAuthorityRoot,
 				hostreport.KeyText(*key)+" in root CA certificate "+hostreport.RootName(*root),
 				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
 			f.Judge(hostreport.PartTrustedRoot, root.SHA256Fingerprint, verdict)

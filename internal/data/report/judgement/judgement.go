@@ -2,6 +2,14 @@ package judgement
 
 import "github.com/clavesight/clavesight/internal/data/report/policyinfo"
 
+// Classifications: what a verdict says.
+const (
+	Recommended  = "recommended"
+	Acceptable   = "acceptable"
+	NonCompliant = "non-compliant"
+	Unclassified = "unclassified"
+)
+
 // Verdict is the policy's opinion of one item: its classification
 // (recommended, acceptable, non-compliant ...) and why. An empty Verdict
 // means the item was not judged.

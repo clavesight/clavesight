@@ -17,7 +17,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // findings collects the summary lists while a report is being classified.
@@ -379,7 +378,7 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts {
 	verdicts := &netreport.ServerVerdicts{Policy: p.Info()}
 	// The protocols that are subjects judge themselves.
-	for _, s := range list.Servers() {
+	for _, s := range p.subjects.Servers {
 		if c, ok := s.(subject.Conditional); ok && !c.Judges(report) {
 			continue
 		}
@@ -403,7 +402,7 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 func (p *Policy) JudgeClient(report *netreport.Client) *netreport.ClientVerdicts {
 	verdicts := &netreport.ClientVerdicts{Policy: p.Info()}
 	// The protocols that are subjects judge themselves.
-	for _, s := range list.Clients() {
+	for _, s := range p.subjects.Clients {
 		if s.Present(report) {
 			f := &findings{judged: &judgement.Report{}}
 			if ranked, ok := s.(subject.Ranked); ok {

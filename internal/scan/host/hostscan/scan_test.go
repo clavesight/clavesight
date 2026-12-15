@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -117,7 +118,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 	write(t, filepath.Join(root, "etc/crypto-policies/back-ends/java.config"),
 		"jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, anon, ECDH, DH keySize < 2048, SHA1\njdk.certpath.disabledAlgorithms=SHA1, MD5, RSA keySize < 2048, EC keySize < 256\n")
 
-	report := Scan(Options{root: root, Policy: policy.Default()})
+	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
 
 	libraries := []string{}
 	for _, l := range report.Libraries {
@@ -207,7 +208,7 @@ func TestScanSampleRHELFIPS(t *testing.T) {
 	write(t, filepath.Join(root, "usr/local/ssl/openssl.cnf"), cnf)
 	write(t, filepath.Join(root, "proc/sys/crypto/fips_enabled"), "1\n")
 
-	report := Scan(Options{root: root, Policy: policy.Default()})
+	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
 	if report.FIPSMode != sysconfig.FIPSOn || len(report.OpenSSLConfigs) != 2 {
 		t.Fatalf("FIPS %s, configs %+v", report.FIPSMode, report.OpenSSLConfigs)
 	}
@@ -230,7 +231,7 @@ func TestScanSampleRHELFIPS(t *testing.T) {
 
 	// Out of FIPS mode, nothing is loaded automatically.
 	write(t, filepath.Join(root, "proc/sys/crypto/fips_enabled"), "0\n")
-	report = Scan(Options{root: root, Policy: policy.Default()})
+	report = Scan(Options{root: root, Policy: policy.Default(list.All())})
 	for _, config := range report.OpenSSLConfigs {
 		if len(config.AutomaticProviders) != 0 {
 			t.Errorf("not in FIPS mode: %+v", config)
@@ -266,7 +267,7 @@ func TestScanSampleDiskSearch(t *testing.T) {
 	program, _ := os.ReadFile(self)
 	os.WriteFile(filepath.Join(root, "opt/vendor/bin-tool"), program, 0o755)
 
-	report := Scan(Options{root: root, Policy: policy.Default()})
+	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
 
 	if report.DiskSearch == nil || report.DiskSearch.Files < 6 {
 		t.Fatalf("disk search: %+v", report.DiskSearch)

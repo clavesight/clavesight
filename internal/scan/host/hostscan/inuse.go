@@ -80,7 +80,7 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 			files = append(files, watchedFile{path, folder})
 		}
 	}
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		for _, path := range finder.Files(report) {
 			add(path, false)
 		}
@@ -90,7 +90,7 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 			}
 		}
 	}
-	for _, s := range list.Hosts() { // the subjects' files that programs use (SChannel's DLL)
+	for _, s := range list.All().Hosts { // the subjects' files that programs use (SChannel's DLL)
 		if stacked, ok := s.(subject.Stacked); ok {
 			for _, part := range stacked.Stacks(report) {
 				add(part.File, part.Folder)

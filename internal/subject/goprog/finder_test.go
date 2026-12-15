@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 )
 
@@ -15,14 +14,6 @@ func sample() *hostreport.Report {
 		Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true,
 		Primitives: []string{"Go-TLS-ML-KEM"},
 	}}}
-}
-
-// TestPolicyHostMatches keeps the finder's copy of the policy's "host"
-// name (it cannot import policy without a cycle) from drifting.
-func TestPolicyHostMatches(t *testing.T) {
-	if goprog.PolicyHost != policy.ProtocolHost {
-		t.Errorf("finder uses %q, policy uses %q", goprog.PolicyHost, policy.ProtocolHost)
-	}
 }
 
 // TestStacks checks the readiness part: Go with ML-KEM is ready, and the

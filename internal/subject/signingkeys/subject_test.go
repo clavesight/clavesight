@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/binary"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -17,7 +18,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/signingkeys"
 )
 
@@ -45,7 +45,7 @@ func TestSigningKeys(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
 	report := &hostreport.Report{SigningKeys: signingkeys.SigningKeysFrom(root, keyrings, now)}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	byID := map[string]hostreport.SigningKey{}
 	for _, k := range report.SigningKeys {
@@ -120,7 +120,7 @@ func TestSecureBoot(t *testing.T) {
 		"dbx": append(efiList(sha256Kind, make([]byte, 32), make([]byte, 32)), efiList(x509Kind, certificate)...),
 	}}
 	report := &hostreport.Report{SecureBoot: signingkeys.SecureBootFrom(read, now)}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	s := report.SecureBoot
 	if s.State != "on" || len(s.Keys) != 2 || s.AllowedHashes != 1 || s.RefusedHashes != 2 || s.RefusedCertificates != 1 {
 		t.Fatalf("secure boot: %+v", s)
@@ -152,7 +152,7 @@ func TestKernelKeysReport(t *testing.T) {
 			{Keyring: ".secondary_trusted_keys", Name: "Post-quantum key", Algorithm: "ML-DSA-65"},
 		}}
 	report := &hostreport.Report{KernelKeys: signingkeys.KernelKeysReport(read)}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	k := report.KernelKeys
 	if k.ModuleSignatures != "required" || k.RequiredBy != "lockdown (integrity)" || k.Hash != "SHA-1" ||
 		class(report, hostreport.PartKernelHash, k.Hash) != policy.NonCompliant || k.Refused != 3 {
@@ -197,13 +197,4 @@ func TestKernelKeysReport(t *testing.T) {
 // class is the policy's classification of one item.
 func class(report *hostreport.Report, part, item string) string {
 	return report.Verdicts.Of(part, item).Classification
-}
-
-// The subject keeps its own copies of the policy's rule names (it may not
-// import policy); this fails if they ever drift apart.
-func TestPolicyNamesMatch(t *testing.T) {
-	if signingkeys.PolicyTLS != policy.ProtocolTLS || subject.UseSoftwareSigning != policy.UseSoftwareSigning {
-		t.Errorf("subject uses %q and %q, policy uses %q and %q",
-			signingkeys.PolicyTLS, subject.UseSoftwareSigning, policy.ProtocolTLS, policy.UseSoftwareSigning)
-	}
 }

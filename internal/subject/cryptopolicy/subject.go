@@ -22,13 +22,6 @@ import (
 // Name is the subject's name.
 const Name = "crypto-policy"
 
-// The policy's names for the rules the algorithms are judged by (the test
-// checks they still match the policy's constants).
-const (
-	policyTLS = "tls"
-	policySSH = "ssh"
-)
-
 // Subject is the crypto policy as a subject. It holds nothing.
 type Subject struct{}
 
@@ -59,15 +52,15 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 // shows them, with how each is judged and drawn.
 func lists(c *hostreport.CryptoPolicy) []list {
 	return []list{
-		{"TLS versions (OpenSSL)", "allows TLS version", hostreport.PartPolicyTLSVersion, policyTLS, "", c.TLSVersions, "", false},
-		{"TLS groups (OpenSSL)", "allows TLS group", hostreport.PartPolicyTLSGroup, policyTLS, subject.UseKeyExchange, c.TLSGroups, c.TLSGroupsNote, false},
-		{"TLS signature schemes (OpenSSL)", "allows TLS signature scheme", hostreport.PartPolicyTLSScheme, policyTLS, subject.UseEndEntity, c.TLSSignatureSchemes, "", false},
-		{"TLS groups (GnuTLS)", "allows GnuTLS group", hostreport.PartPolicyGnuTLSGroup, policyTLS, subject.UseKeyExchange, c.GnuTLSGroups, "", true},
-		{"TLS groups (NSS)", "allows NSS group", hostreport.PartPolicyNSSGroup, policyTLS, subject.UseKeyExchange, c.NSSGroups, "", true},
-		{"SSH server key exchange (OpenSSH)", "allows SSH server key exchange", hostreport.PartPolicySSHKex, policySSH, subject.UseKeyExchange, c.SSHServerKeyExchange, "", false},
-		{"SSH client key exchange (OpenSSH)", "allows SSH client key exchange", hostreport.PartPolicySSHClientKex, policySSH, subject.UseKeyExchange, c.SSHClientKeyExchange, "", true},
-		{"SSH key exchange (libssh)", "allows libssh key exchange", hostreport.PartPolicyLibsshKex, policySSH, subject.UseKeyExchange, c.LibsshKeyExchange, "", true},
-		{"SSH server host key algorithms (OpenSSH)", "allows SSH server host key algorithm", hostreport.PartPolicySSHHostKey, policySSH, subject.UseEndEntity, c.SSHServerHostKeys, "", false},
+		{"TLS versions (OpenSSL)", "allows TLS version", hostreport.PartPolicyTLSVersion, subject.ProtocolTLS, "", c.TLSVersions, "", false},
+		{"TLS groups (OpenSSL)", "allows TLS group", hostreport.PartPolicyTLSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.TLSGroups, c.TLSGroupsNote, false},
+		{"TLS signature schemes (OpenSSL)", "allows TLS signature scheme", hostreport.PartPolicyTLSScheme, subject.ProtocolTLS, subject.UseEndEntity, c.TLSSignatureSchemes, "", false},
+		{"TLS groups (GnuTLS)", "allows GnuTLS group", hostreport.PartPolicyGnuTLSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.GnuTLSGroups, "", true},
+		{"TLS groups (NSS)", "allows NSS group", hostreport.PartPolicyNSSGroup, subject.ProtocolTLS, subject.UseKeyExchange, c.NSSGroups, "", true},
+		{"SSH server key exchange (OpenSSH)", "allows SSH server key exchange", hostreport.PartPolicySSHKex, subject.ProtocolSSH, subject.UseKeyExchange, c.SSHServerKeyExchange, "", false},
+		{"SSH client key exchange (OpenSSH)", "allows SSH client key exchange", hostreport.PartPolicySSHClientKex, subject.ProtocolSSH, subject.UseKeyExchange, c.SSHClientKeyExchange, "", true},
+		{"SSH key exchange (libssh)", "allows libssh key exchange", hostreport.PartPolicyLibsshKex, subject.ProtocolSSH, subject.UseKeyExchange, c.LibsshKeyExchange, "", true},
+		{"SSH server host key algorithms (OpenSSH)", "allows SSH server host key algorithm", hostreport.PartPolicySSHHostKey, subject.ProtocolSSH, subject.UseEndEntity, c.SSHServerHostKeys, "", false},
 	}
 }
 

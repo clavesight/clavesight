@@ -4,17 +4,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
 )
-
-// TestPolicyHostMatches keeps the finder's copy of the policy's "host"
-// name (it cannot import policy without a cycle) from drifting.
-func TestPolicyHostMatches(t *testing.T) {
-	if dotnetprog.PolicyHost != policy.ProtocolHost {
-		t.Errorf("finder uses %q, policy uses %q", dotnetprog.PolicyHost, policy.ProtocolHost)
-	}
-}
 
 // TestStacksAndTable checks a listed program is a readiness part that says
 // no, naming its file, and a row of the table only with readiness answers.

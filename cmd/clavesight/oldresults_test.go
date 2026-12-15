@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -86,7 +87,7 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 		}
 	}
 	servers, clients, hosts, failed := results.Latest(records)
-	report := estate.Build(servers, clients, hosts, failed, path)
+	report := estate.Build(list.All(), servers, clients, hosts, failed, path)
 
 	checkAnswers(t, "server", report.Servers, want.servers)
 	checkAnswers(t, "machine", report.Machines, want.machines)
@@ -111,7 +112,7 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	}
 	for _, format := range []string{"text", "markdown", "html", "csv", "json", "cbom"} {
 		var out bytes.Buffer
-		if err := writeFromResults(&out, servers, clients, hosts, failed, path, format, false, policy.Default()); err != nil {
+		if err := writeFromResults(&out, servers, clients, hosts, failed, path, format, false, policy.Default(list.All())); err != nil {
 			t.Errorf("-from as %s: %v", format, err)
 			continue
 		}
@@ -183,7 +184,7 @@ func TestFromJudgesEveryRecord(t *testing.T) {
 		for _, record := range hosts {
 			record.Host.Verdicts = nil
 		}
-		judgeRecords(servers, clients, hosts, policy.Default())
+		judgeRecords(servers, clients, hosts, policy.Default(list.All()))
 		for _, record := range servers {
 			if record.Server.Verdicts == nil {
 				t.Errorf("%s: server %s was not judged", path, record.Server.Target.Host)
@@ -218,7 +219,7 @@ func TestFromOneResult(t *testing.T) {
 			name := results.Names(record)[0]
 			for _, format := range scanFormats {
 				var out bytes.Buffer
-				if err := printOneResult(&out, servers, clients, hosts, name, format, false, policy.Default()); err != nil {
+				if err := printOneResult(&out, servers, clients, hosts, name, format, false, policy.Default(list.All())); err != nil {
 					t.Errorf("%s: -target %q as %s: %v", filepath.Base(path), name, format, err)
 					continue
 				}
@@ -227,7 +228,7 @@ func TestFromOneResult(t *testing.T) {
 		}
 	}
 	// An unknown name is an error that lists what there is.
-	err := printOneResult(&bytes.Buffer{}, nil, nil, nil, "nosuch", formatText, false, policy.Default())
+	err := printOneResult(&bytes.Buffer{}, nil, nil, nil, "nosuch", formatText, false, policy.Default(list.All()))
 	if err == nil {
 		t.Error("an unknown name should be an error")
 	}

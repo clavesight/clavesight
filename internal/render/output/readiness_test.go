@@ -3,6 +3,7 @@ package output
 // These tests check the readiness report (-from) in text and Markdown.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"regexp"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func readinessReport() *estate.Report {
 
 func TestReadinessText(t *testing.T) {
 	var out strings.Builder
-	if err := WriteReadinessText(&out, readinessReport()); err != nil {
+	if err := WriteReadinessText(list.All(), &out, readinessReport()); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -70,7 +71,7 @@ func TestReadinessText(t *testing.T) {
 // same placeholder as every report.
 func TestReadinessEmpty(t *testing.T) {
 	var out strings.Builder
-	_ = WriteReadinessText(&out, &estate.Report{Source: "empty.jsonl"})
+	_ = WriteReadinessText(list.All(), &out, &estate.Report{Source: "empty.jsonl"})
 	text := out.String()
 	for _, want := range []string{"SERVERS\n-------\n  Every server", "(none found)", "No server scans in the results file.", "Run \"clavesight host -save ...\""} {
 		if !strings.Contains(text, want) {
@@ -81,7 +82,7 @@ func TestReadinessEmpty(t *testing.T) {
 
 func TestReadinessMarkdown(t *testing.T) {
 	var out strings.Builder
-	if err := WriteReadinessMarkdown(&out, readinessReport()); err != nil {
+	if err := WriteReadinessMarkdown(list.All(), &out, readinessReport()); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -108,13 +109,13 @@ func TestReadinessHostileNames(t *testing.T) {
 		Clients: []estate.Item{item}, Images: []estate.Item{item}, NotScanned: []string{hostile}}
 
 	var text strings.Builder
-	_ = WriteReadinessText(&text, report)
+	_ = WriteReadinessText(list.All(), &text, report)
 	if strings.Contains(text.String(), "\x1b") {
 		t.Error("the text passes control codes to the terminal")
 	}
 
 	var out strings.Builder
-	_ = WriteReadinessMarkdown(&out, report)
+	_ = WriteReadinessMarkdown(list.All(), &out, report)
 	markdown := out.String()
 	for _, bad := range []string{"\x1b", "\n# Heading", "](javascript", "![pic]", "<script>", "`code`", "*bold*", "_it_", "~~gone~~", "&amp;"} {
 		// An escaped character has a backslash before it, so only a match

@@ -36,14 +36,14 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
+
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // BuildEnvironment makes one CBOM from the newest result for each server
 // client and host (see results.Latest). failed lists targets whose latest scan
 // failed, and source names the results file, for the metadata.
-func BuildEnvironment(servers, clients, hosts []results.Record, failed []string, source string) *BOM {
+func BuildEnvironment(subjects subject.Set, servers, clients, hosts []results.Record, failed []string, source string) *BOM {
 	subject := &Component{
 		Type:        "application",
 		BOMRef:      "environment",
@@ -51,16 +51,16 @@ func BuildEnvironment(servers, clients, hosts []results.Record, failed []string,
 		Description: wording.Count(len(servers), "server") + ", " + wording.Count(len(clients), "client") + " and " + wording.Count(len(hosts), "host") + " scanned by clavesight",
 		Properties:  []Property{{"clavesight:results-file", source}},
 	}
-	b := newBuilder(time.Now(), subject)
+	b := newBuilder(subjects, time.Now(), subject)
 
 	for _, record := range servers {
-		b.addPart(Build(record.Server), "server:"+results.ServerKey(record), results.ServerLabel(record), record)
+		b.addPart(Build(subjects, record.Server), "server:"+results.ServerKey(record), results.ServerLabel(record), record)
 	}
 	for _, record := range clients {
-		b.addPart(BuildClient(record.Client), "client:"+results.ClientKey(record), results.ClientLabel(record), record)
+		b.addPart(BuildClient(subjects, record.Client), "client:"+results.ClientKey(record), results.ClientLabel(record), record)
 	}
 	for _, record := range hosts {
-		b.addPart(BuildHost(record.Host), "host:"+results.HostKey(record), results.HostLabel(record), record)
+		b.addPart(BuildHost(subjects, record.Host), "host:"+results.HostKey(record), results.HostLabel(record), record)
 	}
 	b.linkHosts(servers, clients, hosts)
 	b.linkRoots(servers, hosts)
@@ -178,7 +178,7 @@ func (b *builder) linkRoots(servers, hosts []results.Record) {
 	}
 
 	for _, record := range servers {
-		for _, certificate := range serverCertificates(record.Server) {
+		for _, certificate := range serverCertificates(b.subjects, record.Server) {
 			links := []chainLink{{certificate.Subject, certificate.Issuer, certificate.SHA256Fingerprint,
 				certificate.IssuerFingerprint, certificate.AuthorityKeyID}}
 			for _, link := range certificate.Chain {
@@ -224,18 +224,18 @@ func keyIDMatch(authorityKeyID, subjectKeyID string) (string, bool) {
 // serverCertificates lists every certificate report in a server report:
 // those the subjects hold (both SQL Server modes), the QUIC service an HTTPS server advertised, and
 // the servers HTTPS redirects led to.
-func serverCertificates(report *netreport.Server) []tlsreport.CertificateReport {
+func serverCertificates(subjects subject.Set, report *netreport.Server) []tlsreport.CertificateReport {
 	if report == nil {
 		return nil
 	}
 	found := []tlsreport.CertificateReport{}
-	for _, s := range list.Servers() {
+	for _, s := range subjects.Servers {
 		if c, ok := s.(subject.Certificated); ok && s.Present(report) {
 			found = append(found, c.Certificates(report)...)
 		}
 	}
-	found = append(found, serverCertificates(report.QUICScan)...)
-	return append(found, serverCertificates(report.RedirectScan)...)
+	found = append(found, serverCertificates(subjects, report.QUICScan)...)
+	return append(found, serverCertificates(subjects, report.RedirectScan)...)
 }
 
 // addProperty adds a property to a component already in the BOM, unless

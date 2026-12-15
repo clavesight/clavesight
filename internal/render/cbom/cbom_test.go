@@ -3,6 +3,7 @@ package cbom
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"slices"
 	"strings"
@@ -178,7 +179,7 @@ func TestTLS(t *testing.T) {
 		}},
 	}
 
-	bom := Build(report)
+	bom := Build(list.All(), report)
 	byRef := checkStructure(t, bom)
 
 	// Only supported versions become protocol components.
@@ -290,7 +291,7 @@ func TestSQLServerBothModes(t *testing.T) {
 		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}, LegacyECDHECurves: []tlsreport.GroupReport{group}},
 	}
 
-	bom := Build(report)
+	bom := Build(list.All(), report)
 	components := checkStructure(t, bom)
 
 	for _, ref := range []string{"protocol:mssql-tds7:TLS 1.2", "protocol:mssql-tds8-strict:TLS 1.2", "protocol:mssql-tds8-strict:TLS 1.3"} {
@@ -327,7 +328,7 @@ func TestOracle(t *testing.T) {
 		Encryption:       "Native Network Encryption or none",
 		Primitives:       []string{"Oracle-NNE"},
 	}
-	bom := Build(report)
+	bom := Build(list.All(), report)
 	components := checkStructure(t, bom)
 
 	protocol, found := components["protocol:oracle-net"]
@@ -348,7 +349,7 @@ func TestOracle(t *testing.T) {
 
 	// No listener: no components.
 	report.Oracle = &oraclereport.Report{Primitives: []string{}}
-	if components := checkStructure(t, Build(report)); len(components) != 0 {
+	if components := checkStructure(t, Build(list.All(), report)); len(components) != 0 {
 		t.Errorf("no listener, but got components %v", components)
 	}
 }
@@ -363,7 +364,7 @@ func TestPPTP(t *testing.T) {
 		Security:        "no public-key cryptography",
 		Primitives:      []string{"PPTP"},
 	}
-	components := checkStructure(t, Build(report))
+	components := checkStructure(t, Build(list.All(), report))
 	protocol, found := components["protocol:pptp"]
 	if !found {
 		t.Fatal("no PPTP protocol component")
@@ -377,7 +378,7 @@ func TestPPTP(t *testing.T) {
 
 	// No server: no components.
 	report.PPTP = &pptpreport.Report{Primitives: []string{}}
-	if components := checkStructure(t, Build(report)); len(components) != 0 {
+	if components := checkStructure(t, Build(list.All(), report)); len(components) != 0 {
 		t.Errorf("no server, but got components %v", components)
 	}
 }
@@ -409,7 +410,7 @@ func TestSSH(t *testing.T) {
 		}},
 	}
 
-	byRef := checkStructure(t, Build(report))
+	byRef := checkStructure(t, Build(list.All(), report))
 
 	protocol := byRef["protocol:SSH 2.0"]
 	if protocol.CryptoProperties == nil || protocol.CryptoProperties.ProtocolProperties.Type != "ssh" {
@@ -456,7 +457,7 @@ func TestIKE(t *testing.T) {
 		SignatureHashes:        []ikereport.AlgorithmReport{{Name: "SHA2-256", ID: 2, Primitives: []string{"SHA-256"}}},
 	}
 
-	byRef := checkStructure(t, Build(report))
+	byRef := checkStructure(t, Build(list.All(), report))
 
 	transforms := byRef["protocol:IKEv2"].CryptoProperties.ProtocolProperties.IKEv2TransformTypes
 	if len(transforms.Encryption) != 2 || len(transforms.PRF) != 1 || len(transforms.Integrity) != 1 || len(transforms.KeyExchange) != 2 {
@@ -513,7 +514,7 @@ func TestTLSClient(t *testing.T) {
 	}
 
 	report.StartTLS = "smtp"
-	bom := BuildClient(report)
+	bom := BuildClient(list.All(), report)
 	byRef := checkStructure(t, bom)
 
 	if bom.Metadata.Component == nil || property(*bom.Metadata.Component, "clavesight:role") != "client" ||
@@ -557,7 +558,7 @@ func TestSSHClient(t *testing.T) {
 		HostKeyAlgorithms: []sshreport.AlgorithmReport{{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}},
 		ExtensionMarkers:  []sshreport.AlgorithmReport{{Name: "kex-strict-c-v00@openssh.com", Description: "strict kex"}},
 	}
-	bom := BuildClient(report)
+	bom := BuildClient(list.All(), report)
 	byRef := checkStructure(t, bom)
 	protocol := byRef["protocol:SSH 2.0"]
 	if protocol.CryptoProperties == nil || len(protocol.CryptoProperties.ProtocolProperties.RelatedCryptographicAssets) != 2 {
@@ -589,7 +590,7 @@ func TestIKEClient(t *testing.T) {
 		SignatureHashes: []ikereport.AlgorithmReport{{Name: "SHA2-256", ID: 2, Primitives: []string{"SHA-256"}}},
 		VendorIDs:       []string{"strongSwan"},
 	}
-	bom := BuildClient(report)
+	bom := BuildClient(list.All(), report)
 	byRef := checkStructure(t, bom)
 	ike := byRef["protocol:IKEv2"].CryptoProperties.ProtocolProperties
 	if ike.Type != "ike" || len(ike.IKEv2TransformTypes.Encryption) != 2 || len(ike.IKEv2TransformTypes.KeyExchange) != 2 || len(ike.RelatedCryptographicAssets) != 1 {
@@ -601,7 +602,7 @@ func TestIKEClient(t *testing.T) {
 
 	v1 := baseClientReport()
 	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode", IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}}
-	byRef = checkStructure(t, BuildClient(v1))
+	byRef = checkStructure(t, BuildClient(list.All(), v1))
 	if c := byRef["protocol:IKEv1"]; property(c, "clavesight:ikev1-transform") == "" {
 		t.Errorf("IKEv1 component: %+v", c)
 	}
@@ -625,7 +626,7 @@ func TestFollowedRedirect(t *testing.T) {
 	next.HTTPS = &httpreport.Report{Requested: "https://gw.server.test/", Status: "200 OK"}
 	report.RedirectScan = next
 
-	bom := Build(report)
+	bom := Build(list.All(), report)
 	components := checkStructure(t, bom)
 	for _, ref := range []string{"protocol:TLS 1.3", "protocol:redirect1:gw.server.test:443:TLS 1.2", "protocol:redirect1:gw.server.test:443:TLS 1.3"} {
 		if _, found := components[ref]; !found {
@@ -667,7 +668,7 @@ func TestQUICScan(t *testing.T) {
 	quic.TLS = tls13()
 	report.QUICScan = quic
 
-	bom := Build(report)
+	bom := Build(list.All(), report)
 	components := checkStructure(t, bom)
 	if c, found := components["protocol:quic:server.test:443:TLS 1.3"]; !found || c.Name != "TLS 1.3 (QUIC on server.test UDP port 443)" {
 		t.Errorf("QUIC protocol component: %+v", c)
@@ -718,7 +719,7 @@ func TestEnvironment(t *testing.T) {
 		OSVersion: "9.9", MachineID: "2222222222222222", MachineIDSource: "system", Addresses: []string{"10.0.0.5"}}}
 	hosts := []results.Record{{Kind: results.KindHost, SavedAt: saved, ScannedFrom: "web01", MachineID: "2222222222222222", MachineIDSource: "system", Host: host}}
 
-	bom := BuildEnvironment(servers, clients, hosts, []string{"c.example port 443: refused"}, "results.jsonl")
+	bom := BuildEnvironment(list.All(), servers, clients, hosts, []string{"c.example port 443: refused"}, "results.jsonl")
 
 	// checkStructure expects every component to be cryptographic, so
 	// check the server and client components separately.
@@ -802,7 +803,7 @@ func TestBuildHost(t *testing.T) {
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
 			OSID: "rhel", OSVersion: "9.9", Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: "yes"},
 		Libraries: []hostreport.Library{}, Notes: []string{"machine only"}, Problems: []string{}}
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	subject := bom.Metadata.Component
 	if subject.Type != "operating-system" || subject.Name != "web01" || subject.Version != "9.9" ||
 		subject.Description != "Red Hat Enterprise Linux 9.9 (Plow)" || property(*subject, "clavesight:os-id") != "rhel" {
@@ -845,7 +846,7 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 			SSHServerKeyExchange: []hostreport.Algorithm{{Name: "curve25519-sha256", Primitives: []string{"X25519", "SHA-256"}}}},
 		Notes: []string{}, Problems: []string{}}
 
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	byRef := map[string]Component{}
 	crypto := *bom
 	crypto.Components = nil
@@ -897,7 +898,7 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 	record := func(id string) results.Record {
 		return results.Record{Kind: results.KindHost, MachineID: id, Host: report}
 	}
-	env := BuildEnvironment(nil, nil, []results.Record{record("1111111111111111"), record("2222222222222222")}, nil, "results.jsonl")
+	env := BuildEnvironment(list.All(), nil, nil, []results.Record{record("1111111111111111"), record("2222222222222222")}, nil, "results.jsonl")
 	// Java, whose settings can differ, is each host's own.
 	count, javas := 0, 0
 	for _, c := range env.Components {
@@ -962,7 +963,7 @@ func TestBuildHostWindows(t *testing.T) {
 			Capabilities:  []string{"ML-KEM"},
 		},
 	}
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	byRef := map[string]Component{}
 	for _, c := range bom.Components {
 		if _, twice := byRef[c.BOMRef]; twice {
@@ -1046,7 +1047,7 @@ func TestBuildHostTrustStores(t *testing.T) {
 			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, Roots: []hostreport.TrustedRoot{fine, bad, local}, AddedLocally: 1, ExpiredLeftOut: 2}},
 		RefusedCAs: []hostreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
 
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	checkStructure(t, bom)
 	refs := map[string]bool{}
 	for _, c := range bom.Components {
@@ -1069,7 +1070,7 @@ func TestBuildHostTrustStores(t *testing.T) {
 	}
 
 	hosts := []results.Record{{Kind: results.KindHost, SavedAt: report.ScanStarted, MachineID: "3333333333333333", MachineIDSource: "system", Host: report}}
-	environment := BuildEnvironment(nil, nil, hosts, nil, "results.jsonl")
+	environment := BuildEnvironment(list.All(), nil, nil, hosts, nil, "results.jsonl")
 	if len(environment.Dependencies) != 1 || !strings.Contains(fmt.Sprint(environment.Dependencies[0].DependsOn), "certificate:"+bad.SHA256Fingerprint) {
 		t.Errorf("dependencies: %+v", environment.Dependencies)
 	}
@@ -1115,7 +1116,7 @@ func TestLinkRoots(t *testing.T) {
 			Roots: []hostreport.TrustedRoot{corp, other, public, unused}}}}
 	hosts := []results.Record{{Kind: results.KindHost, SavedAt: later, MachineID: "4444444444444444", Host: report}}
 
-	bom := BuildEnvironment(servers, nil, hosts, nil, "results.jsonl")
+	bom := BuildEnvironment(list.All(), servers, nil, hosts, nil, "results.jsonl")
 	byRef := map[string]Component{}
 	for _, c := range bom.Components {
 		byRef[c.BOMRef] = c
@@ -1174,7 +1175,7 @@ func TestReadinessAndProvides(t *testing.T) {
 		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyPartly, SSH: hostreport.ReadyYes, Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "GnuTLS 3.8.9", Path: "/opt/old/libgnutls.so.30", PostQuantum: "no", Why: "built without ML-KEM"}}},
 	}
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	byRef := map[string]Component{}
 	for _, c := range bom.Components {
 		byRef[c.BOMRef] = c
@@ -1219,7 +1220,7 @@ func TestReadinessAndProvides(t *testing.T) {
 		{Kind: results.KindHost, MachineID: "5555555555555555", Host: report},
 		{Kind: results.KindHost, MachineID: "6666666666666666", Host: &old},
 	}
-	env := BuildEnvironment(nil, nil, hosts, nil, "results.jsonl")
+	env := BuildEnvironment(list.All(), nil, nil, hosts, nil, "results.jsonl")
 	envProvides := map[string]string{}
 	for _, dependency := range env.Dependencies {
 		envProvides[dependency.Ref] = strings.Join(dependency.Provides, ",")
@@ -1272,7 +1273,7 @@ func TestBuildHostMachineCertificates(t *testing.T) {
 			UsedBy: []hostreport.CertificateService{{Service: "nginx", Config: "/etc/nginx/conf.d/ssl.conf", Use: hostreport.UseListening}},
 		}}}
 
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	checkStructure(t, bom)
 	refs := map[string]Component{}
 	for _, c := range bom.Components {
@@ -1308,7 +1309,7 @@ func TestDTLS(t *testing.T) {
 			Suites:  []tlsreport.CipherSuiteReport{{ID: "0xC0A8", Name: "TLS_PSK_WITH_AES_128_CCM_8"}},
 		}},
 	}
-	byRef := checkStructure(t, Build(report))
+	byRef := checkStructure(t, Build(list.All(), report))
 	c, found := byRef["protocol:DTLS 1.2"]
 	if !found {
 		t.Fatalf("no DTLS 1.2 component: %v", byRef)
@@ -1344,7 +1345,7 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 				SHA256Fingerprint: "SHA256:abc", DescribedFrom: "/home/alice/.ssh/id_ed25519.pub"},
 			{Path: "/srv/secret.p8", Owner: "machine", Format: "PKCS #8", Encrypted: "yes"},
 		}}
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	checkStructure(t, bom)
 	refs := map[string]Component{}
 	for _, c := range bom.Components {
@@ -1391,7 +1392,7 @@ func TestBuildHostWithPartsMissing(t *testing.T) {
 			{Variable: "MokListRT", Kind: "RSA-2048", SHA256Fingerprint: strings.Repeat("8", 64)},
 		}},
 	}
-	bom := BuildHost(report)
+	bom := BuildHost(list.All(), report)
 	properties := map[string]int{}
 	for _, property := range bom.Metadata.Component.Properties {
 		properties[property.Name]++

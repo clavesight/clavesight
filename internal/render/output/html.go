@@ -20,6 +20,7 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
 	"html"
 	"io"
 	"strings"
@@ -28,8 +29,8 @@ import (
 )
 
 // WriteHTML writes the report as a web page.
-func WriteHTML(w io.Writer, report *netreport.Server) error {
-	text := document{html: true}
+func WriteHTML(subjects subject.Set, w io.Writer, report *netreport.Server) error {
+	text := document{subjects: subjects, html: true}
 	writeReport(&text, report)
 	return writeOut(w, &text)
 }

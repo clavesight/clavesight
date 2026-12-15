@@ -74,7 +74,7 @@ func findPaths(report *hostreport.Report) []string {
 			paths = append(paths, path)
 		}
 	}
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		for _, path := range finder.Files(report) {
 			add(path)
 		}
@@ -84,7 +84,7 @@ func findPaths(report *hostreport.Report) []string {
 			}
 		}
 	}
-	for _, s := range list.Hosts() { // the subjects' files (the SSH server and client, the VPN settings...)
+	for _, s := range list.All().Hosts { // the subjects' files (the SSH server and client, the VPN settings...)
 		if pathed, ok := s.(subject.Pathed); ok {
 			for _, path := range pathed.Paths(report) {
 				add(path)
@@ -157,7 +157,7 @@ func nameContainers(report *hostreport.Report, root string) {
 	}
 	// An item that is a folder (a Java installation) can be a whole layer
 	// folder.
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if items, ok := finder.(subject.Folders); ok {
 			for _, path := range items.Folders(report) {
 				if folder, is := names.Of(path + "/"); is != "" {

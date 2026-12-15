@@ -82,12 +82,12 @@ func newDiskVisitor(report *hostreport.Report, found *collection, root string) *
 		found:  found,
 		root:   root,
 	}
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if searcher, ok := finder.(subject.Searcher); ok {
 			d.searches = append(d.searches, searcher.Search(report, root, d))
 		}
 	}
-	for _, host := range list.Hosts() { // the host subjects' parts (the trust stores' CA bundles)
+	for _, host := range list.All().Hosts { // the host subjects' parts (the trust stores' CA bundles)
 		if searcher, ok := host.(subject.Searcher); ok {
 			d.searches = append(d.searches, searcher.Search(report, root, d))
 		}
@@ -152,7 +152,7 @@ func (d *diskVisitor) Note(topic, path string) {
 // the disk search finds (package subject, Finder). It says whether to go on
 // with the other checks.
 func (d *diskVisitor) offerToFinders(path, full string, entry fs.DirEntry) bool {
-	for _, finder := range list.Finders() {
+	for _, finder := range list.All().Finders {
 		if finder.Wants(path, entry) && finder.Recognise(d.report, path, full, d) {
 			return false
 		}

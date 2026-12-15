@@ -1,6 +1,7 @@
 package hostscan
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"strings"
 	"testing"
@@ -27,7 +28,7 @@ func TestClassifyOpenSSH(t *testing.T) {
 			{Protocol: "SSH", Path: "/etc/ssh/ssh_config", PostQuantum: hostreport.ReadyNo},
 		}},
 	}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	if got := class(report, hostreport.PartOpenSSHServer, report.SSHServers[0].Path); got != policy.Recommended {
 		t.Errorf("OpenSSH server 10.0: got %q, want %q", got, policy.Recommended)
@@ -55,7 +56,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/soapui/lib/bcprov-jdk15on-1.64.jar", Capabilities: []string{}},
 		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.80", Archive: "/c.jar"},
 	}}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	want := []string{policy.Recommended, policy.NonCompliant, ""}
 	for i, l := range report.JavaLibraries {
@@ -84,7 +85,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", Capabilities: []string{"ML-KEM"}},
 	}}
 	report.PQReadiness = Assess(report)
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	got := []string{}
 	for _, part := range report.PQReadiness.Parts {

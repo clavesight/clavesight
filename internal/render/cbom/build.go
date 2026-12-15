@@ -3,7 +3,7 @@ package cbom
 import (
 	"crypto/rand"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject"
 	"slices"
 	"strings"
 	"time"
@@ -17,11 +17,11 @@ import (
 )
 
 // Build makes a CycloneDX CBOM from a scan report.
-func Build(report *netreport.Server) *BOM {
-	b := newBuilder(report.ScanStarted, targetComponent(report))
+func Build(subjects subject.Set, report *netreport.Server) *BOM {
+	b := newBuilder(subjects, report.ScanStarted, targetComponent(report))
 
 	// The protocols that are subjects add themselves.
-	for _, s := range list.Standalone(report) {
+	for _, s := range subjects.Standalone(report) {
 		s.AddToCBOM(report, b)
 	}
 
@@ -101,8 +101,9 @@ func (b *builder) addRedirects(report *netreport.Server, hop int) {
 
 // newBuilder starts an empty CBOM. timestamp is when the scan (or the
 // client's connection) started, and subject describes what was scanned.
-func newBuilder(timestamp time.Time, subject *Component) *builder {
+func newBuilder(subjects subject.Set, timestamp time.Time, subject *Component) *builder {
 	return &builder{
+		subjects: subjects,
 		bom: &BOM{
 			BOMFormat:    "CycloneDX",
 			SpecVersion:  SpecVersion,
@@ -126,8 +127,9 @@ func newBuilder(timestamp time.Time, subject *Component) *builder {
 
 // builder collects components, making sure each bom-ref is added only once.
 type builder struct {
-	bom   *BOM
-	index map[string]int // bom-ref -> position in bom.Components
+	subjects subject.Set // what adds each report's components
+	bom      *BOM
+	index    map[string]int // bom-ref -> position in bom.Components
 }
 
 // add adds a component, unless one with the same bom-ref is already there.

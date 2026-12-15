@@ -14,7 +14,4 @@ const (
 	LeftTrusted  = leftTrusted
 	LeftMachine  = leftMachine
 	LeftRefused  = leftRefused
-
-	PolicyTLS = policyTLS
-	PolicySSH = policySSH
 )

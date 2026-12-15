@@ -1,6 +1,7 @@
 package cbom
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func TestSuiteAlgorithms(t *testing.T) {
 		{"TLS_ECDHE_ECDSA_WITH_AES_128_CCM", []string{"algorithm:tls-cipher:AES-128-CCM"}},
 		{"TLS_AES_128_CCM_8_SHA256", []string{"algorithm:tls-cipher:AES-128-CCM-8", "algorithm:tls-kdf:HKDF-SHA-256"}},
 	}
-	b := newBuilder(time.Now(), &Component{Type: "application", Name: "test"})
+	b := newBuilder(list.All(), time.Now(), &Component{Type: "application", Name: "test"})
 	for _, c := range cases {
 		_, _, primitives, found := tlsreport.CipherSuiteByName(c.suite)
 		if !found {

@@ -43,7 +43,7 @@ package cbom
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
+
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -52,12 +52,12 @@ import (
 )
 
 // BuildHost makes a CycloneDX CBOM from one host report.
-func BuildHost(report *hostreport.Report) *BOM {
-	b := newBuilder(report.ScanStarted, hostComponent(report))
-	for _, f := range list.Finders() { // the finders: Go programs
+func BuildHost(subjects subject.Set, report *hostreport.Report) *BOM {
+	b := newBuilder(subjects, report.ScanStarted, hostComponent(subjects, report))
+	for _, f := range subjects.Finders { // the finders: Go programs
 		f.AddToCBOM(report, b)
 	}
-	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
+	for _, s := range subjects.Hosts { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
 		}
@@ -68,7 +68,7 @@ func BuildHost(report *hostreport.Report) *BOM {
 }
 
 // hostComponent describes the scanned machine.
-func hostComponent(report *hostreport.Report) *Component {
+func hostComponent(subjects subject.Set, report *hostreport.Report) *Component {
 	m := report.Machine
 	properties := []Property{
 		{"clavesight:role", "host"},
@@ -92,14 +92,14 @@ func hostComponent(report *hostreport.Report) *Component {
 	if report.TPM != nil {
 		properties = append(properties, Property{"clavesight:tpm", report.TPM.String()})
 	}
-	for _, s := range list.Hosts() { // the subjects' properties of the machine
+	for _, s := range subjects.Hosts { // the subjects' properties of the machine
 		if described, ok := s.(subject.Described); ok && s.Present(report) {
 			for _, property := range described.MachineProperties(report) {
 				properties = append(properties, Property{property.Name, property.Value})
 			}
 		}
 	}
-	for _, finder := range list.Finders() { // the finders' properties of the machine (the OpenSSL configurations)
+	for _, finder := range subjects.Finders { // the finders' properties of the machine (the OpenSSL configurations)
 		if described, ok := finder.(subject.Described); ok {
 			for _, property := range described.MachineProperties(report) {
 				properties = append(properties, Property{property.Name, property.Value})
@@ -173,7 +173,7 @@ func (b *builder) tlsGroups() []string {
 // standard CycloneDX "provides". It says what the component can do, not
 // whether the machine lets it (that is the readiness report's job).
 func (b *builder) addProvides(report *hostreport.Report) {
-	for _, f := range list.Finders() { // the finders: Go programs
+	for _, f := range b.subjects.Finders { // the finders: Go programs
 		if p, ok := f.(subject.Providing); ok {
 			p.Provides(report, b)
 		}

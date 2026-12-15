@@ -93,7 +93,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	for i := range report.SSHServers {
 		server := &report.SSHServers[i]
 		if primitive := primitiveOf(report, server.Path, hostreport.PrimitiveSSHServerPQ, hostreport.PrimitiveSSHServerNoPQ); primitive != "" {
-			verdict := c.Classify(policyHost, "OpenSSH server", []string{primitive})
+			verdict := c.Classify(subject.ProtocolHost, "OpenSSH server", []string{primitive})
 			f.Judge(hostreport.PartOpenSSHServer, server.Path, verdict)
 			f.NoteItem(hostreport.OpenSSHServerItem(*server), verdict)
 		}
@@ -101,13 +101,13 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	for _, server := range report.SSHServers {
 		for i := range server.KeyExchange {
 			algorithm := &server.KeyExchange[i]
-			verdict := c.ClassifyAs(policySSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
 			f.Judge(hostreport.PartSSHDKex, algorithm.Name, verdict)
 			f.Note(server.KexSetIn+" allows SSH server key exchange", algorithm.Name, verdict)
 		}
 		for i := range server.HostKeyAlgorithms {
 			algorithm := &server.HostKeyAlgorithms[i]
-			verdict := c.ClassifyAs(policySSH, subject.UseEndEntity, algorithm.Name, algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, algorithm.Name, algorithm.Primitives)
 			f.Judge(hostreport.PartSSHDHostAlgo, algorithm.Name, verdict)
 			f.Note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm", algorithm.Name, verdict)
 		}
@@ -121,7 +121,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			if key.Bits > 0 {
 				name += " " + strconv.Itoa(key.Bits)
 			}
-			verdict := c.ClassifyAs(policySSH, subject.UseEndEntity, name, key.Algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, name, key.Algorithm.Primitives)
 			f.Judge(hostreport.PartSSHDHostKey, key.Path, verdict)
 			f.Note("SSH server host key "+key.Path, name, verdict)
 		}
@@ -136,12 +136,12 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 				continue
 			}
 			key := certinfo.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
-			verdict := c.ClassifyAs(policySSH, subject.UseEndEntity, key, cert.Key.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, key, cert.Key.Primitives)
 			f.Judge(hostreport.PartHostCertKey, cert.Path, verdict)
 			f.Note("SSH host certificate "+cert.Path+" key", key, verdict)
 
 			authority := certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
-			verdict = c.ClassifyAs(policySSH, subject.UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
+			verdict = c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
 			f.Judge(hostreport.PartHostCertAuthority, cert.Path, verdict)
 			f.Note("SSH host certificate "+cert.Path+" authority key", authority, verdict)
 		}
@@ -155,7 +155,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 				continue
 			}
 			name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
-			verdict := c.ClassifyAs(policySSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
 			f.Judge(hostreport.PartUserCA, hostreport.AuthorityItem(key.File, name), verdict)
 			f.Note("SSH user certificate authority key in "+key.File, name, verdict)
 		}
@@ -177,7 +177,7 @@ func judgeSymmetric(c subject.Classifier, f subject.Findings, who, ciphersSetIn,
 	} {
 		for i := range list.algorithms {
 			algorithm := &list.algorithms[i]
-			verdict := c.ClassifyAs(policySSH, "", algorithm.Name, algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, "", algorithm.Name, algorithm.Primitives)
 			f.Judge(list.part, algorithm.Name, verdict)
 			f.Note(list.setIn+" allows "+who+" "+list.what, algorithm.Name, verdict)
 		}
@@ -189,7 +189,7 @@ func judgeSymmetric(c subject.Classifier, f subject.Findings, who, ciphersSetIn,
 // (see isPoorKey), which alone get a verdict and a finding.
 func judgeAuthorizedKeys(a *hostreport.AuthorizedKeys, c subject.Classifier, f subject.HostFindings) {
 	judge := func(use, algorithm string, bits int, curve string) judgement.Verdict {
-		return c.ClassifyAs(policySSH, use, certinfo.KeyText(algorithm, bits, curve),
+		return c.ClassifyAs(subject.ProtocolSSH, use, certinfo.KeyText(algorithm, bits, curve),
 			certinfo.KeyPrimitives(algorithm, bits, curve))
 	}
 	for i := range a.Kinds {

@@ -6,6 +6,7 @@ package output
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"regexp"
 	"strings"
@@ -105,7 +106,7 @@ func tlsExample() *netreport.Server {
 // TestWriteMarkdownTLS: the same facts as the text report, as Markdown.
 func TestWriteMarkdownTLS(t *testing.T) {
 	var out strings.Builder
-	if err := WriteMarkdown(&out, tlsExample()); err != nil {
+	if err := WriteMarkdown(list.All(), &out, tlsExample()); err != nil {
 		t.Fatal(err)
 	}
 	markdown := out.String()
@@ -153,7 +154,7 @@ func TestWriteMarkdownHostileTLS(t *testing.T) {
 	report.TLS.Certificates[0].Chain = []tlsreport.ChainCertReport{{Subject: hostile, Issuer: hostile}}
 
 	var out strings.Builder
-	if err := WriteMarkdown(&out, report); err != nil {
+	if err := WriteMarkdown(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	checkMarkdownIsSafe(t, out.String())
@@ -178,7 +179,7 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"ssh": judgedWith([]string{hostile},
 		[4]string{sshreport.PartKeyExchange, hostile, "recommended", hostile})}}
 	var out strings.Builder
-	if err := WriteMarkdown(&out, report); err != nil {
+	if err := WriteMarkdown(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	markdown := out.String()
@@ -228,14 +229,14 @@ func filledReports(text string) map[string]func(*strings.Builder) error {
 	clientReport := &netreport.Client{}
 	fillText(reflect.ValueOf(clientReport).Elem(), text, 0)
 	return map[string]func(*strings.Builder) error{
-		"host report":   func(out *strings.Builder) error { return WriteHostMarkdown(out, hostReport) },
-		"scan report":   func(out *strings.Builder) error { return WriteMarkdown(out, scanReport) },
-		"client report": func(out *strings.Builder) error { return WriteClientMarkdown(out, clientReport) },
+		"host report":   func(out *strings.Builder) error { return WriteHostMarkdown(list.All(), out, hostReport) },
+		"scan report":   func(out *strings.Builder) error { return WriteMarkdown(list.All(), out, scanReport) },
+		"client report": func(out *strings.Builder) error { return WriteClientMarkdown(list.All(), out, clientReport) },
 		"combined servers": func(out *strings.Builder) error {
-			return WriteCombinedMarkdown(out, []Part{{Server: scanReport}, {Name: text, Failure: text}})
+			return WriteCombinedMarkdown(list.All(), out, []Part{{Server: scanReport}, {Name: text, Failure: text}})
 		},
 		"combined clients": func(out *strings.Builder) error {
-			return WriteCombinedMarkdown(out, []Part{{Client: clientReport}, {Client: clientReport}})
+			return WriteCombinedMarkdown(list.All(), out, []Part{{Client: clientReport}, {Client: clientReport}})
 		},
 	}
 }
@@ -294,7 +295,7 @@ func TestWriteHostMarkdown(t *testing.T) {
 			TLSGroupsNote: "not set by the policy"},
 	}
 	var out strings.Builder
-	if err := WriteHostMarkdown(&out, report); err != nil {
+	if err := WriteHostMarkdown(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	markdown := out.String()
@@ -346,7 +347,7 @@ func TestCombinedMarkdown(t *testing.T) {
 	second := tlsExample()
 	second.Target.Host = "second.example"
 	var out strings.Builder
-	err := WriteCombinedMarkdown(&out, []Part{
+	err := WriteCombinedMarkdown(list.All(), &out, []Part{
 		{Server: tlsExample()},
 		{Name: "down.example port 443", Failure: "connection refused"},
 		{Server: second},
@@ -380,7 +381,7 @@ func TestCombinedMarkdown(t *testing.T) {
 func TestHostMarkdownHasContents(t *testing.T) {
 	var out strings.Builder
 	report := &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{"something odd"}}
-	if err := WriteHostMarkdown(&out, report); err != nil {
+	if err := WriteHostMarkdown(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	markdown := out.String()
@@ -398,7 +399,7 @@ func TestHostMarkdownHasContents(t *testing.T) {
 
 	// A server report has none.
 	out.Reset()
-	if err := WriteMarkdown(&out, tlsExample()); err != nil {
+	if err := WriteMarkdown(list.All(), &out, tlsExample()); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(out.String(), "**Contents**") || strings.Contains(out.String(), "](#") {

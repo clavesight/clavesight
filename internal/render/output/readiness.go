@@ -15,7 +15,6 @@ package output
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
 	"strings"
@@ -25,15 +24,15 @@ import (
 )
 
 // WriteReadinessText writes the readiness report as plain text.
-func WriteReadinessText(w io.Writer, report *estate.Report) error {
-	text := document{}
+func WriteReadinessText(subjects subject.Set, w io.Writer, report *estate.Report) error {
+	text := document{subjects: subjects}
 	writeReadiness(&text, report)
 	return writeOut(w, &text)
 }
 
 // WriteReadinessMarkdown writes the readiness report as Markdown.
-func WriteReadinessMarkdown(w io.Writer, report *estate.Report) error {
-	text := document{markdown: true}
+func WriteReadinessMarkdown(subjects subject.Set, w io.Writer, report *estate.Report) error {
+	text := document{subjects: subjects, markdown: true}
 	writeReadiness(&text, report)
 	return writeOut(w, &text)
 }
@@ -159,7 +158,7 @@ func writeReadinessMachine(text *document, item estate.Item) {
 	}
 	table(text, 4, rows)
 
-	if reasons := shortenedReasons(item.Reasons); len(reasons) > 0 {
+	if reasons := shortenedReasons(text.subjects, item.Reasons); len(reasons) > 0 {
 		label(text, 4, "Why:")
 		for _, reason := range reasons {
 			bulletAt(text, 6, reason)
@@ -190,8 +189,8 @@ func firstFewCertificates(lines []string) []string {
 // shortenedReasons leaves out all but the first few of a kind the finders
 // say there can be dozens of (a developer's Go programs), which would bury
 // everything else. The CSV, web page and JSON list them all.
-func shortenedReasons(reasons []string) []string {
-	for _, finder := range list.Finders() {
+func shortenedReasons(subjects subject.Set, reasons []string) []string {
+	for _, finder := range subjects.Finders {
 		if crowded, ok := finder.(subject.Crowded); ok {
 			reasons = shortenCrowd(reasons, crowded)
 		}

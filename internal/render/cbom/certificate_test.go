@@ -1,6 +1,7 @@
 package cbom
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"testing"
 	"time"
@@ -63,7 +64,7 @@ func TestCertificateExtensionValues(t *testing.T) {
 // the same certificate is added again with them (as the host's own
 // certificate), instead of the second copy being dropped.
 func TestCertificateDetailsFilledIn(t *testing.T) {
-	b := newBuilder(time.Now(), &Component{Type: "application", Name: "test"})
+	b := newBuilder(list.All(), time.Now(), &Component{Type: "application", Name: "test"})
 	plain := x509Certificate{name: "CN=server", subject: "CN=server", issuer: "CN=ca", fingerprint: "abcd"}
 	full := plain
 	full.serialNumber = "0102"

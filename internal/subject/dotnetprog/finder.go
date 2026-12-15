@@ -21,11 +21,10 @@ import (
 // Name is the finder's name.
 const Name = "dotnet-program"
 
-// policyHost is the policy's name for the host rules (the test checks it
+// subject.ProtocolHost is the policy's name for the host rules (the test checks it
 // still matches the policy's constant), and policyName the name the policy
 // rules use for these programs.
 const (
-	policyHost = "host"
 	policyName = ".NET"
 )
 
@@ -104,7 +103,7 @@ func (Finder) Files(report *hostreport.Report) []string {
 func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.DotNetPrograms {
 		d := &report.DotNetPrograms[i]
-		verdict := c.Classify(policyHost, policyName, d.Primitives)
+		verdict := c.Classify(subject.ProtocolHost, policyName, d.Primitives)
 		f.Judge(hostreport.PartDotNetProgram, d.Path, verdict)
 		f.NoteItem(hostreport.DotNetItem(*d), verdict)
 	}

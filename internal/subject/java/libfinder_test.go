@@ -6,17 +6,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/java"
 )
-
-// TestLibraryPolicyHostMatches keeps the finder's copy of the policy's
-// "host" name (it cannot import policy without a cycle) from drifting.
-func TestLibraryPolicyHostMatches(t *testing.T) {
-	if java.PolicyHost != policy.ProtocolHost {
-		t.Errorf("finder uses %q, policy uses %q", java.PolicyHost, policy.ProtocolHost)
-	}
-}
 
 // found counts what a finder tells the search.
 type found struct{ unreadable int }
@@ -72,15 +63,5 @@ func TestStacksAndOthers(t *testing.T) {
 	others := java.LibraryFinder{}.Others(report, map[string]bool{parts[0].Path: true})
 	if len(others) != 2 || others[0].Name != "Bouncy Castle 1.87 (bcprov)" || others[0].Where != "/opt/app.war!WEB-INF/lib/bcprov.jar" {
 		t.Errorf("others %+v", others)
-	}
-}
-
-// The installations' table is sorted by the policy's classification names,
-// which the finder keeps its own copies of (it may not import policy); this
-// fails if they ever drift apart.
-func TestClassificationNamesMatch(t *testing.T) {
-	if java.ClassRecommended != policy.Recommended || java.ClassAcceptable != policy.Acceptable ||
-		java.ClassNonCompliant != policy.NonCompliant || java.ClassUnclassified != policy.Unclassified {
-		t.Error("the finder's classification names differ from the policy's")
 	}
 }

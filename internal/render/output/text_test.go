@@ -6,6 +6,7 @@ package output
 import (
 	"bytes"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"strings"
 	"testing"
@@ -66,7 +67,7 @@ func TestWriteTextTLS(t *testing.T) {
 	withTLSVerdicts(report.Verdicts, verdicts)
 
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -113,7 +114,7 @@ func TestWriteTextSQLServer(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -151,7 +152,7 @@ func TestWriteTextOracle(t *testing.T) {
 	report.Verdicts.Subjects = map[string]*judgement.Report{"oracle": verdicts}
 
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -190,7 +191,7 @@ func TestWriteTextPPTP(t *testing.T) {
 	report.Verdicts.Subjects = map[string]*judgement.Report{"pptp": verdicts}
 
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -224,7 +225,7 @@ func TestWriteTextSSH(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -264,7 +265,7 @@ func TestWriteTextIKE(t *testing.T) {
 	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"ike": verdicts}}
 
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -300,7 +301,7 @@ func TestWriteTextRedirect(t *testing.T) {
 		},
 	}
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -341,7 +342,7 @@ func TestWriteTextQUIC(t *testing.T) {
 		},
 	}
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -387,7 +388,7 @@ func TestWriteHostText(t *testing.T) {
 				{Subject: "CN=P-256 Root", SHA256Fingerprint: "p256", PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}}}}},
 		RefusedCAs: []hostreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
 	var text strings.Builder
-	if err := WriteHostText(&text, report); err != nil {
+	if err := WriteHostText(list.All(), &text, report); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"CLAVESIGHT HOST REPORT", "web01", "0123456789abcdef (from system)",
@@ -425,7 +426,7 @@ func TestHostReportLayout(t *testing.T) {
 		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNo, Certificates: hostreport.ReadyNo},
 		Problems:    []string{}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -460,7 +461,7 @@ func TestWriteTextRemovesControlCharacters(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -490,7 +491,7 @@ func TestWriteTextDTLS(t *testing.T) {
 		},
 	}
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -548,7 +549,7 @@ func TestHostCryptographyFound(t *testing.T) {
 		recommended(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(report.JavaLibraries[2])),
 		[4]string{hostreport.PartTrustedRoot, "ours", "acceptable"})
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -607,7 +608,7 @@ func TestHostFindingsInTable(t *testing.T) {
 			[4]string{hostreport.PartJavaCheck, hostreport.CheckItem(java.Path, "SHA-1 handshake signatures"), "non-compliant"}),
 		Problems: []string{}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -641,7 +642,7 @@ func TestHostTrustStoresOneRowPerRoot(t *testing.T) {
 			{Kind: "application CA bundle", Path: "/opt/b.pem", Note: "found by the disk search"},
 			{Kind: "application CA bundle", Path: "/opt/c.pem", Note: "Java's own list"}}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -675,7 +676,7 @@ func TestHostTrustStoreDifferences(t *testing.T) {
 			{Kind: "Java cacerts", Path: "/opt/java/lib/security/cacerts", NotInSystemStore: 62,
 				MissingAddedLocally: []hostreport.MissingRoot{{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", AddedIn: ours.AddedFrom}}}}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -692,7 +693,7 @@ func TestHostTrustStoreDifferences(t *testing.T) {
 
 	report.TrustStores[1].NotInSystemStore, report.TrustStores[1].MissingAddedLocally = 0, nil
 	out.Reset()
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	if text := out.String(); strings.Contains(text, "NOT IN JAVA STORES") || strings.Contains(text, "NOT IN SYSTEM STORE column") {
@@ -723,7 +724,7 @@ func TestHostJavaTables(t *testing.T) {
 			{Protocol: "TLS", What: "Java 11.0.20", Path: "/usr/lib/jvm/java-11", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
 			{Protocol: "TLS", What: "Java 27.0.1", Path: "/usr/lib/jvm/java-27", PostQuantum: hostreport.ReadyYes, Why: "TLS offers ML-KEM"}}}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -748,7 +749,7 @@ func TestHostJavaTables(t *testing.T) {
 
 	report.Java[0].FollowsCryptoPolicy, report.Java[0].CryptoPolicyHow = "yes", "java.security"
 	out.Reset()
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	if text := out.String(); !strings.Contains(text, "FOLLOWS SYSTEM CRYPTO POLICY") || !strings.Contains(text, "yes, through java.security") {
@@ -773,7 +774,7 @@ func TestPolicyOrder(t *testing.T) {
 func TestQuantumNoteNotShown(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", Problems: []string{}, Notes: []string{"a note", policy.QuantumNote}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	if text := out.String(); !strings.Contains(text, "* a note") || strings.Contains(text, "Shor") {
@@ -797,7 +798,7 @@ func TestHostNotFromPackage(t *testing.T) {
 			{Protocol: "TLS", What: "OpenSSL 3.1.4", Path: "/opt/app/libcrypto.so.3", PostQuantum: hostreport.ReadyNo},
 			{Protocol: "TLS", What: "Java 16.0.2", Path: "/opt/soapui/jre", PostQuantum: hostreport.ReadyNo}}}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -820,7 +821,7 @@ func TestFindingsBeforeDetail(t *testing.T) {
 		{PPTP: &pptpreport.Report{ServerDetected: true}},
 	} {
 		var out bytes.Buffer
-		_ = WriteText(&out, report)
+		_ = WriteText(list.All(), &out, report)
 		text := out.String()
 		findings := strings.Index(text, "NON-COMPLIANT FINDINGS")
 		detail := max(strings.Index(text, "ORACLE NET LISTENER"), strings.Index(text, "PPTP VPN SERVER"))
@@ -861,7 +862,7 @@ func TestWriteTextVNC(t *testing.T) {
 	vncVerdicts.NonCompliant = []string{"Security type: VNC password (the session is not encrypted)"}
 	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": tlsVerdicts, "vnc": vncVerdicts}}
 	var out bytes.Buffer
-	if err := WriteText(&out, report); err != nil {
+	if err := WriteText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -906,7 +907,7 @@ func TestHostCertificateAndKeyFiles(t *testing.T) {
 			[4]string{hostreport.PartKeyFile, hostreport.KeyFileItem("/home/alice/.ssh/id_rsa", "RSA 3072 bits"), "non-compliant", "RSA, RSA-3072: quantum-vulnerable"}),
 		Problems: []string{}}
 	var out strings.Builder
-	if err := WriteHostText(&out, report); err != nil {
+	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()

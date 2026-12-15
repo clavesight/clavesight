@@ -25,16 +25,6 @@ import (
 // InstallationsName is the finder's name.
 const InstallationsName = "java"
 
-// The classifications the policy gives (policy.Recommended and so on), for
-// sorting the table: a finder may not import policy, so a test keeps the
-// copies the same.
-const (
-	classRecommended  = "recommended"
-	classAcceptable   = "acceptable"
-	classNonCompliant = "non-compliant"
-	classUnclassified = "unclassified"
-)
-
 // InstallationFinder finds the Java installations. It holds nothing.
 type InstallationFinder struct{}
 
@@ -226,7 +216,7 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 		j := &report.Java[i]
 		where := hostreport.JavaItem(*j)
 		if len(j.Primitives) > 0 {
-			verdict := c.Classify(policyHost, "Java", j.Primitives)
+			verdict := c.Classify(subject.ProtocolHost, "Java", j.Primitives)
 			f.Judge(hostreport.PartJava, j.Path, verdict)
 			f.NoteItem(where, verdict)
 		}
@@ -235,7 +225,7 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 			if check.Status == "disabled" {
 				continue
 			}
-			verdict := c.Classify(policyHost, check.Name, check.Primitives)
+			verdict := c.Classify(subject.ProtocolHost, check.Name, check.Primitives)
 			f.Judge(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name), verdict)
 			what := "allows " + check.Name
 			if check.Detail != "" {
@@ -282,7 +272,7 @@ func (InstallationFinder) Cells(report *hostreport.Report, v *judgement.Report, 
 func policyCell(j hostreport.Java, v *judgement.Report, d subject.Drawing) string {
 	also := []string{}
 	for _, check := range j.Checks {
-		if check.Status != "disabled" && v.Of(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)).Classification == classNonCompliant {
+		if check.Status != "disabled" && v.Of(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)).Classification == judgement.NonCompliant {
 			also = append(also, check.Name)
 		}
 	}
@@ -490,7 +480,7 @@ var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly:
 // classOrder sorts a verdict's classification best first: recommended,
 // acceptable, non-compliant, unclassified, then not judged.
 func classOrder(classification string) int {
-	for i, word := range []string{classRecommended, classAcceptable, classNonCompliant, classUnclassified} {
+	for i, word := range []string{judgement.Recommended, judgement.Acceptable, judgement.NonCompliant, judgement.Unclassified} {
 		if classification == word {
 			return i
 		}

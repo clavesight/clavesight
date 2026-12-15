@@ -28,7 +28,6 @@ package output
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -72,7 +71,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	// not updated with the system. Said in the PATH column, with one line
 	// under the table explaining it (once a note each).
 	notFromPackage := map[string]bool{}
-	for _, finder := range list.Finders() { // the finders' files no package owns
+	for _, finder := range text.subjects.Finders { // the finders' files no package owns
 		if unowned, ok := finder.(subject.Unowned); ok {
 			for _, path := range unowned.NotFromPackage(report) {
 				notFromPackage[path] = true
@@ -93,7 +92,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		verdict := v.Of(part, item)
 		return policyColumn(verdict.Classification, verdict.Reason, also)
 	}
-	for _, finder := range list.Finders() { // the finders: Go programs
+	for _, finder := range text.subjects.Finders { // the finders: Go programs
 		if tabled, ok := finder.(subject.Tabled); ok {
 			for path, cell := range tabled.Cells(report, orNotJudged(v), drawing{text}) {
 				verdicts[path] = cell
@@ -143,7 +142,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 
 	// Libraries of a report saved before the readiness answers existed are
 	// rows of the main table: nothing is known either way.
-	for _, finder := range list.Finders() {
+	for _, finder := range text.subjects.Finders {
 		if unanswered, ok := finder.(subject.Unanswered); ok {
 			for _, l := range unanswered.Unanswered(report) {
 				rows = append(rows, row{hostreport.ReadyUnknown, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
@@ -151,7 +150,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			}
 		}
 	}
-	for _, finder := range list.Finders() { // the finders' libraries: those in Java archives
+	for _, finder := range text.subjects.Finders { // the finders' libraries: those in Java archives
 		if listed, ok := finder.(subject.Listed); ok {
 			for _, other := range listed.Others(report, counted) {
 				verdict := column(other.Part, other.Item, nil)
@@ -303,7 +302,7 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 // the same. Java, Go and .NET programs are rows only when there are
 // readiness answers (a report saved before they existed has none), and Go
 // programs only when they use TLS.
-func tableFindings(report *hostreport.Report, lines []string) []string {
+func tableFindings(subjects subject.Set, report *hostreport.Report, lines []string) []string {
 	items := []string{}
 	for _, server := range report.SSHServers {
 		items = append(items, hostreport.OpenSSHServerItem(server))
@@ -311,7 +310,7 @@ func tableFindings(report *hostreport.Report, lines []string) []string {
 	for _, client := range report.SSHClients {
 		items = append(items, hostreport.OpenSSHClientItem(client))
 	}
-	for _, finder := range list.Finders() { // the finders' rows (each leaves out what has no readiness answer)
+	for _, finder := range subjects.Finders { // the finders' rows (each leaves out what has no readiness answer)
 		if tabled, ok := finder.(subject.Tabled); ok {
 			items = append(items, tabled.TableItems(report)...)
 		}

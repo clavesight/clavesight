@@ -15,6 +15,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"os"
 	"path/filepath"
@@ -75,7 +76,7 @@ func writeEveryReport(t *testing.T, file []byte) {
 		}
 		servers, clients, hosts, failed := results.Latest(chosen)
 		for _, format := range fromFormats {
-			writeFromResults(io.Discard, servers, clients, hosts, failed, path, format, false, policy.Default())
+			writeFromResults(io.Discard, servers, clients, hosts, failed, path, format, false, policy.Default(list.All()))
 		}
 	}
 }

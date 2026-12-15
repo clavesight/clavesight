@@ -20,10 +20,6 @@ import (
 // LibraryName is the finder's name.
 const LibraryName = "java-library"
 
-// policyHost is the policy's name for the host rules (the test checks it
-// still matches the policy's constant).
-const policyHost = "host"
-
 // LibraryFinder is the libraries inside Java archives as a finder. It holds
 // nothing.
 type LibraryFinder struct{}
@@ -123,7 +119,7 @@ func (LibraryFinder) Judge(report *hostreport.Report, c subject.Classifier, f su
 		default:
 			primitive = hostreport.PrimitiveBouncyCastleNoPQ
 		}
-		verdict := c.Classify(policyHost, l.Name, []string{primitive})
+		verdict := c.Classify(subject.ProtocolHost, l.Name, []string{primitive})
 		f.Judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(*l), verdict)
 		f.NoteItem(hostreport.JavaLibraryItem(*l), verdict)
 	}

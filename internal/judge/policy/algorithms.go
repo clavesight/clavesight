@@ -26,7 +26,7 @@ import (
 	"sort"
 
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // maxNameDistance is how many characters a name may differ from a known one
@@ -39,13 +39,13 @@ const minNearNameLength = 6
 
 // knownAlgorithmNames lists the names clavesight reports for a protocol, or
 // nil for a protocol that is not checked.
-func knownAlgorithmNames(protocol string) []string {
+func knownAlgorithmNames(protocol string, subjects subject.Set) []string {
 	switch protocol {
 	case ProtocolTLS:
 		return tlsreport.AllAlgorithmNames()
 	}
 	// A protocol that is a subject gives its own names.
-	if scannable := list.Scannable(protocol); scannable != nil {
+	if scannable := subjects.Scannable(protocol); scannable != nil {
 		return scannable.AlgorithmNames()
 	}
 	return nil
@@ -56,7 +56,7 @@ func knownAlgorithmNames(protocol string) []string {
 // one. It is an error for two names of one protocol to become the same.
 func spellAlgorithmsProperly(file *Policy) (warnings []string, err error) {
 	for _, protocol := range sortedProtocols(file.Algorithms) {
-		known := knownAlgorithmNames(protocol)
+		known := knownAlgorithmNames(protocol, file.subjects)
 		if len(known) == 0 {
 			continue
 		}

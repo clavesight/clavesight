@@ -27,15 +27,6 @@ const Name = "vpn"
 // readinessProtocol is what the machine's summary calls these parts.
 const readinessProtocol = "VPN"
 
-// The policy's names for what is classified: an IPsec key exchange is
-// judged by the rules for IKE, as a network scan of an IKE server's is,
-// and WireGuard's X25519 the same way. (The test checks these still match
-// the policy's constants.)
-const (
-	policyProtocol = "ike"
-	policyUse      = "key-exchange"
-)
-
 // Subject is the VPN settings as a subject. It holds nothing.
 type Subject struct{}
 
@@ -91,7 +82,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	for _, connection := range report.VPN.IPsec {
 		for i := range connection.KeyExchange {
 			algorithm := &connection.KeyExchange[i]
-			verdict := c.ClassifyAs(policyProtocol, policyUse, algorithm.Name, algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolIKE, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
 			f.Judge(hostreport.PartVPNKex, algorithm.Name, verdict)
 			f.Note(connection.ProposalsSetIn+" allows "+connection.Software+" key exchange", algorithm.Name, verdict)
 		}
@@ -99,7 +90,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	for _, tunnel := range report.VPN.WireGuard {
 		for i := range tunnel.KeyExchange {
 			algorithm := &tunnel.KeyExchange[i]
-			verdict := c.ClassifyAs(policyProtocol, policyUse, algorithm.Name, algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolIKE, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
 			f.Judge(hostreport.PartWireGuardKex, algorithm.Name, verdict)
 			f.Note(tunnel.File+" uses WireGuard key exchange", algorithm.Name, verdict)
 		}

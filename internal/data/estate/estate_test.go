@@ -1,6 +1,7 @@
 package estate
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -50,7 +51,7 @@ func testReport() *Report {
 			{Protocol: "SSH", What: "OpenSSH", PostQuantum: hostreport.ReadyYes, Why: "fine"},
 		}},
 	}}}
-	return Build(servers, nil, hosts, []string{"gone.example port 443: refused"}, "results.jsonl")
+	return Build(list.All(), servers, nil, hosts, []string{"gone.example port 443: refused"}, "results.jsonl")
 }
 
 func TestBuild(t *testing.T) {
@@ -101,7 +102,7 @@ func TestCertificatesAreInformation(t *testing.T) {
 					Use: hostreport.UseNotSeen, UsedBy: "Apache"},
 			}},
 	}
-	report := Build(nil, nil, []results.Record{{Kind: results.KindHost, MachineID: "w", Host: host}}, nil, "results.jsonl")
+	report := Build(list.All(), nil, nil, []results.Record{{Kind: results.KindHost, MachineID: "w", Host: host}}, nil, "results.jsonl")
 	machine := report.Machines[0]
 	if machine.Answer != Yes {
 		t.Errorf("answer %s: certificates changed it", machine.Answer)
@@ -132,7 +133,7 @@ func TestQUICScannedTwiceHasOneLine(t *testing.T) {
 		server("web.example", "192.0.2.7", netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready}),
 	}
 	names := []string{}
-	for _, item := range Build(servers, nil, nil, nil, "results.jsonl").Servers {
+	for _, item := range Build(list.All(), servers, nil, nil, nil, "results.jsonl").Servers {
 		names = append(names, item.Name)
 	}
 	if len(names) != 2 || strings.Count(strings.Join(names, "|"), "QUIC") != 1 {
@@ -141,7 +142,7 @@ func TestQUICScannedTwiceHasOneLine(t *testing.T) {
 
 	// On another site it is another service, so both stay.
 	servers[1].Site = "london"
-	if count := len(Build(servers, nil, nil, nil, "results.jsonl").Servers); count != 3 {
+	if count := len(Build(list.All(), servers, nil, nil, nil, "results.jsonl").Servers); count != 3 {
 		t.Errorf("%d lines, want 3 when the separate scan is of another site", count)
 	}
 }

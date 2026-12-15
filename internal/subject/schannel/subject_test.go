@@ -1,6 +1,7 @@
 package schannel_test
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -46,7 +47,7 @@ func sampleSChannel() *schannel.SChannel {
 
 func TestDescribeAndJudge(t *testing.T) {
 	report := &hostreport.Report{SChannel: schannel.Describe(sampleSChannel())}
-	report.Verdicts = policy.Default().JudgeHost(report)
+	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	class := func(report *hostreport.Report, part, item string) string {
 		return report.Verdicts.Of(part, item).Classification
 	}
@@ -102,13 +103,5 @@ func TestWindowsBuild(t *testing.T) {
 		if got := schannel.WindowsBuild(version); got != want {
 			t.Errorf("%q = %d, want %d", version, got, want)
 		}
-	}
-}
-
-// TestPolicyNamesMatch keeps the subject's copy of the policy's "tls" name
-// (it cannot import policy without a cycle) from drifting.
-func TestPolicyNamesMatch(t *testing.T) {
-	if schannel.PolicyTLS != policy.ProtocolTLS {
-		t.Errorf("subject uses %q, policy uses %q", schannel.PolicyTLS, policy.ProtocolTLS)
 	}
 }

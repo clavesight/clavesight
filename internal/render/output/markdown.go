@@ -13,6 +13,7 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
 	"io"
 	"strings"
 	"unicode"
@@ -22,8 +23,8 @@ import (
 )
 
 // WriteMarkdown writes the report as Markdown.
-func WriteMarkdown(w io.Writer, report *netreport.Server) error {
-	text := document{markdown: true}
+func WriteMarkdown(subjects subject.Set, w io.Writer, report *netreport.Server) error {
+	text := document{subjects: subjects, markdown: true}
 	writeReport(&text, report)
 	return writeOut(w, &text)
 }

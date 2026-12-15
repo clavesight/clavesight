@@ -3,6 +3,7 @@ package policy
 import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/schannel"
 	"os"
 	"path/filepath"
@@ -29,7 +30,7 @@ import (
 // scanner can report is classified by the built-in policy, and that the
 // built-in policy has no entries nothing uses.
 func TestDefaultPolicyCoversEverything(t *testing.T) {
-	p := Default()
+	p := Default(list.All())
 
 	used := map[string]bool{}
 	for _, list := range [][]string{tlsreport.AllPrimitives(), sshreport.AllPrimitives(), ikereport.AllPrimitives(), oraclereport.AllPrimitives(), pptpreport.AllPrimitives(), vncreport.AllPrimitives(), keyAndCertificatePrimitives(), libfiles.AllPrimitives(), java.AllPrimitives(), goprog.AllPrimitives(), dotnetprog.AllPrimitives(), sysconfig.AllPrimitives(), schannel.AllPrimitives(), diskcrypt.AllPrimitives()} {
@@ -48,7 +49,7 @@ func TestDefaultPolicyCoversEverything(t *testing.T) {
 }
 
 func TestClassifyTakesTheWorst(t *testing.T) {
-	p := Default()
+	p := Default(list.All())
 	tests := []struct {
 		primitives []string
 		want       string
@@ -73,7 +74,7 @@ func TestClassifyTakesTheWorst(t *testing.T) {
 }
 
 func TestAlgorithmRuleWinsOverPrimitives(t *testing.T) {
-	p := Default()
+	p := Default(list.All())
 	p.Algorithms = map[string]map[string]Rule{
 		ProtocolTLS: {"TLS_RSA_WITH_3DES_EDE_CBC_SHA": {Classification: Acceptable, Reason: "temporary exception"}},
 	}
@@ -93,7 +94,7 @@ func TestAlgorithmRuleWinsOverPrimitives(t *testing.T) {
 // tests of how rules, uses and certificates are handled use it, so that they
 // do not depend on which algorithms the built-in policy has chosen to fail.
 func classicalDefault() *Policy {
-	p := Default()
+	p := Default(list.All())
 	p.Uses = map[string]map[string]Rule{}
 	for name, class := range map[string]string{
 		"X25519": Recommended, "X448": Recommended, "P-256": Recommended, "P-384": Recommended,
@@ -111,7 +112,7 @@ func classicalDefault() *Policy {
 // and the default were classicalDefault.
 func classicalPolicy(t *testing.T, text string) *Policy {
 	t.Helper()
-	changes, err := parse([]byte(text))
+	changes, err := parse([]byte(text), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +317,7 @@ func TestLoadRejectsBadFiles(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Load(path); err == nil {
+		if _, err := Load(path, list.All()); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
@@ -333,7 +334,7 @@ func TestApplyIKE(t *testing.T) {
 		KeyExchange:     []ikereport.AlgorithmReport{{Name: "MODP-1024", Primitives: []string{"FFDH-1024"}}},
 		SignatureHashes: []ikereport.AlgorithmReport{{Name: "unknown hash 99"}},
 	}
-	verdicts := Default().JudgeServer(&netreport.Server{IKE: report}).Of("ike")
+	verdicts := Default(list.All()).JudgeServer(&netreport.Server{IKE: report}).Of("ike")
 
 	if verdicts.Of(ikereport.PartEncryption, "AES-GCM-16 (256-bit key)").Classification != Recommended || verdicts.Of(ikereport.PartEncryption, "3DES").Classification != NonCompliant {
 		t.Errorf("encryption classifications: %+v", verdicts.Items)
@@ -385,7 +386,7 @@ func TestApplyTLSCertificates(t *testing.T) {
 // TestUnknownPolicyProtocol checks that a typo in a protocol name under
 // "algorithms" is caught.
 func TestUnknownPolicyProtocol(t *testing.T) {
-	_, err := parse([]byte(`{"name": "x", "primitives": {}, "algorithms": {"ppt": {}}}`))
+	_, err := parse([]byte(`{"name": "x", "primitives": {}, "algorithms": {"ppt": {}}}`), list.All())
 	if err == nil || !strings.Contains(err.Error(), "pptp") {
 		t.Errorf("error = %v, want one listing the allowed protocols", err)
 	}
@@ -437,7 +438,7 @@ func TestApplySSHSymmetric(t *testing.T) {
 		},
 		Compression: []sshreport.AlgorithmReport{{Name: "zlib@openssh.com"}},
 	}
-	verdicts := Default().JudgeServer(&netreport.Server{SSH: report}).Of("ssh")
+	verdicts := Default(list.All()).JudgeServer(&netreport.Server{SSH: report}).Of("ssh")
 	cipher := func(i int) string {
 		return verdicts.Of(sshreport.PartEncryption, report.Encryption[i].Name).Classification
 	}
@@ -485,7 +486,7 @@ func TestApplyIKEClient(t *testing.T) {
 		}},
 		SignatureHashes: []ikereport.AlgorithmReport{{Name: "SHA-1", Primitives: []string{"SHA-1"}}},
 	}
-	verdicts := judgeClient(Default(), &netreport.Client{IKE: report}, "ike")
+	verdicts := judgeClient(Default(list.All()), &netreport.Client{IKE: report}, "ike")
 	class := func(part, name string) string {
 		return verdicts.Of(part, ikereport.ProposalItem(report.Proposals[0].Number, name)).Classification
 	}
@@ -498,7 +499,7 @@ func TestApplyIKEClient(t *testing.T) {
 	}
 
 	v1 := &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Aggressive Mode"}
-	old := judgeClient(Default(), &netreport.Client{IKE: v1}, "ike")
+	old := judgeClient(Default(list.All()), &netreport.Client{IKE: v1}, "ike")
 	if old.Of(ikereport.PartIKEv1, ikereport.IKEv1Item).Classification != NonCompliant || len(old.NonCompliant) != 1 || !strings.Contains(old.NonCompliant[0], "IKEv1 (Aggressive Mode)") {
 		t.Errorf("IKEv1: %+v, %v", old.Items, old.NonCompliant)
 	}
@@ -509,7 +510,7 @@ func TestApplyIKEClient(t *testing.T) {
 // (see spellPrimitivesProperly) and two such names could not be told apart.
 func TestLooseNamesAreDistinct(t *testing.T) {
 	seen := map[string]string{}
-	for name := range Default().Primitives {
+	for name := range Default(list.All()).Primitives {
 		if other, clash := seen[looseName(name)]; clash {
 			t.Errorf("%q and %q are the same when spelt loosely", other, name)
 		}
@@ -529,7 +530,7 @@ func TestLoadAcceptsLooseNames(t *testing.T) {
 	}
 	p, err := Load(write(`{"name": "loose", "extends_default": true,
 		"primitives": {"p256": {"classification": "non-compliant", "reason": "r"}},
-		"uses": {"certificate-authority": {"rsa_2048": {"classification": "non-compliant", "reason": "r"}}}}`))
+		"uses": {"certificate-authority": {"rsa_2048": {"classification": "non-compliant", "reason": "r"}}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +545,7 @@ func TestLoadAcceptsLooseNames(t *testing.T) {
 	}
 
 	_, err = Load(write(`{"name": "twice", "primitives": {
-		"P-256": {"classification": "non-compliant"}, "p256": {"classification": "acceptable"}}}`))
+		"P-256": {"classification": "non-compliant"}, "p256": {"classification": "acceptable"}}}`), list.All())
 	if err == nil || !strings.Contains(err.Error(), `"P-256" and "p256"`) {
 		t.Errorf("want an error naming both spellings, got %v", err)
 	}
@@ -564,7 +565,7 @@ func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, err := Load(path)
+	p, err := Load(path, list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,7 +590,7 @@ func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
 	// Any example policies shipped with the program must load cleanly.
 	examples, _ := filepath.Glob(filepath.Join("..", "policies", "*.json"))
 	for _, example := range examples {
-		p, err := Load(example)
+		p, err := Load(example, list.All())
 		if err != nil {
 			t.Errorf("%s: %v", example, err)
 		} else if len(p.Warnings) > 0 {
@@ -602,7 +603,7 @@ func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
 // clavesight reports, and none is just another spelling of a reported name
 // (that needs no alias, and would hide a collision).
 func TestAliasesAreSound(t *testing.T) {
-	known := Default().Primitives
+	known := Default(list.All()).Primitives
 	loose := map[string]bool{}
 	for name := range known {
 		loose[looseName(name)] = true
@@ -638,7 +639,7 @@ func TestLoadAcceptsAliases(t *testing.T) {
 	p, err := Load(write(`{"name": "aliases", "extends_default": true,
 		"primitives": {"secp256r1": {"classification": "non-compliant", "reason": "r"},
 			"FFDHE2048": {"classification": "non-compliant", "reason": "r"},
-			"TDES": {"classification": "non-compliant", "reason": "r"}}}`))
+			"TDES": {"classification": "non-compliant", "reason": "r"}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -652,13 +653,13 @@ func TestLoadAcceptsAliases(t *testing.T) {
 	}
 
 	_, err = Load(write(`{"name": "twice", "primitives": {
-		"P-256": {"classification": "non-compliant"}, "prime256v1": {"classification": "acceptable"}}}`))
+		"P-256": {"classification": "non-compliant"}, "prime256v1": {"classification": "acceptable"}}}`), list.All())
 	if err == nil || !strings.Contains(err.Error(), `"P-256" and "prime256v1"`) {
 		t.Errorf("want an error naming both names, got %v", err)
 	}
 
 	p, err = Load(write(`{"name": "kyber", "extends_default": true,
-		"primitives": {"Kyber768": {"classification": "recommended", "reason": "r"}}}`))
+		"primitives": {"Kyber768": {"classification": "recommended", "reason": "r"}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -667,7 +668,7 @@ func TestLoadAcceptsAliases(t *testing.T) {
 	}
 
 	p, err = Load(write(`{"name": "sphincs", "extends_default": true,
-		"primitives": {"SPHINCS+-SHA2-128s": {"classification": "recommended", "reason": "r"}}}`))
+		"primitives": {"SPHINCS+-SHA2-128s": {"classification": "recommended", "reason": "r"}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -680,7 +681,7 @@ func TestLoadAcceptsAliases(t *testing.T) {
 // certificate signatures, graded like ML-DSA (the lowest level
 // acceptable), and never taken for classic DSA.
 func TestSLHDSA(t *testing.T) {
-	p := Default()
+	p := Default(list.All())
 	for name, want := range map[string]string{
 		"SLH-DSA-SHA2-128s": Acceptable, "SLH-DSA-SHAKE-128f": Acceptable,
 		"SLH-DSA-SHA2-192f": Recommended, "SLH-DSA-SHAKE-256s": Recommended,
@@ -703,16 +704,16 @@ func TestSLHDSA(t *testing.T) {
 // same when spelt loosely, or a policy file's name could not be matched to
 // one of them (see spellAlgorithmsProperly).
 func TestAlgorithmNamesAreDistinct(t *testing.T) {
-	for _, protocol := range policyProtocols() {
+	for _, protocol := range policyProtocols(list.All()) {
 		seen := map[string]string{}
-		for _, name := range knownAlgorithmNames(protocol) {
+		for _, name := range knownAlgorithmNames(protocol, list.All()) {
 			if other, clash := seen[looseName(name)]; clash && other != name {
 				t.Errorf("%s: %q and %q are the same when spelt loosely", protocol, other, name)
 			}
 			seen[looseName(name)] = name
 		}
 	}
-	if len(knownAlgorithmNames(ProtocolTLS)) < 100 || len(knownAlgorithmNames(ProtocolSSH)) < 20 {
+	if len(knownAlgorithmNames(ProtocolTLS, list.All())) < 100 || len(knownAlgorithmNames(ProtocolSSH, list.All())) < 20 {
 		t.Error("the lists of known names look too short")
 	}
 }
@@ -735,7 +736,7 @@ func TestLoadChecksAlgorithmNames(t *testing.T) {
 			"TLS_AES_128_GCM_SHA25":        {"classification": "non-compliant", "reason": "typo"},
 			"A_Suite_Nobody_Has_Heard_Of":  {"classification": "non-compliant", "reason": "deliberate"}},
 		"ssh": {"mlkem768x25519-sha256": {"classification": "recommended", "reason": "exact"}},
-		"host": {"Whatever": {"classification": "acceptable", "reason": "not checked"}}}}`))
+		"host": {"Whatever": {"classification": "acceptable", "reason": "not checked"}}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -748,7 +749,7 @@ func TestLoadChecksAlgorithmNames(t *testing.T) {
 	}
 
 	_, err = Load(write(`{"name": "twice", "algorithms": {"tls": {
-		"TLS_AES_128_GCM_SHA256": {"classification": "non-compliant"}, "tls-aes-128-gcm-sha256": {"classification": "acceptable"}}}}`))
+		"TLS_AES_128_GCM_SHA256": {"classification": "non-compliant"}, "tls-aes-128-gcm-sha256": {"classification": "acceptable"}}}}`), list.All())
 	if err == nil || !strings.Contains(err.Error(), "same algorithm") {
 		t.Errorf("want an error for two spellings, got %v", err)
 	}
@@ -762,7 +763,7 @@ func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 			SignatureSchemes: tlsreport.SignatureReport{TLS12: []tlsreport.SchemeReport{
 				{ID: "0x0303", Name: "ecdsa_sha224 (legacy)", Primitives: []string{"ECDSA", "SHA-224"}}}},
 		}
-		verdicts := judgeTLS(Default(), report)
+		verdicts := judgeTLS(Default(list.All()), report)
 		if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], tc.want) {
 			t.Errorf("%s: %v", tc.version, verdicts.NonCompliant)
 		}
@@ -774,7 +775,7 @@ func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 // cryptography is non-compliant, a hybrid with ML-KEM is not, and the key
 // of a root CA is allowed because users cannot replace it.
 func TestDefaultPolicyIsPostQuantum(t *testing.T) {
-	p := Default()
+	p := Default(list.All())
 	classify := func(use string, primitives ...string) string {
 		return p.ClassifyAs(ProtocolTLS, use, "x", primitives).Classification
 	}
@@ -861,7 +862,7 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 		suite("TLS_RSA_WITH_AES_256_GCM_SHA384", "RSA-key-transport", "RSA", "AES-256", "GCM", "SHA-384"),
 		suite("TLS_RSA_WITH_AES_256_CCM", "RSA-key-transport", "RSA", "AES-256", "CCM", "SHA-256"),
 	}}}}
-	verdicts := judgeTLS(Default(), report)
+	verdicts := judgeTLS(Default(list.All()), report)
 
 	want := []string{
 		"2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_256_CCM (RSA-key-transport: no forward secrecy; quantum-vulnerable)",
@@ -884,7 +885,7 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 		suite("TLS_AES_256_GCM_SHA384", "AES-256", "GCM", "SHA-384"),
 		suite("TLS_CHACHA20_POLY1305_SHA256", "ChaCha20-Poly1305", "SHA-256"),
 	}}}}
-	verdicts := judgeTLS(Default(), report)
+	verdicts := judgeTLS(Default(list.All()), report)
 
 	want := []string{
 		"2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)",
@@ -912,7 +913,7 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 		},
 		LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048, Primitives: []string{"FFDH-2048"}}},
 	}}
-	verdicts := judgeTLS(Default(), report)
+	verdicts := judgeTLS(Default(list.All()), report)
 
 	class := func(i int) string {
 		return verdicts.Of(tlsreport.PartTLS13Group, report.KeyExchange.TLS13Groups[i].Name).Classification
@@ -954,7 +955,7 @@ var quantumPrimitives = map[string]bool{
 // reads the same whether it is the key exchange, a curve, a key size or a
 // signature; and an algorithm with several of them says it once.
 func TestQuantumReasonsAreAlike(t *testing.T) {
-	p := Default()
+	p := Default(list.All())
 	for name := range quantumPrimitives {
 		rule, found := p.Primitives[name]
 		if !found || rule.Classification != NonCompliant || rule.Reason != QuantumReason {
@@ -977,7 +978,7 @@ func TestClassicalGroupPreferredToPostQuantum(t *testing.T) {
 	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
 	finding := func(preference string, groups ...tlsreport.GroupReport) bool {
 		report := &tlsreport.Report{KeyExchange: tlsreport.KeyExchangeReport{TLS13Groups: groups, TLS13GroupsPreference: preference}}
-		verdicts := judgeTLS(Default(), report)
+		verdicts := judgeTLS(Default(list.All()), report)
 		return strings.Contains(strings.Join(verdicts.NonCompliant, "\n"), "key exchange preference: x25519 is preferred to X25519MLKEM768")
 	}
 	if !finding(tlsreport.PreferenceServer, classical, hybrid) {
@@ -1001,7 +1002,7 @@ func TestVersionReasonDoesNotRepeatItsName(t *testing.T) {
 	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{
 		{Version: "TLS 1.2", Supported: true, Primitives: []string{"TLS-1.2"}},
 	}}
-	verdicts := judgeTLS(Default(), report)
+	verdicts := judgeTLS(Default(list.All()), report)
 
 	if got := verdicts.Of(tlsreport.PartVersion, "TLS 1.2").Reason; got != "no post-quantum key exchange" {
 		t.Errorf("reason = %q, want %q", got, "no post-quantum key exchange")
@@ -1050,7 +1051,7 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 			},
 		},
 	}}
-	verdicts := judgeClient(Default(), &netreport.Client{IKE: report}, "ike")
+	verdicts := judgeClient(Default(list.All()), &netreport.Client{IKE: report}, "ike")
 
 	want := []string{
 		"Encryption: AES-CCM-16 (256-bit key) (acceptable)",
@@ -1069,7 +1070,7 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 // their publisher can replace them; weak ones stay non-compliant.
 // OpenPGP's composite keys are judged by their post-quantum half.
 func TestSoftwareSigning(t *testing.T) {
-	p := Default()
+	p := Default(list.All())
 	cases := []struct {
 		algorithm string
 		bits      int

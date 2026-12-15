@@ -7,6 +7,7 @@ package output
 // they check what a browser would see, not just the text of the file.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"regexp"
 	"strings"
@@ -112,7 +113,7 @@ func checkHTMLIsSafe(t *testing.T, page string) string {
 // TestWriteHTMLTLS: the same facts as the text report, as a page.
 func TestWriteHTMLTLS(t *testing.T) {
 	var out strings.Builder
-	if err := WriteHTML(&out, tlsExample()); err != nil {
+	if err := WriteHTML(list.All(), &out, tlsExample()); err != nil {
 		t.Fatal(err)
 	}
 	page := out.String()
@@ -147,14 +148,14 @@ func filledHTMLReports(text string) map[string]func(*strings.Builder) error {
 	clientReport := &netreport.Client{}
 	fillText(reflect.ValueOf(clientReport).Elem(), text, 0)
 	return map[string]func(*strings.Builder) error{
-		"host report":   func(out *strings.Builder) error { return WriteHostHTML(out, hostReport) },
-		"scan report":   func(out *strings.Builder) error { return WriteHTML(out, scanReport) },
-		"client report": func(out *strings.Builder) error { return WriteClientHTML(out, clientReport) },
+		"host report":   func(out *strings.Builder) error { return WriteHostHTML(list.All(), out, hostReport) },
+		"scan report":   func(out *strings.Builder) error { return WriteHTML(list.All(), out, scanReport) },
+		"client report": func(out *strings.Builder) error { return WriteClientHTML(list.All(), out, clientReport) },
 		"combined servers": func(out *strings.Builder) error {
-			return WriteCombinedHTML(out, []Part{{Server: scanReport}, {Name: text, Failure: text}})
+			return WriteCombinedHTML(list.All(), out, []Part{{Server: scanReport}, {Name: text, Failure: text}})
 		},
 		"combined clients": func(out *strings.Builder) error {
-			return WriteCombinedHTML(out, []Part{{Client: clientReport}, {Client: clientReport}})
+			return WriteCombinedHTML(list.All(), out, []Part{{Client: clientReport}, {Client: clientReport}})
 		},
 	}
 }
@@ -207,7 +208,7 @@ func TestHTMLClassificationColour(t *testing.T) {
 func TestHostPageHasContents(t *testing.T) {
 	var page strings.Builder
 	report := &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{"something odd"}}
-	if err := WriteHostHTML(&page, report); err != nil {
+	if err := WriteHostHTML(list.All(), &page, report); err != nil {
 		t.Fatal(err)
 	}
 	text := page.String()
@@ -224,7 +225,7 @@ func TestHostPageHasContents(t *testing.T) {
 	}
 
 	page.Reset()
-	if err := WriteHTML(&page, tlsExample()); err != nil {
+	if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(page.String(), "<nav") || strings.Contains(page.String(), "<h2 id=") {
@@ -258,7 +259,7 @@ func TestCombinedPage(t *testing.T) {
 	second := tlsExample()
 	second.Target.Host = "second.example"
 	var out strings.Builder
-	err := WriteCombinedHTML(&out, []Part{
+	err := WriteCombinedHTML(list.All(), &out, []Part{
 		{Server: first},
 		{Name: "down.example port 443", Failure: "connection refused"},
 		{Server: second},

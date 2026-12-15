@@ -5,6 +5,7 @@ package output
 import (
 	"bytes"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func TestWriteClientTextTLS(t *testing.T) {
 	report.Verdicts.Subjects = map[string]*judgement.Report{"tls": verdicts}
 
 	var text bytes.Buffer
-	if err := WriteClientText(&text, report); err != nil {
+	if err := WriteClientText(list.All(), &text, report); err != nil {
 		t.Fatal(err)
 	}
 	output := text.String()
@@ -90,7 +91,7 @@ func TestWriteClientTextSSHAndFailure(t *testing.T) {
 		Problems:          []string{},
 	}
 	var text bytes.Buffer
-	_ = WriteClientText(&text, report)
+	_ = WriteClientText(list.All(), &text, report)
 	for _, want := range []string{"SSH-2.0-OpenSSH_10.0", "mlkem768x25519-sha256", "HOST KEY ALGORITHMS", "kex-strict-c-v00@openssh.com"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("SSH output lacks %q", want)
@@ -103,7 +104,7 @@ func TestWriteClientTextSSHAndFailure(t *testing.T) {
 	mail.StartTLSTranscript = []string{"server: 220 clavesight ESMTP ready", "client: EHLO laptop.test"}
 	mail.TLS = &tlsreport.ClientReport{}
 	text.Reset()
-	_ = WriteClientText(&text, mail)
+	_ = WriteClientText(list.All(), &text, mail)
 	for _, want := range []string{"TLS (after SMTP STARTTLS)", "CONVERSATION BEFORE TLS (SMTP)", "client: EHLO laptop.test"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("STARTTLS output lacks %q", want)
@@ -114,7 +115,7 @@ func TestWriteClientTextSSHAndFailure(t *testing.T) {
 	failed := baseClientReport()
 	failed.Problems = []string{"the client sent something that is neither TLS nor SSH"}
 	text.Reset()
-	_ = WriteClientText(&text, failed)
+	_ = WriteClientText(list.All(), &text, failed)
 	if !strings.Contains(text.String(), "neither TLS nor SSH") || !strings.Contains(text.String(), "Protocol:      (none)") {
 		t.Errorf("failure output:\n%s", text.String())
 	}
@@ -141,7 +142,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 	report.Verdicts = &netreport.ClientVerdicts{Subjects: map[string]*judgement.Report{"ike": judged(
 		[4]string{ikereport.PartProposalEncryption, ikereport.ProposalItem(1, "AES-GCM-16 (256-bit key)"), "recommended", ""})}}
 	var text bytes.Buffer
-	_ = WriteClientText(&text, report)
+	_ = WriteClientText(list.All(), &text, report)
 	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSALS", "Proposal 1", "AES-GCM-16 (256-bit key)",
 		"Additional key exchange 1 (optional)", "ML-KEM-768", "IKE fragmentation", "strongSwan"} {
 		if !strings.Contains(text.String(), want) {
@@ -155,7 +156,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 		IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}, Problems: []string{}}
 	v1.Verdicts = &netreport.ClientVerdicts{Subjects: map[string]*judgement.Report{"ike": judged([4]string{ikereport.PartIKEv1, ikereport.IKEv1Item, "non-compliant", ""})}}
 	text.Reset()
-	_ = WriteClientText(&text, v1)
+	_ = WriteClientText(list.All(), &text, v1)
 	for _, want := range []string{"Main Mode [non-compliant]", "IKEv1 TRANSFORMS", "pre-shared key, MODP-2048"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("IKEv1 output lacks %q:\n%s", want, text.String())

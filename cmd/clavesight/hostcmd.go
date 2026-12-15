@@ -19,6 +19,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,10 +97,10 @@ func hostCommand(args []string) int {
 			return 2
 		}
 	}
-	securityPolicy := policy.Default()
+	securityPolicy := policy.Default(list.All())
 	if *policyFile != "" {
 		var err error
-		securityPolicy, err = policy.Load(*policyFile)
+		securityPolicy, err = policy.Load(*policyFile, list.All())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "error:", err)
 			return 2

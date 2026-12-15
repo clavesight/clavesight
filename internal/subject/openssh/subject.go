@@ -24,14 +24,6 @@ import (
 // ClientName is the client subject's name.
 const ClientName = "openssh-client"
 
-// The policy's names for what is classified (the test checks they still
-// match the policy's constants): the client's algorithms are judged by the
-// SSH rules, and OpenSSH itself by the host rules.
-const (
-	policySSH  = "ssh"
-	policyHost = "host"
-)
-
 // Client is the machine's OpenSSH client as a subject. It holds nothing.
 type Client struct{}
 
@@ -87,7 +79,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	for i := range report.SSHClients {
 		client := &report.SSHClients[i]
 		if primitive := primitiveOf(report, client.Path, hostreport.PrimitiveSSHClientPQ, hostreport.PrimitiveSSHClientNoPQ); primitive != "" {
-			verdict := c.Classify(policyHost, "OpenSSH client", []string{primitive})
+			verdict := c.Classify(subject.ProtocolHost, "OpenSSH client", []string{primitive})
 			f.Judge(hostreport.PartOpenSSHClient, client.Path, verdict)
 			f.NoteItem(hostreport.OpenSSHClientItem(*client), verdict)
 		}
@@ -95,7 +87,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	for _, client := range report.SSHClients {
 		for i := range client.KeyExchange {
 			algorithm := &client.KeyExchange[i]
-			verdict := c.ClassifyAs(policySSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
 			f.Judge(hostreport.PartSSHClientKex, algorithm.Name, verdict)
 			f.Note(client.KexSetIn+" allows SSH client key exchange", algorithm.Name, verdict)
 		}
@@ -108,7 +100,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 				continue
 			}
 			name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
-			verdict := c.ClassifyAs(policySSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
 			f.Judge(hostreport.PartHostCA, hostreport.AuthorityItem(key.File, name), verdict)
 			f.Note("SSH host certificate authority key in "+key.File, name, verdict)
 		}

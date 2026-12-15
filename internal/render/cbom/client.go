@@ -12,7 +12,7 @@ package cbom
 
 import (
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
+
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -20,12 +20,12 @@ import (
 )
 
 // BuildClient makes a CycloneDX CBOM from one client report.
-func BuildClient(report *netreport.Client) *BOM {
-	b := newBuilder(report.ConnectedAt, clientComponent(report))
+func BuildClient(subjects subject.Set, report *netreport.Client) *BOM {
+	b := newBuilder(subjects, report.ConnectedAt, clientComponent(report))
 	// The protocols that are subjects add themselves, and describe the
 	// client.
 	added := false
-	for _, s := range list.Clients() {
+	for _, s := range subjects.Clients {
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
 			added = true
