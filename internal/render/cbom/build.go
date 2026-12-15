@@ -20,26 +20,10 @@ import (
 func Build(report *netreport.Server) *BOM {
 	b := newBuilder(report.ScanStarted, targetComponent(report))
 
-	switch {
-	case report.StartTLS == netreport.StartTLSMSSQL:
-		// SQL Server can have two TLS reports, one for each way of
-		// starting TLS. Each gets its own protocol components and its
-		// findings are labelled; algorithms and certificates they share
-		// are added only once.
-		if report.TLS != nil {
-			b.addTLS(report.TLS, sqlServerTDS7)
-			b.addNotes(labelled(sqlServerTDS7.label, report.TLS.Notes), labelled(sqlServerTDS7.label, report.TLS.Problems))
-		}
-		if report.TLSStrict != nil {
-			b.addTLS(report.TLSStrict, sqlServerTDS8)
-			b.addNotes(labelled(sqlServerTDS8.label, report.TLSStrict.Notes), labelled(sqlServerTDS8.label, report.TLSStrict.Problems))
-		}
-	default:
-		// The protocols that are subjects add themselves.
-		for _, s := range list.Servers() {
-			if s.Present(report) {
-				s.AddToCBOM(report, b)
-			}
+	// The protocols that are subjects add themselves.
+	for _, s := range list.Servers() {
+		if s.Present(report) {
+			s.AddToCBOM(report, b)
 		}
 	}
 

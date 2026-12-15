@@ -103,18 +103,6 @@ func writeOut(w io.Writer, text *document) error {
 func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
 	v := serverVerdicts(report)
-	if report.StartTLS == netreport.StartTLSMSSQL {
-		// SQL Server can have two TLS reports, one for each way of
-		// starting TLS, so each gets a banner saying which it is.
-		if report.TLS != nil {
-			banner(text, "SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)", "SQL Server, usual encryption (TDS 7.x: TLS inside TDS packets)")
-			writeTLS(text, report.TLS, v.Of("tls"))
-		}
-		if report.TLSStrict != nil {
-			banner(text, "SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)", "SQL Server, strict encryption (TDS 8.0: TLS from the first byte)")
-			writeTLS(text, report.TLSStrict, v.TLSStrict)
-		}
-	}
 	// The protocols that are subjects draw themselves.
 	for _, s := range list.Servers() {
 		if s.Present(report) {

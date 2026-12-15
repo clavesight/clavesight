@@ -77,6 +77,11 @@ type Drawing interface {
 	Section(title, sentence string)
 	Heading(title string)
 	Subheading(title string)
+	// Banner is the heading of a whole part of a report that has more than
+	// one (SQL Server's two ways of starting TLS): in capitals for plain
+	// text, which marks headings that way, and in sentence case for the
+	// others.
+	Banner(capitals, title string)
 	Explain(sentence string)
 
 	// Table writes rows of two columns, a name and a value, indented by

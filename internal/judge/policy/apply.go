@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
-	"github.com/clavesight/clavesight/internal/subject/tls"
 	"sort"
 	"strings"
 
@@ -532,14 +531,11 @@ func hasPostQuantum(rounds []ikereport.AdditionalKeyExchange) bool {
 // its own, judged on its own.
 func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts {
 	verdicts := &netreport.ServerVerdicts{Policy: p.Info()}
-	if report.TLSStrict != nil {
-		// SQL Server's second TLS report, until SQL Server is a subject.
-		f := rankedFindings(tls.BestFirst())
-		tls.JudgeReport(report.TLSStrict, p, subjectFindings{f})
-		verdicts.TLSStrict = f.finish()
-	}
 	// The protocols that are subjects judge themselves.
 	for _, s := range list.Servers() {
+		if c, ok := s.(subject.Conditional); ok && !c.Judges(report) {
+			continue
+		}
 		if s.Present(report) {
 			f := &findings{judged: &judgement.Report{}}
 			if ranked, ok := s.(subject.Ranked); ok {
