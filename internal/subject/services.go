@@ -186,6 +186,11 @@ type CBOM interface {
 	// ProvidesPostQuantumTLS says that the component can negotiate the
 	// post-quantum TLS key exchange (X25519MLKEM768).
 	ProvidesPostQuantumTLS(ref string)
+
+	// ProvidesPostQuantumSSH says that the component can negotiate a
+	// post-quantum SSH key exchange (mlkem768x25519-sha256 and
+	// sntrup761x25519-sha512).
+	ProvidesPostQuantumSSH(ref string)
 }
 
 // ApplicationComponent describes a program that was found, for the CBOM.

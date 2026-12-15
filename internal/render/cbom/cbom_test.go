@@ -1190,21 +1190,21 @@ func TestReadinessAndProvides(t *testing.T) {
 			}
 		}
 	}
-	gnutls := libraryComponent(report.Libraries[0]).BOMRef
+	gnutls := libraryRef(report.Libraries[0])
 	javaRef := javaComponent(report.Java[0]).BOMRef
 	goRef := "go:" + report.GoPrograms[0].Path + "@" + report.GoPrograms[0].GoVersion
 	want := map[string]string{
-		gnutls: "algorithm:X25519MLKEM768",
-		libraryComponent(report.Libraries[2]).BOMRef: "algorithm:mlkem768x25519-sha256,algorithm:sntrup761x25519-sha512",
-		javaRef: "algorithm:X25519MLKEM768",
-		goRef:   "algorithm:X25519MLKEM768",
+		gnutls:                          "algorithm:X25519MLKEM768",
+		libraryRef(report.Libraries[2]): "algorithm:mlkem768x25519-sha256,algorithm:sntrup761x25519-sha512",
+		javaRef:                         "algorithm:X25519MLKEM768",
+		goRef:                           "algorithm:X25519MLKEM768",
 	}
 	for ref, refs := range want {
 		if provides[ref] != refs {
 			t.Errorf("%s provides %q, want %q", ref, provides[ref], refs)
 		}
 	}
-	if _, found := provides[libraryComponent(report.Libraries[1]).BOMRef]; found {
+	if _, found := provides[libraryRef(report.Libraries[1])]; found {
 		t.Error("GnuTLS without ML-KEM provides something")
 	}
 	if level := byRef["algorithm:X25519MLKEM768"].CryptoProperties.AlgorithmProperties.NISTQuantumSecurityLevel; level == nil || *level != 3 {
@@ -1402,3 +1402,6 @@ func TestBuildHostWithPartsMissing(t *testing.T) {
 		}
 	}
 }
+
+// libraryRef is a library's reference in the CBOM (see libraries.Finder).
+func libraryRef(l hostreport.Library) string { return "library:" + l.Path + "@" + l.UpstreamVersion }

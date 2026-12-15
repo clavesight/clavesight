@@ -5,6 +5,7 @@ package cbom
 // description of a protocol and turning it into components.
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -29,6 +30,16 @@ func (b *builder) AddApplication(a subject.ApplicationComponent) string {
 // ProvidesPostQuantumTLS links a component to the post-quantum TLS key
 // exchange's component with "provides".
 func (b *builder) ProvidesPostQuantumTLS(ref string) { b.provides(ref, b.tlsGroups()...) }
+
+// ProvidesPostQuantumSSH links a component to the post-quantum SSH key
+// exchanges' components with "provides".
+func (b *builder) ProvidesPostQuantumSSH(ref string) {
+	refs := []string{}
+	for _, name := range providedSSHKex {
+		refs = append(refs, b.addAlgorithm(algorithm{name: name, role: roleKeyExchange, primitives: sshreport.KeyExchangePrimitives(name)}))
+	}
+	b.provides(ref, refs...)
+}
 
 // AddProtocol adds a protocol component for what the subject describes,
 // and a component for each algorithm it allows, which it points at.

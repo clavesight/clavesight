@@ -77,20 +77,6 @@ func javaPolicy(j hostreport.Java, v *judgement.Report) string {
 	return policyColumn(verdict.Classification, verdict.Reason, also)
 }
 
-// libraryPurpose says what a library not counted in the answers is, when
-// nothing more is known about it.
-func libraryPurpose(name string) string {
-	switch {
-	case name == "Nettle":
-		return "algorithms used by GnuTLS"
-	case name == "liboqs":
-		return "post-quantum algorithms, for other libraries to use"
-	case strings.HasPrefix(name, "OpenSSL") && strings.HasSuffix(name, " provider"):
-		return "algorithms loaded into OpenSSL"
-	}
-	return "a cryptography library"
-}
-
 // writeCryptographyFound writes the table, then what is known about the
 // programs running during the scan.
 //
@@ -104,8 +90,12 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	// not updated with the system. Said in the PATH column, with one line
 	// under the table explaining it (once a note each).
 	notFromPackage := map[string]bool{}
-	for _, l := range report.Libraries {
-		notFromPackage[l.Path] = notFromPackage[l.Path] || l.NotFromPackage
+	for _, finder := range list.Finders() { // the finders' files no package owns
+		if unowned, ok := finder.(subject.Unowned); ok {
+			for _, path := range unowned.NotFromPackage(report) {
+				notFromPackage[path] = true
+			}
+		}
 	}
 	for _, j := range report.Java {
 		notFromPackage[j.Path] = notFromPackage[j.Path] || j.NotFromPackage
@@ -123,9 +113,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	column := func(part, item string, also []string) string {
 		verdict := v.Of(part, item)
 		return policyColumn(verdict.Classification, verdict.Reason, also)
-	}
-	for _, l := range report.Libraries {
-		verdicts[l.Path] = column(hostreport.PartLibrary, l.Path, nil)
 	}
 	for _, j := range report.Java {
 		verdicts[j.Path] = javaPolicy(j, v)
@@ -178,29 +165,15 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 	}
 
-	// Libraries not counted in the answers. A report saved before the
-	// readiness answers existed has none, so nothing is known either way.
-	for _, l := range report.Libraries {
-		if counted[l.Path] {
-			continue
+	// Libraries of a report saved before the readiness answers existed are
+	// rows of the main table: nothing is known either way.
+	for _, finder := range list.Finders() {
+		if unanswered, ok := finder.(subject.Unanswered); ok {
+			for _, l := range unanswered.Unanswered(report) {
+				rows = append(rows, row{hostreport.ReadyUnknown, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
+					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}})
+			}
 		}
-		if report.PQReadiness == nil {
-			rows = append(rows, row{hostreport.ReadyUnknown, []string{strings.TrimSpace(l.Name + " " + l.UpstreamVersion), "", answerText(hostreport.ReadyUnknown),
-				"this report has no readiness answers", classification(l.Path), "", pathText(l.Path)}})
-			continue
-		}
-		about := []string{}
-		if l.Description != "" {
-			about = append(about, l.Description)
-		}
-		if len(l.Capabilities) > 0 {
-			about = append(about, "can do: "+strings.Join(l.Capabilities, ", "))
-		}
-		if len(about) == 0 {
-			about = append(about, libraryPurpose(l.Name))
-		}
-		others = append(others, []string{strings.TrimSpace(l.Name + " " + l.UpstreamVersion),
-			strings.Join(about, "; "), classification(l.Path), pathText(l.Path)})
 	}
 	for _, finder := range list.Finders() { // the finders' libraries: those in Java archives
 		if listed, ok := finder.(subject.Listed); ok {
@@ -209,7 +182,11 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 				if verdict == "" {
 					verdict = notAssessed("")
 				}
-				others = append(others, []string{other.Name, other.About, verdict, other.Where})
+				where := other.Where
+				if other.NotFromPackage {
+					where += notFromPackageMark
+				}
+				others = append(others, []string{other.Name, other.About, verdict, where})
 			}
 		}
 	}
@@ -352,9 +329,6 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 // programs only when they use TLS.
 func tableFindings(report *hostreport.Report, lines []string) []string {
 	items := []string{}
-	for _, l := range report.Libraries {
-		items = append(items, hostreport.LibraryItem(l))
-	}
 	for _, server := range report.SSHServers {
 		items = append(items, hostreport.OpenSSHServerItem(server))
 	}

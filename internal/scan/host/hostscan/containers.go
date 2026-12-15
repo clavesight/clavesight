@@ -73,9 +73,6 @@ func findPaths(report *hostreport.Report) []string {
 			paths = append(paths, path)
 		}
 	}
-	for _, l := range report.Libraries {
-		add(l.Path)
-	}
 	for _, finder := range list.Finders() {
 		for _, path := range finder.Files(report) {
 			add(path)

@@ -463,10 +463,30 @@ type Listed interface {
 	Others(report *hostreport.Report, counted map[string]bool) []OtherLibrary
 }
 
+// Unowned is implemented by a finder whose items can be files no package
+// owns (installed by hand or by other software), which the table marks in
+// its PATH column.
+type Unowned interface {
+	// NotFromPackage gives the paths of the items no package owns.
+	NotFromPackage(report *hostreport.Report) []string
+}
+
+// Unanswered is implemented by a finder that still lists its items in a
+// report saved before the readiness answers existed, which has none: they
+// are rows of the main table, saying so, and with the policy's verdict.
+type Unanswered interface {
+	// Unanswered gives a row for each item, or none where the report has
+	// readiness answers.
+	Unanswered(report *hostreport.Report) []OtherLibrary
+}
+
 // OtherLibrary is one row of the table of other cryptography libraries.
 type OtherLibrary struct {
 	// Name and About are the first two cells, Where the path.
 	Name, About, Where string
+	// NotFromPackage says that no package owns the file: the table then
+	// marks the path.
+	NotFromPackage bool
 	// Part and Item say where the policy's verdict for it is kept
 	// (judgement.Report.Of(Part, Item)).
 	Part, Item string
