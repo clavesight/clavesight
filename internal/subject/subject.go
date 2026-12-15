@@ -236,8 +236,9 @@ type Host interface {
 	// Collect reads the subject's facts from the machine, under root ("/"
 	// for the real machine, or the folder of a test's sample files), and
 	// puts them in the report. It runs after the report holds what the
-	// subject needs from other parts (the FIPS mode, the packages).
-	Collect(report *hostreport.Report, root string)
+	// subject needs from other parts (the FIPS mode, the packages). work is
+	// what the scan's parts leave for each other (see Workspace).
+	Collect(report *hostreport.Report, root string, work Workspace)
 
 	// Present says whether the report holds this subject's part.
 	Present(report *hostreport.Report) bool
@@ -294,12 +295,37 @@ type Summary struct {
 	Status string
 }
 
-// Early is implemented by a host subject whose section is drawn in the
-// text report where it first lists what the machine holds, before the
-// package list, instead of after the SSH clients. It exists only so the
-// report keeps its order while some sections are not subjects yet; when all
-// are, the order of the list is the order of the report and this goes.
-type Early interface{ Early() }
+// Place is where a host subject's section is drawn in the text report.
+type Place int
+
+const (
+	// PlaceUsual is after the SSH clients: where the sections of subjects
+	// are drawn unless they say otherwise.
+	PlaceUsual Place = iota
+	// PlaceEarly is where the report first lists what the machine holds,
+	// before the package list.
+	PlaceEarly
+	// PlaceAfterConfigs is after the OpenSSL configurations, where the trust
+	// stores are.
+	PlaceAfterConfigs
+	// PlaceLate is just before the Java installations, after the sections
+	// that are not subjects yet (the certificates and the key files).
+	PlaceLate
+)
+
+// Placed is implemented by a host subject whose section is not drawn in the
+// usual place. It exists only so the report keeps its order while some
+// sections are not subjects yet; when all are, the order of the list is the
+// order of the report and this goes.
+type Placed interface{ Place() Place }
+
+// PlaceOf says where a subject's section is drawn.
+func PlaceOf(h Host) Place {
+	if placed, ok := h.(Placed); ok {
+		return placed.Place()
+	}
+	return PlaceUsual
+}
 
 // Described is implemented by a host subject that adds properties to the
 // machine's own component in the CBOM (the facts about the machine that
@@ -310,13 +336,6 @@ type Described interface {
 	MachineProperties(report *hostreport.Report) []Property
 }
 
-// Late is implemented by a host subject whose section is drawn after the
-// sections that are not subjects yet (the trust stores, the certificates and
-// the key files), where it always was: just before the Java installations.
-// Like Early, it only keeps the report's order until those sections are
-// subjects too.
-type Late interface{ Late() }
-
 // Prior is implemented by a host subject that is collected early, before
 // the Java installations and the disk search, instead of with the others at
 // the end. It exists while some Windows readers are not subjects yet: the
@@ -324,6 +343,28 @@ type Late interface{ Late() }
 // ready for the disk search's .NET program finder. When they all are, this
 // goes with them.
 type Prior interface{ Prior() }
+
+// AfterSearch is implemented by a host subject that is collected right after
+// the disk search, before the other subjects, because a part of the scan that
+// is not a subject yet needs what it reads (the trust stores, for the
+// certificates). When those are subjects, the order of the list does it and
+// this goes.
+type AfterSearch interface{ AfterSearch() }
+
+// Workspace is what the parts of one scan leave for each other while it
+// runs. It is not part of the report: the report says what the machine has,
+// this holds what is still to be used, such as the trusted roots the
+// trust-store subject read, which the certificates are checked against.
+type Workspace interface {
+	// Notes are the files the disk search or a finder noted under a topic
+	// (Found.Note), in the order they were noted.
+	Notes(topic string) []string
+
+	// Keep leaves a value for a later part under a key the two agree on, and
+	// Kept gets it back (nil if nothing was kept).
+	Keep(key string, value any)
+	Kept(key string) any
+}
 
 // Stacked is implemented by a host subject, or a finder, whose readiness
 // parts are TLS or SSH software, such as an SSH client or a Go program. The

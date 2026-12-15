@@ -15,7 +15,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // diskExtensions are the file name endings of certificate files:

@@ -1,9 +1,9 @@
-package hostscan
+package truststore
 
-// Trust stores: the certificate authorities (CAs) the machine's TLS
-// libraries (or, on Windows, the system) trust. The files
-// are read by package truststore; this file turns them into the report's
-// entries.
+// Collecting the trust stores: the certificate authorities (CAs) the
+// machine's TLS libraries (or, on Windows, the system) trust. The files are
+// read by this package's reader (truststore.go, windows.go, keystore.go);
+// this file turns them into the report's entries.
 //
 // Decisions (agreed with the user):
 //
@@ -21,7 +21,6 @@ package hostscan
 
 import (
 	"encoding/hex"
-	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"runtime"
 	"slices"
 	"sort"
@@ -31,23 +30,41 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
+	"github.com/clavesight/clavesight/internal/subject/libraries"
 )
 
-// collectTrustStores reads the trust stores: on Windows the registry's,
-// elsewhere the files of the system's store and of each OpenSSL. It returns
-// what it read, for finding the issuers of the machine's own certificates.
-func collectTrustStores(report *hostreport.Report, found *collection, root string, now time.Time) *truststore.Result {
-	var read *truststore.Result
+// PoolKey is what the trust stores' reading is kept under in the scan's
+// workspace (subject.Workspace), for the parts that check certificates
+// against the trusted roots. Pool gets it back.
+const PoolKey = "trust-stores"
+
+// Pool gives what the trust stores read, from the scan's workspace, or an
+// empty result if the subject did not run.
+func Pool(work subject.Workspace) *Result {
+	if read, ok := work.Kept(PoolKey).(*Result); ok {
+		return read
+	}
+	return &Result{AddedLocally: map[string]string{}, RefusedCAs: map[string]string{}}
+}
+
+// Collect reads the trust stores: on Windows the registry's, elsewhere the
+// files of the system's store and of each OpenSSL. It runs after the
+// libraries and the Java installations are known (each Java has its own
+// list), and after the disk search, which noted the CA bundles and the
+// programs with a list of their own. A root is expired if it was when the
+// scan started.
+func (Subject) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+	var read *Result
 	var folders []string
 	var users map[string][]string
 	if runtime.GOOS == "windows" {
-		read = truststore.ReadSystemWindows()
+		read = ReadSystemWindows()
 		report.Notes = append(report.Notes, "Only the machine's certificate stores are read, not each user's own (a user can add roots that only their programs trust).")
 	} else {
-		folders, users = libsubject.OpenSSLFolders(report)
-		read = truststore.Read(root, folders)
+		folders, users = libraries.OpenSSLFolders(report)
+		read = Read(root, folders)
 	}
 
 	// Each Java installation's own list (cacerts, or jssecacerts if
@@ -56,14 +73,23 @@ func collectTrustStores(report *hostreport.Report, found *collection, root strin
 	for _, j := range report.Java {
 		read.AddJavaStore(root, j.Path, inContainer(names, root, j.Path))
 	}
-	read.AddBundles(root, found.caBundles) // found by the disk search
-	read.AddNodeLists(root, found.notes[libsubject.NodeListTopic])
-	read.AddGoLists(root, found.notes[goprog.RootListTopic])
-	read.AddChromiumLists(root, found.notes[libsubject.ChromiumListTopic])
-	read.AddRubyGems(root, found.rubyCerts)
+	read.AddBundles(root, work.Notes(BundleTopic)) // found by the disk search
+	read.AddNodeLists(root, work.Notes(libraries.NodeListTopic))
+	read.AddGoLists(root, work.Notes(goprog.RootListTopic))
+	read.AddChromiumLists(root, work.Notes(libraries.ChromiumListTopic))
+	read.AddRubyGems(root, work.Notes(RubyGemsTopic))
 	read.MarkLinks(root) // which other names are links, which copies
-	addTrustStores(report, read, folders, users, now)
-	return read
+	AddToReport(report, read, folders, users, report.ScanStarted)
+	work.Keep(PoolKey, read)
+}
+
+// inContainer gives how to read files for something at path inside a
+// container, or nil if it is not in one.
+func inContainer(names *containers.Names, root, path string) func(string) string {
+	if view := names.View(root, path); view != nil {
+		return view.Locate
+	}
+	return nil
 }
 
 // onlyContainers says whether every Java using a store is inside a
@@ -77,9 +103,19 @@ func onlyContainers(javaHomes []string) bool {
 	return len(javaHomes) > 0
 }
 
-// addTrustStores adds what was read to the report. folders are the
+// orEmpty turns nil into an empty list, so the JSON shows [] rather than
+// null.
+func orEmpty(list []string) []string {
+	if list == nil {
+		return []string{}
+	}
+	return list
+}
+
+// AddToReport adds what was read to the report (exported for the scan's
+// tests, which feed it stores built by hand). folders are the
 // OPENSSLDIR folders looked in, and users the libraries using each.
-func addTrustStores(report *hostreport.Report, read *truststore.Result, folders []string, users map[string][]string, now time.Time) {
+func AddToReport(report *hostreport.Report, read *Result, folders []string, users map[string][]string, now time.Time) {
 	report.Notes = append(report.Notes, read.Notes...)
 	report.Problems = append(report.Problems, read.Problems...)
 	for _, refused := range read.Refused {
@@ -99,12 +135,12 @@ func addTrustStores(report *hostreport.Report, read *truststore.Result, folders 
 		}
 		entry.UsedBy = append(entry.UsedBy, store.JavaHomes...)
 		for _, certificate := range store.Certificates {
-			fingerprint := truststore.Fingerprint(certificate)
-			if store.Kind == truststore.KindSystem {
+			fingerprint := Fingerprint(certificate)
+			if store.Kind == KindSystem {
 				haveSystemStore = true
 				inSystemStore[fingerprint] = true
 			}
-			if !truststore.IsSelfSigned(certificate) {
+			if !IsSelfSigned(certificate) {
 				entry.NotSelfSignedLeftOut++
 				continue
 			}
@@ -181,8 +217,8 @@ func addTrustStores(report *hostreport.Report, read *truststore.Result, folders 
 	if haveSystemStore && runtime.GOOS != "windows" {
 		for i := range report.TrustStores {
 			store := &report.TrustStores[i]
-			if store.Kind != truststore.KindApplicationBundle && store.Kind != truststore.KindJavaCACerts &&
-				store.Kind != truststore.KindJavaJSSECACerts || onlyContainers(store.UsedBy) {
+			if store.Kind != KindApplicationBundle && store.Kind != KindJavaCACerts &&
+				store.Kind != KindJavaJSSECACerts || onlyContainers(store.UsedBy) {
 				continue
 			}
 			for k := range store.Roots {
@@ -201,16 +237,16 @@ func addTrustStores(report *hostreport.Report, read *truststore.Result, folders 
 	subjects := map[string]string{} // fingerprint -> subject
 	for _, store := range read.Stores {
 		for _, certificate := range store.Certificates {
-			subjects[truststore.Fingerprint(certificate)] = certinfo.DistinguishedName(certificate.Subject)
+			subjects[Fingerprint(certificate)] = certinfo.DistinguishedName(certificate.Subject)
 		}
 	}
 	for _, store := range read.Stores {
-		if len(store.JavaHomes) == 0 || store.Kind == truststore.KindSystem || onlyContainers(store.JavaHomes) {
+		if len(store.JavaHomes) == 0 || store.Kind == KindSystem || onlyContainers(store.JavaHomes) {
 			continue // a Java using the system's list has the CA
 		}
 		has := map[string]bool{}
 		for _, certificate := range store.Certificates {
-			has[truststore.Fingerprint(certificate)] = true
+			has[Fingerprint(certificate)] = true
 		}
 		missing := []hostreport.MissingRoot{}
 		for fingerprint, file := range read.AddedLocally {
@@ -238,7 +274,7 @@ func addTrustStores(report *hostreport.Report, read *truststore.Result, folders 
 			}
 		}
 		sort.Strings(files)
-		for _, file := range unique(files) {
+		for _, file := range uniqueNames(files) {
 			report.Notes = append(report.Notes, "The CA in "+file+" was added locally but is not in the system trust store, so it is not trusted yet: "+
 				"the store is only remade by update-ca-trust (Red Hat family), update-ca-certificates (Debian, Ubuntu, Alpine, SUSE) or certctl rehash (FreeBSD).")
 		}
@@ -246,7 +282,7 @@ func addTrustStores(report *hostreport.Report, read *truststore.Result, folders 
 }
 
 // unique removes repeats from a sorted list.
-func unique(sorted []string) []string {
+func uniqueNames(sorted []string) []string {
 	result := []string{}
 	for i, item := range sorted {
 		if i == 0 || item != sorted[i-1] {

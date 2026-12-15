@@ -1,6 +1,7 @@
 package subject
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
@@ -399,3 +400,24 @@ type Certificate struct {
 
 func (Algorithm) asset() {}
 func (Key) asset()       {}
+
+// RootCertificate describes a trusted root as a certificate component: a
+// root signs itself, so its issuer is its own subject and its key is the key
+// that signed it. The details are there only for roots that are not in the
+// distribution's list (see hostreport.TrustedRoot).
+func RootCertificate(root hostreport.TrustedRoot) CertificateComponent {
+	key := root.PublicKey
+	return CertificateComponent{
+		Subject:            root.Subject,
+		Issuer:             root.Subject,
+		NotBefore:          root.NotBefore,
+		NotAfter:           root.NotAfter,
+		Key:                key,
+		SignatureAlgorithm: root.SignatureAlgorithm,
+		IssuerKey:          &key,
+		Fingerprint:        root.SHA256Fingerprint,
+		SerialNumber:       root.SerialNumber,
+		SubjectKeyID:       root.SubjectKeyID,
+		Details:            root.Details,
+	}
+}

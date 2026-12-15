@@ -172,7 +172,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyJava(report, f)
 	p.judgeFinders(report, f)
 	p.judgeSubjects(report, f)
-	p.classifyTrustStores(report, f)
 	p.classifyCertificates(report, f)
 	p.classifyFiles(report, f)
 
@@ -230,40 +229,6 @@ func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
 		if s.Present(report) {
 			s.Judge(report, p, hostSubjectFindings{f})
 		}
-	}
-}
-
-// classifyTrustStores classifies the key of every trusted root with the
-// policy's rules for roots, as a root in a server's chain is classified.
-// (A root's own signature is never classified: nothing relies on it.)
-// The same root is often in several stores; it gets one finding, naming
-// them all.
-func (p *Policy) classifyTrustStores(report *hostreport.Report, f *hostFindings) {
-	order := []string{}
-	stores := map[string][]string{}
-	verdicts := map[string]Verdict{}
-	names := map[string]string{}
-	for i := range report.TrustStores {
-		store := &report.TrustStores[i]
-		for k := range store.Roots {
-			root := &store.Roots[k]
-			key := &root.PublicKey
-			// Named as the network scan names a root's key.
-			verdict := p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot,
-				hostreport.KeyText(*key)+" in root CA certificate "+hostreport.RootName(*root),
-				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
-			f.judge(hostreport.PartTrustedRoot, root.SHA256Fingerprint, verdict)
-			fingerprint := root.SHA256Fingerprint
-			if _, seen := verdicts[fingerprint]; !seen {
-				order = append(order, fingerprint)
-				verdicts[fingerprint] = verdict
-				names[fingerprint] = hostreport.RootName(*root) + " (" + hostreport.KeyText(*key) + " key)"
-			}
-			stores[fingerprint] = append(stores[fingerprint], store.Path)
-		}
-	}
-	for _, fingerprint := range order {
-		f.note("Trusted root CA "+names[fingerprint]+" in "+strings.Join(stores[fingerprint], ", "), verdicts[fingerprint])
 	}
 }
 

@@ -10,6 +10,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"strings"
 	"testing"
 
@@ -37,7 +38,7 @@ type hostSample struct {
 var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
-var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true}
+var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true}
@@ -110,6 +111,16 @@ var hostSamples = []hostSample{
 		r.SigningKeys = []hostreport.SigningKey{{
 			Manager: "apt", Name: "Sample Signing Key", Algorithm: "RSA", Bits: 3072, Fingerprint: "0123456789ABCDEF0123456789ABCDEF01234567",
 			TrustedBy: []hostreport.KeySource{{File: "/usr/share/keyrings/sample.gpg"}},
+		}}
+	}},
+	{"trust-stores", "Sample Local Root CA", func(r *hostreport.Report) {
+		r.TrustStores = []hostreport.TrustStore{{
+			Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AlsoAt: []string{}, UsedBy: []string{}, AddedLocally: 1,
+			Roots: []hostreport.TrustedRoot{{
+				Subject: "CN=Sample Local Root CA", SHA256Fingerprint: "00ff", SignatureAlgorithm: "SHA256-RSA",
+				NotBefore: r.ScanStarted.AddDate(-1, 0, 0), NotAfter: r.ScanStarted.AddDate(5, 0, 0),
+				PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 1024}, Source: hostreport.SourceAddedLocally,
+			}},
 		}}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {

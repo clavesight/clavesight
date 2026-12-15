@@ -49,7 +49,9 @@ func (Client) ReadinessProtocol() string { return "" }
 func (Client) Present(report *hostreport.Report) bool { return len(report.SSHClients) > 0 }
 
 // Collect finds each ssh program and reads its settings.
-func (Client) Collect(report *hostreport.Report, root string) { collectClients(report, root) }
+func (Client) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+	collectClients(report, root)
+}
 
 // Readiness gives no parts: see Stacks.
 func (Client) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }

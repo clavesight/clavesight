@@ -34,13 +34,13 @@ const policyProtocol = "host"
 type Subject struct{}
 
 var (
-	_ subject.Host  = Subject{}
-	_ subject.Early = Subject{}
+	_ subject.Host   = Subject{}
+	_ subject.Placed = Subject{}
 )
 
 // Early puts the section before the package list, where the report has
-// always had it (see subject.Early).
-func (Subject) Early() {}
+// always had it (see subject.Placed).
+func (Subject) Place() subject.Place { return subject.PlaceEarly }
 
 func (Subject) Name() string { return Name }
 
@@ -49,7 +49,9 @@ func (Subject) ReadinessProtocol() string { return readinessProtocol }
 func (Subject) Present(report *hostreport.Report) bool { return report.DiskEncryption != nil }
 
 // Collect lists the volumes, on the real Linux or Windows machine only.
-func (Subject) Collect(report *hostreport.Report, root string) { collectDiskEncryption(report, root) }
+func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+	collectDiskEncryption(report, root)
+}
 
 // Readiness gives a part for each volume, and one for what could not be
 // looked at.

@@ -1,0 +1,436 @@
+package truststore
+
+// The trust stores as a subject (see package subject): reading is in
+// collect.go and the reader files; this file judges the roots, draws the
+// TRUST STORES section, finds the files the disk search must note and adds
+// the CBOM components.
+
+import (
+	"fmt"
+	"io/fs"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// Name is the subject's name.
+const Name = "trust-stores"
+
+// The topics the disk search notes files under for the trust stores (see
+// subject.Found): CA bundles that programs carry, and the certificate files
+// of RubyGems' ssl_certs folders. The programs with a list of their own are
+// noted by the finders that know them (libraries, Go programs).
+const (
+	BundleTopic   = "ca-bundle"
+	RubyGemsTopic = "rubygems-certificate"
+)
+
+// The policy's names for the rules the roots are judged by (a test checks
+// they still match the policy's constants).
+const (
+	policyTLS = "tls"
+)
+
+// Subject is the trust stores as a subject. It holds nothing.
+type Subject struct{}
+
+var (
+	_ subject.Host        = Subject{}
+	_ subject.Placed      = Subject{}
+	_ subject.AfterSearch = Subject{}
+	_ subject.Searcher    = Subject{}
+)
+
+// Place says the section is drawn after the OpenSSL configurations, where it
+// always was (see subject.Placed).
+func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
+
+// AfterSearch says it is collected right after the disk search (see
+// subject.AfterSearch).
+func (Subject) AfterSearch() {}
+
+func (Subject) Name() string { return Name }
+
+// ReadinessProtocol is empty: the roots give no readiness answer of their
+// own (there are no post-quantum roots yet).
+func (Subject) ReadinessProtocol() string { return "" }
+
+func (Subject) Present(report *hostreport.Report) bool {
+	return len(report.TrustStores) > 0 || len(report.RefusedCAs) > 0
+}
+
+// Readiness gives no parts.
+func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Search notes the CA bundles and RubyGems certificates the disk search
+// passes, for Collect to read (they are in the containers' folders are not
+// read).
+func (Subject) Search(_ *hostreport.Report, _ string, found subject.Found) subject.Search {
+	return &search{found: found}
+}
+
+// search is the trust stores' part of one disk search.
+type search struct{ found subject.Found }
+
+// ByName never picks a file out: the files noted are also read by others.
+func (*search) ByName(string, string, fs.DirEntry) subject.Outcome { return subject.Continue }
+
+// Inspect notes CA bundles that programs carry, and RubyGems' own
+// certificates for rubygems.org, one file each. Those in containers are not
+// read.
+func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
+	if !entry.Type().IsRegular() || containers.Top(path) != "" {
+		return
+	}
+	if MayBeBundle(path) {
+		s.found.Note(BundleTopic, path)
+	}
+	if IsRubyGemsCertificate(path) {
+		s.found.Note(RubyGemsTopic, path)
+	}
+}
+
+// Finish has nothing to do.
+func (*search) Finish() {}
+
+// Judge classifies the key of every trusted root with the policy's rules for
+// roots, as a root in a server's chain is classified. (A root's own signature
+// is never classified: nothing relies on it.) The same root is often in
+// several stores; it gets one finding, naming them all.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	order := []string{}
+	stores := map[string][]string{}
+	verdicts := map[string]judgement.Verdict{}
+	names := map[string]string{}
+	for i := range report.TrustStores {
+		store := &report.TrustStores[i]
+		for k := range store.Roots {
+			root := &store.Roots[k]
+			key := &root.PublicKey
+			// Named as the network scan names a root's key.
+			verdict := c.ClassifyAs(policyTLS, subject.UseCertificateAuthorityRoot,
+				hostreport.KeyText(*key)+" in root CA certificate "+hostreport.RootName(*root),
+				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+			f.Judge(hostreport.PartTrustedRoot, root.SHA256Fingerprint, verdict)
+			fingerprint := root.SHA256Fingerprint
+			if _, seen := verdicts[fingerprint]; !seen {
+				order = append(order, fingerprint)
+				verdicts[fingerprint] = verdict
+				names[fingerprint] = hostreport.RootName(*root) + " (" + hostreport.KeyText(*key) + " key)"
+			}
+			stores[fingerprint] = append(stores[fingerprint], store.Path)
+		}
+	}
+	for _, fingerprint := range order {
+		f.NoteItem("Trusted root CA "+names[fingerprint]+" in "+strings.Join(stores[fingerprint], ", "), verdicts[fingerprint])
+	}
+}
+
+// Draw shows the trust stores in three tables rather than a
+// block per store, so it is easy to see where one store ends: the stores
+// themselves, the roots that need attention (non-compliant, not covered by
+// the policy, or not CA certificates), and the roots added locally. A root
+// found in several stores is one row naming them all. The full lists of
+// roots, in the JSON, are long and mostly the same on every machine.
+// Draw writes the TRUST STORES section.
+func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	stores, refused, windows := report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows"
+	d.Heading("TRUST STORES")
+	d.Explain("Trusted root certificate authorities.")
+	if len(stores) == 0 {
+		d.Note("(none found)")
+	}
+
+	// One row per store.
+	if len(stores) > 0 {
+		// The long columns last, so the short ones stay together. Each
+		// different note gets a number, given in the KIND column and
+		// explained under the table.
+		rows := [][]string{{"STORE", "KIND", "ROOTS", "NOT IN SYSTEM STORE", "IGNORED", "DEFAULT FOR", "LINKED FROM", "IDENTICAL COPIES"}}
+		notes := []string{}
+		extra := false // some store trusts roots the system store does not
+		for _, store := range stores {
+			kind := store.Kind
+			if store.Note != "" {
+				number := slices.Index(notes, store.Note) + 1
+				if number == 0 {
+					notes = append(notes, store.Note)
+					number = len(notes)
+				}
+				kind += fmt.Sprintf(" (note %d)", number)
+			}
+			copies := []string{}
+			for _, name := range store.AlsoAt {
+				if !slices.Contains(store.Links, name) {
+					copies = append(copies, name)
+				}
+			}
+			roots := fmt.Sprintf("%d", len(store.Roots))
+			if store.AddedLocally > 0 {
+				roots += fmt.Sprintf(" (%d added locally)", store.AddedLocally)
+			}
+			leftOut := []string{}
+			if store.ExpiredLeftOut > 0 {
+				leftOut = append(leftOut, fmt.Sprintf("%d expired", store.ExpiredLeftOut))
+			}
+			if store.NotSelfSignedLeftOut > 0 {
+				leftOut = append(leftOut, fmt.Sprintf("%d not roots", store.NotSelfSignedLeftOut))
+			}
+			notInSystem := ""
+			if store.NotInSystemStore > 0 {
+				notInSystem = fmt.Sprintf("%d", store.NotInSystemStore)
+				extra = true
+			}
+			rows = append(rows, []string{store.Path, kind, roots, notInSystem, strings.Join(leftOut, ", "), strings.Join(store.UsedBy, ", "),
+				strings.Join(store.Links, ", "), strings.Join(copies, ", ")})
+		}
+		d.HeadedTable(2, rows)
+		// The column's explanation straight after the table, before the
+		// numbered notes, so it is read with the table.
+		if extra {
+			d.Note("The NOT IN SYSTEM STORE column is a count of the particular store's roots which " + systemStoreName(stores) + " does not trust. " +
+				"A program using this store trusts them anyway; often it is an old copy that still holds roots the system has since removed, " +
+				"and it will not receive post-quantum roots when the system does. The JSON report names them.")
+		}
+		for i, noteText := range notes {
+			d.Note(fmt.Sprintf("Note %d: %s.", i+1, upperFirst(noteText)))
+		}
+	}
+
+	// The roots needing attention and those added locally, each root once
+	// with every store it is in (matched by fingerprint).
+	type rootRow struct {
+		cells       []string
+		stores      []string
+		fingerprint string
+	}
+	collect := func(wanted func(hostreport.TrustedRoot) (bool, string)) []*rootRow {
+		rows := []*rootRow{}
+		seen := map[string]*rootRow{}
+		for _, store := range stores {
+			for _, root := range store.Roots {
+				want, from := wanted(root)
+				if !want {
+					continue
+				}
+				key := root.SHA256Fingerprint
+				if key == "" {
+					key = root.Subject + "|" + store.Path
+				}
+				if row := seen[key]; row != nil {
+					row.stores = append(row.stores, store.Path)
+					continue
+				}
+				name := root.Subject
+				if root.NotACA {
+					name += " (not a CA certificate: trusted only as itself)"
+				}
+				if len(root.TrustedFor) > 0 {
+					name += " (trusted for " + strings.Join(root.TrustedFor, ", ") + ")"
+				}
+				for _, limit := range root.Limits {
+					name += " (" + limit + ")"
+				}
+				key2 := root.PublicKey
+				verdict := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint)
+				cells := []string{name, certinfo.KeyText(key2.Algorithm, key2.Bits, key2.Curve), formatDate(root.NotAfter), d.RootVerdict(verdict)}
+				if from != "" {
+					cells = append(cells, from)
+				}
+				row := &rootRow{cells: cells, stores: []string{store.Path}, fingerprint: root.SHA256Fingerprint}
+				seen[key] = row
+				rows = append(rows, row)
+			}
+		}
+		return rows
+	}
+	// write writes one table of roots; missingFrom, if given, adds a
+	// last column naming the stores a root is missing from.
+	write := func(title string, columns []string, rows []*rootRow, missingFrom func(*rootRow) string) {
+		d.Gap()
+		d.Label(2, title)
+		if len(rows) == 0 {
+			d.NoteAt(4, "(none found)")
+			return
+		}
+		header := append(columns, "IN STORES")
+		if missingFrom != nil {
+			header = append(header, "NOT IN JAVA STORES")
+		}
+		table := [][]string{header}
+		for _, row := range rows {
+			cells := append(row.cells, strings.Join(row.stores, ", "))
+			if missingFrom != nil {
+				cells = append(cells, missingFrom(row))
+			}
+			table = append(table, cells)
+		}
+		d.HeadedTable(4, table)
+	}
+
+	// The roots whose key fails the policy. Every root key is
+	// quantum-vulnerable today (there are no post-quantum roots yet), so
+	// the policy accepts sound classical ones; those listed here are weak
+	// even without a quantum computer (RSA 1024 bits), so worth removing
+	// now. A root is judged by its key only: its own signature is not
+	// relied on. Only written when there are some.
+	weak := collect(func(root hostreport.TrustedRoot) (bool, string) {
+		c := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
+		return c == "non-compliant" || c == "unclassified", ""
+	})
+	if len(weak) > 0 {
+		write("Non-compliant root certificates (weak keys, breakable without a quantum computer):",
+			[]string{"ROOT", "KEY", "UNTIL", d.VerdictColumn()}, weak, nil)
+	}
+
+	local := collect(func(root hostreport.TrustedRoot) (bool, string) {
+		switch root.Source {
+		case hostreport.SourceAddedLocally:
+			return true, root.AddedFrom
+		case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
+			return true, root.Source
+		}
+		return false, ""
+	})
+	title := "Locally added root certificates:"
+	if windows {
+		title = "Root certificates added locally, by group policy or by Active Directory:"
+	}
+	// The Java stores each root added locally is missing from.
+	missing := map[string][]string{} // fingerprint -> stores
+	for _, store := range stores {
+		for _, m := range store.MissingAddedLocally {
+			missing[m.SHA256Fingerprint] = append(missing[m.SHA256Fingerprint], store.Path)
+		}
+	}
+	var missingFrom func(*rootRow) string
+	if len(missing) > 0 {
+		missingFrom = func(row *rootRow) string { return strings.Join(missing[row.fingerprint], ", ") }
+	}
+	write(title, []string{"ROOT", "KEY", "UNTIL", d.VerdictColumn(), "FROM"}, local, missingFrom)
+	if len(missing) > 0 && len(local) > 0 {
+		hint := ""
+		if windows {
+			hint = " (such as Windows' own, with -Djavax.net.ssl.trustStoreType=Windows-ROOT)"
+		}
+		// Java trusts only its own cacerts file. A distribution's Java
+		// links it to one rebuilt from the system's CAs (Debian's
+		// /etc/ssl/certs/java/cacerts, Red Hat's extracted java/cacerts),
+		// so it gets a root added locally; a Java installed by hand or
+		// bundled with a program has its own copy, which nothing updates.
+		d.NoteAt(4, "The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its own store (cacerts): "+
+			"a Java from the distribution uses one rebuilt from the system's root certificates, so it has the root, but a Java installed by hand "+
+			"or bundled with a program has its own copy, which nothing updates. Java programs using these stores will not trust the root: "+
+			"import it into them with keytool, or have the program use a store that has it"+hint+".")
+	}
+
+	if len(refused) > 0 {
+		d.Gap()
+		d.Label(2, "Disabled root certificates:")
+		rows := [][]string{}
+		for _, r := range refused {
+			rows = append(rows, []string{r.Path + ":", withNote(fmt.Sprintf("%d", r.Count), r.Note)})
+		}
+		d.Table(4, rows)
+	}
+}
+
+// systemStoreName names the system's own store for the NOT IN SYSTEM
+// STORE note: its path when there is one store of that kind, otherwise
+// "the system store".
+func systemStoreName(stores []hostreport.TrustStore) string {
+	paths := []string{}
+	for _, store := range stores {
+		if store.Kind == hostreport.TrustStoreSystem {
+			paths = append(paths, store.Path)
+		}
+	}
+	if len(paths) == 1 {
+		return "the system store (" + paths[0] + ")"
+	}
+	return "the system store"
+}
+
+// AddToCBOM describes the trust stores on the machine's component (one
+// clavesight:trust-store property each, and the refused CAs), and adds a
+// certificate component for every trusted root. All of them, not only the
+// weak ones: an inventory must answer questions such as "which machines
+// still trust this CA?" when a CA is distrusted. In an environment CBOM
+// each root is one component, shared by every host that trusts it, so the
+// long lists cost little there.
+//
+// The certificate component holds only facts about the certificate, so the
+// environment CBOM can share it between hosts and with the servers whose
+// chains lead to it. A root with something more to say on this machine
+// (added locally, from Group Policy, trusted only for some uses, not a CA)
+// also gets a clavesight:trusted-root property of the host, naming its store.
+// A plain root from the operating system's list gets none: hundreds of
+// identical lines would say nothing the host's dependencies do not, and the
+// JSON report says which stores hold it.
+func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	for _, store := range report.TrustStores {
+		text := fmt.Sprintf("%s (%s): %d roots, %d added locally, %d expired and %d not self-signed left out",
+			store.Path, store.Kind, len(store.Roots), store.AddedLocally, store.ExpiredLeftOut, store.NotSelfSignedLeftOut)
+		if len(store.AlsoAt) > 0 {
+			text += "; same list at " + strings.Join(store.AlsoAt, ", ")
+		}
+		if len(store.UsedBy) > 0 {
+			text += "; default for " + strings.Join(store.UsedBy, ", ")
+		}
+		b.AddMachineProperty(subject.Property{Name: "clavesight:trust-store", Value: text})
+
+		for _, root := range store.Roots {
+			ref := b.AddCertificate(subject.RootCertificate(root))
+			plain := root.Source == hostreport.SourceDistribution && len(root.TrustedFor) == 0 && len(root.Limits) == 0 && !root.NotACA
+			if plain {
+				continue
+			}
+			text := ref + " in " + store.Path
+			switch root.Source {
+			case hostreport.SourceAddedLocally:
+				text += "; added locally from " + root.AddedFrom
+			case hostreport.SourceGroupPolicy, hostreport.SourceActiveDirectory:
+				text += "; from " + root.Source
+			}
+			if len(root.TrustedFor) > 0 {
+				text += "; trusted for " + strings.Join(root.TrustedFor, ", ")
+			}
+			for _, limit := range root.Limits {
+				text += "; " + limit
+			}
+			if root.NotACA {
+				text += "; not a CA certificate, trusted only as itself"
+			}
+			b.AddMachineProperty(subject.Property{Name: "clavesight:trusted-root", Value: text})
+		}
+	}
+	for _, refused := range report.RefusedCAs {
+		b.AddMachineProperty(subject.Property{Name: "clavesight:refused-cas",
+			Value: fmt.Sprintf("%s: %d", refused.Path, refused.Count)})
+	}
+}
+
+// formatDate writes a date as the reports do: 2026-12-13.
+func formatDate(t time.Time) string { return t.UTC().Format("2006-01-02") }
+
+// withNote adds a note in brackets after a value.
+func withNote(value, note string) string {
+	if note == "" {
+		return value
+	}
+	return value + " (" + note + ")"
+}
+
+// upperFirst makes the first letter a capital.
+func upperFirst(words string) string {
+	if words == "" {
+		return words
+	}
+	return strings.ToUpper(words[:1]) + words[1:]
+}

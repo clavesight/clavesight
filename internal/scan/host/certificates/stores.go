@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // StoreCertificate is one certificate in one of the machine's other

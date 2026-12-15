@@ -49,7 +49,9 @@ func (Subject) Present(report *hostreport.Report) bool { return report.VPN != ni
 
 // Collect reads the settings. It needs the FIPS mode and Libreswan's
 // package, so it runs after both are in the report.
-func (Subject) Collect(report *hostreport.Report, root string) { collectVPN(report, root) }
+func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+	collectVPN(report, root)
+}
 
 // Readiness gives a part for each connection and tunnel, and each file
 // that could not be read.

@@ -2,6 +2,7 @@ package hostscan
 
 import (
 	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // collection holds what one part of the host scan finds for a later part
@@ -18,15 +19,13 @@ import (
 // Scan makes one and passes it to the functions that fill or read it, so
 // each function's arguments say whether it needs it.
 type collection struct {
-	// caBundles are the CA bundle files the disk search found, read with
-	// the trust stores (truststore.go).
-	caBundles []string
 	// notes are the files the finders noted for later stages, by topic (the
 	// Go programs that carry Go's fallback list of root certificates, for
 	// the trust stores).
 	notes map[string][]string
-	// rubyCerts are the certificate files of RubyGems' ssl_certs folders.
-	rubyCerts []string
+	// kept are the values parts of the scan leave for each other
+	// (subject.Workspace).
+	kept map[string]any
 
 	// inventoryFiles are the certificate and private key files the disk
 	// search found, read by diskcerts.go once the trust stores and the
@@ -51,5 +50,18 @@ func newCollection() *collection {
 		inventoryLeftOut: map[string]int{},
 		containerRuns:    map[string]*running.Result{},
 		notes:            map[string][]string{},
+		kept:             map[string]any{},
 	}
 }
+
+// The collection is the scan's workspace (subject.Workspace).
+var _ subject.Workspace = (*collection)(nil)
+
+// Notes gives the files noted under a topic.
+func (c *collection) Notes(topic string) []string { return c.notes[topic] }
+
+// Keep leaves a value for a later part of the scan.
+func (c *collection) Keep(key string, value any) { c.kept[key] = value }
+
+// Kept gives back what Keep was given, or nil.
+func (c *collection) Kept(key string) any { return c.kept[key] }

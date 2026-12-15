@@ -3,6 +3,7 @@ package hostscan
 import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 	"net"
 	"os"
 	"runtime"
@@ -101,7 +102,7 @@ func Scan(options Options) *hostreport.Report {
 	// The subjects that are collected early (subject.Prior).
 	for _, s := range list.Hosts() {
 		if _, prior := s.(subject.Prior); prior {
-			s.Collect(report, options.root)
+			s.Collect(report, options.root, found)
 		}
 	}
 	collectJava(report, options.root)
@@ -117,7 +118,13 @@ func Scan(options Options) *hostreport.Report {
 	// The trust stores (truststore.go), after the Java installations
 	// (also those the disk search found), whose own lists are among them;
 	// a root is expired if it was when the scan started.
-	trusted := collectTrustStores(report, found, options.root, started)
+	// The subjects collected right after it (the trust stores).
+	for _, s := range list.Hosts() {
+		if _, after := s.(subject.AfterSearch); after {
+			s.Collect(report, options.root, found)
+		}
+	}
+	trusted := truststore.Pool(found)
 	collectCertificates(report, found, options.root, trusted, started)     // certificates.go
 	collectCertificateFiles(report, found, options.root, trusted, started) // diskcerts.go: needs both
 	collectStoreCertificates(report, trusted, started)                     // storecerts.go: Windows only
@@ -125,8 +132,10 @@ func Scan(options Options) *hostreport.Report {
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
 	for _, s := range list.Hosts() {
-		if _, prior := s.(subject.Prior); !prior {
-			s.Collect(report, options.root)
+		_, prior := s.(subject.Prior)
+		_, after := s.(subject.AfterSearch)
+		if !prior && !after {
+			s.Collect(report, options.root, found)
 		}
 	}
 	// The security chip, only on the real machine.

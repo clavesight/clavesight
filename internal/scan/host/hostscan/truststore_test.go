@@ -19,7 +19,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // testCA is a sample certificate and its key.
@@ -163,7 +163,7 @@ func TestWindowsTrustStoreDetails(t *testing.T) {
 				Windows:      map[string]truststore.WindowsDetails{truststore.Fingerprint(gpo.certificate): {Source: hostreport.SourceGroupPolicy}}},
 		}}
 	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{}}
-	addTrustStores(report, read, nil, nil, time.Now())
+	truststore.AddToReport(report, read, nil, nil, time.Now())
 
 	if len(report.TrustStores) != 2 || report.TrustStores[0].AddedLocally != 1 || report.TrustStores[1].AddedLocally != 0 {
 		t.Fatalf("stores: %+v", report.TrustStores)
@@ -199,7 +199,7 @@ func TestRootWithoutBasicConstraints(t *testing.T) {
 	read := &truststore.Result{AddedLocally: map[string]string{},
 		Stores: []truststore.Store{{Kind: truststore.KindSystem, Path: "/bundle", Certificates: []*x509.Certificate{old, server}}}}
 	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{}}
-	addTrustStores(report, read, nil, nil, time.Now())
+	truststore.AddToReport(report, read, nil, nil, time.Now())
 	roots := report.TrustStores[0].Roots
 	if roots[0].NotACA || !roots[1].NotACA {
 		t.Errorf("old root not a CA: %v, server not a CA: %v", roots[0].NotACA, roots[1].NotACA)
@@ -225,7 +225,7 @@ func TestJavaMissingLocalCA(t *testing.T) {
 		}}
 	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{},
 		Java: []hostreport.Java{{Path: "/opt/java"}, {Path: "/usr/lib/jvm/system-java"}}}
-	addTrustStores(report, read, nil, nil, time.Now())
+	truststore.AddToReport(report, read, nil, nil, time.Now())
 
 	// Only the Java with its own list lacks the CA, recorded on that store
 	// (not as a note).
@@ -266,7 +266,7 @@ func TestJavaStoreDrift(t *testing.T) {
 				Certificates: []*x509.Certificate{shared.certificate, dropped.certificate}},
 		}}
 	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{}}
-	addTrustStores(report, read, nil, nil, time.Now())
+	truststore.AddToReport(report, read, nil, nil, time.Now())
 	java := report.TrustStores[len(report.TrustStores)-1]
 	if java.Path != "/etc/ssl/certs/java/cacerts" || java.NotInSystemStore != 1 {
 		t.Fatalf("Java store: %+v", java)

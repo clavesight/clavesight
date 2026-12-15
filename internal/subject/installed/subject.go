@@ -37,7 +37,7 @@ func (Subject) Name() string { return Name }
 func (Subject) ReadinessProtocol() string { return "" }
 
 // Collect does nothing: see the package comment.
-func (Subject) Collect(*hostreport.Report, string) {}
+func (Subject) Collect(*hostreport.Report, string, subject.Workspace) {}
 
 func (Subject) Present(report *hostreport.Report) bool { return len(report.Packages) > 0 }
 

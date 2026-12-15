@@ -32,7 +32,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/scan/host/truststore"
 	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -95,6 +94,11 @@ func newDiskVisitor(report *hostreport.Report, found *collection, root string) *
 	}
 	for _, finder := range list.Finders() {
 		if searcher, ok := finder.(subject.Searcher); ok {
+			d.searches = append(d.searches, searcher.Search(report, root, d))
+		}
+	}
+	for _, host := range list.Hosts() { // the host subjects' parts (the trust stores' CA bundles)
+		if searcher, ok := host.(subject.Searcher); ok {
 			d.searches = append(d.searches, searcher.Search(report, root, d))
 		}
 	}
@@ -202,19 +206,10 @@ func (d *diskVisitor) collectForLater(path string, entry fs.DirEntry) {
 	if !entry.Type().IsRegular() {
 		return
 	}
-	// CA bundles that programs carry (truststore.AddBundles). Those in
-	// containers are not read.
-	if truststore.MayBeBundle(path) && containers.Top(path) == "" {
-		d.found.caBundles = append(d.found.caBundles, path)
-	}
 	// Certificate and private key files, for the inventory (diskcerts.go):
 	// read once the trust stores are known.
 	if mayBeInventoryFile(path) {
 		addInventoryFile(d.found, path)
-	}
-	// RubyGems' own certificates for rubygems.org, one file each.
-	if truststore.IsRubyGemsCertificate(path) && containers.Top(path) == "" {
-		d.found.rubyCerts = append(d.found.rubyCerts, path)
 	}
 }
 

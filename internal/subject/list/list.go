@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/signingkeys"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/tls"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 	"github.com/clavesight/clavesight/internal/subject/wincrypto"
@@ -79,6 +80,7 @@ var finders = []subject.Finder{
 var hosts = []subject.Host{
 	installed.Subject{},
 	signingkeys.Subject{},
+	truststore.Subject{},
 	disk.Subject{},
 	cryptopolicy.Subject{},
 	openssh.Server{},
