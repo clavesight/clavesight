@@ -46,6 +46,8 @@ var (
 	}
 	clientOptions = []offers{
 		meets[subject.Ranked]("Ranked"),
+		meets[subject.StreamListener]("StreamListener"),
+		meets[subject.DatagramListener]("DatagramListener"),
 	}
 	hostOptions = []offers{
 		meets[subject.Placed]("Placed"),
@@ -98,8 +100,8 @@ var offered = map[string]map[string][]string{
 	},
 	"clients": {
 		"tls": {"Ranked"},
-		"ssh": {"Ranked"},
-		"ike": {"Ranked"},
+		"ssh": {"Ranked", "StreamListener"},
+		"ike": {"Ranked", "DatagramListener"},
 	},
 	"hosts": {
 		"packages":             {"Referring"},

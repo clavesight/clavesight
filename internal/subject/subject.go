@@ -1,6 +1,8 @@
 package subject
 
 import (
+	"bufio"
+	"io"
 	"io/fs"
 	"time"
 
@@ -228,6 +230,73 @@ type Client interface {
 	AddToCBOM(report *netreport.Client, b CBOM)
 }
 
+// StreamListener is a client subject that listening mode reads over TCP
+// itself (TLS is read by the listener, which also handles STARTTLS). Its
+// Name is what -protocol takes and the report's Protocol says.
+type StreamListener interface {
+	Client
+
+	// ClientStart is how the client's first message starts ("SSH-"), at
+	// most 8 bytes, and the sentence the report gives when a client was
+	// recognised by it.
+	ClientStart() (start, detected string)
+
+	// SilentReason is the sentence the report gives when a client that
+	// sends nothing is taken to speak this protocol; "" if it never is.
+	// Only one subject may give one.
+	SilentReason() string
+
+	// ReadClient reads what the client offers from in, answering on out if
+	// the protocol needs that, and puts it in the subject's part of the
+	// report.
+	ReadClient(report *netreport.Client, in *bufio.Reader, out io.Writer)
+}
+
+// DatagramListener is a client subject that listening mode reads over UDP.
+// Its Name is what -protocol takes and the report's Protocol says.
+type DatagramListener interface {
+	Client
+
+	// ClientsName is what the program calls the clients it waits for
+	// ("IKE (VPN)").
+	ClientsName() string
+
+	// UDPPorts are the ports on which this protocol is assumed when none is
+	// given, and PortReason the sentence the report then gives.
+	UDPPorts() []string
+	PortReason() string
+
+	// Conversation says which attempt a datagram belongs to, so that a
+	// message sent again is answered again but reported once; "" if it
+	// cannot tell.
+	Conversation(datagram []byte) string
+
+	// ReadDatagram reads a client's first message into the subject's part
+	// of the report, and gives the reply to send (nil for none).
+	ReadDatagram(report *netreport.Client, datagram []byte) (reply []byte)
+}
+
+// MachineAnswer describes an answer of its own that a host subject gives
+// about a machine, beside TLS and SSH: the VPN settings', for example. The
+// reports show every such answer without knowing which subjects there are.
+type MachineAnswer struct {
+	// Protocol is what the answer's readiness parts carry ("VPN"). It is
+	// kept in saved results, so it never changes.
+	Protocol string
+
+	// Label is what the reports call it ("Data at rest").
+	Label string
+
+	// HarvestNow is true if the answer is about traffic that can be
+	// recorded today and read later. Such an answer counts in the machine's
+	// overall answer, beside TLS and SSH.
+	HarvestNow bool
+
+	// Information is true for an answer the reports show in a way of their
+	// own and never count (the machine's certificates).
+	Information bool
+}
+
 // Host is one section of the machine's host report (hostreport.Report),
 // for example the VPN settings.
 type Host interface {
@@ -249,15 +318,15 @@ type Host interface {
 
 	// Readiness gives the subject's parts of the machine's post-quantum
 	// readiness: one for each thing that is or is not ready. Every part
-	// carries the subject's ReadinessProtocol.
+	// carries the Protocol of the subject's ReadinessAnswer.
 	Readiness(report *hostreport.Report) []hostreport.PQPart
 
-	// ReadinessProtocol names the machine's summary answer the parts
-	// belong to ("VPN"): the machine's answer for it is worked out from
-	// the parts that carry the name. It is "" for a subject whose parts
-	// belong to an answer worked out with the libraries' (see Stacked),
-	// which then returns no parts from Readiness.
-	ReadinessProtocol() string
+	// ReadinessAnswer describes the answer of the machine's summary that
+	// the parts make up ("VPN"). It is the zero value for a subject with no
+	// answer of its own: one whose parts belong to an answer worked out
+	// with the libraries' (see Stacked), which then returns no parts from
+	// Readiness.
+	ReadinessAnswer() MachineAnswer
 
 	// Draw writes the subject's section of the host report. v is the
 	// machine's verdicts (never nil), r its readiness (may be nil).
@@ -405,8 +474,8 @@ type Workspace interface {
 // machine's TLS and SSH answers are worked out from every such part
 // together (the libraries' too), after looking at which were in use, so
 // these parts are gathered with theirs instead of being added later by
-// Readiness. A Stacked host subject returns no parts from Readiness and ""
-// from ReadinessProtocol.
+// Readiness. A Stacked host subject returns no parts from Readiness and the
+// zero MachineAnswer from ReadinessAnswer.
 type Stacked interface {
 	// Stacks gives the parts, each with the protocol ("TLS" or "SSH") it
 	// counts towards. It is asked whether or not the subject is Present:

@@ -62,9 +62,9 @@ func (Server) Shown() subject.Shown {
 			" allows SSH server cipher: ", " allows SSH server MAC: "}}
 }
 
-// ReadinessProtocol is empty: the server's part counts towards the SSH
+// ReadinessAnswer is empty: the server's part counts towards the SSH
 // answer, which is worked out with the libraries' (see subject.Stacked).
-func (Server) ReadinessProtocol() string { return "" }
+func (Server) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Server) Present(report *hostreport.Report) bool { return len(report.SSHServers) > 0 }
 

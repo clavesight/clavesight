@@ -32,8 +32,8 @@ var (
 
 func (Subject) Name() string { return Name }
 
-// ReadinessProtocol is empty: it gives no readiness parts.
-func (Subject) ReadinessProtocol() string { return "" }
+// ReadinessAnswer is empty: it gives no readiness parts.
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool { return report.WindowsCrypto != nil }
 

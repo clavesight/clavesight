@@ -50,8 +50,8 @@ func (Subject) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"Certificate file ", "Certificate in Windows store ", "Private key file "}}
 }
 
-// ReadinessProtocol is empty: the inventory gives no readiness answer.
-func (Subject) ReadinessProtocol() string { return "" }
+// ReadinessAnswer is empty: the inventory gives no readiness answer.
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 // Readiness gives no parts: none of this changes the machine's answers.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }

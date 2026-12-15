@@ -54,9 +54,9 @@ func (Subject) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"Trusted root CA "}}
 }
 
-// ReadinessProtocol is empty: the roots give no readiness answer of their
+// ReadinessAnswer is empty: the roots give no readiness answer of their
 // own (there are no post-quantum roots yet).
-func (Subject) ReadinessProtocol() string { return "" }
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool {
 	return len(report.TrustStores) > 0 || len(report.RefusedCAs) > 0

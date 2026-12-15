@@ -6,9 +6,11 @@
 //
 // This is the server scan turned round. A client lists everything it
 // supports in its first message, so there is nothing to probe: each
-// connection is read once, described, and refused. The decoding is done by
-// the protocol packages (tlsscan.ScanClient and ssh.ScanClient), using
-// the same tables and the same security policy as the server scan.
+// connection is read once, described, and refused. TLS is decoded by
+// tlsscan.ScanClient; every other protocol is a client subject that says how
+// it is recognised and read (subject.StreamListener), so this package names
+// none of them. The same tables and security policy are used as in the
+// server scan.
 //
 // Clients are handled one at a time, in the order they connect. Others
 // wait in the operating system's queue meanwhile, which is fine for the
@@ -19,9 +21,9 @@
 // the server's part of the conversation up to "go ahead with TLS"
 // (starttls.Accept), then reads the ClientHello as for any TLS client.
 //
-// IPsec VPN clients (IKE) use UDP, which has no connections, so they have
-// their own loop, ServeIKE: each message is read, decoded by
-// ike.ScanClient, and answered with "no proposal chosen".
+// Some clients, such as IPsec VPN clients (IKE), use UDP, which has no
+// connections, so they have their own loop, ServeUDP: each message is read
+// and answered by the protocol's subject (subject.DatagramListener).
 package listener
 
 import (
@@ -31,6 +33,7 @@ import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,23 +42,53 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
-	"github.com/clavesight/clavesight/internal/subject/ike"
-	"github.com/clavesight/clavesight/internal/subject/ssh"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Protocol names accepted in Options.Protocol.
 const (
 	ProtocolAuto = scanner.ProtocolAuto
 	ProtocolTLS  = scanner.ProtocolTLS
-	ProtocolSSH  = "ssh" // the ssh subject (listening mode reads SSH clients itself)
-	ProtocolIKE  = "ike" // over UDP: see ServeIKE (the ike subject reads the clients)
 )
 
+// clientSubjects are the protocols that say themselves how to listen for
+// them. (A variable so that a test can add a made-up one.)
+var clientSubjects = list.All().Clients
+
+// streamListeners are those read over TCP.
+func streamListeners() []subject.StreamListener {
+	found := []subject.StreamListener{}
+	for _, client := range clientSubjects {
+		if listener, ok := client.(subject.StreamListener); ok {
+			found = append(found, listener)
+		}
+	}
+	return found
+}
+
+// datagramListeners are those read over UDP.
+func datagramListeners() []subject.DatagramListener {
+	found := []subject.DatagramListener{}
+	for _, client := range clientSubjects {
+		if listener, ok := client.(subject.DatagramListener); ok {
+			found = append(found, listener)
+		}
+	}
+	return found
+}
+
 // AllProtocols lists every value Options.Protocol accepts, for help text
-// and checking the command line: auto, tls, ssh and the STARTTLS
-// protocols (smtp, imap and so on).
+// and checking the command line: auto, tls, the client subjects (ssh, ike)
+// and the STARTTLS protocols (smtp, imap and so on).
 func AllProtocols() []string {
-	all := []string{ProtocolAuto, ProtocolTLS, ProtocolSSH, ProtocolIKE}
+	all := []string{ProtocolAuto, ProtocolTLS}
+	for _, client := range clientSubjects {
+		_, stream := client.(subject.StreamListener)
+		_, datagram := client.(subject.DatagramListener)
+		if stream || datagram {
+			all = append(all, client.Name())
+		}
+	}
 	for _, protocol := range starttls.Protocols {
 		if starttls.CanAccept(protocol) { // not those only scanning knows
 			all = append(all, protocol)
@@ -64,11 +97,34 @@ func AllProtocols() []string {
 	return all
 }
 
+// udpListener gives the subject that reads this protocol over UDP: the one
+// named, or in automatic mode the one whose usual port this is.
+func udpListener(protocol, port string) (subject.DatagramListener, bool) {
+	for _, listener := range datagramListeners() {
+		if protocol == listener.Name() ||
+			(protocol == ProtocolAuto || protocol == "") && slices.Contains(listener.UDPPorts(), port) {
+			return listener, true
+		}
+	}
+	return nil, false
+}
+
 // UsesUDP says whether listening for this protocol on this port needs a
-// UDP socket (and ServeIKE) rather than TCP (and Serve): when the protocol
-// is "ike", or "auto" on IKE's ports, 500 and 4500.
+// UDP socket (and ServeUDP) rather than TCP (and Serve): when the protocol
+// is one read over UDP, or "auto" on such a protocol's ports (IKE's are 500
+// and 4500).
 func UsesUDP(protocol string, port string) bool {
-	return protocol == ProtocolIKE || (protocol == ProtocolAuto || protocol == "") && (port == "500" || port == "4500")
+	_, found := udpListener(protocol, port)
+	return found
+}
+
+// ClientsName is what the program says it is waiting for on a UDP socket
+// ("IKE (VPN)").
+func ClientsName(protocol, port string) string {
+	if listener, found := udpListener(protocol, port); found {
+		return listener.ClientsName()
+	}
+	return protocol
 }
 
 // isSupported says whether Options.Protocol may be this value.
@@ -103,7 +159,8 @@ var detectionWait = 2 * time.Second
 // Options says how to handle clients.
 type Options struct {
 	// Protocol is "auto" (work it out from what the client sends first,
-	// or from the port), "tls", "ssh", or a STARTTLS protocol such as
+	// or from the port), "tls", a client subject's name such as "ssh", or
+	// a STARTTLS protocol such as
 	// "smtp" (see AllProtocols).
 	Protocol string
 
@@ -142,8 +199,10 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 	if !isSupported(options.Protocol) {
 		return fmt.Errorf("listening mode does not support the protocol %q (use one of: %s)", options.Protocol, strings.Join(AllProtocols(), ", "))
 	}
-	if options.Protocol == ProtocolIKE {
-		return errors.New("IKE uses UDP: listen with a UDP socket and ServeIKE")
+	for _, udp := range datagramListeners() {
+		if options.Protocol == udp.Name() {
+			return errors.New(strings.ToUpper(udp.Name()) + " uses UDP: listen with a UDP socket and ServeUDP")
+		}
 	}
 	_, listeningPort, _ := net.SplitHostPort(listener.Addr().String())
 
@@ -226,9 +285,13 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 	case protocol == ProtocolTLS:
 		report.Protocol = protocol
 		report.TLS = tlsscan.ScanClient(reader, conn)
-	case protocol == ProtocolSSH:
-		report.Protocol = protocol
-		report.SSH = ssh.ScanClient(reader, conn)
+	default:
+		for _, listener := range streamListeners() {
+			if listener.Name() == protocol {
+				report.Protocol = protocol
+				listener.ReadClient(report, reader, conn)
+			}
+		}
 	}
 	return report
 }
@@ -251,7 +314,8 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 //     other port, it is taken to be an SSH client waiting for the server's
 //     banner (as PuTTY does).
 //
-// It returns the protocol (tls, ssh, or a STARTTLS protocol such as smtp)
+// It returns the protocol (tls, a client subject's such as ssh, or a
+// STARTTLS protocol such as smtp)
 // and a sentence saying how it was decided.
 func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listeningPort string) (string, string, error) {
 	if chosen != ProtocolAuto {
@@ -267,7 +331,12 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 			return protocol, fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use -protocol to override",
 				listeningPort, strings.ToUpper(protocol)), nil
 		}
-		return ProtocolSSH, "the client sent nothing at first, as SSH clients that wait for the server's banner do; use -protocol for other clients that wait for a greeting (smtp, imap, pop3, ftp, mysql)", nil
+		for _, listener := range streamListeners() {
+			if reason := listener.SilentReason(); reason != "" {
+				return listener.Name(), reason, nil
+			}
+		}
+		return "", "not recognised", fmt.Errorf("the client sent nothing; give its protocol with -protocol")
 	case err != nil:
 		return "", "client closed the connection before sending anything", fmt.Errorf("the client sent nothing: %v", err)
 	case first[0] == 22 || first[0]&0x80 != 0:
@@ -284,9 +353,12 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	// detection deadline) and returns what it has.
 	start, _ := reader.Peek(8)
 	text := string(start)
+	for _, listener := range streamListeners() {
+		if prefix, detected := listener.ClientStart(); prefix != "" && strings.HasPrefix(text, prefix) {
+			return listener.Name(), detected, nil
+		}
+	}
 	switch {
-	case strings.HasPrefix(text, "SSH-"):
-		return ProtocolSSH, "detected from the client's banner (SSH)", nil
 	case strings.HasPrefix(text, "<?xml") || strings.HasPrefix(text, "<stream"):
 		return starttls.XMPP, "detected from the client's first message (an XMPP stream opening)", nil
 	case len(start) == 8 && binary.BigEndian.Uint32(start[0:4]) == 8 && isPostgresRequest(binary.BigEndian.Uint32(start[4:8])):
@@ -303,27 +375,38 @@ func isPostgresRequest(code uint32) bool {
 }
 
 // ---------------------------------------------------------------------------
-// IKE (UDP)
+// UDP
 // ---------------------------------------------------------------------------
 
-// ServeIKE reads IKE clients' first messages from a UDP socket, answers
-// each with "no proposal chosen", and calls handle with the report on each
-// client. It returns after Count clients (nil error), when handle returns
-// an error, or when the socket fails.
+// ServeUDP reads clients' first messages from a UDP socket, answers each as
+// its protocol's subject says (IKE: "no proposal chosen"), and calls handle
+// with the report on each client. It returns after Count clients (nil
+// error), when handle returns an error, or when the socket fails.
 //
 // UDP can lose messages, so clients send their first message again if no
-// answer comes. A repeat (same initiator SPI) is answered again but not
+// answer comes. A repeat (same conversation) is answered again but not
 // reported again.
-func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Client) error) error {
+func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Client) error) error {
 	if options.Policy == nil {
 		options.Policy = policy.Default(list.All())
 	}
+	_, port, _ := net.SplitHostPort(conn.LocalAddr().String())
+	listener, found := udpListener(options.Protocol, port)
 	how := "chosen by user"
-	if options.Protocol != ProtocolIKE {
-		how = "guessed from the port number (IKE uses UDP); use -protocol to override"
+	if !found {
+		// Any port may be served in automatic mode: the first UDP
+		// protocol is assumed.
+		all := datagramListeners()
+		if len(all) == 0 {
+			return errors.New("no protocol is read over UDP")
+		}
+		listener = all[0]
+	}
+	if options.Protocol != listener.Name() {
+		how = listener.PortReason()
 	}
 
-	answered := map[string][]byte{} // initiator SPI -> the reply sent
+	answered := map[string][]byte{} // conversation -> the reply sent
 	buffer := make([]byte, 65536)
 	for handled := 0; options.Count == 0 || handled < options.Count; {
 		n, client, err := conn.ReadFrom(buffer)
@@ -333,27 +416,26 @@ func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		datagram := append([]byte{}, buffer[:n]...)
 
 		// A repeat of a message already answered?
-		spi := ike.InitiatorSPI(datagram)
-		if reply, found := answered[spi]; found && spi != "" {
+		conversation := listener.Conversation(datagram)
+		if reply, found := answered[conversation]; found && conversation != "" {
 			if reply != nil {
 				_, _ = conn.WriteTo(reply, client)
 			}
 			continue
 		}
 
-		ikeReport, reply := ike.ScanClient(datagram)
+		report := newReport(conn.LocalAddr().String(), client, options.Policy)
+		report.Protocol = listener.Name()
+		report.ProtocolDetection = how
+		reply := listener.ReadDatagram(report, datagram)
 		if reply != nil {
 			_, _ = conn.WriteTo(reply, client)
 		}
 		if len(answered) > 1000 {
 			answered = map[string][]byte{} // forget old attempts now and then
 		}
-		answered[spi] = reply
+		answered[conversation] = reply
 
-		report := newReport(conn.LocalAddr().String(), client, options.Policy)
-		report.Protocol = ProtocolIKE
-		report.ProtocolDetection = how
-		report.IKE = ikeReport
 		report.Verdicts = options.Policy.JudgeClient(report)
 		handled++
 		if err := handle(report); err != nil {

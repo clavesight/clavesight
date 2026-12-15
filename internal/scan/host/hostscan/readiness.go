@@ -85,7 +85,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	for _, s := range list.All().Hosts { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			r.Parts = append(r.Parts, s.Readiness(report)...)
-			if protocol := s.ReadinessProtocol(); protocol != "" {
+			if protocol := s.ReadinessAnswer().Protocol; protocol != "" {
 				r.SetAnswer(protocol, overall(r.Parts, protocol, false))
 			}
 		}

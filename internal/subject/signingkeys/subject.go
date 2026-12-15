@@ -53,8 +53,8 @@ func (Subject) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures"}}
 }
 
-// ReadinessProtocol is empty: the keys give no readiness answer of their own.
-func (Subject) ReadinessProtocol() string { return "" }
+// ReadinessAnswer is empty: the keys give no readiness answer of their own.
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool {
 	return len(report.SigningKeys) > 0 || len(report.UnsignedRepositories) > 0 ||

@@ -331,7 +331,7 @@ func listen(address string, options listener.Options, format string, compact boo
 		return writeClient(os.Stdout, report, format, compact)
 	}
 
-	// Open the socket: IKE (VPN) clients use UDP; everything else TCP.
+	// Open the socket: some clients (IKE, for VPNs) use UDP; the rest TCP.
 	var socket io.Closer
 	var serve func() error
 	_, port, _ := net.SplitHostPort(address)
@@ -341,8 +341,8 @@ func listen(address string, options listener.Options, format string, compact boo
 			return err
 		}
 		socket = udp
-		serve = func() error { return listener.ServeIKE(udp, options, printReport) }
-		fmt.Fprintf(os.Stderr, "Listening for IKE (VPN) clients on UDP %s %s...\n", udp.LocalAddr(), waitingFor)
+		serve = func() error { return listener.ServeUDP(udp, options, printReport) }
+		fmt.Fprintf(os.Stderr, "Listening for %s clients on UDP %s %s...\n", listener.ClientsName(options.Protocol, port), udp.LocalAddr(), waitingFor)
 	} else {
 		tcp, err := net.Listen("tcp", address)
 		if err != nil {

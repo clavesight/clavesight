@@ -54,9 +54,9 @@ func (Client) Shown() subject.Shown {
 		Contains: []string{" allows SSH client key exchange: ", " allows SSH client cipher: ", " allows SSH client MAC: "}}
 }
 
-// ReadinessProtocol is empty: the client's part counts towards the SSH
+// ReadinessAnswer is empty: the client's part counts towards the SSH
 // answer, which is worked out with the libraries' (see subject.Stacked).
-func (Client) ReadinessProtocol() string { return "" }
+func (Client) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Client) Present(report *hostreport.Report) bool { return len(report.SSHClients) > 0 }
 

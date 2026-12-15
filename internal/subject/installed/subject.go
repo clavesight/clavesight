@@ -39,9 +39,9 @@ func (Subject) MachineRefs() []subject.MachineRef {
 
 func (Subject) Name() string { return Name }
 
-// ReadinessProtocol is empty: the packages give no readiness part (the
+// ReadinessAnswer is empty: the packages give no readiness part (the
 // libraries they own do).
-func (Subject) ReadinessProtocol() string { return "" }
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 // Collect does nothing: see the package comment.
 func (Subject) Collect(*hostreport.Report, string, subject.Workspace) {}

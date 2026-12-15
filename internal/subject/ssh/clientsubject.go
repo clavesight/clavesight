@@ -6,6 +6,8 @@ package ssh
 // server (JudgeSymmetric, SymmetricAssets, KeyExchangeAnswer, layout).
 
 import (
+	"bufio"
+	"io"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -20,11 +22,29 @@ import (
 type ClientSubject struct{}
 
 var (
-	_ subject.Client = ClientSubject{}
-	_ subject.Ranked = ClientSubject{}
+	_ subject.Client         = ClientSubject{}
+	_ subject.Ranked         = ClientSubject{}
+	_ subject.StreamListener = ClientSubject{}
 )
 
 func (ClientSubject) Name() string { return Name }
+
+// ClientStart: an SSH client usually sends its banner at once
+// (subject.StreamListener).
+func (ClientSubject) ClientStart() (start, detected string) {
+	return "SSH-", "detected from the client's banner (SSH)"
+}
+
+// SilentReason: some SSH clients, such as PuTTY, wait for the server's
+// banner first.
+func (ClientSubject) SilentReason() string {
+	return "the client sent nothing at first, as SSH clients that wait for the server's banner do; use -protocol for other clients that wait for a greeting (smtp, imap, pop3, ftp, mysql)"
+}
+
+// ReadClient reads what the client offers (client.go).
+func (ClientSubject) ReadClient(report *netreport.Client, in *bufio.Reader, out io.Writer) {
+	report.SSH = ScanClient(in, out)
+}
 
 func (ClientSubject) Present(report *netreport.Client) bool { return report.SSH != nil }
 

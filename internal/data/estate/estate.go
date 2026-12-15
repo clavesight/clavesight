@@ -48,6 +48,22 @@ type Report struct {
 
 	// NotScanned lists targets whose latest scan failed.
 	NotScanned []string `json:"not_scanned"`
+
+	// Answers describes the answers of their own that a machine can have,
+	// in the order the reports show them.
+	Answers []subject.MachineAnswer `json:"-"`
+}
+
+// AnswerFor is a machine's own answer for the parts' protocol ("VPN"), "" if
+// it has none.
+func (item Item) AnswerFor(protocol string) string {
+	switch protocol {
+	case "VPN":
+		return item.VPN
+	case "Disk":
+		return item.DataAtRest
+	}
+	return item.OtherAnswers[protocol]
 }
 
 // Item is one server, machine or client.
@@ -64,6 +80,10 @@ type Item struct {
 	SSH        string `json:"ssh,omitempty"`
 	VPN        string `json:"vpn,omitempty"`
 	DataAtRest string `json:"data_at_rest,omitempty"`
+
+	// OtherAnswers are a machine's answers from checks that have no field
+	// above, by the protocol of their parts (see AnswerFor).
+	OtherAnswers map[string]string `json:"other_answers,omitempty"`
 
 	// Reasons say why. For a machine they are the parts that are not
 	// ready (or all of them, if it is ready).
@@ -127,12 +147,13 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 		Clients:    []Item{},
 		Images:     []Item{},
 		NotScanned: append([]string{}, failed...),
+		Answers:    subjects.MachineAnswers(),
 	}
 
 	// The machines first, so servers can be linked to them.
 	machines := map[string]*Item{} // by results.HostKey
 	for _, record := range hosts {
-		item := machineItem(record)
+		item := machineItem(report.Answers, record)
 		machines[results.HostKey(record)] = &item
 	}
 
@@ -269,7 +290,7 @@ func imageItems(record results.Record) []Item {
 	return items
 }
 
-func machineItem(record results.Record) Item {
+func machineItem(answers []subject.MachineAnswer, record results.Record) Item {
 	machine := record.Host.Machine
 	item := Item{
 		Name:    results.HostLabel(record),
@@ -288,7 +309,23 @@ func machineItem(record results.Record) Item {
 		return item
 	}
 	item.TLS, item.SSH, item.VPN, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.VPN, readiness.DataAtRest
-	item.Answer = combine(readiness.TLS, readiness.SSH, readiness.VPN)
+	counted := []string{readiness.TLS, readiness.SSH}
+	beside := map[string]bool{} // answers shown but not counted
+	for _, own := range answers {
+		answer := readiness.Answer(own.Protocol)
+		if own.HarvestNow {
+			counted = append(counted, answer)
+		} else {
+			beside[own.Protocol] = true
+		}
+		if other, found := readiness.Other[own.Protocol]; found {
+			if item.OtherAnswers == nil {
+				item.OtherAnswers = map[string]string{}
+			}
+			item.OtherAnswers[own.Protocol] = other
+		}
+	}
+	item.Answer = combine(counted...)
 
 	// What is in use first, listening before the rest; unused finds last.
 	rank := map[string]int{hostreport.UseListening: 0, hostreport.UseRunning: 1, hostreport.UseLinked: 2, "": 3, hostreport.UseNotSeen: 4}
@@ -305,7 +342,7 @@ func machineItem(record results.Record) Item {
 		if part.Protocol == "Certificate" {
 			continue // listed on their own, for information
 		}
-		if (item.Answer == Yes && part.Protocol != "Disk") || part.PostQuantum != Yes {
+		if (item.Answer == Yes && !beside[part.Protocol]) || part.PostQuantum != Yes {
 			reason := part.Protocol + ": " + part.What + ": " + part.Why
 			if part.Path != "" {
 				reason += " (" + part.Path + ")" + part.Copies()
@@ -344,8 +381,8 @@ func certificateLine(part hostreport.PQPart) string {
 	return line
 }
 
-// combine makes one answer from a machine's TLS, SSH and VPN answers (an
-// image has TLS and SSH only). An empty answer, or "none", counts for
+// combine makes one answer from a machine's TLS and SSH answers and those
+// like VPN's that count with them (an image has TLS and SSH only). An empty answer, or "none", counts for
 // nothing.
 func combine(answers ...string) string {
 	has := func(answer string) bool { return slices.Contains(answers, answer) }

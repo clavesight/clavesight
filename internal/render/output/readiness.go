@@ -81,7 +81,7 @@ func writeReadiness(text *document, report *estate.Report) {
 		note(text, "Run \"clavesight host -save ...\" on each machine to see why its servers are not ready.")
 	}
 	for _, item := range report.Machines {
-		writeReadinessMachine(text, item)
+		writeReadinessMachine(text, item, report.Answers)
 	}
 
 	if len(report.Images) > 0 {
@@ -134,7 +134,7 @@ func machineText(item estate.Item) string {
 
 // writeReadinessMachine writes one machine's block: its answers, why, its
 // certificates (for information) and the servers it runs.
-func writeReadinessMachine(text *document, item estate.Item) {
+func writeReadinessMachine(text *document, item estate.Item, answers []subject.MachineAnswer) {
 	name := item.Name
 	if item.Service != "" {
 		name += " (" + item.Service + ")"
@@ -144,11 +144,10 @@ func writeReadinessMachine(text *document, item estate.Item) {
 	if item.TLS != "" {
 		rows = append(rows, []string{"TLS:", answerText(item.TLS)}, []string{"SSH:", answerText(item.SSH)})
 	}
-	if item.VPN != "" {
-		rows = append(rows, []string{"VPN:", answerText(item.VPN)})
-	}
-	if item.DataAtRest != "" {
-		rows = append(rows, []string{"Data at rest:", answerText(item.DataAtRest)})
+	for _, own := range answers { // VPN, data at rest
+		if answer := item.AnswerFor(own.Protocol); answer != "" {
+			rows = append(rows, []string{own.Label + ":", answerText(answer)})
+		}
 	}
 	if item.TPM != "" {
 		rows = append(rows, []string{"TPM:", item.TPM})

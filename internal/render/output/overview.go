@@ -82,7 +82,8 @@ func decide(names []string, classicalAccepted, postSig, classicalSig bool, class
 // machine's post-quantum readiness answers (hostscan/readiness.go). A machine
 // is many programs rather than one connection, so the words mean:
 //
-//   - "Harvest now, decrypt later" combines the TLS, SSH and VPN answers:
+//   - "Harvest now, decrypt later" combines the TLS, SSH and VPN answers
+//     (and those of any other subject whose answer is about recorded traffic):
 //     protected when every TLS and SSH stack found can use a post-quantum
 //     key exchange (and every VPN connection requires one), partly
 //     protected when some can, exposed when none can.
@@ -93,7 +94,7 @@ func decide(names []string, classicalAccepted, postSig, classicalSig bool, class
 //
 // The reason in brackets gives the answers it was worked out from, so a
 // reader can find them in POST-QUANTUM READINESS further down.
-func summariseHost(r *hostreport.PQReadiness) overview {
+func summariseHost(subjects subject.Set, r *hostreport.PQReadiness) overview {
 	if r == nil {
 		// Reports saved before readiness existed have no answers.
 		return overview{"unknown (this report has no readiness answers)", "unknown"}
@@ -101,7 +102,14 @@ func summariseHost(r *hostreport.PQReadiness) overview {
 
 	// The answers that count: a protocol with nothing found is left out.
 	answers, parts := []string{}, []string{}
-	for _, protocol := range []struct{ name, answer string }{{"TLS", r.TLS}, {"SSH", r.SSH}, {"VPN", r.VPN}} {
+	type named struct{ name, answer string }
+	all := []named{{"TLS", r.TLS}, {"SSH", r.SSH}}
+	for _, own := range subjects.MachineAnswers() {
+		if own.HarvestNow { // VPN, and any like it
+			all = append(all, named{own.Label, r.Answer(own.Protocol)})
+		}
+	}
+	for _, protocol := range all {
 		if protocol.answer == "" || protocol.answer == hostreport.ReadyNone {
 			continue
 		}
@@ -113,7 +121,12 @@ func summariseHost(r *hostreport.PQReadiness) overview {
 	var harvest string
 	switch {
 	case len(answers) == 0:
-		return overview{"unknown (no TLS, SSH or VPN software found)", "unknown"}
+		names := []string{}
+		for _, protocol := range all {
+			names = append(names, protocol.name)
+		}
+		last := len(names) - 1
+		return overview{"unknown (no " + strings.Join(names[:last], ", ") + " or " + names[last] + " software found)", "unknown"}
 	case allAre(answers, hostreport.ReadyYes):
 		harvest = "protected" + reason
 	case slices.Contains(answers, hostreport.ReadyYes) || slices.Contains(answers, hostreport.ReadyPartly):

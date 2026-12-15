@@ -132,3 +132,22 @@ func (set Set) CarrierOnProbePort(port string) Carrier {
 	}
 	return nil
 }
+
+// MachineAnswers lists the answers of their own that the host subjects give
+// about a machine, in the order the reports show them: those that count in
+// the machine's overall answer first, then the rest, each in the order of
+// the list. Answers that are for information only are left out.
+func (set Set) MachineAnswers() []MachineAnswer {
+	counted, others := []MachineAnswer{}, []MachineAnswer{}
+	for _, host := range set.Hosts {
+		answer := host.ReadinessAnswer()
+		switch {
+		case answer.Protocol == "" || answer.Information:
+		case answer.HarvestNow:
+			counted = append(counted, answer)
+		default:
+			others = append(others, answer)
+		}
+	}
+	return append(counted, others...)
+}
