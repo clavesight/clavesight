@@ -14,6 +14,8 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
 	"strings"
@@ -185,27 +187,36 @@ func firstFewCertificates(lines []string) []string {
 	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with -format csv, html or json)", len(lines)-maxCertificateLines))
 }
 
-// maxGoPrograms is how many of a machine's Go programs are listed.
-const maxGoPrograms = 3
-
-// shortenedReasons leaves out all but the first few Go programs: a
-// developer's machine can have dozens, which would bury everything else.
-// The CSV, web page and JSON list them all.
+// shortenedReasons leaves out all but the first few of a kind the finders
+// say there can be dozens of (a developer's Go programs), which would bury
+// everything else. The CSV, web page and JSON list them all.
 func shortenedReasons(reasons []string) []string {
+	for _, finder := range list.Finders() {
+		if crowded, ok := finder.(subject.Crowded); ok {
+			reasons = shortenCrowd(reasons, crowded)
+		}
+	}
+	return reasons
+}
+
+// shortenCrowd keeps the first few reasons of one crowded kind, and says
+// how many more there are where the last kept one was.
+func shortenCrowd(reasons []string, crowded subject.Crowded) []string {
+	prefix, limit, plural := crowded.Crowd()
 	kept := []string{}
-	goPrograms, after := 0, 0 // after: where the "and more" line goes
+	count, after := 0, 0 // after: where the "and more" line goes
 	for _, reason := range reasons {
-		if strings.HasPrefix(reason, "TLS: Go program ") {
-			goPrograms++
-			if goPrograms > maxGoPrograms {
+		if strings.HasPrefix(reason, prefix) {
+			count++
+			if count > limit {
 				continue
 			}
 			after = len(kept) + 1
 		}
 		kept = append(kept, reason)
 	}
-	if more := goPrograms - maxGoPrograms; more > 0 {
-		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more Go programs (all are listed with -format csv, html or json)", more))
+	if more := count - limit; more > 0 {
+		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more %s (all are listed with -format csv, html or json)", more, plural))
 	}
 	return kept
 }

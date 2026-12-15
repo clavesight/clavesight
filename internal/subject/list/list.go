@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/disk"
 	"github.com/clavesight/clavesight/internal/subject/dtls"
+	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
@@ -56,6 +57,12 @@ var clients = []subject.Client{
 	ike.ClientSubject{},
 }
 
+// finders are the kinds of thing the disk search finds, in the order a file
+// is offered to them and their items are listed.
+var finders = []subject.Finder{
+	goprog.Finder{},
+}
+
 var hosts = []subject.Host{
 	disk.Subject{},
 	openssh.Server{},
@@ -90,6 +97,10 @@ func Standalone(report *netreport.Server) []subject.Server {
 // Clients are the protocols that are subjects in listening mode, in report
 // order.
 func Clients() []subject.Client { return clients }
+
+// Finders are the kinds of thing the disk search finds, in the order a file
+// is offered to them.
+func Finders() []subject.Finder { return finders }
 
 // Hosts are the host report's sections that are subjects, in report order.
 func Hosts() []subject.Host { return hosts }

@@ -20,6 +20,8 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // readsLibraryFolders says whether this system's library folders are
@@ -130,24 +132,32 @@ func collectPackages(report *hostreport.Report) {
 		owners[owner.Name] = true
 	}
 
-	// Go programs and Java archives found by the disk search. There can be
-	// hundreds, so they are looked up together where the package manager
-	// allows it. One archive can hold several libraries, so each file is
-	// asked about once.
+	// Programs the finders found (Go programs) and Java archives found by
+	// the disk search. There can be hundreds, so they are looked up together
+	// where the package manager allows it. One archive can hold several
+	// libraries, so each file is asked about once.
+	owned := []subject.Owned{}
+	for _, finder := range list.Finders() {
+		if o, ok := finder.(subject.Owned); ok {
+			owned = append(owned, o)
+		}
+	}
 	if batcher, can := manager.(packages.Batcher); can {
 		paths := []string{}
-		for _, program := range report.GoPrograms {
-			paths = append(paths, program.Path)
+		for _, o := range owned {
+			paths = append(paths, o.Paths(report)...)
 		}
 		for _, library := range report.JavaLibraries {
 			paths = append(paths, library.Archive)
 		}
 		batcher.Prefetch(paths)
 	}
-	for i := range report.GoPrograms {
-		if owner, found, err := manager.Owner(report.GoPrograms[i].Path); err == nil && found {
-			report.GoPrograms[i].Package = toPackage(owner)
-			owners[owner.Name] = true
+	for _, o := range owned {
+		for _, path := range o.Paths(report) {
+			if owner, found, err := manager.Owner(path); err == nil && found {
+				o.SetPackage(report, path, toPackage(owner))
+				owners[owner.Name] = true
+			}
 		}
 	}
 	archiveOwners := map[string]*hostreport.Package{}

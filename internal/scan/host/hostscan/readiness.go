@@ -246,20 +246,12 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		parts = append(parts, readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: ".NET Framework program " + filepath.Base(d.Path),
 			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why}, usedFile: d.Path})
 	}
-	for _, g := range report.GoPrograms {
-		if !g.UsesTLS {
-			continue
+	for _, finder := range list.Finders() { // the finders: Go programs
+		if stacked, ok := finder.(subject.Stacked); ok {
+			for _, part := range stacked.Stacks(report) {
+				parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})
+			}
 		}
-		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path}, usedFile: g.Path}
-		switch {
-		case slices.Contains(g.Primitives, "Go-TLS-ML-KEM"):
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default"
-		case slices.Contains(g.Primitives, "Kyber-draft"):
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers only the pre-standard Kyber draft"
-		default:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers no post-quantum key exchange by default"
-		}
-		parts = append(parts, part)
 	}
 
 	if report.SChannel != nil {
@@ -276,7 +268,9 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	// with the stacks), and libssh.
 	for _, s := range list.Hosts() {
 		if stacked, ok := s.(subject.Stacked); ok {
-			parts = append(parts, withoutFile(stacked.Stacks(report))...)
+			for _, part := range stacked.Stacks(report) {
+				parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})
+			}
 		}
 	}
 	for _, library := range report.Libraries {

@@ -55,7 +55,9 @@ func (Client) Collect(report *hostreport.Report, root string) { collectClients(r
 func (Client) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
 // Stacks gives the readiness of each client whose settings were read.
-func (Client) Stacks(report *hostreport.Report) []hostreport.PQPart { return clientParts(report) }
+func (Client) Stacks(report *hostreport.Report) []subject.StackPart {
+	return subject.Settings(clientParts(report))
+}
 
 // Judge classifies OpenSSH itself (by what its readiness part found), the
 // key exchanges, ciphers and MACs its ssh_config allows, and the

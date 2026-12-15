@@ -178,6 +178,24 @@ type CBOM interface {
 	// AddNotes adds the scan's notes and problems, which the CBOM keeps
 	// among its own properties.
 	AddNotes(notes, problems []string)
+
+	// AddApplication adds a component for a program or archive that was
+	// found, and gives its reference.
+	AddApplication(a ApplicationComponent) string
+
+	// ProvidesPostQuantumTLS says that the component can negotiate the
+	// post-quantum TLS key exchange (X25519MLKEM768).
+	ProvidesPostQuantumTLS(ref string)
+}
+
+// ApplicationComponent describes a program that was found, for the CBOM.
+type ApplicationComponent struct {
+	// Ref is the component's unique name ("go:/usr/bin/x@go1.24"), Name
+	// what it is called, Version its version and PURL its package URL
+	// (empty for none).
+	Ref, Name, Version, PURL string
+	// Properties are the facts about it the CBOM has no field for.
+	Properties []Property
 }
 
 // TLSMode says which way of starting TLS a TLS report is for, so that two

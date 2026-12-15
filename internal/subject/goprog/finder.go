@@ -1,0 +1,266 @@
+package goprog
+
+// The Go programs as a finder (see subject.Finder): the disk search offers
+// every executable file, and what Read recognises as a Go program becomes
+// an item of the machine's inventory, with its readiness part, verdicts, row
+// of the TLS AND SSH SOFTWARE table and CBOM component.
+
+import (
+	"io/fs"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// Name is the finder's name.
+const Name = "go-program"
+
+// RootListTopic is what a Go program that carries Go's fallback list of
+// root certificates is noted under, for the trust stores to read.
+const RootListTopic = "go-root-list"
+
+// policyHost is the policy's name for the host rules (the test checks it
+// still matches the policy's constant).
+const policyHost = "host"
+
+// The names the policy uses for the settings of a Go program and the
+// reasons the readiness answer gives.
+const (
+	mlkemPrimitive  = "Go-TLS-ML-KEM"
+	kyberPrimitive  = "Kyber-draft"
+	crowdLimit      = 3
+	crowdReasonText = "TLS: Go program "
+)
+
+// Finder is the Go programs as a finder. It holds nothing.
+type Finder struct{}
+
+var (
+	_ subject.Finder    = Finder{}
+	_ subject.Owned     = Finder{}
+	_ subject.Stacked   = Finder{}
+	_ subject.Tabled    = Finder{}
+	_ subject.Providing = Finder{}
+	_ subject.Crowded   = Finder{}
+)
+
+func (Finder) Name() string { return Name }
+
+func (Finder) Present(report *hostreport.Report) bool { return len(report.GoPrograms) > 0 }
+
+// Wants says whether a file is worth checking for a Go program: on Windows
+// a .exe, elsewhere a file marked executable.
+func (Finder) Wants(path string, entry fs.DirEntry) bool {
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(filepath.Ext(entry.Name()), ".exe")
+	}
+	info, err := entry.Info()
+	return err == nil && info.Mode().Perm()&0o111 != 0
+}
+
+// Recognise reads the file; a Go program is added to the report. A Go
+// program that carries Go's list of root certificates is noted for the trust
+// stores (not one inside a container, whose roots are not the machine's). The
+// file is not taken: a Go program can have OpenSSL built in too.
+func (Finder) Recognise(report *hostreport.Report, path, full string, found subject.Found) bool {
+	program, isGo := Read(full)
+	if !isGo {
+		return false
+	}
+	program.Path = path
+	report.GoPrograms = append(report.GoPrograms, reportProgram(program))
+	if program.RootList && containers.Top(path) == "" {
+		found.Note(RootListTopic, path)
+	}
+	return false
+}
+
+// reportProgram turns a Go program into the report's form.
+func reportProgram(p Program) hostreport.GoProgram {
+	program := hostreport.GoProgram{
+		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
+		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
+		Capabilities: p.Capabilities, Primitives: p.Primitives, Checks: []hostreport.GoCheck{},
+	}
+	for _, c := range p.Checks {
+		program.Checks = append(program.Checks, hostreport.GoCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Primitives: c.Primitives})
+	}
+	return program
+}
+
+func (Finder) Files(report *hostreport.Report) []string {
+	paths := []string{}
+	for _, g := range report.GoPrograms {
+		paths = append(paths, g.Path)
+	}
+	return paths
+}
+
+func (Finder) Paths(report *hostreport.Report) []string { return Finder{}.Files(report) }
+
+func (Finder) SetPackage(report *hostreport.Report, path string, p *hostreport.Package) {
+	for i := range report.GoPrograms {
+		if report.GoPrograms[i].Path == path {
+			report.GoPrograms[i].Package = p
+		}
+	}
+}
+
+// Judge classifies what each program's TLS offers by default, and each older
+// behaviour it still allows.
+func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	for i := range report.GoPrograms {
+		g := &report.GoPrograms[i]
+		where := hostreport.GoItem(*g)
+		if len(g.Primitives) > 0 {
+			verdict := c.Classify(policyHost, "Go", g.Primitives)
+			f.Judge(hostreport.PartGoProgram, g.Path, verdict)
+			f.NoteItem(where, verdict)
+		}
+		for k := range g.Checks {
+			check := &g.Checks[k]
+			if check.Status != "allowed" {
+				continue
+			}
+			verdict := c.Classify(policyHost, check.Name, check.Primitives)
+			f.Judge(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name), verdict)
+			f.NoteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
+		}
+	}
+}
+
+// Stacks gives a part for each program that uses TLS: whether it offers
+// the post-quantum key exchange by default.
+func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
+	parts := []subject.StackPart{}
+	for _, g := range report.GoPrograms {
+		if !g.UsesTLS {
+			continue
+		}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path}, File: g.Path}
+		switch {
+		case slices.Contains(g.Primitives, mlkemPrimitive):
+			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default"
+		case slices.Contains(g.Primitives, kyberPrimitive):
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers only the pre-standard Kyber draft"
+		default:
+			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers no post-quantum key exchange by default"
+		}
+		parts = append(parts, part)
+	}
+	return parts
+}
+
+// Cells gives each program's COMPLIANCE cell: its verdict, and the older
+// behaviours it allows that the policy rejects.
+func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+	cells := map[string]string{}
+	for _, g := range report.GoPrograms {
+		also := []string{}
+		for _, check := range g.Checks {
+			if check.Status == "allowed" && v.Of(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name)).Classification == nonCompliant {
+				also = append(also, check.Name)
+			}
+		}
+		cells[g.Path] = d.PolicyColumn(v.Of(hostreport.PartGoProgram, g.Path), also)
+	}
+	return cells
+}
+
+// nonCompliant is the policy's classification of what it rejects.
+const nonCompliant = "non-compliant"
+
+// TableItems are the programs that are rows of the table: those that use
+// TLS, and only where the report has readiness answers (a report saved
+// before they existed has none).
+func (Finder) TableItems(report *hostreport.Report) []string {
+	items := []string{}
+	if report.PQReadiness == nil {
+		return items
+	}
+	for _, g := range report.GoPrograms {
+		if g.UsesTLS {
+			items = append(items, hostreport.GoItem(g))
+		}
+	}
+	return items
+}
+
+// ref is the program's reference in the CBOM.
+func ref(g hostreport.GoProgram) string { return "go:" + g.Path + "@" + g.GoVersion }
+
+// AddToCBOM adds a component of type "application" for each program.
+func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	for _, g := range report.GoPrograms {
+		properties := []subject.Property{
+			{Name: "clavesight:path", Value: g.Path},
+			{Name: "clavesight:go-version", Value: g.GoVersion},
+			{Name: "clavesight:uses-crypto-tls", Value: boolText(g.UsesTLS)},
+		}
+		if g.MainModule != "" {
+			properties = append(properties, subject.Property{Name: "clavesight:main-module", Value: strings.TrimSpace(g.MainModule + " " + g.Version)})
+		}
+		if g.Package != nil {
+			properties = append(properties, subject.Property{Name: "clavesight:package", Value: g.Package.Name + " " + g.Package.Version})
+		}
+		if g.DefaultGODEBUG != "" {
+			properties = append(properties, subject.Property{Name: "clavesight:default-godebug", Value: g.DefaultGODEBUG})
+		}
+		for _, module := range g.CryptoModules {
+			properties = append(properties, subject.Property{Name: "clavesight:crypto-module", Value: module})
+		}
+		for _, capability := range g.Capabilities {
+			properties = append(properties, subject.Property{Name: "clavesight:capability", Value: capability})
+		}
+		if len(g.Primitives) > 0 {
+			properties = append(properties, subject.Property{Name: "clavesight:primitives", Value: strings.Join(g.Primitives, ", ")})
+		}
+		for _, check := range g.Checks {
+			properties = append(properties, subject.Property{Name: "clavesight:check", Value: check.Name + ": " + check.Status + " (" + check.Setting + ")"})
+		}
+		purl := ""
+		if g.Package != nil {
+			purl = g.Package.PURL
+		}
+		b.AddApplication(subject.ApplicationComponent{
+			Ref: ref(g), Name: baseName(g.Path), Version: g.Version, PURL: purl, Properties: properties,
+		})
+	}
+}
+
+// boolText writes a bool as the CBOM always has ("true" or "false").
+func boolText(value bool) string {
+	if value {
+		return "true"
+	}
+	return "false"
+}
+
+// baseName gives the last part of a path, from Windows (C:\x\y.exe) or
+// anywhere else (/usr/bin/y): a results file made on one system may be
+// turned into a CBOM on another, so filepath.Base is not enough.
+func baseName(path string) string {
+	return path[strings.LastIndexAny(path, `/\`)+1:]
+}
+
+// Provides says which programs can negotiate the post-quantum TLS key
+// exchange.
+func (Finder) Provides(report *hostreport.Report, b subject.CBOM) {
+	for _, g := range report.GoPrograms {
+		if slices.Contains(g.Primitives, mlkemPrimitive) {
+			b.ProvidesPostQuantumTLS(ref(g))
+		}
+	}
+}
+
+// Crowd says the machine's readiness line lists only the first three Go
+// programs: a developer's machine can have dozens.
+func (Finder) Crowd() (prefix string, limit int, plural string) {
+	return crowdReasonText, crowdLimit, "Go programs"
+}

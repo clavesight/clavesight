@@ -11,6 +11,20 @@ import (
 
 var _ subject.CBOM = (*builder)(nil)
 
+// AddApplication adds a component of type "application" for a program found
+// on the machine.
+func (b *builder) AddApplication(a subject.ApplicationComponent) string {
+	properties := []Property{}
+	for _, property := range a.Properties {
+		properties = append(properties, Property{property.Name, property.Value})
+	}
+	return b.add(Component{Type: "application", BOMRef: a.Ref, Name: a.Name, Version: a.Version, Purl: a.PURL, Properties: properties})
+}
+
+// ProvidesPostQuantumTLS links a component to the post-quantum TLS key
+// exchange's component with "provides".
+func (b *builder) ProvidesPostQuantumTLS(ref string) { b.provides(ref, b.tlsGroups()...) }
+
 // AddProtocol adds a protocol component for what the subject describes,
 // and a component for each algorithm it allows, which it points at.
 func (b *builder) AddProtocol(p subject.ProtocolComponent) {

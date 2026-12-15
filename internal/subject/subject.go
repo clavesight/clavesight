@@ -1,6 +1,7 @@
 package subject
 
 import (
+	"io/fs"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -300,18 +301,39 @@ type Summary struct {
 // are, the order of the list is the order of the report and this goes.
 type Early interface{ Early() }
 
-// Stacked is implemented by a host subject whose readiness parts are TLS or
-// SSH software, such as an SSH client. The machine's TLS and SSH answers are
-// worked out from every such part together (the libraries' too), after
-// looking at which were in use, so these parts are gathered with theirs
-// instead of being added later by Readiness. A Stacked subject returns no
-// parts from Readiness and "" from ReadinessProtocol.
+// Stacked is implemented by a host subject, or a finder, whose readiness
+// parts are TLS or SSH software, such as an SSH client or a Go program. The
+// machine's TLS and SSH answers are worked out from every such part
+// together (the libraries' too), after looking at which were in use, so
+// these parts are gathered with theirs instead of being added later by
+// Readiness. A Stacked host subject returns no parts from Readiness and ""
+// from ReadinessProtocol.
 type Stacked interface {
 	// Stacks gives the parts, each with the protocol ("TLS" or "SSH") it
 	// counts towards. It is asked whether or not the subject is Present:
 	// the SSH server gives a part from the crypto policy or its package
 	// when its settings file was not found.
-	Stacks(report *hostreport.Report) []hostreport.PQPart
+	Stacks(report *hostreport.Report) []StackPart
+}
+
+// StackPart is a readiness part, and the file whose use means the part is in
+// use (see the machine's "IN USE BY" column). A part with no File is a
+// setting, which always counts.
+type StackPart struct {
+	hostreport.PQPart
+	// File is the file whose use by a running program means the part is
+	// used; Folder says any file in it counts (a Java installation).
+	File   string
+	Folder bool
+}
+
+// Settings makes stack parts of parts that have no file to watch.
+func Settings(parts []hostreport.PQPart) []StackPart {
+	stack := make([]StackPart, 0, len(parts))
+	for _, part := range parts {
+		stack = append(stack, StackPart{PQPart: part})
+	}
+	return stack
 }
 
 // HostFindings is Findings for the host report. It can also add a finding
@@ -327,4 +349,86 @@ type HostFindings interface {
 	// trusts) under the item's line, which the findings list once however
 	// many problems it has.
 	NoteAbout(item, problem string, verdict judgement.Verdict)
+}
+
+// Finder is a kind of thing the disk search finds in a file: a program, an
+// archive. Unlike a Host subject it has no section of its own: what it
+// finds is an item in the machine's shared inventory (the TLS AND SSH
+// SOFTWARE table), and the stages of the scan that walk the inventory ask
+// each finder in turn, so none of them names a kind. The optional
+// interfaces below are for the stages a kind takes part in. See
+// notes/DESIGN-FOUND.md.
+type Finder interface {
+	// Name is the finder's short name ("go-program").
+	Name() string
+
+	// Present says whether the report holds any of the kind.
+	Present(report *hostreport.Report) bool
+
+	// Wants is the search's cheap question, asked of every file before it
+	// is opened: from the path and the directory entry alone (its name,
+	// mode and size), could this be one of the kind? It must not open the
+	// file, so that a search of a million files stays quick.
+	Wants(path string, entry fs.DirEntry) bool
+
+	// Recognise opens a file Wants said yes to and, if it is of the kind,
+	// adds what it found to the report. taken says that no other check of
+	// the search applies to the file, and the other finders are not offered
+	// it.
+	Recognise(report *hostreport.Report, path, full string, found Found) (taken bool)
+
+	// Files are the report's paths of the kind, which the search tells
+	// containers and running programs about.
+	Files(report *hostreport.Report) []string
+
+	// Judge classifies what was found, as Host.Judge does.
+	Judge(report *hostreport.Report, c Classifier, f HostFindings)
+
+	// AddToCBOM adds a component for each item of the kind.
+	AddToCBOM(report *hostreport.Report, b CBOM)
+}
+
+// Found is what the disk search gives a finder to pass facts on with.
+type Found interface {
+	// Note records a file for a later stage of the scan, under a topic the
+	// two agree on (the trust stores read the topic "go-root-list": the
+	// Go programs that carry Go's own list of root certificates).
+	Note(topic, path string)
+}
+
+// Owned is implemented by a finder whose items can belong to a package, so
+// the scan asks the package manager who owns each (in one batch, as there
+// can be hundreds).
+type Owned interface {
+	// Paths are the paths to ask about.
+	Paths(report *hostreport.Report) []string
+	// SetPackage records the package that owns the file at path.
+	SetPackage(report *hostreport.Report, path string, p *hostreport.Package)
+}
+
+// Tabled is implemented by a finder whose items are rows of the TLS AND SSH
+// SOFTWARE table (the rows themselves come from the readiness parts).
+type Tabled interface {
+	// Cells gives the COMPLIANCE cell of each row, by the item's path.
+	Cells(report *hostreport.Report, v *judgement.Report, d Drawing) map[string]string
+	// TableItems are the findings' names the table already says in its
+	// rows, so the findings list leaves them out.
+	TableItems(report *hostreport.Report) []string
+}
+
+// Providing is implemented by a finder whose items can provide algorithms,
+// which the CBOM says with "provides" (what the item can do, not whether the
+// machine lets it).
+type Providing interface {
+	Provides(report *hostreport.Report, b CBOM)
+}
+
+// Crowded is implemented by a finder whose items there can be so many of
+// on one machine (a developer's Go programs) that the machine's readiness
+// line lists only the first few.
+type Crowded interface {
+	// Crowd says which readiness reasons are the kind's (by their start),
+	// how many to list, and the plural noun for "... and 3 more Go
+	// programs".
+	Crowd() (prefix string, limit int, plural string)
 }
