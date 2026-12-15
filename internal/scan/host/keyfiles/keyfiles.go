@@ -34,6 +34,7 @@ import (
 	"encoding/asn1"
 	"encoding/base64"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io"
 	"os"
 	"path/filepath"
@@ -43,7 +44,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/subject/ssh"
 )
 
 // Key describes one private key file.
@@ -111,7 +111,7 @@ func Describe(path string) (Key, error) {
 	public := path + ".pub"
 	if info, err := os.Stat(public); err == nil && info.Mode().IsRegular() && info.Size() < 64*1024 {
 		if data, err := regularfile.Read(public); err == nil {
-			if report, ok := ssh.ParsePublicKeyFile(data); ok {
+			if report, ok := sshkey.ParseFile(data); ok {
 				key := fromSSH(report)
 				key.Format, key.From = "SSH", public
 				return key, nil
@@ -611,7 +611,7 @@ func parseOpenSSH(s source) (Key, error) {
 	if err != nil {
 		return Key{}, err
 	}
-	report, ok := ssh.ParsePublicKeyBlob(blob)
+	report, ok := sshkey.ParseBlob(blob)
 	if !ok {
 		return Key{}, ErrNotKey
 	}
@@ -671,7 +671,7 @@ func parsePuTTY(f *fileBytes) (Key, error) {
 			if err != nil {
 				return Key{}, ErrNotKey
 			}
-			report, ok := ssh.ParsePublicKeyBlob(blob)
+			report, ok := sshkey.ParseBlob(blob)
 			if !ok {
 				return Key{}, ErrNotKey
 			}

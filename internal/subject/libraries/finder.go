@@ -38,6 +38,35 @@ var (
 	_ subject.Unanswered = Finder{}
 )
 
+var _ subject.Referring = Finder{}
+
+// MachineRefs says a machine depends on these components (subject.Referring).
+func (Finder) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "library:"}}
+}
+
+var _ subject.Replacing = Finder{}
+
+// replacedStacks are the TLS and SSH libraries, by the start of their file
+// names.
+var replacedStacks = map[string]struct{ name, protocol string }{
+	"libcrypto.": {"OpenSSL", "TLS"},
+	"libgnutls.": {"GnuTLS", "TLS"},
+	"libnss3.":   {"NSS", "TLS"},
+	"libssh.":    {"libssh", "SSH"},
+}
+
+// ReplacedStack says which TLS or SSH library a file name is
+// (subject.Replacing).
+func (Finder) ReplacedStack(fileName string) (name, protocol string, ok bool) {
+	for prefix, library := range replacedStacks {
+		if strings.HasPrefix(fileName, prefix) {
+			return library.name, library.protocol, true
+		}
+	}
+	return "", "", false
+}
+
 func (Finder) Name() string { return Name }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.Libraries) > 0 }

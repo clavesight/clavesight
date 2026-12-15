@@ -578,14 +578,49 @@ type Drawn interface {
 	Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d Drawing)
 }
 
-// Tabled is implemented by a finder whose items are rows of the TLS AND SSH
-// SOFTWARE table (the rows themselves come from the readiness parts).
+// Tabled is implemented by a finder or host subject whose items are rows of
+// the TLS AND SSH SOFTWARE table (the rows themselves come from the readiness
+// parts).
 type Tabled interface {
 	// Cells gives the COMPLIANCE cell of each row, by the item's path.
 	Cells(report *hostreport.Report, v *judgement.Report, d Drawing) map[string]string
 	// TableItems are the findings' names the table already says in its
 	// rows, so the findings list leaves them out.
 	TableItems(report *hostreport.Report) []string
+}
+
+// Replacing is implemented by a finder that knows TLS or SSH libraries by
+// their file names, so that the scan can report an old copy that programs
+// still run after its file was replaced on disk.
+type Replacing interface {
+	// ReplacedStack says which library the file name is, and whether it
+	// counts for "TLS" or "SSH"; ok is false for any other file.
+	ReplacedStack(fileName string) (name, protocol string, ok bool)
+}
+
+// Referring is implemented by a finder or host subject with CBOM components
+// that a machine depends on. The CBOM of many machines needs to know which
+// those are, to link each machine to its own.
+type Referring interface {
+	MachineRefs() []MachineRef
+}
+
+// MachineRef is one kind of component a machine depends on.
+type MachineRef struct {
+	// Prefix is how the components' references start ("library:").
+	Prefix string
+
+	// PerMachine is true if the same file can differ between machines (a
+	// Java installation's settings), so each machine needs a component of
+	// its own instead of sharing one.
+	PerMachine bool
+}
+
+// Rooting is implemented by a host subject that knows which root
+// certificates a machine trusts. The CBOM of many machines uses them to link
+// a server's certificate chain to the machines that trust its root.
+type Rooting interface {
+	TrustedRoots(report *hostreport.Report) []hostreport.TrustedRoot
 }
 
 // Providing is implemented by a finder whose items can provide algorithms,

@@ -26,15 +26,14 @@ package truststore
 // system_windows.go reads the real registry.
 
 import (
-	"crypto/sha1"
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
@@ -100,8 +99,6 @@ type WindowsDetails struct {
 // Blob property IDs (wincrypt.h).
 const (
 	propEnhancedKeyUsage    = 9   // CERT_ENHKEY_USAGE_PROP_ID: uses it is trusted for
-	propFriendlyName        = 11  // CERT_FRIENDLY_NAME_PROP_ID
-	propCertificate         = 32  // the certificate (DER)
 	propDisallowedTime      = 104 // CERT_DISALLOWED_FILETIME_PROP_ID
 	propDisallowedUsage     = 122 // CERT_DISALLOWED_ENHKEY_USAGE_PROP_ID
 	propNotBeforeTime       = 126 // CERT_NOT_BEFORE_FILETIME_PROP_ID
@@ -135,12 +132,12 @@ func ReadWindows(registry Registry) *Result {
 		path := `HKLM\` + store.key
 		entry := Store{Kind: KindSystem, Path: path, Note: store.note, Windows: map[string]WindowsDetails{}}
 		for _, read := range readWindowsStore(registry, store.key, result) {
-			fingerprint := Fingerprint(read.certificate)
+			fingerprint := certread.Fingerprint(read.certificate)
 			details := read.details
 			details.Source = store.source
 			if details.Source == "" { // ROOT: Microsoft's, or added locally?
 				details.Source = SourceDistribution
-				if programRoots != nil && !programRoots[sha1Hex(read.certificate)] {
+				if programRoots != nil && !programRoots[certread.SHA1Thumbprint(read.certificate)] {
 					details.Source = SourceAddedLocally
 					result.AddedLocally[fingerprint] = path
 				}
@@ -181,8 +178,8 @@ func readWindowsStore(registry Registry, key string, result *Result) []readCerti
 		if !ok {
 			continue
 		}
-		properties := blobProperties(blob)
-		certificate, err := x509.ParseCertificate(properties[propCertificate])
+		properties := certread.BlobProperties(blob)
+		certificate, err := x509.ParseCertificate(properties[certread.PropCertificate])
 		if err != nil {
 			result.Problems = append(result.Problems, `could not read the certificate in HKLM\`+key+`\Certificates\`+thumbprint+": "+errorText(err, properties))
 			continue
@@ -194,38 +191,17 @@ func readWindowsStore(registry Registry, key string, result *Result) []readCerti
 
 // errorText explains why a certificate could not be read.
 func errorText(err error, properties map[int][]byte) string {
-	if properties[propCertificate] == nil {
+	if properties[certread.PropCertificate] == nil {
 		return "no certificate in its Blob value"
 	}
 	return err.Error()
-}
-
-// blobProperties splits a Blob value into its properties.
-func blobProperties(blob []byte) map[int][]byte {
-	properties := map[int][]byte{}
-	for len(blob) >= 12 {
-		id := binary.LittleEndian.Uint32(blob[0:4])
-		length := binary.LittleEndian.Uint32(blob[8:12])
-		if uint64(length) > uint64(len(blob)-12) {
-			break // damaged: keep what was read
-		}
-		properties[int(id)] = blob[12 : 12+length]
-		blob = blob[12+length:]
-	}
-	return properties
 }
 
 // describeProperties turns the properties Windows and Microsoft added
 // into words.
 func describeProperties(properties map[int][]byte) WindowsDetails {
 	details := WindowsDetails{TrustedFor: usages(properties[propEnhancedKeyUsage])}
-	if name := properties[propFriendlyName]; len(name) >= 2 {
-		units := make([]uint16, len(name)/2)
-		for i := range units {
-			units[i] = binary.LittleEndian.Uint16(name[2*i:])
-		}
-		details.FriendlyName = strings.TrimRight(string(utf16.Decode(units)), "\x00")
-	}
+	details.FriendlyName = certread.FriendlyName(properties)
 	details.Limits = describeLimits(properties)
 	return details
 }
@@ -315,31 +291,31 @@ func usages(data []byte) []string {
 //
 // The signature is not checked: this only reads the list.
 func ctlSubjects(der []byte) (map[string]bool, error) {
-	top, err := children(der, 1)
+	top, err := certread.Children(der, 1)
 	if err != nil {
 		return nil, fmt.Errorf("not a signed message: %v", err)
 	}
-	contentInfo, err := children(top[0].Bytes, 2)
+	contentInfo, err := certread.Children(top[0].Bytes, 2)
 	if err != nil {
 		return nil, fmt.Errorf("not a signed message: %v", err)
 	}
-	signedData, err := children(contentInfo[1].Bytes, 1) // inside [0]
+	signedData, err := certread.Children(contentInfo[1].Bytes, 1) // inside [0]
 	if err != nil {
 		return nil, err
 	}
-	fields, err := children(signedData[0].Bytes, 3)
+	fields, err := certread.Children(signedData[0].Bytes, 3)
 	if err != nil {
 		return nil, err
 	}
-	encapsulated, err := children(fields[2].Bytes, 2)
+	encapsulated, err := certread.Children(fields[2].Bytes, 2)
 	if err != nil {
 		return nil, err
 	}
-	ctl, err := children(encapsulated[1].Bytes, 1) // inside [0]
+	ctl, err := certread.Children(encapsulated[1].Bytes, 1) // inside [0]
 	if err != nil {
 		return nil, err
 	}
-	ctlFields, err := children(ctl[0].Bytes, 1)
+	ctlFields, err := certread.Children(ctl[0].Bytes, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -350,17 +326,17 @@ func ctlSubjects(der []byte) (map[string]bool, error) {
 		if field.Tag != asn1.TagSequence {
 			continue
 		}
-		subjects, err := children(field.Bytes, 1)
+		subjects, err := certread.Children(field.Bytes, 1)
 		if err != nil || subjects[0].Tag != asn1.TagSequence {
 			continue
 		}
-		first, err := children(subjects[0].Bytes, 1)
+		first, err := certread.Children(subjects[0].Bytes, 1)
 		if err != nil || first[0].Tag != asn1.TagOctetString {
 			continue
 		}
 		thumbprints := map[string]bool{}
 		for _, subject := range subjects {
-			parts, err := children(subject.Bytes, 1)
+			parts, err := certread.Children(subject.Bytes, 1)
 			if err == nil && parts[0].Tag == asn1.TagOctetString {
 				thumbprints[strings.ToUpper(hex.EncodeToString(parts[0].Bytes))] = true
 			}
@@ -368,30 +344,4 @@ func ctlSubjects(der []byte) (map[string]bool, error) {
 		return thumbprints, nil
 	}
 	return nil, fmt.Errorf("no list of certificates found")
-}
-
-// children reads the elements inside a DER structure's contents, and
-// fails if there are fewer than least.
-func children(contents []byte, least int) ([]asn1.RawValue, error) {
-	list := []asn1.RawValue{}
-	for len(contents) > 0 {
-		var value asn1.RawValue
-		rest, err := asn1.Unmarshal(contents, &value)
-		if err != nil {
-			return nil, err
-		}
-		list = append(list, value)
-		contents = rest
-	}
-	if len(list) < least {
-		return nil, fmt.Errorf("expected at least %d elements, found %d", least, len(list))
-	}
-	return list, nil
-}
-
-// sha1Hex is a certificate's SHA-1 thumbprint in upper-case hex, as
-// Windows names it.
-func sha1Hex(certificate *x509.Certificate) string {
-	sum := sha1.Sum(certificate.Raw)
-	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }

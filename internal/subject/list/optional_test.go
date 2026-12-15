@@ -56,6 +56,9 @@ var (
 		meets[subject.Showing]("Showing"),
 		meets[subject.Stacked]("Stacked"),
 		meets[subject.Searcher]("Searcher"),
+		meets[subject.Tabled]("Tabled"),
+		meets[subject.Referring]("Referring"),
+		meets[subject.Rooting]("Rooting"),
 	}
 	finderOptions = []offers{
 		meets[subject.Placed]("Placed"),
@@ -75,6 +78,8 @@ var (
 		meets[subject.Listed]("Listed"),
 		meets[subject.Unowned]("Unowned"),
 		meets[subject.Unanswered]("Unanswered"),
+		meets[subject.Referring]("Referring"),
+		meets[subject.Replacing]("Replacing"),
 	}
 )
 
@@ -97,13 +102,13 @@ var offered = map[string]map[string][]string{
 		"ike": {"Ranked"},
 	},
 	"hosts": {
-		"packages":             {},
+		"packages":             {"Referring"},
 		"signing-keys":         {"Placed", "Showing"},
-		"trust-stores":         {"Placed", "Showing", "Searcher"},
+		"trust-stores":         {"Placed", "Showing", "Searcher", "Rooting"},
 		"disk":                 {"Placed", "Pathed", "Showing"},
 		"crypto-policy":        {"Described", "Showing"},
-		"openssh-server":       {"Described", "Pathed", "Showing", "Stacked"},
-		"openssh-client":       {"Described", "Pathed", "Showing", "Stacked"},
+		"openssh-server":       {"Described", "Pathed", "Showing", "Stacked", "Tabled"},
+		"openssh-client":       {"Described", "Pathed", "Showing", "Stacked", "Tabled"},
 		"vpn":                  {"Pathed", "Showing"},
 		"schannel":             {"Showing", "Stacked"},
 		"dotnet-framework":     {"Described", "BeforeSearch", "Stacked"},
@@ -113,11 +118,11 @@ var offered = map[string]map[string][]string{
 		"certificate-files":    {"Placed", "Showing", "Searcher"},
 	},
 	"finders": {
-		"library":        {"Placed", "Described", "Stacked", "Trailing", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Listed", "Unowned", "Unanswered"},
-		"java":           {"Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Unowned"},
-		"java-library":   {"Stacked", "Owned", "Tabled", "Listed"},
+		"library":        {"Placed", "Described", "Stacked", "Trailing", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Listed", "Unowned", "Unanswered", "Referring", "Replacing"},
+		"java":           {"Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Unowned", "Referring"},
+		"java-library":   {"Stacked", "Owned", "Tabled", "Listed", "Referring"},
 		"dotnet-program": {"Stacked", "Tabled"},
-		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded"},
+		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring"},
 	},
 }
 

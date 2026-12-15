@@ -39,6 +39,7 @@ var (
 	_ subject.Placed   = Subject{}
 	_ subject.Searcher = Subject{}
 	_ subject.Showing  = Subject{}
+	_ subject.Rooting  = Subject{}
 )
 
 // Place says the section is drawn after the OpenSSL configurations, where it
@@ -429,4 +430,13 @@ func upperFirst(words string) string {
 		return words
 	}
 	return strings.ToUpper(words[:1]) + words[1:]
+}
+
+// TrustedRoots gives the roots in every trust store (subject.Rooting).
+func (Subject) TrustedRoots(report *hostreport.Report) []hostreport.TrustedRoot {
+	roots := []hostreport.TrustedRoot{}
+	for _, store := range report.TrustStores {
+		roots = append(roots, store.Roots...)
+	}
+	return roots
 }

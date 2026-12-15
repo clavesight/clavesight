@@ -20,6 +20,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io"
 	"net"
 	"strings"
@@ -77,8 +78,8 @@ func FuzzPublicKey(f *testing.F) {
 		f.Add(public.Marshal())
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		ParsePublicKeyFile(data)
-		ParsePublicKeyBlob(data)
+		sshkey.ParseFile(data)
+		sshkey.ParseBlob(data)
 	})
 }
 

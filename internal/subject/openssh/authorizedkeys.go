@@ -19,6 +19,7 @@ package openssh
 import (
 	"bufio"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -29,7 +30,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	sshsubject "github.com/clavesight/clavesight/internal/subject/ssh"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -173,7 +173,7 @@ func readAuthorizedKeysFile(root, user, path string) ([]authorizedKey, error) {
 			keys = append(keys, key)
 			continue
 		}
-		described, ok := sshsubject.ParsePublicKeyBlob(publicKey.Marshal())
+		described, ok := sshkey.ParseBlob(publicKey.Marshal())
 		if !ok {
 			key.algorithm = "not understood"
 		} else {

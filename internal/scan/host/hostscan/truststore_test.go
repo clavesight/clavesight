@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
@@ -150,18 +151,18 @@ func TestWindowsTrustStoreDetails(t *testing.T) {
 	gpo := newCertificate(t, "Policy Root", nil, later, true)
 	rootStore := `HKLM\SOFTWARE\Microsoft\SystemCertificates\ROOT`
 	read := &truststore.Result{
-		AddedLocally: map[string]string{truststore.Fingerprint(local.certificate): rootStore},
+		AddedLocally: map[string]string{certread.Fingerprint(local.certificate): rootStore},
 		Notes:        []string{"Microsoft's root program list ..."},
 		Stores: []truststore.Store{
 			{Kind: truststore.KindSystem, Path: rootStore,
 				Certificates: []*x509.Certificate{listed.certificate, local.certificate},
 				Windows: map[string]truststore.WindowsDetails{
-					truststore.Fingerprint(listed.certificate): {Source: hostreport.SourceDistribution, FriendlyName: "Listed",
+					certread.Fingerprint(listed.certificate): {Source: hostreport.SourceDistribution, FriendlyName: "Listed",
 						TrustedFor: []string{"code signing"}, Limits: []string{"not trusted for server authentication since 2020-02-02"}},
-					truststore.Fingerprint(local.certificate): {Source: hostreport.SourceAddedLocally}}},
+					certread.Fingerprint(local.certificate): {Source: hostreport.SourceAddedLocally}}},
 			{Kind: truststore.KindSystem, Path: `HKLM\SOFTWARE\Policies\Microsoft\SystemCertificates\Root`,
 				Certificates: []*x509.Certificate{gpo.certificate},
-				Windows:      map[string]truststore.WindowsDetails{truststore.Fingerprint(gpo.certificate): {Source: hostreport.SourceGroupPolicy}}},
+				Windows:      map[string]truststore.WindowsDetails{certread.Fingerprint(gpo.certificate): {Source: hostreport.SourceGroupPolicy}}},
 		}}
 	report := &hostreport.Report{TrustStores: []hostreport.TrustStore{}, RefusedCAs: []hostreport.RefusedCAs{}}
 	truststore.AddToReport(report, read, nil, nil, time.Now())
@@ -216,8 +217,8 @@ func TestJavaMissingLocalCA(t *testing.T) {
 	corporate := newCertificate(t, "Corporate Root", nil, later, true)
 	expired := newCertificate(t, "Expired Local Root", nil, time.Now().Add(-time.Hour), true) // left out, so no note
 	read := &truststore.Result{
-		AddedLocally: map[string]string{truststore.Fingerprint(corporate.certificate): "/usr/local/share/ca-certificates/corp.crt",
-			truststore.Fingerprint(expired.certificate): "/usr/local/share/ca-certificates/old.crt"},
+		AddedLocally: map[string]string{certread.Fingerprint(corporate.certificate): "/usr/local/share/ca-certificates/corp.crt",
+			certread.Fingerprint(expired.certificate): "/usr/local/share/ca-certificates/old.crt"},
 		Stores: []truststore.Store{
 			{Kind: truststore.KindSystem, Path: "/etc/ssl/certs/ca-certificates.crt", JavaHomes: []string{"/usr/lib/jvm/system-java"},
 				Certificates: []*x509.Certificate{public.certificate, corporate.certificate, expired.certificate}},

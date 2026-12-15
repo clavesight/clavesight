@@ -20,11 +20,9 @@ package truststore
 import (
 	"bufio"
 	"bytes"
-	"crypto/sha256"
 	"crypto/x509"
-	"encoding/asn1"
-	"encoding/hex"
 	"encoding/pem"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -260,7 +258,7 @@ func parseEmbeddedCertificates(data []byte) []*x509.Certificate {
 		}
 		stop += len(end)
 		if block, _ := pem.Decode(data[:stop]); block != nil {
-			if certificate, err := parseOne(block.Bytes); err == nil {
+			if certificate, err := certread.ParseOne(block.Bytes); err == nil {
 				certificates = append(certificates, certificate)
 			}
 		}
@@ -402,7 +400,7 @@ func Read(root string, openSSLDirs []string) *Result {
 	for _, local := range localFolders {
 		for file, certificates := range result.readFolder(root, local) {
 			for _, certificate := range certificates {
-				result.AddedLocally[Fingerprint(certificate)] = file
+				result.AddedLocally[certread.Fingerprint(certificate)] = file
 			}
 		}
 	}
@@ -411,7 +409,7 @@ func Read(root string, openSSLDirs []string) *Result {
 		for file, certificates := range result.readFolder(root, refused) {
 			count += len(certificates)
 			for _, certificate := range certificates {
-				result.RefusedCAs[Fingerprint(certificate)] = file
+				result.RefusedCAs[certread.Fingerprint(certificate)] = file
 			}
 		}
 		if count > 0 {
@@ -484,7 +482,7 @@ func (r *Result) readFile(root, path string) (certificates []*x509.Certificate, 
 		r.Problems = append(r.Problems, "could not read the trust store "+path+": "+err.Error())
 		return nil, false
 	}
-	certificates, bad := parseCertificates(data)
+	certificates, bad := certread.ParseCertificates(data)
 	if bad > 0 {
 		r.Problems = append(r.Problems, pluralCertificates(bad)+" in "+path+" could not be read")
 	}
@@ -512,7 +510,7 @@ func (r *Result) readHashedFolder(root, folder string) (certificates []*x509.Cer
 		if err != nil {
 			continue // a broken link, say: OpenSSL cannot use it either
 		}
-		found, _ := parseCertificates(data)
+		found, _ := certread.ParseCertificates(data)
 		certificates = append(certificates, found...)
 	}
 	if len(certificates) == 0 {
@@ -544,7 +542,7 @@ func (r *Result) readFolder(root string, f folder) map[string][]*x509.Certificat
 		if err != nil {
 			return nil
 		}
-		certificates, _ := parseCertificates(data)
+		certificates, _ := certread.ParseCertificates(data)
 		if len(certificates) > 0 {
 			relative, _ := filepath.Rel(root, path)
 			found["/"+filepath.ToSlash(relative)] = certificates
@@ -552,46 +550,6 @@ func (r *Result) readFolder(root string, f folder) map[string][]*x509.Certificat
 		return nil
 	})
 	return found
-}
-
-// parseCertificates reads every certificate in PEM text, or one DER
-// certificate. bad counts the PEM certificate blocks that could not be
-// read. Red Hat's "TRUSTED CERTIFICATE" blocks are a certificate followed
-// by trust settings; the certificate is read and the settings ignored.
-func parseCertificates(data []byte) (certificates []*x509.Certificate, bad int) {
-	if !bytes.Contains(data, []byte("-----BEGIN")) {
-		if certificate, err := parseOne(data); err == nil {
-			return []*x509.Certificate{certificate}, 0
-		}
-		return nil, 0 // not a certificate file at all
-	}
-	rest := data
-	for {
-		var block *pem.Block
-		block, rest = pem.Decode(rest)
-		if block == nil {
-			return certificates, bad
-		}
-		if block.Type != "CERTIFICATE" && block.Type != "TRUSTED CERTIFICATE" {
-			continue
-		}
-		certificate, err := parseOne(block.Bytes)
-		if err != nil {
-			bad++
-			continue
-		}
-		certificates = append(certificates, certificate)
-	}
-}
-
-// parseOne reads one DER certificate, ignoring anything after it (the
-// trust settings of a "TRUSTED CERTIFICATE").
-func parseOne(der []byte) (*x509.Certificate, error) {
-	var first asn1.RawValue
-	if _, err := asn1.Unmarshal(der, &first); err != nil {
-		return nil, err
-	}
-	return x509.ParseCertificate(first.FullBytes)
 }
 
 // countDebianRefused counts the CAs refused in Debian's
@@ -616,13 +574,6 @@ func countDebianRefused(root string) int {
 	return count // a read error part-way only means fewer counted
 }
 
-// Fingerprint is a certificate's SHA-256 fingerprint in lower-case hex,
-// as the network scan gives it.
-func Fingerprint(certificate *x509.Certificate) string {
-	sum := sha256.Sum256(certificate.Raw)
-	return hex.EncodeToString(sum[:])
-}
-
 // IsSelfSigned says whether a certificate names itself as its issuer, as
 // a root does.
 func IsSelfSigned(certificate *x509.Certificate) bool {
@@ -634,7 +585,7 @@ func unique(certificates []*x509.Certificate) []*x509.Certificate {
 	seen := map[string]bool{}
 	result := []*x509.Certificate{}
 	for _, certificate := range certificates {
-		fingerprint := Fingerprint(certificate)
+		fingerprint := certread.Fingerprint(certificate)
 		if !seen[fingerprint] {
 			seen[fingerprint] = true
 			result = append(result, certificate)
@@ -647,7 +598,7 @@ func unique(certificates []*x509.Certificate) []*x509.Certificate {
 func contentKey(certificates []*x509.Certificate) string {
 	fingerprints := []string{}
 	for _, certificate := range certificates {
-		fingerprints = append(fingerprints, Fingerprint(certificate))
+		fingerprints = append(fingerprints, certread.Fingerprint(certificate))
 	}
 	sort.Strings(fingerprints)
 	return strings.Join(fingerprints, ",")

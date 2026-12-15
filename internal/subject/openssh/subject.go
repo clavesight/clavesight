@@ -32,6 +32,7 @@ var (
 	_ subject.Stacked = Client{}
 	_ subject.Pathed  = Client{}
 	_ subject.Showing = Client{}
+	_ subject.Tabled  = Client{}
 )
 
 func (Client) Name() string { return ClientName }
@@ -225,4 +226,25 @@ func symmetricAssets(ciphers, macs []hostreport.Algorithm) []subject.Asset {
 		}
 	}
 	return assets
+}
+
+// Cells gives the COMPLIANCE cell of each client in the TLS AND SSH SOFTWARE
+// table (subject.Tabled).
+func (Client) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+	cells := map[string]string{}
+	for _, client := range report.SSHClients {
+		if cell := d.PolicyColumn(v.Of(hostreport.PartOpenSSHClient, client.Path), nil); cell != "" {
+			cells[client.Path] = cell
+		}
+	}
+	return cells
+}
+
+// TableItems are the clients that are rows of the table.
+func (Client) TableItems(report *hostreport.Report) []string {
+	items := []string{}
+	for _, client := range report.SSHClients {
+		items = append(items, hostreport.OpenSSHClientItem(client))
+	}
+	return items
 }

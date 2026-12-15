@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -65,16 +66,16 @@ func TestParseCertificates(t *testing.T) {
 	trusted := append(append([]byte{}, b...), 0x30, 0x03, 0x06, 0x01, 0x00)
 	text := "comment\n" + asPEM("CERTIFICATE", a) + asPEM("TRUSTED CERTIFICATE", trusted) +
 		asPEM("CERTIFICATE", []byte{0x30, 0x00}) + asPEM("PRIVATE KEY", []byte{1})
-	certificates, bad := parseCertificates([]byte(text))
+	certificates, bad := certread.ParseCertificates([]byte(text))
 	if len(certificates) != 2 || bad != 1 || certificates[0].Subject.CommonName != "A" || certificates[1].Subject.CommonName != "B" {
 		t.Fatalf("got %d certificates, %d bad", len(certificates), bad)
 	}
 
 	// A DER file holds one certificate; other files hold none.
-	if certificates, _ := parseCertificates(a); len(certificates) != 1 {
+	if certificates, _ := certread.ParseCertificates(a); len(certificates) != 1 {
 		t.Error("DER certificate not read")
 	}
-	if certificates, _ := parseCertificates([]byte("# just a comment\n")); len(certificates) != 0 {
+	if certificates, _ := certread.ParseCertificates([]byte("# just a comment\n")); len(certificates) != 0 {
 		t.Error("text read as a certificate")
 	}
 }
@@ -136,7 +137,7 @@ func TestRead(t *testing.T) {
 	if strings.Join(got, ",") != "/etc/pki/ca-trust/source/blocklist=1,/etc/ca-certificates.conf=2" {
 		t.Errorf("refused: %v", got)
 	}
-	if !strings.HasSuffix(result.RefusedCAs[Fingerprint(&x509.Certificate{Raw: refused})], "blocklist/bad.pem") {
+	if !strings.HasSuffix(result.RefusedCAs[certread.Fingerprint(&x509.Certificate{Raw: refused})], "blocklist/bad.pem") {
 		t.Errorf("refused CAs: %v", result.RefusedCAs)
 	}
 }

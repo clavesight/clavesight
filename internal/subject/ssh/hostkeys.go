@@ -9,15 +9,10 @@ package ssh
 // as the server shows its key we note it and hang up. We never log in.
 
 import (
-	"crypto/ecdsa"
-	"crypto/ed25519"
-	"crypto/rsa"
 	"errors"
-	"math"
 	"net"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -73,73 +68,4 @@ func fetchHostKey(address string, algorithm string, timeout time.Duration) (ssh.
 // can use. We cannot fetch keys for any others.
 func libraryHostKeyAlgorithms() []string {
 	return append(ssh.SupportedAlgorithms().HostKeys, ssh.InsecureAlgorithms().HostKeys...)
-}
-
-// describeHostKey fills in a report for one host key. For an OpenSSH
-// certificate it describes the key inside the certificate and adds the
-// certificate's details.
-func describeHostKey(key ssh.PublicKey) sshreport.HostKeyReport {
-	report := sshreport.HostKeyReport{
-		KeyType:           key.Type(),
-		SHA256Fingerprint: ssh.FingerprintSHA256(key),
-		UsedFor:           []string{},
-	}
-
-	inner := key
-	if certificate, isCertificate := key.(*ssh.Certificate); isCertificate {
-		inner = certificate.Key
-		report.Certificate = describeCertificate(certificate)
-	}
-	report.Algorithm, report.Bits, report.Curve = describePublicKey(inner)
-	return report
-}
-
-// describeCertificate reports the details of an OpenSSH host certificate.
-func describeCertificate(certificate *ssh.Certificate) *sshreport.CertificateReport {
-	report := &sshreport.CertificateReport{
-		KeyID:            certificate.KeyId,
-		Serial:           certificate.Serial,
-		ValidPrincipals:  certificate.ValidPrincipals,
-		ValidAfter:       certificateTime(certificate.ValidAfter),
-		ValidBefore:      certificateTime(certificate.ValidBefore),
-		SigningKeyType:   certificate.SignatureKey.Type(),
-		SigningKeySHA256: ssh.FingerprintSHA256(certificate.SignatureKey),
-	}
-	if report.ValidPrincipals == nil {
-		report.ValidPrincipals = []string{}
-	}
-	report.SigningKeyAlgorithm, report.SigningKeyBits, report.SigningKeyCurve = describePublicKey(certificate.SignatureKey)
-	return report
-}
-
-// certificateTime turns an OpenSSH certificate time (seconds since 1970)
-// into readable text. The two extreme values mean "no limit".
-func certificateTime(seconds uint64) string {
-	switch seconds {
-	case 0:
-		return "no start limit"
-	case math.MaxUint64:
-		return "no end limit"
-	}
-	return time.Unix(int64(seconds), 0).UTC().Format(time.RFC3339)
-}
-
-// describePublicKey says what kind of key this is and how big it is.
-func describePublicKey(key ssh.PublicKey) (algorithm string, bits int, curve string) {
-	withCryptoKey, ok := key.(ssh.CryptoPublicKey)
-	if !ok {
-		return key.Type(), 0, ""
-	}
-
-	switch k := withCryptoKey.CryptoPublicKey().(type) {
-	case *rsa.PublicKey:
-		return "RSA", k.N.BitLen(), ""
-	case *ecdsa.PublicKey:
-		params := k.Curve.Params()
-		return "ECDSA", params.BitSize, params.Name
-	case ed25519.PublicKey:
-		return "Ed25519", 256, ""
-	}
-	// Anything else (for example DSA): report the SSH type name.
-	return key.Type(), 0, ""
 }

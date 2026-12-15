@@ -5,6 +5,7 @@ package openssh
 // authority keys.
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,7 +18,6 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/subject/ssh"
 )
 
 // orEmpty turns nil into an empty list, so the JSON shows [] rather than
@@ -184,7 +184,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAutho
 			hosts, line = fields[1], strings.Join(fields[2:], " ")
 		}
 		authority := hostreport.SSHAuthorityKey{File: file, Hosts: hosts, Algorithm: hostreport.Algorithm{Primitives: []string{}}}
-		report, ok := ssh.ParsePublicKeyFile([]byte(line))
+		report, ok := sshkey.ParseFile([]byte(line))
 		if !ok {
 			authority.Note = "a line in " + file + " holds no key clavesight understands"
 			keys = append(keys, authority)

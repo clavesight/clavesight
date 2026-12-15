@@ -228,12 +228,17 @@ func applyUse(report *hostreport.Report, parts []readinessPart) []hostreport.PQP
 func replacedParts(replaced []hostreport.ReplacedLibrary) []hostreport.PQPart {
 	old := []hostreport.PQPart{}
 	for _, was := range replaced {
-		for prefix, library := range replacedStacks {
-			if !strings.HasPrefix(filepath.Base(was.Path), prefix) {
+		for _, finder := range list.All().Finders {
+			replacing, ok := finder.(subject.Replacing)
+			if !ok {
+				continue
+			}
+			name, protocol, known := replacing.ReplacedStack(filepath.Base(was.Path))
+			if !known {
 				continue
 			}
 			u := usageOf(was.Programs, was.Ports)
-			part := hostreport.PQPart{Protocol: library.protocol, What: "old copy of " + library.name + " still running", Path: was.Path,
+			part := hostreport.PQPart{Protocol: protocol, What: "old copy of " + name + " still running", Path: was.Path,
 				PostQuantum: hostreport.ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
 				Use: hostreport.UseRunning, UsedBy: u.describe()}
 			if was.Name != "" && (was.Version != "" || hostreport.JudgedByFile[was.Name]) {
@@ -273,15 +278,6 @@ func describeNames(paths []string) string {
 		u.programs[filepath.Base(path)] = true
 	}
 	return u.describe()
-}
-
-// replacedStacks are the TLS and SSH libraries, by the start of their file
-// names.
-var replacedStacks = map[string]struct{ name, protocol string }{
-	"libcrypto.": {"OpenSSL", "TLS"},
-	"libgnutls.": {"GnuTLS", "TLS"},
-	"libnss3.":   {"NSS", "TLS"},
-	"libssh.":    {"libssh", "SSH"},
 }
 
 // newUsage is a file nobody has been seen using yet.

@@ -15,6 +15,7 @@ package truststore
 
 import (
 	"encoding/base64"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"testing"
 )
@@ -33,7 +34,7 @@ func FuzzKeystore(f *testing.F) {
 		}
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		ReadKeystore(data)
+		certread.ReadKeystore(data)
 	})
 }
 
@@ -49,7 +50,7 @@ func FuzzCertificateBundle(f *testing.F) {
 	f.Add(append(append([]byte("program text"), root...), root...))
 	f.Add([]byte(asPEM("CERTIFICATE", root) + "\x00" + asPEM("CERTIFICATE", root)))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		parseCertificates(data)
+		certread.ParseCertificates(data)
 		parseEmbeddedDER(data)
 		parseEmbeddedCertificates(data)
 	})

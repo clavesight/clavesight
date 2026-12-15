@@ -21,6 +21,7 @@ package truststore
 
 import (
 	"encoding/hex"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"runtime"
 	"slices"
 	"sort"
@@ -135,7 +136,7 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 		}
 		entry.UsedBy = append(entry.UsedBy, store.JavaHomes...)
 		for _, certificate := range store.Certificates {
-			fingerprint := Fingerprint(certificate)
+			fingerprint := certread.Fingerprint(certificate)
 			if store.Kind == KindSystem {
 				haveSystemStore = true
 				inSystemStore[fingerprint] = true
@@ -237,7 +238,7 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 	subjects := map[string]string{} // fingerprint -> subject
 	for _, store := range read.Stores {
 		for _, certificate := range store.Certificates {
-			subjects[Fingerprint(certificate)] = certinfo.DistinguishedName(certificate.Subject)
+			subjects[certread.Fingerprint(certificate)] = certinfo.DistinguishedName(certificate.Subject)
 		}
 	}
 	for _, store := range read.Stores {
@@ -246,7 +247,7 @@ func AddToReport(report *hostreport.Report, read *Result, folders []string, user
 		}
 		has := map[string]bool{}
 		for _, certificate := range store.Certificates {
-			has[Fingerprint(certificate)] = true
+			has[certread.Fingerprint(certificate)] = true
 		}
 		missing := []hostreport.MissingRoot{}
 		for fingerprint, file := range read.AddedLocally {

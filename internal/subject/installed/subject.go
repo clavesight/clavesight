@@ -30,6 +30,13 @@ type Subject struct{}
 
 var _ subject.Host = Subject{}
 
+var _ subject.Referring = Subject{}
+
+// MachineRefs says a machine depends on these components (subject.Referring).
+func (Subject) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "package:"}}
+}
+
 func (Subject) Name() string { return Name }
 
 // ReadinessProtocol is empty: the packages give no readiness part (the

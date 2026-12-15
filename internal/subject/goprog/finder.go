@@ -46,6 +46,13 @@ var (
 	_ subject.Crowded   = Finder{}
 )
 
+var _ subject.Referring = Finder{}
+
+// MachineRefs says a machine depends on these components (subject.Referring).
+func (Finder) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "go:"}}
+}
+
 func (Finder) Name() string { return Name }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.GoPrograms) > 0 }

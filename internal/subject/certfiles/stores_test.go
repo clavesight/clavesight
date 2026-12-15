@@ -2,6 +2,7 @@ package certfiles_test
 
 import (
 	"crypto/x509"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ func TestStoreCertificates(t *testing.T) {
 		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\TrustedPeople`, Name: "Trusted People", Certificate: machine, Key: certificates.KeyNone},
 		{Store: `HKLM\SOFTWARE\Microsoft\SystemCertificates\CA`, Name: "Intermediate Certification Authorities", NotRead: "could not read the certificate"},
 	}
-	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: truststore.Fingerprint(machine)}}}
+	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: certread.Fingerprint(machine)}}}
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedRoot}}}}
 	certfiles.AddStoreCertificates(report, found, trusted, time.Now())
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
