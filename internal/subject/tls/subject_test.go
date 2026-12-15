@@ -1,6 +1,7 @@
 package tls
 
 import (
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/subject"
@@ -26,7 +27,7 @@ func TestWithQUIC(t *testing.T) {
 		{"exposed and unknown", exposed, unknown, subject.Summary{Harvest: "exposed (TLS exposed, QUIC unknown)", Status: "unknown (TLS not yet, QUIC unknown)"}},
 	}
 	for _, c := range cases {
-		if got := WithQUIC(c.tls, c.quic); got != c.want {
+		if got := tlsanswer.WithQUIC(c.tls, c.quic); got != c.want {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.name, got, c.want)
 		}
 	}

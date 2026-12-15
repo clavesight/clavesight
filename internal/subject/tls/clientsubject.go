@@ -6,6 +6,7 @@ package tls
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -68,7 +69,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 // Summary works out the two summary lines for a TLS client.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	tls := report.TLS
-	names, classicalAccepted := PostQuantumGroupNames(tls.Groups)
+	names, classicalAccepted := tlsanswer.PostQuantumGroupNames(tls.Groups)
 	for _, version := range tls.ProtocolVersions {
 		if !strings.HasSuffix(version.Version, " 1.3") {
 			classicalAccepted = true // TLS 1.2 and older have no post-quantum key exchange
@@ -88,7 +89,7 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
 	tls := report.TLS
 	var answer subject.Answer
-	names := postQuantumGroups(tls.Groups)
+	names := tlsanswer.PostQuantumGroups(tls.Groups)
 	switch {
 	case len(names) > 0:
 		answer = subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + strings.Join(names, ", ")}

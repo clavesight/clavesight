@@ -1,4 +1,4 @@
-package tls
+package tlsanswer
 
 // The two summary lines of a TLS report, and the readiness answer. Both are
 // made from the same facts and must never disagree, so they are together.
@@ -139,7 +139,7 @@ func Answer(report *tlsreport.Report) subject.Answer {
 		}
 	}
 	groups := report.KeyExchange.TLS13Groups
-	if names := postQuantumGroups(groups); len(names) > 0 {
+	if names := PostQuantumGroups(groups); len(names) > 0 {
 		return subject.Answer{Answer: hostreport.ReadyYes, Why: "accepts " + strings.Join(names, ", ")}
 	}
 	for _, problem := range report.Problems {
@@ -163,8 +163,8 @@ func Answer(report *tlsreport.Report) subject.Answer {
 	return subject.Answer{Answer: hostreport.ReadyNo, Why: "TLS 1.3, but no ML-KEM group accepted"}
 }
 
-// postQuantumGroups names the groups with a post-quantum key exchange.
-func postQuantumGroups(groups []tlsreport.GroupReport) []string {
+// PostQuantumGroups names the groups with a post-quantum key exchange.
+func PostQuantumGroups(groups []tlsreport.GroupReport) []string {
 	names := []string{}
 	for _, group := range groups {
 		if pqc.HasKEM(group.Primitives) {

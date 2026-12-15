@@ -10,6 +10,7 @@ package vnc
 // (see subject.Embedding).
 
 import (
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"slices"
 	"strconv"
 	"strings"
@@ -105,7 +106,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 			otherWays = true
 		}
 	}
-	return tls.SummariseWith(report.TLS, otherWays)
+	return tlsanswer.SummariseWith(report.TLS, otherWays)
 }
 
 // Readiness answers for a VNC server. Only its TLS types can use
@@ -123,7 +124,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 		}
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "no VNC security type offered has post-quantum key exchange"}
 	}
-	answered := tls.Answer(report.TLS)
+	answered := tlsanswer.Answer(report.TLS)
 	others := []string{}
 	for _, t := range types {
 		if !t.Subtype {

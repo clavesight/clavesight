@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/tls"
 )
@@ -73,7 +74,7 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 // has it, and else those of the strict one.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if report.TLS == nil {
-		return tls.Summarise(report.TLSStrict)
+		return tlsanswer.Summarise(report.TLSStrict)
 	}
 	return tls.Subject{}.Summary(report)
 }
@@ -83,7 +84,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	switch {
 	case report.TLS != nil && report.TLSStrict != nil:
-		first, second := tls.Answer(report.TLS), tls.Answer(report.TLSStrict)
+		first, second := tlsanswer.Answer(report.TLS), tlsanswer.Answer(report.TLSStrict)
 		answer := first.Answer
 		if first.Answer != second.Answer {
 			answer = hostreport.ReadyPartly
@@ -93,7 +94,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 		}
 		return subject.Answer{Answer: answer, Reasons: []string{"TDS 7 mode: " + first.Why, "TDS 8 strict mode: " + second.Why}}
 	case report.TLSStrict != nil:
-		return tls.Answer(report.TLSStrict)
+		return tlsanswer.Answer(report.TLSStrict)
 	}
 	return tls.Subject{}.Readiness(report)
 }
@@ -104,11 +105,11 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 func (Subject) Draw(report *netreport.Server, v *judgement.Report, all subject.Verdicts, d subject.Drawing) {
 	if report.TLS != nil {
 		d.Banner("SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)", "SQL Server, usual encryption (TDS 7.x: TLS inside TDS packets)")
-		tls.DrawReport(d, report.TLS, all.Of(tls.Name), tls.Summarise(report.TLS))
+		tls.DrawReport(d, report.TLS, all.Of(tls.Name), tlsanswer.Summarise(report.TLS))
 	}
 	if report.TLSStrict != nil {
 		d.Banner("SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)", "SQL Server, strict encryption (TDS 8.0: TLS from the first byte)")
-		tls.DrawReport(d, report.TLSStrict, v, tls.Summarise(report.TLSStrict))
+		tls.DrawReport(d, report.TLSStrict, v, tlsanswer.Summarise(report.TLSStrict))
 	}
 }
 
