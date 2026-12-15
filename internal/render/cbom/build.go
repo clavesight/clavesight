@@ -12,7 +12,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/util/version"
 )
@@ -34,14 +33,6 @@ func Build(report *netreport.Server) *BOM {
 		if report.TLSStrict != nil {
 			b.addTLS(report.TLSStrict, sqlServerTDS8)
 			b.addNotes(labelled(sqlServerTDS8.label, report.TLSStrict.Notes), labelled(sqlServerTDS8.label, report.TLSStrict.Problems))
-		}
-	// VNC comes before TLS: a VNC server may have a TLS report as well.
-	case report.VNC != nil:
-		b.addVNC(report.VNC)
-		b.addNotes(report.VNC.Notes, report.VNC.Problems)
-		if report.TLS != nil {
-			b.addTLS(report.TLS, tlsMode{})
-			b.addNotes(report.TLS.Notes, report.TLS.Problems)
 		}
 	default:
 		// The protocols that are subjects add themselves.
@@ -658,46 +649,6 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 		return "SHA-256 " + fingerprint[:16] + "..."
 	}
 	return "(no name)"
-}
-
-// ---------------------------------------------------------------------------
-// VNC
-// ---------------------------------------------------------------------------
-
-// addVNC adds a protocol component for VNC. It lists the security types as
-// properties, and points at the RSA keys and Diffie-Hellman groups the
-// server revealed.
-func (b *builder) addVNC(report *vncreport.Report) {
-	if len(report.SecurityTypes) == 0 {
-		return
-	}
-	references := []string{}
-	properties := []Property{}
-	for _, t := range report.SecurityTypes {
-		properties = append(properties, Property{"clavesight:vnc-security-type", t.Name})
-		if t.KeyBits == 0 {
-			continue
-		}
-		name := fmt.Sprintf("RSA-%d (VNC %s)", t.KeyBits, t.Name)
-		if t.Name == "Apple Diffie-Hellman" {
-			name = fmt.Sprintf("Diffie-Hellman %d bits (VNC)", t.KeyBits)
-		}
-		references = append(references, b.addAlgorithm(algorithm{
-			ref:  "algorithm:vnc:" + name,
-			name: name,
-			role: roleKeyExchange, primitives: t.Primitives,
-		}))
-	}
-	b.add(Component{
-		Type:   "cryptographic-asset",
-		BOMRef: "protocol:VNC",
-		Name:   "VNC (RFB " + report.ProtocolVersion + ")",
-		CryptoProperties: &CryptoProperties{
-			AssetType:          "protocol",
-			ProtocolProperties: &ProtocolProperties{Type: "other", RelatedCryptographicAssets: related(references)},
-		},
-		Properties: properties,
-	})
 }
 
 // ikeTransforms adds the algorithm components of IKEv2's transform types

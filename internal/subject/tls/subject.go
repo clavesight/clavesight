@@ -69,7 +69,7 @@ func drawnByCarrier(report *netreport.Server) bool {
 // Draw writes every section of the TLS report: the server name sent, the
 // two summary lines, the findings, the detail sections, and the notes and
 // problems.
-func (Subject) Draw(report *netreport.Server, v *judgement.Report, d subject.Drawing) {
+func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Verdicts, d subject.Drawing) {
 	if drawnByCarrier(report) {
 		return
 	}

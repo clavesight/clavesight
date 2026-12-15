@@ -24,7 +24,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/mdtext"
@@ -116,13 +115,10 @@ func writeReport(text *document, report *netreport.Server) {
 			writeTLS(text, report.TLSStrict, v.TLSStrict)
 		}
 	}
-	if report.VNC != nil {
-		writeVNC(text, report.VNC, v.VNC, report.TLS, v.Of("tls"))
-	}
 	// The protocols that are subjects draw themselves.
 	for _, s := range list.Servers() {
 		if s.Present(report) {
-			s.Draw(report, v.Of(s.Name()), drawing{text})
+			s.Draw(report, v.Of(s.Name()), v, drawing{text})
 		}
 	}
 	if report.HTTPS != nil {
@@ -219,57 +215,6 @@ func isPostQuantumSignature(primitives []string) bool {
 // ---------------------------------------------------------------------------
 // SSH
 // ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// VNC
-// ---------------------------------------------------------------------------
-
-// writeVNC writes a VNC server's report: one set of summary lines and
-// findings covering its security types and its TLS (if it offers TLS),
-// then the security types, then the TLS sections.
-func writeVNC(text *document, report *vncreport.Report, v *judgement.Report, tls *tlsreport.Report, tlsVerdicts *judgement.Report) {
-	layout.TLSIdentity(drawing{text}, tls, [][]string{{"VNC protocol version:", "RFB " + report.ProtocolVersion}})
-	summaryLines(text, summariseVNC(report, tls))
-
-	// The VNC and TLS findings, notes and problems together.
-	v, tlsVerdicts = orNotJudged(v), orNotJudged(tlsVerdicts)
-	compliant, nonCompliant, notCovered := v.Compliant, v.NonCompliant, v.NotCovered
-	notes, problems := readableNotes(notesWith(report.Notes, v)), report.Problems
-	if tls != nil {
-		compliant = append(append([]string{}, compliant...), tlsVerdicts.Compliant...)
-		nonCompliant = append(append([]string{}, nonCompliant...), tlsVerdicts.NonCompliant...)
-		notCovered = append(append([]string{}, notCovered...), tlsVerdicts.NotCovered...)
-		notes = append(append([]string{}, notes...), readableNotes(notesWith(tls.Notes, tlsVerdicts))...)
-		problems = append(append([]string{}, problems...), tls.Problems...)
-	}
-	writeFindings(text, compliant, nonCompliant, notCovered, problems)
-
-	section(text, "SECURITY TYPES")
-	rows := [][]string{}
-	for _, t := range report.SecurityTypes {
-		size := ""
-		if t.KeyBits > 0 {
-			size = fmt.Sprintf("%d bits", t.KeyBits)
-		}
-		// VeNCrypt and its certificate subtypes (260 to 262) are judged by
-		// the TLS scan; anything else without a verdict is not assessed.
-		verdict := notAssessed("")
-		if vncUsesScannedTLS(t) {
-			verdict = "see the TLS sections below"
-		}
-		if judged := v.Of(vncreport.PartSecurityType, t.Name); judged.Classification != "" {
-			verdict = verdictText(judged)
-		}
-		rows = append(rows, []string{t.Name, size, verdict})
-	}
-	namedTable(text, 2, []string{"NAME", "KEY SIZE", verdictColumn}, rows)
-
-	if tls != nil {
-		layout.TLSDetails(drawing{text}, tls, tlsVerdicts)
-	}
-	writeList(text, "NOTES", "", notes)
-	writeList(text, "PROBLEMS", "", problems)
-}
 
 // algorithmColumns are the column names of a table of algorithms and their
 // verdicts.

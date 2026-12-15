@@ -9,7 +9,6 @@ package ike
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
@@ -49,13 +48,13 @@ func (Subject) Service(port string) string {
 	}
 	return "IKE / IPsec VPN (UDP)"
 }
-func (Subject) Port() string             { return "" }
+func (Subject) Ports() []string          { return nil }
 func (Subject) UDPPorts() []string       { return []string{"500", "4500"} }
 func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return ikereport.AllAlgorithmNames() }
 
-func (Subject) Scan(report *netreport.Server, address string, timeout time.Duration) {
-	s := &Scanner{Address: address, Timeout: timeout, NATTraversal: strings.HasSuffix(address, ":4500")}
+func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
+	s := &Scanner{Address: target.Address, Timeout: target.Timeout, NATTraversal: strings.HasSuffix(target.Address, ":4500")}
 	report.IKE = s.Scan()
 }
 
@@ -143,7 +142,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 
 // Draw writes every section of the IKE report, with the findings that
 // matter most first.
-func (Subject) Draw(report *netreport.Server, v *judgement.Report, d subject.Drawing) {
+func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Verdicts, d subject.Drawing) {
 	ike := report.IKE
 	d.Summary(Subject{}.Summary(report))
 	d.Findings(v, ike.Problems)

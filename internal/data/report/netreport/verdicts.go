@@ -15,7 +15,6 @@ import (
 type ServerVerdicts struct {
 	Policy    *policyinfo.Info  `json:"policy"`
 	TLSStrict *judgement.Report `json:"tls_strict,omitempty"`
-	VNC       *judgement.Report `json:"vnc,omitempty"`
 
 	// Subjects holds the judgement of each protocol that is a subject
 	// (package subject), under the subject's name. In the JSON they are
@@ -70,7 +69,7 @@ func (v ServerVerdicts) MarshalJSON() ([]byte, error) {
 // serverVerdictKeys are the keys of ServerVerdicts's own fields. Any other
 // key is a subject's.
 var serverVerdictKeys = map[string]bool{
-	"policy": true, "tls_strict": true, "vnc": true,
+	"policy": true, "tls_strict": true,
 }
 
 // UnmarshalJSON reads the fields, and puts every other key in Subjects.

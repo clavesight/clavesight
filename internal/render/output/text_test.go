@@ -6,6 +6,7 @@ package output
 import (
 	"bytes"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"strings"
 	"testing"
 	"time"
@@ -854,7 +855,7 @@ func TestWriteTextVNC(t *testing.T) {
 	tls.KeyExchange.TLS13Groups = []tlsreport.GroupReport{hybrid}
 	report := &netreport.Server{
 		Target:   netreport.Target{Host: "desk.test", Port: "5900", IPAddress: "192.0.2.1"},
-		Protocol: scanner.ProtocolVNC,
+		Protocol: vnc.Name,
 		Service:  "VNC",
 		TLS:      tls,
 		VNC: &vncreport.Report{
@@ -871,7 +872,7 @@ func TestWriteTextVNC(t *testing.T) {
 	tlsVerdicts.NonCompliant = []string{"Certificate key: RSA 2048 bits (RSA: quantum-vulnerable)"}
 	vncVerdicts := judged([4]string{vncreport.PartSecurityType, "VNC password", "non-compliant", "VNC-no-encryption: the session is not encrypted"})
 	vncVerdicts.NonCompliant = []string{"Security type: VNC password (the session is not encrypted)"}
-	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": tlsVerdicts}, VNC: vncVerdicts}
+	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": tlsVerdicts, "vnc": vncVerdicts}}
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {
 		t.Fatal(err)

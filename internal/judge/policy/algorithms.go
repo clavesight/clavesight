@@ -26,7 +26,6 @@ import (
 	"sort"
 
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -44,8 +43,6 @@ func knownAlgorithmNames(protocol string) []string {
 	switch protocol {
 	case ProtocolTLS:
 		return tlsreport.AllAlgorithmNames()
-	case ProtocolVNC:
-		return vncreport.AllAlgorithmNames()
 	}
 	// A protocol that is a subject gives its own names.
 	if scannable := list.Scannable(protocol); scannable != nil {

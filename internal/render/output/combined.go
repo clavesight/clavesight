@@ -131,8 +131,6 @@ func partSummary(part Part) (name, kind string, sum overview) {
 // advertised as well, if that was scanned (see withQUIC).
 func serverSummary(report *netreport.Server) overview {
 	switch {
-	case report.VNC != nil:
-		return summariseVNC(report.VNC, report.TLS)
 	case report.TLS == nil && report.TLSStrict != nil:
 		return summarise(report.TLSStrict)
 	}
