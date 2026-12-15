@@ -18,7 +18,11 @@ func (b *builder) AddApplication(a subject.ApplicationComponent) string {
 	for _, property := range a.Properties {
 		properties = append(properties, Property{property.Name, property.Value})
 	}
-	return b.add(Component{Type: "application", BOMRef: a.Ref, Name: a.Name, Version: a.Version, Purl: a.PURL, Properties: properties})
+	kind := "application"
+	if a.Library {
+		kind = "library"
+	}
+	return b.add(Component{Type: kind, BOMRef: a.Ref, Name: a.Name, Version: a.Version, Purl: a.PURL, Properties: properties})
 }
 
 // ProvidesPostQuantumTLS links a component to the post-quantum TLS key

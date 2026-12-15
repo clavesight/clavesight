@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/ike"
+	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
@@ -61,7 +62,8 @@ var clients = []subject.Client{
 // finders are the kinds of thing the disk search finds, in the order a file
 // is offered to them and their items are listed.
 var finders = []subject.Finder{
-	dotnetprog.Finder{}, // before goprog: the readiness parts keep this order
+	java.LibraryFinder{}, // before dotnet and Go: the readiness parts keep this order
+	dotnetprog.Finder{},  // before goprog: the readiness parts keep this order
 	goprog.Finder{},
 }
 

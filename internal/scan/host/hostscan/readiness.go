@@ -38,9 +38,9 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
-	"github.com/clavesight/clavesight/internal/scan/host/java"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/subject/java"
 )
 
 // bundledMark goes after the name of a library found by the disk search
@@ -219,29 +219,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		parts = append(parts, part)
 	}
 
-	// Bouncy Castle's TLS part, found inside Java archives (java/bctls.go).
-	for _, l := range report.JavaLibraries {
-		if !hostreport.IsBouncyCastleTLS(l) {
-			continue
-		}
-		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + hostreport.JavaLibraryPart(l) + ")",
-			Path: hostreport.JavaLibraryPath(l)}, usedFile: l.Archive}
-		primitive := hostreport.BouncyCastleTLSPrimitive(l)
-		switch primitive {
-		case hostreport.PrimitiveBCTLSFirst:
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 first by default"
-		case hostreport.PrimitiveBCTLSLater:
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default, after the classical groups"
-		case hostreport.PrimitiveBCTLSWithout:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)"
-			if strings.Contains(hostreport.JavaLibraryPart(l), "fips") {
-				part.Why = "the FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM"
-			}
-		}
-		parts = append(parts, part)
-	}
-
-	for _, finder := range list.Finders() { // the finders: .NET Framework programs, Go programs
+	for _, finder := range list.Finders() { // the finders: Bouncy Castle in Java archives, .NET Framework programs, Go programs
 		if stacked, ok := finder.(subject.Stacked); ok {
 			for _, part := range stacked.Stacks(report) {
 				parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})
