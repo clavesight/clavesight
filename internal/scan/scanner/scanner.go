@@ -31,10 +31,10 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/dtlsscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
-	"github.com/clavesight/clavesight/internal/scan/protocols/quicscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/vncscan"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -65,7 +65,11 @@ func AllProtocols() []string {
 	for _, scannable := range list.Scannables() { // the protocols that are subjects
 		names = append(names, scannable.Protocol())
 	}
-	names = append(names, ProtocolOpenVPN, ProtocolQUIC, ProtocolDTLS, ProtocolVNC)
+	names = append(names, ProtocolOpenVPN)
+	for _, carrier := range list.Carriers() {
+		names = append(names, carrier.Protocol())
+	}
+	names = append(names, ProtocolDTLS, ProtocolVNC)
 	return append(names, starttls.Protocols...)
 }
 
@@ -209,7 +213,7 @@ func Scan(options Options) (*netreport.Server, error) {
 func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
+	case options.Protocol == ProtocolTLS || list.Scannable(options.Protocol) != nil || list.Carrier(options.Protocol) != nil || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 	case starttls.IsSupported(options.Protocol):
@@ -290,25 +294,17 @@ func runScan(report *netreport.Server, options Options, address string) {
 	case ProtocolDTLS:
 		s := &dtlsscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 		report.TLS = s.Scan()
-	case ProtocolQUIC:
-		s := &quicscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
-		report.TLS = s.Scan()
-		if s.NoAnswer && !options.advertisedQUIC {
-			// Nothing spoke QUIC: perhaps it is DTLS (see dtlsInstead).
-			dtlsInstead(report, options, address)
-		}
-		// Say what actually answered, rather than guessing from the port.
-		names := []string{}
-		for _, application := range s.Applications {
-			names = append(names, quicLabels[application])
-		}
-		if len(names) > 0 {
-			report.Service = strings.Join(names, " and ")
-		}
 	default:
 		// A protocol that is a subject scans itself.
 		if scannable := list.Scannable(report.Protocol); scannable != nil {
 			scannable.Scan(report, address, options.Timeout)
+		} else if carrier := list.Carrier(report.Protocol); carrier != nil {
+			// A protocol that carries TLS (QUIC) fills in the TLS report.
+			target := subject.ScanTarget{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
+			if noAnswer := carrier.Scan(report, target); noAnswer && !options.advertisedQUIC {
+				// Nothing spoke it: perhaps it is DTLS (see dtlsInstead).
+				dtlsInstead(report, options, address)
+			}
 		}
 	}
 }
@@ -376,13 +372,6 @@ var implicitTLSPorts = map[string]string{
 	"8443":  "HTTPS (TLS)",
 }
 
-// quicLabels names the protocols a server can speak inside QUIC.
-var quicLabels = map[string]string{
-	"h3":  "QUIC (HTTP/3)",
-	"doq": "DNS over QUIC",
-	"smb": "SMB over QUIC (Windows file sharing)",
-}
-
 // serviceLabel gives a readable name for what was scanned. The second
 // result is true if the name is only a guess from the port number.
 func serviceLabel(protocol string, startTLS string, port string) (string, bool) {
@@ -392,8 +381,8 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 	if scannable := list.Scannable(protocol); scannable != nil {
 		return scannable.Service(port), false
 	}
-	if protocol == ProtocolQUIC {
-		return "QUIC", false // named after the handshake: see quicLabels
+	if carrier := list.Carrier(protocol); carrier != nil {
+		return carrier.Service(port), false
 	}
 	if protocol == ProtocolDTLS {
 		if label, found := dtlsLabels[port]; found {

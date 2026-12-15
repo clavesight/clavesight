@@ -89,6 +89,41 @@ type Scannable interface {
 	Scan(report *netreport.Server, address string, timeout time.Duration)
 }
 
+// ScanTarget says what a Carrier is to scan: where the server is, and the
+// names the user gave for it.
+type ScanTarget struct {
+	// Address is the "ip:port" to send to.
+	Address string
+	// Host is the host name or IP address the user asked for, and
+	// ServerName the name to send in the handshake (empty to let the
+	// scanner choose).
+	Host       string
+	ServerName string
+	// Timeout is how long to wait for each step.
+	Timeout time.Duration
+}
+
+// Carrier is a protocol clavesight scans whose result is a TLS report
+// (report.TLS): QUIC, for example, carries TLS 1.3 inside it. A carrier
+// has no part of the report of its own, so it is not a Server subject: the
+// TLS subject judges, summarises and draws what it found. It only knows how
+// to be found (-protocol) and scanned.
+type Carrier interface {
+	// Protocol is the name given with -protocol and kept in the report's
+	// Protocol field ("quic").
+	Protocol() string
+
+	// Service is the readable name of what was scanned, used until the
+	// scan has found out better ("QUIC"); port is the port scanned.
+	Service(port string) string
+
+	// Scan scans the server and puts the TLS report in report.TLS. It may
+	// also set report.Service to say what actually answered. noAnswer is
+	// true when nothing answered at all, so the caller may try another
+	// protocol on the same port.
+	Scan(report *netreport.Server, target ScanTarget) (noAnswer bool)
+}
+
 // Host is one section of the machine's host report (hostreport.Report),
 // for example the VPN settings.
 type Host interface {

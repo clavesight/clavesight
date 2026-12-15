@@ -1,4 +1,4 @@
-// Package quicscan scans a QUIC server, such as one offering HTTP/3.
+// Package quic scans a QUIC server, such as one offering HTTP/3.
 //
 // QUIC runs over UDP and carries TLS 1.3 inside it, so the report is the
 // same as for a TLS server (tlsscan.Report).
@@ -22,7 +22,7 @@
 // "reuseport", for example) then sometimes fails to answer. So silence is
 // tried again, and if it continues it is reported as a problem rather than
 // counted as "not supported".
-package quicscan
+package quic
 
 import (
 	"context"

@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
+	"github.com/clavesight/clavesight/internal/subject/quic"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/tls"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
@@ -25,6 +26,12 @@ var servers = []subject.Server{
 	ike.Subject{},
 	oracle.Subject{},
 	pptp.Subject{},
+}
+
+// carriers are the protocols whose scan fills a TLS report: they have no
+// part of the report of their own, so they are not in servers.
+var carriers = []subject.Carrier{
+	quic.Carrier{},
 }
 
 var hosts = []subject.Host{
@@ -91,4 +98,18 @@ func Scannables() []subject.Scannable {
 		}
 	}
 	return found
+}
+
+// Carriers are the protocols whose scan result is a TLS report.
+func Carriers() []subject.Carrier { return carriers }
+
+// Carrier gives the carrier that scans the protocol with this name
+// (-protocol), or nil if there is none.
+func Carrier(protocol string) subject.Carrier {
+	for _, c := range carriers {
+		if c.Protocol() == protocol {
+			return c
+		}
+	}
+	return nil
 }

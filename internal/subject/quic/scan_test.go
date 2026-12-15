@@ -1,4 +1,4 @@
-package quicscan
+package quic
 
 import (
 	"context"
