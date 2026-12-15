@@ -1,0 +1,126 @@
+package subject
+
+import (
+	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+)
+
+// Server is a network protocol, one part of a server's report
+// (netreport.Server), for example PPTP.
+//
+// A subject answers for its own part only: Present says whether the report
+// holds it, and every other method is called only when it does. The
+// callers go through the list of subjects in report order, so the order of
+// that list is the order of the sections in a report.
+type Server interface {
+	// Name is the subject's short name: the key of its verdicts in the
+	// JSON report ("pptp"), and what Verdicts.Of looks it up by. It never
+	// changes, since saved results use it.
+	Name() string
+
+	// Present says whether the report holds this subject's part.
+	Present(report *netreport.Server) bool
+
+	// Judge records the policy's verdicts on the subject's part of the
+	// report, using c to classify and f to record. It never changes the
+	// report: the facts stay as the scan found them.
+	Judge(report *netreport.Server, c Classifier, f Findings)
+
+	// Summary gives the two lines at the top of a report: whether traffic
+	// recorded now is safe from a quantum computer later, and whether the
+	// server is ready.
+	Summary(report *netreport.Server) Summary
+
+	// Readiness is the answer for the readiness report (-from): ready or
+	// not, and why.
+	Readiness(report *netreport.Server) Answer
+
+	// Draw writes the subject's sections of the report. v is the
+	// subject's own verdicts, from Judge (never nil).
+	Draw(report *netreport.Server, v *judgement.Report, d Drawing)
+
+	// AddToCBOM adds the subject's components to the CBOM.
+	AddToCBOM(report *netreport.Server, b CBOM)
+}
+
+// Scannable is the part of a Server subject that is a protocol clavesight
+// can scan itself: a subject that is only a part of another's report would
+// not have it. The scanner reads these to know the protocols, instead of
+// having a list of its own.
+type Scannable interface {
+	// Protocol is the name given with -protocol and kept in the report's
+	// Protocol field ("pptp"), and the name the policy file uses for it.
+	Protocol() string
+
+	// Service is the readable name of what was scanned ("PPTP VPN").
+	Service() string
+
+	// Port is the port the protocol usually uses, on which a silent
+	// server is taken to speak it; "" for none.
+	Port() string
+
+	// AlgorithmNames are the names the policy file may give rules for.
+	AlgorithmNames() []string
+
+	// Scan scans the server at address and puts the result in the
+	// subject's part of the report.
+	Scan(report *netreport.Server, address string, timeout time.Duration)
+}
+
+// Host is one section of the machine's host report (hostreport.Report),
+// for example the VPN settings.
+type Host interface {
+	// Name is the subject's short name ("vpn").
+	Name() string
+
+	// Collect reads the subject's facts from the machine, under root ("/"
+	// for the real machine, or the folder of a test's sample files), and
+	// puts them in the report. It runs after the report holds what the
+	// subject needs from other parts (the FIPS mode, the packages).
+	Collect(report *hostreport.Report, root string)
+
+	// Present says whether the report holds this subject's part.
+	Present(report *hostreport.Report) bool
+
+	// Judge records the policy's verdicts, as Server.Judge does.
+	Judge(report *hostreport.Report, c Classifier, f Findings)
+
+	// Readiness gives the subject's parts of the machine's post-quantum
+	// readiness: one for each thing that is or is not ready. Every part
+	// carries the subject's ReadinessProtocol.
+	Readiness(report *hostreport.Report) []hostreport.PQPart
+
+	// ReadinessProtocol names the machine's summary answer the parts
+	// belong to ("VPN"): the machine's answer for it is worked out from
+	// the parts that carry the name.
+	ReadinessProtocol() string
+
+	// Draw writes the subject's section of the host report. v is the
+	// machine's verdicts (never nil), r its readiness (may be nil).
+	Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d Drawing)
+
+	// AddToCBOM adds the subject's components to the CBOM.
+	AddToCBOM(report *hostreport.Report, b CBOM)
+}
+
+// Answer is a readiness answer with its reason, for a server. The values
+// are those of the readiness report.
+type Answer struct {
+	// Answer is hostreport.ReadyYes, ReadyNo, ReadyUnknown or ReadyPartly.
+	Answer string
+	Why    string
+}
+
+// Summary is the two lines at the top of a report.
+type Summary struct {
+	// Harvest is what a recorded session is worth to someone who can
+	// break the key exchange later: "protected", "partly protected",
+	// "exposed" or "unknown", then the reason in brackets.
+	Harvest string
+	// Status is whether the server is ready: "PQC safe", "PQC capable",
+	// or "not yet", then the reason in brackets.
+	Status string
+}

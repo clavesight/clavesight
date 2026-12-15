@@ -176,7 +176,7 @@ func vncUsesScannedTLS(t vncreport.TypeReport) bool {
 
 // summariseNoPostQuantum works out the two summary lines for a protocol
 // that has no post-quantum key exchange at all (Oracle Net's Native
-// Network Encryption, PPTP), once the server has been found.
+// Network Encryption), once the server has been found.
 func summariseNoPostQuantum(found bool, protocol string) overview {
 	if !found {
 		return overview{"unknown (no " + protocol + " server answered)", "unknown"}

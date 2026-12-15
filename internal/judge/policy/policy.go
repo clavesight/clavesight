@@ -52,6 +52,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"sort"
 	"strings"
@@ -80,10 +81,6 @@ const (
 	// ProtocolOracle is Oracle Database's plain Oracle Net port. Its one
 	// "algorithm" is named "Oracle Net without TLS".
 	ProtocolOracle = "oracle"
-	// ProtocolPPTP is the PPTP VPN protocol. Its one "algorithm" is named
-	// "PPTP".
-	ProtocolPPTP = "pptp"
-
 	// ProtocolHost is for libraries found by "clavesight host": in a
 	// policy file, "algorithms": {"host": {"OpenSSL": {...}}} overrides
 	// the classification of a library by its name.
@@ -154,7 +151,15 @@ var useParent = map[string]string{
 
 // policyProtocols lists the protocol names allowed in the "algorithms"
 // part of a policy file.
-var policyProtocols = []string{ProtocolTLS, ProtocolSSH, ProtocolIKE, ProtocolOracle, ProtocolPPTP, ProtocolVNC, ProtocolHost}
+//
+// A protocol that is a subject (package subject) gives its own name.
+func policyProtocols() []string {
+	names := []string{ProtocolTLS, ProtocolSSH, ProtocolIKE, ProtocolOracle}
+	for _, scannable := range list.Scannables() {
+		names = append(names, scannable.Protocol())
+	}
+	return append(names, ProtocolVNC, ProtocolHost)
+}
 
 // defaultPolicyJSON is the built-in policy, compiled into the program.
 //
@@ -188,9 +193,8 @@ type Policy struct {
 	Primitives map[string]Rule `json:"primitives"`
 
 	// Algorithms classifies individual algorithms by protocol ("tls",
-	// "ssh", "ike", "oracle" or "pptp") and by the name shown in the
-	// report. These win
-	// over the primitives.
+	// "ssh", "ike", "oracle", "pptp" ...) and by the name shown in the
+	// report. These win over the primitives.
 	Algorithms map[string]map[string]Rule `json:"algorithms,omitempty"`
 
 	// Uses classifies primitives differently for one use (see
@@ -393,7 +397,7 @@ func parse(data []byte) (*Policy, error) {
 	}
 	for protocol, algorithms := range p.Algorithms {
 		if !isPolicyProtocol(protocol) {
-			return nil, fmt.Errorf("unknown protocol %q under \"algorithms\" (use one of: %s)", protocol, strings.Join(policyProtocols, ", "))
+			return nil, fmt.Errorf("unknown protocol %q under \"algorithms\" (use one of: %s)", protocol, strings.Join(policyProtocols(), ", "))
 		}
 		for name, rule := range algorithms {
 			if err := checkRule(rule); err != nil {
@@ -427,7 +431,7 @@ func isPolicyUse(use string) bool {
 // isPolicyProtocol says whether a policy file may use this protocol name
 // under "algorithms".
 func isPolicyProtocol(protocol string) bool {
-	for _, known := range policyProtocols {
+	for _, known := range policyProtocols() {
 		if known == protocol {
 			return true
 		}

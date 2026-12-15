@@ -1,0 +1,27 @@
+package policy
+
+// This file lets a subject (package subject) use the policy without
+// importing it: Policy meets subject.Classifier through its own Classify
+// and ClassifyAs, and the two small types below meet subject.Findings by
+// recording into the policy's own lists.
+
+// subjectFindings is subject.Findings for a network report: it records
+// into the findings of the protocol being judged.
+type subjectFindings struct{ f *findings }
+
+func (s subjectFindings) Judge(part, item string, verdict Verdict) { s.f.judge(part, item, verdict) }
+func (s subjectFindings) Note(category, name string, verdict Verdict) {
+	s.f.note(category, name, verdict)
+}
+
+// hostSubjectFindings is subject.Findings for the host report: its
+// summary lists are made of items with their problems (see itemList), and
+// a subject's note is an item whose name is "category: name".
+type hostSubjectFindings struct{ f *hostFindings }
+
+func (s hostSubjectFindings) Judge(part, item string, verdict Verdict) {
+	s.f.judge(part, item, verdict)
+}
+func (s hostSubjectFindings) Note(category, name string, verdict Verdict) {
+	s.f.note(category+": "+name, verdict)
+}

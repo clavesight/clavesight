@@ -1,4 +1,4 @@
-package hostscan
+package vpn
 
 import (
 	"os"
@@ -81,9 +81,6 @@ conn old
 		if answer, known := want[part.What]; !known || answer != part.PostQuantum {
 			t.Errorf("%s: %s (%s), want %q", part.What, part.PostQuantum, part.Why, answer)
 		}
-	}
-	if got := overall(parts, "VPN", false); got != hostreport.ReadyPartly {
-		t.Errorf("machine's VPN answer %q, want partly", got)
 	}
 	for _, c := range report.VPN.IPsec {
 		if c.Name == "policy" && c.ProposalsSetIn != "/etc/crypto-policies/back-ends/libreswan.config" {

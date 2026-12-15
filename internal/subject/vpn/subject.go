@@ -1,0 +1,179 @@
+// Package vpn is the VPN settings subject (see package subject): what the
+// machine's own IPsec (strongSwan, Libreswan) and WireGuard settings allow,
+// and whether each connection would keep recorded traffic secret from a
+// quantum computer.
+//
+// Everything about it is here: reading the settings (vpnconfig/ and
+// collect.go), judging them, the readiness answer, the VPN SETTINGS
+// section of the report and its CBOM components (this file).
+package vpn
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
+	"github.com/clavesight/clavesight/internal/util/wording"
+)
+
+// Name is the subject's name.
+const Name = "vpn"
+
+// readinessProtocol is what the machine's summary calls these parts.
+const readinessProtocol = "VPN"
+
+// The policy's names for what is classified: an IPsec key exchange is
+// judged by the rules for IKE, as a network scan of an IKE server's is,
+// and WireGuard's X25519 the same way. (The test checks these still match
+// the policy's constants.)
+const (
+	policyProtocol = "ike"
+	policyUse      = "key-exchange"
+)
+
+// Subject is the VPN settings as a subject. It holds nothing.
+type Subject struct{}
+
+var _ subject.Host = Subject{}
+
+func (Subject) Name() string { return Name }
+
+func (Subject) ReadinessProtocol() string { return readinessProtocol }
+
+func (Subject) Present(report *hostreport.Report) bool { return report.VPN != nil }
+
+// Collect reads the settings. It needs the FIPS mode and Libreswan's
+// package, so it runs after both are in the report.
+func (Subject) Collect(report *hostreport.Report, root string) { collectVPN(report, root) }
+
+// Readiness gives a part for each connection and tunnel, and each file
+// that could not be read.
+func (Subject) Readiness(report *hostreport.Report) []hostreport.PQPart {
+	return vpnParts(report.VPN)
+}
+
+// Judge classifies what the VPN settings allow: IPsec key exchanges by the
+// IKE rules, and WireGuard's X25519.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.Findings) {
+	for _, connection := range report.VPN.IPsec {
+		for i := range connection.KeyExchange {
+			algorithm := &connection.KeyExchange[i]
+			verdict := c.ClassifyAs(policyProtocol, policyUse, algorithm.Name, algorithm.Primitives)
+			f.Judge(hostreport.PartVPNKex, algorithm.Name, verdict)
+			f.Note(connection.ProposalsSetIn+" allows "+connection.Software+" key exchange", algorithm.Name, verdict)
+		}
+	}
+	for _, tunnel := range report.VPN.WireGuard {
+		for i := range tunnel.KeyExchange {
+			algorithm := &tunnel.KeyExchange[i]
+			verdict := c.ClassifyAs(policyProtocol, policyUse, algorithm.Name, algorithm.Primitives)
+			f.Judge(hostreport.PartWireGuardKex, algorithm.Name, verdict)
+			f.Note(tunnel.File+" uses WireGuard key exchange", algorithm.Name, verdict)
+		}
+	}
+}
+
+// Draw lists the IPsec connections and WireGuard tunnels found in the
+// machine's VPN settings, and whether each protects recorded traffic.
+func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d subject.Drawing) {
+	vpn := report.VPN
+	d.Heading("VPN SETTINGS")
+	d.Explain("The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would keep recorded traffic secret from a quantum computer.")
+	if r != nil && r.VPN != "" {
+		d.Table(2, [][]string{{"Post-quantum (VPN):", d.AnswerText(r.VPN)}})
+	}
+	for _, c := range vpn.IPsec {
+		d.Subheading(c.Software + " connection " + c.Name)
+		proposals := c.Proposals
+		if proposals == "" {
+			proposals = "not set: " + c.Software + "'s default proposals apply"
+		}
+		rows := [][]string{{"File:", c.File}, {"IKE version:", c.IKEVersion}, {"IKE proposals:", proposals}}
+		if c.ProposalsSetIn != "" && c.ProposalsSetIn != c.File {
+			rows = append(rows, []string{"Set in:", c.ProposalsSetIn})
+		}
+		for _, esp := range c.ESPProposals {
+			rows = append(rows, []string{"ESP proposals:", esp})
+		}
+		rows = append(rows, []string{"Post-quantum:", d.AnswerText(c.PostQuantum) + " (" + c.Why + ")"})
+		d.Table(4, rows)
+		names := []string{}
+		for _, a := range c.KeyExchange {
+			names = append(names, a.Name)
+		}
+		if rows := layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartVPNKex); len(rows) > 0 {
+			d.NamedTable(6, d.AlgorithmColumns(), rows)
+		}
+	}
+	for _, t := range vpn.WireGuard {
+		d.Subheading("WireGuard tunnel " + t.Name)
+		peers := wording.Count(t.Peers, "peer") + ", " + strconv.Itoa(t.PeersWithPresharedKey) + " with a pre-shared key"
+		if t.PeersKeyElsewhere > 0 {
+			peers += ", " + strconv.Itoa(t.PeersKeyElsewhere) + " with one kept outside the file"
+		}
+		rows := [][]string{{"File:", t.File + " (" + t.Source + ")"}, {"Peers:", peers}}
+		if t.PostQuantum != "" {
+			rows = append(rows, []string{"Post-quantum:", d.AnswerText(t.PostQuantum) + " (" + t.Why + ")"})
+		}
+		d.Table(4, rows)
+		names := []string{}
+		for _, a := range t.KeyExchange {
+			names = append(names, a.Name)
+		}
+		d.NamedTable(6, d.AlgorithmColumns(), layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartWireGuardKex))
+	}
+	if len(vpn.NotRead) > 0 {
+		d.Line(2, "Not readable (run as root to read them): "+strings.Join(vpn.NotRead, ", "))
+	}
+}
+
+// AddToCBOM adds a protocol component for each IPsec connection and
+// WireGuard tunnel, pointing at the key exchanges it allows. An IPsec key
+// exchange is the same component a network scan of IKE gives (ML-KEM as an
+// additional key exchange, as the scan tests it). The proposals as written
+// are kept in a property, so nothing is lost.
+func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	for _, c := range report.VPN.IPsec {
+		properties := []subject.Property{{Name: "clavesight:source", Value: c.File}, {Name: "clavesight:ike-version", Value: c.IKEVersion},
+			{Name: "clavesight:ike-proposals", Value: c.Proposals}}
+		if c.Proposals == "" {
+			properties[2].Value = "not set: " + c.Software + "'s default proposals"
+		}
+		if c.ProposalsSetIn != "" && c.ProposalsSetIn != c.File {
+			properties = append(properties, subject.Property{Name: "clavesight:ike-proposals-set-in", Value: c.ProposalsSetIn})
+		}
+		for _, esp := range c.ESPProposals {
+			properties = append(properties, subject.Property{Name: "clavesight:esp-proposals", Value: esp})
+		}
+		version := "2"
+		if c.IKEVersion == "IKEv1" {
+			version = "1"
+		}
+		b.AddProtocol(subject.ProtocolComponent{
+			Ref:            "protocol:ipsec:" + c.File + ":" + c.Name,
+			Name:           c.Software + " connection " + c.Name,
+			Kind:           "ike",
+			Version:        version,
+			Properties:     properties,
+			IKEKeyExchange: c.KeyExchange,
+		})
+	}
+	for _, t := range report.VPN.WireGuard {
+		var algorithms []subject.Algorithm
+		for _, a := range t.KeyExchange {
+			algorithms = append(algorithms, subject.Algorithm{Name: a.Name, Primitives: a.Primitives})
+		}
+		b.AddProtocol(subject.ProtocolComponent{
+			Ref:  "protocol:wireguard:" + t.File,
+			Name: "WireGuard tunnel " + t.Name,
+			Kind: "other",
+			Properties: []subject.Property{{Name: "clavesight:source", Value: t.File + " (" + t.Source + ")"},
+				{Name: "clavesight:wireguard-peers", Value: strconv.Itoa(t.Peers)},
+				{Name: "clavesight:wireguard-peers-with-preshared-key", Value: strconv.Itoa(t.PeersWithPresharedKey)}},
+			KeyExchange: algorithms,
+		})
+	}
+}

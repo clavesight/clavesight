@@ -401,28 +401,6 @@ func TestApplyOracle(t *testing.T) {
 	}
 }
 
-// TestApplyPPTP checks that a detected PPTP server is classified through
-// its primitive, and that nothing is classified when none is found.
-func TestApplyPPTP(t *testing.T) {
-	p := Default()
-
-	found := &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.AllPrimitives()}
-	verdicts := p.ApplyPPTP(found)
-	verdict := verdicts.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP)
-	if verdict.Classification != NonCompliant || !strings.Contains(verdict.Reason, "RC4") {
-		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason)
-	}
-	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "VPN protocol: PPTP (PPTP: ") {
-		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
-	}
-
-	missing := &pptpreport.Report{Primitives: []string{}}
-	none := p.ApplyPPTP(missing)
-	if none.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP).Classification != "" || len(none.NonCompliant) != 0 {
-		t.Errorf("nothing found, but classified %q with findings %v", none.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP).Classification, none.NonCompliant)
-	}
-}
-
 // TestUnknownPolicyProtocol checks that a typo in a protocol name under
 // "algorithms" is caught.
 func TestUnknownPolicyProtocol(t *testing.T) {
@@ -744,7 +722,7 @@ func TestSLHDSA(t *testing.T) {
 // same when spelt loosely, or a policy file's name could not be matched to
 // one of them (see spellAlgorithmsProperly).
 func TestAlgorithmNamesAreDistinct(t *testing.T) {
-	for _, protocol := range policyProtocols {
+	for _, protocol := range policyProtocols() {
 		seen := map[string]string{}
 		for _, name := range knownAlgorithmNames(protocol) {
 			if other, clash := seen[looseName(name)]; clash && other != name {

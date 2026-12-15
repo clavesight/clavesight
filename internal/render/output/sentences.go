@@ -41,7 +41,6 @@ var sectionSentences = map[string]string{
 	"VENDOR IDS":                  "The vendor IDs the client sent: they name its software or the features it supports.",
 	"SECURITY TYPES":              "The ways the server offers to log in and protect the session.",
 	"ORACLE NET LISTENER":         "What the Oracle Net listener on this port said, and what protects connections to it.",
-	"PPTP VPN SERVER":             "What the PPTP server said about itself, and what protects connections to it.",
 	"OTHER SIGNALS":               "Other things the client's first message shows about it.",
 	"EXTENSIONS SENT":             "The TLS extensions in the client's first message, in the order sent.",
 	"CONVERSATION BEFORE TLS":     "What the client and clavesight said to each other before TLS started.",

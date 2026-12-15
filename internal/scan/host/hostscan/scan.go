@@ -1,6 +1,7 @@
 package hostscan
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"net"
 	"os"
 	"runtime"
@@ -115,7 +116,11 @@ func Scan(options Options) *hostreport.Report {
 	}
 	collectPackages(report)
 	collectSigningKeys(report, options.root, started) // signingkeys.go: needs the package manager
-	collectVPN(report, options.root)                  // vpn.go: needs FIPS mode and Libreswan's package
+	// The subjects collect their own facts (the VPN settings need the FIPS
+	// mode and Libreswan's package, so they come after those).
+	for _, s := range list.Hosts() {
+		s.Collect(report, options.root)
+	}
 	// The security chip, only on the real machine.
 	if options.root == "/" || options.root == "" {
 		report.TPM = tpm.Read(options.root)

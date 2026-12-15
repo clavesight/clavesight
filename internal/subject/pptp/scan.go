@@ -1,4 +1,6 @@
-// Package pptpscan checks for a PPTP VPN server (TCP port 1723).
+// Package pptp is the PPTP VPN subject (see package subject): it checks for
+// a PPTP VPN server (TCP port 1723), and judges, draws and lists in the CBOM
+// what it found (subject.go).
 //
 // PPTP (RFC 2637) is an old VPN protocol with no public-key cryptography at
 // all. Logins use MS-CHAPv2, whose security comes down to a single DES key
@@ -17,8 +19,8 @@
 //  3. Say goodbye politely (Stop-Control-Connection-Request) and close.
 //
 // The security policy classifies the result through the primitive "PPTP"
-// (see registry.go), much as the IKE scanner handles IKEv1.
-package pptpscan
+// (see pptpreport's registry.go), much as the IKE scanner handles IKEv1.
+package pptp
 
 import (
 	"encoding/binary"

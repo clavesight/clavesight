@@ -3,6 +3,7 @@ package cbom
 import (
 	"crypto/rand"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"strings"
 	"time"
@@ -11,7 +12,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
-	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
@@ -57,9 +57,13 @@ func Build(report *netreport.Server) *BOM {
 	case report.Oracle != nil:
 		b.addOracle(report.Oracle)
 		b.addNotes(report.Oracle.Notes, report.Oracle.Problems)
-	case report.PPTP != nil:
-		b.addPPTP(report.PPTP)
-		b.addNotes(report.PPTP.Notes, report.PPTP.Problems)
+	default:
+		// The protocols that are subjects add themselves.
+		for _, s := range list.Servers() {
+			if s.Present(report) {
+				s.AddToCBOM(report, b)
+			}
+		}
 	}
 
 	b.addQUIC(report)
@@ -933,41 +937,6 @@ func (b *builder) addOracle(report *oraclereport.Report) {
 				Type:                       "other",
 				RelatedCryptographicAssets: related([]string{keyExchange}),
 			},
-		},
-		Properties: properties,
-	})
-}
-
-// ---------------------------------------------------------------------------
-// PPTP
-// ---------------------------------------------------------------------------
-
-// addPPTP adds a protocol component for PPTP, if a server was found. PPTP
-// has no public-key algorithms, so the component points at nothing; it is
-// there so the inventory lists the server.
-// CycloneDX has no protocol type for PPTP, so it is "other".
-func (b *builder) addPPTP(report *pptpreport.Report) {
-	if !report.ServerDetected {
-		return
-	}
-	properties := []Property{{"clavesight:server-reply", report.ServerReply}}
-	for _, detail := range []struct{ name, value string }{
-		{"clavesight:host-name", report.HostName},
-		{"clavesight:vendor", report.Vendor},
-		{"clavesight:firmware-revision", report.FirmwareRevision},
-	} {
-		if detail.value != "" {
-			properties = append(properties, Property{detail.name, detail.value})
-		}
-	}
-	b.add(Component{
-		Type:        "cryptographic-asset",
-		BOMRef:      "protocol:pptp",
-		Name:        "PPTP",
-		Description: report.Security,
-		CryptoProperties: &CryptoProperties{
-			AssetType:          "protocol",
-			ProtocolProperties: &ProtocolProperties{Type: "other", Version: report.ProtocolVersion},
 		},
 		Properties: properties,
 	})

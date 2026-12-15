@@ -17,12 +17,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
-	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // findings collects the summary lists while a report is being classified.
@@ -741,26 +741,6 @@ func (p *Policy) ApplyOracle(report *oraclereport.Report) *judgement.Report {
 }
 
 // ---------------------------------------------------------------------------
-// PPTP
-// ---------------------------------------------------------------------------
-
-// PPTPAlgorithmName is the name the PPTP result is classified under, and
-// the name to use for it in a policy file's "algorithms" part.
-const PPTPAlgorithmName = "PPTP"
-
-// ApplyPPTP classifies a PPTP report. There is only one thing to
-// classify, and only if a server was found: PPTP itself.
-func (p *Policy) ApplyPPTP(report *pptpreport.Report) *judgement.Report {
-	f := &findings{judged: &judgement.Report{}}
-	if report.ServerDetected {
-		verdict := p.Classify(ProtocolPPTP, PPTPAlgorithmName, report.Primitives)
-		f.judge(pptpreport.PartPPTP, pptpreport.ItemPPTP, verdict)
-		f.note("VPN protocol", PPTPAlgorithmName, verdict)
-	}
-	return f.finish()
-}
-
-// ---------------------------------------------------------------------------
 // Helpers for the above
 // ---------------------------------------------------------------------------
 
@@ -867,8 +847,16 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 	if report.Oracle != nil {
 		verdicts.Oracle = p.ApplyOracle(report.Oracle)
 	}
-	if report.PPTP != nil {
-		verdicts.PPTP = p.ApplyPPTP(report.PPTP)
+	// The protocols that are subjects judge themselves.
+	for _, s := range list.Servers() {
+		if s.Present(report) {
+			f := &findings{judged: &judgement.Report{}}
+			s.Judge(report, p, subjectFindings{f})
+			if verdicts.Subjects == nil {
+				verdicts.Subjects = map[string]*judgement.Report{}
+			}
+			verdicts.Subjects[s.Name()] = f.finish()
+		}
 	}
 	return verdicts
 }

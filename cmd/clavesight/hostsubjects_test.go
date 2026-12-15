@@ -1,0 +1,120 @@
+package main
+
+// A safety net for adding a subject, like protocols_test.go but for the
+// host report and for the list of subjects itself.
+//
+// A subject is added to the list (internal/subject/list) and then every
+// report is expected to show it. Forgetting to give a new subject a sample
+// here fails the test, so a subject cannot be left unchecked by accident:
+// give it a sample.
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/render/cbom"
+	"github.com/clavesight/clavesight/internal/render/output"
+	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/subject/list"
+)
+
+// hostSample is a host report holding one subject's part only. marker is
+// text that comes from that part, so seeing it in an output shows the
+// output drew it.
+type hostSample struct {
+	subject string // the subject's Name
+	marker  string
+	fill    func(report *hostreport.Report)
+}
+
+var hostSamples = []hostSample{
+	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
+		r.VPN = &hostreport.VPNSettings{
+			IPsec: []hostreport.IPsecConnection{{
+				Software: "strongSwan", Name: "office", File: "/etc/swanctl/swanctl.conf", IKEVersion: "IKEv2",
+				KeyExchange: []ikereport.AlgorithmReport{ikereport.DescribeKeyExchange(14)},
+				PostQuantum: hostreport.ReadyNo, Why: "no ML-KEM in its proposals",
+			}},
+			WireGuard: []hostreport.WireGuardTunnel{},
+		}
+	}},
+}
+
+func emptyHost() *hostreport.Report {
+	return &hostreport.Report{Machine: hostreport.Machine{HostName: "box.example", OS: "linux"}}
+}
+
+// TestEverySubjectHasASample fails when a subject is in the list but no
+// sample fills in its part.
+func TestEverySubjectHasASample(t *testing.T) {
+	for _, s := range list.Hosts() {
+		found := false
+		for _, sample := range hostSamples {
+			report := emptyHost()
+			sample.fill(report)
+			found = found || (sample.subject == s.Name() && s.Present(report))
+		}
+		if !found {
+			t.Errorf("host subject %q has no sample in hostsubjects_test.go: add one", s.Name())
+		}
+	}
+	for _, s := range list.Servers() {
+		found := false
+		for _, sample := range serverSamples {
+			report := emptyServer()
+			sample.fill(report)
+			found = found || s.Present(report)
+		}
+		if !found {
+			t.Errorf("server subject %q has no sample in protocols_test.go: add one", s.Name())
+		}
+	}
+}
+
+func TestHostSubjectsReachEveryReport(t *testing.T) {
+	for _, sample := range hostSamples {
+		t.Run(sample.subject, func(t *testing.T) {
+			report := emptyHost()
+			sample.fill(report)
+			// Judge and assess first, as a scan and -from do.
+			report.PQReadiness = hostscan.Assess(report)
+			report.Verdicts = policy.Default().JudgeHost(report)
+			bare := emptyHost()
+			bare.PQReadiness = hostscan.Assess(bare)
+			bare.Verdicts = policy.Default().JudgeHost(bare)
+
+			for name, write := range map[string]func(*bytes.Buffer, *hostreport.Report) error{
+				"text":     func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostText(b, r) },
+				"Markdown": func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostMarkdown(b, r) },
+				"HTML":     func(b *bytes.Buffer, r *hostreport.Report) error { return output.WriteHostHTML(b, r) },
+			} {
+				var empty, filled bytes.Buffer
+				if err := write(&empty, bare); err != nil {
+					t.Fatal(err)
+				}
+				if err := write(&filled, report); err != nil {
+					t.Fatal(err)
+				}
+				checkMarker(t, name+" report", sample.marker, empty.String(), filled.String())
+			}
+			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildHost(bare)), asJSON(t, cbom.BuildHost(report)))
+
+			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
+				t.Error("JudgeHost: nothing was judged")
+			}
+			parts := 0
+			for _, part := range report.PQReadiness.Parts {
+				if part.Protocol == "VPN" {
+					parts++
+				}
+			}
+			if parts == 0 {
+				t.Error("readiness: the subject gave no part")
+			}
+		})
+	}
+}
