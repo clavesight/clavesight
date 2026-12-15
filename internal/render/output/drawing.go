@@ -23,9 +23,10 @@ func (d drawing) Section(title, sentence string) {
 	heading(d.text, title)
 	explain(d.text, sentence)
 }
-func (d drawing) Heading(title string)    { heading(d.text, title) }
-func (d drawing) Subheading(title string) { subheading(d.text, title) }
-func (d drawing) Explain(sentence string) { explain(d.text, sentence) }
+func (d drawing) Heading(title string)          { heading(d.text, title) }
+func (d drawing) Banner(capitals, title string) { banner(d.text, capitals, title) }
+func (d drawing) Subheading(title string)       { subheading(d.text, title) }
+func (d drawing) Explain(sentence string)       { explain(d.text, sentence) }
 
 func (d drawing) Table(indent int, rows [][]string)       { table(d.text, indent, rows) }
 func (d drawing) HeadedTable(indent int, rows [][]string) { headedTable(d.text, indent, rows) }

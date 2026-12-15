@@ -230,32 +230,18 @@ func worstFirst(items []Item) {
 // serverItem answers for one server scan.
 func serverItem(server *netreport.Server) Item {
 	item := Item{Service: server.Service}
-	var reason string
-	switch {
-	case server.TLS != nil && server.TLSStrict != nil:
-		// SQL Server answers in two ways, which can differ.
-		first, firstWhy := tlsAnswer(server.TLS)
-		second, secondWhy := tlsAnswer(server.TLSStrict)
-		item.Answer = first
-		if first != second {
-			item.Answer = Partly
-			if first != Yes && second != Yes {
-				item.Answer = No
+	reason := "the report has no results"
+	item.Answer = Unknown
+	// The protocols that are subjects answer for themselves.
+	for _, s := range list.Servers() {
+		if s.Present(server) {
+			answer := s.Readiness(server)
+			if len(answer.Reasons) > 0 {
+				item.Answer, item.Reasons = answer.Answer, answer.Reasons
+				return item
 			}
-		}
-		item.Reasons = []string{"TDS 7 mode: " + firstWhy, "TDS 8 strict mode: " + secondWhy}
-		return item
-	case server.TLSStrict != nil:
-		item.Answer, reason = tlsAnswer(server.TLSStrict)
-	default:
-		item.Answer, reason = Unknown, "the report has no results"
-		// The protocols that are subjects answer for themselves.
-		for _, s := range list.Servers() {
-			if s.Present(server) {
-				answer := s.Readiness(server)
-				item.Answer, reason = answer.Answer, answer.Why
-				break
-			}
+			item.Answer, reason = answer.Answer, answer.Why
+			break
 		}
 	}
 	item.Reasons = []string{reason}

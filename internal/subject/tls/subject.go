@@ -16,6 +16,7 @@ package tls
 import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -25,8 +26,8 @@ import (
 //
 // Present is true for any server report that holds a TLS report. Judging
 // covers all of them. Drawing, though, is left to VNC and SQL Server, which
-// draw the TLS report inside their own sections (they are not subjects
-// yet; until they are, Draw writes nothing for them).
+// draw the TLS report inside their own sections, so Draw and AddToCBOM write
+// nothing for them (see drawnByCarrier).
 type Subject struct{}
 
 var (
@@ -73,11 +74,19 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 	if drawnByCarrier(report) {
 		return
 	}
-	tls := report.TLS
+	DrawReport(d, report.TLS, v, Subject{}.Summary(report))
+}
+
+// DrawReport writes every section of one TLS report: the server name
+// sent, the two summary lines (given: a web server's also cover its QUIC
+// service), the findings, the detail sections, and the notes and problems.
+// It is shared by the subjects that draw a TLS report of their own (SQL
+// Server draws two).
+func DrawReport(d subject.Drawing, tls *tlsreport.Report, v *judgement.Report, summary subject.Summary) {
 	layout.TLSIdentity(d, tls, nil)
 
 	// The two summary lines, then the findings that matter most.
-	d.Summary(Subject{}.Summary(report))
+	d.Summary(summary)
 	d.Findings(v, tls.Problems)
 
 	layout.TLSDetails(d, tls, v)
@@ -86,8 +95,7 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 }
 
 // AddToCBOM adds the TLS report's components. VNC and SQL Server add their
-// own (they are not subjects yet; until they are, this adds nothing for
-// them).
+// own, so this adds nothing for them.
 func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 	if drawnByCarrier(report) {
 		return

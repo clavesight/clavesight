@@ -56,6 +56,14 @@ type Verdicts interface {
 	Of(name string) *judgement.Report
 }
 
+// Conditional is a Server subject that is present in a report without
+// always having something to judge (SQL Server's second TLS report is not
+// always there). The policy records a verdict for it only when Judges says
+// so, so a report without the part has no empty verdict for it.
+type Conditional interface {
+	Judges(report *netreport.Server) bool
+}
+
 // Ranked is a Server subject whose findings are listed best first, in an
 // order its scanner knows (the order of the names it gives), whatever
 // order the server sent them in. The policy asks for it before it calls
@@ -204,6 +212,11 @@ type Answer struct {
 	// Answer is hostreport.ReadyYes, ReadyNo, ReadyUnknown or ReadyPartly.
 	Answer string
 	Why    string
+
+	// Reasons are several reasons, in place of Why, for a server that
+	// answers in more than one way (SQL Server's two ways of starting
+	// TLS). Leave it nil for one reason.
+	Reasons []string
 }
 
 // Summary is the two lines at the top of a report.

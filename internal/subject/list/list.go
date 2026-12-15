@@ -13,6 +13,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/ike"
+	"github.com/clavesight/clavesight/internal/subject/mssql"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
@@ -23,11 +24,12 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 )
 
-// VNC comes before TLS: a VNC server may have a TLS report as well, and the
-// first subject that is present gives the summary lines, so VNC (which
-// covers its TLS report in them) must come first.
+// VNC and SQL Server come before TLS: they have a TLS report as well, and
+// the first subject that is present gives the summary lines, so they (which
+// cover the TLS report in them) must come first.
 var servers = []subject.Server{
 	vnc.Subject{},
+	mssql.Subject{},
 	tls.Subject{},
 	ssh.Subject{},
 	ike.Subject{},

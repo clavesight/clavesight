@@ -130,10 +130,6 @@ func partSummary(part Part) (name, kind string, sum overview) {
 // points to). A web server's lines cover the QUIC (HTTP/3) service it
 // advertised as well, if that was scanned (see withQUIC).
 func serverSummary(report *netreport.Server) overview {
-	switch {
-	case report.TLS == nil && report.TLSStrict != nil:
-		return summarise(report.TLSStrict)
-	}
 	// The protocols that are subjects give their own.
 	for _, s := range list.Servers() {
 		if s.Present(report) {
