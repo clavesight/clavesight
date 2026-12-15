@@ -46,6 +46,14 @@ type Server interface {
 	AddToCBOM(report *netreport.Server, b CBOM)
 }
 
+// Ranked is a Server subject whose findings are listed best first, in an
+// order its scanner knows (the order of the names it gives), whatever
+// order the server sent them in. The policy asks for it before it calls
+// Judge; a subject without it keeps the order its findings were made in.
+type Ranked interface {
+	BestFirst() []string
+}
+
 // Scannable is the part of a Server subject that is a protocol clavesight
 // can scan itself: a subject that is only a part of another's report would
 // not have it. The scanner reads these to know the protocols, instead of
@@ -61,6 +69,10 @@ type Scannable interface {
 	// Port is the port the protocol usually uses, on which a silent
 	// server is taken to speak it; "" for none.
 	Port() string
+
+	// Greeting is how the server's first message starts ("SSH-"), if the
+	// server speaks first and that tells it from the others; "" for none.
+	Greeting() string
 
 	// AlgorithmNames are the names the policy file may give rules for.
 	AlgorithmNames() []string

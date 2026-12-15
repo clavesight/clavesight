@@ -57,7 +57,8 @@ type Findings interface {
 // needed, and a subject's layout is never copied from another's.
 type Drawing interface {
 	// Section starts a section of a server's report, with the sentence
-	// saying what it covers. Heading starts a section of a host report,
+	// saying what it covers. An empty sentence means the standard one for
+	// that title, which sections of the same name in other reports share. Heading starts a section of a host report,
 	// Subheading a part of one, and Explain writes the sentence under a
 	// heading that says what it is about, for a reader new to the subject.
 	Section(title, sentence string)
@@ -73,12 +74,14 @@ type Drawing interface {
 	HeadedTable(indent int, rows [][]string)
 	NamedTable(indent int, names []string, rows [][]string)
 
-	// Line writes one line of text. Label introduces the table or list
+	// Line writes one line of text. Gap writes a blank line in plain text
+	// (a web page spaces its parts itself). Label introduces the table or list
 	// below it. Note writes a line that explains the report rather than
 	// reports a finding (grey on a web page), indented like a table in
 	// plain text (NoteAt: by that many spaces). Bullet writes one bullet
 	// point.
 	Line(indent int, text string)
+	Gap()
 	Label(indent int, text string)
 	Note(text string)
 	NoteAt(indent int, text string)
@@ -108,12 +111,12 @@ type Drawing interface {
 
 	// AnswerText turns a readiness answer into words. YesNo writes a true
 	// or false as "yes" or "no", and NoneIfEmpty an empty value as
-	// "(none)": every report writes them the same way. AlgorithmColumns
-	// are the column names of a table of algorithms and their verdicts.
+	// "(none)": every report writes them the same way. VerdictColumn
+	// is the name of a verdict column in a table.
 	AnswerText(answer string) string
 	YesNo(value bool) string
 	NoneIfEmpty(value string) string
-	AlgorithmColumns() []string
+	VerdictColumn() string
 }
 
 // CBOM is what a subject builds the Cryptography Bill of Materials with.
@@ -151,11 +154,18 @@ type ProtocolComponent struct {
 
 	// IKEKeyExchange are the IKE key exchanges it allows, with their IANA
 	// numbers; the CBOM lists them as the transform types of IKEv2 and
-	// adds a component for each algorithm. KeyExchange are other key
-	// exchanges it allows (WireGuard's X25519), as algorithm components.
+	// adds a component for each algorithm.
 	IKEKeyExchange []ikereport.AlgorithmReport
-	KeyExchange    []Algorithm
+
+	// Assets are the algorithms and keys it allows or uses, as a
+	// component each, which the protocol's component points at, in this
+	// order.
+	Assets []Asset
 }
+
+// Asset is something a protocol component points at: an Algorithm or a
+// Key.
+type Asset interface{ asset() }
 
 // Property is a name and a value in a CBOM component.
 type Property struct {
@@ -166,8 +176,51 @@ type Property struct {
 // primitives (the building blocks the policy knows) it is made of.
 type Algorithm struct {
 	// Ref is its unique name in the CBOM. Leave it empty to have it made
-	// from the name ("algorithm:" and the name).
+	// from the name ("algorithm:" and the name). A name that two roles
+	// share (SSH's "none" cipher and "none" MAC) needs a Ref.
 	Ref        string
 	Name       string
+	Role       Role
 	Primitives []string
 }
+
+// Role is what an algorithm is used for, which decides how the CBOM
+// describes it.
+type Role string
+
+const (
+	KeyExchange Role = "key exchange"
+	Signature   Role = "signature" // signature schemes, host key algorithms
+	Encryption  Role = "encryption"
+	MAC         Role = "mac" // message authentication, integrity and PRF
+)
+
+// Key is a public key a protocol uses, such as an SSH host key, with the
+// certificate that vouches for it if there is one.
+type Key struct {
+	// Ref is its unique name in the CBOM, Name what it is called and ID
+	// its fingerprint.
+	Ref, Name, ID string
+
+	// Algorithm is "RSA", "ECDSA" or "Ed25519"; Bits is its size and
+	// Curve its curve, for the kinds that have them.
+	Algorithm string
+	Bits      int
+	Curve     string
+
+	// Certificate is set if the key has one.
+	Certificate *Certificate
+}
+
+// Certificate vouches for a Key. Times are RFC 3339; one that is not
+// (an unlimited validity) is left out of the CBOM.
+type Certificate struct {
+	Ref, Name           string
+	Subject, Issuer     string
+	NotBefore, NotAfter string
+	Format              string // "X.509" or "OpenSSH"
+	Properties          []Property
+}
+
+func (Algorithm) asset() {}
+func (Key) asset()       {}

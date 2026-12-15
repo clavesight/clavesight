@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // This file looks up SSH algorithms by name, for other parts of clavesight
 // that read names from configuration files rather than from a server's

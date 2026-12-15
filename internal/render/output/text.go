@@ -12,6 +12,7 @@ package output
 import (
 	"bytes"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
 	"io"
 	"strings"
 	"text/tabwriter"
@@ -22,7 +23,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
@@ -119,9 +119,6 @@ func writeReport(text *document, report *netreport.Server) {
 		// The summary lines cover the advertised QUIC service too, if it
 		// was scanned (see serverSummary).
 		writeTLSSummarised(text, report.TLS, v.TLS, serverSummary(report))
-	}
-	if report.SSH != nil {
-		writeSSH(text, report.SSH, v.SSH)
 	}
 	if report.IKE != nil {
 		writeIKE(text, report.IKE, v.IKE)
@@ -430,12 +427,7 @@ func keyIdentifiers(subject, authority string) string {
 // isPostQuantumSignature says whether an algorithm's primitives include a
 // post-quantum signature (ML-DSA or SLH-DSA).
 func isPostQuantumSignature(primitives []string) bool {
-	for _, p := range primitives {
-		if strings.HasPrefix(p, "ML-DSA") || strings.HasPrefix(p, "SLH-DSA") {
-			return true
-		}
-	}
-	return false
+	return subject.IsPostQuantumSignature(primitives)
 }
 
 // signatureKinds says whether the schemes include post-quantum ones
@@ -490,110 +482,6 @@ func describeKey(key certinfo.PublicKeyReport) string {
 // ---------------------------------------------------------------------------
 // SSH
 // ---------------------------------------------------------------------------
-
-// The column names of the SSH tables, shared by the server and client
-// reports.
-var (
-	sshKexColumns     = []string{"NAME", "TYPE", "ALGORITHM", verdictColumn}
-	sshHostKeyColumns = []string{"NAME", "ALGORITHM", verdictColumn}
-	sshFeatureColumns = []string{"NAME", "MEANING"}
-	sshCipherColumns  = []string{"NAME", "ALGORITHM", verdictColumn}
-)
-
-// writeSSHSymmetric writes the ENCRYPTION, INTEGRITY (MAC) and COMPRESSION
-// sections of an SSH server or client report. An algorithm offered in one
-// direction only says so after its description.
-func writeSSHSymmetric(text *document, encryption, macs, compression []sshreport.AlgorithmReport, v *judgement.Report) {
-	described := func(a sshreport.AlgorithmReport) string {
-		if a.Direction != "" {
-			return a.Description + " (" + a.Direction + ")"
-		}
-		return a.Description
-	}
-
-	section(text, "ENCRYPTION")
-	rows := [][]string{}
-	for _, a := range encryption {
-		rows = append(rows, []string{a.Name, described(a), verdictText(v.Of(sshreport.PartEncryption, a.Name))})
-	}
-	namedTable(text, 2, sshCipherColumns, rows)
-
-	section(text, "INTEGRITY (MAC)")
-	rows = [][]string{}
-	for _, a := range macs {
-		rows = append(rows, []string{a.Name, described(a), verdictText(v.Of(sshreport.PartMAC, a.Name))})
-	}
-	namedTable(text, 2, sshCipherColumns, rows)
-
-	section(text, "COMPRESSION")
-	rows = [][]string{}
-	for _, a := range compression {
-		rows = append(rows, []string{a.Name, described(a)})
-	}
-	namedTable(text, 2, sshFeatureColumns, rows)
-}
-
-// writeSSH writes every section of an SSH report.
-func writeSSH(text *document, report *sshreport.Report, v *judgement.Report) {
-	fmt.Fprintln(text)
-	table(text, 0, [][]string{{"Server banner:", noneIfEmpty(report.ServerBanner)}})
-	summaryLines(text, summariseSSH(report))
-
-	// The findings that matter most go first.
-	writeVerdictFindings(text, v, report.Problems)
-
-	section(text, "KEY EXCHANGE")
-	rows := [][]string{}
-	for _, kex := range report.KeyExchange {
-		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, verdictText(v.Of(sshreport.PartKeyExchange, kex.Name))})
-	}
-	namedTable(text, 2, sshKexColumns, rows)
-
-	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression, v)
-
-	section(text, "HOST KEY ALGORITHMS")
-	rows = [][]string{}
-	for _, algorithm := range report.HostKeyAlgorithms {
-		rows = append(rows, []string{algorithm.Name, algorithm.Description, verdictText(v.Of(sshreport.PartHostKeyAlgorithm, algorithm.Name))})
-	}
-	namedTable(text, 2, sshHostKeyColumns, rows)
-
-	section(text, "PROTOCOL FEATURES SIGNALLED")
-	rows = [][]string{}
-	for _, marker := range report.ExtensionMarkers {
-		rows = append(rows, []string{marker.Name, marker.Description})
-	}
-	namedTable(text, 2, sshFeatureColumns, rows)
-
-	section(text, "HOST KEYS")
-	if len(report.HostKeys) == 0 {
-		note(text, "(none found)")
-	}
-	for i, key := range report.HostKeys {
-		subheading(text, fmt.Sprintf("Host key %d", i+1))
-		rows = [][]string{
-			{"Type:", key.KeyType},
-			{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withVerdict(v.Of(sshreport.PartHostKey, key.SHA256Fingerprint))},
-			{"Fingerprint:", key.SHA256Fingerprint},
-			{"Used for:", strings.Join(key.UsedFor, ", ")},
-		}
-		if key.Certificate != nil {
-			c := key.Certificate
-			rows = append(rows,
-				[]string{"Certificate ID:", c.KeyID},
-				[]string{"Certificate serial:", fmt.Sprint(c.Serial)},
-				[]string{"Valid for names:", noneIfEmpty(strings.Join(c.ValidPrincipals, ", "))},
-				[]string{"Valid:", c.ValidAfter + " to " + c.ValidBefore},
-				[]string{"Signed by key:", keyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve) + ", " + c.SigningKeySHA256 +
-					withVerdict(v.Of(sshreport.PartHostCAKey, c.SigningKeySHA256))},
-			)
-		}
-		table(text, 4, rows)
-	}
-
-	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
-	writeList(text, "PROBLEMS", "", report.Problems)
-}
 
 // ---------------------------------------------------------------------------
 // IKE

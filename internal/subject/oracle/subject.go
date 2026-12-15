@@ -42,6 +42,7 @@ func (Subject) Present(report *netreport.Server) bool { return report.Oracle != 
 func (Subject) Protocol() string         { return "oracle" }
 func (Subject) Service() string          { return "Oracle Database (Oracle Net, no TLS)" }
 func (Subject) Port() string             { return "1521" }
+func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return []string{algorithmName} }
 
 func (Subject) Scan(report *netreport.Server, address string, timeout time.Duration) {
@@ -119,9 +120,10 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 			Description: oracle.Encryption,
 			Kind:        "other",
 			Properties:  properties,
-			KeyExchange: []subject.Algorithm{{
+			Assets: []subject.Asset{subject.Algorithm{
 				Ref:        "algorithm:oracle-nne-dh",
 				Name:       "Diffie-Hellman (Oracle Native Network Encryption, unauthenticated)",
+				Role:       subject.KeyExchange,
 				Primitives: oracle.Primitives,
 			}},
 		})

@@ -4,12 +4,12 @@ package estate
 // client that connected in listening mode.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
@@ -21,17 +21,6 @@ func postQuantumGroups(groups []tlsreport.GroupReport) []string {
 	for _, group := range groups {
 		if pqc.HasKEM(group.Primitives) {
 			names = append(names, group.Name)
-		}
-	}
-	return names
-}
-
-// postQuantumSSH names the post-quantum key exchanges in an SSH list.
-func postQuantumSSH(algorithms []sshreport.AlgorithmReport) []string {
-	names := []string{}
-	for _, algorithm := range algorithms {
-		if pqc.HasKEM(algorithm.Primitives) {
-			names = append(names, algorithm.Name)
 		}
 	}
 	return names
@@ -98,17 +87,6 @@ func vncAnswer(report *vncreport.Report, throughTLS *tlsreport.Report) (answer, 
 	return answer, why
 }
 
-// sshAnswer answers for an SSH server's key exchange list.
-func sshAnswer(algorithms []sshreport.AlgorithmReport) (answer, why string) {
-	if names := postQuantumSSH(algorithms); len(names) > 0 {
-		return Yes, "offers " + strings.Join(names, ", ")
-	}
-	if len(algorithms) == 0 {
-		return Unknown, "its key exchange list could not be read"
-	}
-	return No, "no post-quantum key exchange (ML-KEM or sntrup761) offered"
-}
-
 // ikeAnswer answers for an IKE (IPsec VPN) server.
 func ikeAnswer(report *ikereport.Report) (answer, why string) {
 	names := []string{}
@@ -147,7 +125,8 @@ func clientItem(client *netreport.Client) Item {
 			why += " (asked for " + name + ")"
 		}
 	case client.SSH != nil:
-		answer, why = sshAnswer(client.SSH.KeyExchange)
+		answered := ssh.KeyExchangeAnswer(client.SSH.KeyExchange)
+		answer, why = answered.Answer, answered.Why
 		item.Service = "SSH " + strings.TrimPrefix(client.SSH.ClientBanner, "SSH-2.0-")
 	case client.IKE != nil:
 		answer, why = ikeClientAnswer(client.IKE)

@@ -11,6 +11,8 @@ package cbom
 // so a reader can tell this inventory from a server's.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
@@ -166,28 +168,25 @@ func (b *builder) addTLSClient(report *tlsreport.ClientReport) {
 // addSSHClient adds one protocol component for SSH, pointing at the key
 // exchange methods and host key algorithms the client offered.
 func (b *builder) addSSHClient(report *sshreport.ClientReport) {
-	refs := []string{}
+	var assets []subject.Asset
 	for _, kex := range report.KeyExchange {
-		refs = append(refs, b.addAlgorithm(algorithm{
-			name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
-		}))
+		assets = append(assets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
 	}
 	for _, a := range report.HostKeyAlgorithms {
-		refs = append(refs, b.addAlgorithm(algorithm{
-			name: a.Name, role: roleSignature, primitives: a.Primitives,
-		}))
+		assets = append(assets, subject.Algorithm{Name: a.Name, Role: subject.Signature, Primitives: a.Primitives})
 	}
-
-	symmetricRefs, symmetricProperties := b.addSSHSymmetric(report.Encryption, report.MAC, report.Compression)
-	refs = append(refs, symmetricRefs...)
+	symmetric, symmetricProperties := ssh.SymmetricAssets(report.Encryption, report.MAC, report.Compression)
+	refs := b.addAssets(append(assets, symmetric...))
 
 	properties := []Property{{"clavesight:role", "client"}, {"clavesight:client-banner", report.ClientBanner}}
 	for _, marker := range report.ExtensionMarkers {
 		properties = append(properties, Property{"clavesight:ssh-feature", marker.Name + ": " + marker.Description})
 	}
-	properties = append(properties, symmetricProperties...)
+	for _, property := range symmetricProperties {
+		properties = append(properties, Property{property.Name, property.Value})
+	}
 
-	version := sshVersion(report.ClientBanner)
+	version := ssh.Version(report.ClientBanner)
 	b.add(Component{
 		Type:   "cryptographic-asset",
 		BOMRef: "protocol:SSH " + version,

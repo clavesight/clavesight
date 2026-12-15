@@ -105,7 +105,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 			names = append(names, a.Name)
 		}
 		if rows := layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartVPNKex); len(rows) > 0 {
-			d.NamedTable(6, d.AlgorithmColumns(), rows)
+			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 	}
 	for _, t := range vpn.WireGuard {
@@ -123,7 +123,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		for _, a := range t.KeyExchange {
 			names = append(names, a.Name)
 		}
-		d.NamedTable(6, d.AlgorithmColumns(), layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartWireGuardKex))
+		d.NamedTable(6, layout.AlgorithmColumns(d), layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartWireGuardKex))
 	}
 	if len(vpn.NotRead) > 0 {
 		d.Line(2, "Not readable (run as root to read them): "+strings.Join(vpn.NotRead, ", "))
@@ -162,9 +162,9 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		})
 	}
 	for _, t := range report.VPN.WireGuard {
-		var algorithms []subject.Algorithm
+		var algorithms []subject.Asset
 		for _, a := range t.KeyExchange {
-			algorithms = append(algorithms, subject.Algorithm{Name: a.Name, Primitives: a.Primitives})
+			algorithms = append(algorithms, subject.Algorithm{Name: a.Name, Role: subject.KeyExchange, Primitives: a.Primitives})
 		}
 		b.AddProtocol(subject.ProtocolComponent{
 			Ref:  "protocol:wireguard:" + t.File,
@@ -173,7 +173,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			Properties: []subject.Property{{Name: "clavesight:source", Value: t.File + " (" + t.Source + ")"},
 				{Name: "clavesight:wireguard-peers", Value: strconv.Itoa(t.Peers)},
 				{Name: "clavesight:wireguard-peers-with-preshared-key", Value: strconv.Itoa(t.PeersWithPresharedKey)}},
-			KeyExchange: algorithms,
+			Assets: algorithms,
 		})
 	}
 }

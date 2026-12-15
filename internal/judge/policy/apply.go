@@ -10,6 +10,8 @@ package policy
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"sort"
 	"strings"
 
@@ -49,7 +51,7 @@ type findings struct {
 
 // rankedFindings starts the findings of a report whose scanner has a
 // best-first list of names (ikescan.BestFirst, tlsscan.BestFirst,
-// sshscan.BestFirst). A name listed twice keeps its first place.
+// sshreport.BestFirst). A name listed twice keeps its first place.
 func rankedFindings(bestFirst []string) *findings {
 	f := &findings{judged: &judgement.Report{}, rank: map[string]int{}}
 	for i, name := range bestFirst {
@@ -476,69 +478,6 @@ func (p *Policy) ApplyTLS(report *tlsreport.Report) *judgement.Report {
 }
 
 // ---------------------------------------------------------------------------
-// SSH
-// ---------------------------------------------------------------------------
-
-// ApplySSH classifies everything in an SSH report.
-func (p *Policy) ApplySSH(report *sshreport.Report) *judgement.Report {
-	f := rankedFindings(sshreport.BestFirst())
-	classify := func(use, category, name string, primitives []string) Verdict {
-		verdict := p.ClassifyAs(ProtocolSSH, use, name, primitives)
-		f.note(category, name, verdict)
-		return verdict
-	}
-
-	for i := range report.KeyExchange {
-		a := &report.KeyExchange[i]
-		verdict := classify(UseKeyExchange, "Key exchange", a.Name, a.Primitives)
-		f.judge(sshreport.PartKeyExchange, a.Name, verdict)
-	}
-	for i := range report.HostKeyAlgorithms {
-		a := &report.HostKeyAlgorithms[i]
-		verdict := classify(UseEndEntity, "Host key algorithm", a.Name, a.Primitives)
-		f.judge(sshreport.PartHostKeyAlgorithm, a.Name, verdict)
-	}
-	applySSHSymmetric(p, f, report.Encryption, report.MAC)
-	for i := range report.HostKeys {
-		k := &report.HostKeys[i]
-		verdict := classify(UseEndEntity, "Host key", certinfo.KeyText(k.Algorithm, k.Bits, k.Curve), certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
-		f.judge(sshreport.PartHostKey, k.SHA256Fingerprint, verdict)
-
-		// An OpenSSH host certificate is signed by a certificate
-		// authority's key, which clients trust directly, as a root.
-		if c := k.Certificate; c != nil {
-			verdict := classify(UseCertificateAuthorityRoot, "Host certificate authority key",
-				certinfo.KeyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)+" "+c.SigningKeySHA256,
-				certinfo.KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))
-			f.judge(sshreport.PartHostCAKey, c.SigningKeySHA256, verdict)
-		}
-	}
-
-	return f.finish()
-}
-
-// applySSHSymmetric classifies the ciphers and MACs of an SSH server or
-// client, as "Encryption" and "Integrity" findings (the names IKE uses for
-// the same things). Compression is not cryptography and is not classified.
-func applySSHSymmetric(p *Policy, f *findings, encryption, macs []sshreport.AlgorithmReport) {
-	for _, list := range []struct {
-		category   string
-		part       string
-		algorithms []sshreport.AlgorithmReport
-	}{
-		{"Encryption", sshreport.PartEncryption, encryption},
-		{"Integrity", sshreport.PartMAC, macs},
-	} {
-		for i := range list.algorithms {
-			a := &list.algorithms[i]
-			verdict := p.ClassifyAs(ProtocolSSH, "", a.Name, a.Primitives)
-			f.judge(list.part, a.Name, verdict)
-			f.note(list.category, a.Name, verdict)
-		}
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Clients (listening mode)
 // ---------------------------------------------------------------------------
 //
@@ -602,7 +541,7 @@ func (p *Policy) ApplySSHClient(report *sshreport.ClientReport) *judgement.Repor
 		f.judge(sshreport.PartHostKeyAlgorithm, a.Name, verdict)
 		f.note("Host key algorithm", a.Name, verdict)
 	}
-	applySSHSymmetric(p, f, report.Encryption, report.MAC)
+	ssh.JudgeSymmetric(p, subjectFindings{f}, report.Encryption, report.MAC)
 	return f.finish()
 }
 
@@ -816,9 +755,6 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 	if report.VNC != nil {
 		verdicts.VNC = p.ApplyVNC(report.VNC)
 	}
-	if report.SSH != nil {
-		verdicts.SSH = p.ApplySSH(report.SSH)
-	}
 	if report.IKE != nil {
 		verdicts.IKE = p.ApplyIKE(report.IKE)
 	}
@@ -826,6 +762,9 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 	for _, s := range list.Servers() {
 		if s.Present(report) {
 			f := &findings{judged: &judgement.Report{}}
+			if ranked, ok := s.(subject.Ranked); ok {
+				f = rankedFindings(ranked.BestFirst())
+			}
 			s.Judge(report, p, subjectFindings{f})
 			if verdicts.Subjects == nil {
 				verdicts.Subjects = map[string]*judgement.Report{}

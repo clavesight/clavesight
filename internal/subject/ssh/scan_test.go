@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // These tests start a small SSH server on this computer, using the
 // golang.org/x/crypto/ssh library, and scan it. The server has three host

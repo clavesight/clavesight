@@ -52,6 +52,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"sort"
@@ -90,11 +91,11 @@ const (
 const (
 	// UseKeyExchange: key agreement and key encapsulation, such as TLS
 	// groups and curves, DHE primes, SSH key exchange and IKE groups.
-	UseKeyExchange = "key-exchange"
+	UseKeyExchange = subject.UseKeyExchange
 	// UseEndEntity: a server's (or client's) own key and the signatures
 	// it makes in the handshake: TLS signature schemes, the key in a
 	// server certificate, SSH host keys and host key algorithms.
-	UseEndEntity = "end-entity"
+	UseEndEntity = subject.UseEndEntity
 	// UseCertificateAuthority: certificate authorities in general. Its
 	// rules apply to both kinds below, and to the schemes a client
 	// accepts in certificates.
@@ -104,7 +105,7 @@ const (
 	// and an OpenSSH certificate authority's key. A root's signature on
 	// itself is never classified: it is trusted because it is in a
 	// trust store, not because of its signature.
-	UseCertificateAuthorityRoot = "certificate-authority-root"
+	UseCertificateAuthorityRoot = subject.UseCertificateAuthorityRoot
 	// UseCertificateAuthorityIntermediate: an intermediate certificate's
 	// key and the signature on it. A cross-signed root sent in a chain
 	// (signed by another root) is an intermediate there.
@@ -151,7 +152,7 @@ var useParent = map[string]string{
 //
 // A protocol that is a subject (package subject) gives its own name.
 func policyProtocols() []string {
-	names := []string{ProtocolTLS, ProtocolSSH, ProtocolIKE}
+	names := []string{ProtocolTLS, ProtocolIKE}
 	for _, scannable := range list.Scannables() {
 		names = append(names, scannable.Protocol())
 	}

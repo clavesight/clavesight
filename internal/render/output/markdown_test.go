@@ -5,6 +5,7 @@ package output
 // scanned can change the layout or add a link, an image or raw HTML.
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"reflect"
 	"regexp"
 	"strings"
@@ -174,8 +175,8 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 			Problems:          []string{hostile},
 		},
 	}
-	report.Verdicts = &netreport.ServerVerdicts{SSH: judgedWith([]string{hostile},
-		[4]string{sshreport.PartKeyExchange, hostile, "recommended", hostile})}
+	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"ssh": judgedWith([]string{hostile},
+		[4]string{sshreport.PartKeyExchange, hostile, "recommended", hostile})}}
 	var out strings.Builder
 	if err := WriteMarkdown(&out, report); err != nil {
 		t.Fatal(err)

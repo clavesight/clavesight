@@ -4,7 +4,7 @@
 // called, its building blocks (registry.go, symmetrictable.go,
 // lookuptable.go), and the order from best to worst (order.go).
 //
-// The sshscan package fills the reports in from what a server or client
+// The ssh package (internal/subject/ssh) fills the reports in from what a server or client
 // sends; the host scan looks up names it reads from configuration files;
 // the policy, the reports and the CBOM read the reports and the tables,
 // without depending on the scanner.

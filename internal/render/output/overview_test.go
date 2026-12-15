@@ -66,31 +66,6 @@ func TestSummaryColours(t *testing.T) {
 	}
 }
 
-// TestSummariseSSH checks the summary lines of an SSH report: no
-// post-quantum key exchange, a hybrid one with classical ones as well, and
-// a hybrid one on its own. The host keys decide the second line.
-func TestSummariseSSH(t *testing.T) {
-	hybrid := sshreport.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
-	classical := sshreport.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
-	hostKey := sshreport.AlgorithmReport{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}
-	cases := []struct {
-		name            string
-		kex             []sshreport.AlgorithmReport
-		harvest, status string
-	}{
-		{"classical only", []sshreport.AlgorithmReport{classical}, "exposed", "not yet (no post-quantum"},
-		{"hybrid and classical", []sshreport.AlgorithmReport{hybrid, classical}, "partly protected", "not yet (host key is classical)"},
-		{"hybrid only", []sshreport.AlgorithmReport{hybrid}, "protected", "not yet (host key is classical)"},
-		{"nothing read", nil, "unknown", "unknown"},
-	}
-	for _, c := range cases {
-		got := summariseSSH(&sshreport.Report{KeyExchange: c.kex, HostKeyAlgorithms: []sshreport.AlgorithmReport{hostKey}})
-		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
-			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
-		}
-	}
-}
-
 // TestSummariseIKE checks the summary lines of an IKE report. A post-quantum
 // exchange is never called "protected", because the scan cannot tell whether
 // the server requires it.

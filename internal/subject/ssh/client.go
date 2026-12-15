@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // This file is the client side of the SSH scanner: it reads what an SSH
 // *client* offers when it connects to clavesight in listening mode

@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 import "github.com/clavesight/clavesight/internal/data/report/sshreport"
 

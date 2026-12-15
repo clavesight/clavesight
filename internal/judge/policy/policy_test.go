@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"os"
 	"path/filepath"
 	"slices"
@@ -276,7 +277,7 @@ func TestSSHCertificateAuthorityKey(t *testing.T) {
 		Algorithm: "ECDSA", Bits: 256, Curve: "P-256",
 		Certificate: &sshreport.CertificateReport{SigningKeyAlgorithm: "ECDSA", SigningKeyBits: 256, SigningKeyCurve: "P-256", SigningKeySHA256: "SHA256:ca"},
 	}}}
-	verdicts := p.ApplySSH(report)
+	verdicts := p.JudgeServer(&netreport.Server{SSH: report}).Of("ssh")
 	key := verdicts.Of(sshreport.PartHostKey, "").Classification
 	ca := verdicts.Of(sshreport.PartHostCAKey, "SHA256:ca").Classification
 	if key == NonCompliant || ca != NonCompliant {
@@ -434,7 +435,7 @@ func TestApplySSHSymmetric(t *testing.T) {
 		},
 		Compression: []sshreport.AlgorithmReport{{Name: "zlib@openssh.com"}},
 	}
-	verdicts := Default().ApplySSH(report)
+	verdicts := Default().JudgeServer(&netreport.Server{SSH: report}).Of("ssh")
 	cipher := func(i int) string {
 		return verdicts.Of(sshreport.PartEncryption, report.Encryption[i].Name).Classification
 	}

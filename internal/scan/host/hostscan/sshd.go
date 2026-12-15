@@ -19,7 +19,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshscan"
+	"github.com/clavesight/clavesight/internal/subject/ssh"
 )
 
 // sshdPlace is where one OpenSSH server keeps its settings, and where its
@@ -286,7 +286,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 			found = append(found, cert)
 			continue
 		}
-		report, ok := sshscan.ParsePublicKeyFile(data)
+		report, ok := ssh.ParsePublicKeyFile(data)
 		if !ok || report.Certificate == nil {
 			cert.Note = file + " holds no OpenSSH certificate clavesight understands"
 			found = append(found, cert)
@@ -338,7 +338,7 @@ func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSH
 			}
 			continue
 		}
-		report, ok := sshscan.ParsePublicKeyFile(data)
+		report, ok := ssh.ParsePublicKeyFile(data)
 		if !ok {
 			keys = append(keys, hostreport.SSHHostKey{Path: path, Algorithm: hostreport.Algorithm{Primitives: []string{}},
 				Note: path + ".pub holds no key clavesight understands"})
@@ -514,7 +514,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAutho
 			hosts, line = fields[1], strings.Join(fields[2:], " ")
 		}
 		authority := hostreport.SSHAuthorityKey{File: file, Hosts: hosts, Algorithm: hostreport.Algorithm{Primitives: []string{}}}
-		report, ok := sshscan.ParsePublicKeyFile([]byte(line))
+		report, ok := ssh.ParsePublicKeyFile([]byte(line))
 		if !ok {
 			authority.Note = "a line in " + file + " holds no key clavesight understands"
 			keys = append(keys, authority)

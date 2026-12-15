@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // These tests check the client side (listening mode): reading an SSH
 // client's banner and KEXINIT. The client is the golang.org/x/crypto/ssh

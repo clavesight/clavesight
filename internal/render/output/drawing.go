@@ -1,6 +1,8 @@
 package output
 
 import (
+	"fmt"
+
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -14,10 +16,12 @@ type drawing struct{ text *document }
 var _ subject.Drawing = drawing{}
 
 func (d drawing) Section(title, sentence string) {
-	heading(d.text, title)
-	if sentence != "" {
-		explain(d.text, sentence)
+	if sentence == "" {
+		section(d.text, title) // the standard sentence for this title, if there is one
+		return
 	}
+	heading(d.text, title)
+	explain(d.text, sentence)
 }
 func (d drawing) Heading(title string)    { heading(d.text, title) }
 func (d drawing) Subheading(title string) { subheading(d.text, title) }
@@ -29,6 +33,7 @@ func (d drawing) NamedTable(indent int, names []string, rows [][]string) {
 	namedTable(d.text, indent, names, rows)
 }
 func (d drawing) Line(indent int, text string)   { line(d.text, indent, text) }
+func (d drawing) Gap()                           { fmt.Fprintln(d.text) }
 func (d drawing) Label(indent int, text string)  { label(d.text, indent, text) }
 func (d drawing) Note(text string)               { note(d.text, text) }
 func (d drawing) NoteAt(indent int, text string) { noteAt(d.text, indent, text) }
@@ -59,4 +64,4 @@ func (d drawing) AnswerText(answer string) string { return answerText(answer) }
 func (d drawing) YesNo(value bool) string         { return yesNo(value) }
 func (d drawing) NoneIfEmpty(value string) string { return noneIfEmpty(value) }
 
-func (d drawing) AlgorithmColumns() []string { return algorithmColumns }
+func (d drawing) VerdictColumn() string { return verdictColumn }

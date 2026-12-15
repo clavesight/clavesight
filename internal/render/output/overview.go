@@ -12,6 +12,7 @@ package output
 //     connection is being made. So certificates come later in a migration.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject"
 	"slices"
 	"strings"
 
@@ -189,50 +190,8 @@ func summariseNoPostQuantum(found bool, protocol string) overview {
 // post-quantum and classical signatures are offered, and what to say when
 // only the signatures hold it back ("certificate is classical").
 func decide(names []string, classicalAccepted, postSig, classicalSig bool, classicalOnly string) overview {
-	list := strings.Join(names, ", ")
-	var result overview
-	if classicalAccepted {
-		result.harvest = "partly protected (" + list + "; classical key exchange still accepted)"
-	} else {
-		result.harvest = "protected (" + list + ")"
-	}
-	switch {
-	case postSig && !classicalSig && !classicalAccepted:
-		result.status = "PQC safe"
-	case postSig:
-		result.status = "PQC capable (classical still accepted)"
-	default:
-		result.status = "not yet (" + classicalOnly + ")"
-	}
-	return result
-}
-
-// summariseSSH works out the two summary lines for an SSH report. SSH has
-// no post-quantum host keys yet, but they are looked for all the same.
-func summariseSSH(report *sshreport.Report) overview {
-	names, classicalAccepted := []string{}, false
-	for _, kex := range report.KeyExchange {
-		if pqc.HasKEM(kex.Primitives) {
-			names = append(names, kex.Name)
-		} else {
-			classicalAccepted = true
-		}
-	}
-	if len(names) == 0 {
-		if len(report.KeyExchange) == 0 {
-			return overview{"unknown (no key exchange list was read)", "unknown"}
-		}
-		return overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
-	}
-	post, classicalSig := false, false
-	for _, algorithm := range report.HostKeyAlgorithms {
-		if isPostQuantumSignature(algorithm.Primitives) {
-			post = true
-		} else {
-			classicalSig = true
-		}
-	}
-	return decide(names, classicalAccepted, post, classicalSig, "host key is classical")
+	s := subject.Decide(names, classicalAccepted, postSig, classicalSig, classicalOnly)
+	return overview{harvest: s.Harvest, status: s.Status}
 }
 
 // summariseIKE works out the two summary lines for an IKE report. In IKEv2 a
