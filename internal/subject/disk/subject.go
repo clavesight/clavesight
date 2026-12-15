@@ -44,6 +44,18 @@ func (Subject) Place() subject.Place { return subject.PlaceEarly }
 
 func (Subject) Name() string { return Name }
 
+// Paths are the files and folders the findings are at (see
+// subject.Pathed).
+func (Subject) Paths(report *hostreport.Report) []string {
+	paths := []string{}
+	if report.DiskEncryption != nil {
+		for _, v := range report.DiskEncryption.Volumes {
+			paths = append(paths, v.Device)
+		}
+	}
+	return paths
+}
+
 // Shown says which findings the section shows with their verdicts (see
 // subject.Showing).
 func (Subject) Shown() subject.Shown {

@@ -354,6 +354,14 @@ type AfterRunning interface {
 	MarkUse(report *hostreport.Report, work Workspace, processes *running.Result)
 }
 
+// Pathed is implemented by a host subject whose findings are files or
+// folders that may be inside a container or an image: the scan tells which
+// container each is in.
+type Pathed interface {
+	// Paths are the report's paths of the subject's findings.
+	Paths(report *hostreport.Report) []string
+}
+
 // Showing is implemented by a host subject, or a finder, that shows each of
 // its findings with the verdict in its own section (a row's COMPLIANCE
 // column, a key, a root). The report's list of other non-compliant findings

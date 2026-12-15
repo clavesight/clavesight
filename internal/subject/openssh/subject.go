@@ -42,6 +42,16 @@ var (
 
 func (Client) Name() string { return ClientName }
 
+// Paths are the files and folders the findings are at (see
+// subject.Pathed).
+func (Client) Paths(report *hostreport.Report) []string {
+	paths := []string{}
+	for _, c := range report.SSHClients {
+		paths = append(paths, c.Path)
+	}
+	return paths
+}
+
 // Shown says which findings the section shows with their verdicts (see
 // subject.Showing).
 func (Client) Shown() subject.Shown {

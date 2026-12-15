@@ -43,6 +43,22 @@ var _ subject.Host = Subject{}
 
 func (Subject) Name() string { return Name }
 
+// Paths are the files and folders the findings are at (see
+// subject.Pathed).
+func (Subject) Paths(report *hostreport.Report) []string {
+	paths := []string{}
+	if report.VPN != nil {
+		for _, c := range report.VPN.IPsec {
+			paths = append(paths, c.File)
+		}
+		for _, t := range report.VPN.WireGuard {
+			paths = append(paths, t.File)
+		}
+		paths = append(paths, report.VPN.NotRead...)
+	}
+	return paths
+}
+
 func (Subject) ReadinessProtocol() string { return readinessProtocol }
 
 func (Subject) Present(report *hostreport.Report) bool { return report.VPN != nil }

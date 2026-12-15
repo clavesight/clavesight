@@ -41,6 +41,16 @@ var (
 
 func (Server) Name() string { return ServerName }
 
+// Paths are the files and folders the findings are at (see
+// subject.Pathed).
+func (Server) Paths(report *hostreport.Report) []string {
+	paths := []string{}
+	for _, s := range report.SSHServers {
+		paths = append(paths, s.Path)
+	}
+	return paths
+}
+
 // Shown says which findings the section shows with their verdicts (see
 // subject.Showing).
 func (Server) Shown() subject.Shown {
