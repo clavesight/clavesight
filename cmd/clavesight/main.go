@@ -42,6 +42,7 @@ import (
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
+	"github.com/clavesight/clavesight/report/hostreport"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
 	"github.com/clavesight/clavesight/scanner"
@@ -136,17 +137,7 @@ func printCombined(parts []output.Part, format string) error {
 // printServerReport prints one server report in the chosen format: text,
 // json, cbom, markdown or html.
 func printServerReport(report *netreport.Server, format string, compact bool) error {
-	switch format {
-	case formatJSON:
-		return printJSON(report, compact)
-	case formatCBOM:
-		return printJSON(cbom.Build(report), compact)
-	case formatMarkdown:
-		return output.WriteMarkdown(os.Stdout, report)
-	case formatHTML:
-		return output.WriteHTML(os.Stdout, report)
-	}
-	return output.WriteText(os.Stdout, report)
+	return writeServer(os.Stdout, report, format, compact)
 }
 
 // save adds a record to the results file, if -save was given. A failure
@@ -165,8 +156,9 @@ func save(path string, record results.Record) error {
 // printFromResults reports on the newest results in a results file: the
 // post-quantum readiness report (format text, html, csv, markdown or json), or one
 // environment-wide CBOM (format cbom). site, if given, keeps only the
-// results of that site.
-func printFromResults(path, site, format string, compact bool, securityPolicy *policy.Policy) error {
+// results of that site. one, if given, is the name of a single server,
+// client or machine to give in full instead (see printOneResult).
+func printFromResults(path, site, one, format string, compact bool, securityPolicy *policy.Policy) error {
 	records, warnings, err := results.Read(path)
 	for _, warning := range warnings {
 		fmt.Fprintln(os.Stderr, "warning:", warning)
@@ -189,7 +181,78 @@ func printFromResults(path, site, format string, compact bool, securityPolicy *p
 		fmt.Fprintf(os.Stderr, "; %s whose latest scan failed", wording.Count(len(failed), "target"))
 	}
 	fmt.Fprintln(os.Stderr, ".")
+	if one != "" {
+		return printOneResult(os.Stdout, servers, clients, hosts, one, format, compact, securityPolicy)
+	}
 	return writeFromResults(os.Stdout, servers, clients, hosts, failed, path, format, compact, securityPolicy)
+}
+
+// printOneResult writes the full report of the one server, client or
+// machine called name, from the newest records, in the format a scan of it
+// would use (text, json, markdown, html or cbom). The record is judged
+// first, like every record read, so the report is the one a scan with
+// this policy would have printed.
+func printOneResult(w io.Writer, servers, clients, hosts []results.Record, name, format string, compact bool, securityPolicy *policy.Policy) error {
+	record, err := results.Find(servers, clients, hosts, name)
+	if err != nil {
+		return err
+	}
+	// Judge just this record, with the same function as the whole file.
+	one := []results.Record{record}
+	switch record.Kind {
+	case results.KindServer:
+		judgeRecords(one, nil, nil, securityPolicy)
+		return writeServer(w, record.Server, format, compact)
+	case results.KindClient:
+		judgeRecords(nil, one, nil, securityPolicy)
+		return writeClient(w, record.Client, format, compact)
+	}
+	judgeRecords(nil, nil, one, securityPolicy)
+	return writeHost(w, record.Host, format, compact)
+}
+
+// writeServer, writeClient and writeHost write one report in the chosen
+// format, as a scan prints it (formats text, json, markdown, html, cbom).
+func writeServer(w io.Writer, report *netreport.Server, format string, compact bool) error {
+	switch format {
+	case formatJSON:
+		return writeJSON(w, report, compact)
+	case formatCBOM:
+		return writeJSON(w, cbom.Build(report), compact)
+	case formatMarkdown:
+		return output.WriteMarkdown(w, report)
+	case formatHTML:
+		return output.WriteHTML(w, report)
+	}
+	return output.WriteText(w, report)
+}
+
+func writeClient(w io.Writer, report *netreport.Client, format string, compact bool) error {
+	switch format {
+	case formatJSON:
+		return writeJSON(w, report, compact)
+	case formatCBOM:
+		return writeJSON(w, cbom.BuildClient(report), compact)
+	case formatMarkdown:
+		return output.WriteClientMarkdown(w, report)
+	case formatHTML:
+		return output.WriteClientHTML(w, report)
+	}
+	return output.WriteClientText(w, report)
+}
+
+func writeHost(w io.Writer, report *hostreport.Report, format string, compact bool) error {
+	switch format {
+	case formatJSON:
+		return writeJSON(w, report, compact)
+	case formatCBOM:
+		return writeJSON(w, cbom.BuildHost(report), compact)
+	case formatMarkdown:
+		return output.WriteHostMarkdown(w, report)
+	case formatHTML:
+		return output.WriteHostHTML(w, report)
+	}
+	return output.WriteHostText(w, report)
 }
 
 // judgeRecords judges every record read from a results file with the
@@ -261,22 +324,10 @@ func listen(address string, options listener.Options, format string, compact boo
 			fmt.Fprintf(os.Stderr, "Client %d: %s port %s.\n", printed, report.Client.IPAddress, report.Client.Port)
 			return nil
 		}
-		switch format {
-		case formatJSON:
-			return printJSON(report, compact)
-		case formatCBOM:
-			return printJSON(cbom.BuildClient(report), compact)
-		}
-		if printed > 1 {
+		if printed > 1 && format != formatJSON && format != formatCBOM {
 			fmt.Println() // a blank line between text reports
 		}
-		switch format {
-		case formatMarkdown:
-			return output.WriteClientMarkdown(os.Stdout, report)
-		case formatHTML:
-			return output.WriteClientHTML(os.Stdout, report)
-		}
-		return output.WriteClientText(os.Stdout, report)
+		return writeClient(os.Stdout, report, format, compact)
 	}
 
 	// Open the socket: IKE (VPN) clients use UDP; everything else TCP.

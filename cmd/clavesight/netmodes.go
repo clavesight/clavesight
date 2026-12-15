@@ -59,7 +59,10 @@ func runFromResults(o *netOptions, securityPolicy *policy.Policy) {
 	if len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveFile != "" {
 		usageError("-from reports on a results file: give it nothing to scan, and no -save")
 	}
-	if err := printFromResults(o.fromFile, o.site, o.format, o.compact, securityPolicy); err != nil {
+	if o.reportOne != "" && o.format == formatCSV {
+		usageError("-target gives one full report, which cannot be CSV; use another -format")
+	}
+	if err := printFromResults(o.fromFile, o.site, o.reportOne, o.format, o.compact, securityPolicy); err != nil {
 		failed(err)
 	}
 }
