@@ -24,13 +24,26 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 		out.Write(cells) // any error is returned by out.Error below
 	}
 	header := []string{"kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn"}
+	// A check added later gets a column of its own at the end, so that the
+	// columns programs already read stay where they are.
+	added := []string{}
+	for _, own := range report.Answers {
+		if own.Protocol != "VPN" && own.Protocol != "Disk" {
+			added = append(added, own.Protocol)
+			header = append(header, strings.ReplaceAll(strings.ToLower(own.Label), " ", "_"))
+		}
+	}
 	write(header...)
 	rows := func(kind string, items []estate.Item) {
 		for _, item := range items {
-			write(kind, answerCell(item.Answer), item.Name, item.Site, item.Service, answerCell(item.TLS), answerCell(item.SSH), answerCell(item.DataAtRest),
+			cells := []string{kind, answerCell(item.Answer), item.Name, item.Site, item.Service, answerCell(item.TLS), answerCell(item.SSH), answerCell(item.DataAtRest),
 				strings.Join(item.Reasons, "; "), item.RunsOn, answerCell(item.RunsOnAnswer),
 				strings.Join(item.Serves, "; "), item.Checked.Format("2006-01-02T15:04:05Z07:00"), item.TPM,
-				answerCell(item.Certificates), strings.Join(item.CertificateLines, "; "), answerCell(item.VPN))
+				answerCell(item.Certificates), strings.Join(item.CertificateLines, "; "), answerCell(item.VPN)}
+			for _, protocol := range added {
+				cells = append(cells, answerCell(item.AnswerFor(protocol)))
+			}
+			write(cells...)
 		}
 	}
 	rows("server", report.Servers)

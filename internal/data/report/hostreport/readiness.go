@@ -52,11 +52,14 @@ type PQReadiness struct {
 	// "" where certificates are not looked for.
 	Certificates string   `json:"certificates,omitempty"`
 	Parts        []PQPart `json:"parts"`
+
+	// Other holds the answers that have no field above, by the Protocol of
+	// their parts: a check added later keeps its answer here.
+	Other map[string]string `json:"other_answers,omitempty"`
 }
 
 // SetAnswer sets the machine's summary answer for a protocol named as a
-// part's Protocol ("VPN"). A subject (package subject) names its own
-// protocol, so a new one that has an answer of its own adds a case here.
+// part's Protocol ("VPN").
 func (r *PQReadiness) SetAnswer(protocol, answer string) {
 	switch protocol {
 	case "VPN":
@@ -65,7 +68,26 @@ func (r *PQReadiness) SetAnswer(protocol, answer string) {
 		r.DataAtRest = answer
 	case "Certificate":
 		r.Certificates = answer
+	default:
+		if r.Other == nil {
+			r.Other = map[string]string{}
+		}
+		r.Other[protocol] = answer
 	}
+}
+
+// Answer is the machine's summary answer for such a protocol, "" if there is
+// none.
+func (r *PQReadiness) Answer(protocol string) string {
+	switch protocol {
+	case "VPN":
+		return r.VPN
+	case "Disk":
+		return r.DataAtRest
+	case "Certificate":
+		return r.Certificates
+	}
+	return r.Other[protocol]
 }
 
 // PQPart is one TLS or SSH stack and whether it can use post-quantum key

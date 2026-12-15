@@ -80,7 +80,7 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.
-	summaryLines(&text, summariseHost(report.PQReadiness))
+	summaryLines(&text, summariseHost(text.subjects, report.PQReadiness))
 	// For a machine only: what the disk search covered, so the reader knows
 	// what the rest of the report covers before reading it.
 	writeDiskSearch(&text, report.DiskSearch)

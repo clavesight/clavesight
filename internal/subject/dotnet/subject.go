@@ -39,9 +39,9 @@ func (Subject) BeforeSearch() {}
 
 func (Subject) Name() string { return Name }
 
-// ReadinessProtocol is empty: the parts count towards the TLS answer, which
+// ReadinessAnswer is empty: the parts count towards the TLS answer, which
 // is worked out with the libraries' (see subject.Stacked).
-func (Subject) ReadinessProtocol() string { return "" }
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool { return report.DotNet != nil }
 

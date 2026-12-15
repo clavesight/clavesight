@@ -63,8 +63,10 @@ func (Subject) Shown() subject.Shown {
 // Present says whether the machine holds any certificates of its own.
 func (Subject) Present(report *hostreport.Report) bool { return len(report.Certificates) > 0 }
 
-// ReadinessProtocol is the answer the parts below make up.
-func (Subject) ReadinessProtocol() string { return "Certificate" }
+// ReadinessAnswer describes the answer the parts below make up.
+func (Subject) ReadinessAnswer() subject.MachineAnswer {
+	return subject.MachineAnswer{Protocol: "Certificate", Label: "Certificates", Information: true}
+}
 
 // Judge classifies the key and signature of each of the machine's own
 // certificates that has not expired, and of the issuers above it, as the

@@ -227,7 +227,7 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			protocol := ""
 			for _, s := range list.All().Hosts {
 				if s.Name() == sample.subject {
-					protocol = s.ReadinessProtocol()
+					protocol = s.ReadinessAnswer().Protocol
 					if stacked, ok := s.(subject.Stacked); ok {
 						// Counted with the machine's TLS or SSH software.
 						if parts := stacked.Stacks(report); len(parts) > 0 {

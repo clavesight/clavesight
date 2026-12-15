@@ -17,10 +17,35 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/estate"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 //go:embed readiness.html
 var readinessPage string
+
+// ownAnswer is one of a machine's answers beside TLS and SSH, as the page
+// writes it.
+type ownAnswer struct{ Name, Answer string }
+
+// ownAnswers lists those the machine has.
+func ownAnswers(answers []subject.MachineAnswer, item estate.Item) []ownAnswer {
+	found := []ownAnswer{}
+	for _, own := range answers {
+		if answer := item.AnswerFor(own.Protocol); answer != "" {
+			found = append(found, ownAnswer{midSentence(own.Label), answer})
+		}
+	}
+	return found
+}
+
+// midSentence gives a label as written inside a sentence: "Data at rest"
+// becomes "data at rest", and "VPN" stays.
+func midSentence(label string) string {
+	if len(label) > 1 && label[1] >= 'a' && label[1] <= 'z' {
+		return strings.ToLower(label[:1]) + label[1:]
+	}
+	return label
+}
 
 // readinessSection is one table of the page.
 type readinessSection struct {
@@ -34,6 +59,7 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 	parsed, err := template.New("report").Funcs(template.FuncMap{
 		"word":  hostreport.AnswerWord,
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
+		"own":   func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
 	}).Parse(readinessPage)
 	if err != nil {
 		return err

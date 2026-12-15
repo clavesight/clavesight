@@ -39,9 +39,9 @@ func (Subject) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"Crypto policy "}}
 }
 
-// ReadinessProtocol is empty: the policy gives no readiness part of its own.
+// ReadinessAnswer is empty: the policy gives no readiness part of its own.
 // What it allows is used by the libraries' parts and the OpenSSH server's.
-func (Subject) ReadinessProtocol() string { return "" }
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
 
 func (Subject) Present(report *hostreport.Report) bool { return report.CryptoPolicy != nil }
 

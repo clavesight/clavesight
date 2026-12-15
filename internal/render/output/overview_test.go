@@ -93,7 +93,7 @@ func TestSummariseHost(t *testing.T) {
 			"exposed (TLS not ready, SSH not ready)", "not yet (no post-quantum key exchange)"},
 	}
 	for _, c := range cases {
-		got := summariseHost(c.readiness)
+		got := summariseHost(list.All(), c.readiness)
 		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
 			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
 		}

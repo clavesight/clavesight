@@ -60,7 +60,10 @@ func (Subject) Paths(report *hostreport.Report) []string {
 	return paths
 }
 
-func (Subject) ReadinessProtocol() string { return readinessProtocol }
+// ReadinessAnswer describes the answer the parts below make up.
+func (Subject) ReadinessAnswer() subject.MachineAnswer {
+	return subject.MachineAnswer{Protocol: readinessProtocol, Label: "VPN", HarvestNow: true}
+}
 
 func (Subject) Present(report *hostreport.Report) bool { return report.VPN != nil }
 

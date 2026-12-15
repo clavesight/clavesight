@@ -10,6 +10,7 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"errors"
+	"github.com/clavesight/clavesight/internal/subject"
 	"net"
 	"strings"
 	"testing"
@@ -116,7 +117,7 @@ func TestServeDetectsEachClient(t *testing.T) {
 
 	// 2. SSH, detected from the banner.
 	r = reports[1]
-	if r.Protocol != ProtocolSSH || r.SSH == nil || !strings.Contains(r.ProtocolDetection, "banner") {
+	if r.Protocol != subject.ProtocolSSH || r.SSH == nil || !strings.Contains(r.ProtocolDetection, "banner") {
 		t.Fatalf("client 2: %+v", r)
 	}
 	if !strings.HasPrefix(r.SSH.ClientBanner, "SSH-2.0-Go") || len(r.SSH.KeyExchange) == 0 || r.Verdicts.Of("ssh").Of(sshreport.PartKeyExchange, r.SSH.KeyExchange[0].Name).Classification == "" {
@@ -125,7 +126,7 @@ func TestServeDetectsEachClient(t *testing.T) {
 
 	// 3. SSH, detected because the client waited.
 	r = reports[2]
-	if r.Protocol != ProtocolSSH || r.SSH == nil || !strings.Contains(r.ProtocolDetection, "sent nothing") {
+	if r.Protocol != subject.ProtocolSSH || r.SSH == nil || !strings.Contains(r.ProtocolDetection, "sent nothing") {
 		t.Fatalf("client 3: %+v", r)
 	}
 	if r.SSH.ClientBanner != "SSH-2.0-PatientClient" || len(r.SSH.KeyExchange) != 1 || r.SSH.KeyExchange[0].Name != "mlkem768x25519-sha256" {
@@ -219,7 +220,7 @@ func TestServeSTARTTLSClients(t *testing.T) {
 // client elsewhere.
 func TestSilentClientOnMailPort(t *testing.T) {
 	detectionWait = 100 * time.Millisecond
-	for port, want := range map[string]string{"25": starttls.SMTP, "143": starttls.IMAP, "2222": ProtocolSSH} {
+	for port, want := range map[string]string{"25": starttls.SMTP, "143": starttls.IMAP, "2222": subject.ProtocolSSH} {
 		socket, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -294,7 +295,7 @@ func TestServeIKE(t *testing.T) {
 	}()
 
 	reports := []*netreport.Client{}
-	err = ServeIKE(socket, Options{Protocol: ProtocolIKE, Count: 2}, func(r *netreport.Client) error {
+	err = ServeUDP(socket, Options{Protocol: subject.ProtocolIKE, Count: 2}, func(r *netreport.Client) error {
 		reports = append(reports, r)
 		return nil
 	})
@@ -316,7 +317,7 @@ func TestServeIKE(t *testing.T) {
 	}
 
 	r := reports[0]
-	if r.Protocol != ProtocolIKE || r.IKE == nil || r.Client.IPAddress != "127.0.0.1" {
+	if r.Protocol != subject.ProtocolIKE || r.IKE == nil || r.Client.IPAddress != "127.0.0.1" {
 		t.Fatalf("report: %+v", r)
 	}
 	if len(r.IKE.Problems) != 0 || len(r.IKE.Proposals) != 1 {
@@ -337,7 +338,7 @@ func TestUsesUDP(t *testing.T) {
 		protocol, port string
 		want           bool
 	}{
-		{ProtocolIKE, "20500", true},
+		{subject.ProtocolIKE, "20500", true},
 		{ProtocolAuto, "500", true},
 		{ProtocolAuto, "4500", true},
 		{ProtocolAuto, "443", false},
