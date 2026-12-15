@@ -38,6 +38,7 @@ import (
 
 	"github.com/clavesight/clavesight/cbom"
 	"github.com/clavesight/clavesight/estate"
+	"github.com/clavesight/clavesight/host/hostscan"
 	"github.com/clavesight/clavesight/listener"
 	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
@@ -194,12 +195,13 @@ func printFromResults(path, site, format string, compact bool, securityPolicy *p
 // records (as results.Latest picks them) to w. source names where they came
 // from, for the report.
 func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool, securityPolicy *policy.Policy) error {
+	// A record holds facts only: work out each machine's readiness with
+	// this version's rules, then judge it, as the policy looks at both.
+	for _, record := range hosts {
+		hostscan.AssessSaved(record.Host)
+		record.Host.Verdicts = securityPolicy.JudgeHost(record.Host)
+	}
 	if format == formatCBOM {
-		// A record holds no verdicts, and the CBOM needs the policy's to
-		// say which login keys are poor.
-		for _, record := range hosts {
-			record.Host.Verdicts = securityPolicy.JudgeHost(record.Host)
-		}
 		return writeJSON(w, cbom.BuildEnvironment(servers, clients, hosts, failed, source), compact)
 	}
 	report := estate.Build(servers, clients, hosts, failed, source)

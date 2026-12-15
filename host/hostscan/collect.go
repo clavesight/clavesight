@@ -47,6 +47,8 @@ func collectLibraries(report *hostreport.Report, root string) []libfiles.Found {
 			FoundBy:         "library folder",
 			Capabilities:    f.Capabilities,
 			Primitives:      f.Primitives,
+			ProviderFolder:  f.ModulesDir,
+			FollowsFIPSMode: f.FollowsFIPSMode,
 		})
 	}
 	return found

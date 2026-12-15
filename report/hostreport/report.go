@@ -29,6 +29,10 @@ type Report struct {
 	// saved before it existed.
 	PQReadiness *PQReadiness `json:"pq_readiness,omitempty"`
 
+	// ReadinessFacts are what PQReadiness is worked out from that the
+	// rest of the report does not say (facts.go).
+	ReadinessFacts *ReadinessFacts `json:"readiness_facts,omitempty"`
+
 	// Running says what could be seen of the programs running during the
 	// scan (inuse.go). nil if they were not read.
 	Running *RunningPrograms `json:"running,omitempty"`
@@ -226,6 +230,13 @@ type Library struct {
 	// program runs (plugins) are not seen this way. Empty if none, or if
 	// the disk search did not run.
 	LinkedBy []string `json:"linked_by,omitempty"`
+
+	// ProviderFolder is where an OpenSSL in a library folder loads its
+	// providers from, and FollowsFIPSMode says that it switches to its
+	// FIPS provider by itself when the system is in FIPS mode (Red Hat's
+	// does).
+	ProviderFolder  string `json:"provider_folder,omitempty"`
+	FollowsFIPSMode bool   `json:"follows_fips_mode,omitempty"`
 }
 
 // Package is an installed package, as the system's package manager names
@@ -500,7 +511,10 @@ type CryptoPolicy struct {
 
 	// Which of those lists the policy really sets, as the readiness
 	// answer for that library needs to tell "none allowed" from "not set".
-	GnuTLSSet, NSSSet, LibsshSet, SSHClientSet bool `json:"-"`
+	GnuTLSSet    bool `json:"gnutls_set,omitempty"`
+	NSSSet       bool `json:"nss_set,omitempty"`
+	LibsshSet    bool `json:"libssh_set,omitempty"`
+	SSHClientSet bool `json:"ssh_client_set,omitempty"`
 
 	// Files are the policy files these come from.
 	Files []string `json:"files"`
@@ -551,6 +565,8 @@ type WinHTTPSetting struct {
 type SChannel struct {
 	// WindowsBuild is the build number Windows' defaults were taken for.
 	WindowsBuild int `json:"windows_build"`
+	// DLL is SChannel's file, which the programs using it load.
+	DLL string `json:"dll,omitempty"`
 
 	// Protocols lists each version twice: for programs acting as a server
 	// and as a client.
@@ -861,5 +877,9 @@ func (i TPM) String() string {
 func (r *Report) Facts() *Report {
 	facts := *r
 	facts.Verdicts = nil
+	// The readiness answer is worked out again from the facts.
+	if facts.ReadinessFacts != nil {
+		facts.PQReadiness = nil
+	}
 	return &facts
 }

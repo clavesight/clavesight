@@ -6,8 +6,10 @@ package hostscan
 // "partly" (some can), "no" (none can: some certainly not, the rest not
 // known) or "unknown" (nothing known either way).
 //
-// It is built from facts already in the report, never from the policy's
-// classifications, so a policy file cannot change it. Each part says why
+// It is built from the report alone (Assess), never from the machine or
+// from the policy's classifications, so a saved result gives the same
+// answer anywhere, a later version's better rules reach old results, and a
+// policy file cannot change it. Each part says why
 // it can or cannot, taking into account what a version alone does not
 // show:
 //
@@ -25,15 +27,14 @@ package hostscan
 // SecP256r1MLKEM768, so FIPS mode alone does not stop GnuTLS or NSS.
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/host/java"
 	"github.com/clavesight/clavesight/host/libfiles"
-	"github.com/clavesight/clavesight/host/running"
 	"github.com/clavesight/clavesight/host/sysconfig"
 	"github.com/clavesight/clavesight/pqc"
 	"github.com/clavesight/clavesight/report/hostreport"
@@ -114,20 +115,20 @@ func reportParts(parts []readinessPart) []hostreport.PQPart {
 	return plain
 }
 
-// summariseReadiness fills in report.PQReadiness. libraries is what
-// libfiles found in the library folders, for the facts the report does
-// not keep (each OpenSSL's provider folder and whether it follows FIPS
-// mode). It runs after the packages are known.
-//
-// processes is what is running (nil if not known).
-func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, processes *running.Result) {
-	byPath := map[string]libfiles.Found{}
-	for _, f := range libraries {
-		byPath[f.Path] = f
+// AssessSaved works out the readiness of a report read from a results
+// file, with this version's rules. A report saved by an earlier version
+// has no facts to do it from and keeps the answer it was saved with.
+func AssessSaved(report *hostreport.Report) {
+	if report.ReadinessFacts != nil {
+		report.PQReadiness = Assess(report)
 	}
+}
+
+// Assess works out the readiness summary from a report.
+func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	r := &hostreport.PQReadiness{}
 	// The parts are gathered with the files that tell whether they are
-	// used, until markUse has looked.
+	// used, until applyUse has looked.
 	var parts []readinessPart
 	policyTLS, policyTLSWhy := policyAllows(report.CryptoPolicy, "TLS")
 	policySSH, policySSHWhy := policyAllows(report.CryptoPolicy, "SSH")
@@ -141,7 +142,6 @@ func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, p
 			continue
 		}
 		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path}, usedFile: library.Path}
-		found, known := byPath[library.Path]
 		// Copies found by the disk search are bundled with other software:
 		// they follow neither the crypto policy nor (as far as is known)
 		// FIPS mode.
@@ -153,8 +153,8 @@ func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, p
 			part.PostQuantum, part.Why = hostreport.ReadyNo, noMLKEMWhy(library)
 		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).allowed:
 			part.PostQuantum, part.Why = hostreport.ReadyNo, libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why
-		case known && library.Name == "OpenSSL" && fipsOn && usesFIPSProvider(report, found):
-			part.PostQuantum, part.Why = fipsProviderAnswer(report, found)
+		case inLibraryFolder && library.Name == "OpenSSL" && fipsOn && usesFIPSProvider(report, library):
+			part.PostQuantum, part.Why = fipsProviderAnswer(report, library)
 		default:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"
 			if inLibraryFolder && followsPolicy(report, library) {
@@ -261,10 +261,7 @@ func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, p
 
 	if report.SChannel != nil {
 		part := readinessPart{PQPart: schannelPart(report.SChannel)}
-		// Programs use SChannel by loading its DLL.
-		if root := os.Getenv("SystemRoot"); root != "" {
-			part.usedFile = filepath.Join(root, "System32", "schannel.dll")
-		}
+		part.usedFile = report.SChannel.DLL
 		parts = append(parts, part)
 	}
 	if report.DotNet != nil {
@@ -297,13 +294,8 @@ func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, p
 		parts = append(parts, part)
 	}
 
-	complete := false
-	if processes != nil {
-		r.Parts = markUse(report, parts, *processes) // inuse.go
-		complete = report.Running.Complete
-	} else {
-		r.Parts = reportParts(parts)
-	}
+	r.Parts = applyUse(report, parts) // inuse.go
+	complete := report.Running != nil && report.Running.Complete
 	r.TLS = overall(r.Parts, "TLS", complete)
 	r.SSH = overall(r.Parts, "SSH", complete)
 	if report.DiskEncryption != nil {
@@ -318,7 +310,58 @@ func summariseReadiness(report *hostreport.Report, libraries []libfiles.Found, p
 		r.Parts = append(r.Parts, certificateParts(report.Certificates)...)
 		r.Certificates = overall(r.Parts, "Certificate", false)
 	}
-	report.PQReadiness = r
+	for i := range r.Parts {
+		part := &r.Parts[i]
+		if is := containerOf(report.ContainerFolders, part.Path); is != "" {
+			part.In = is // not for a certificate in a running container, which has its own
+		}
+	}
+	if report.ReadinessFacts != nil {
+		r.Images = imageAnswers(r.Parts, report.ReadinessFacts.Images)
+	}
+	return r
+}
+
+// containerOf says which container or image a path is in, "" for none: the
+// innermost of the report's container folders that holds it.
+func containerOf(folders []hostreport.ContainerFolder, path string) string {
+	is, longest := "", 0
+	for _, f := range folders {
+		if len(f.Folder) > longest && strings.HasPrefix(path, f.Folder+"/") {
+			is, longest = f.Is, len(f.Folder)
+		}
+	}
+	return is
+}
+
+// imageAnswers judges each image on the parts a container made from it
+// would see.
+func imageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage) []hostreport.ImageReadiness {
+	result := []hostreport.ImageReadiness{}
+	for _, image := range images {
+		own := []hostreport.PQPart{}
+		for _, folder := range image.Layers {
+			for _, part := range parts {
+				inside, found := strings.CutPrefix(part.Path, folder+"/")
+				if !found || slices.Contains(image.Hidden, part.Path) {
+					continue
+				}
+				part.Path, part.In = "/"+inside, ""
+				// Within its image it is not "bundled": it may well be the
+				// image's own system library.
+				part.What = strings.TrimSuffix(part.What, bundledMark)
+				own = append(own, part)
+			}
+		}
+		// A container with no TLS or SSH files of its own says nothing.
+		if len(own) == 0 && strings.HasSuffix(image.Name, "(its own files)") {
+			continue
+		}
+		result = append(result, hostreport.ImageReadiness{Name: image.Name, Parts: own,
+			TLS: overall(own, "TLS", false), SSH: overall(own, "SSH", false)})
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
+	return result
 }
 
 // fallbackSSHParts judges the OpenSSH server when its sshd_config was not
@@ -442,12 +485,12 @@ func followsPolicy(report *hostreport.Report, library hostreport.Library) bool {
 // usesFIPSProvider says whether an OpenSSL does its cryptography in its
 // FIPS provider in FIPS mode: Red Hat's does by itself, and any other
 // when its openssl.cnf switches the fips provider on.
-func usesFIPSProvider(report *hostreport.Report, found libfiles.Found) bool {
-	if found.FollowsFIPSMode {
+func usesFIPSProvider(report *hostreport.Report, openssl hostreport.Library) bool {
+	if openssl.FollowsFIPSMode {
 		return true
 	}
 	for _, config := range report.OpenSSLConfigs {
-		if slices.Contains(config.Libraries, found.Path) && slices.Contains(config.Providers, "fips") {
+		if slices.Contains(config.Libraries, openssl.Path) && slices.Contains(config.Providers, "fips") {
 			return true
 		}
 	}
@@ -456,9 +499,9 @@ func usesFIPSProvider(report *hostreport.Report, found libfiles.Found) bool {
 
 // fipsProviderAnswer judges an OpenSSL in FIPS mode by its FIPS
 // provider's version: ML-KEM came with OpenSSL 3.5's FIPS provider.
-func fipsProviderAnswer(report *hostreport.Report, found libfiles.Found) (string, string) {
+func fipsProviderAnswer(report *hostreport.Report, openssl hostreport.Library) (string, string) {
 	for _, library := range report.Libraries {
-		if library.Name != "OpenSSL FIPS provider" || found.ModulesDir == "" || filepath.Dir(library.Path) != filepath.Clean(found.ModulesDir) {
+		if library.Name != "OpenSSL FIPS provider" || openssl.ProviderFolder == "" || filepath.Dir(library.Path) != filepath.Clean(openssl.ProviderFolder) {
 			continue
 		}
 		if libfiles.AtLeast(library.UpstreamVersion, 3, 5, 0) {

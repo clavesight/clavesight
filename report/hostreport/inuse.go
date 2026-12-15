@@ -28,4 +28,11 @@ type RunningPrograms struct {
 type ReplacedLibrary struct {
 	Path     string   `json:"path"`
 	Programs []string `json:"programs"` // restart these
+	Ports    []int    `json:"ports,omitempty"`
+
+	// What the running copy holds, where it could still be read from the
+	// programs' memory; Name is "" where it could not.
+	Name         string   `json:"name,omitempty"`
+	Version      string   `json:"version,omitempty"`
+	Capabilities []string `json:"capabilities,omitempty"`
 }
