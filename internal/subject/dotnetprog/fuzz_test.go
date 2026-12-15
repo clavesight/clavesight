@@ -10,7 +10,7 @@ package dotnetprog
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run one test at a time, for example:
 //
-//	go test ./host/dotnetprog -run '^$' -fuzz '^FuzzProgram$' -fuzztime 5m
+//	go test ./internal/subject/dotnetprog -run '^$' -fuzz '^FuzzProgram$' -fuzztime 5m
 
 import "testing"
 

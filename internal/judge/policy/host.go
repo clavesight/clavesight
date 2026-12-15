@@ -173,7 +173,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 
 	p.classifyLibraries(report, f)
 	p.classifyJava(report, f)
-	p.classifyDotNetPrograms(report, f)
 	p.judgeFinders(report, f)
 	p.classifyCryptoPolicy(report, f)
 	p.classifyJavaLibraries(report, f)
@@ -231,17 +230,6 @@ func (p *Policy) classifyJava(report *hostreport.Report, f *hostFindings) {
 			}
 			f.noteAbout(where, what, verdict)
 		}
-	}
-}
-
-// classifyDotNetPrograms classifies .NET Framework programs.
-func (p *Policy) classifyDotNetPrograms(report *hostreport.Report, f *hostFindings) {
-	// .NET Framework programs that stay below TLS 1.3.
-	for i := range report.DotNetPrograms {
-		d := &report.DotNetPrograms[i]
-		verdict := p.Classify(ProtocolHost, ".NET", d.Primitives)
-		f.judge(hostreport.PartDotNetProgram, d.Path, verdict)
-		f.note(hostreport.DotNetItem(*d), verdict)
 	}
 }
 

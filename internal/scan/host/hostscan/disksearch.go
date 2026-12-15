@@ -30,14 +30,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
-	"github.com/clavesight/clavesight/internal/scan/host/dotnetprog"
 	"github.com/clavesight/clavesight/internal/scan/host/java"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/linking"
@@ -182,13 +180,9 @@ func (d *diskVisitor) Note(topic, path string) {
 }
 
 // offerToFinders offers a file no name picked out to the kinds of thing
-// the disk search finds (package subject, Finder), after .NET Framework's
-// check (still here: it is not a finder yet). It says whether to go on with
-// the other checks.
+// the disk search finds (package subject, Finder). It says whether to go on
+// with the other checks.
 func (d *diskVisitor) offerToFinders(path, full string, entry fs.DirEntry) bool {
-	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Ext(entry.Name()), ".exe") && !d.readDotNet(path, full) {
-		return false
-	}
 	for _, finder := range list.Finders() {
 		if finder.Wants(path, entry) && finder.Recognise(d.report, path, full, d) {
 			return false
@@ -294,21 +288,6 @@ func (d *diskVisitor) readArchive(path, full string) bool {
 	}
 	for _, l := range libraries {
 		d.report.JavaLibraries = append(d.report.JavaLibraries, javaLibraryFrom(l))
-	}
-	return true
-}
-
-// readDotNet reads a .NET Framework program (Windows only). It says
-// whether to go on: a .NET program is not looked at further, whether or not
-// it is listed.
-func (d *diskVisitor) readDotNet(path, full string) bool {
-	if program, found := dotnetprog.Read(full); found {
-		if below, why := program.StaysBelowTLS13(dotNetSystemDefault(d.report.DotNet)); below && !underSystemRoot(full) {
-			d.report.DotNetPrograms = append(d.report.DotNetPrograms, hostreport.DotNetProgram{
-				Path: path, Target: program.Target, Config: program.Config, Why: why,
-				Primitives: []string{dotnetprog.PrimitiveBelowTLS13}})
-		}
-		return false
 	}
 	return true
 }
@@ -448,35 +427,6 @@ func diskLibrary(f libfiles.Found) hostreport.Library {
 	}
 }
 
-// underSystemRoot says whether a file is in the Windows folder: its .NET
-// programs follow the installed framework and are not the machine's own
-// software.
-func underSystemRoot(path string) bool {
-	root := os.Getenv("SystemRoot")
-	return root != "" && strings.HasPrefix(strings.ToLower(path), strings.ToLower(root)+string(filepath.Separator))
-}
-
-// dotNetSystemDefault says whether the registry makes every .NET Framework
-// program use the system's TLS versions (SystemDefaultTlsVersions is 1 for
-// 64-bit and 32-bit programs alike).
-func dotNetSystemDefault(d *hostreport.DotNetFramework) bool {
-	if d == nil {
-		return false
-	}
-	seen := false
-	for _, s := range d.Settings {
-		if s.Runtime != "v4.0.30319" {
-			continue
-		}
-		seen = true
-		if s.SystemDefaultTLSVersions != "1" {
-			return false
-		}
-	}
-	return seen
-}
-
-// goProgramFrom turns a Go program into the report's form.
 // clavesightModule is the Go module clavesight is built from.
 const clavesightModule = "github.com/clavesight/clavesight"
 

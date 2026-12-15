@@ -13,6 +13,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/disk"
+	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/ike"
@@ -60,6 +61,7 @@ var clients = []subject.Client{
 // finders are the kinds of thing the disk search finds, in the order a file
 // is offered to them and their items are listed.
 var finders = []subject.Finder{
+	dotnetprog.Finder{}, // before goprog: the readiness parts keep this order
 	goprog.Finder{},
 }
 
