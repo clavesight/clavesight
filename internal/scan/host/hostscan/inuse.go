@@ -81,12 +81,14 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 			files = append(files, watchedFile{path, folder})
 		}
 	}
-	for _, j := range report.Java {
-		add(j.Path, true)
-	}
 	for _, finder := range list.Finders() {
 		for _, path := range finder.Files(report) {
 			add(path, false)
+		}
+		if folders, ok := finder.(subject.Folders); ok { // any file in one counts (a Java installation)
+			for _, path := range folders.Folders(report) {
+				add(path, true)
+			}
 		}
 	}
 	for _, s := range list.Hosts() { // the subjects' files that programs use (SChannel's DLL)

@@ -31,8 +31,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -68,29 +66,21 @@ type diskVisitor struct {
 	report *hostreport.Report
 	found  *collection // files noted for later parts of the scan
 	root   string
-	fipsOn bool
-
-	// Java homes already reported, so nothing is listed twice.
-	seenJava map[string]bool
 
 	// searches are the finders' parts of this search (subject.Searcher).
 	searches []subject.Search
 
 	archivesNotRead int
-	self            fs.FileInfo       // clavesight's own program, which it does not report
-	names           *containers.Names // for Java inside containers
+	self            fs.FileInfo // clavesight's own program, which it does not report
 }
 
 // newDiskVisitor gets ready to search, knowing what was already found in the
 // usual places.
 func newDiskVisitor(report *hostreport.Report, found *collection, root string) *diskVisitor {
 	d := &diskVisitor{
-		report:   report,
-		found:    found,
-		root:     root,
-		fipsOn:   report.FIPSMode == sysconfig.FIPSOn,
-		seenJava: map[string]bool{},
-		names:    containers.Read(root),
+		report: report,
+		found:  found,
+		root:   root,
 	}
 	for _, finder := range list.Finders() {
 		if searcher, ok := finder.(subject.Searcher); ok {
@@ -101,9 +91,6 @@ func newDiskVisitor(report *hostreport.Report, found *collection, root string) *
 		if searcher, ok := host.(subject.Searcher); ok {
 			d.searches = append(d.searches, searcher.Search(report, root, d))
 		}
-	}
-	for _, j := range report.Java {
-		d.seenJava[j.Path] = true
 	}
 	if program, err := os.Executable(); err == nil {
 		d.self, _ = os.Stat(program)
@@ -142,7 +129,6 @@ func (d *diskVisitor) visit(path string, entry fs.DirEntry) {
 // to go on with the other checks: not for a library already listed, a file
 // that could not be read, or a .NET program.
 func (d *diskVisitor) visitByName(path, full, name string, entry fs.DirEntry) bool {
-	folder := filepath.Dir(path)
 	for _, search := range d.searches {
 		switch search.ByName(path, full, entry) {
 		case subject.Stop:
@@ -150,9 +136,6 @@ func (d *diskVisitor) visitByName(path, full, name string, entry fs.DirEntry) bo
 		case subject.Handled:
 			return true
 		}
-	}
-	if (name == "java" || name == "java.exe") && filepath.Base(folder) == "bin" {
-		d.readJavaHome(folder)
 	}
 	return d.offerToFinders(path, full, entry)
 }
@@ -175,38 +158,6 @@ func (d *diskVisitor) offerToFinders(path, full string, entry fs.DirEntry) bool 
 		}
 	}
 	return true
-}
-
-// readJavaHome reads the Java installation whose "bin" folder holds a "java".
-func (d *diskVisitor) readJavaHome(binFolder string) {
-	home := filepath.Dir(binFolder)
-	locate := inContainer(d.names, d.root, home)
-	installation, found, problem := java.ReadHome(d.root, home, d.fipsOn, locate)
-	if locate != nil {
-		// Show where each settings file really is, so the
-		// container's /etc is not mistaken for this machine's.
-		for i, file := range installation.SettingsFiles {
-			if relative, err := filepath.Rel(d.root, locate(file)); err == nil {
-				installation.SettingsFiles[i] = filepath.Join("/", relative)
-			}
-		}
-	}
-	if problem != "" {
-		d.report.Problems = append(d.report.Problems, problem)
-	}
-	if found && !d.seenJava[installation.Path] {
-		d.seenJava[installation.Path] = true
-		d.report.Java = append(d.report.Java, javaFromInstallation(installation))
-	}
-}
-
-// inContainer gives how to read files for something at path inside a
-// container, or nil if it is not in one.
-func inContainer(names *containers.Names, root, path string) func(string) string {
-	if view := names.View(root, path); view != nil {
-		return view.Locate
-	}
-	return nil
 }
 
 // inRoot gives where a system path is found (see package java).

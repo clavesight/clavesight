@@ -274,8 +274,9 @@ type ApplicationComponent struct {
 	// (empty for none).
 	Ref, Name, Version, PURL string
 	// Library says to describe it as a library, not an application (a
-	// library found inside a Java archive).
-	Library bool
+	// library found inside a Java archive), and Framework as a framework
+	// (a Java installation).
+	Library, Framework bool
 	// Description and Publisher say more about it, if known.
 	Description, Publisher string
 	// Properties are the facts about it the CBOM has no field for.

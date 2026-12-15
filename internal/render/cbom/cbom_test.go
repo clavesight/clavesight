@@ -1191,7 +1191,7 @@ func TestReadinessAndProvides(t *testing.T) {
 		}
 	}
 	gnutls := libraryRef(report.Libraries[0])
-	javaRef := javaComponent(report.Java[0]).BOMRef
+	javaRef := "java:/opt/jdk-27@27.0.1.1"
 	goRef := "go:" + report.GoPrograms[0].Path + "@" + report.GoPrograms[0].GoVersion
 	want := map[string]string{
 		gnutls:                          "algorithm:X25519MLKEM768",

@@ -5,6 +5,7 @@ package hostscan
 
 import (
 	"encoding/json"
+	"github.com/clavesight/clavesight/internal/subject"
 	"os"
 	"runtime"
 	"slices"
@@ -77,9 +78,11 @@ func findPaths(report *hostreport.Report) []string {
 		for _, path := range finder.Files(report) {
 			add(path)
 		}
-	}
-	for _, j := range report.Java {
-		add(j.Path)
+		if folders, ok := finder.(subject.Folders); ok {
+			for _, path := range folders.Folders(report) {
+				add(path)
+			}
+		}
 	}
 	for _, s := range report.SSHServers {
 		add(s.Path)
@@ -170,10 +173,15 @@ func nameContainers(report *hostreport.Report, root string) {
 			folders[folder] = is
 		}
 	}
-	// A Java installation can be a whole layer folder.
-	for _, j := range report.Java {
-		if folder, is := names.Of(j.Path + "/"); is != "" {
-			folders[folder] = is
+	// An item that is a folder (a Java installation) can be a whole layer
+	// folder.
+	for _, finder := range list.Finders() {
+		if items, ok := finder.(subject.Folders); ok {
+			for _, path := range items.Folders(report) {
+				if folder, is := names.Of(path + "/"); is != "" {
+					folders[folder] = is
+				}
+			}
 		}
 	}
 	recordImages(report, names, root)

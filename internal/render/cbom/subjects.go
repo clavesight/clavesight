@@ -20,8 +20,11 @@ func (b *builder) AddApplication(a subject.ApplicationComponent) string {
 		properties = append(properties, Property{property.Name, property.Value})
 	}
 	kind := "application"
-	if a.Library {
+	switch {
+	case a.Library:
 		kind = "library"
+	case a.Framework:
+		kind = "framework"
 	}
 	return b.add(Component{Type: kind, BOMRef: a.Ref, Name: a.Name, Version: a.Version, Purl: a.PURL,
 		Description: a.Description, Publisher: a.Publisher, Properties: properties})

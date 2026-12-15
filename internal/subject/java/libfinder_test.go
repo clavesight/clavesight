@@ -74,3 +74,13 @@ func TestStacksAndOthers(t *testing.T) {
 		t.Errorf("others %+v", others)
 	}
 }
+
+// The installations' table is sorted by the policy's classification names,
+// which the finder keeps its own copies of (it may not import policy); this
+// fails if they ever drift apart.
+func TestClassificationNamesMatch(t *testing.T) {
+	if java.ClassRecommended != policy.Recommended || java.ClassAcceptable != policy.Acceptable ||
+		java.ClassNonCompliant != policy.NonCompliant || java.ClassUnclassified != policy.Unclassified {
+		t.Error("the finder's classification names differ from the policy's")
+	}
+}

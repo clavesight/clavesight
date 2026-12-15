@@ -104,7 +104,6 @@ func Scan(options Options) *hostreport.Report {
 			s.Collect(report, options.root, found)
 		}
 	}
-	collectJava(report, options.root)
 	// Stopped Incus containers on ZFS are mounted for the disk search
 	// (containers.go), on a whole-machine scan of the real machine.
 	starts, mounted, release := options.SearchPaths, []containers.Mounted(nil), func() {}
