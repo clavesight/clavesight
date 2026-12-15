@@ -232,8 +232,6 @@ func serverItem(server *netreport.Server) Item {
 	item := Item{Service: server.Service}
 	var reason string
 	switch {
-	case server.VNC != nil:
-		item.Answer, reason = vncAnswer(server.VNC, server.TLS)
 	case server.TLS != nil && server.TLSStrict != nil:
 		// SQL Server answers in two ways, which can differ.
 		first, firstWhy := tlsAnswer(server.TLS)

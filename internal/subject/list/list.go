@@ -19,10 +19,15 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/quic"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/tls"
+	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 )
 
+// VNC comes before TLS: a VNC server may have a TLS report as well, and the
+// first subject that is present gives the summary lines, so VNC (which
+// covers its TLS report in them) must come first.
 var servers = []subject.Server{
+	vnc.Subject{},
 	tls.Subject{},
 	ssh.Subject{},
 	ike.Subject{},
@@ -63,7 +68,7 @@ func Scannable(protocol string) subject.Scannable {
 // nil. A silent server on that port is taken to speak it.
 func ScannableOnPort(port string) subject.Scannable {
 	for _, s := range servers {
-		if scannable, ok := s.(subject.Scannable); ok && scannable.Port() == port {
+		if scannable, ok := s.(subject.Scannable); ok && slices.Contains(scannable.Ports(), port) {
 			return scannable
 		}
 	}

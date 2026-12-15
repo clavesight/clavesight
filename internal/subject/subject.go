@@ -39,11 +39,21 @@ type Server interface {
 	Readiness(report *netreport.Server) Answer
 
 	// Draw writes the subject's sections of the report. v is the
-	// subject's own verdicts, from Judge (never nil).
-	Draw(report *netreport.Server, v *judgement.Report, d Drawing)
+	// subject's own verdicts, from Judge (never nil); all gives those of
+	// every subject by name, for a subject that draws another's part of
+	// the report inside its own (VNC draws its TLS report).
+	Draw(report *netreport.Server, v *judgement.Report, all Verdicts, d Drawing)
 
 	// AddToCBOM adds the subject's components to the CBOM.
 	AddToCBOM(report *netreport.Server, b CBOM)
+}
+
+// Verdicts gives the judgement of each subject of a server's report.
+// netreport.ServerVerdicts is one.
+type Verdicts interface {
+	// Of gives the judgement of the subject with this name, or an empty
+	// one if it was not judged.
+	Of(name string) *judgement.Report
 }
 
 // Ranked is a Server subject whose findings are listed best first, in an
@@ -73,9 +83,9 @@ type Scannable interface {
 	// the number alone; nil for a protocol that uses TCP.
 	UDPPorts() []string
 
-	// Port is the port the protocol usually uses, on which a silent
-	// server is taken to speak it; "" for none.
-	Port() string
+	// Ports are the ports the protocol usually uses, on which a silent
+	// server is taken to speak it; nil for none.
+	Ports() []string
 
 	// Greeting is how the server's first message starts ("SSH-"), if the
 	// server speaks first and that tells it from the others; "" for none.
@@ -84,12 +94,12 @@ type Scannable interface {
 	// AlgorithmNames are the names the policy file may give rules for.
 	AlgorithmNames() []string
 
-	// Scan scans the server at address and puts the result in the
-	// subject's part of the report.
-	Scan(report *netreport.Server, address string, timeout time.Duration)
+	// Scan scans the server and puts the result in the subject's part
+	// of the report.
+	Scan(report *netreport.Server, target ScanTarget)
 }
 
-// ScanTarget says what a Carrier is to scan: where the server is, and the
+// ScanTarget says what a protocol is to scan (a Scannable or a Carrier): where the server is, and the
 // names the user gave for it.
 type ScanTarget struct {
 	// Address is the "ip:port" to send to, and Port the port alone.

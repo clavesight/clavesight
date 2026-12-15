@@ -21,7 +21,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 )
 
@@ -51,35 +50,6 @@ func asOverview(s subject.Summary) overview { return overview{harvest: s.Harvest
 type overview struct {
 	harvest string // protected, partly protected, exposed or unknown
 	status  string // PQC safe, PQC capable or not yet
-}
-
-// summariseVNC works out the two summary lines for a VNC server. Only its
-// security types that use TLS with a certificate (VeNCrypt's X509 types)
-// go through the TLS the scan examined; every other type (no encryption,
-// a password, RSA-AES, anonymous TLS) is a classical way in. A server
-// with no TLS at all is exposed.
-func summariseVNC(report *vncreport.Report, tls *tlsreport.Report) overview {
-	if len(report.SecurityTypes) == 0 {
-		return overview{"unknown (no security types were read)", "unknown"}
-	}
-	if tls == nil {
-		return overview{"exposed (no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
-	}
-	otherWays := false
-	for _, t := range report.SecurityTypes {
-		if !vncUsesScannedTLS(t) && !(t.ID == 116 || t.ID == 117) {
-			otherWays = true
-		}
-	}
-	return summariseTLSWith(tls, otherWays)
-}
-
-// vncUsesScannedTLS says whether a VNC security type is protected by the
-// TLS the scan examined: VeNCrypt itself (a wrapper around its subtypes)
-// and its subtypes with a certificate (260 to 262). The VeNCrypt markers
-// 116 and 117 of UltraVNC are not ways in at all.
-func vncUsesScannedTLS(t vncreport.TypeReport) bool {
-	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
 }
 
 // summariseNoPostQuantum works out the two summary lines for a protocol

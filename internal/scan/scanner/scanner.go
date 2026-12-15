@@ -31,7 +31,6 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
-	"github.com/clavesight/clavesight/internal/scan/protocols/vncscan"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
@@ -47,8 +46,6 @@ const (
 	ProtocolAuto = "auto"
 	ProtocolTLS  = policy.ProtocolTLS
 
-	// ProtocolVNC is VNC remote desktop, which may switch to TLS.
-	ProtocolVNC = policy.ProtocolVNC
 	// ProtocolQUIC is TLS 1.3 inside QUIC, over UDP (HTTP/3 and others).
 	ProtocolQUIC = netreport.ProtocolQUIC
 
@@ -65,7 +62,6 @@ func AllProtocols() []string {
 	for _, carrier := range list.Carriers() {
 		names = append(names, carrier.Protocol())
 	}
-	names = append(names, ProtocolVNC)
 	return append(names, starttls.Protocols...)
 }
 
@@ -83,10 +79,6 @@ var portHints = map[string]string{
 	"5269": starttls.XMPPServer, // XMPP server-to-server connections
 	"6667": starttls.IRC,        // IRC (servers that wait for the client; most greet with a NOTICE)
 }
-
-// vncPorts are the usual VNC ports (5900 plus the display number).
-var vncPorts = map[string]bool{"5900": true, "5901": true, "5902": true, "5903": true, "5904": true,
-	"5905": true, "5906": true, "5907": true, "5908": true, "5909": true}
 
 // lmtpPort is where Dovecot's LMTP service usually listens. Its greeting
 // ("220 host Dovecot ready.") does not say LMTP, so the port decides.
@@ -188,7 +180,7 @@ func Scan(options Options) (*netreport.Server, error) {
 func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || list.Scannable(options.Protocol) != nil || list.Carrier(options.Protocol) != nil || options.Protocol == ProtocolVNC:
+	case options.Protocol == ProtocolTLS || list.Scannable(options.Protocol) != nil || list.Carrier(options.Protocol) != nil:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 	case starttls.IsSupported(options.Protocol):
@@ -266,19 +258,14 @@ func runScan(report *netreport.Server, options Options, address string) error {
 			checkHTTPS(report, options, address)
 			checkHTTP3(report, options)
 		}
-	case ProtocolVNC:
-		s := &vncscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
-		report.VNC, report.TLS = s.Scan()
-		if report.TLS != nil {
-		}
 	default:
+		target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName,
+			Timeout: options.Timeout, Chosen: options.Protocol == report.Protocol, Key: options.OpenVPNKey}
 		// A protocol that is a subject scans itself.
 		if scannable := list.Scannable(report.Protocol); scannable != nil {
-			scannable.Scan(report, address, options.Timeout)
+			scannable.Scan(report, target)
 		} else if carrier := list.Carrier(report.Protocol); carrier != nil {
 			// A protocol that carries TLS (QUIC) fills in the TLS report.
-			target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName,
-				Timeout: options.Timeout, Chosen: options.Protocol == report.Protocol, Key: options.OpenVPNKey}
 			noAnswer, err := carrier.Scan(report, target)
 			if err != nil {
 				return err
@@ -363,9 +350,6 @@ var implicitTLSPorts = map[string]string{
 // serviceLabel gives a readable name for what was scanned. The second
 // result is true if the name is only a guess from the port number.
 func serviceLabel(protocol string, startTLS string, port string) (string, bool) {
-	if protocol == ProtocolVNC {
-		return "VNC remote desktop", false
-	}
 	if scannable := list.Scannable(protocol); scannable != nil {
 		return scannable.Service(port), false
 	}
@@ -431,9 +415,6 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 		// A silent server: go by the port number.
 		// Some VNC servers (x11vnc) wait before greeting, in case the client
 		// is a web browser.
-		if vncPorts[port] {
-			return ProtocolVNC, "", "guessed from the port number; use -protocol to override", nil
-		}
 		if scannable := list.ScannableOnPort(port); scannable != nil {
 			return scannable.Protocol(), "", "guessed from the port number; use -protocol to override", nil
 		}
@@ -445,8 +426,6 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 		// A TLS "alert" (a refusal) sent before we said anything: a TLS
 		// server that cannot work, such as Net-SNMP with no usable version.
 		return ProtocolTLS, "", "detected automatically (the server sent a TLS alert as soon as it was connected to)", nil
-	case strings.HasPrefix(greeting, "RFB "):
-		return ProtocolVNC, "", fromGreeting, nil
 	case list.ScannableByGreeting(greeting) != nil:
 		return list.ScannableByGreeting(greeting).Protocol(), "", fromGreeting, nil
 	case isMySQL(buffer[:n]):

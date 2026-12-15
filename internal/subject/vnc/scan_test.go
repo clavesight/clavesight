@@ -1,4 +1,4 @@
-package vncscan
+package vnc
 
 import (
 	"encoding/binary"

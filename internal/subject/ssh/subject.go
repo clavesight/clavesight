@@ -10,7 +10,6 @@ package ssh
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -46,12 +45,12 @@ func (Subject) Present(report *netreport.Server) bool { return report.SSH != nil
 func (Subject) Protocol() string         { return "ssh" }
 func (Subject) Service(string) string    { return "SSH" }
 func (Subject) UDPPorts() []string       { return nil }
-func (Subject) Port() string             { return "" }
+func (Subject) Ports() []string          { return nil }
 func (Subject) Greeting() string         { return "SSH-" }
 func (Subject) AlgorithmNames() []string { return sshreport.AllAlgorithmNames() }
 
-func (Subject) Scan(report *netreport.Server, address string, timeout time.Duration) {
-	s := &Scanner{Address: address, Timeout: timeout}
+func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
+	s := &Scanner{Address: target.Address, Timeout: target.Timeout}
 	report.SSH = s.Scan()
 }
 
@@ -172,7 +171,7 @@ func KeyExchangeAnswer(algorithms []sshreport.AlgorithmReport) subject.Answer {
 
 // Draw writes every section of the SSH report, with the findings that
 // matter most first.
-func (Subject) Draw(report *netreport.Server, v *judgement.Report, d subject.Drawing) {
+func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Verdicts, d subject.Drawing) {
 	ssh := report.SSH
 	d.Gap()
 	d.Table(0, [][]string{{"Server banner:", d.NoneIfEmpty(ssh.ServerBanner)}})

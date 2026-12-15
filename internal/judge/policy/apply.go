@@ -21,7 +21,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -448,26 +447,6 @@ func (p *Policy) ApplyIKEClient(report *ikereport.ClientReport) *judgement.Repor
 }
 
 // ---------------------------------------------------------------------------
-// VNC
-// ---------------------------------------------------------------------------
-
-// ApplyVNC classifies a VNC server's security types. A type with no
-// building blocks (VeNCrypt with a certificate) is judged by the TLS scan.
-func (p *Policy) ApplyVNC(report *vncreport.Report) *judgement.Report {
-	f := &findings{judged: &judgement.Report{}}
-	for i := range report.SecurityTypes {
-		t := &report.SecurityTypes[i]
-		if len(t.Primitives) == 0 {
-			continue
-		}
-		verdict := p.ClassifyAs(ProtocolVNC, UseEndEntity, t.Name, t.Primitives)
-		f.judge(vncreport.PartSecurityType, t.Name, verdict)
-		f.note("Security type", t.Name, verdict)
-	}
-	return f.finish()
-}
-
-// ---------------------------------------------------------------------------
 // Helpers for the above
 // ---------------------------------------------------------------------------
 
@@ -558,9 +537,6 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 		f := rankedFindings(tls.BestFirst())
 		tls.JudgeReport(report.TLSStrict, p, subjectFindings{f})
 		verdicts.TLSStrict = f.finish()
-	}
-	if report.VNC != nil {
-		verdicts.VNC = p.ApplyVNC(report.VNC)
 	}
 	// The protocols that are subjects judge themselves.
 	for _, s := range list.Servers() {

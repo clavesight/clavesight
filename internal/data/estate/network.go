@@ -6,13 +6,11 @@ package estate
 import (
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/tls"
-	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 )
 
@@ -31,33 +29,6 @@ func postQuantumGroups(groups []tlsreport.GroupReport) []string {
 func tlsAnswer(report *tlsreport.Report) (answer, why string) {
 	answered := tls.Answer(report)
 	return answered.Answer, answered.Why
-}
-
-// vncAnswer answers for a VNC server. Only its TLS types can use
-// post-quantum key exchange, and a client may choose another type.
-func vncAnswer(report *vncreport.Report, throughTLS *tlsreport.Report) (answer, why string) {
-	if len(report.SecurityTypes) == 0 {
-		return Unknown, "its security types could not be listed"
-	}
-	if throughTLS == nil {
-		for _, t := range report.SecurityTypes {
-			if t.Subtype && slices.Contains(t.Primitives, "anonymous") {
-				return Unknown, "its anonymous TLS types were not examined"
-			}
-		}
-		return No, "no VNC security type offered has post-quantum key exchange"
-	}
-	answer, why = tlsAnswer(throughTLS)
-	others := []string{}
-	for _, t := range report.SecurityTypes {
-		if !t.Subtype {
-			others = append(others, t.Name)
-		}
-	}
-	if answer == Yes && len(others) > 0 {
-		return Partly, why + ", but also offers without it: " + strings.Join(others, ", ")
-	}
-	return answer, why
 }
 
 // clientItem answers for a client, from what it offered.

@@ -156,7 +156,7 @@ func policyProtocols() []string {
 	for _, scannable := range list.Scannables() {
 		names = append(names, scannable.Protocol())
 	}
-	return append(names, ProtocolVNC, ProtocolHost)
+	return append(names, ProtocolHost)
 }
 
 // defaultPolicyJSON is the built-in policy, compiled into the program.

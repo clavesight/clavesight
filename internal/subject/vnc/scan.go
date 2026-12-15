@@ -1,4 +1,4 @@
-// Package vncscan scans a VNC (remote desktop) server.
+// Package vnc scans a VNC (remote desktop) server.
 //
 // VNC speaks the "RFB" protocol (RFC 6143). The server greets with its
 // version, the client answers with one, and the server then lists the
@@ -17,7 +17,7 @@
 // in. So a full TLS scan is impossible: where TLS with a certificate is
 // offered, ONE handshake is made, on the same connection that listed the
 // types. A scan makes at most two connections.
-package vncscan
+package vnc
 
 import (
 	"crypto/tls"

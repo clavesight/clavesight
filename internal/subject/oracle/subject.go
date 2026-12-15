@@ -5,8 +5,6 @@ package oracle
 // scan itself is in scan.go.
 
 import (
-	"time"
-
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -42,12 +40,12 @@ func (Subject) Present(report *netreport.Server) bool { return report.Oracle != 
 func (Subject) Protocol() string         { return "oracle" }
 func (Subject) Service(string) string    { return "Oracle Database (Oracle Net, no TLS)" }
 func (Subject) UDPPorts() []string       { return nil }
-func (Subject) Port() string             { return "1521" }
+func (Subject) Ports() []string          { return []string{"1521"} }
 func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return []string{algorithmName} }
 
-func (Subject) Scan(report *netreport.Server, address string, timeout time.Duration) {
-	s := &Scanner{Address: address, Timeout: timeout}
+func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
+	s := &Scanner{Address: target.Address, Timeout: target.Timeout}
 	report.Oracle = s.Scan()
 }
 
@@ -81,7 +79,7 @@ func (Subject) Readiness(*netreport.Server) subject.Answer {
 
 // Draw writes the Oracle Net report: the summary lines, the section about
 // the listener, then the notes and problems.
-func (Subject) Draw(report *netreport.Server, v *judgement.Report, d subject.Drawing) {
+func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Verdicts, d subject.Drawing) {
 	oracle := report.Oracle
 	d.Summary(Subject{}.Summary(report))
 	d.Findings(v, oracle.Problems)
