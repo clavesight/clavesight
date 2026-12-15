@@ -331,7 +331,7 @@ func TestApplyIKE(t *testing.T) {
 		KeyExchange:     []ikereport.AlgorithmReport{{Name: "MODP-1024", Primitives: []string{"FFDH-1024"}}},
 		SignatureHashes: []ikereport.AlgorithmReport{{Name: "unknown hash 99"}},
 	}
-	verdicts := Default().ApplyIKE(report)
+	verdicts := Default().JudgeServer(&netreport.Server{IKE: report}).Of("ike")
 
 	if verdicts.Of(ikereport.PartEncryption, "AES-GCM-16 (256-bit key)").Classification != Recommended || verdicts.Of(ikereport.PartEncryption, "3DES").Classification != NonCompliant {
 		t.Errorf("encryption classifications: %+v", verdicts.Items)

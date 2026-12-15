@@ -19,7 +19,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 )
 
 // baseReport is the part of a report every test shares.
@@ -456,7 +455,6 @@ func TestIKE(t *testing.T) {
 		PostQuantumKeyExchange: []ikereport.AlgorithmReport{{Name: "ML-KEM-768", ID: 36, Primitives: []string{"ML-KEM-768"}}},
 		SignatureHashes:        []ikereport.AlgorithmReport{{Name: "SHA2-256", ID: 2, Primitives: []string{"SHA-256"}}},
 	}
-	policy.Default().ApplyIKE(report.IKE)
 
 	byRef := checkStructure(t, Build(report))
 

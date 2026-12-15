@@ -87,25 +87,6 @@ func vncAnswer(report *vncreport.Report, throughTLS *tlsreport.Report) (answer, 
 	return answer, why
 }
 
-// ikeAnswer answers for an IKE (IPsec VPN) server.
-func ikeAnswer(report *ikereport.Report) (answer, why string) {
-	names := []string{}
-	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, report.KeyExchange...), report.PostQuantumKeyExchange...) {
-		if pqc.HasKEM(algorithm.Primitives) {
-			names = append(names, algorithm.Name)
-		}
-	}
-	switch {
-	case len(names) > 0:
-		return Yes, "IKEv2 accepts " + strings.Join(names, ", ")
-	case report.IKEv2Supported:
-		return No, "IKEv2 accepts no ML-KEM key exchange"
-	case report.IKEv1Detected:
-		return No, "only IKEv1, which has no post-quantum key exchange"
-	}
-	return Unknown, "no IKE answer"
-}
-
 // clientItem answers for a client, from what it offered.
 func clientItem(client *netreport.Client) Item {
 	item := Item{Service: strings.ToUpper(client.Protocol)}

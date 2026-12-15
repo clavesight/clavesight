@@ -270,7 +270,7 @@ func writeIKEClient(text *document, report *ikereport.ClientReport, v *judgement
 	if report.Version == "IKEv2" {
 		section(text, "AUTHENTICATION")
 		subheading(text, "Signature hash algorithms")
-		namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes, v, ikereport.PartSignatureHash))
+		namedTable(text, 4, algorithmColumns, layout.IKEAlgorithmRows(drawing{text}, report.SignatureHashes, v, ikereport.PartSignatureHash))
 	}
 
 	section(text, "FEATURES ANNOUNCED")

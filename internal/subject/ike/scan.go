@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 // This file runs the IKE scan. It is the place to start reading.
 //

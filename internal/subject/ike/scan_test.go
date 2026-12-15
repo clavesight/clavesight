@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 // These tests run the scanner against a stand-in IKE server on this
 // computer. The stand-in reads our real requests, applies a configurable

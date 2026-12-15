@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 import "github.com/clavesight/clavesight/internal/data/report/ikereport"
 

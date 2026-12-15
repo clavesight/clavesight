@@ -600,44 +600,6 @@ func (p *Policy) ApplyIKEClient(report *ikereport.ClientReport) *judgement.Repor
 }
 
 // ---------------------------------------------------------------------------
-// IKE
-// ---------------------------------------------------------------------------
-
-// ApplyIKE classifies everything in an IKE report.
-func (p *Policy) ApplyIKE(report *ikereport.Report) *judgement.Report {
-	f := rankedFindings(ikereport.BestFirst())
-
-	if report.IKEv1Detected {
-		verdict := p.Classify(ProtocolIKE, "IKEv1", ikereport.IKEv1Primitives)
-		f.judge(ikereport.PartIKEv1, ikereport.IKEv1Item, verdict)
-		f.note("IKE version", "IKEv1 ("+report.IKEv1+")", verdict)
-	}
-
-	for _, list := range []struct {
-		use        string
-		category   string
-		part       string
-		algorithms []ikereport.AlgorithmReport
-	}{
-		{keyExchangeUse(len(report.PostQuantumKeyExchange) > 0), "Key exchange", ikereport.PartKeyExchange, report.KeyExchange},
-		{UseKeyExchange, "Post-quantum key exchange", ikereport.PartPostQuantumKeyExchange, report.PostQuantumKeyExchange},
-		{"", "Encryption", ikereport.PartEncryption, report.Encryption},
-		{"", "PRF", ikereport.PartPRF, report.PRF},
-		{"", "Integrity", ikereport.PartIntegrity, report.Integrity},
-		{UseEndEntity, "Signature hash", ikereport.PartSignatureHash, report.SignatureHashes},
-	} {
-		for i := range list.algorithms {
-			a := &list.algorithms[i]
-			verdict := p.ClassifyAs(ProtocolIKE, list.use, a.Name, a.Primitives)
-			f.judge(list.part, a.Name, verdict)
-			f.note(list.category, a.Name, verdict)
-		}
-	}
-
-	return f.finish()
-}
-
-// ---------------------------------------------------------------------------
 // VNC
 // ---------------------------------------------------------------------------
 
@@ -720,10 +682,7 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 // (RFC 9370) the two together are a hybrid, so the classical one is judged as
 // the classical half of a hybrid (see UseHybridClassical).
 func keyExchangeUse(hasPostQuantum bool) string {
-	if hasPostQuantum {
-		return UseHybridClassical
-	}
-	return UseKeyExchange
+	return subject.KeyExchangeUse(hasPostQuantum)
 }
 
 // hasPostQuantum reports whether any of the proposal's additional key
@@ -754,9 +713,6 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 	}
 	if report.VNC != nil {
 		verdicts.VNC = p.ApplyVNC(report.VNC)
-	}
-	if report.IKE != nil {
-		verdicts.IKE = p.ApplyIKE(report.IKE)
 	}
 	// The protocols that are subjects judge themselves.
 	for _, s := range list.Servers() {

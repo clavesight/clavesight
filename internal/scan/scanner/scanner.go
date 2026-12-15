@@ -30,7 +30,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/dtlsscan"
-	"github.com/clavesight/clavesight/internal/scan/protocols/ikescan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/protocols/quicscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
@@ -48,7 +47,6 @@ import (
 const (
 	ProtocolAuto = "auto"
 	ProtocolTLS  = policy.ProtocolTLS
-	ProtocolIKE  = policy.ProtocolIKE
 
 	// ProtocolVNC is VNC remote desktop, which may switch to TLS.
 	ProtocolVNC = policy.ProtocolVNC
@@ -63,7 +61,7 @@ const (
 
 // AllProtocols lists every value Options.Protocol accepts, for help text.
 func AllProtocols() []string {
-	names := []string{ProtocolAuto, ProtocolTLS, ProtocolIKE}
+	names := []string{ProtocolAuto, ProtocolTLS}
 	for _, scannable := range list.Scannables() { // the protocols that are subjects
 		names = append(names, scannable.Protocol())
 	}
@@ -211,18 +209,18 @@ func Scan(options Options) (*netreport.Server, error) {
 func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolIKE || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
+	case options.Protocol == ProtocolTLS || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 	case starttls.IsSupported(options.Protocol):
 		report.Protocol = ProtocolTLS
 		report.StartTLS = options.Protocol
 		report.ProtocolDetection = "chosen by user"
-	case (options.Protocol == ProtocolAuto || options.Protocol == "") && (options.Port == "500" || options.Port == "4500"):
-		// IKE runs over UDP, which cannot be detected by connecting, so
-		// go by the port number.
-		report.Protocol = ProtocolIKE
-		report.ProtocolDetection = "guessed from the port number (IKE uses UDP); use -protocol to override"
+	case (options.Protocol == ProtocolAuto || options.Protocol == "") && list.ScannableOnUDPPort(options.Port) != nil:
+		// A protocol that runs over UDP (IKE) cannot be detected by
+		// connecting, so go by the port number.
+		report.Protocol = list.ScannableOnUDPPort(options.Port).Protocol()
+		report.ProtocolDetection = "guessed from the port number (" + strings.ToUpper(report.Protocol) + " uses UDP); use -protocol to override"
 	case options.Protocol == ProtocolAuto || options.Protocol == "":
 		protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
 		switch {
@@ -307,13 +305,6 @@ func runScan(report *netreport.Server, options Options, address string) {
 		if len(names) > 0 {
 			report.Service = strings.Join(names, " and ")
 		}
-	case ProtocolIKE:
-		s := &ikescan.Scanner{
-			Address:      address,
-			Timeout:      options.Timeout,
-			NATTraversal: options.Port == "4500",
-		}
-		report.IKE = s.Scan()
 	default:
 		// A protocol that is a subject scans itself.
 		if scannable := list.Scannable(report.Protocol); scannable != nil {
@@ -399,7 +390,7 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 		return "VNC remote desktop", false
 	}
 	if scannable := list.Scannable(protocol); scannable != nil {
-		return scannable.Service(), false
+		return scannable.Service(port), false
 	}
 	if protocol == ProtocolQUIC {
 		return "QUIC", false // named after the handshake: see quicLabels
@@ -409,12 +400,6 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 			return label, true
 		}
 		return "DTLS (TLS over UDP)", false
-	}
-	if protocol == ProtocolIKE {
-		if port == "4500" {
-			return "IKE / IPsec VPN with NAT traversal (UDP)", false
-		}
-		return "IKE / IPsec VPN (UDP)", false
 	}
 	if startTLS != "" {
 		if label, found := startTLSLabels[startTLS]; found {

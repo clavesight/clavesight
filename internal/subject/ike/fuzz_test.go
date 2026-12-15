@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 // Fuzz tests: they feed the code that reads IKE messages with random
 // changes of realistic ones, to find input that makes it crash (a "panic"),
@@ -9,7 +9,7 @@ package ikescan
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run one test at a time, for example:
 //
-//	go test ./protocols/ikescan -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 5m
+//	go test ./internal/subject/ike -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 5m
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"

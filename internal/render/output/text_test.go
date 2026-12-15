@@ -244,7 +244,7 @@ func TestWriteTextSSH(t *testing.T) {
 func TestWriteTextIKE(t *testing.T) {
 	report := &netreport.Server{
 		Target:   netreport.Target{Host: "vpn.example.test", Port: "500", IPAddress: "192.0.2.1"},
-		Protocol: scanner.ProtocolIKE,
+		Protocol: "ike",
 		Service:  "IKE / IPsec VPN (UDP)",
 		IKE: &ikereport.Report{
 			IKEv2Supported: true,
@@ -260,7 +260,7 @@ func TestWriteTextIKE(t *testing.T) {
 		[4]string{ikereport.PartEncryption, "AES-GCM-16 (256-bit key)", "recommended", ""},
 		[4]string{ikereport.PartEncryption, "3DES", "non-compliant", "64-bit block size; deprecated"})
 	verdicts.NonCompliant = []string{"Encryption: 3DES (64-bit block size; deprecated)"}
-	report.Verdicts = &netreport.ServerVerdicts{IKE: verdicts}
+	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"ike": verdicts}}
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {

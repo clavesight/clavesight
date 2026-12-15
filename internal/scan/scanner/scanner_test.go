@@ -281,8 +281,8 @@ func TestServiceLabel(t *testing.T) {
 		wantGuess                bool
 	}{
 		{"ssh", "", "22", "SSH", false},
-		{ProtocolIKE, "", "500", "IKE / IPsec VPN (UDP)", false},
-		{ProtocolIKE, "", "4500", "IKE / IPsec VPN with NAT traversal (UDP)", false},
+		{"ike", "", "500", "IKE / IPsec VPN (UDP)", false},
+		{"ike", "", "4500", "IKE / IPsec VPN with NAT traversal (UDP)", false},
 		{ProtocolTLS, "", "636", "LDAPS (TLS)", true},
 		{ProtocolTLS, "", "3269", "LDAPS (TLS, Global Catalog)", true},
 		{ProtocolTLS, "", "5986", "WinRM over HTTPS (TLS)", true},

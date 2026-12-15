@@ -5,7 +5,6 @@ package cbom
 // description of a protocol and turning it into components.
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -17,24 +16,8 @@ func (b *builder) AddProtocol(p subject.ProtocolComponent) {
 	protocol := &ProtocolProperties{Type: p.Kind, Version: p.Version}
 	refs := []string{}
 
-	if p.Kind == "ike" {
-		// IKE key exchanges are the transform types of IKEv2 (ML-KEM as an
-		// additional key exchange, as a network scan of IKE tests it).
-		classical, mlkem := []ikereport.AlgorithmReport{}, []ikereport.AlgorithmReport{}
-		for _, a := range p.IKEKeyExchange {
-			if a.ID >= 35 && a.ID <= 37 {
-				mlkem = append(mlkem, a)
-			} else {
-				classical = append(classical, a)
-			}
-		}
-		transforms := b.ikeTransforms(nil, nil, nil, classical, mlkem)
-		for _, k := range transforms.KeyExchange {
-			refs = append(refs, k.Algorithm)
-		}
-		if p.Version == "2" && len(transforms.KeyExchange) > 0 {
-			protocol.IKEv2TransformTypes = transforms
-		}
+	if t := p.IKEv2; t != nil {
+		protocol.IKEv2TransformTypes = b.ikeTransforms(t.Encryption, t.PRF, t.Integrity, t.KeyExchange, t.Additional)
 	}
 	refs = append(refs, b.addAssets(p.Assets)...)
 	protocol.RelatedCryptographicAssets = related(refs)
@@ -64,7 +47,7 @@ func (b *builder) addAssets(assets []subject.Asset) []string {
 	for _, asset := range assets {
 		switch a := asset.(type) {
 		case subject.Algorithm:
-			refs = append(refs, b.addAlgorithm(algorithm{ref: a.Ref, name: a.Name, role: roleOf[a.Role], primitives: a.Primitives}))
+			refs = append(refs, b.addAlgorithm(algorithm{ref: a.Ref, name: a.Name, role: roleOf[a.Role], primitives: a.Primitives, ianaID: a.ID}))
 		case subject.Key:
 			keyRef := b.addPublicKey(publicKey{ref: a.Ref, name: a.Name, id: a.ID, algorithm: a.Algorithm, bits: a.Bits, curve: a.Curve})
 			refs = append(refs, keyRef)
@@ -82,6 +65,7 @@ var roleOf = map[subject.Role]string{
 	subject.Signature:   roleSignature,
 	subject.Encryption:  roleEncryption,
 	subject.MAC:         roleMAC,
+	subject.Hash:        roleHash,
 }
 
 // addSubjectCertificate adds the certificate of a key a subject found,

@@ -21,7 +21,7 @@
 //
 // IPsec VPN clients (IKE) use UDP, which has no connections, so they have
 // their own loop, ServeIKE: each message is read, decoded by
-// ikescan.ScanClient, and answered with "no proposal chosen".
+// ike.ScanClient, and answered with "no proposal chosen".
 package listener
 
 import (
@@ -35,10 +35,10 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/protocols/ikescan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 )
 
@@ -46,8 +46,8 @@ import (
 const (
 	ProtocolAuto = scanner.ProtocolAuto
 	ProtocolTLS  = scanner.ProtocolTLS
-	ProtocolSSH  = "ssh"               // the ssh subject (listening mode reads SSH clients itself)
-	ProtocolIKE  = scanner.ProtocolIKE // over UDP: see ServeIKE
+	ProtocolSSH  = "ssh" // the ssh subject (listening mode reads SSH clients itself)
+	ProtocolIKE  = "ike" // over UDP: see ServeIKE (the ike subject reads the clients)
 )
 
 // AllProtocols lists every value Options.Protocol accepts, for help text
@@ -332,7 +332,7 @@ func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		datagram := append([]byte{}, buffer[:n]...)
 
 		// A repeat of a message already answered?
-		spi := ikescan.InitiatorSPI(datagram)
+		spi := ike.InitiatorSPI(datagram)
 		if reply, found := answered[spi]; found && spi != "" {
 			if reply != nil {
 				_, _ = conn.WriteTo(reply, client)
@@ -340,7 +340,7 @@ func ServeIKE(conn net.PacketConn, options Options, handle func(*netreport.Clien
 			continue
 		}
 
-		ikeReport, reply := ikescan.ScanClient(datagram)
+		ikeReport, reply := ike.ScanClient(datagram)
 		if reply != nil {
 			_, _ = conn.WriteTo(reply, client)
 		}

@@ -37,7 +37,8 @@ func (Subject) Present(report *netreport.Server) bool { return report.PPTP != ni
 // The protocol: how a PPTP server is found and scanned.
 
 func (Subject) Protocol() string         { return "pptp" }
-func (Subject) Service() string          { return "PPTP VPN" }
+func (Subject) Service(string) string    { return "PPTP VPN" }
+func (Subject) UDPPorts() []string       { return nil }
 func (Subject) Port() string             { return "1723" }
 func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return []string{algorithmName} }

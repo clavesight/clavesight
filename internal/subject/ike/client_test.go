@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 // These tests check the client side (listening mode): decoding an IKE
 // client's first message. The messages come from the server scanner's own

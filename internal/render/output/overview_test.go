@@ -66,29 +66,6 @@ func TestSummaryColours(t *testing.T) {
 	}
 }
 
-// TestSummariseIKE checks the summary lines of an IKE report. A post-quantum
-// exchange is never called "protected", because the scan cannot tell whether
-// the server requires it.
-func TestSummariseIKE(t *testing.T) {
-	pq := ikereport.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
-	cases := []struct {
-		name            string
-		report          *ikereport.Report
-		harvest, status string
-	}{
-		{"post-quantum accepted", &ikereport.Report{IKEv2Supported: true, PostQuantumKeyExchange: []ikereport.AlgorithmReport{pq}}, "partly protected", "not assessed"},
-		{"IKEv2 without it", &ikereport.Report{IKEv2Supported: true}, "exposed", "not yet (no post-quantum"},
-		{"IKEv1 only", &ikereport.Report{IKEv1Detected: true}, "exposed", "not yet (no post-quantum"},
-		{"no answer", &ikereport.Report{}, "unknown", "unknown"},
-	}
-	for _, c := range cases {
-		got := summariseIKE(c.report)
-		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
-			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
-		}
-	}
-}
-
 // TestSummariseHost checks the two summary lines for a machine, worked out
 // from its readiness answers.
 func TestSummariseHost(t *testing.T) {

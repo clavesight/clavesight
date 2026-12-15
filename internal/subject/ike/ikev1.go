@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 // IKEv1 detection.
 //
