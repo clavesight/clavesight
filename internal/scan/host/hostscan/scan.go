@@ -3,7 +3,6 @@ package hostscan
 import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 	"net"
 	"os"
 	"runtime"
@@ -124,9 +123,6 @@ func Scan(options Options) *hostreport.Report {
 			s.Collect(report, options.root, found)
 		}
 	}
-	trusted := truststore.Pool(found)
-	collectCertificateFiles(report, found, options.root, trusted, started) // diskcerts.go: needs both
-	collectStoreCertificates(report, trusted, started)                     // storecerts.go: Windows only
 	collectPackages(report)
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).

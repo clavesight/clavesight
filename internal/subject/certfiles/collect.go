@@ -1,8 +1,9 @@
-package hostscan
+package certfiles
 
-// Certificates and private keys found in files by the disk search: an
+// Reading the certificates and private keys found in files by the disk
+// search, and the certificates in the machine's other Windows stores: an
 // inventory of what is on disk, beyond the certificates the machine
-// presents (certificates.go). Decided with the user, 2026-12-13:
+// presents (package machinecerts). Decided with the user, 2026-12-13:
 //
 //   - Certificate files are named .pem .crt .cer .cert .der (PEM or DER)
 //     or .p12 .pfx .jks .keystore (keystores); key files .key .p8 .pk8
@@ -18,6 +19,11 @@ package hostscan
 //     keyfiles). A key with a certificate beside it is shown with the
 //     certificate; an SSH key with its .pub beside it is described from
 //     the .pub.
+//   - Every store of the machine that no other part of the report reads
+//     (Intermediate Certification Authorities, Trusted Publishers, Trusted
+//     People, enrollment requests, group policy's EFS and BitLocker
+//     recovery agents, services' own stores) is listed the same way, on
+//     Windows. Users' stores are not read.
 //   - None of this changes the machine's Certificates answer, which is
 //     about what the machine presents.
 
@@ -35,11 +41,52 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/keyfiles"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
+
+// The topics the disk search notes under (subject.Found): the files that may
+// be certificates or keys, and, for each reason a file is left out, the
+// files left out for it (only their number is used).
+const (
+	FileTopic    = "inventory-file"
+	leftOutTopic = "inventory-left-out: "
+)
+
+// Collect reads what the disk search noted, now that the trust stores
+// (their pool is in the workspace) and the machine's certificates are known,
+// then the machine's other Windows stores.
+func (Subject) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+	trusted := truststore.Pool(work)
+	collectCertificateFiles(report, work, root, trusted, report.ScanStarted)
+	collectStoreCertificates(report, trusted, report.ScanStarted)
+}
+
+// leftOut counts the files left out, by why.
+type leftOut map[string]int
+
+// leftOutSoFar gives the counts the disk search made while it walked.
+func leftOutSoFar(work subject.Workspace) leftOut {
+	counts := leftOut{}
+	for _, reason := range leftOutOrder {
+		counts[reason] = len(work.Notes(leftOutTopic + reason))
+	}
+	return counts
+}
+
+// add counts a file left out.
+func (l leftOut) add(reason string) { l[reason]++ }
+
+// inRoot gives where a system path is found: the path itself, or under the
+// folder a scan of a copy of the file system reads.
+func inRoot(root, path string) string {
+	if root == "" || root == "/" {
+		return path
+	}
+	return filepath.Join(root, path)
+}
 
 // Why files are left out, in the order the report lists them.
 const (
@@ -68,37 +115,6 @@ var (
 	packageFolders = map[string]bool{"node_modules": true, "site-packages": true, "dist-packages": true,
 		"vendor": true, "gems": true}
 )
-
-// mayBeInventoryFile says, by its name, whether the disk search should
-// look at a file for the inventory.
-func mayBeInventoryFile(path string) bool {
-	return certificates.MayBeCertificateFile(path) || keyfiles.MayBeKey(path)
-}
-
-// addInventoryFile is called by the disk search for a file whose name
-// suits the inventory: it is kept for reading later, or counted as left
-// out by where it is.
-func addInventoryFile(found *collection, path string) {
-	reason := ""
-	switch {
-	case truststore.MayBeBundle(path) || truststore.IsRubyGemsCertificate(path):
-		reason = leftTrustLists
-	case containers.Top(path) != "":
-		reason = leftContainers
-	default:
-		reason = leftOutByFolder(path)
-	}
-	if reason != "" {
-		countLeftOut(found, reason)
-		return
-	}
-	found.inventoryFiles = append(found.inventoryFiles, path)
-}
-
-// countLeftOut counts a file left out.
-func countLeftOut(found *collection, reason string) {
-	found.inventoryLeftOut[reason]++
-}
 
 // leftOutByFolder says why a file is left out by the folders it is in, or
 // "" if it is not.
@@ -148,9 +164,11 @@ func fileOwner(path string) string {
 	return "user " + user
 }
 
-// collectCertificateFiles reads the files the disk search kept, now that
-// the trust stores and the machine's certificates are known.
-func collectCertificateFiles(report *hostreport.Report, found *collection, root string, trusted *truststore.Result, now time.Time) {
+// collectCertificateFiles reads the files the disk search kept (noted under
+// FileTopic), now that the trust stores and the machine's certificates are
+// known.
+func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, root string, trusted *truststore.Result, now time.Time) {
+	left := leftOutSoFar(work)
 	known := knownCertificates(report, trusted) // fingerprint: why it is left out
 	// The machine's certificates' key files (on Linux and FreeBSD the
 	// provider is the key file's path): shown with them already.
@@ -161,7 +179,7 @@ func collectCertificateFiles(report *hostreport.Report, found *collection, root 
 		}
 	}
 
-	paths := append([]string{}, found.inventoryFiles...)
+	paths := append([]string{}, work.Notes(FileTopic)...)
 	sort.Strings(paths)
 	pairs := keyPairs(paths)
 
@@ -183,7 +201,7 @@ func collectCertificateFiles(report *hostreport.Report, found *collection, root 
 			case err == nil:
 				key = &described
 			case errors.Is(err, os.ErrPermission):
-				countLeftOut(found, leftUnreadable)
+				left.add(leftUnreadable)
 				continue
 			case keyfiles.MayBeKey(path):
 				continue // not a key in a known form
@@ -207,12 +225,12 @@ func collectCertificateFiles(report *hostreport.Report, found *collection, root 
 		}
 		switch {
 		case errors.Is(err, os.ErrPermission):
-			countLeftOut(found, leftUnreadable)
+			left.add(leftUnreadable)
 			continue
 		case err != nil:
 			continue // no certificate in it
 		case file.Bundle:
-			countLeftOut(found, leftBundles)
+			left.add(leftBundles)
 			continue
 		case file.Encrypted:
 			report.CertificateFiles = append(report.CertificateFiles, hostreport.CertificateFile{
@@ -244,17 +262,17 @@ func collectCertificateFiles(report *hostreport.Report, found *collection, root 
 		if listed == 0 { // every one is listed elsewhere
 			switch {
 			case reasons[leftMachine]:
-				countLeftOut(found, leftMachine)
+				left.add(leftMachine)
 			case reasons[leftTrusted]:
-				countLeftOut(found, leftTrusted)
+				left.add(leftTrusted)
 			default:
-				countLeftOut(found, leftRefused)
+				left.add(leftRefused)
 			}
 		}
 	}
 
 	for _, reason := range leftOutOrder {
-		if count := found.inventoryLeftOut[reason]; count > 0 {
+		if count := left[reason]; count > 0 {
 			report.FilesLeftOut = append(report.FilesLeftOut, hostreport.FilesLeftOut{Reason: reason, Files: count})
 		}
 	}
@@ -379,4 +397,71 @@ func keyName(path string) (string, bool) {
 		return folder + "|privkey", true
 	}
 	return "", false
+}
+
+// collectStoreCertificates reads the machine's other certificate stores
+// (Windows only), leaving out what the report already lists: copies of
+// certificates in the trust stores, and the machine's own certificates.
+func collectStoreCertificates(report *hostreport.Report, trusted *truststore.Result, now time.Time) {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	found, problems := certificates.ReadOtherSystemStores()
+	addStoreCertificates(report, found, trusted, now)
+	report.Problems = append(report.Problems, problems...)
+}
+
+// addStoreCertificates turns what was read into report entries.
+func addStoreCertificates(report *hostreport.Report, found []certificates.StoreCertificate, trusted *truststore.Result, now time.Time) {
+	known := knownCertificates(report, trusted)
+	left := map[string]int{}
+	for _, s := range found {
+		if s.NotRead != "" {
+			report.StoreCertificates = append(report.StoreCertificates, hostreport.CertificateFile{
+				Path: s.Store, Owner: "machine", Format: "Windows certificate store", Store: s.Name, NotRead: s.NotRead})
+			continue
+		}
+		if why := known[truststore.Fingerprint(s.Certificate)]; why != "" {
+			left[why]++
+			continue
+		}
+		keyText := ""
+		if s.Key != certificates.KeyNone {
+			keyText = s.Key
+			if s.Provider != "" {
+				keyText += " (" + s.Provider + ")"
+			}
+		}
+		entry := certificateFileFrom(s.Store, "machine", "Windows certificate store", s.Certificate, keyText, now)
+		entry.Store = s.Name
+		entry.FriendlyName = s.FriendlyName
+		report.StoreCertificates = append(report.StoreCertificates, entry)
+	}
+	for _, reason := range []string{leftTrusted, leftMachine, leftRefused} {
+		if left[reason] > 0 {
+			report.StoreCertificatesLeftOut = append(report.StoreCertificatesLeftOut, hostreport.StoreLeftOut{Reason: reason, Certificates: left[reason]})
+		}
+	}
+}
+
+// knownCertificates gives the certificates the report lists elsewhere, by
+// SHA-256 fingerprint, each with why it is left out of the inventory.
+func knownCertificates(report *hostreport.Report, trusted *truststore.Result) map[string]string {
+	known := map[string]string{}
+	if trusted != nil {
+		// Refused CAs first, so that a CA both refused and still in a
+		// trust store is counted with the trust store.
+		for fingerprint := range trusted.RefusedCAs {
+			known[fingerprint] = leftRefused
+		}
+		for _, store := range trusted.Stores {
+			for _, c := range store.Certificates {
+				known[truststore.Fingerprint(c)] = leftTrusted
+			}
+		}
+	}
+	for _, c := range report.Certificates {
+		known[c.SHA256Fingerprint] = leftMachine
+	}
+	return known
 }

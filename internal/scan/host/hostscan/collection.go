@@ -25,21 +25,13 @@ type collection struct {
 	// kept are the values parts of the scan leave for each other
 	// (subject.Workspace).
 	kept map[string]any
-
-	// inventoryFiles are the certificate and private key files the disk
-	// search found, read by diskcerts.go once the trust stores and the
-	// machine's certificates are known. inventoryLeftOut counts those left
-	// out, by why (the left... reasons in diskcerts.go).
-	inventoryFiles   []string
-	inventoryLeftOut map[string]int
 }
 
 // newCollection makes an empty collection, its maps ready to fill.
 func newCollection() *collection {
 	return &collection{
-		inventoryLeftOut: map[string]int{},
-		notes:            map[string][]string{},
-		kept:             map[string]any{},
+		notes: map[string][]string{},
+		kept:  map[string]any{},
 	}
 }
 

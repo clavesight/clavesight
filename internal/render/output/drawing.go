@@ -64,6 +64,10 @@ func (d drawing) PolicyColumn(v judgement.Verdict, also []string) string {
 func (d drawing) ExtraReasonsCell(v judgement.Verdict) string {
 	return classText(v.Classification, extraReasons(v.Reason))
 }
+func (d drawing) ExtraReasons(reason string) string { return extraReasons(reason) }
+func (d drawing) ClassCell(classification, reasons string) string {
+	return classText(classification, reasons)
+}
 func (d drawing) AnswerText(answer string) string { return answerText(answer) }
 
 func (d drawing) YesNo(value bool) string         { return yesNo(value) }

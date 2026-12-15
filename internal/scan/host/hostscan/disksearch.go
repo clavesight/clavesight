@@ -136,7 +136,6 @@ func (d *diskVisitor) visit(path string, entry fs.DirEntry) {
 	for _, search := range d.searches {
 		search.Inspect(path, full, entry)
 	}
-	d.collectForLater(path, entry)
 }
 
 // visitByName reads a file that its name or place picks out. It says whether
@@ -198,18 +197,6 @@ func (d *diskVisitor) readJavaHome(binFolder string) {
 	if found && !d.seenJava[installation.Path] {
 		d.seenJava[installation.Path] = true
 		d.report.Java = append(d.report.Java, javaFromInstallation(installation))
-	}
-}
-
-// collectForLater notes files that are read once the search is over.
-func (d *diskVisitor) collectForLater(path string, entry fs.DirEntry) {
-	if !entry.Type().IsRegular() {
-		return
-	}
-	// Certificate and private key files, for the inventory (diskcerts.go):
-	// read once the trust stores are known.
-	if mayBeInventoryFile(path) {
-		addInventoryFile(d.found, path)
 	}
 }
 
