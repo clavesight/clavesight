@@ -308,7 +308,9 @@ type Early interface{ Early() }
 // parts from Readiness and "" from ReadinessProtocol.
 type Stacked interface {
 	// Stacks gives the parts, each with the protocol ("TLS" or "SSH") it
-	// counts towards.
+	// counts towards. It is asked whether or not the subject is Present:
+	// the SSH server gives a part from the crypto policy or its package
+	// when its settings file was not found.
 	Stacks(report *hostreport.Report) []hostreport.PQPart
 }
 
@@ -320,4 +322,9 @@ type HostFindings interface {
 
 	// NoteItem is Note for an item named in full.
 	NoteItem(item string, verdict judgement.Verdict)
+
+	// NoteAbout adds a problem with an item (a setting it allows, a key it
+	// trusts) under the item's line, which the findings list once however
+	// many problems it has.
+	NoteAbout(item, problem string, verdict judgement.Verdict)
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
-	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // writeSigningKeys lists the package-signing keys.
@@ -200,53 +199,4 @@ func writeKernelKeys(text *document, k *hostreport.KernelKeysReport, v *judgemen
 	if len(notes) > 0 {
 		note(text, strings.Join(notes, "; ")+".")
 	}
-}
-
-// writeAuthorizedKeys shows the keys that can log in to an SSH server:
-// the poor ones by user, the rest only counted.
-func writeAuthorizedKeys(text *document, a *hostreport.AuthorizedKeys, v *judgement.Report) {
-	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
-		return
-	}
-	label(text, 4, "Keys that can log in (authorized keys):")
-	counts := []string{}
-	for _, kind := range a.Kinds {
-		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
-	}
-	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
-	if len(counts) > 0 {
-		summary += ": " + strings.Join(counts, ", ")
-	}
-	line(text, 6, summary+". Files: "+a.Files+".")
-	if poor := a.PoorKeys(v); len(poor) > 0 {
-		rows := [][]string{}
-		for _, k := range poor {
-			lines := []string{}
-			for _, n := range k.Lines {
-				lines = append(lines, fmt.Sprint(n))
-			}
-			judged := v.Of(hostreport.PartPoorAuthorized, k.Key)
-			rows = append(rows, []string{k.User, fmt.Sprintf("%d × %s", len(k.Lines), k.Key),
-				k.File + " (line " + strings.Join(lines, ", ") + ")", classText(judged.Classification, extraReasons(judged.Reason))})
-		}
-		namedTable(text, 6, []string{"USER", "POOR KEYS", "WHERE", verdictColumn}, rows)
-	}
-	if len(a.Authorities) > 0 {
-		rows := [][]string{}
-		for _, k := range a.Authorities {
-			judged := v.Of(hostreport.PartAuthorizedAuthority, k.Key)
-			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), rootVerdict(judged.Classification, judged.Reason)})
-		}
-		label(text, 6, "Certificate authorities trusted for logging in (cert-authority lines):")
-		namedTable(text, 8, []string{"USER", "AUTHORITY KEY", "WHERE", verdictColumn}, rows)
-	}
-	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
-		"every SSH key in use today is quantum-vulnerable, and OpenSSH has no post-quantum key type for logging in yet"}
-	if a.NotRead > 0 {
-		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
-	}
-	if a.Command != "" {
-		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
-	}
-	noteAt(text, 6, strings.Join(notes, "; ")+".")
 }

@@ -272,14 +272,10 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	}
 	parts = append(parts, withoutFile(winHTTPParts(report.WinHTTP))...) // dotnet.go
 
-	// SSH: each OpenSSH server by its sshd_config (sshd.go), and libssh.
-	if servers, ok := sshServerParts(report); ok {
-		parts = append(parts, withoutFile(servers)...)
-	} else {
-		parts = append(parts, withoutFile(fallbackSSHParts(report))...)
-	}
-	for _, s := range list.Hosts() { // the subjects whose parts count with the stacks: the SSH client
-		if stacked, ok := s.(subject.Stacked); ok && s.Present(report) {
+	// SSH: the OpenSSH server and client (the subjects whose parts count
+	// with the stacks), and libssh.
+	for _, s := range list.Hosts() {
+		if stacked, ok := s.(subject.Stacked); ok {
 			parts = append(parts, withoutFile(stacked.Stacks(report))...)
 		}
 	}
@@ -369,41 +365,6 @@ func imageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result
-}
-
-// fallbackSSHParts judges the OpenSSH server when its sshd_config was not
-// read: as the crypto policy configures it, or else by its package's
-// version. The policy's OpenSSH settings exist whether or not sshd is
-// installed, so they count only when the openssh-server package is (or
-// when packages could not be listed).
-func fallbackSSHParts(report *hostreport.Report) (parts []hostreport.PQPart) {
-	switch {
-	case report.CryptoPolicy != nil && len(report.CryptoPolicy.SSHServerKeyExchange) > 0 && (report.PackageManager == "" || hasPackage(report, "openssh-server")):
-		part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
-		allowed, why := policyAllows(report.CryptoPolicy, "SSH")
-		why += " (sshd_config not read)"
-		if allowed {
-			part.PostQuantum, part.Why = hostreport.ReadyYes, why
-		} else {
-			part.PostQuantum, part.Why = hostreport.ReadyNo, why
-		}
-		parts = append(parts, part)
-	default:
-		for _, p := range report.Packages {
-			if p.Name != "openssh-server" && p.Name != "openssh-portable" {
-				continue
-			}
-			version := upstreamOf(p.Version)
-			part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server " + version + " (package " + p.Name + ")"}
-			if libfiles.AtLeast(version, 9, 0, 0) {
-				part.PostQuantum, part.Why = hostreport.ReadyYes, "post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)"
-			} else {
-				part.PostQuantum, part.Why = hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
-			}
-			parts = append(parts, part)
-		}
-	}
-	return parts
 }
 
 // policyAllows says whether the crypto policy lets TLS (or the SSH
@@ -594,27 +555,4 @@ func overall(parts []hostreport.PQPart, protocol string, complete bool) string {
 		return hostreport.ReadyNo // none ready, and some certainly not
 	}
 	return hostreport.ReadyUnknown
-}
-
-// upstreamOf takes a package version such as Debian's "1:10.0p1-7" or
-// Red Hat's "9.9p1-7.el10" down to its leading numbers, "10.0" or "9.9".
-func upstreamOf(version string) string {
-	if _, after, found := strings.Cut(version, ":"); found {
-		version = after
-	}
-	end := 0
-	for end < len(version) && (version[end] == '.' || (version[end] >= '0' && version[end] <= '9')) {
-		end++
-	}
-	return strings.TrimSuffix(version[:end], ".")
-}
-
-// hasPackage says whether a package of that name is installed.
-func hasPackage(report *hostreport.Report, name string) bool {
-	for _, p := range report.Packages {
-		if p.Name == name {
-			return true
-		}
-	}
-	return false
 }

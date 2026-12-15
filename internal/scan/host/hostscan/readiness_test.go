@@ -167,11 +167,6 @@ func TestOverallAndUpstream(t *testing.T) {
 	if overall(parts, "TLS", false) != hostreport.ReadyPartly {
 		t.Error("one ready should be partly")
 	}
-	for version, want := range map[string]string{"1:10.0p1-7": "10.0", "9.9p1-7.el10": "9.9", "9.6.p1": "9.6", "": ""} {
-		if got := upstreamOf(version); got != want {
-			t.Errorf("%q: %q", version, got)
-		}
-	}
 }
 
 // TestPackageVersionIsLibrarys: Firefox's version is not its bundled

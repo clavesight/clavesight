@@ -231,7 +231,6 @@ func collectConfiguration(report *hostreport.Report, root string, libraries []li
 	if policy != nil {
 		report.CryptoPolicy = describeCryptoPolicy(policy)
 	}
-	collectSSHServers(report, root, policy, found) // sshd.go
 
 	// Each OpenSSL names the folder of its openssl.cnf; several versions
 	// often share one. users lists the libraries for each folder.

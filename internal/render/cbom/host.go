@@ -48,11 +48,9 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
-	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // BuildHost makes a CycloneDX CBOM from one host report.
@@ -79,7 +77,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 	if report.CryptoPolicy != nil {
 		b.addCryptoPolicy(report.CryptoPolicy)
 	}
-	b.addSSHServers(report.SSHServers, report.Verdicts)
 	if report.WindowsCrypto != nil {
 		for _, f := range report.WindowsCrypto.SystemFiles {
 			b.add(windowsFileComponent(f, report.WindowsCrypto))
@@ -1043,132 +1040,6 @@ func (b *builder) addProvides(report *hostreport.Report) {
 			b.provides(goComponent(g).BOMRef, tlsGroups()...)
 		}
 	}
-}
-
-// addSSHServers adds, for each OpenSSH server, a protocol component pointing
-// at the algorithms its own sshd_config allows and the host keys it holds.
-// (Names that come from the crypto policy are added with the policy.)
-func (b *builder) addSSHServers(servers []hostreport.SSHServer, verdicts *judgement.Report) {
-	for _, server := range servers {
-		refs := []string{}
-		for _, kex := range server.KeyExchange {
-			refs = append(refs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives}))
-		}
-		for _, key := range server.HostKeyAlgorithms {
-			refs = append(refs, b.addAlgorithm(algorithm{name: key.Name, role: roleSignature, primitives: key.Primitives}))
-		}
-		refs = append(refs, b.addHostSSHSymmetric(server.Ciphers, server.MACs)...)
-		for _, key := range server.HostKeys {
-			if key.Type == "" {
-				continue
-			}
-			name := key.Kind
-			if key.Bits > 0 {
-				name += " " + strconv.Itoa(key.Bits)
-			}
-			if key.Curve != "" {
-				name += " " + key.Curve
-			}
-			refs = append(refs, b.addAlgorithm(algorithm{name: name, role: roleSignature, primitives: key.Algorithm.Primitives}))
-		}
-		refs = append(refs, b.addAuthorityKeys(server.UserCAKeys)...)
-		for _, cert := range server.HostCertificates {
-			if cert.Note != "" {
-				continue
-			}
-			refs = append(refs,
-				b.addAlgorithm(algorithm{name: keyAlgorithmName(cert.KeyKind, cert.Bits, cert.Curve), role: roleSignature,
-					primitives: cert.Key.Primitives}),
-				b.addAlgorithm(algorithm{name: keyAlgorithmName(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve), role: roleSignature,
-					primitives: cert.Authority.Primitives}))
-		}
-		if len(refs) == 0 {
-			continue
-		}
-		b.add(Component{
-			Type:   "cryptographic-asset",
-			BOMRef: "protocol:sshd:" + server.Path,
-			Name:   "SSH server (" + server.Path + ")",
-			CryptoProperties: &CryptoProperties{
-				AssetType: "protocol",
-				ProtocolProperties: &ProtocolProperties{
-					Type:                       "ssh",
-					Version:                    "2.0",
-					RelatedCryptographicAssets: related(refs),
-				},
-			},
-			Properties: append([]Property{{"clavesight:source", strings.Join(server.Files, ", ")}},
-				authorizedKeyProperties(server.AuthorizedKeys, verdicts)...),
-		})
-	}
-}
-
-// authorizedKeyProperties says what can log in to an SSH server, as the
-// report does: the keys counted by kind
-// (clavesight:ssh-authorized-keys), and only the poor ones by user
-// (clavesight:ssh-poor-authorized-keys) and the certificate authorities
-// (clavesight:ssh-authorized-authority).
-func authorizedKeyProperties(a *hostreport.AuthorizedKeys, verdicts *judgement.Report) []Property {
-	if a == nil || (a.Keys == 0 && a.NotRead == 0) {
-		return nil
-	}
-	counts := []string{}
-	for _, kind := range a.Kinds {
-		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
-	}
-	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
-	if len(counts) > 0 {
-		summary += ": " + strings.Join(counts, ", ")
-	}
-	if a.NotRead > 0 {
-		summary += "; the files of " + wording.Count(a.NotRead, "user") + " not read"
-	}
-	properties := []Property{{"clavesight:ssh-authorized-keys", summary}}
-	for _, k := range a.PoorKeys(verdicts) {
-		properties = append(properties, Property{"clavesight:ssh-poor-authorized-keys",
-			fmt.Sprintf("%s: %d %s in %s", k.User, len(k.Lines), k.Key, k.File)})
-	}
-	for _, k := range a.Authorities {
-		properties = append(properties, Property{"clavesight:ssh-authorized-authority",
-			fmt.Sprintf("%s: %s in %s line %d", k.User, k.Key, k.File, k.Line)})
-	}
-	return properties
-}
-
-// addHostSSHSymmetric adds the ciphers and MACs an SSH server's or
-// client's settings allow, as the same components a network scan of an SSH
-// server gives (see addSSHSymmetric), and gives their references.
-func (b *builder) addHostSSHSymmetric(ciphers, macs []hostreport.Algorithm) []string {
-	refs := []string{}
-	for _, list := range []struct {
-		kind, role string
-		algorithms []hostreport.Algorithm
-	}{
-		{"encryption", roleEncryption, ciphers},
-		{"mac", roleMAC, macs},
-	} {
-		for _, a := range list.algorithms {
-			refs = append(refs, b.addAlgorithm(algorithm{
-				ref:  "algorithm:ssh-" + list.kind + ":" + a.Name,
-				name: a.Name, role: list.role, primitives: a.Primitives,
-			}))
-		}
-	}
-	return refs
-}
-
-// addAuthorityKeys adds the certificate authority keys a server or client
-// trusts as signature algorithm components, and gives their references.
-func (b *builder) addAuthorityKeys(keys []hostreport.SSHAuthorityKey) []string {
-	refs := []string{}
-	for _, key := range keys {
-		if key.Note != "" {
-			continue
-		}
-		refs = append(refs, b.addAlgorithm(algorithm{name: keyAlgorithmName(key.Kind, key.Bits, key.Curve), role: roleSignature,
-			primitives: key.Algorithm.Primitives}))
-	}
-	return refs
 }
 
 // inContainer is ", in <container>" for a certificate in a running container.

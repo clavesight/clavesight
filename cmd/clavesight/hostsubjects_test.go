@@ -42,6 +42,14 @@ var hostSamples = []hostSample{
 			Unlock: []hostreport.UnlockMethod{{Type: "tpm2", Detail: "bound to PCR 7", PublicKey: hostreport.ReadyYes, Primitives: []string{"P-256"}}},
 		}}}
 	}},
+	{"openssh-server", "/etc/ssh/sample_sshd_config", func(r *hostreport.Report) {
+		r.SSHServers = []hostreport.SSHServer{{
+			Path: "/etc/ssh/sample_sshd_config", Files: []string{"/etc/ssh/sample_sshd_config"}, Program: "/usr/sbin/sshd", Version: "8.7",
+			KexSetting: "ecdh-sha2-nistp256", KexSetIn: "/etc/ssh/sample_sshd_config",
+			KeyExchange:       []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
+			HostKeyAlgorithms: []hostreport.Algorithm{},
+		}}
+	}},
 	{"openssh-client", "/etc/ssh/sample_config", func(r *hostreport.Report) {
 		r.SSHClients = []hostreport.SSHClient{{
 			Path: "/etc/ssh/sample_config", Files: []string{"/etc/ssh/sample_config"}, Program: "/usr/bin/ssh", Version: "8.7",

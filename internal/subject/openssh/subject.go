@@ -1,12 +1,14 @@
-// Package openssh is the OpenSSH settings subject (see package subject):
-// what the machine's own OpenSSH client (ssh_config) allows, and whether it
-// offers a post-quantum key exchange.
+// Package openssh is the OpenSSH settings subjects (see package subject):
+// what the machine's own OpenSSH server (sshd_config, host keys and
+// certificates, the keys that can log in) and client (ssh_config) allow,
+// and whether each offers a post-quantum key exchange.
 //
 // Everything about the client is here: reading its settings (collect.go),
 // judging them, its readiness part, the SSH CLIENT SETTINGS section of the
-// report and its CBOM component (this file). The server's settings are
-// still read in package hostscan (sshd.go), which uses the functions in
-// shared.go until the server becomes a subject too.
+// report and its CBOM component (this file). The server's is in
+// server.go (reading), authorizedkeys.go (the keys that can log in) and
+// server_subject.go (judging, the section, the CBOM component). shared.go
+// holds what both use.
 package openssh
 
 import (
@@ -61,7 +63,7 @@ func (Client) Stacks(report *hostreport.Report) []hostreport.PQPart { return cli
 func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.SSHClients {
 		client := &report.SSHClients[i]
-		if primitive := primitiveOf(report, client.Path); primitive != "" {
+		if primitive := primitiveOf(report, client.Path, hostreport.PrimitiveSSHClientPQ, hostreport.PrimitiveSSHClientNoPQ); primitive != "" {
 			verdict := c.Classify(policyHost, "OpenSSH client", []string{primitive})
 			f.Judge(hostreport.PartOpenSSHClient, client.Path, verdict)
 			f.NoteItem(hostreport.OpenSSHClientItem(*client), verdict)
@@ -74,20 +76,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			f.Judge(hostreport.PartSSHClientKex, algorithm.Name, verdict)
 			f.Note(client.KexSetIn+" allows SSH client key exchange", algorithm.Name, verdict)
 		}
-		for _, list := range []struct {
-			setIn, what, part string
-			algorithms        []hostreport.Algorithm
-		}{
-			{client.CiphersSetIn, "cipher", hostreport.PartSSHCipher, client.Ciphers},
-			{client.MACsSetIn, "MAC", hostreport.PartSSHMAC, client.MACs},
-		} {
-			for i := range list.algorithms {
-				algorithm := &list.algorithms[i]
-				verdict := c.ClassifyAs(policySSH, "", algorithm.Name, algorithm.Primitives)
-				f.Judge(list.part, algorithm.Name, verdict)
-				f.Note(list.setIn+" allows SSH client "+list.what, algorithm.Name, verdict)
-			}
-		}
+		judgeSymmetric(c, f, "SSH client", client.CiphersSetIn, hostreport.PartSSHCipher, client.Ciphers, client.MACsSetIn, hostreport.PartSSHMAC, client.MACs)
 	}
 	for _, client := range report.SSHClients {
 		for i := range client.HostAuthorities {
@@ -103,11 +92,11 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	}
 }
 
-// primitiveOf gives the policy's rule name for the client whose settings
-// are at path, from its readiness answer: the post-quantum one when it
-// uses a post-quantum key exchange, the other when it does not, and "" when
+// primitiveOf gives the policy's rule name for the server or client whose
+// settings are at path, from its readiness answer: pq when it
+// uses a post-quantum key exchange, noPQ when it does not, and "" when
 // that is not known (then it is not classified).
-func primitiveOf(report *hostreport.Report, path string) string {
+func primitiveOf(report *hostreport.Report, path, pq, noPQ string) string {
 	if report.PQReadiness == nil {
 		return ""
 	}
@@ -117,9 +106,9 @@ func primitiveOf(report *hostreport.Report, path string) string {
 		}
 		switch part.PostQuantum {
 		case hostreport.ReadyYes:
-			return hostreport.PrimitiveSSHClientPQ
+			return pq
 		case hostreport.ReadyNo:
-			return hostreport.PrimitiveSSHClientNoPQ
+			return noPQ
 		}
 	}
 	return ""
@@ -186,13 +175,7 @@ func (Client) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			assets = append(assets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
 		}
 		assets = append(assets, symmetricAssets(client.Ciphers, client.MACs)...)
-		for _, key := range client.HostAuthorities {
-			if key.Note != "" {
-				continue
-			}
-			assets = append(assets, subject.Algorithm{Name: certinfo.KeyAlgorithmName(key.Kind, key.Bits, key.Curve),
-				Role: subject.Signature, Primitives: key.Algorithm.Primitives})
-		}
+		assets = append(assets, authorityAssets(client.HostAuthorities)...)
 		if len(assets) == 0 {
 			continue
 		}

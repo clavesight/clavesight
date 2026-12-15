@@ -1,4 +1,4 @@
-package hostscan
+package openssh
 
 import "golang.org/x/sys/windows/registry"
 

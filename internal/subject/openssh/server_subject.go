@@ -1,0 +1,464 @@
+package openssh
+
+// The OpenSSH server as a subject (see subject.go for the client): what
+// sshd_config allows, the host keys and certificates it holds, the
+// authorities it trusts and the keys that can log in.
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
+	"github.com/clavesight/clavesight/internal/util/wording"
+)
+
+// ServerName is the server subject's name.
+const ServerName = "openssh-server"
+
+// quantumReason is the policy's reason for a key that a quantum computer
+// would break (policy.QuantumReason; the test checks they match).
+const quantumReason = "quantum-vulnerable"
+
+// The policy's classifications of a key that is not recommended or
+// acceptable.
+const (
+	nonCompliant = "non-compliant"
+	unclassified = "unclassified"
+)
+
+// Server is the machine's OpenSSH server as a subject. It holds nothing.
+type Server struct{}
+
+var (
+	_ subject.Host    = Server{}
+	_ subject.Stacked = Server{}
+)
+
+func (Server) Name() string { return ServerName }
+
+// ReadinessProtocol is empty: the server's part counts towards the SSH
+// answer, which is worked out with the libraries' (see subject.Stacked).
+func (Server) ReadinessProtocol() string { return "" }
+
+func (Server) Present(report *hostreport.Report) bool { return len(report.SSHServers) > 0 }
+
+// Collect finds each sshd and reads its settings, host keys, certificates
+// and the keys that can log in.
+func (Server) Collect(report *hostreport.Report, root string) { collectServers(report, root) }
+
+// Readiness gives no parts: see Stacks.
+func (Server) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Stacks gives the readiness of each server whose settings were read, or
+// else, when there is nothing to go on, the crypto policy's or the
+// package's answer.
+func (Server) Stacks(report *hostreport.Report) []hostreport.PQPart {
+	if parts, ok := serverParts(report); ok {
+		return parts
+	}
+	return fallbackServerParts(report)
+}
+
+// Judge classifies what sshd_config allows, the host keys and
+// certificates, OpenSSH itself (by what its readiness part found), and the
+// authorities and keys it trusts.
+func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	for i := range report.SSHServers {
+		server := &report.SSHServers[i]
+		if primitive := primitiveOf(report, server.Path, hostreport.PrimitiveSSHServerPQ, hostreport.PrimitiveSSHServerNoPQ); primitive != "" {
+			verdict := c.Classify(policyHost, "OpenSSH server", []string{primitive})
+			f.Judge(hostreport.PartOpenSSHServer, server.Path, verdict)
+			f.NoteItem(hostreport.OpenSSHServerItem(*server), verdict)
+		}
+	}
+	for _, server := range report.SSHServers {
+		for i := range server.KeyExchange {
+			algorithm := &server.KeyExchange[i]
+			verdict := c.ClassifyAs(policySSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+			f.Judge(hostreport.PartSSHDKex, algorithm.Name, verdict)
+			f.Note(server.KexSetIn+" allows SSH server key exchange", algorithm.Name, verdict)
+		}
+		for i := range server.HostKeyAlgorithms {
+			algorithm := &server.HostKeyAlgorithms[i]
+			verdict := c.ClassifyAs(policySSH, subject.UseEndEntity, algorithm.Name, algorithm.Primitives)
+			f.Judge(hostreport.PartSSHDHostAlgo, algorithm.Name, verdict)
+			f.Note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm", algorithm.Name, verdict)
+		}
+		judgeSymmetric(c, f, "SSH server", server.CiphersSetIn, hostreport.PartSSHDCipher, server.Ciphers, server.MACsSetIn, hostreport.PartSSHDMAC, server.MACs)
+		for i := range server.HostKeys {
+			key := &server.HostKeys[i]
+			if key.Type == "" {
+				continue
+			}
+			name := key.Kind
+			if key.Bits > 0 {
+				name += " " + strconv.Itoa(key.Bits)
+			}
+			verdict := c.ClassifyAs(policySSH, subject.UseEndEntity, name, key.Algorithm.Primitives)
+			f.Judge(hostreport.PartSSHDHostKey, key.Path, verdict)
+			f.Note("SSH server host key "+key.Path, name, verdict)
+		}
+	}
+	// Host certificates: the host key inside is an end-entity key, and the
+	// certificate authority's key that signed it is trusted directly by
+	// clients, so it is classified as a root.
+	for _, server := range report.SSHServers {
+		for i := range server.HostCertificates {
+			cert := &server.HostCertificates[i]
+			if cert.Note != "" {
+				continue
+			}
+			key := certinfo.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
+			verdict := c.ClassifyAs(policySSH, subject.UseEndEntity, key, cert.Key.Primitives)
+			f.Judge(hostreport.PartHostCertKey, cert.Path, verdict)
+			f.Note("SSH host certificate "+cert.Path+" key", key, verdict)
+
+			authority := certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
+			verdict = c.ClassifyAs(policySSH, subject.UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
+			f.Judge(hostreport.PartHostCertAuthority, cert.Path, verdict)
+			f.Note("SSH host certificate "+cert.Path+" authority key", authority, verdict)
+		}
+	}
+	// Authority keys sshd trusts to sign user certificates are roots: users
+	// are let in on their strength.
+	for _, server := range report.SSHServers {
+		for i := range server.UserCAKeys {
+			key := &server.UserCAKeys[i]
+			if key.Note != "" {
+				continue
+			}
+			name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
+			verdict := c.ClassifyAs(policySSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
+			f.Judge(hostreport.PartUserCA, hostreport.AuthorityItem(key.File, name), verdict)
+			f.Note("SSH user certificate authority key in "+key.File, name, verdict)
+		}
+		if server.AuthorizedKeys != nil {
+			judgeAuthorizedKeys(server.AuthorizedKeys, c, f)
+		}
+	}
+}
+
+// judgeSymmetric classifies the ciphers and MACs a setting allows. who is
+// "SSH server" or "SSH client", for the summary line.
+func judgeSymmetric(c subject.Classifier, f subject.Findings, who, ciphersSetIn, cipherPart string, ciphers []hostreport.Algorithm, macsSetIn, macPart string, macs []hostreport.Algorithm) {
+	for _, list := range []struct {
+		setIn, what, part string
+		algorithms        []hostreport.Algorithm
+	}{
+		{ciphersSetIn, "cipher", cipherPart, ciphers},
+		{macsSetIn, "MAC", macPart, macs},
+	} {
+		for i := range list.algorithms {
+			algorithm := &list.algorithms[i]
+			verdict := c.ClassifyAs(policySSH, "", algorithm.Name, algorithm.Primitives)
+			f.Judge(list.part, algorithm.Name, verdict)
+			f.Note(list.setIn+" allows "+who+" "+list.what, algorithm.Name, verdict)
+		}
+	}
+}
+
+// judgeAuthorizedKeys classifies the keys that can log in: each kind, each
+// certificate authority, and of the keys listed by user those that are poor
+// (see isPoorKey), which alone get a verdict and a finding.
+func judgeAuthorizedKeys(a *hostreport.AuthorizedKeys, c subject.Classifier, f subject.HostFindings) {
+	judge := func(use, algorithm string, bits int, curve string) judgement.Verdict {
+		return c.ClassifyAs(policySSH, use, certinfo.KeyText(algorithm, bits, curve),
+			certinfo.KeyPrimitives(algorithm, bits, curve))
+	}
+	for i := range a.Kinds {
+		kind := &a.Kinds[i]
+		verdict := judge(subject.UseEndEntity, kind.Algorithm, kind.Bits, kind.Curve)
+		f.Judge(hostreport.PartAuthorizedKind, kind.Key, verdict)
+	}
+	for _, k := range a.ByUser() {
+		verdict := judge(subject.UseEndEntity, k.Algorithm, k.Bits, k.Curve)
+		if !isPoorKey(verdict) {
+			continue
+		}
+		f.Judge(hostreport.PartPoorAuthorized, k.Key, verdict)
+		f.NoteAbout("SSH authorized keys of "+k.User+" in "+k.File, "key "+k.Key, verdict)
+	}
+	for i := range a.Authorities {
+		k := &a.Authorities[i]
+		verdict := judge(subject.UseCertificateAuthorityRoot, k.Algorithm, k.Bits, k.Curve)
+		f.Judge(hostreport.PartAuthorizedAuthority, k.Key, verdict)
+		f.NoteAbout("SSH authorized keys of "+k.User+" in "+k.File, "certificate authority key "+k.Key, verdict)
+	}
+}
+
+// isPoorKey says whether a key's verdict rejects it for a reason other
+// than being quantum-vulnerable: a reason of the policy's own ("RSA key
+// too small", "deprecated"), or a kind of key the policy does not know.
+// The reasons of the primitives are joined as "RSA: quantum-vulnerable;
+// RSA-1024: RSA key too small".
+func isPoorKey(verdict judgement.Verdict) bool {
+	switch verdict.Classification {
+	case unclassified:
+		return true
+	case nonCompliant:
+	default:
+		return false
+	}
+	for _, part := range strings.Split(verdict.Reason, "; ") {
+		if _, text, found := strings.Cut(part, ": "); found {
+			part = text
+		}
+		if part != quantumReason {
+			return true
+		}
+	}
+	return false
+}
+
+// Draw shows each server's key exchange setting, host keys, trusted
+// authorities, the keys that can log in and the host certificates.
+func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	d.Heading("SSH SERVER SETTINGS")
+	d.Explain("How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove its identity.")
+	for _, server := range report.SSHServers {
+		d.Subheading(server.Path)
+		setting, setIn := server.KexSetting, server.KexSetIn
+		switch {
+		case server.Unreadable != "":
+			setting = "not known: could not read " + server.Unreadable
+		case setting == "":
+			setting = "not set: sshd's default list applies"
+		}
+		rows := [][]string{}
+		if server.Program != "" {
+			rows = append(rows, []string{"Program:", versionedProgram(server)})
+		}
+		rows = append(rows, []string{"KexAlgorithms:", setting})
+		if setIn != "" {
+			rows = append(rows, []string{"Set in:", setIn})
+		}
+		hostSetting := server.HostKeyAlgorithmsSetting
+		switch {
+		case server.HostKeysUnreadable != "" && hostSetting == "":
+			hostSetting = "not known: could not read " + server.HostKeysUnreadable
+		case hostSetting == "":
+			hostSetting = "not set: sshd's default applies"
+		}
+		rows = append(rows, []string{"HostKeyAlgorithms:", hostSetting})
+		if server.HostKeyAlgorithmsSetIn != "" {
+			rows = append(rows, []string{"Set in:", server.HostKeyAlgorithmsSetIn})
+		}
+		rows = append(rows, layout.SymmetricSettingRows(server.CiphersSetting, server.CiphersSetIn, server.MACsSetting, server.MACsSetIn, "sshd")...)
+		d.Table(4, rows)
+		rows = [][]string{}
+		for _, a := range server.KeyExchange {
+			rows = append(rows, []string{a.Name, d.VerdictCell(v.Of(hostreport.PartSSHDKex, a.Name))})
+		}
+		for _, a := range server.HostKeyAlgorithms {
+			rows = append(rows, []string{a.Name + " (host key algorithm)", d.VerdictCell(v.Of(hostreport.PartSSHDHostAlgo, a.Name))})
+		}
+		rows = append(rows, layout.SymmetricRows(d, v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
+		if len(rows) > 0 {
+			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
+		}
+
+		// The host keys themselves.
+		rows = [][]string{}
+		for _, key := range server.HostKeys {
+			if key.Note != "" {
+				rows = append(rows, []string{key.Path, key.Note})
+				continue
+			}
+			description := certinfo.KeyText(key.Kind, key.Bits, "")
+			verdict := d.VerdictCell(v.Of(hostreport.PartSSHDHostKey, key.Path))
+			if key.NotOffered {
+				verdict += " (not offered: HostKeyAlgorithms leaves it out)"
+			}
+			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
+		}
+		if len(rows) > 0 {
+			d.Label(4, "Host keys:")
+			d.NamedTable(6, []string{"FILE", "KEY", d.VerdictColumn()}, rows)
+		}
+		if server.HostKeysUnreadable != "" {
+			d.NoteAt(4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
+		}
+
+		layout.AuthorityKeys(d, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
+		drawAuthorizedKeys(d, server.AuthorizedKeys, v)
+
+		// The host certificates (HostCertificate lines).
+		for _, cert := range server.HostCertificates {
+			if cert.Note != "" {
+				d.Line(4, fmt.Sprintf("Host certificate %s: %s", cert.Path, cert.Note))
+				continue
+			}
+			valid := cert.ValidAfter + " to " + cert.ValidBefore
+			if cert.Expired {
+				valid += " (expired)"
+			}
+			d.Label(4, "Host certificate: "+cert.Path)
+			d.Table(6, [][]string{
+				{"Key:", certinfo.KeyText(cert.KeyKind, cert.Bits, "") + d.VerdictSuffix(v.Of(hostreport.PartHostCertKey, cert.Path))},
+				{"Certificate ID:", cert.KeyID},
+				{"Valid for names:", d.NoneIfEmpty(strings.Join(cert.Principals, ", "))},
+				{"Valid:", valid},
+				{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, "") + ", " + cert.AuthoritySHA256 +
+					d.VerdictSuffix(v.Of(hostreport.PartHostCertAuthority, cert.Path))},
+			})
+		}
+	}
+}
+
+// versionedProgram is the sshd program with its version, if known.
+func versionedProgram(server hostreport.SSHServer) string {
+	if server.Version == "" {
+		return server.Program + " (version not known)"
+	}
+	return server.Program + " (OpenSSH " + server.Version + ")"
+}
+
+// drawAuthorizedKeys shows the keys that can log in to an SSH server: the
+// poor ones by user, the rest only counted.
+func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judgement.Report) {
+	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
+		return
+	}
+	d.Label(4, "Keys that can log in (authorized keys):")
+	counts := []string{}
+	for _, kind := range a.Kinds {
+		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
+	}
+	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
+	if len(counts) > 0 {
+		summary += ": " + strings.Join(counts, ", ")
+	}
+	d.Line(6, summary+". Files: "+a.Files+".")
+	if poor := a.PoorKeys(v); len(poor) > 0 {
+		rows := [][]string{}
+		for _, k := range poor {
+			lines := []string{}
+			for _, n := range k.Lines {
+				lines = append(lines, fmt.Sprint(n))
+			}
+			judged := v.Of(hostreport.PartPoorAuthorized, k.Key)
+			rows = append(rows, []string{k.User, fmt.Sprintf("%d × %s", len(k.Lines), k.Key),
+				k.File + " (line " + strings.Join(lines, ", ") + ")", d.ExtraReasonsCell(judged)})
+		}
+		d.NamedTable(6, []string{"USER", "POOR KEYS", "WHERE", d.VerdictColumn()}, rows)
+	}
+	if len(a.Authorities) > 0 {
+		rows := [][]string{}
+		for _, k := range a.Authorities {
+			judged := v.Of(hostreport.PartAuthorizedAuthority, k.Key)
+			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), d.RootVerdict(judged)})
+		}
+		d.Label(6, "Certificate authorities trusted for logging in (cert-authority lines):")
+		d.NamedTable(8, []string{"USER", "AUTHORITY KEY", "WHERE", d.VerdictColumn()}, rows)
+	}
+	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
+		"every SSH key in use today is quantum-vulnerable, and OpenSSH has no post-quantum key type for logging in yet"}
+	if a.NotRead > 0 {
+		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
+	}
+	if a.Command != "" {
+		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
+	}
+	d.NoteAt(6, strings.Join(notes, "; ")+".")
+}
+
+// AddToCBOM adds, for each server, a protocol component pointing at the
+// algorithms its own sshd_config allows and the host keys it holds, with
+// what can log in as properties. (Names that come from the crypto policy
+// are added with the policy.)
+func (Server) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	for _, server := range report.SSHServers {
+		assets := []subject.Asset{}
+		for _, kex := range server.KeyExchange {
+			assets = append(assets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
+		}
+		for _, key := range server.HostKeyAlgorithms {
+			assets = append(assets, subject.Algorithm{Name: key.Name, Role: subject.Signature, Primitives: key.Primitives})
+		}
+		assets = append(assets, symmetricAssets(server.Ciphers, server.MACs)...)
+		for _, key := range server.HostKeys {
+			if key.Type == "" {
+				continue
+			}
+			name := key.Kind
+			if key.Bits > 0 {
+				name += " " + strconv.Itoa(key.Bits)
+			}
+			if key.Curve != "" {
+				name += " " + key.Curve
+			}
+			assets = append(assets, subject.Algorithm{Name: name, Role: subject.Signature, Primitives: key.Algorithm.Primitives})
+		}
+		assets = append(assets, authorityAssets(server.UserCAKeys)...)
+		for _, cert := range server.HostCertificates {
+			if cert.Note != "" {
+				continue
+			}
+			assets = append(assets,
+				subject.Algorithm{Name: certinfo.KeyAlgorithmName(cert.KeyKind, cert.Bits, cert.Curve), Role: subject.Signature, Primitives: cert.Key.Primitives},
+				subject.Algorithm{Name: certinfo.KeyAlgorithmName(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve), Role: subject.Signature,
+					Primitives: cert.Authority.Primitives})
+		}
+		if len(assets) == 0 {
+			continue
+		}
+		b.AddProtocol(subject.ProtocolComponent{
+			Ref:  "protocol:sshd:" + server.Path,
+			Name: "SSH server (" + server.Path + ")",
+			Kind: "ssh", Version: "2.0",
+			Properties: append([]subject.Property{{Name: "clavesight:source", Value: strings.Join(server.Files, ", ")}},
+				authorizedKeyProperties(server.AuthorizedKeys, report.Verdicts)...),
+			Assets: assets,
+		})
+	}
+}
+
+// authorityAssets are the certificate authority keys a server or client
+// trusts, as signature algorithm components.
+func authorityAssets(keys []hostreport.SSHAuthorityKey) []subject.Asset {
+	assets := []subject.Asset{}
+	for _, key := range keys {
+		if key.Note != "" {
+			continue
+		}
+		assets = append(assets, subject.Algorithm{Name: certinfo.KeyAlgorithmName(key.Kind, key.Bits, key.Curve),
+			Role: subject.Signature, Primitives: key.Algorithm.Primitives})
+	}
+	return assets
+}
+
+// authorizedKeyProperties says what can log in to an SSH server, as the
+// report does: the keys counted by kind (clavesight:ssh-authorized-keys),
+// and only the poor ones by user (clavesight:ssh-poor-authorized-keys) and
+// the certificate authorities (clavesight:ssh-authorized-authority).
+func authorizedKeyProperties(a *hostreport.AuthorizedKeys, verdicts *judgement.Report) []subject.Property {
+	if a == nil || (a.Keys == 0 && a.NotRead == 0) {
+		return nil
+	}
+	counts := []string{}
+	for _, kind := range a.Kinds {
+		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
+	}
+	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
+	if len(counts) > 0 {
+		summary += ": " + strings.Join(counts, ", ")
+	}
+	if a.NotRead > 0 {
+		summary += "; the files of " + wording.Count(a.NotRead, "user") + " not read"
+	}
+	properties := []subject.Property{{Name: "clavesight:ssh-authorized-keys", Value: summary}}
+	for _, k := range a.PoorKeys(verdicts) {
+		properties = append(properties, subject.Property{Name: "clavesight:ssh-poor-authorized-keys",
+			Value: fmt.Sprintf("%s: %d %s in %s", k.User, len(k.Lines), k.Key, k.File)})
+	}
+	for _, k := range a.Authorities {
+		properties = append(properties, subject.Property{Name: "clavesight:ssh-authorized-authority",
+			Value: fmt.Sprintf("%s: %s in %s line %d", k.User, k.Key, k.File, k.Line)})
+	}
+	return properties
+}

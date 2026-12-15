@@ -1,11 +1,8 @@
-// Package openssh is the OpenSSH settings subject (see package subject):
-// what the machine's own OpenSSH client (ssh_config) allows, and whether it
-// offers a post-quantum key exchange.
-//
-// This file holds what the server's settings share with the client's. The
-// server is still read in package hostscan (sshd.go), which uses these
-// functions until it becomes a subject too, when they can be made private.
 package openssh
+
+// What the server's settings and the client's share: reading the names a
+// setting allows, judging a key exchange list, and reading certificate
+// authority keys.
 
 import (
 	"os"
@@ -32,11 +29,11 @@ func orEmpty(list []string) []string {
 	return list
 }
 
-// AllowedNames lists the algorithm names in a setting such as
+// allowedNames lists the algorithm names in a setting such as
 // HostKeyAlgorithms, leaving out a leading "+", "-" or "^" and the names
 // that come from the crypto policy (already listed there). Names with
 // wildcards are kept as written, with no primitives.
-func AllowedNames(setting, setIn string, primitives func(string) []string) []hostreport.Algorithm {
+func allowedNames(setting, setIn string, primitives func(string) []string) []hostreport.Algorithm {
 	names := []hostreport.Algorithm{}
 	if strings.HasPrefix(setIn, "/etc/crypto-policies/") || strings.HasPrefix(setting, "-") {
 		return names
@@ -49,12 +46,12 @@ func AllowedNames(setting, setIn string, primitives func(string) []string) []hos
 	return names
 }
 
-// SymmetricNames lists the names in a Ciphers or MACs setting, leaving out
+// symmetricNames lists the names in a Ciphers or MACs setting, leaving out
 // a leading "+" or "^" (names added to the default, or put first). A "-"
 // setting removes names from the default, so it lists none. Unlike the
 // key exchange names, those from the crypto policy are listed here too, as
 // the crypto policy section does not show ciphers and MACs.
-func SymmetricNames(setting string, primitives func(string) []string) []hostreport.Algorithm {
+func symmetricNames(setting string, primitives func(string) []string) []hostreport.Algorithm {
 	names := []hostreport.Algorithm{}
 	if strings.HasPrefix(setting, "-") {
 		return names
@@ -78,16 +75,16 @@ var defaultPQKex = []struct {
 	{"mlkem768x25519-sha256", 9, 9},
 }
 
-// IsPQKex says whether a key exchange name is a post-quantum one.
-func IsPQKex(name string) bool {
+// isPQKex says whether a key exchange name is a post-quantum one.
+func isPQKex(name string) bool {
 	return pqc.HasKEM(sshreport.KeyExchangePrimitives(name))
 }
 
-// KexAnswer judges a KexAlgorithms setting. version is the server's ("" if
+// kexAnswer judges a KexAlgorithms setting. version is the server's ("" if
 // not known), needed when sshd's default list is part of the answer: no
 // setting, or one starting "+" (add to the default), "^" (put first) or
 // "-" (remove from it; these may use wildcards).
-func KexAnswer(setting, version string) (string, string) {
+func kexAnswer(setting, version string) (string, string) {
 	operator := ""
 	if setting != "" && strings.ContainsRune("+-^", rune(setting[0])) {
 		operator, setting = setting[:1], setting[1:]
@@ -110,7 +107,7 @@ func KexAnswer(setting, version string) (string, string) {
 	if operator != "-" {
 		allowed := []string{}
 		for _, name := range names {
-			if IsPQKex(name) {
+			if isPQKex(name) {
 				allowed = append(allowed, name)
 			}
 		}
@@ -145,26 +142,26 @@ func KexAnswer(setting, version string) (string, string) {
 	return hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
 }
 
-// WindowsKexAnswer judges Microsoft's build, which got post-quantum key
+// windowsKexAnswer judges Microsoft's build, which got post-quantum key
 // exchange later than other OpenSSH: 9.5, as shipped with Windows Server
 // 2025, offers none (checked with a network scan, although the program
 // holds the name of one), and the Windows port (github.com/PowerShell/
 // Win32-OpenSSH) added mlkem768x25519-sha256 and sntrup761x25519-sha512 in
 // 10.0: both its 10.0 and 10.4 previews offer them by default (checked
 // with network scans).
-func WindowsKexAnswer(setting, version string) (string, string) {
+func windowsKexAnswer(setting, version string) (string, string) {
 	if version != "" && !libfiles.AtLeast(version, 10, 0, 0) {
 		return hostreport.ReadyNo, "Microsoft's OpenSSH has post-quantum key exchange only from 10.0"
 	}
-	return KexAnswer(setting, version)
+	return kexAnswer(setting, version)
 }
 
-// ReadAuthorityKeys reads a file of certificate authority keys: sshd's
+// readAuthorityKeys reads a file of certificate authority keys: sshd's
 // TrustedUserCAKeys (one key per line, like authorized_keys) or a known
 // hosts file, where the authorities are the lines that start with
 // "@cert-authority" followed by a host pattern. Other lines of a known hosts
 // file (plain host keys, "@revoked") are not authorities and are left out.
-func ReadAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAuthorityKey {
+func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAuthorityKey {
 	data, err := regularfile.Read(filepath.Join(root, file))
 	if err != nil {
 		if knownHosts && os.IsNotExist(err) {

@@ -86,11 +86,11 @@ func collectClients(report *hostreport.Report, root string) {
 		}
 		// The names the file itself allows. Those from the crypto policy
 		// are already listed and classified there.
-		client.KeyExchange = AllowedNames(client.KexSetting, client.KexSetIn, sshreport.KeyExchangePrimitives)
+		client.KeyExchange = allowedNames(client.KexSetting, client.KexSetIn, sshreport.KeyExchangePrimitives)
 		client.CiphersSetting, client.CiphersSetIn = config.Ciphers, config.CiphersFile
 		client.MACsSetting, client.MACsSetIn = config.MACs, config.MACsFile
-		client.Ciphers = SymmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
-		client.MACs = SymmetricNames(client.MACsSetting, sshreport.MACPrimitives)
+		client.Ciphers = symmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
+		client.MACs = symmetricNames(client.MACsSetting, sshreport.MACPrimitives)
 		for _, other := range config.HostSettings {
 			client.Overrides = append(client.Overrides, hostreport.SSHClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,
@@ -100,7 +100,7 @@ func collectClients(report *hostreport.Report, root string) {
 		// The authorities the machine's known hosts file trusts to sign host
 		// certificates. (Users' own known_hosts files are not read, as
 		// with their ssh config.)
-		client.HostAuthorities = ReadAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), "ssh_known_hosts"), true)
+		client.HostAuthorities = readAuthorityKeys(root, path.Join(path.Dir(filepath.ToSlash(place.config)), "ssh_known_hosts"), true)
 		if client.Unreadable != "" {
 			report.Notes = append(report.Notes, "Could not read "+client.Unreadable+
 				", so the SSH client's key exchange settings are not known; run as administrator (root).")
@@ -113,7 +113,7 @@ func collectClients(report *hostreport.Report, root string) {
 // key exchange.
 func namesPostQuantum(setting string) bool {
 	for _, name := range strings.Split(strings.TrimLeft(setting, "+^-"), ",") {
-		if IsPQKex(strings.TrimSpace(name)) {
+		if isPQKex(strings.TrimSpace(name)) {
 			return true
 		}
 	}
@@ -129,10 +129,10 @@ func clientParts(report *hostreport.Report) []hostreport.PQPart {
 			continue
 		}
 		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH client", client.Version), Path: client.Path}
-		part.PostQuantum, part.Why = KexAnswer(client.KexSetting, client.Version)
+		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
 		if client.WindowsBuild {
 			part.What = hostreport.VersionText("Windows OpenSSH client", client.Version)
-			part.PostQuantum, part.Why = WindowsKexAnswer(client.KexSetting, client.Version)
+			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)
 		}
 		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")
 		if client.KexSetIn != "" {

@@ -7,7 +7,6 @@ package output
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/layout"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
@@ -96,7 +95,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	if report.CryptoPolicy != nil {
 		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
 	}
-	writeSSHServers(&text, report.SSHServers, report.Verdicts)
 	drawHosts(&text, report, false)
 	if report.SChannel != nil {
 		writeSChannel(&text, report.SChannel, report.Verdicts)
@@ -387,111 +385,6 @@ func writeCryptoPolicy(text *document, policy *hostreport.CryptoPolicy, v *judge
 		}
 		namedTable(text, 4, algorithmColumns, rows)
 	}
-}
-
-// writeSSHServers shows each OpenSSH server's key exchange setting.
-func writeSSHServers(text *document, servers []hostreport.SSHServer, v *judgement.Report) {
-	if len(servers) == 0 {
-		return
-	}
-	heading(text, "SSH SERVER SETTINGS")
-	explain(text, "How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove its identity.")
-	for _, server := range servers {
-		subheading(text, server.Path)
-		setting, setIn := server.KexSetting, server.KexSetIn
-		switch {
-		case server.Unreadable != "":
-			setting = "not known: could not read " + server.Unreadable
-		case setting == "":
-			setting = "not set: sshd's default list applies"
-		}
-		rows := [][]string{}
-		if server.Program != "" {
-			rows = append(rows, []string{"Program:", versionedProgram(server)})
-		}
-		rows = append(rows, []string{"KexAlgorithms:", setting})
-		if setIn != "" {
-			rows = append(rows, []string{"Set in:", setIn})
-		}
-		hostSetting := server.HostKeyAlgorithmsSetting
-		switch {
-		case server.HostKeysUnreadable != "" && hostSetting == "":
-			hostSetting = "not known: could not read " + server.HostKeysUnreadable
-		case hostSetting == "":
-			hostSetting = "not set: sshd's default applies"
-		}
-		rows = append(rows, []string{"HostKeyAlgorithms:", hostSetting})
-		if server.HostKeyAlgorithmsSetIn != "" {
-			rows = append(rows, []string{"Set in:", server.HostKeyAlgorithmsSetIn})
-		}
-		rows = append(rows, layout.SymmetricSettingRows(server.CiphersSetting, server.CiphersSetIn, server.MACsSetting, server.MACsSetIn, "sshd")...)
-		table(text, 4, rows)
-		rows = [][]string{}
-		for _, a := range server.KeyExchange {
-			rows = append(rows, []string{a.Name, verdictText(v.Of(hostreport.PartSSHDKex, a.Name))})
-		}
-		for _, a := range server.HostKeyAlgorithms {
-			rows = append(rows, []string{a.Name + " (host key algorithm)", verdictText(v.Of(hostreport.PartSSHDHostAlgo, a.Name))})
-		}
-		rows = append(rows, layout.SymmetricRows(drawing{text}, v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
-		if len(rows) > 0 {
-			namedTable(text, 6, algorithmColumns, rows)
-		}
-
-		// The host keys themselves.
-		rows = [][]string{}
-		for _, key := range server.HostKeys {
-			if key.Note != "" {
-				rows = append(rows, []string{key.Path, key.Note})
-				continue
-			}
-			description := keyText(key.Kind, key.Bits, "")
-			verdict := verdictText(v.Of(hostreport.PartSSHDHostKey, key.Path))
-			if key.NotOffered {
-				verdict += " (not offered: HostKeyAlgorithms leaves it out)"
-			}
-			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
-		}
-		if len(rows) > 0 {
-			label(text, 4, "Host keys:")
-			namedTable(text, 6, []string{"FILE", "KEY", verdictColumn}, rows)
-		}
-		if server.HostKeysUnreadable != "" {
-			noteAt(text, 4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
-		}
-
-		layout.AuthorityKeys(drawing{text}, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
-		writeAuthorizedKeys(text, server.AuthorizedKeys, v)
-
-		// The host certificates (HostCertificate lines).
-		for _, cert := range server.HostCertificates {
-			if cert.Note != "" {
-				line(text, 4, fmt.Sprintf("Host certificate %s: %s", cert.Path, cert.Note))
-				continue
-			}
-			valid := cert.ValidAfter + " to " + cert.ValidBefore
-			if cert.Expired {
-				valid += " (expired)"
-			}
-			label(text, 4, "Host certificate: "+cert.Path)
-			table(text, 6, [][]string{
-				{"Key:", keyText(cert.KeyKind, cert.Bits, "") + withVerdict(v.Of(hostreport.PartHostCertKey, cert.Path))},
-				{"Certificate ID:", cert.KeyID},
-				{"Valid for names:", noneIfEmpty(strings.Join(cert.Principals, ", "))},
-				{"Valid:", valid},
-				{"Signed by key:", keyText(cert.AuthorityKind, cert.AuthorityBits, "") + ", " + cert.AuthoritySHA256 +
-					withVerdict(v.Of(hostreport.PartHostCertAuthority, cert.Path))},
-			})
-		}
-	}
-}
-
-// versionedProgram is the sshd program with its version, if known.
-func versionedProgram(server hostreport.SSHServer) string {
-	if server.Version == "" {
-		return server.Program + " (version not known)"
-	}
-	return server.Program + " (OpenSSH " + server.Version + ")"
 }
 
 // writeOpenSSLConfigs describes each openssl.cnf.

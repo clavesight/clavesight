@@ -1,4 +1,4 @@
-package hostscan
+package openssh
 
 // This file reads the OpenSSH server's settings (package sysconfig) and
 // works out whether its key exchange list includes a post-quantum one.
@@ -14,10 +14,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 )
 
@@ -69,9 +69,15 @@ func programOf(command string) string {
 	return command
 }
 
-// collectSSHServers finds each sshd, and reads its version and settings.
-// policy is the crypto policy as read (nil without one).
-func collectSSHServers(report *hostreport.Report, root string, policy *sysconfig.CryptoPolicy, found *collection) {
+// collectServers finds each sshd, and reads its version and settings. The
+// crypto policy is read again here (a read of a few small files), as sshd
+// on RHEL 8 is given it on its command line and so it wins over sshd_config.
+func collectServers(report *hostreport.Report, root string) {
+	policy, _ := sysconfig.ReadCryptoPolicy(root) // an error is reported with the crypto policy
+	// Every key read from the authorized keys files, until they are sorted
+	// into each server's lists below.
+	keysOf := map[*hostreport.AuthorizedKeys][]authorizedKey{}
+	defer func() { sortAuthorizedKeys(keysOf) }()
 	for _, place := range sshdPlaces() {
 		program, version, windowsBuild := "", "", false
 		for _, path := range place.programs {
@@ -116,11 +122,11 @@ func collectSSHServers(report *hostreport.Report, root string, policy *sysconfig
 				}
 			}
 		}
-		server.HostKeyAlgorithms = openssh.AllowedNames(server.HostKeyAlgorithmsSetting, server.HostKeyAlgorithmsSetIn,
+		server.HostKeyAlgorithms = allowedNames(server.HostKeyAlgorithmsSetting, server.HostKeyAlgorithmsSetIn,
 			func(name string) []string { return sshreport.HostKeyAlgorithmPrimitives(name) })
 		authorized, keys := readAuthorizedKeys(root, config.AuthorizedKeysFile, config.AuthorizedKeysCommand)
 		server.AuthorizedKeys = authorized
-		found.authorizedKeys[authorized] = keys
+		keysOf[authorized] = keys
 		if config.Unreadable != "" && config.AuthorizedKeysFile == "" {
 			server.AuthorizedKeys.Files += " (sshd's default, assumed: " + config.Unreadable + " could not be read)"
 		}
@@ -134,12 +140,12 @@ func collectSSHServers(report *hostreport.Report, root string, policy *sysconfig
 				server.MACsSetting, server.MACsSetIn = strings.Join(policy.SSHServerMACs, ","), policy.SSHSettingsFile
 			}
 		}
-		server.Ciphers = openssh.SymmetricNames(server.CiphersSetting, sshreport.CipherPrimitives)
-		server.MACs = openssh.SymmetricNames(server.MACsSetting, sshreport.MACPrimitives)
+		server.Ciphers = symmetricNames(server.CiphersSetting, sshreport.CipherPrimitives)
+		server.MACs = symmetricNames(server.MACsSetting, sshreport.MACPrimitives)
 		server.HostKeys = readSSHHostKeys(root, filepath.Dir(configPath), config.HostKeys)
 		server.HostCertificates = readSSHHostCertificates(root, config.HostCertificates, time.Now())
 		if config.TrustedUserCAKeys != "" {
-			server.UserCAKeys = openssh.ReadAuthorityKeys(root, config.TrustedUserCAKeys, false)
+			server.UserCAKeys = readAuthorityKeys(root, config.TrustedUserCAKeys, false)
 		}
 		for i := range server.HostKeys {
 			key := &server.HostKeys[i]
@@ -317,10 +323,10 @@ func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSH
 	return keys
 }
 
-// sshServerParts gives the readiness of each OpenSSH server whose
+// serverParts gives the readiness of each OpenSSH server whose
 // settings were read. ok is false when there is nothing to go on, and the
 // crypto policy or package version must be used instead.
-func sshServerParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool) {
+func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool) {
 	for _, server := range report.SSHServers {
 		packageName := "openssh-server"
 		if strings.HasPrefix(server.Path, "/usr/local/") {
@@ -345,10 +351,10 @@ func sshServerParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bo
 			return nil, false
 		}
 		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
-		part.PostQuantum, part.Why = openssh.KexAnswer(server.KexSetting, version)
+		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
 			part.What = hostreport.VersionText("Windows OpenSSH server", version)
-			part.PostQuantum, part.Why = openssh.WindowsKexAnswer(server.KexSetting, version)
+			part.PostQuantum, part.Why = windowsKexAnswer(server.KexSetting, version)
 		}
 		if server.KexSetIn != "" {
 			part.Why += " (set in " + server.KexSetIn + ")"
@@ -356,4 +362,78 @@ func sshServerParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bo
 		parts = append(parts, part)
 	}
 	return parts, len(parts) > 0
+}
+
+// fallbackServerParts judges the OpenSSH server when its sshd_config was not
+// read: as the crypto policy configures it, or else by its package's
+// version. The policy's OpenSSH settings exist whether or not sshd is
+// installed, so they count only when the openssh-server package is (or
+// when packages could not be listed).
+func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) {
+	switch {
+	case report.CryptoPolicy != nil && len(report.CryptoPolicy.SSHServerKeyExchange) > 0 && (report.PackageManager == "" || hasPackage(report, "openssh-server")):
+		part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
+		allowed, why := policyAllowsKex(report.CryptoPolicy)
+		why += " (sshd_config not read)"
+		if allowed {
+			part.PostQuantum, part.Why = hostreport.ReadyYes, why
+		} else {
+			part.PostQuantum, part.Why = hostreport.ReadyNo, why
+		}
+		parts = append(parts, part)
+	default:
+		for _, p := range report.Packages {
+			if p.Name != "openssh-server" && p.Name != "openssh-portable" {
+				continue
+			}
+			version := upstreamOf(p.Version)
+			part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server " + version + " (package " + p.Name + ")"}
+			if libfiles.AtLeast(version, 9, 0, 0) {
+				part.PostQuantum, part.Why = hostreport.ReadyYes, "post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)"
+			} else {
+				part.PostQuantum, part.Why = hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
+			}
+			parts = append(parts, part)
+		}
+	}
+	return parts
+}
+
+// policyAllowsKex says whether the crypto policy lets the SSH server use a
+// post-quantum key exchange, and says why in words. (The readiness code in
+// hostscan has the same rule for TLS and libssh.)
+func policyAllowsKex(policy *hostreport.CryptoPolicy) (bool, string) {
+	names := []string{}
+	for _, a := range policy.SSHServerKeyExchange {
+		if pqc.HasKEM(a.Primitives) {
+			names = append(names, a.Name)
+		}
+	}
+	if len(names) == 0 {
+		return false, "the crypto policy " + policy.Name + " allows no post-quantum SSH key exchange"
+	}
+	return true, "the crypto policy " + policy.Name + " allows " + strings.Join(names, ", ")
+}
+
+// upstreamOf is the upstream version of a package's version: "1:9.9p1-3"
+// becomes "9.9".
+func upstreamOf(version string) string {
+	if _, after, found := strings.Cut(version, ":"); found {
+		version = after
+	}
+	end := 0
+	for end < len(version) && (version[end] == '.' || (version[end] >= '0' && version[end] <= '9')) {
+		end++
+	}
+	return strings.TrimSuffix(version[:end], ".")
+}
+
+// hasPackage says whether a package of that name is installed.
+func hasPackage(report *hostreport.Report, name string) bool {
+	for _, p := range report.Packages {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
 }
