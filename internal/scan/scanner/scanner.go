@@ -29,12 +29,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/vncscan"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject/openvpn"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -54,8 +54,6 @@ const (
 
 	// ProtocolDTLS is TLS over UDP (CoAP, some VPN data channels).
 	ProtocolDTLS = netreport.ProtocolDTLS
-	// ProtocolOpenVPN is TLS inside OpenVPN's control channel (openvpn.go).
-	ProtocolOpenVPN = "openvpn"
 )
 
 // AllProtocols lists every value Options.Protocol accepts, for help text.
@@ -64,7 +62,6 @@ func AllProtocols() []string {
 	for _, scannable := range list.Scannables() { // the protocols that are subjects
 		names = append(names, scannable.Protocol())
 	}
-	names = append(names, ProtocolOpenVPN)
 	for _, carrier := range list.Carriers() {
 		names = append(names, carrier.Protocol())
 	}
@@ -172,21 +169,12 @@ func Scan(options Options) (*netreport.Server, error) {
 		ScanStarted: started.UTC(),
 	}
 
-	// OpenVPN is TLS inside its own packets, over UDP or TCP (openvpn.go).
-	auto := options.Protocol == ProtocolAuto || options.Protocol == ""
-	if options.Protocol == ProtocolOpenVPN || (auto && options.Port == openVPNPort) {
-		if err := scanOpenVPN(report, options, address); err != nil {
-			return nil, err
-		}
-		report.Verdicts = options.Policy.JudgeServer(report)
-		report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
-		return report, nil
-	}
-
 	if err := chooseProtocol(report, options, address); err != nil {
 		return nil, err
 	}
-	runScan(report, options, address)
+	if err := runScan(report, options, address); err != nil {
+		return nil, err
+	}
 	// The redirect and QUIC scans, if any, were judged by their own Scan.
 	report.Verdicts = options.Policy.JudgeServer(report)
 
@@ -207,6 +195,11 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 		report.Protocol = ProtocolTLS
 		report.StartTLS = options.Protocol
 		report.ProtocolDetection = "chosen by user"
+	case (options.Protocol == ProtocolAuto || options.Protocol == "") && list.CarrierOnProbePort(options.Port) != nil:
+		// A protocol that cannot be told from others by connecting
+		// (OpenVPN) is tried first on its usual port.
+		report.Protocol = list.CarrierOnProbePort(options.Port).Protocol()
+		report.ProtocolDetection = "guessed from the port number; use -protocol to override"
 	case (options.Protocol == ProtocolAuto || options.Protocol == "") && list.ScannableOnUDPPort(options.Port) != nil:
 		// A protocol that runs over UDP (IKE) cannot be detected by
 		// connecting, so go by the port number.
@@ -241,7 +234,7 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 
 // runScan scans with the protocol chosen, puts its results in the report and
 // classifies them with the policy.
-func runScan(report *netreport.Server, options Options, address string) {
+func runScan(report *netreport.Server, options Options, address string) error {
 	switch report.Protocol {
 	case ProtocolTLS:
 		s := &tlsscan.Scanner{
@@ -284,8 +277,13 @@ func runScan(report *netreport.Server, options Options, address string) {
 			scannable.Scan(report, address, options.Timeout)
 		} else if carrier := list.Carrier(report.Protocol); carrier != nil {
 			// A protocol that carries TLS (QUIC) fills in the TLS report.
-			target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
-			if noAnswer := carrier.Scan(report, target); noAnswer && !options.advertisedQUIC {
+			target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName,
+				Timeout: options.Timeout, Chosen: options.Protocol == report.Protocol, Key: options.OpenVPNKey}
+			noAnswer, err := carrier.Scan(report, target)
+			if err != nil {
+				return err
+			}
+			if noAnswer && !options.advertisedQUIC {
 				// Nothing spoke it: perhaps it is another carrier's
 				// protocol (UDP 443 may be DTLS, not QUIC).
 				for _, other := range list.Carriers() {
@@ -296,6 +294,7 @@ func runScan(report *netreport.Server, options Options, address string) {
 			}
 		}
 	}
+	return nil
 }
 
 // acceptedAnyVersion says whether a TLS scan got as far as a handshake

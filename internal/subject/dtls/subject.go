@@ -41,12 +41,15 @@ func (Carrier) Service(port string) (string, bool) {
 // DTLS.
 func (Carrier) FallbackPorts() []string { return []string{"5684", "5683", "2083", "10161"} }
 
+// ProbePorts: none.
+func (Carrier) ProbePorts() []string { return nil }
+
 // Scan scans the DTLS server. DTLS is always asked for by name or by port,
 // so "nothing answered" gives no reason to try another protocol.
-func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool) {
+func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool, err error) {
 	s := &Scanner{Address: target.Address, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.TLS = s.Scan()
-	return false
+	return false, nil
 }
 
 // Instead is called when a UDP port expected to be QUIC gave no QUIC

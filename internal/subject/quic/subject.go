@@ -27,6 +27,9 @@ func (Carrier) Service(string) (string, bool) { return "QUIC", false }
 // "protocol=quic" for UDP 443, and a web server's advert names it.
 func (Carrier) FallbackPorts() []string { return nil }
 
+// ProbePorts: none.
+func (Carrier) ProbePorts() []string { return nil }
+
 // Instead: QUIC is not tried after another protocol went unanswered.
 func (Carrier) Instead(*netreport.Server, subject.ScanTarget) bool { return false }
 
@@ -39,7 +42,7 @@ var labels = map[string]string{
 
 // Scan scans the QUIC server and says, in the report's service name, what
 // actually answered rather than guessing from the port.
-func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool) {
+func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool, err error) {
 	s := &Scanner{Address: target.Address, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.TLS = s.Scan()
 	names := []string{}
@@ -49,5 +52,5 @@ func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnsw
 	if len(names) > 0 {
 		report.Service = strings.Join(names, " and ")
 	}
-	return s.NoAnswer
+	return s.NoAnswer, nil
 }

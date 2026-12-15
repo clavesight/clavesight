@@ -102,6 +102,12 @@ type ScanTarget struct {
 	ServerName string
 	// Timeout is how long to wait for each step.
 	Timeout time.Duration
+	// Chosen is true when the user named the protocol (-protocol), false
+	// when it was tried because of the port number.
+	Chosen bool
+	// Key is a secret the user gave for this protocol, whose type only
+	// the carrier knows (OpenVPN's shared key); nil if none.
+	Key any
 }
 
 // Carrier is a protocol clavesight scans whose result is a TLS report
@@ -123,11 +129,19 @@ type Carrier interface {
 	// there, in automatic mode, when nothing answers over TCP.
 	FallbackPorts() []string
 
+	// ProbePorts are the ports where, in automatic mode, the protocol is
+	// tried before anything else, since it cannot be told from others by
+	// connecting; if it does not answer, that is an error.
+	ProbePorts() []string
+
 	// Scan scans the server and puts the TLS report in report.TLS. It may
-	// also set report.Service to say what actually answered. noAnswer is
-	// true when nothing answered at all, so the caller may try another
-	// protocol on the same port.
-	Scan(report *netreport.Server, target ScanTarget) (noAnswer bool)
+	// also set report.Service to say what actually answered, and change
+	// report.Protocol to the one the report is then read as ("tls" for
+	// OpenVPN, which is TLS in its own packets). noAnswer is true when
+	// nothing answered at all, so the caller may try another protocol on
+	// the same port. err is set when the protocol could not be scanned
+	// at all and there is no report.
+	Scan(report *netreport.Server, target ScanTarget) (noAnswer bool, err error)
 
 	// Instead is called after another carrier's scan got no answer at all
 	// (UDP port 443 is usually QUIC, but may be DTLS). It sends one cheap
