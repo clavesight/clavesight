@@ -22,7 +22,8 @@ func (b *builder) AddApplication(a subject.ApplicationComponent) string {
 	if a.Library {
 		kind = "library"
 	}
-	return b.add(Component{Type: kind, BOMRef: a.Ref, Name: a.Name, Version: a.Version, Purl: a.PURL, Properties: properties})
+	return b.add(Component{Type: kind, BOMRef: a.Ref, Name: a.Name, Version: a.Version, Purl: a.PURL,
+		Description: a.Description, Publisher: a.Publisher, Properties: properties})
 }
 
 // ProvidesPostQuantumTLS links a component to the post-quantum TLS key

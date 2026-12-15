@@ -30,6 +30,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/tls"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
+	"github.com/clavesight/clavesight/internal/subject/wincrypto"
 	"github.com/clavesight/clavesight/internal/subject/winhttp"
 )
 
@@ -78,6 +79,7 @@ var hosts = []subject.Host{
 	schannel.Subject{},
 	dotnet.Subject{},
 	winhttp.Subject{},
+	wincrypto.Subject{},
 }
 
 // Servers are the network protocols that are subjects, in report order.

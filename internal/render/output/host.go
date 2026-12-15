@@ -96,9 +96,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
 	}
 	drawHosts(&text, report, false)
-	if report.WindowsCrypto != nil {
-		writeWindowsCrypto(&text, report.WindowsCrypto)
-	}
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
 	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows", report.Verdicts)
 	writeCertificates(&text, report.Certificates, report.Verdicts)
@@ -197,36 +194,6 @@ func writeHostPackages(text *document, manager string, packages []hostreport.Pac
 		rows = append(rows, []string{p.Name, noneIfEmpty(p.Version), p.Publisher})
 	}
 	namedTable(text, 2, []string{"NAME", "VERSION", "PUBLISHER"}, rows)
-}
-
-// writeWindowsCrypto lists Windows' cryptography files and the
-// public-key algorithms CNG offers.
-func writeWindowsCrypto(text *document, w *hostreport.WindowsCrypto) {
-	heading(text, "WINDOWS CRYPTOGRAPHY")
-	explain(text, "Windows' own cryptography (CNG), which SChannel and many programs use.")
-	subheading(text, "System files")
-	rows := [][]string{}
-	for _, f := range w.SystemFiles {
-		rows = append(rows, []string{f.Name, noneIfEmpty(f.Version), f.Role})
-	}
-	namedTable(text, 4, []string{"FILE", "VERSION", "ROLE"}, rows)
-	subheading(text, "Public-key algorithms CNG offers")
-	byKind := map[string][]string{}
-	kinds := []string{}
-	for _, a := range w.CNGAlgorithms {
-		if byKind[a.Kind] == nil {
-			kinds = append(kinds, a.Kind)
-		}
-		byKind[a.Kind] = append(byKind[a.Kind], a.Name)
-	}
-	rows = [][]string{}
-	for _, kind := range kinds {
-		rows = append(rows, []string{kind + ":", strings.Join(byKind[kind], ", ")})
-	}
-	table(text, 4, rows)
-	if len(w.Capabilities) > 0 {
-		line(text, 4, fmt.Sprintf("Post-quantum: %s (in CNG; SChannel uses them only if its groups list names them)", strings.Join(w.Capabilities, ", ")))
-	}
 }
 
 // writeCryptoPolicy shows the system-wide crypto policy and every
