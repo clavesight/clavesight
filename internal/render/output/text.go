@@ -21,7 +21,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -129,8 +128,6 @@ func writeReport(text *document, report *netreport.Server) {
 	}
 	if report.VNC != nil {
 		writeVNC(text, report.VNC, v.VNC, report.TLS, v.TLS)
-	} else if report.Oracle != nil {
-		writeOracle(text, report.Oracle, v.Oracle)
 	}
 	// The protocols that are subjects draw themselves.
 	for _, s := range list.Servers() {
@@ -712,32 +709,6 @@ func writeVNC(text *document, report *vncreport.Report, v *judgement.Report, tls
 	}
 	writeList(text, "NOTES", "", notes)
 	writeList(text, "PROBLEMS", "", problems)
-}
-
-// ---------------------------------------------------------------------------
-// Oracle Net
-// ---------------------------------------------------------------------------
-
-// writeOracle writes an Oracle Net (plain port) report.
-func writeOracle(text *document, report *oraclereport.Report, v *judgement.Report) {
-	summaryLines(text, summariseNoPostQuantum(report.ListenerDetected, "Oracle Net"))
-	writeVerdictFindings(text, v, report.Problems)
-
-	section(text, "ORACLE NET LISTENER")
-	rows := [][]string{
-		{"Listener found:", yesNo(report.ListenerDetected)},
-		{"Listener reply:", report.ListenerReply},
-	}
-	if report.ListenerVersion != "" {
-		rows = append(rows, []string{"Listener version:", report.ListenerVersion})
-	}
-	if report.ListenerDetected {
-		rows = append(rows, []string{"Encryption:", report.Encryption + withVerdict(v.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet))})
-	}
-	table(text, 2, rows)
-
-	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
-	writeList(text, "PROBLEMS", "", report.Problems)
 }
 
 // algorithmSection writes a heading and a table of algorithms, with their

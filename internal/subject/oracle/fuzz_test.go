@@ -1,4 +1,4 @@
-package oraclescan
+package oracle
 
 // Fuzz tests: they feed the reading of an Oracle listener's answer with
 // random changes of real ones, to find input that makes the code crash
@@ -9,7 +9,7 @@ package oraclescan
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run:
 //
-//	go test ./protocols/oraclescan -run '^$' -fuzz '^FuzzListenerReply$' -fuzztime 5m
+//	go test ./internal/subject/oracle -run '^$' -fuzz '^FuzzListenerReply$' -fuzztime 5m
 
 import (
 	"bytes"

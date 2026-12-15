@@ -133,7 +133,7 @@ func TestWriteTextSQLServer(t *testing.T) {
 func TestWriteTextOracle(t *testing.T) {
 	report := &netreport.Server{
 		Target:   netreport.Target{Host: "db.test", Port: "1521", IPAddress: "192.0.2.1"},
-		Protocol: scanner.ProtocolOracle,
+		Protocol: "oracle",
 		Service:  "Oracle Database (Oracle Net, no TLS)",
 		Verdicts: &netreport.ServerVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 		Oracle: &oraclereport.Report{
@@ -147,7 +147,7 @@ func TestWriteTextOracle(t *testing.T) {
 	}
 	verdicts := judged([4]string{oraclereport.PartOracleNet, oraclereport.ItemOracleNet, "non-compliant", "Oracle-NNE: not quantum-safe"})
 	verdicts.NonCompliant = []string{"Encryption: Oracle Net without TLS (Oracle-NNE: not quantum-safe)"}
-	report.Verdicts.Oracle = verdicts
+	report.Verdicts.Subjects = map[string]*judgement.Report{"oracle": verdicts}
 
 	var out bytes.Buffer
 	if err := WriteText(&out, report); err != nil {

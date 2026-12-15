@@ -144,8 +144,6 @@ func serverSummary(report *netreport.Server) overview {
 		return summariseSSH(report.SSH)
 	case report.IKE != nil:
 		return summariseIKE(report.IKE)
-	case report.Oracle != nil:
-		return summariseNoPostQuantum(report.Oracle.ListenerDetected, "Oracle Net")
 	}
 	// The protocols that are subjects give their own.
 	for _, s := range list.Servers() {

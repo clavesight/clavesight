@@ -19,7 +19,6 @@ type ServerVerdicts struct {
 	VNC       *judgement.Report `json:"vnc,omitempty"`
 	SSH       *judgement.Report `json:"ssh,omitempty"`
 	IKE       *judgement.Report `json:"ike,omitempty"`
-	Oracle    *judgement.Report `json:"oracle,omitempty"`
 
 	// Subjects holds the judgement of each protocol that is a subject
 	// (package subject), under the subject's name. In the JSON they are
@@ -74,7 +73,7 @@ func (v ServerVerdicts) MarshalJSON() ([]byte, error) {
 // serverVerdictKeys are the keys of ServerVerdicts's own fields. Any other
 // key is a subject's.
 var serverVerdictKeys = map[string]bool{
-	"policy": true, "tls": true, "tls_strict": true, "vnc": true, "ssh": true, "ike": true, "oracle": true,
+	"policy": true, "tls": true, "tls_strict": true, "vnc": true, "ssh": true, "ike": true,
 }
 
 // UnmarshalJSON reads the fields, and puts every other key in Subjects.

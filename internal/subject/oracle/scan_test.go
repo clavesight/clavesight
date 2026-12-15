@@ -1,4 +1,4 @@
-package oraclescan
+package oracle
 
 // These tests use a stand-in listener that reads our CONNECT packet and
 // answers with replies copied from (or modelled on) a real Oracle listener.

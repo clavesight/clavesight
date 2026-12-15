@@ -8,11 +8,13 @@ package list
 
 import (
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 )
 
 var servers = []subject.Server{
+	oracle.Subject{},
 	pptp.Subject{},
 }
 

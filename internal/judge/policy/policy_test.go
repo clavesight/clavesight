@@ -379,28 +379,6 @@ func TestApplyTLSCertificates(t *testing.T) {
 	}
 }
 
-// TestApplyOracle checks that a detected Oracle listener is classified
-// through its primitive, and that nothing is classified when none is found.
-func TestApplyOracle(t *testing.T) {
-	p := Default()
-
-	found := &oraclereport.Report{ListenerDetected: true, Encryption: "NNE or none", Primitives: oraclereport.AllPrimitives()}
-	verdicts := p.ApplyOracle(found)
-	verdict := verdicts.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet)
-	if verdict.Classification != NonCompliant || !strings.Contains(verdict.Reason, "not quantum-safe") {
-		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason)
-	}
-	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "Encryption: Oracle Net without TLS (Oracle-NNE: ") {
-		t.Errorf("non-compliant = %v", verdicts.NonCompliant)
-	}
-
-	missing := &oraclereport.Report{Primitives: []string{}}
-	none := p.ApplyOracle(missing)
-	if none.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet).Classification != "" || len(none.NonCompliant) != 0 {
-		t.Errorf("nothing found, but classified %q with findings %v", none.Of(oraclereport.PartOracleNet, oraclereport.ItemOracleNet).Classification, none.NonCompliant)
-	}
-}
-
 // TestUnknownPolicyProtocol checks that a typo in a protocol name under
 // "algorithms" is caught.
 func TestUnknownPolicyProtocol(t *testing.T) {

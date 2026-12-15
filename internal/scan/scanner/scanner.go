@@ -33,7 +33,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/dtlsscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/ikescan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
-	"github.com/clavesight/clavesight/internal/scan/protocols/oraclescan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/quicscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/sshscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
@@ -53,9 +52,6 @@ const (
 	ProtocolTLS  = policy.ProtocolTLS
 	ProtocolSSH  = policy.ProtocolSSH
 	ProtocolIKE  = policy.ProtocolIKE
-	// ProtocolOracle is Oracle Database's plain Oracle Net port, which does
-	// not use TLS (see the oraclescan package).
-	ProtocolOracle = policy.ProtocolOracle
 
 	// ProtocolVNC is VNC remote desktop, which may switch to TLS.
 	ProtocolVNC = policy.ProtocolVNC
@@ -70,7 +66,7 @@ const (
 
 // AllProtocols lists every value Options.Protocol accepts, for help text.
 func AllProtocols() []string {
-	names := []string{ProtocolAuto, ProtocolTLS, ProtocolSSH, ProtocolIKE, ProtocolOracle}
+	names := []string{ProtocolAuto, ProtocolTLS, ProtocolSSH, ProtocolIKE}
 	for _, scannable := range list.Scannables() { // the protocols that are subjects
 		names = append(names, scannable.Protocol())
 	}
@@ -103,13 +99,6 @@ var dtlsLabels = map[string]string{
 	"5683":  "CoAP over DTLS",
 	"2083":  "RADIUS over DTLS",
 	"10161": "SNMP over DTLS",
-}
-
-// oraclePorts are the usual ports of Oracle Database's plain Oracle Net
-// listener. A silent server on one of them is checked as Oracle Net rather
-// than TLS. (Oracle's TLS listener, TCPS, uses other ports such as 2484.)
-var oraclePorts = map[string]bool{
-	"1521": true,
 }
 
 // vncPorts are the usual VNC ports (5900 plus the display number).
@@ -225,7 +214,7 @@ func Scan(options Options) (*netreport.Server, error) {
 func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolSSH || options.Protocol == ProtocolIKE || options.Protocol == ProtocolOracle || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
+	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolSSH || options.Protocol == ProtocolIKE || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 	case starttls.IsSupported(options.Protocol):
@@ -331,9 +320,6 @@ func runScan(report *netreport.Server, options Options, address string) {
 			NATTraversal: options.Port == "4500",
 		}
 		report.IKE = s.Scan()
-	case ProtocolOracle:
-		s := &oraclescan.Scanner{Address: address, Timeout: options.Timeout}
-		report.Oracle = s.Scan()
 	default:
 		// A protocol that is a subject scans itself.
 		if scannable := list.Scannable(report.Protocol); scannable != nil {
@@ -424,9 +410,6 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 	if scannable := list.Scannable(protocol); scannable != nil {
 		return scannable.Service(), false
 	}
-	if protocol == ProtocolOracle {
-		return "Oracle Database (Oracle Net, no TLS)", false
-	}
 	if protocol == ProtocolQUIC {
 		return "QUIC", false // named after the handshake: see quicLabels
 	}
@@ -498,9 +481,6 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 	switch {
 	case greeting == "":
 		// A silent server: go by the port number.
-		if oraclePorts[port] {
-			return ProtocolOracle, "", "guessed from the port number; use -protocol to override", nil
-		}
 		// Some VNC servers (x11vnc) wait before greeting, in case the client
 		// is a web browser.
 		if vncPorts[port] {
