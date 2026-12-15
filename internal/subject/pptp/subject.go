@@ -39,6 +39,7 @@ func (Subject) Present(report *netreport.Server) bool { return report.PPTP != ni
 func (Subject) Protocol() string         { return "pptp" }
 func (Subject) Service() string          { return "PPTP VPN" }
 func (Subject) Port() string             { return "1723" }
+func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return []string{algorithmName} }
 
 func (Subject) Scan(report *netreport.Server, address string, timeout time.Duration) {

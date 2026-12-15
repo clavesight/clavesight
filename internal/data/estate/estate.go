@@ -251,8 +251,6 @@ func serverItem(server *netreport.Server) Item {
 		item.Answer, reason = tlsAnswer(server.TLS)
 	case server.TLSStrict != nil:
 		item.Answer, reason = tlsAnswer(server.TLSStrict)
-	case server.SSH != nil:
-		item.Answer, reason = sshAnswer(server.SSH.KeyExchange)
 	case server.IKE != nil:
 		item.Answer, reason = ikeAnswer(server.IKE)
 	default:

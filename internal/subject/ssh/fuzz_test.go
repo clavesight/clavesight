@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // Fuzz tests: they feed the code that reads an SSH server's or client's
 // opening messages, and SSH public keys, with random changes of real ones,
@@ -10,7 +10,7 @@ package sshscan
 // input saved in testdata/fuzz after an earlier find). To search for new
 // problems, run one test at a time, for example:
 //
-//	go test ./protocols/sshscan -run '^$' -fuzz '^FuzzServerHello$' -fuzztime 5m
+//	go test ./internal/subject/ssh -run '^$' -fuzz '^FuzzServerHello$' -fuzztime 5m
 
 import (
 	"bufio"

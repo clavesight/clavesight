@@ -140,8 +140,6 @@ func serverSummary(report *netreport.Server) overview {
 		return summarise(report.TLS)
 	case report.TLSStrict != nil:
 		return summarise(report.TLSStrict)
-	case report.SSH != nil:
-		return summariseSSH(report.SSH)
 	case report.IKE != nil:
 		return summariseIKE(report.IKE)
 	}

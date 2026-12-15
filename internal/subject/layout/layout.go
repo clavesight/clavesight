@@ -18,11 +18,17 @@ import (
 // AlgorithmRows gives the rows of an algorithm table: each algorithm's
 // name, with suffix after it ("(key exchange)"), and its verdict as
 // judged in the given part of v. They are the rows for
-// d.NamedTable(indent, d.AlgorithmColumns(), rows).
+// d.NamedTable(indent, AlgorithmColumns(d), rows).
 func AlgorithmRows(d subject.Drawing, names []string, suffix string, v *judgement.Report, part string) [][]string {
 	rows := [][]string{}
 	for _, name := range names {
 		rows = append(rows, []string{name + " " + suffix, d.VerdictCell(v.Of(part, name))})
 	}
 	return rows
+}
+
+// AlgorithmColumns are the column names of a table of algorithms and their
+// verdicts.
+func AlgorithmColumns(d subject.Drawing) []string {
+	return []string{"NAME", d.VerdictColumn()}
 }

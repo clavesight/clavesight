@@ -63,7 +63,7 @@ func TestDetectProtocol(t *testing.T) {
 		wantStartTLS string
 		wantError    bool
 	}{
-		{"SSH banner", "SSH-2.0-TestServer\r\n", "22", ProtocolSSH, "", false},
+		{"SSH banner", "SSH-2.0-TestServer\r\n", "22", "ssh", "", false},
 		{"silent server", "", "443", ProtocolTLS, "", false},
 		{"silent server on LDAP port", "", "389", ProtocolTLS, starttls.LDAP, false},
 		{"silent server on RDP port", "", "3389", ProtocolTLS, starttls.RDP, false},
@@ -280,7 +280,7 @@ func TestServiceLabel(t *testing.T) {
 		want                     string
 		wantGuess                bool
 	}{
-		{ProtocolSSH, "", "22", "SSH", false},
+		{"ssh", "", "22", "SSH", false},
 		{ProtocolIKE, "", "500", "IKE / IPsec VPN (UDP)", false},
 		{ProtocolIKE, "", "4500", "IKE / IPsec VPN with NAT traversal (UDP)", false},
 		{ProtocolTLS, "", "636", "LDAPS (TLS)", true},

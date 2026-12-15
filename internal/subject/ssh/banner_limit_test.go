@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 import (
 	"bufio"

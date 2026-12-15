@@ -11,7 +11,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
@@ -47,9 +46,6 @@ func Build(report *netreport.Server) *BOM {
 	case report.TLS != nil:
 		b.addTLS(report.TLS, tlsMode{})
 		b.addNotes(report.TLS.Notes, report.TLS.Problems)
-	case report.SSH != nil:
-		b.addSSH(report.SSH)
-		b.addNotes(report.SSH.Notes, report.SSH.Problems)
 	case report.IKE != nil:
 		b.addIKE(report.IKE)
 		b.addNotes(report.IKE.Notes, report.IKE.Problems)
@@ -346,13 +342,7 @@ func materialType(private bool) string {
 // keyAlgorithmName names a key's algorithm, for example "RSA-2048" or
 // "ECDSA-P-256".
 func keyAlgorithmName(algorithm string, bits int, curve string) string {
-	switch {
-	case algorithm == "RSA" && bits > 0:
-		return fmt.Sprintf("RSA-%d", bits)
-	case algorithm == "ECDSA" && curve != "":
-		return "ECDSA-" + curve
-	}
-	return algorithm
+	return certinfo.KeyAlgorithmName(algorithm, bits, curve)
 }
 
 // ---------------------------------------------------------------------------
@@ -674,135 +664,6 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 		return "SHA-256 " + fingerprint[:16] + "..."
 	}
 	return "(no name)"
-}
-
-// ---------------------------------------------------------------------------
-// SSH
-// ---------------------------------------------------------------------------
-
-// addSSH adds one protocol component for SSH, with its key exchange
-// methods, host key algorithms and host keys.
-func (b *builder) addSSH(report *sshreport.Report) {
-	refs := []string{}
-	for _, kex := range report.KeyExchange {
-		refs = append(refs, b.addAlgorithm(algorithm{
-			name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives,
-		}))
-	}
-	for _, a := range report.HostKeyAlgorithms {
-		refs = append(refs, b.addAlgorithm(algorithm{
-			name: a.Name, role: roleSignature, primitives: a.Primitives,
-		}))
-	}
-	for _, key := range report.HostKeys {
-		keyRef := b.addPublicKey(publicKey{
-			ref:       "key:" + key.SHA256Fingerprint,
-			name:      "SSH host key (" + key.KeyType + ")",
-			id:        key.SHA256Fingerprint,
-			algorithm: key.Algorithm,
-			bits:      key.Bits,
-			curve:     key.Curve,
-		})
-		refs = append(refs, keyRef)
-		if key.Certificate != nil {
-			refs = append(refs, b.addSSHCertificate(key, keyRef))
-		}
-	}
-
-	symmetricRefs, symmetricProperties := b.addSSHSymmetric(report.Encryption, report.MAC, report.Compression)
-	refs = append(refs, symmetricRefs...)
-
-	properties := []Property{{"clavesight:server-banner", report.ServerBanner}}
-	for _, marker := range report.ExtensionMarkers {
-		properties = append(properties, Property{"clavesight:ssh-feature", marker.Name + ": " + marker.Description})
-	}
-	properties = append(properties, symmetricProperties...)
-
-	version := sshVersion(report.ServerBanner)
-	b.add(Component{
-		Type:   "cryptographic-asset",
-		BOMRef: "protocol:SSH " + version,
-		Name:   "SSH " + version,
-		CryptoProperties: &CryptoProperties{
-			AssetType: "protocol",
-			ProtocolProperties: &ProtocolProperties{
-				Type:                       "ssh",
-				Version:                    version,
-				RelatedCryptographicAssets: related(refs),
-			},
-		},
-		Properties: properties,
-	})
-}
-
-// addSSHSymmetric adds an algorithm component for each SSH cipher and
-// MAC of a server or client, and returns their bom-refs, with properties
-// for the protocol component: the compression methods (not cryptography,
-// so not components) and any algorithm offered in one direction only.
-// The bom-refs name the kind ("algorithm:ssh-encryption:none"), as SSH
-// uses the name "none" both for no cipher and for no MAC.
-func (b *builder) addSSHSymmetric(encryption, macs, compression []sshreport.AlgorithmReport) ([]string, []Property) {
-	refs := []string{}
-	properties := []Property{}
-	for _, list := range []struct {
-		kind, role string
-		algorithms []sshreport.AlgorithmReport
-	}{
-		{"encryption", roleEncryption, encryption},
-		{"mac", roleMAC, macs},
-	} {
-		for _, a := range list.algorithms {
-			refs = append(refs, b.addAlgorithm(algorithm{
-				ref:  "algorithm:ssh-" + list.kind + ":" + a.Name,
-				name: a.Name, role: list.role, primitives: a.Primitives,
-			}))
-			if a.Direction != "" {
-				properties = append(properties, Property{"clavesight:ssh-" + list.kind + "-direction", a.Name + ": " + a.Direction})
-			}
-		}
-	}
-	for _, a := range compression {
-		value := a.Name + ": " + a.Description
-		if a.Direction != "" {
-			value += " (" + a.Direction + ")"
-		}
-		properties = append(properties, Property{"clavesight:ssh-compression", value})
-	}
-	return refs, properties
-}
-
-// addSSHCertificate adds an OpenSSH host certificate and returns its
-// bom-ref.
-func (b *builder) addSSHCertificate(key sshreport.HostKeyReport, keyRef string) string {
-	c := key.Certificate
-	return b.add(Component{
-		Type:   "cryptographic-asset",
-		BOMRef: "certificate:" + key.SHA256Fingerprint,
-		Name:   "SSH host certificate " + c.KeyID,
-		CryptoProperties: &CryptoProperties{
-			AssetType: "certificate",
-			CertificateProperties: &CertificateProperties{
-				SubjectName:       strings.Join(c.ValidPrincipals, ", "),
-				IssuerName:        "certificate authority key " + c.SigningKeySHA256,
-				NotValidBefore:    onlyIfTime(c.ValidAfter),
-				NotValidAfter:     onlyIfTime(c.ValidBefore),
-				CertificateFormat: "OpenSSH",
-
-				RelatedCryptographicAssets: related([]string{keyRef}),
-			},
-		},
-		Properties: []Property{{"clavesight:certificate-authority-key", keyAlgorithmName(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)}},
-	})
-}
-
-// sshVersion reads the protocol version from a banner such as
-// "SSH-2.0-OpenSSH_10.0", giving "2.0".
-func sshVersion(banner string) string {
-	parts := strings.SplitN(banner, "-", 3)
-	if len(parts) >= 2 && parts[0] == "SSH" && parts[1] != "" {
-		return parts[1]
-	}
-	return "2.0"
 }
 
 // ---------------------------------------------------------------------------

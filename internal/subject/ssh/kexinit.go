@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // This file reads the server's opening messages, which list every
 // algorithm the server is willing to use.

@@ -177,3 +177,15 @@ func KeyText(algorithm string, bits int, curve string) string {
 	}
 	return algorithm
 }
+
+// KeyAlgorithmName names a key's algorithm, for example "RSA-2048" or
+// "ECDSA-P-256".
+func KeyAlgorithmName(algorithm string, bits int, curve string) string {
+	switch {
+	case algorithm == "RSA" && bits > 0:
+		return fmt.Sprintf("RSA-%d", bits)
+	case algorithm == "ECDSA" && curve != "":
+		return "ECDSA-" + curve
+	}
+	return algorithm
+}

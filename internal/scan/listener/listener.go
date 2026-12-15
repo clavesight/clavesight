@@ -7,7 +7,7 @@
 // This is the server scan turned round. A client lists everything it
 // supports in its first message, so there is nothing to probe: each
 // connection is read once, described, and refused. The decoding is done by
-// the protocol packages (tlsscan.ScanClient and sshscan.ScanClient), using
+// the protocol packages (tlsscan.ScanClient and ssh.ScanClient), using
 // the same tables and the same security policy as the server scan.
 //
 // Clients are handled one at a time, in the order they connect. Others
@@ -36,17 +36,17 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/ikescan"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/subject/ssh"
 )
 
 // Protocol names accepted in Options.Protocol.
 const (
 	ProtocolAuto = scanner.ProtocolAuto
 	ProtocolTLS  = scanner.ProtocolTLS
-	ProtocolSSH  = scanner.ProtocolSSH
+	ProtocolSSH  = "ssh"               // the ssh subject (listening mode reads SSH clients itself)
 	ProtocolIKE  = scanner.ProtocolIKE // over UDP: see ServeIKE
 )
 
@@ -227,7 +227,7 @@ func handleClient(conn net.Conn, listeningOn string, listeningPort string, optio
 		report.TLS = tlsscan.ScanClient(reader, conn)
 	case protocol == ProtocolSSH:
 		report.Protocol = protocol
-		report.SSH = sshscan.ScanClient(reader, conn)
+		report.SSH = ssh.ScanClient(reader, conn)
 	}
 	return report
 }

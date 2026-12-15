@@ -7,13 +7,17 @@
 package list
 
 import (
+	"strings"
+
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
+	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 )
 
 var servers = []subject.Server{
+	ssh.Subject{},
 	oracle.Subject{},
 	pptp.Subject{},
 }
@@ -44,6 +48,18 @@ func Scannable(protocol string) subject.Scannable {
 func ScannableOnPort(port string) subject.Scannable {
 	for _, s := range servers {
 		if scannable, ok := s.(subject.Scannable); ok && scannable.Port() == port {
+			return scannable
+		}
+	}
+	return nil
+}
+
+// ScannableByGreeting gives the network subject whose server starts its
+// first message with this greeting, or nil. A server of that protocol
+// speaks first, so it is recognised without being asked anything.
+func ScannableByGreeting(greeting string) subject.Scannable {
+	for _, s := range servers {
+		if scannable, ok := s.(subject.Scannable); ok && scannable.Greeting() != "" && strings.HasPrefix(greeting, scannable.Greeting()) {
 			return scannable
 		}
 	}

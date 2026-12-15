@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // This file runs the SSH scan. It is the place to start reading.
 //

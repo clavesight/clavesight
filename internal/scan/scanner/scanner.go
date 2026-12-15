@@ -6,7 +6,6 @@
 // folder:
 //
 //	tlsscan    - TLS (HTTPS and other TLS services)
-//	sshscan    - SSH
 //	ikescan    - IKE (IPsec VPNs), over UDP
 //	oraclescan - Oracle Database's plain (non-TLS) Oracle Net port; Oracle's
 //	             TLS port (TCPS) is scanned by tlsscan
@@ -34,7 +33,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/ikescan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/protocols/quicscan"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/protocols/vncscan"
@@ -50,7 +48,6 @@ import (
 const (
 	ProtocolAuto = "auto"
 	ProtocolTLS  = policy.ProtocolTLS
-	ProtocolSSH  = policy.ProtocolSSH
 	ProtocolIKE  = policy.ProtocolIKE
 
 	// ProtocolVNC is VNC remote desktop, which may switch to TLS.
@@ -66,7 +63,7 @@ const (
 
 // AllProtocols lists every value Options.Protocol accepts, for help text.
 func AllProtocols() []string {
-	names := []string{ProtocolAuto, ProtocolTLS, ProtocolSSH, ProtocolIKE}
+	names := []string{ProtocolAuto, ProtocolTLS, ProtocolIKE}
 	for _, scannable := range list.Scannables() { // the protocols that are subjects
 		names = append(names, scannable.Protocol())
 	}
@@ -214,7 +211,7 @@ func Scan(options Options) (*netreport.Server, error) {
 func chooseProtocol(report *netreport.Server, options Options, address string) error {
 	// Which protocol?
 	switch {
-	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolSSH || options.Protocol == ProtocolIKE || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
+	case options.Protocol == ProtocolTLS || options.Protocol == ProtocolIKE || list.Scannable(options.Protocol) != nil || options.Protocol == ProtocolQUIC || options.Protocol == ProtocolDTLS || options.Protocol == ProtocolVNC:
 		report.Protocol = options.Protocol
 		report.ProtocolDetection = "chosen by user"
 	case starttls.IsSupported(options.Protocol):
@@ -287,9 +284,6 @@ func runScan(report *netreport.Server, options Options, address string) {
 			checkHTTPS(report, options, address)
 			checkHTTP3(report, options)
 		}
-	case ProtocolSSH:
-		s := &sshscan.Scanner{Address: address, Timeout: options.Timeout}
-		report.SSH = s.Scan()
 	case ProtocolVNC:
 		s := &vncscan.Scanner{Address: address, Host: options.Host, ServerName: options.ServerName, Timeout: options.Timeout}
 		report.VNC, report.TLS = s.Scan()
@@ -401,9 +395,6 @@ var quicLabels = map[string]string{
 // serviceLabel gives a readable name for what was scanned. The second
 // result is true if the name is only a guess from the port number.
 func serviceLabel(protocol string, startTLS string, port string) (string, bool) {
-	if protocol == ProtocolSSH {
-		return "SSH", false
-	}
 	if protocol == ProtocolVNC {
 		return "VNC remote desktop", false
 	}
@@ -443,7 +434,8 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 //
 // It connects and waits briefly to see whether the server speaks first:
 //
-//   - SSH servers send a banner starting "SSH-".
+//   - SSH servers send a banner starting "SSH-" (found through the
+//     protocols that are subjects, which say how their greeting starts).
 //   - Mail and FTP servers send a greeting: "* OK" for IMAP, "+OK" for POP3,
 //     and a "220" line for SMTP and FTP (told apart by the words in it, and
 //     LMTP by the words or by port 24). NNTP greets with "200" or "201",
@@ -499,8 +491,8 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 		return ProtocolTLS, "", "detected automatically (the server sent a TLS alert as soon as it was connected to)", nil
 	case strings.HasPrefix(greeting, "RFB "):
 		return ProtocolVNC, "", fromGreeting, nil
-	case strings.HasPrefix(greeting, "SSH-"):
-		return ProtocolSSH, "", fromGreeting, nil
+	case list.ScannableByGreeting(greeting) != nil:
+		return list.ScannableByGreeting(greeting).Protocol(), "", fromGreeting, nil
 	case isMySQL(buffer[:n]):
 		return ProtocolTLS, starttls.MySQL, mysqlDetection(buffer[:n]), nil
 	case strings.HasPrefix(greeting, "* OK"):

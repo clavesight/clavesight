@@ -29,7 +29,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshscan"
+	sshsubject "github.com/clavesight/clavesight/internal/subject/ssh"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -173,7 +173,7 @@ func readAuthorizedKeysFile(root, user, path string) ([]authorizedKey, error) {
 			keys = append(keys, key)
 			continue
 		}
-		described, ok := sshscan.ParsePublicKeyBlob(publicKey.Marshal())
+		described, ok := sshsubject.ParsePublicKeyBlob(publicKey.Marshal())
 		if !ok {
 			key.algorithm = "not understood"
 		} else {

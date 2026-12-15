@@ -1,0 +1,322 @@
+package ssh
+
+// This file makes SSH a subject (see package subject): everything about
+// an SSH server except how a report is laid out is here. The scan itself
+// is in scan.go. SSH clients that connect to listening mode are read by
+// client.go; they are not a subject yet, but they use the pieces that are
+// shared with the server and are exported below (JudgeSymmetric,
+// SymmetricAssets, KeyExchangeAnswer).
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/judge/pqc"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
+)
+
+// Name is the subject's name: the key of its verdicts in the JSON, and
+// the name a policy file gives its algorithm rules under.
+const Name = "ssh"
+
+// Subject is SSH as a subject. It holds nothing: every method works on the
+// report it is given.
+type Subject struct{}
+
+var (
+	_ subject.Server    = Subject{}
+	_ subject.Scannable = Subject{}
+	_ subject.Ranked    = Subject{}
+)
+
+func (Subject) Name() string { return Name }
+
+func (Subject) Present(report *netreport.Server) bool { return report.SSH != nil }
+
+// The protocol: how an SSH server is found and scanned. A server speaks
+// first, with a banner that starts "SSH-", so no port is guessed.
+
+func (Subject) Protocol() string         { return "ssh" }
+func (Subject) Service() string          { return "SSH" }
+func (Subject) Port() string             { return "" }
+func (Subject) Greeting() string         { return "SSH-" }
+func (Subject) AlgorithmNames() []string { return sshreport.AllAlgorithmNames() }
+
+func (Subject) Scan(report *netreport.Server, address string, timeout time.Duration) {
+	s := &Scanner{Address: address, Timeout: timeout}
+	report.SSH = s.Scan()
+}
+
+// BestFirst is the order the findings are listed in, whatever order the
+// server sent its lists in.
+func (Subject) BestFirst() []string { return sshreport.BestFirst() }
+
+// Judge classifies everything in the report: each key exchange method,
+// host key algorithm, cipher and MAC, and each host key with the
+// certificate authority key of its certificate, if it has one.
+func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.Findings) {
+	ssh := report.SSH
+	classify := func(use, category, name string, primitives []string) judgement.Verdict {
+		verdict := c.ClassifyAs(Name, use, name, primitives)
+		f.Note(category, name, verdict)
+		return verdict
+	}
+
+	for i := range ssh.KeyExchange {
+		a := &ssh.KeyExchange[i]
+		verdict := classify(subject.UseKeyExchange, "Key exchange", a.Name, a.Primitives)
+		f.Judge(sshreport.PartKeyExchange, a.Name, verdict)
+	}
+	for i := range ssh.HostKeyAlgorithms {
+		a := &ssh.HostKeyAlgorithms[i]
+		verdict := classify(subject.UseEndEntity, "Host key algorithm", a.Name, a.Primitives)
+		f.Judge(sshreport.PartHostKeyAlgorithm, a.Name, verdict)
+	}
+	JudgeSymmetric(c, f, ssh.Encryption, ssh.MAC)
+	for i := range ssh.HostKeys {
+		k := &ssh.HostKeys[i]
+		verdict := classify(subject.UseEndEntity, "Host key", certinfo.KeyText(k.Algorithm, k.Bits, k.Curve), certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		f.Judge(sshreport.PartHostKey, k.SHA256Fingerprint, verdict)
+
+		// An OpenSSH host certificate is signed by a certificate
+		// authority's key, which clients trust directly, as a root.
+		if cert := k.Certificate; cert != nil {
+			verdict := classify(subject.UseCertificateAuthorityRoot, "Host certificate authority key",
+				certinfo.KeyText(cert.SigningKeyAlgorithm, cert.SigningKeyBits, cert.SigningKeyCurve)+" "+cert.SigningKeySHA256,
+				certinfo.KeyPrimitives(cert.SigningKeyAlgorithm, cert.SigningKeyBits, cert.SigningKeyCurve))
+			f.Judge(sshreport.PartHostCAKey, cert.SigningKeySHA256, verdict)
+		}
+	}
+}
+
+// JudgeSymmetric classifies the ciphers and MACs of an SSH server or
+// client, as "Encryption" and "Integrity" findings (the names IKE uses for
+// the same things). Compression is not cryptography and is not classified.
+func JudgeSymmetric(c subject.Classifier, f subject.Findings, encryption, macs []sshreport.AlgorithmReport) {
+	for _, list := range []struct {
+		category   string
+		part       string
+		algorithms []sshreport.AlgorithmReport
+	}{
+		{"Encryption", sshreport.PartEncryption, encryption},
+		{"Integrity", sshreport.PartMAC, macs},
+	} {
+		for i := range list.algorithms {
+			a := &list.algorithms[i]
+			verdict := c.ClassifyAs(Name, "", a.Name, a.Primitives)
+			f.Judge(list.part, a.Name, verdict)
+			f.Note(list.category, a.Name, verdict)
+		}
+	}
+}
+
+// Summary works out the two summary lines. SSH has no post-quantum host
+// keys yet, but they are looked for all the same.
+func (Subject) Summary(report *netreport.Server) subject.Summary {
+	ssh := report.SSH
+	names, classicalAccepted := []string{}, false
+	for _, kex := range ssh.KeyExchange {
+		if pqc.HasKEM(kex.Primitives) {
+			names = append(names, kex.Name)
+		} else {
+			classicalAccepted = true
+		}
+	}
+	if len(names) == 0 {
+		if len(ssh.KeyExchange) == 0 {
+			return subject.Summary{Harvest: "unknown (no key exchange list was read)", Status: "unknown"}
+		}
+		return subject.Summary{Harvest: "exposed (no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+	}
+	post, classicalSig := false, false
+	for _, algorithm := range ssh.HostKeyAlgorithms {
+		if subject.IsPostQuantumSignature(algorithm.Primitives) {
+			post = true
+		} else {
+			classicalSig = true
+		}
+	}
+	return subject.Decide(names, classicalAccepted, post, classicalSig, "host key is classical")
+}
+
+// Readiness answers for the key exchange list.
+func (Subject) Readiness(report *netreport.Server) subject.Answer {
+	return KeyExchangeAnswer(report.SSH.KeyExchange)
+}
+
+// KeyExchangeAnswer answers whether an SSH key exchange list has a
+// post-quantum method (ML-KEM or sntrup761), for a server or a client.
+func KeyExchangeAnswer(algorithms []sshreport.AlgorithmReport) subject.Answer {
+	names := []string{}
+	for _, algorithm := range algorithms {
+		if pqc.HasKEM(algorithm.Primitives) {
+			names = append(names, algorithm.Name)
+		}
+	}
+	if len(names) > 0 {
+		return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + strings.Join(names, ", ")}
+	}
+	if len(algorithms) == 0 {
+		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its key exchange list could not be read"}
+	}
+	return subject.Answer{Answer: hostreport.ReadyNo, Why: "no post-quantum key exchange (ML-KEM or sntrup761) offered"}
+}
+
+// Draw writes every section of the SSH report, with the findings that
+// matter most first.
+func (Subject) Draw(report *netreport.Server, v *judgement.Report, d subject.Drawing) {
+	ssh := report.SSH
+	d.Gap()
+	d.Table(0, [][]string{{"Server banner:", d.NoneIfEmpty(ssh.ServerBanner)}})
+	d.Summary(Subject{}.Summary(report))
+	d.Findings(v, ssh.Problems)
+
+	d.Section("KEY EXCHANGE", "")
+	layout.SSHKeyExchange(d, ssh.KeyExchange, v)
+
+	layout.SSHSymmetric(d, ssh.Encryption, ssh.MAC, ssh.Compression, v)
+
+	d.Section("HOST KEY ALGORITHMS", "")
+	layout.SSHHostKeyAlgorithms(d, ssh.HostKeyAlgorithms, v)
+
+	d.Section("PROTOCOL FEATURES SIGNALLED", "")
+	layout.SSHFeatures(d, ssh.ExtensionMarkers)
+
+	d.Section("HOST KEYS", "")
+	if len(ssh.HostKeys) == 0 {
+		d.Note("(none found)")
+	}
+	for i, key := range ssh.HostKeys {
+		d.Subheading(fmt.Sprintf("Host key %d", i+1))
+		rows := [][]string{
+			{"Type:", key.KeyType},
+			{"Key:", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve) + d.VerdictSuffix(v.Of(sshreport.PartHostKey, key.SHA256Fingerprint))},
+			{"Fingerprint:", key.SHA256Fingerprint},
+			{"Used for:", strings.Join(key.UsedFor, ", ")},
+		}
+		if key.Certificate != nil {
+			c := key.Certificate
+			rows = append(rows,
+				[]string{"Certificate ID:", c.KeyID},
+				[]string{"Certificate serial:", fmt.Sprint(c.Serial)},
+				[]string{"Valid for names:", d.NoneIfEmpty(strings.Join(c.ValidPrincipals, ", "))},
+				[]string{"Valid:", c.ValidAfter + " to " + c.ValidBefore},
+				[]string{"Signed by key:", certinfo.KeyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve) + ", " + c.SigningKeySHA256 +
+					d.VerdictSuffix(v.Of(sshreport.PartHostCAKey, c.SigningKeySHA256))},
+			)
+		}
+		d.Table(4, rows)
+	}
+
+	d.Notes(ssh.Notes, v)
+	d.Problems(ssh.Problems)
+}
+
+// AddToCBOM adds one protocol component for SSH, with its key exchange
+// methods, host key algorithms, host keys, ciphers and MACs.
+func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
+	ssh := report.SSH
+	var assets []subject.Asset
+	for _, kex := range ssh.KeyExchange {
+		assets = append(assets, subject.Algorithm{Name: kex.Name, Role: subject.KeyExchange, Primitives: kex.Primitives})
+	}
+	for _, a := range ssh.HostKeyAlgorithms {
+		assets = append(assets, subject.Algorithm{Name: a.Name, Role: subject.Signature, Primitives: a.Primitives})
+	}
+	for _, key := range ssh.HostKeys {
+		k := subject.Key{
+			Ref:       "key:" + key.SHA256Fingerprint,
+			Name:      "SSH host key (" + key.KeyType + ")",
+			ID:        key.SHA256Fingerprint,
+			Algorithm: key.Algorithm,
+			Bits:      key.Bits,
+			Curve:     key.Curve,
+		}
+		if c := key.Certificate; c != nil {
+			k.Certificate = &subject.Certificate{
+				Ref:        "certificate:" + key.SHA256Fingerprint,
+				Name:       "SSH host certificate " + c.KeyID,
+				Subject:    strings.Join(c.ValidPrincipals, ", "),
+				Issuer:     "certificate authority key " + c.SigningKeySHA256,
+				NotBefore:  c.ValidAfter,
+				NotAfter:   c.ValidBefore,
+				Format:     "OpenSSH",
+				Properties: []subject.Property{{Name: "clavesight:certificate-authority-key", Value: certinfo.KeyAlgorithmName(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)}},
+			}
+		}
+		assets = append(assets, k)
+	}
+	symmetric, symmetricProperties := SymmetricAssets(ssh.Encryption, ssh.MAC, ssh.Compression)
+	assets = append(assets, symmetric...)
+
+	properties := []subject.Property{{Name: "clavesight:server-banner", Value: ssh.ServerBanner}}
+	for _, marker := range ssh.ExtensionMarkers {
+		properties = append(properties, subject.Property{Name: "clavesight:ssh-feature", Value: marker.Name + ": " + marker.Description})
+	}
+	properties = append(properties, symmetricProperties...)
+
+	version := Version(ssh.ServerBanner)
+	b.AddProtocol(subject.ProtocolComponent{
+		Ref:        "protocol:SSH " + version,
+		Name:       "SSH " + version,
+		Kind:       "ssh",
+		Version:    version,
+		Properties: properties,
+		Assets:     assets,
+	})
+	b.AddNotes(ssh.Notes, ssh.Problems)
+}
+
+// SymmetricAssets gives an algorithm for each SSH cipher and MAC of a
+// server or client, and properties for the protocol component: the
+// compression methods (not cryptography, so not algorithms) and any
+// algorithm offered in one direction only. Their references name the kind
+// ("algorithm:ssh-encryption:none"), as SSH uses the name "none" both for
+// no cipher and for no MAC.
+func SymmetricAssets(encryption, macs, compression []sshreport.AlgorithmReport) ([]subject.Asset, []subject.Property) {
+	var assets []subject.Asset
+	var properties []subject.Property
+	for _, list := range []struct {
+		kind       string
+		role       subject.Role
+		algorithms []sshreport.AlgorithmReport
+	}{
+		{"encryption", subject.Encryption, encryption},
+		{"mac", subject.MAC, macs},
+	} {
+		for _, a := range list.algorithms {
+			assets = append(assets, subject.Algorithm{
+				Ref:  "algorithm:ssh-" + list.kind + ":" + a.Name,
+				Name: a.Name, Role: list.role, Primitives: a.Primitives,
+			})
+			if a.Direction != "" {
+				properties = append(properties, subject.Property{Name: "clavesight:ssh-" + list.kind + "-direction", Value: a.Name + ": " + a.Direction})
+			}
+		}
+	}
+	for _, a := range compression {
+		value := a.Name + ": " + a.Description
+		if a.Direction != "" {
+			value += " (" + a.Direction + ")"
+		}
+		properties = append(properties, subject.Property{Name: "clavesight:ssh-compression", Value: value})
+	}
+	return assets, properties
+}
+
+// Version reads the protocol version from a banner such as
+// "SSH-2.0-OpenSSH_10.0", giving "2.0".
+func Version(banner string) string {
+	parts := strings.SplitN(banner, "-", 3)
+	if len(parts) >= 2 && parts[0] == "SSH" && parts[1] != "" {
+		return parts[1]
+	}
+	return "2.0"
+}

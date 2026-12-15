@@ -6,6 +6,7 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject/layout"
 	"io"
 	"strings"
 
@@ -190,28 +191,16 @@ func writeSSHClient(text *document, report *sshreport.ClientReport, v *judgement
 
 	section(text, "KEY EXCHANGE")
 	clientOrderNote(text)
-	rows := [][]string{}
-	for _, kex := range report.KeyExchange {
-		rows = append(rows, []string{kex.Name, kex.Type, kex.Description, verdictText(v.Of(sshreport.PartKeyExchange, kex.Name))})
-	}
-	namedTable(text, 2, sshKexColumns, rows)
+	layout.SSHKeyExchange(drawing{text}, report.KeyExchange, v)
 
-	writeSSHSymmetric(text, report.Encryption, report.MAC, report.Compression, v)
+	layout.SSHSymmetric(drawing{text}, report.Encryption, report.MAC, report.Compression, v)
 
 	section(text, "HOST KEY ALGORITHMS")
 	note(text, "The kinds of host key the client accepts, in its order of preference.")
-	rows = [][]string{}
-	for _, algorithm := range report.HostKeyAlgorithms {
-		rows = append(rows, []string{algorithm.Name, algorithm.Description, verdictText(v.Of(sshreport.PartHostKeyAlgorithm, algorithm.Name))})
-	}
-	namedTable(text, 2, sshHostKeyColumns, rows)
+	layout.SSHHostKeyAlgorithms(drawing{text}, report.HostKeyAlgorithms, v)
 
 	section(text, "PROTOCOL FEATURES SIGNALLED")
-	rows = [][]string{}
-	for _, marker := range report.ExtensionMarkers {
-		rows = append(rows, []string{marker.Name, marker.Description})
-	}
-	namedTable(text, 2, sshFeatureColumns, rows)
+	layout.SSHFeatures(drawing{text}, report.ExtensionMarkers)
 
 	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
 	writeList(text, "PROBLEMS", "", report.Problems)

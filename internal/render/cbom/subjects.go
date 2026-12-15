@@ -36,12 +36,8 @@ func (b *builder) AddProtocol(p subject.ProtocolComponent) {
 			protocol.IKEv2TransformTypes = transforms
 		}
 	}
-	for _, a := range p.KeyExchange {
-		refs = append(refs, b.addAlgorithm(algorithm{ref: a.Ref, name: a.Name, role: roleKeyExchange, primitives: a.Primitives}))
-	}
-	if p.Kind == "ike" || len(p.KeyExchange) > 0 {
-		protocol.RelatedCryptographicAssets = related(refs)
-	}
+	refs = append(refs, b.addAssets(p.Assets)...)
+	protocol.RelatedCryptographicAssets = related(refs)
 
 	properties := []Property{}
 	for _, property := range p.Properties {
@@ -55,6 +51,61 @@ func (b *builder) AddProtocol(p subject.ProtocolComponent) {
 		CryptoProperties: &CryptoProperties{
 			AssetType:          "protocol",
 			ProtocolProperties: protocol,
+		},
+		Properties: properties,
+	})
+}
+
+// addAssets adds a component for each algorithm and key a subject
+// describes (and the certificate of a key), and returns their references
+// in order.
+func (b *builder) addAssets(assets []subject.Asset) []string {
+	refs := []string{}
+	for _, asset := range assets {
+		switch a := asset.(type) {
+		case subject.Algorithm:
+			refs = append(refs, b.addAlgorithm(algorithm{ref: a.Ref, name: a.Name, role: roleOf[a.Role], primitives: a.Primitives}))
+		case subject.Key:
+			keyRef := b.addPublicKey(publicKey{ref: a.Ref, name: a.Name, id: a.ID, algorithm: a.Algorithm, bits: a.Bits, curve: a.Curve})
+			refs = append(refs, keyRef)
+			if c := a.Certificate; c != nil {
+				refs = append(refs, b.addSubjectCertificate(*c, keyRef))
+			}
+		}
+	}
+	return refs
+}
+
+// roleOf is how the CBOM names each role a subject gives an algorithm.
+var roleOf = map[subject.Role]string{
+	subject.KeyExchange: roleKeyExchange,
+	subject.Signature:   roleSignature,
+	subject.Encryption:  roleEncryption,
+	subject.MAC:         roleMAC,
+}
+
+// addSubjectCertificate adds the certificate of a key a subject found,
+// pointing at the key, and returns its bom-ref.
+func (b *builder) addSubjectCertificate(c subject.Certificate, keyRef string) string {
+	properties := []Property{}
+	for _, property := range c.Properties {
+		properties = append(properties, Property{property.Name, property.Value})
+	}
+	return b.add(Component{
+		Type:   "cryptographic-asset",
+		BOMRef: c.Ref,
+		Name:   c.Name,
+		CryptoProperties: &CryptoProperties{
+			AssetType: "certificate",
+			CertificateProperties: &CertificateProperties{
+				SubjectName:       c.Subject,
+				IssuerName:        c.Issuer,
+				NotValidBefore:    onlyIfTime(c.NotBefore),
+				NotValidAfter:     onlyIfTime(c.NotAfter),
+				CertificateFormat: c.Format,
+
+				RelatedCryptographicAssets: related([]string{keyRef}),
+			},
 		},
 		Properties: properties,
 	})

@@ -1,4 +1,4 @@
-package sshscan
+package ssh
 
 // This file collects the server's host keys.
 //
