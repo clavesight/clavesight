@@ -58,7 +58,7 @@ func (Client) Paths(report *hostreport.Report) []string {
 // subject.Showing).
 func (Client) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"SSH host certificate authority key in "},
-		Contains: []string{" allows SSH client key exchange: "}}
+		Contains: []string{" allows SSH client key exchange: ", " allows SSH client cipher: ", " allows SSH client MAC: "}}
 }
 
 // ReadinessProtocol is empty: the client's part counts towards the SSH

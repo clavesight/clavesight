@@ -57,7 +57,8 @@ func (Server) Paths(report *hostreport.Report) []string {
 // subject.Showing).
 func (Server) Shown() subject.Shown {
 	return subject.Shown{Starts: []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ", "SSH authorized keys of "},
-		Contains: []string{" allows SSH server key exchange: ", " allows SSH server host key algorithm: "}}
+		Contains: []string{" allows SSH server key exchange: ", " allows SSH server host key algorithm: ",
+			" allows SSH server cipher: ", " allows SSH server MAC: "}}
 }
 
 // ReadinessProtocol is empty: the server's part counts towards the SSH

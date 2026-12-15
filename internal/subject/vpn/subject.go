@@ -40,11 +40,18 @@ const (
 type Subject struct{}
 
 var (
-	_ subject.Host   = Subject{}
-	_ subject.Pathed = Subject{}
+	_ subject.Host    = Subject{}
+	_ subject.Pathed  = Subject{}
+	_ subject.Showing = Subject{}
 )
 
 func (Subject) Name() string { return Name }
+
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Subject) Shown() subject.Shown {
+	return subject.Shown{Contains: []string{" allows strongSwan key exchange: ", " allows Libreswan key exchange: ", " uses WireGuard key exchange: "}}
+}
 
 // Paths are the files and folders the findings are at (see
 // subject.Pathed).

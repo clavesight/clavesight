@@ -58,14 +58,18 @@ var hostSamples = []hostSample{
 			KexSetting: "ecdh-sha2-nistp256", KexSetIn: "/etc/ssh/sample_sshd_config",
 			KeyExchange:       []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
 			HostKeyAlgorithms: []hostreport.Algorithm{},
+			CiphersSetting:    "3des-cbc", CiphersSetIn: "/etc/ssh/sample_sshd_config", Ciphers: []hostreport.Algorithm{{Name: "3des-cbc", Primitives: []string{"3DES"}}},
+			MACsSetting: "hmac-md5", MACsSetIn: "/etc/ssh/sample_sshd_config", MACs: []hostreport.Algorithm{{Name: "hmac-md5", Primitives: []string{"MD5"}}},
 		}}
 	}},
 	{"openssh-client", "/etc/ssh/sample_config", func(r *hostreport.Report) {
 		r.SSHClients = []hostreport.SSHClient{{
 			Path: "/etc/ssh/sample_config", Files: []string{"/etc/ssh/sample_config"}, Program: "/usr/bin/ssh", Version: "8.7",
 			KexSetting: "ecdh-sha2-nistp256", KexSetIn: "/etc/ssh/sample_config",
-			KeyExchange: []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
-			Overrides:   []hostreport.SSHClientOverride{},
+			KeyExchange:    []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
+			Overrides:      []hostreport.SSHClientOverride{},
+			CiphersSetting: "3des-cbc", CiphersSetIn: "/etc/ssh/sample_config", Ciphers: []hostreport.Algorithm{{Name: "3des-cbc", Primitives: []string{"3DES"}}},
+			MACsSetting: "hmac-md5", MACsSetIn: "/etc/ssh/sample_config", MACs: []hostreport.Algorithm{{Name: "hmac-md5", Primitives: []string{"MD5"}}},
 		}}
 	}},
 	{"schannel", "Windows build 26100", func(r *hostreport.Report) {
@@ -144,10 +148,14 @@ var hostSamples = []hostSample{
 		r.VPN = &hostreport.VPNSettings{
 			IPsec: []hostreport.IPsecConnection{{
 				Software: "strongSwan", Name: "office", File: "/etc/swanctl/swanctl.conf", IKEVersion: "IKEv2",
+				Proposals: "aes256-sha256-modp2048", ProposalsSetIn: "/etc/swanctl/swanctl.conf",
 				KeyExchange: []ikereport.AlgorithmReport{ikereport.DescribeKeyExchange(14)},
 				PostQuantum: hostreport.ReadyNo, Why: "no ML-KEM in its proposals",
 			}},
-			WireGuard: []hostreport.WireGuardTunnel{},
+			WireGuard: []hostreport.WireGuardTunnel{{
+				Name: "wg0", File: "/etc/wireguard/wg0.conf", Source: "wg-quick", Peers: 1,
+				KeyExchange: []hostreport.Algorithm{{Name: "Curve25519", Primitives: []string{"X25519"}}},
+			}},
 		}
 	}},
 }
@@ -236,6 +244,27 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			}
 			if parts == 0 && !noReadiness[sample.subject] {
 				t.Error("readiness: the subject gave no part")
+			}
+		})
+	}
+}
+
+// TestFindingsAreNotListedTwice checks that a finding a subject shows in its
+// own section is not listed again under OTHER NON-COMPLIANT FINDINGS
+// (subject.Showing).
+func TestFindingsAreNotListedTwice(t *testing.T) {
+	for _, sample := range hostSamples {
+		t.Run(sample.subject, func(t *testing.T) {
+			report := emptyHost()
+			sample.fill(report)
+			report.PQReadiness = hostscan.Assess(report)
+			report.Verdicts = policy.Default().JudgeHost(report)
+			var text bytes.Buffer
+			if err := output.WriteHostText(&text, report); err != nil {
+				t.Fatal(err)
+			}
+			if _, again, found := strings.Cut(text.String(), "OTHER NON-COMPLIANT FINDINGS"); found {
+				t.Errorf("findings listed a second time:%s", again)
 			}
 		})
 	}

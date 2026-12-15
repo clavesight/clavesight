@@ -104,7 +104,7 @@ var offered = map[string]map[string][]string{
 		"crypto-policy":        {"Described", "Showing"},
 		"openssh-server":       {"Described", "Pathed", "Showing", "Stacked"},
 		"openssh-client":       {"Described", "Pathed", "Showing", "Stacked"},
-		"vpn":                  {"Pathed"},
+		"vpn":                  {"Pathed", "Showing"},
 		"schannel":             {"Showing", "Stacked"},
 		"dotnet-framework":     {"Described", "BeforeSearch", "Stacked"},
 		"winhttp":              {"Stacked"},
