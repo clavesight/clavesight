@@ -16,7 +16,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 
 // WriteHostText writes one host report as plain text.
@@ -94,7 +93,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	drawHosts(&text, report, subject.PlaceUsual)
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
 	drawHosts(&text, report, subject.PlaceAfterConfigs)
-	writeCertificates(&text, report.Certificates, report.Verdicts)
 	writeCertificateFiles(&text, report)
 	writeStoreCertificates(&text, report)
 	writeKeyFiles(&text, report.KeyFiles, report.Verdicts)
@@ -373,107 +371,6 @@ func addressText(m hostreport.Machine) string {
 		list = append(list, address)
 	}
 	return strings.Join(list, ", ")
-}
-
-// writeCertificates lists the machine's own certificates: each with its
-// key, signature, where its private key is and whether it is post-quantum.
-func writeCertificates(text *document, certificates []hostreport.MachineCertificate, v *judgement.Report) {
-	if len(certificates) == 0 {
-		return
-	}
-	heading(text, "MACHINE CERTIFICATES")
-	explain(text, "The certificates that identify this machine, such as those of its web, mail or remote desktop servers.")
-	for _, c := range certificates {
-		title := c.Subject
-		if c.FriendlyName != "" {
-			title += " (" + c.FriendlyName + ")"
-		}
-		subheading(text, title)
-		rows := [][]string{
-			{"Store:", c.Store + " (" + certificateOwner(c) + ")"},
-			{"Issuer:", c.Issuer},
-			{"Valid:", formatDate(c.NotBefore) + " to " + formatDate(c.NotAfter)},
-		}
-		if c.Expired {
-			rows[2][1] += " (expired: not judged)"
-		}
-		if len(c.Uses) > 0 {
-			rows = append(rows, []string{"Uses:", strings.Join(c.Uses, ", ")})
-		}
-		// An expired certificate is not judged, nor are its issuers, though
-		// another certificate may share one of them.
-		judged := v
-		if c.Expired {
-			judged = nil
-		}
-		key := c.PublicKey
-		rows = append(rows, []string{"Key:", keyText(key.Algorithm, key.Bits, key.Curve) + withVerdict(judged.Of(hostreport.PartMachineKey, c.SHA256Fingerprint))})
-		if c.SelfSigned {
-			rows = append(rows, []string{"Signature:", "self-signed"})
-		} else {
-			rows = append(rows, []string{"Signature:", certinfo.SignatureName(c.SignatureAlgorithm) + withVerdict(judged.Of(hostreport.PartMachineSignature, c.SHA256Fingerprint))})
-		}
-		for _, link := range c.Chain {
-			what := "intermediate"
-			if link.Root {
-				what = "root"
-			}
-			// A root's key is judged under TRUST STORES, and its own
-			// signature is not relied on; an intermediate's key and
-			// signature are judged here.
-			keyWords := keyText(link.PublicKey.Algorithm, link.PublicKey.Bits, link.PublicKey.Curve)
-			signature := certinfo.SignatureName(link.SignatureAlgorithm)
-			if !link.Root {
-				keyWords += withVerdict(judged.Of(link.KeyPart(), link.SHA256Fingerprint))
-				signature += withVerdict(judged.Of(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint))
-			}
-			rows = append(rows, []string{"Issuer above:", link.Subject + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
-		}
-		if !c.ChainComplete && !c.SelfSigned {
-			rows = append(rows, []string{"Chain:", "incomplete: the next issuer is not in this machine's stores"})
-		}
-		for _, s := range c.UsedBy {
-			rows = append(rows, []string{"Used by:", s.Service + " (named in " + s.Config + ")" + serviceUseText(s)})
-		}
-		rows = append(rows, []string{"Private key:", c.KeyLocation + providerText(c.KeyProvider)})
-		rows = append(rows, []string{"Post-quantum:", answerText(c.PostQuantum) + " (" + c.Why + ")"})
-		table(text, 4, rows)
-	}
-}
-
-// serviceUseText says whether a service was running: " - listening on 443,
-// 80", " - running", " - not running", or nothing if that was not checked.
-func serviceUseText(s hostreport.CertificateService) string {
-	switch s.Use {
-	case hostreport.UseListening:
-		ports := []string{}
-		for _, port := range s.Ports {
-			ports = append(ports, strconv.Itoa(port))
-		}
-		return " - listening on " + strings.Join(ports, ", ")
-	case hostreport.UseRunning:
-		return " - running"
-	case hostreport.UseNotSeen:
-		return " - not running"
-	}
-	return ""
-}
-
-// providerText is " (provider)", or nothing.
-func providerText(provider string) string {
-	if provider == "" {
-		return ""
-	}
-	return " (" + provider + ")"
-}
-
-// certificateOwner says whose a certificate is: the account, or the running
-// container it is in.
-func certificateOwner(c hostreport.MachineCertificate) string {
-	if c.Container != "" {
-		return "in " + c.Container
-	}
-	return c.Owner
 }
 
 // upperFirst gives a phrase a capital first letter, to start a sentence.

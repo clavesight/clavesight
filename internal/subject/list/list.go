@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/installed"
 	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/libraries"
+	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
@@ -90,6 +91,9 @@ var hosts = []subject.Host{
 	dotnet.Subject{},
 	winhttp.Subject{},
 	wincrypto.Subject{},
+	// The machine's certificates come last: their readiness parts always
+	// followed every other subject's.
+	machinecerts.Subject{},
 }
 
 // Servers are the network protocols that are subjects, in report order.

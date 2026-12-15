@@ -1,7 +1,6 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -33,22 +32,12 @@ type collection struct {
 	// out, by why (the left... reasons in diskcerts.go).
 	inventoryFiles   []string
 	inventoryLeftOut map[string]int
-
-	// containerRuns are the programs running in each container whose
-	// certificates were read (certificates.go), by the container's name,
-	// so a certificate there can say whether its service runs.
-	containerRuns map[string]*running.Result
-
-	// serviceSigns are, for each of the report's certificates in order,
-	// how to tell whether each of its services runs (certificates.go).
-	serviceSigns [][]serviceSigns
 }
 
 // newCollection makes an empty collection, its maps ready to fill.
 func newCollection() *collection {
 	return &collection{
 		inventoryLeftOut: map[string]int{},
-		containerRuns:    map[string]*running.Result{},
 		notes:            map[string][]string{},
 		kept:             map[string]any{},
 	}

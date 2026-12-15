@@ -125,7 +125,6 @@ func Scan(options Options) *hostreport.Report {
 		}
 	}
 	trusted := truststore.Pool(found)
-	collectCertificates(report, found, options.root, trusted, started)     // certificates.go
 	collectCertificateFiles(report, found, options.root, trusted, started) // diskcerts.go: needs both
 	collectStoreCertificates(report, trusted, started)                     // storecerts.go: Windows only
 	collectPackages(report)
@@ -147,7 +146,11 @@ func Scan(options Options) *hostreport.Report {
 	if options.root == "/" || options.root == "" {
 		processes = collectRunning(report)
 	}
-	markServiceUse(report, found.serviceSigns, found.containerRuns, processes) // certificates.go: whether each certificate's service runs
+	for _, s := range list.Hosts() { // whether what each found is in use (a certificate's service)
+		if marking, ok := s.(subject.AfterRunning); ok {
+			marking.MarkUse(report, found, processes)
+		}
+	}
 	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
 	if processes != nil {
 		recordUse(report, watchedFiles(report), *processes) // inuse.go

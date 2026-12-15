@@ -37,6 +37,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/keyfiles"
+	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
@@ -277,7 +278,7 @@ func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyTex
 		Path: path, Owner: owner, Format: format,
 		Subject: c.Subject.String(), Issuer: c.Issuer.String(),
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
-		SelfSigned: isSelfSigned(c), CA: c.IsCA,
+		SelfSigned: machinecerts.IsSelfSigned(c), CA: c.IsCA,
 		SHA256Fingerprint: truststore.Fingerprint(c), SerialNumber: c.SerialNumber.Text(16),
 		PublicKey: &key, SignatureAlgorithm: certinfo.SignatureAlgorithmName(c),
 		PrivateKey: keyText,
