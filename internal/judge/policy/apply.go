@@ -16,7 +16,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
@@ -720,27 +719,6 @@ func (p *Policy) ApplyVNC(report *vncreport.Report) *judgement.Report {
 }
 
 // ---------------------------------------------------------------------------
-// Oracle Net
-// ---------------------------------------------------------------------------
-
-// OracleAlgorithmName is the name the Oracle Net result is classified
-// under, and the name to use for it in a policy file's "algorithms" part.
-const OracleAlgorithmName = "Oracle Net without TLS"
-
-// ApplyOracle classifies an Oracle Net report. There is only one thing to
-// classify, and only if a listener was found: the port's encryption,
-// which is Native Network Encryption or none.
-func (p *Policy) ApplyOracle(report *oraclereport.Report) *judgement.Report {
-	f := &findings{judged: &judgement.Report{}}
-	if report.ListenerDetected {
-		verdict := p.Classify(ProtocolOracle, OracleAlgorithmName, report.Primitives)
-		f.judge(oraclereport.PartOracleNet, oraclereport.ItemOracleNet, verdict)
-		f.note("Encryption", OracleAlgorithmName, verdict)
-	}
-	return f.finish()
-}
-
-// ---------------------------------------------------------------------------
 // Helpers for the above
 // ---------------------------------------------------------------------------
 
@@ -843,9 +821,6 @@ func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts
 	}
 	if report.IKE != nil {
 		verdicts.IKE = p.ApplyIKE(report.IKE)
-	}
-	if report.Oracle != nil {
-		verdicts.Oracle = p.ApplyOracle(report.Oracle)
 	}
 	// The protocols that are subjects judge themselves.
 	for _, s := range list.Servers() {

@@ -1,4 +1,4 @@
-// Package oraclescan checks an Oracle Database listener on its plain,
+// Package oracle checks an Oracle Database listener on its plain,
 // non-TLS port (usually 1521).
 //
 // Oracle Net (also called TNS) on that port does not use TLS. Connections
@@ -20,7 +20,7 @@
 // which a scanner cannot discover, so the report says "either". The
 // security policy classifies the result through the primitive "Oracle-NNE"
 // (see registry.go), much as the IKE scanner handles IKEv1.
-package oraclescan
+package oracle
 
 import (
 	"encoding/binary"

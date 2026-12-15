@@ -52,8 +52,6 @@ func knownAlgorithmNames(protocol string) []string {
 		return ikereport.AllAlgorithmNames()
 	case ProtocolVNC:
 		return vncreport.AllAlgorithmNames()
-	case ProtocolOracle:
-		return []string{OracleAlgorithmName}
 	}
 	// A protocol that is a subject gives its own names.
 	if scannable := list.Scannable(protocol); scannable != nil {

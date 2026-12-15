@@ -11,7 +11,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
@@ -54,9 +53,6 @@ func Build(report *netreport.Server) *BOM {
 	case report.IKE != nil:
 		b.addIKE(report.IKE)
 		b.addNotes(report.IKE.Notes, report.IKE.Problems)
-	case report.Oracle != nil:
-		b.addOracle(report.Oracle)
-		b.addNotes(report.Oracle.Notes, report.Oracle.Problems)
 	default:
 		// The protocols that are subjects add themselves.
 		for _, s := range list.Servers() {
@@ -898,45 +894,6 @@ func (b *builder) addVNC(report *vncreport.Report) {
 		CryptoProperties: &CryptoProperties{
 			AssetType:          "protocol",
 			ProtocolProperties: &ProtocolProperties{Type: "other", RelatedCryptographicAssets: related(references)},
-		},
-		Properties: properties,
-	})
-}
-
-// ---------------------------------------------------------------------------
-// Oracle Net
-// ---------------------------------------------------------------------------
-
-// addOracle adds a protocol component for Oracle Net without TLS, if a
-// listener was found, pointing at the classic Diffie-Hellman key exchange
-// that Native Network Encryption uses. That gives the inventory a key
-// exchange with post-quantum level 0, which is the point of reporting it.
-// CycloneDX has no protocol type for Oracle Net, so it is "other".
-func (b *builder) addOracle(report *oraclereport.Report) {
-	if !report.ListenerDetected {
-		return
-	}
-	keyExchange := b.addAlgorithm(algorithm{
-		ref:  "algorithm:oracle-nne-dh",
-		name: "Diffie-Hellman (Oracle Native Network Encryption, unauthenticated)",
-		role: roleKeyExchange, primitives: report.Primitives,
-	})
-
-	properties := []Property{{"clavesight:listener-reply", report.ListenerReply}}
-	if report.ListenerVersion != "" {
-		properties = append(properties, Property{"clavesight:listener-version", report.ListenerVersion})
-	}
-	b.add(Component{
-		Type:        "cryptographic-asset",
-		BOMRef:      "protocol:oracle-net",
-		Name:        "Oracle Net (no TLS)",
-		Description: report.Encryption,
-		CryptoProperties: &CryptoProperties{
-			AssetType: "protocol",
-			ProtocolProperties: &ProtocolProperties{
-				Type:                       "other",
-				RelatedCryptographicAssets: related([]string{keyExchange}),
-			},
 		},
 		Properties: properties,
 	})

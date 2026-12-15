@@ -37,7 +37,7 @@ func (b *builder) AddProtocol(p subject.ProtocolComponent) {
 		}
 	}
 	for _, a := range p.KeyExchange {
-		refs = append(refs, b.addAlgorithm(algorithm{name: a.Name, role: roleKeyExchange, primitives: a.Primitives}))
+		refs = append(refs, b.addAlgorithm(algorithm{ref: a.Ref, name: a.Name, role: roleKeyExchange, primitives: a.Primitives}))
 	}
 	if p.Kind == "ike" || len(p.KeyExchange) > 0 {
 		protocol.RelatedCryptographicAssets = related(refs)

@@ -165,6 +165,9 @@ type Property struct {
 // Algorithm is an algorithm a protocol allows, by name and the
 // primitives (the building blocks the policy knows) it is made of.
 type Algorithm struct {
+	// Ref is its unique name in the CBOM. Leave it empty to have it made
+	// from the name ("algorithm:" and the name).
+	Ref        string
 	Name       string
 	Primitives []string
 }

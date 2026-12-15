@@ -78,9 +78,6 @@ const (
 	ProtocolSSH = "ssh"
 	ProtocolIKE = "ike"
 	ProtocolVNC = "vnc"
-	// ProtocolOracle is Oracle Database's plain Oracle Net port. Its one
-	// "algorithm" is named "Oracle Net without TLS".
-	ProtocolOracle = "oracle"
 	// ProtocolHost is for libraries found by "clavesight host": in a
 	// policy file, "algorithms": {"host": {"OpenSSL": {...}}} overrides
 	// the classification of a library by its name.
@@ -154,7 +151,7 @@ var useParent = map[string]string{
 //
 // A protocol that is a subject (package subject) gives its own name.
 func policyProtocols() []string {
-	names := []string{ProtocolTLS, ProtocolSSH, ProtocolIKE, ProtocolOracle}
+	names := []string{ProtocolTLS, ProtocolSSH, ProtocolIKE}
 	for _, scannable := range list.Scannables() {
 		names = append(names, scannable.Protocol())
 	}

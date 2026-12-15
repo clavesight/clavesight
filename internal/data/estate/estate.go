@@ -255,8 +255,6 @@ func serverItem(server *netreport.Server) Item {
 		item.Answer, reason = sshAnswer(server.SSH.KeyExchange)
 	case server.IKE != nil:
 		item.Answer, reason = ikeAnswer(server.IKE)
-	case server.Oracle != nil:
-		item.Answer, reason = No, "Oracle Net without TLS has no post-quantum key exchange"
 	default:
 		item.Answer, reason = Unknown, "the report has no results"
 		// The protocols that are subjects answer for themselves.
