@@ -57,11 +57,11 @@ func (Server) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 // Stacks gives the readiness of each server whose settings were read, or
 // else, when there is nothing to go on, the crypto policy's or the
 // package's answer.
-func (Server) Stacks(report *hostreport.Report) []hostreport.PQPart {
+func (Server) Stacks(report *hostreport.Report) []subject.StackPart {
 	if parts, ok := serverParts(report); ok {
-		return parts
+		return subject.Settings(parts)
 	}
-	return fallbackServerParts(report)
+	return subject.Settings(fallbackServerParts(report))
 }
 
 // Judge classifies what sshd_config allows, the host keys and

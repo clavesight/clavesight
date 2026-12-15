@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/goprog"
 )
 
 // collectTrustStores reads the trust stores: on Windows the registry's,
@@ -57,7 +58,7 @@ func collectTrustStores(report *hostreport.Report, found *collection, root strin
 	}
 	read.AddBundles(root, found.caBundles) // found by the disk search
 	read.AddNodeLists(root, found.nodeLists)
-	read.AddGoLists(root, found.goRootLists)
+	read.AddGoLists(root, found.notes[goprog.RootListTopic])
 	read.AddChromiumLists(root, found.chromiumLists)
 	read.AddRubyGems(root, found.rubyCerts)
 	read.MarkLinks(root) // which other names are links, which copies

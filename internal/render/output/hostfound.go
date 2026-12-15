@@ -27,6 +27,8 @@ package output
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -144,14 +146,12 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	for _, j := range report.Java {
 		verdicts[j.Path] = javaPolicy(j, v)
 	}
-	for _, g := range report.GoPrograms {
-		also := []string{}
-		for _, check := range g.Checks {
-			if check.Status == "allowed" && v.Of(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name)).Classification == policy.NonCompliant {
-				also = append(also, check.Name)
+	for _, finder := range list.Finders() { // the finders: Go programs
+		if tabled, ok := finder.(subject.Tabled); ok {
+			for path, cell := range tabled.Cells(report, orNotJudged(v), drawing{text}) {
+				verdicts[path] = cell
 			}
 		}
-		verdicts[g.Path] = column(hostreport.PartGoProgram, g.Path, also)
 	}
 	for _, d := range report.DotNetPrograms {
 		verdicts[d.Path] = column(hostreport.PartDotNetProgram, d.Path, nil)
@@ -405,9 +405,9 @@ func tableFindings(report *hostreport.Report, lines []string) []string {
 		for _, j := range report.Java {
 			items = append(items, hostreport.JavaItem(j))
 		}
-		for _, g := range report.GoPrograms {
-			if g.UsesTLS {
-				items = append(items, hostreport.GoItem(g))
+		for _, finder := range list.Finders() { // the finders: Go programs
+			if tabled, ok := finder.(subject.Tabled); ok {
+				items = append(items, tabled.TableItems(report)...)
 			}
 		}
 		for _, d := range report.DotNetPrograms {

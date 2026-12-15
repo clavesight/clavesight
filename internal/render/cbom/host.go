@@ -42,6 +42,7 @@ package cbom
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"strconv"
@@ -62,8 +63,8 @@ func BuildHost(report *hostreport.Report) *BOM {
 	for _, j := range report.Java {
 		b.add(javaComponent(j))
 	}
-	for _, g := range report.GoPrograms {
-		b.add(goComponent(g))
+	for _, f := range list.Finders() { // the finders: Go programs
+		f.AddToCBOM(report, b)
 	}
 	for _, d := range report.DotNetPrograms {
 		b.add(dotNetComponent(d))
@@ -717,49 +718,6 @@ func javaComponent(j hostreport.Java) Component {
 	}
 }
 
-// goComponent describes one Go program.
-func goComponent(g hostreport.GoProgram) Component {
-	properties := []Property{
-		{"clavesight:path", g.Path},
-		{"clavesight:go-version", g.GoVersion},
-		{"clavesight:uses-crypto-tls", fmt.Sprint(g.UsesTLS)},
-	}
-	if g.MainModule != "" {
-		properties = append(properties, Property{"clavesight:main-module", strings.TrimSpace(g.MainModule + " " + g.Version)})
-	}
-	if g.Package != nil {
-		properties = append(properties, Property{"clavesight:package", g.Package.Name + " " + g.Package.Version})
-	}
-	if g.DefaultGODEBUG != "" {
-		properties = append(properties, Property{"clavesight:default-godebug", g.DefaultGODEBUG})
-	}
-	for _, module := range g.CryptoModules {
-		properties = append(properties, Property{"clavesight:crypto-module", module})
-	}
-	for _, capability := range g.Capabilities {
-		properties = append(properties, Property{"clavesight:capability", capability})
-	}
-	if len(g.Primitives) > 0 {
-		properties = append(properties, Property{"clavesight:primitives", strings.Join(g.Primitives, ", ")})
-	}
-	for _, check := range g.Checks {
-		text := check.Name + ": " + check.Status + " (" + check.Setting + ")"
-		properties = append(properties, Property{"clavesight:check", text})
-	}
-	purl := ""
-	if g.Package != nil {
-		purl = g.Package.PURL
-	}
-	return Component{
-		Type:       "application",
-		BOMRef:     "go:" + g.Path + "@" + g.GoVersion,
-		Name:       baseName(g.Path),
-		Version:    g.Version,
-		Purl:       purl,
-		Properties: properties,
-	}
-}
-
 // dotNetComponent describes one .NET Framework program that stays below
 // TLS 1.3.
 func dotNetComponent(d hostreport.DotNetProgram) Component {
@@ -1002,19 +960,23 @@ var (
 	providedSSHKex    = []string{"mlkem768x25519-sha256", "sntrup761x25519-sha512"}
 )
 
+// tlsGroups adds the components of the post-quantum TLS groups a library or
+// program can provide, and gives their references.
+func (b *builder) tlsGroups() []string {
+	refs := []string{}
+	for _, name := range providedTLSGroups {
+		canonical, primitives, _ := tlsreport.GroupByName(name)
+		refs = append(refs, b.addAlgorithm(algorithm{name: canonical, role: roleKeyExchange, primitives: primitives}))
+	}
+	return refs
+}
+
 // addProvides links each library, Java and Go program that implements a
 // post-quantum key exchange to that algorithm's component, with the
 // standard CycloneDX "provides". It says what the component can do, not
 // whether the machine lets it (that is the readiness report's job).
 func (b *builder) addProvides(report *hostreport.Report) {
-	tlsGroups := func() []string {
-		refs := []string{}
-		for _, name := range providedTLSGroups {
-			canonical, primitives, _ := tlsreport.GroupByName(name)
-			refs = append(refs, b.addAlgorithm(algorithm{name: canonical, role: roleKeyExchange, primitives: primitives}))
-		}
-		return refs
-	}
+	tlsGroups := b.tlsGroups
 	for _, library := range report.Libraries {
 		if !slices.Contains(library.Capabilities, "ML-KEM") {
 			continue
@@ -1035,9 +997,9 @@ func (b *builder) addProvides(report *hostreport.Report) {
 			b.provides(javaComponent(j).BOMRef, tlsGroups()...)
 		}
 	}
-	for _, g := range report.GoPrograms {
-		if slices.Contains(g.Primitives, "Go-TLS-ML-KEM") {
-			b.provides(goComponent(g).BOMRef, tlsGroups()...)
+	for _, f := range list.Finders() { // the finders: Go programs
+		if p, ok := f.(subject.Providing); ok {
+			p.Provides(report, b)
 		}
 	}
 }

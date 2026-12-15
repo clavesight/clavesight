@@ -38,12 +38,13 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
 	"github.com/clavesight/clavesight/internal/scan/host/dotnetprog"
-	"github.com/clavesight/clavesight/internal/scan/host/goprog"
 	"github.com/clavesight/clavesight/internal/scan/host/java"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/linking"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/scan/host/truststore"
+	"github.com/clavesight/clavesight/internal/subject/goprog"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // collectDisk runs the disk search and adds what it finds to the report.
@@ -171,8 +172,27 @@ func (d *diskVisitor) visitByName(path, full, name string, entry fs.DirEntry) bo
 		d.readJavaHome(folder)
 	case java.IsArchive(name):
 		return d.readArchive(path, full)
-	case mayBeProgram(name, entry):
-		return d.readProgram(path, full)
+	}
+	return d.offerToFinders(path, full, entry)
+}
+
+// Note records a file for a later stage of the scan (subject.Found).
+func (d *diskVisitor) Note(topic, path string) {
+	d.found.notes[topic] = append(d.found.notes[topic], path)
+}
+
+// offerToFinders offers a file no name picked out to the kinds of thing
+// the disk search finds (package subject, Finder), after .NET Framework's
+// check (still here: it is not a finder yet). It says whether to go on with
+// the other checks.
+func (d *diskVisitor) offerToFinders(path, full string, entry fs.DirEntry) bool {
+	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Ext(entry.Name()), ".exe") && !d.readDotNet(path, full) {
+		return false
+	}
+	for _, finder := range list.Finders() {
+		if finder.Wants(path, entry) && finder.Recognise(d.report, path, full, d) {
+			return false
+		}
 	}
 	return true
 }
@@ -278,26 +298,17 @@ func (d *diskVisitor) readArchive(path, full string) bool {
 	return true
 }
 
-// readProgram reads a program: on Windows a .NET Framework one, otherwise
-// (or also) perhaps a Go one.
-func (d *diskVisitor) readProgram(path, full string) bool {
-	// .NET Framework exists on Windows only.
-	if runtime.GOOS == "windows" {
-		if program, found := dotnetprog.Read(full); found {
-			if below, why := program.StaysBelowTLS13(dotNetSystemDefault(d.report.DotNet)); below && !underSystemRoot(full) {
-				d.report.DotNetPrograms = append(d.report.DotNetPrograms, hostreport.DotNetProgram{
-					Path: path, Target: program.Target, Config: program.Config, Why: why,
-					Primitives: []string{dotnetprog.PrimitiveBelowTLS13}})
-			}
-			return false
+// readDotNet reads a .NET Framework program (Windows only). It says
+// whether to go on: a .NET program is not looked at further, whether or not
+// it is listed.
+func (d *diskVisitor) readDotNet(path, full string) bool {
+	if program, found := dotnetprog.Read(full); found {
+		if below, why := program.StaysBelowTLS13(dotNetSystemDefault(d.report.DotNet)); below && !underSystemRoot(full) {
+			d.report.DotNetPrograms = append(d.report.DotNetPrograms, hostreport.DotNetProgram{
+				Path: path, Target: program.Target, Config: program.Config, Why: why,
+				Primitives: []string{dotnetprog.PrimitiveBelowTLS13}})
 		}
-	}
-	if program, isGo := goprog.Read(full); isGo {
-		program.Path = path
-		d.report.GoPrograms = append(d.report.GoPrograms, goProgramFrom(program))
-		if program.RootList && containers.Top(path) == "" {
-			d.found.goRootLists = append(d.found.goRootLists, path)
-		}
+		return false
 	}
 	return true
 }
@@ -428,16 +439,6 @@ func mayEmbed(path string) bool {
 	return ok
 }
 
-// mayBeProgram says whether a file is worth checking for a Go program:
-// on Windows a .exe, elsewhere a file marked executable.
-func mayBeProgram(name string, entry fs.DirEntry) bool {
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(filepath.Ext(name), ".exe")
-	}
-	info, err := entry.Info()
-	return err == nil && info.Mode().Perm()&0o111 != 0
-}
-
 // diskLibrary turns a library found by the disk search into the report's
 // form.
 func diskLibrary(f libfiles.Found) hostreport.Library {
@@ -484,18 +485,6 @@ const clavesightModule = "github.com/clavesight/clavesight"
 func isClavesight(full string) bool {
 	program, isGo := goprog.Read(full)
 	return isGo && program.MainModule == clavesightModule
-}
-
-func goProgramFrom(p goprog.Program) hostreport.GoProgram {
-	program := hostreport.GoProgram{
-		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
-		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
-		Capabilities: p.Capabilities, Primitives: p.Primitives, Checks: []hostreport.GoCheck{},
-	}
-	for _, c := range p.Checks {
-		program.Checks = append(program.Checks, hostreport.GoCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Primitives: c.Primitives})
-	}
-	return program
 }
 
 // javaLibraryFrom turns a library found in an archive into the report's

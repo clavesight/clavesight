@@ -24,9 +24,10 @@ type collection struct {
 	// nodeLists are the Node.js programs the disk search found, which carry
 	// a list of root certificates of their own.
 	nodeLists []string
-	// goRootLists are the Go programs the disk search found that carry
-	// Go's fallback list of root certificates.
-	goRootLists []string
+	// notes are the files the finders noted for later stages, by topic (the
+	// Go programs that carry Go's fallback list of root certificates, for
+	// the trust stores).
+	notes map[string][]string
 	// chromiumLists are the programs the disk search found with Chromium's
 	// own list of root certificates in them.
 	chromiumLists []string
@@ -55,5 +56,6 @@ func newCollection() *collection {
 	return &collection{
 		inventoryLeftOut: map[string]int{},
 		containerRuns:    map[string]*running.Result{},
+		notes:            map[string][]string{},
 	}
 }

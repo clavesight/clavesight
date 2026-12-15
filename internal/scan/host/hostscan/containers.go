@@ -13,6 +13,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // mountContainers mounts the stopped containers and gives the folders the
@@ -75,8 +76,10 @@ func findPaths(report *hostreport.Report) []string {
 	for _, l := range report.Libraries {
 		add(l.Path)
 	}
-	for _, g := range report.GoPrograms {
-		add(g.Path)
+	for _, finder := range list.Finders() {
+		for _, path := range finder.Files(report) {
+			add(path)
+		}
 	}
 	for _, j := range report.Java {
 		add(j.Path)

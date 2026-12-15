@@ -174,7 +174,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyLibraries(report, f)
 	p.classifyJava(report, f)
 	p.classifyDotNetPrograms(report, f)
-	p.classifyGoPrograms(report, f)
+	p.judgeFinders(report, f)
 	p.classifyCryptoPolicy(report, f)
 	p.classifyJavaLibraries(report, f)
 	p.judgeSubjects(report, f)
@@ -245,30 +245,6 @@ func (p *Policy) classifyDotNetPrograms(report *hostreport.Report, f *hostFindin
 	}
 }
 
-// classifyGoPrograms classifies Go programs.
-func (p *Policy) classifyGoPrograms(report *hostreport.Report, f *hostFindings) {
-	// Go programs found by the disk search: what their TLS offers by
-	// default, and each older behaviour they still allow.
-	for i := range report.GoPrograms {
-		g := &report.GoPrograms[i]
-		where := hostreport.GoItem(*g)
-		if len(g.Primitives) > 0 {
-			verdict := p.Classify(ProtocolHost, "Go", g.Primitives)
-			f.judge(hostreport.PartGoProgram, g.Path, verdict)
-			f.note(where, verdict)
-		}
-		for k := range g.Checks {
-			check := &g.Checks[k]
-			if check.Status != "allowed" {
-				continue
-			}
-			verdict := p.Classify(ProtocolHost, check.Name, check.Primitives)
-			f.judge(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name), verdict)
-			f.noteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
-		}
-	}
-}
-
 // classifyCryptoPolicy classifies what the crypto policy allows.
 func (p *Policy) classifyCryptoPolicy(report *hostreport.Report, f *hostFindings) {
 	// The crypto policy's algorithms, as the network scan classifies
@@ -324,6 +300,17 @@ func (p *Policy) classifyJavaLibraries(report *hostreport.Report, f *hostFinding
 		verdict := p.Classify(ProtocolHost, l.Name, []string{primitive})
 		f.judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(*l), verdict)
 		f.note(hostreport.JavaLibraryItem(*l), verdict)
+	}
+}
+
+// judgeFinders lets each kind of thing the disk search finds (package
+// subject, Finder) judge its own items, where the machine's findings have
+// always had them: after the .NET programs'.
+func (p *Policy) judgeFinders(report *hostreport.Report, f *hostFindings) {
+	for _, finder := range list.Finders() {
+		if finder.Present(report) {
+			finder.Judge(report, p, hostSubjectFindings{f})
+		}
 	}
 }
 

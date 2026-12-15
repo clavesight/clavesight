@@ -29,6 +29,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // containerStorage are the folders holding container images. A file there
@@ -90,8 +91,10 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 	for _, d := range report.DotNetPrograms {
 		add(d.Path, false)
 	}
-	for _, g := range report.GoPrograms {
-		add(g.Path, false)
+	for _, finder := range list.Finders() {
+		for _, path := range finder.Files(report) {
+			add(path, false)
+		}
 	}
 	if report.SChannel != nil {
 		add(report.SChannel.DLL, false)
