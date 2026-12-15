@@ -6,6 +6,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // Server is a network protocol, one part of a server's report
@@ -54,6 +55,24 @@ type Verdicts interface {
 	// Of gives the judgement of the subject with this name, or an empty
 	// one if it was not judged.
 	Of(name string) *judgement.Report
+}
+
+// Embedding is a Server subject that draws and adds to the CBOM the parts
+// of other subjects inside its own sections: VNC, whose summary and
+// findings cover its TLS report, draws that report itself. Embeds gives
+// the names of those subjects. They are still judged, and still answer for
+// the summary and readiness when they come first; only their own Draw and
+// AddToCBOM are not called (see list.Standalone).
+type Embedding interface {
+	Embeds() []string
+}
+
+// Certificated is a Server subject that holds certificates, for the
+// environment-wide CBOM and the readiness report's certificate lists.
+type Certificated interface {
+	// Certificates are the certificates in the subject's part of the
+	// report, not those of the reports nested in it (a redirect's).
+	Certificates(report *netreport.Server) []tlsreport.CertificateReport
 }
 
 // Conditional is a Server subject that is present in a report without
