@@ -24,6 +24,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
 	"github.com/clavesight/clavesight/internal/subject/quic"
+	"github.com/clavesight/clavesight/internal/subject/schannel"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/tls"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
@@ -72,6 +73,7 @@ var hosts = []subject.Host{
 	openssh.Server{},
 	openssh.Client{},
 	vpn.Subject{},
+	schannel.Subject{},
 }
 
 // Servers are the network protocols that are subjects, in report order.

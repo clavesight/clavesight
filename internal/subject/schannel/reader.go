@@ -1,4 +1,4 @@
-package sysconfig
+package schannel
 
 // This file works out the settings of SChannel, Windows' own TLS. Windows
 // programs that use the system's TLS (IIS, Remote Desktop, SQL Server,
@@ -24,8 +24,8 @@ package sysconfig
 //     SCHANNEL\KeyExchangeAlgorithms\Diffie-Hellman and \PKCS, values
 //     ClientMinKeyBitLength and ServerMinKeyBitLength.
 //
-// The reading itself is in schannel_windows.go. This file only works
-// from the values read, through the Registry interface, so it is tested
+// The reading itself is in read_windows.go. This file only works
+// from the values read, through sysconfig's Registry interface, so it is tested
 // on any system with made-up values.
 //
 // The results are Windows' names and facts; the host scan turns the names
@@ -35,22 +35,11 @@ package sysconfig
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"strings"
-)
 
-// Registry is the part of the Windows registry this file reads, under
-// HKEY_LOCAL_MACHINE. Keys are written as in regedit, with backslashes.
-type Registry interface {
-	// Integer reads a DWORD or QWORD value.
-	Integer(key, name string) (value uint64, found bool)
-	// Strings reads a REG_MULTI_SZ value, or a REG_SZ value as a
-	// comma-separated list (as group policy writes the cipher suite
-	// order).
-	Strings(key, name string) (values []string, found bool)
-	// SubKeys lists the keys directly under a key.
-	SubKeys(key string) []string
-}
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+)
 
 // The registry keys read.
 const (
@@ -59,7 +48,6 @@ const (
 	policySSLKey       = `SOFTWARE\Policies\Microsoft\Cryptography\Configuration\SSL`
 	cipherSuiteSubKey  = `00010002` // NCRYPT_SCHANNEL_INTERFACE: suites and groups
 	signatureSubKey    = `00010003` // NCRYPT_SCHANNEL_SIGNATURE_INTERFACE
-	windowsFIPSKey     = `SYSTEM\CurrentControlSet\Control\Lsa\FipsAlgorithmPolicy`
 	schannelPolicyName = "group policy"
 )
 
@@ -203,12 +191,8 @@ var protocolDefaults = []protocolInfo{
 }
 
 // AllPrimitives lists the primitives only this package gives (the others
-// are the TLS scan's), for the policy coverage test: SChannel's, and
-// OpenSSH's (opensshrules.go).
-func AllPrimitives() []string {
-	return []string{"SSL-2.0", "DTLS-1.0", "DTLS-1.2",
-		PrimitiveSSHServerPQ, PrimitiveSSHServerNoPQ, PrimitiveSSHClientPQ, PrimitiveSSHClientNoPQ}
-}
+// are the TLS scan's), for the policy coverage test.
+func AllPrimitives() []string { return []string{"SSL-2.0", "DTLS-1.0", "DTLS-1.2"} }
 
 // defaultGroups are Windows' groups when nothing is set (Windows 10 1709
 // and later; checked on Server 2025).
@@ -259,7 +243,7 @@ var appliedHashes = map[string]bool{"MD5": true, "SHA": true, "SHA256": true, "S
 
 // ReadSChannel works out SChannel's settings from the registry, for a
 // Windows build (from the version, "26100.33650" gives 26100).
-func ReadSChannel(registry Registry, build int) *SChannel {
+func ReadSChannel(registry sysconfig.Registry, build int) *SChannel {
 	s := &SChannel{
 		Build: build, Protocols: []SChannelSetting{}, CipherSuites: []SChannelSetting{},
 		Groups: []SChannelSetting{}, SignatureSchemes: []SChannelSetting{},
@@ -350,12 +334,12 @@ func ReadSChannel(registry Registry, build int) *SChannel {
 	// In FIPS mode SChannel leaves out curve25519, which is not FIPS
 	// approved, even though the list names it. Checked on Windows Server
 	// 2025: x25519 went from TLS 1.2 and 1.3; versions and suites stayed.
-	fipsOn := WindowsFIPS(registry) == FIPSOn
+	fipsOn := sysconfig.WindowsFIPS(registry) == sysconfig.FIPSOn
 	for _, name := range groups {
 		setting := SChannelSetting{Name: name, Status: StatusEnabled, Setting: "in the list (" + s.GroupsFrom + ")"}
 		if fipsOn && strings.EqualFold(name, "curve25519") {
 			setting.Status = StatusDisabled
-			setting.Setting = "not FIPS approved: left out because Enabled=1 in " + windowsFIPSKey
+			setting.Setting = "not FIPS approved: left out because Enabled=1 in " + sysconfig.WindowsFIPSKey
 		}
 		s.Groups = append(s.Groups, setting)
 	}
@@ -408,7 +392,7 @@ func withoutCurve(name string) string {
 
 // firstList reads a list value from the first key that has it, and says
 // where it came from. from is "" if no key has it.
-func firstList(registry Registry, name string, keys ...string) (list []string, from string) {
+func firstList(registry sysconfig.Registry, name string, keys ...string) (list []string, from string) {
 	for _, key := range keys {
 		values, found := registry.Strings(key, name)
 		if !found {
@@ -426,17 +410,4 @@ func firstList(registry Registry, name string, keys ...string) (list []string, f
 		return list, "Windows' own list"
 	}
 	return nil, ""
-}
-
-// WindowsFIPS reads Windows' FIPS mode switch ("System cryptography: Use
-// FIPS compliant algorithms"): FIPSOn or FIPSOff (not set means off).
-func WindowsFIPS(registry Registry) string {
-	enabled, found := registry.Integer(windowsFIPSKey, "Enabled")
-	switch {
-	case !found:
-		return FIPSOff // not set: off
-	case enabled != 0:
-		return FIPSOn
-	}
-	return FIPSOff
 }

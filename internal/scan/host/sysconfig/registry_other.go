@@ -2,10 +2,10 @@
 
 package sysconfig
 
-// SChannel exists only on Windows: elsewhere there is nothing to read.
+// The registry exists only on Windows: elsewhere there is nothing to read.
 
-// ReadSystemSChannel returns nil: this is not Windows.
-func ReadSystemSChannel(build int) *SChannel { return nil }
+// SystemRegistry returns nil: this is not Windows.
+func SystemRegistry() Registry { return nil }
 
 // ReadSystemWindowsFIPS returns FIPSUnknown: this is not Windows.
 func ReadSystemWindowsFIPS() string { return FIPSUnknown }

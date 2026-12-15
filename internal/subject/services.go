@@ -219,7 +219,7 @@ type ProtocolComponent struct {
 	Ref, Name, Description string
 
 	// Kind is the protocol's type in the CBOM: "ike" for IKE and IPsec,
-	// "other" for a protocol the CBOM has no type for.
+	// "tls" for TLS, "other" for a protocol the CBOM has no type for.
 	Kind string
 
 	// Version is the protocol's version ("2" for IKEv2).
@@ -235,10 +235,22 @@ type ProtocolComponent struct {
 	// and adds a component for each algorithm.
 	IKEv2 *IKETransforms
 
+	// CipherSuites are the TLS cipher suites it allows; the CBOM adds a
+	// component for the algorithms of each.
+	CipherSuites []CipherSuite
+
 	// Assets are the algorithms and keys it allows or uses, as a
 	// component each, which the protocol's component points at, in this
 	// order.
 	Assets []Asset
+}
+
+// CipherSuite is a TLS cipher suite a protocol allows.
+type CipherSuite struct {
+	Name       string
+	Primitives []string // what it is made of, as the policy knows it
+	// ID is its two code bytes as hex ("0xC02F"), or "" if not known.
+	ID string
 }
 
 // Asset is something a protocol component points at: an Algorithm or a

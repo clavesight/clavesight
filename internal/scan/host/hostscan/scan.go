@@ -1,6 +1,7 @@
 package hostscan
 
 import (
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"net"
 	"os"
@@ -91,6 +92,12 @@ func Scan(options Options) *hostreport.Report {
 	found := newCollection()
 	libraries := collectLibraries(report, options.root)
 	collectConfiguration(report, options.root, libraries, found)
+	// The subjects that are collected early (subject.Prior).
+	for _, s := range list.Hosts() {
+		if _, prior := s.(subject.Prior); prior {
+			s.Collect(report, options.root)
+		}
+	}
 	collectWindows(report) // windows.go; nothing on other systems
 	collectDotNet(report)  // dotnet.go; nothing on other systems
 	collectWinHTTP(report) // dotnet.go; nothing on other systems
@@ -116,7 +123,9 @@ func Scan(options Options) *hostreport.Report {
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
 	for _, s := range list.Hosts() {
-		s.Collect(report, options.root)
+		if _, prior := s.(subject.Prior); !prior {
+			s.Collect(report, options.root)
+		}
 	}
 	// The security chip, only on the real machine.
 	if options.root == "/" || options.root == "" {

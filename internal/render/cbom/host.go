@@ -77,9 +77,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 			b.add(windowsFileComponent(f, report.WindowsCrypto))
 		}
 	}
-	if report.SChannel != nil {
-		b.addSChannel(report.SChannel)
-	}
 	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
@@ -815,79 +812,6 @@ func windowsFileComponent(f hostreport.WindowsFile, w *hostreport.WindowsCrypto)
 		Type: "library", BOMRef: "library:" + f.Path + "@" + f.Version,
 		Name: f.Name, Version: f.Version, Description: f.Description, Publisher: "Microsoft Corporation",
 		Properties: properties,
-	}
-}
-
-// addSChannel adds what SChannel allows: one protocol component per TLS
-// version enabled for servers or clients ("protocol:schannel:TLS 1.3"),
-// listing the usable cipher suites for that version and pointing at the
-// same algorithm components a network scan uses, so what Windows allows
-// and what a Windows server offers can be compared.
-func (b *builder) addSChannel(s *hostreport.SChannel) {
-	usable := func(e hostreport.SChannelEntry) bool {
-		return e.Status == "enabled" || e.Status == "only if an application asks for it"
-	}
-
-	refs := []string{}
-	for _, g := range s.Groups {
-		if usable(g) {
-			refs = append(refs, b.addAlgorithm(algorithm{name: g.Name, role: roleKeyExchange, primitives: g.Primitives}))
-		}
-	}
-	for _, scheme := range s.SignatureSchemes {
-		if usable(scheme) {
-			refs = append(refs, b.addAlgorithm(algorithm{name: scheme.Name, role: roleSignature, primitives: scheme.Primitives}))
-		}
-	}
-
-	// The versions on for either side, in order, with what each side has.
-	sides := map[string][]string{}
-	order := []string{}
-	for _, p := range s.Protocols {
-		if !usable(p) || !strings.HasPrefix(p.Name, "TLS ") {
-			continue
-		}
-		if sides[p.Name] == nil {
-			order = append(order, p.Name)
-		}
-		sides[p.Name] = append(sides[p.Name], p.Side+": "+p.Status+" ("+p.Setting+")")
-	}
-	source := Property{"clavesight:source", "SChannel settings in the registry (Windows build " + fmt.Sprint(s.WindowsBuild) + ")"}
-	for _, version := range order {
-		suites := []CipherSuite{}
-		properties := []Property{source}
-		for _, side := range sides[version] {
-			properties = append(properties, Property{"clavesight:schannel-side", side})
-		}
-		for _, suite := range s.CipherSuites {
-			isTLS13 := !strings.Contains(suite.Name, "_WITH_")
-			if !usable(suite) || isTLS13 != (version == "TLS 1.3") {
-				continue
-			}
-			cs := CipherSuite{Name: suite.Name, Algorithms: b.addSuiteAlgorithms(suite.Name, suite.Primitives)}
-			if _, id, _, found := tlsreport.CipherSuiteByName(suite.Name); found {
-				cs.Identifiers = suiteIdentifiers(fmt.Sprintf("0x%04X", id))
-			}
-			suites = append(suites, cs)
-			if suite.Status != "enabled" {
-				properties = append(properties, Property{"clavesight:cipher-suite", suite.Name + ": " + suite.Status})
-			}
-		}
-		b.add(Component{
-			Type:   "cryptographic-asset",
-			BOMRef: "protocol:schannel:" + version,
-			Name:   version + " (allowed by SChannel)",
-			CryptoProperties: &CryptoProperties{
-				AssetType: "protocol",
-				ProtocolProperties: &ProtocolProperties{
-					Type:                       "tls",
-					Version:                    strings.TrimPrefix(version, "TLS "),
-					CipherSuites:               suites,
-					RelatedCryptographicAssets: related(refs),
-				},
-			},
-			Properties: properties,
-		})
 	}
 }
 

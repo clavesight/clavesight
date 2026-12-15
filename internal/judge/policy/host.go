@@ -6,7 +6,6 @@ package policy
 
 import (
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -175,7 +174,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.judgeFinders(report, f)
 	p.classifyCryptoPolicy(report, f)
 	p.judgeSubjects(report, f)
-	p.classifySChannelSettings(report, f)
 	p.classifyTrustStores(report, f)
 	p.classifyCertificates(report, f)
 	p.classifyFiles(report, f)
@@ -284,60 +282,6 @@ func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
 			s.Judge(report, p, hostSubjectFindings{f})
 		}
 	}
-}
-
-// classifySChannelSettings classifies what Windows' SChannel allows.
-func (p *Policy) classifySChannelSettings(report *hostreport.Report, f *hostFindings) {
-	// SChannel: every protocol version, suite, group and signature scheme
-	// that can be used, as the network scan classifies them, and the
-	// smallest keys accepted where suites using them are on.
-	if s := report.SChannel; s != nil {
-		for i := range s.Protocols {
-			version := &s.Protocols[i]
-			classifySChannel(f, p, "", hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(version.Name, version.Side), version, "allows "+version.Name+" ("+version.Side+")")
-		}
-		lists := []struct {
-			use     string // see ClassifyAs
-			what    string
-			part    string
-			entries []hostreport.SChannelEntry
-		}{
-			{"", "allows cipher suite ", hostreport.PartSChannelSuite, s.CipherSuites},
-			{UseKeyExchange, "allows group ", hostreport.PartSChannelGroup, s.Groups},
-			{UseEndEntity, "allows signature scheme ", hostreport.PartSChannelScheme, s.SignatureSchemes},
-		}
-		for _, list := range lists {
-			for i := range list.entries {
-				classifySChannel(f, p, list.use, list.part, list.entries[i].Name, &list.entries[i], list.what+list.entries[i].Name)
-			}
-		}
-		for i := range s.KeySizes {
-			k := &s.KeySizes[i]
-			if len(k.Primitives) == 0 {
-				continue
-			}
-			verdict := p.Classify(ProtocolTLS, k.Name, k.Primitives)
-			f.judge(hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits), verdict)
-			f.noteAbout("SChannel", "accepts keys down to "+strconv.Itoa(k.Bits)+" bits for "+k.Name+" ("+k.Setting+")", verdict)
-		}
-	}
-}
-
-// classifySChannel classifies one SChannel entry that can be used:
-// enabled, or used when an application asks for it (which the finding
-// says). Disabled and unsupported entries are not classified.
-func classifySChannel(f *hostFindings, p *Policy, use, part, item string, e *hostreport.SChannelEntry, what string) {
-	if e.Status != hostreport.StatusEnabled && e.Status != hostreport.StatusOnRequest {
-		return
-	}
-	verdict := p.ClassifyAs(ProtocolTLS, use, e.Name, e.Primitives)
-	f.judge(part, item, verdict)
-	if e.Status == hostreport.StatusOnRequest {
-		what += " (" + e.Status + ")"
-	} else if strings.HasPrefix(e.Setting, "Windows default") {
-		what += " (" + e.Setting + ")"
-	}
-	f.noteAbout("SChannel", what, verdict)
 }
 
 // classifyTrustStores classifies the key of every trusted root with the

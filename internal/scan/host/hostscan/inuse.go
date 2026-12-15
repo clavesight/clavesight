@@ -19,6 +19,7 @@ package hostscan
 // the programs can be started at any time.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -90,8 +91,12 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 			add(path, false)
 		}
 	}
-	if report.SChannel != nil {
-		add(report.SChannel.DLL, false)
+	for _, s := range list.Hosts() { // the subjects' files that programs use (SChannel's DLL)
+		if stacked, ok := s.(subject.Stacked); ok {
+			for _, part := range stacked.Stacks(report) {
+				add(part.File, part.Folder)
+			}
+		}
 	}
 	return files
 }

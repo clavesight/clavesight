@@ -96,9 +96,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
 	}
 	drawHosts(&text, report, false)
-	if report.SChannel != nil {
-		writeSChannel(&text, report.SChannel, report.Verdicts)
-	}
 	if report.DotNet != nil {
 		writeDotNet(&text, report.DotNet)
 	}
@@ -228,87 +225,6 @@ func writeDotNet(text *document, d *hostreport.DotNetFramework) {
 		rows = append(rows, []string{s.Runtime, s.Programs, shown(s.SystemDefaultTLSVersions), shown(s.SchUseStrongCrypto)})
 	}
 	headedTable(text, 2, rows)
-}
-
-// writeSChannel shows what Windows' own TLS allows, classified.
-func writeSChannel(text *document, s *hostreport.SChannel, v *judgement.Report) {
-	heading(text, "SCHANNEL")
-	explain(text, "Windows' own TLS, used by Windows itself and by most Windows programs: what its settings allow.")
-	table(text, 2, [][]string{
-		{"Defaults for:", fmt.Sprintf("Windows build %d", s.WindowsBuild)},
-		{"Read from:", strings.Join(s.RegistryKeys, ", ")},
-	})
-
-	subheading(text, "Protocol versions (server / client)")
-	// One row per version: both sides side by side.
-	rows := [][]string{}
-	for i := 0; i+1 < len(s.Protocols); i += 2 {
-		server, client := s.Protocols[i], s.Protocols[i+1]
-		verdict := v.Of(hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(server.Name, server.Side))
-		if verdict.Classification == "" {
-			verdict = v.Of(hostreport.PartSChannelProtocol, hostreport.ProtocolSideItem(client.Name, client.Side))
-		}
-		rows = append(rows, []string{server.Name, server.Status, client.Status, verdictText(verdict)})
-	}
-	namedTable(text, 4, []string{"VERSION", "SERVER", "CLIENT", verdictColumn}, rows)
-	for _, p := range s.Protocols {
-		if !strings.HasPrefix(p.Setting, "Windows default") {
-			line(text, 4, fmt.Sprintf("%s (%s): %s", p.Name, p.Side, p.Setting))
-		}
-	}
-
-	sections := []struct {
-		title   string
-		from    string
-		part    string
-		entries []hostreport.SChannelEntry
-	}{
-		{"Cipher suites, in order", s.CipherSuitesFrom, hostreport.PartSChannelSuite, s.CipherSuites},
-		{"Groups (key exchange), in order", s.GroupsFrom, hostreport.PartSChannelGroup, s.Groups},
-		{"Signature schemes", s.SignatureSchemesFrom, hostreport.PartSChannelScheme, s.SignatureSchemes},
-	}
-	for _, section := range sections {
-		subheading(text, section.title+" (from "+section.from+")")
-		rows := [][]string{}
-		for _, e := range section.entries {
-			name := e.Name
-			if e.WindowsName != "" {
-				name += " [" + e.WindowsName + "]"
-			}
-			status := ""
-			if e.Status != "enabled" {
-				status = e.Status
-				if strings.HasPrefix(e.Setting, "Enabled=0") {
-					status += ": " + e.Setting
-				}
-			}
-			verdict := v.Of(section.part, e.Name)
-			classification := verdictText(verdict)
-			if verdict.Classification == "" {
-				classification = notAssessed("")
-			}
-			rows = append(rows, []string{name, classification, status})
-		}
-		namedTable(text, 4, []string{"NAME", verdictColumn, "STATUS"}, rows)
-	}
-
-	subheading(text, "Smallest keys accepted")
-	rows = [][]string{}
-	for _, k := range s.KeySizes {
-		verdict := v.Of(hostreport.PartSChannelKeySize, hostreport.KeySizeItem(k.Name, k.Bits))
-		classification := verdictText(verdict)
-		if verdict.Classification == "" {
-			classification = notAssessed("no suites using it are on")
-		}
-		rows = append(rows, []string{k.Name, fmt.Sprintf("%d bits", k.Bits), k.Setting, classification})
-	}
-	namedTable(text, 4, []string{"ALGORITHM", "SMALLEST", "SETTING", verdictColumn}, rows)
-	if len(s.OtherSettings) > 0 {
-		subheading(text, "Other SChannel settings (shown, not applied above)")
-		for _, setting := range s.OtherSettings {
-			line(text, 4, setting)
-		}
-	}
 }
 
 // writeWindowsCrypto lists Windows' cryptography files and the
