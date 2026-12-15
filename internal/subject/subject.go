@@ -405,6 +405,44 @@ type Finder interface {
 	AddToCBOM(report *hostreport.Report, b CBOM)
 }
 
+// Searcher is implemented by a finder that does more in the disk search than
+// answer Wants and Recognise: it reads files by their names or places before
+// the other finders are offered them (cryptography libraries), and looks at
+// every file that is not stopped (a library built into a program), keeping
+// what it learns across files, such as which programs need which library. A
+// stateless finder makes one Search for each scan.
+type Searcher interface {
+	Search(report *hostreport.Report, root string, found Found) Search
+}
+
+// Search is a finder's part of one disk search.
+type Search interface {
+	// ByName reads a file that its name or place picks out, and says what
+	// the search does next with it.
+	ByName(path, full string, entry fs.DirEntry) Outcome
+
+	// Inspect looks at a file no check stopped, whatever else it is.
+	Inspect(path, full string, entry fs.DirEntry)
+
+	// Finish is called when the walk is over. The report's DiskSearch is
+	// already there, for the search's own counts.
+	Finish()
+}
+
+// Outcome is what a Search says about a file it was offered by name.
+type Outcome int
+
+const (
+	// Continue: nothing picked the file out; the finders are offered it.
+	Continue Outcome = iota
+	// Handled: the file is read; the finders are not offered it, but
+	// Inspect still looks at it.
+	Handled
+	// Stop: nothing more is done with the file (it was listed already, or
+	// could not be read).
+	Stop
+)
+
 // Found is what the disk search gives a finder to pass facts on with.
 type Found interface {
 	// Note records a file for a later stage of the scan, under a topic the

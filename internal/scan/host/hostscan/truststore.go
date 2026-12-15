@@ -21,6 +21,7 @@ package hostscan
 
 import (
 	"encoding/hex"
+	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"runtime"
 	"slices"
 	"sort"
@@ -57,9 +58,9 @@ func collectTrustStores(report *hostreport.Report, found *collection, root strin
 		read.AddJavaStore(root, j.Path, inContainer(names, root, j.Path))
 	}
 	read.AddBundles(root, found.caBundles) // found by the disk search
-	read.AddNodeLists(root, found.nodeLists)
+	read.AddNodeLists(root, found.notes[libsubject.NodeListTopic])
 	read.AddGoLists(root, found.notes[goprog.RootListTopic])
-	read.AddChromiumLists(root, found.chromiumLists)
+	read.AddChromiumLists(root, found.notes[libsubject.ChromiumListTopic])
 	read.AddRubyGems(root, found.rubyCerts)
 	read.MarkLinks(root) // which other names are links, which copies
 	addTrustStores(report, read, folders, users, now)
