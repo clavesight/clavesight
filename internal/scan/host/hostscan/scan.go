@@ -111,9 +111,6 @@ func Scan(options Options) *hostreport.Report {
 	collectCertificates(report, found, options.root, trusted, started)     // certificates.go
 	collectCertificateFiles(report, found, options.root, trusted, started) // diskcerts.go: needs both
 	collectStoreCertificates(report, trusted, started)                     // storecerts.go: Windows only
-	if (runtime.GOOS == "linux" && options.root == "/") || (runtime.GOOS == "windows" && options.root == "") {
-		collectDiskEncryption(report, options.root) // diskcrypt.go
-	}
 	collectPackages(report)
 	collectSigningKeys(report, options.root, started) // signingkeys.go: needs the package manager
 	// The subjects collect their own facts (the VPN settings need the FIPS

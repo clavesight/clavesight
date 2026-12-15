@@ -1,6 +1,6 @@
-package hostscan
+package disk
 
-// This file reports encrypted volumes (host/diskcrypt: LUKS on Linux,
+// This file reports encrypted volumes (diskcrypt/: LUKS on Linux,
 // BitLocker on Windows) and answers "data at rest": is any volume unlocked by a method that
 // uses public-key cryptography, which a quantum computer could break?
 //
@@ -12,13 +12,17 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/diskcrypt"
+	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // collectDiskEncryption lists the encrypted volumes of a Linux or Windows
-// machine.
+// machine. It looks only at the real machine (root "/" on Linux, "" on
+// Windows), never at the sample files of a test.
 func collectDiskEncryption(report *hostreport.Report, root string) {
+	if !(runtime.GOOS == "linux" && root == "/") && !(runtime.GOOS == "windows" && root == "") {
+		return
+	}
 	var result diskcrypt.Result
 	var err error
 	if runtime.GOOS == "windows" {

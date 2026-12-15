@@ -1,0 +1,169 @@
+// Package disk is the disk encryption subject (see package subject): the
+// encrypted volumes of the machine (LUKS on Linux, BitLocker on Windows),
+// their data cipher, and whether any can be unlocked with public-key
+// cryptography, which a quantum computer could break.
+//
+// Everything about it is here: reading the volumes (diskcrypt/ and
+// collect.go), judging them, the readiness answer ("data at rest"), the
+// DISK ENCRYPTION section of the report and its CBOM components (this
+// file).
+package disk
+
+import (
+	"fmt"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// Name is the subject's name.
+const Name = "disk"
+
+// readinessProtocol is what the machine's summary calls these parts, and
+// the name its "data at rest" answer is set under.
+const readinessProtocol = "Disk"
+
+// policyProtocol is the policy's name for the host rules, which judge a
+// volume's cipher; the public-key algorithm of an unlock method is judged
+// by them as a key exchange. (The test checks this still matches the
+// policy's constant.)
+const policyProtocol = "host"
+
+// Subject is the disk encryption as a subject. It holds nothing.
+type Subject struct{}
+
+var (
+	_ subject.Host  = Subject{}
+	_ subject.Early = Subject{}
+)
+
+// Early puts the section before the package list, where the report has
+// always had it (see subject.Early).
+func (Subject) Early() {}
+
+func (Subject) Name() string { return Name }
+
+func (Subject) ReadinessProtocol() string { return readinessProtocol }
+
+func (Subject) Present(report *hostreport.Report) bool { return report.DiskEncryption != nil }
+
+// Collect lists the volumes, on the real Linux or Windows machine only.
+func (Subject) Collect(report *hostreport.Report, root string) { collectDiskEncryption(report, root) }
+
+// Readiness gives a part for each volume, and one for what could not be
+// looked at.
+func (Subject) Readiness(report *hostreport.Report) []hostreport.PQPart {
+	return diskParts(report.DiskEncryption)
+}
+
+// Judge classifies each volume's data cipher, and the public-key algorithm
+// of each way to unlock it.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.Findings) {
+	for i := range report.DiskEncryption.Volumes {
+		v := &report.DiskEncryption.Volumes[i]
+		if len(v.Primitives) > 0 {
+			verdict := c.Classify(policyProtocol, v.Algorithm, v.Primitives)
+			f.Judge(hostreport.PartDiskVolume, v.Device, verdict)
+			f.Note("Disk encryption", v.Algorithm+" ("+v.Device+")", verdict)
+		}
+		for k := range v.Unlock {
+			method := &v.Unlock[k]
+			if len(method.Primitives) == 0 {
+				continue
+			}
+			verdict := c.ClassifyAs(policyProtocol, subject.UseKeyExchange, method.Type, method.Primitives)
+			f.Judge(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(v.Device, method.Type), verdict)
+			f.Note("Disk unlock", method.Type+" ("+v.Device+")", verdict)
+		}
+	}
+}
+
+// Draw lists the encrypted volumes and what unlocks each.
+func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d subject.Drawing) {
+	disks := report.DiskEncryption
+	d.Heading("DISK ENCRYPTION")
+	d.Explain("Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.")
+	rows := [][]string{}
+	if r != nil && r.DataAtRest != "" {
+		rows = append(rows, []string{"Post-quantum (disk unlock):", d.AnswerText(r.DataAtRest)})
+	}
+	if disks.NotChecked != "" {
+		d.Table(2, append(rows, []string{"Not checked:", disks.NotChecked}))
+		return
+	}
+	// How many encrypted disks there are, and how many could not be read
+	// to tell, in one line: "(none found)" on its own read as if the
+	// section had nothing to say.
+	found := fmt.Sprintf("%d", len(disks.Volumes))
+	if len(disks.Volumes) == 0 {
+		found = "none found"
+	}
+	if disks.DisksNotReadable == 1 {
+		found += ", but 1 disk could not be read (run as root to look at it)"
+	} else if disks.DisksNotReadable > 1 {
+		found += fmt.Sprintf(", but %d disks could not be read (run as root to look at them)", disks.DisksNotReadable)
+	}
+	d.Table(2, append(rows, []string{"Encrypted disks:", found}))
+	for _, volume := range disks.Volumes {
+		name := volume.Device + " (" + volume.Format
+		if volume.MappedAs != "" {
+			name += ", open as " + volume.MappedAs
+		}
+		d.Subheading(name + ")")
+		rows := [][]string{}
+		if volume.Unprotected {
+			rows = append(rows, []string{"Protection:", "OFF: the key is stored on the disk"})
+		}
+		if volume.Unread != "" {
+			rows = append(rows, []string{"Not read:", volume.Unread})
+			d.Table(4, rows)
+			continue
+		}
+		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", volume.Algorithm, volume.Cipher, volume.KeyBits) +
+			d.VerdictSuffix(v.Of(hostreport.PartDiskVolume, volume.Device))})
+		d.Table(4, rows)
+		d.Label(4, "Unlocked by:")
+		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", d.VerdictColumn(), "DETAIL"}}
+		for _, m := range volume.Unlock {
+			// Only a public-key method is judged (a passphrase is not).
+			verdict := ""
+			if judged := v.Of(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(volume.Device, m.Type)); judged.Classification != "" {
+				verdict = d.VerdictCell(judged)
+			}
+			unlock = append(unlock, []string{m.Type, m.PublicKey, verdict, m.Detail})
+		}
+		d.HeadedTable(6, unlock)
+	}
+}
+
+// AddToCBOM adds each encrypted volume as a protocol of type "other",
+// pointing at its data cipher; how it is unlocked is kept in properties.
+func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	for _, v := range report.DiskEncryption.Volumes {
+		properties := []subject.Property{}
+		for _, m := range v.Unlock {
+			text := m.Type + ": public-key " + m.PublicKey
+			if m.Detail != "" {
+				text += " (" + m.Detail + ")"
+			}
+			properties = append(properties, subject.Property{Name: "clavesight:disk-unlock", Value: text})
+		}
+		if v.Unprotected {
+			properties = append(properties, subject.Property{Name: "clavesight:note", Value: "protection is off: the key is stored on the disk"})
+		}
+		if v.Unread != "" {
+			properties = append(properties, subject.Property{Name: "clavesight:note", Value: v.Unread})
+		}
+		component := subject.ProtocolComponent{
+			Ref:        "protocol:disk:" + v.Device,
+			Name:       v.Format + " encrypted volume " + v.Device,
+			Kind:       "other",
+			Properties: properties,
+		}
+		if v.Algorithm != "" {
+			component.Assets = []subject.Asset{subject.Algorithm{Name: v.Algorithm, Role: subject.Encryption, Primitives: v.Primitives}}
+		}
+		b.AddProtocol(component)
+	}
+}

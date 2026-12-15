@@ -16,12 +16,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
-	"github.com/clavesight/clavesight/internal/scan/host/diskcrypt"
 	"github.com/clavesight/clavesight/internal/scan/host/dotnetprog"
 	"github.com/clavesight/clavesight/internal/scan/host/goprog"
 	"github.com/clavesight/clavesight/internal/scan/host/java"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 )
 
 // TestDefaultPolicyCoversEverything checks that every building block any

@@ -12,6 +12,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/disk"
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
@@ -55,6 +56,7 @@ var clients = []subject.Client{
 }
 
 var hosts = []subject.Host{
+	disk.Subject{},
 	vpn.Subject{},
 }
 

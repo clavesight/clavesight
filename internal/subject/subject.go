@@ -290,3 +290,10 @@ type Summary struct {
 	// or "not yet", then the reason in brackets.
 	Status string
 }
+
+// Early is implemented by a host subject whose section is drawn in the
+// text report where it first lists what the machine holds, before the
+// package list, instead of after the SSH clients. It exists only so the
+// report keeps its order while some sections are not subjects yet; when all
+// are, the order of the list is the order of the report and this goes.
+type Early interface{ Early() }

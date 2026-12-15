@@ -61,6 +61,8 @@ func (r *PQReadiness) SetAnswer(protocol, answer string) {
 	switch protocol {
 	case "VPN":
 		r.VPN = answer
+	case "Disk":
+		r.DataAtRest = answer
 	}
 }
 
