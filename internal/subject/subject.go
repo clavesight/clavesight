@@ -321,12 +321,13 @@ const (
 )
 
 // Placed is implemented by a host subject, or a finder that is Drawn, whose
-// section is not drawn in the usual place. The order of the sections in the report is not the order of
-// the list (which is the order of collecting, judging and the readiness
-// parts, each with its own dependencies: the machine's certificates must
-// follow the trust stores they check against, and their readiness parts
-// follow every other subject's), and the OpenSSL configurations, which are
-// not a subject's section, come between two of the places.
+// section is not drawn in the usual place. The order of the sections in the
+// report is not the order of the lists. The order of the list of host
+// subjects is the order of collecting, judging and the readiness parts, each
+// with its own dependencies: the machine's certificates must follow the
+// trust stores they check against, and their readiness parts follow every
+// other subject's. Sections of the same place are drawn in the order of the
+// lists.
 type Placed interface{ Place() Place }
 
 // PlaceOf says where a subject's (or finder's) section is drawn.
@@ -461,8 +462,7 @@ type HostFindings interface {
 // finds is an item in the machine's shared inventory (the TLS AND SSH
 // SOFTWARE table), and the stages of the scan that walk the inventory ask
 // each finder in turn, so none of them names a kind. The optional
-// interfaces below are for the stages a kind takes part in. See
-// notes/DESIGN-FOUND.md.
+// interfaces below are for the stages a kind takes part in.
 type Finder interface {
 	// Name is the finder's short name ("go-program").
 	Name() string

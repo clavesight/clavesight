@@ -1,3 +1,5 @@
+// Package machinecerts is the subject for the machine's own certificates:
+// the ones its services present.
 package machinecerts
 
 // The machine's own certificates as a subject (see package subject):
