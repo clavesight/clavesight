@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
@@ -71,36 +70,16 @@ func collectPackages(report *hostreport.Report) {
 	}
 	report.PackageManager = manager.Name()
 
-	owners := map[string]bool{} // package names that own a library found
-	for i := range report.Libraries {
-		library := &report.Libraries[i]
-		if containers.Top(library.Path) != "" {
-			continue // in a container or image: this machine's packages do not own it
-		}
-		owner, found, err := manager.Owner(library.Path)
-		if err != nil {
-			report.Problems = append(report.Problems, err.Error())
-			continue
-		}
-		if !found {
-			if base, isBase := manager.(packages.BaseSystem); isBase && base.BaseSystemNote(library.Path) != "" {
-				report.Notes = append(report.Notes, library.Name+": "+base.BaseSystemNote(library.Path))
-				continue
-			}
-			// Shown in the report's PATH column, not as a note each.
-			library.NotFromPackage = true
-			continue
-		}
-		library.Package = toPackage(owner)
-		owners[owner.Name] = true
-		// Libraries without version text (NSS, Nettle) get the
-		// package's upstream version.
-		// Their capabilities and primitives then come from that version.
-		if library.UpstreamVersion == "" && owner.Upstream() != "" && !isOpenSSLProvider(library.Name) &&
-			packageVersionIsLibrarys(library.Name, owner.Name) {
-			library.UpstreamVersion = owner.Upstream()
-			if len(library.Primitives) == 0 && len(library.Capabilities) == 0 {
-				library.Capabilities, library.Primitives = libfiles.Details(library.Name, library.UpstreamVersion)
+	owners := map[string]bool{} // package names that own something found
+	lookup := &ownerLookup{manager: manager, report: report}
+	// The finders that come first (the libraries) ask before the Java
+	// installations, where they always did.
+	for _, finder := range list.Finders() {
+		if _, leading := finder.(subject.Leading); leading {
+			if owning, ok := finder.(subject.Owning); ok {
+				for _, name := range owning.FindOwners(report, lookup) {
+					owners[name] = true
+				}
 			}
 		}
 	}
@@ -136,6 +115,9 @@ func collectPackages(report *hostreport.Report) {
 	// libraries, so each file is asked about once.
 	owned := []subject.Owned{}
 	for _, finder := range list.Finders() {
+		if _, owning := finder.(subject.Owning); owning {
+			continue // asked above
+		}
 		if o, ok := finder.(subject.Owned); ok {
 			owned = append(owned, o)
 		}
@@ -182,17 +164,6 @@ func collectWindowsPrograms(report *hostreport.Report) {
 	report.Notes = append(report.Notes, fmt.Sprintf(
 		"%d installed programs read from the registry; those listed under packages bring cryptography of their own (OpenSSL, Java, Python, browsers and the like). Windows does not say which program a file belongs to, so libraries have no package.",
 		len(programs)))
-}
-
-// isOpenSSLProvider says whether a library entry is one of OpenSSL's own
-// provider modules ("OpenSSL FIPS provider" and the like, see libfiles).
-// They come in OpenSSL's packages, whose version is not necessarily the
-// provider file's (Red Hat's FIPS provider package can be 3.0.7 beside
-// OpenSSL 3.5), so it is not copied into UpstreamVersion. Providers from
-// other projects, such as the Open Quantum Safe provider, have packages of
-// their own, whose version is theirs.
-func isOpenSSLProvider(name string) bool {
-	return strings.HasPrefix(name, "OpenSSL") && strings.Contains(name, "provider")
 }
 
 // toPackage turns a package manager's answer into the report's form.
@@ -280,23 +251,6 @@ func collectJava(report *hostreport.Report, root string) {
 	}
 }
 
-// packageVersionIsLibrarys says whether a package's version can stand for
-// the version of a library in it that has no version text of its own. For
-// NSS, Nettle and liboqs the package must be named after the library
-// (libnss3, nettle, liboqs): Firefox and Thunderbird ship their own NSS,
-// and "firefox-esr 153" says nothing about which NSS that is.
-func packageVersionIsLibrarys(library, packageName string) bool {
-	switch library {
-	case "BoringSSL":
-		return false // "chromium 150" is not a version of BoringSSL
-	case "NSS", "Nettle", "liboqs":
-		return strings.Contains(strings.ToLower(packageName), strings.ToLower(library))
-	case "Mbed TLS":
-		return strings.Contains(strings.ToLower(packageName), "mbed")
-	}
-	return true
-}
-
 // javaFromInstallation turns a Java installation into the report's form.
 func javaFromInstallation(f java.Installation) hostreport.Java {
 	j := hostreport.Java{
@@ -321,4 +275,28 @@ func orEmpty(list []string) []string {
 		return []string{}
 	}
 	return list
+}
+
+// ownerLookup gives the finders the package manager (subject.OwnerLookup).
+type ownerLookup struct {
+	manager packages.Manager
+	report  *hostreport.Report
+}
+
+// Owner asks the package manager who owns a file.
+func (l *ownerLookup) Owner(path string) (subject.Owner, bool, error) {
+	owner, found, err := l.manager.Owner(path)
+	if err != nil || !found {
+		return subject.Owner{}, found, err
+	}
+	return subject.Owner{Package: toPackage(owner), Name: owner.Name, Upstream: owner.Upstream()}, true, nil
+}
+
+// BaseSystemNote says where a file of the operating system's base comes
+// from, on a system whose package manager has such files.
+func (l *ownerLookup) BaseSystemNote(path string) string {
+	if base, isBase := l.manager.(packages.BaseSystem); isBase {
+		return base.BaseSystemNote(path)
+	}
+	return ""
 }

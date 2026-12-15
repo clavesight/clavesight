@@ -344,6 +344,21 @@ type StackPart struct {
 	Folder bool
 }
 
+// Leading is implemented by a finder whose readiness parts come before the
+// Java installations' (the libraries', where they always were). It is only
+// there to keep the report's order of parts, and can go if that order is
+// reconsidered.
+type Leading interface {
+	Leading()
+}
+
+// Trailing is implemented by a finder with readiness parts that come after
+// the machine's other SSH parts (libssh's, where they always were), as well
+// as, or instead of, its Stacks. Like Leading, it only keeps the order.
+type Trailing interface {
+	TrailingStacks(report *hostreport.Report) []StackPart
+}
+
 // Settings makes stack parts of parts that have no file to watch.
 func Settings(parts []hostreport.PQPart) []StackPart {
 	stack := make([]StackPart, 0, len(parts))
@@ -499,6 +514,35 @@ type Listed interface {
 	// Others gives a row for each item that is not already a row of the
 	// main table; counted holds the paths that are.
 	Others(report *hostreport.Report, counted map[string]bool) []OtherLibrary
+}
+
+// Owning is implemented by a finder that does more with the package manager
+// than Owned allows: its items also take facts from the package (a
+// library's upstream version), and the package manager may say that a file
+// belongs to the base system. The scan gives it the package manager's
+// answers; it sets the packages and says which packages own something, so
+// the leftover cryptography packages can be listed.
+type Owning interface {
+	FindOwners(report *hostreport.Report, owners OwnerLookup) (names []string)
+}
+
+// OwnerLookup is the package manager, as far as a finder needs it.
+type OwnerLookup interface {
+	// Owner says which package owns the file at path. Errors are added to
+	// the report's problems by the caller.
+	Owner(path string) (owner Owner, found bool, err error)
+	// BaseSystemNote says, for a file of the operating system's base (FreeBSD),
+	// where it comes from; "" for any other file.
+	BaseSystemNote(path string) string
+}
+
+// Owner is the package that owns a file.
+type Owner struct {
+	// Package is the package in the report's form.
+	Package *hostreport.Package
+	// Name is the package's name, and Upstream the version it carries of the
+	// software itself (without the distribution's release number).
+	Name, Upstream string
 }
 
 // Unowned is implemented by a finder whose items can be files no package
