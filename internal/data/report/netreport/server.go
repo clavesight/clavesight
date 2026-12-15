@@ -68,6 +68,7 @@ type Target struct {
 // Values of Server.Protocol that the reports treat specially. The scanner
 // package names every protocol (scanner.ProtocolQUIC is this one).
 const (
+	ProtocolTLS  = "tls"  // a TLS server (also STARTTLS, and TLS inside OpenVPN)
 	ProtocolQUIC = "quic" // TLS 1.3 inside QUIC, the transport of HTTP/3
 	ProtocolDTLS = "dtls" // TLS over UDP
 )

@@ -47,8 +47,8 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/subject/openvpn"
 )
 
 // target is one line of a targets file.
@@ -206,7 +206,7 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 			}
 		}
 		// A key does nothing for any other protocol: say so, as a typo.
-		if t.OpenVPNKeyFile != "" && t.Protocol != "" && t.Protocol != scanner.ProtocolOpenVPN {
+		if t.OpenVPNKeyFile != "" && t.Protocol != "" && t.Protocol != openvpn.Name {
 			return nil, fmt.Errorf("%s line %d: openvpn-key= is for OpenVPN servers, but protocol=%s is set", name, number, t.Protocol)
 		}
 		host, port, err := hostAndPort(address)

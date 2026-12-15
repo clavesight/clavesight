@@ -13,6 +13,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/ike"
+	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
 	"github.com/clavesight/clavesight/internal/subject/quic"
@@ -32,6 +33,7 @@ var servers = []subject.Server{
 // carriers are the protocols whose scan fills a TLS report: they have no
 // part of the report of their own, so they are not in servers.
 var carriers = []subject.Carrier{
+	openvpn.Carrier{},
 	quic.Carrier{},
 	dtls.Carrier{},
 }
@@ -122,6 +124,17 @@ func Carrier(protocol string) subject.Carrier {
 func CarrierOnFallbackPort(port string) subject.Carrier {
 	for _, c := range carriers {
 		if slices.Contains(c.FallbackPorts(), port) {
+			return c
+		}
+	}
+	return nil
+}
+
+// CarrierOnProbePort gives the carrier that is tried first on this port in
+// automatic mode, or nil.
+func CarrierOnProbePort(port string) subject.Carrier {
+	for _, c := range carriers {
+		if slices.Contains(c.ProbePorts(), port) {
 			return c
 		}
 	}
