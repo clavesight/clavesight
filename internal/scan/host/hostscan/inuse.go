@@ -80,9 +80,6 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 			files = append(files, watchedFile{path, folder})
 		}
 	}
-	for _, l := range report.Libraries {
-		add(l.Path, false)
-	}
 	for _, j := range report.Java {
 		add(j.Path, true)
 	}

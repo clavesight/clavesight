@@ -1,4 +1,4 @@
-package cbom
+package libraries
 
 import (
 	"strconv"

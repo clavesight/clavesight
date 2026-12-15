@@ -49,7 +49,6 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
@@ -57,9 +56,6 @@ import (
 // BuildHost makes a CycloneDX CBOM from one host report.
 func BuildHost(report *hostreport.Report) *BOM {
 	b := newBuilder(report.ScanStarted, hostComponent(report))
-	for _, library := range report.Libraries {
-		b.add(libraryComponent(library))
-	}
 	for _, j := range report.Java {
 		b.add(javaComponent(j))
 	}
@@ -574,64 +570,6 @@ func rootCertificate(root hostreport.TrustedRoot) x509Certificate {
 	}
 }
 
-// libraryComponent describes one library found.
-// linkedByText is how many programs and modules need a library, with the first
-// ten: "3 programs or modules: /usr/bin/curl, ...". A popular library can
-// have hundreds, so the full list is left to the JSON report.
-func linkedByText(paths []string) string {
-	if len(paths) == 0 {
-		return ""
-	}
-	shown := paths
-	if len(shown) > 10 {
-		shown = shown[:10]
-	}
-	text := strconv.Itoa(len(paths)) + " programs or modules: " + strings.Join(shown, ", ")
-	if len(paths) > len(shown) {
-		text += ", ..."
-	}
-	return text
-}
-
-func libraryComponent(library hostreport.Library) Component {
-	version := library.UpstreamVersion
-	purl := ""
-	properties := []Property{{"clavesight:path", library.Path}, {"clavesight:found-by", library.FoundBy}}
-	if library.Package != nil {
-		purl = library.Package.PURL
-		properties = append(properties, Property{"clavesight:package", library.Package.Name + " " + library.Package.Version})
-	}
-	for _, capability := range library.Capabilities {
-		properties = append(properties, Property{"clavesight:capability", capability})
-	}
-	if len(library.Primitives) > 0 {
-		properties = append(properties, Property{"clavesight:primitives", strings.Join(library.Primitives, ", ")})
-	}
-	if text := linkedByText(library.LinkedBy); text != "" {
-		properties = append(properties, Property{"clavesight:linked-by", text})
-	}
-
-	// The ref includes the package version where there is one, since that
-	// is the more exact (RHEL changes the package without changing the
-	// upstream version).
-	refVersion := version
-	if library.Package != nil {
-		refVersion = library.Package.Version
-	}
-	if refVersion == "" {
-		refVersion = "unknown"
-	}
-	return Component{
-		Type:        "library",
-		BOMRef:      "library:" + library.Path + "@" + refVersion,
-		Name:        library.Name,
-		Version:     version,
-		Description: library.Description,
-		Purl:        purl,
-		Properties:  properties,
-	}
-}
-
 // javaComponent describes one Java installation.
 func javaComponent(j hostreport.Java) Component {
 	properties := []Property{
@@ -736,21 +674,6 @@ func (b *builder) tlsGroups() []string {
 // whether the machine lets it (that is the readiness report's job).
 func (b *builder) addProvides(report *hostreport.Report) {
 	tlsGroups := b.tlsGroups
-	for _, library := range report.Libraries {
-		if !slices.Contains(library.Capabilities, "ML-KEM") {
-			continue
-		}
-		switch library.Name {
-		case "OpenSSL", "LibreSSL", "GnuTLS", "NSS":
-			b.provides(libraryComponent(library).BOMRef, tlsGroups()...)
-		case "libssh":
-			refs := []string{}
-			for _, name := range providedSSHKex {
-				refs = append(refs, b.addAlgorithm(algorithm{name: name, role: roleKeyExchange, primitives: sshreport.KeyExchangePrimitives(name)}))
-			}
-			b.provides(libraryComponent(library).BOMRef, refs...)
-		}
-	}
 	for _, j := range report.Java {
 		if slices.Contains(j.Capabilities, hostreport.JavaTLSMLKEM) {
 			b.provides(javaComponent(j).BOMRef, tlsGroups()...)

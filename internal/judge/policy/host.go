@@ -169,7 +169,6 @@ func commonFirstWord(problems []findingProblem) string {
 func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	f := &hostFindings{judged: &judgement.Report{Policy: p.Info()}}
 
-	p.classifyLibraries(report, f)
 	p.classifyJava(report, f)
 	p.judgeFinders(report, f)
 	p.judgeSubjects(report, f)
@@ -182,22 +181,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 		f.judged.Notes = []string{QuantumNote}
 	}
 	return f.judged
-}
-
-// classifyLibraries classifies the cryptography libraries.
-func (p *Policy) classifyLibraries(report *hostreport.Report, f *hostFindings) {
-	// Libraries. Only those with primitives are classified: for the
-	// others (GnuTLS, NSS and so on) the built-in policy has no version
-	// rules yet, and saying "unclassified" for each would only be noise.
-	for i := range report.Libraries {
-		library := &report.Libraries[i]
-		if len(library.Primitives) == 0 {
-			continue
-		}
-		verdict := p.Classify(ProtocolHost, library.Name, library.Primitives)
-		f.judge(hostreport.PartLibrary, library.Path, verdict)
-		f.note(hostreport.LibraryItem(*library), verdict)
-	}
 }
 
 // classifyJava classifies each Java installation.
