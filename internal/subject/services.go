@@ -197,6 +197,8 @@ type ApplicationComponent struct {
 	// Library says to describe it as a library, not an application (a
 	// library found inside a Java archive).
 	Library bool
+	// Description and Publisher say more about it, if known.
+	Description, Publisher string
 	// Properties are the facts about it the CBOM has no field for.
 	Properties []Property
 }

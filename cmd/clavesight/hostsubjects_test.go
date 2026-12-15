@@ -34,7 +34,10 @@ type hostSample struct {
 }
 
 // unjudgedSubjects are the subjects whose facts the policy has no rule for.
-var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true}
+var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true}
+
+// noReadiness are the subjects that give no readiness part: they hold facts only.
+var noReadiness = map[string]bool{"windows-crypto": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true}
@@ -78,6 +81,13 @@ var hostSamples = []hostSample{
 	{"dotnet-framework", "v4.0.30319", func(r *hostreport.Report) {
 		r.DotNet = &hostreport.DotNetFramework{Version: "4.8", Settings: []hostreport.DotNetSetting{
 			{Runtime: "v4.0.30319", Programs: "64-bit", SystemDefaultTLSVersions: "0"}}}
+	}},
+	{"windows-crypto", "bcryptprimitives.dll", func(r *hostreport.Report) {
+		r.WindowsCrypto = &hostreport.WindowsCrypto{
+			SystemFiles:   []hostreport.WindowsFile{{Name: "bcryptprimitives.dll", Path: `C:\Windows\System32\bcryptprimitives.dll`, Version: "10.0.26100.1", Role: "CNG"}},
+			CNGAlgorithms: []hostreport.CNGAlgorithm{{Name: "RSA", Kind: "encryption"}},
+			Capabilities:  []string{},
+		}
 	}},
 	{"winhttp", "WinHTTP (64-bit programs)", func(r *hostreport.Report) {
 		r.WinHTTP = []hostreport.WinHTTPSetting{{Programs: "64-bit", Protocols: []string{"TLS 1.0", "TLS 1.2"}}}
@@ -176,7 +186,7 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 					parts++
 				}
 			}
-			if parts == 0 {
+			if parts == 0 && !noReadiness[sample.subject] {
 				t.Error("readiness: the subject gave no part")
 			}
 		})

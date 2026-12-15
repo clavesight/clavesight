@@ -72,11 +72,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 	if report.CryptoPolicy != nil {
 		b.addCryptoPolicy(report.CryptoPolicy)
 	}
-	if report.WindowsCrypto != nil {
-		for _, f := range report.WindowsCrypto.SystemFiles {
-			b.add(windowsFileComponent(f, report.WindowsCrypto))
-		}
-	}
 	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			s.AddToCBOM(report, b)
@@ -792,27 +787,6 @@ func packageComponent(p hostreport.Package) Component {
 		component.Publisher = p.Publisher
 	}
 	return component
-}
-
-// windowsFileComponent describes one of Windows' cryptography files. CNG's
-// algorithm list goes on bcryptprimitives.dll, which holds them.
-func windowsFileComponent(f hostreport.WindowsFile, w *hostreport.WindowsCrypto) Component {
-	properties := []Property{{"clavesight:found-by", "Windows system file"}, {"clavesight:role", f.Role}}
-	if f.Name == "bcryptprimitives.dll" {
-		names := []string{}
-		for _, a := range w.CNGAlgorithms {
-			names = append(names, a.Name+" ("+a.Kind+")")
-		}
-		properties = append(properties, Property{"clavesight:cng-algorithms", strings.Join(names, ", ")})
-		for _, capability := range w.Capabilities {
-			properties = append(properties, Property{"clavesight:capability", capability})
-		}
-	}
-	return Component{
-		Type: "library", BOMRef: "library:" + f.Path + "@" + f.Version,
-		Name: f.Name, Version: f.Version, Description: f.Description, Publisher: "Microsoft Corporation",
-		Properties: properties,
-	}
 }
 
 // orNoneText shows "(none)" for an empty value.
