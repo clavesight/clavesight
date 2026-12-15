@@ -27,13 +27,8 @@ const Name = "windows-crypto"
 type Subject struct{}
 
 var (
-	_ subject.Host  = Subject{}
-	_ subject.Prior = Subject{}
+	_ subject.Host = Subject{}
 )
-
-// Prior says it is collected early (see subject.Prior), so the problems it
-// reports keep their place among the scan's problems.
-func (Subject) Prior() {}
 
 func (Subject) Name() string { return Name }
 

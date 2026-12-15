@@ -41,19 +41,14 @@ const (
 type Subject struct{}
 
 var (
-	_ subject.Host        = Subject{}
-	_ subject.Placed      = Subject{}
-	_ subject.AfterSearch = Subject{}
-	_ subject.Searcher    = Subject{}
+	_ subject.Host     = Subject{}
+	_ subject.Placed   = Subject{}
+	_ subject.Searcher = Subject{}
 )
 
 // Place says the section is drawn after the OpenSSL configurations, where it
 // always was (see subject.Placed).
 func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
-
-// AfterSearch says it is collected right after the disk search (see
-// subject.AfterSearch).
-func (Subject) AfterSearch() {}
 
 func (Subject) Name() string { return Name }
 

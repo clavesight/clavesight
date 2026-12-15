@@ -64,18 +64,11 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		parts = append(parts, finderParts(finder, report)...)
 	}
 
-	for _, s := range list.Hosts() { // the subjects collected early (SChannel, the .NET Framework, WinHTTP), where their parts always were
-		if _, prior := s.(subject.Prior); prior {
-			parts = append(parts, stackParts(s, report)...)
-		}
-	}
-
-	// SSH: the OpenSSH server and client (the subjects whose parts count
-	// with the stacks), and libssh.
+	// The subjects whose parts count with the stacks (SChannel, the .NET
+	// Framework, WinHTTP, the OpenSSH server and client), in the order of
+	// the list.
 	for _, s := range list.Hosts() {
-		if _, prior := s.(subject.Prior); !prior {
-			parts = append(parts, stackParts(s, report)...)
-		}
+		parts = append(parts, stackParts(s, report)...)
 	}
 	// What comes after the machine's other SSH parts: libssh.
 	for _, finder := range list.Finders() {

@@ -29,12 +29,7 @@ type Subject struct{}
 var (
 	_ subject.Host    = Subject{}
 	_ subject.Stacked = Subject{}
-	_ subject.Prior   = Subject{}
 )
-
-// Prior says the setting is collected early (see subject.Prior), so its
-// note keeps its place among the scan's notes.
-func (Subject) Prior() {}
 
 func (Subject) Name() string { return Name }
 
