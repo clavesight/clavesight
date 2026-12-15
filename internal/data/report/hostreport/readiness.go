@@ -94,3 +94,13 @@ func VersionText(name, version string) string {
 	}
 	return name + " " + version
 }
+
+// BundledMark (used by the libraries' readiness parts, and left off a part inside a container image) goes after the name of a library found by the disk search
+// ("NSS 3.125.1 (bundled copy)"): a copy that came with other software,
+// such as Firefox's own NSS, not the system's. It is part of the name, not
+// of the reason, since it says which copy this is, whatever the answer.
+const BundledMark = " (bundled copy)"
+
+// JudgedByFile are the libraries whose post-quantum answer comes from what
+// the file holds, so they need no version for it.
+var JudgedByFile = map[string]bool{"Mbed TLS": true, "Botan": true, "wolfSSL": true}

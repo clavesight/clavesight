@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -51,14 +52,14 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 // (HTTP/3) service it advertised as well, if that was scanned.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if report.QUICScan != nil && report.QUICScan.TLS != nil {
-		return WithQUIC(Summarise(report.TLS), Summarise(report.QUICScan.TLS))
+		return tlsanswer.WithQUIC(tlsanswer.Summarise(report.TLS), tlsanswer.Summarise(report.QUICScan.TLS))
 	}
-	return Summarise(report.TLS)
+	return tlsanswer.Summarise(report.TLS)
 }
 
 // Readiness answers whether the server accepts a post-quantum key exchange.
 func (Subject) Readiness(report *netreport.Server) subject.Answer {
-	return Answer(report.TLS)
+	return tlsanswer.Answer(report.TLS)
 }
 
 // Certificates are those of the TLS report.

@@ -47,6 +47,12 @@ func (Subject) Place() subject.Place { return subject.PlaceLate }
 
 func (Subject) Name() string { return Name }
 
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Subject) Shown() subject.Shown {
+	return subject.Shown{Starts: []string{"Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures"}}
+}
+
 // ReadinessProtocol is empty: the keys give no readiness answer of their own.
 func (Subject) ReadinessProtocol() string { return "" }
 

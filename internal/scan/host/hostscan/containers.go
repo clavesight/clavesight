@@ -84,35 +84,17 @@ func findPaths(report *hostreport.Report) []string {
 			}
 		}
 	}
-	for _, s := range report.SSHServers {
-		add(s.Path)
-	}
-	for _, c := range report.SSHClients {
-		add(c.Path)
+	for _, s := range list.Hosts() { // the subjects' files (the SSH server and client, the VPN settings...)
+		if pathed, ok := s.(subject.Pathed); ok {
+			for _, path := range pathed.Paths(report) {
+				add(path)
+			}
+		}
 	}
 	if report.Running != nil {
 		for _, r := range report.Running.Replaced {
 			add(r.Path)
 		}
-	}
-	if report.DiskEncryption != nil {
-		for _, v := range report.DiskEncryption.Volumes {
-			add(v.Device)
-		}
-	}
-	if report.VPN != nil {
-		for _, c := range report.VPN.IPsec {
-			add(c.File)
-		}
-		for _, t := range report.VPN.WireGuard {
-			add(t.File)
-		}
-		for _, path := range report.VPN.NotRead {
-			add(path)
-		}
-	}
-	for _, c := range report.Certificates {
-		add(c.Store)
 	}
 	return paths
 }

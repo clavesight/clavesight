@@ -4,8 +4,8 @@ package estate
 // client that connected in listening mode.
 
 import (
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/tls"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -24,9 +24,9 @@ func postQuantumGroups(groups []tlsreport.GroupReport) []string {
 	return names
 }
 
-// tlsAnswer answers for a TLS server scan (see tls.Answer).
+// tlsAnswer answers for a TLS server scan (see tlsanswer.Answer).
 func tlsAnswer(report *tlsreport.Report) (answer, why string) {
-	answered := tls.Answer(report)
+	answered := tlsanswer.Answer(report)
 	return answered.Answer, answered.Why
 }
 

@@ -44,6 +44,12 @@ var (
 
 func (Subject) Name() string { return Name }
 
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Subject) Shown() subject.Shown {
+	return subject.Shown{Starts: []string{findingsName}}
+}
+
 // ReadinessProtocol is empty: SChannel's part counts towards the TLS
 // answer, which is worked out with the libraries' (see subject.Stacked).
 func (Subject) ReadinessProtocol() string { return "" }

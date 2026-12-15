@@ -12,8 +12,8 @@ package output
 //     connection is being made. So certificates come later in a migration.
 
 import (
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/tls"
 	"slices"
 	"strings"
 
@@ -24,23 +24,23 @@ import (
 // overview holds the words for the two summary lines.
 // summarise works out the two summary lines for a TLS report.
 func summarise(report *tlsreport.Report) overview {
-	return asOverview(tls.Summarise(report))
+	return asOverview(tlsanswer.Summarise(report))
 }
 
 // summariseTLSWith is summarise for a TLS report that is one way into a
-// server among others (see tls.SummariseWith).
+// server among others (see tlsanswer.SummariseWith).
 func summariseTLSWith(report *tlsreport.Report, otherWays bool) overview {
-	return asOverview(tls.SummariseWith(report, otherWays))
+	return asOverview(tlsanswer.SummariseWith(report, otherWays))
 }
 
 // postQuantumGroupNames lists the post-quantum TLS 1.3 groups, and says
 // whether a classical group is accepted as well.
 func postQuantumGroupNames(groups []tlsreport.GroupReport) ([]string, bool) {
-	return tls.PostQuantumGroupNames(groups)
+	return tlsanswer.PostQuantumGroupNames(groups)
 }
 
 // firstWord gives a summary line's verdict without its reason.
-func firstWord(line string) string { return tls.FirstWord(line) }
+func firstWord(line string) string { return tlsanswer.FirstWord(line) }
 
 func asOverview(s subject.Summary) overview { return overview{harvest: s.Harvest, status: s.Status} }
 

@@ -306,16 +306,22 @@ const (
 	// PlaceEarly is where the report first lists what the machine holds,
 	// before the package list.
 	PlaceEarly
+	// PlaceConfigs is where the OpenSSL configurations are, after the usual
+	// sections.
+	PlaceConfigs
 	// PlaceAfterConfigs is after the OpenSSL configurations, where the trust
 	// stores are.
 	PlaceAfterConfigs
 	// PlaceLate is just before the Java installations, after the
 	// certificate and key files.
 	PlaceLate
+	// PlaceFinal is after all of those, just before the report's findings
+	// that no section showed: where the Java installations are.
+	PlaceFinal
 )
 
-// Placed is implemented by a host subject whose section is not drawn in the
-// usual place. The order of the sections in the report is not the order of
+// Placed is implemented by a host subject, or a finder that is Drawn, whose
+// section is not drawn in the usual place. The order of the sections in the report is not the order of
 // the list (which is the order of collecting, judging and the readiness
 // parts, each with its own dependencies: the machine's certificates must
 // follow the trust stores they check against, and their readiness parts
@@ -323,20 +329,20 @@ const (
 // not a subject's section, come between two of the places.
 type Placed interface{ Place() Place }
 
-// PlaceOf says where a subject's section is drawn.
-func PlaceOf(h Host) Place {
+// PlaceOf says where a subject's (or finder's) section is drawn.
+func PlaceOf(h any) Place {
 	if placed, ok := h.(Placed); ok {
 		return placed.Place()
 	}
 	return PlaceUsual
 }
 
-// Described is implemented by a host subject that adds properties to the
+// Described is implemented by a host subject, or a finder, that adds properties to the
 // machine's own component in the CBOM (the facts about the machine that
 // the CBOM has no field for), where the subject has no component of its own.
 type Described interface {
-	// MachineProperties gives them; it is called only if the subject is
-	// Present.
+	// MachineProperties gives them; for a subject it is called only if the
+	// subject is Present, for a finder always.
 	MachineProperties(report *hostreport.Report) []Property
 }
 
@@ -352,6 +358,30 @@ type BeforeSearch interface{ BeforeSearch() }
 // read (a scan of sample files). It runs after every subject has collected.
 type AfterRunning interface {
 	MarkUse(report *hostreport.Report, work Workspace, processes *running.Result)
+}
+
+// Pathed is implemented by a host subject whose findings are files or
+// folders that may be inside a container or an image: the scan tells which
+// container each is in.
+type Pathed interface {
+	// Paths are the report's paths of the subject's findings.
+	Paths(report *hostreport.Report) []string
+}
+
+// Showing is implemented by a host subject, or a finder, that shows each of
+// its findings with the verdict in its own section (a row's COMPLIANCE
+// column, a key, a root). The report's list of other non-compliant findings
+// leaves those out, as they would only be said twice.
+type Showing interface {
+	// Shown says how the findings' names begin, or contain, as the
+	// subject's Judge writes them.
+	Shown() Shown
+}
+
+// Shown is how a subject's findings are named: each finding starts with one
+// of Starts or contains one of Contains.
+type Shown struct {
+	Starts, Contains []string
 }
 
 // Workspace is what the parts of one scan leave for each other while it
@@ -540,9 +570,10 @@ type Folders interface {
 }
 
 // Drawn is implemented by a finder that has a section of its own in the host
-// report (the Java installations). It is drawn whether or not the finder is
-// Present, after the subjects' sections and before the other findings, so a
-// section can say that nothing was found.
+// report (the Java installations, the OpenSSL configurations). It is drawn
+// whether or not the finder is Present, in its place among the subjects'
+// sections (Placed; the last place if it says nothing), so a section can say
+// that nothing was found.
 type Drawn interface {
 	Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d Drawing)
 }

@@ -44,7 +44,6 @@ import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -100,71 +99,17 @@ func hostComponent(report *hostreport.Report) *Component {
 			}
 		}
 	}
-	for _, server := range report.SSHServers {
-		text := server.Path + ": KexAlgorithms " + server.KexSetting
-		switch {
-		case server.Unreadable != "":
-			text = server.Path + ": not known, could not read " + server.Unreadable
-		case server.KexSetting == "":
-			text += "not set (sshd's default)"
-		default:
-			text += " (set in " + server.KexSetIn + ")"
+	for _, finder := range list.Finders() { // the finders' properties of the machine (the OpenSSL configurations)
+		if described, ok := finder.(subject.Described); ok {
+			for _, property := range described.MachineProperties(report) {
+				properties = append(properties, Property{property.Name, property.Value})
+			}
 		}
-		if server.Version != "" {
-			text += "; OpenSSH " + server.Version
-		}
-		if server.HostKeyAlgorithmsSetting != "" {
-			text += "; HostKeyAlgorithms " + server.HostKeyAlgorithmsSetting + " (set in " + server.HostKeyAlgorithmsSetIn + ")"
-		}
-		if server.CiphersSetting != "" {
-			text += "; Ciphers " + server.CiphersSetting + " (set in " + server.CiphersSetIn + ")"
-		}
-		if server.MACsSetting != "" {
-			text += "; MACs " + server.MACsSetting + " (set in " + server.MACsSetIn + ")"
-		}
-		properties = append(properties, Property{"clavesight:ssh-server-config", text})
-	}
-	for _, client := range report.SSHClients {
-		text := client.Path + ": KexAlgorithms " + client.KexSetting
-		switch {
-		case client.Unreadable != "":
-			text = client.Path + ": not known, could not read " + client.Unreadable
-		case client.KexSetting == "":
-			text += "not set (ssh's default)"
-		default:
-			text += " (set in " + client.KexSetIn + ")"
-		}
-		if client.Version != "" {
-			text += "; OpenSSH " + client.Version
-		}
-		if client.CiphersSetting != "" {
-			text += "; Ciphers " + client.CiphersSetting + " (set in " + client.CiphersSetIn + ")"
-		}
-		if client.MACsSetting != "" {
-			text += "; MACs " + client.MACsSetting + " (set in " + client.MACsSetIn + ")"
-		}
-		if len(client.Overrides) > 0 {
-			text += "; " + strconv.Itoa(len(client.Overrides)) + " settings for some hosts"
-		}
-		properties = append(properties, Property{"clavesight:ssh-client-config", text})
 	}
 	if d := report.DiskSearch; d != nil {
 		properties = append(properties, Property{"clavesight:disk-search", fmt.Sprintf(
 			"searched %s; %d folders, %d files in %.1f seconds; %d folders and %d archives not readable",
 			strings.Join(d.Started, ", "), d.Folders, d.Files, d.Seconds, d.FoldersNotRead, d.ArchivesNotRead)})
-	}
-	for _, config := range report.OpenSSLConfigs {
-		text := config.Path + ": providers " + orNoneText(strings.Join(config.Providers, ", "))
-		if len(config.AutomaticProviders) > 0 {
-			text += "; loaded automatically in FIPS mode: " + strings.Join(config.AutomaticProviders, ", ")
-		}
-		if config.UsesCryptoPolicy {
-			text += "; uses the crypto policy"
-		}
-		if len(config.Settings) > 0 {
-			text += "; own settings: " + strings.Join(config.Settings, "; ")
-		}
-		properties = append(properties, Property{"clavesight:openssl-config", text})
 	}
 	return &Component{
 		Type:        "operating-system",
