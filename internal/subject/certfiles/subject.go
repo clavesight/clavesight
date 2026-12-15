@@ -1,3 +1,5 @@
+// Package certfiles is the subject for the certificate and private key
+// files found on disk, and the machine's other Windows certificate stores.
 package certfiles
 
 // The certificate and key files as a subject (see package subject): reading

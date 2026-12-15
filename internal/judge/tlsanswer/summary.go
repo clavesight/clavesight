@@ -1,3 +1,7 @@
+// Package tlsanswer says what a TLS report means for post-quantum
+// readiness: the summary lines and the answer. The TLS subjects, the
+// readiness report and the text reports all use it, so they cannot
+// disagree.
 package tlsanswer
 
 // The two summary lines of a TLS report, and the readiness answer. Both are
