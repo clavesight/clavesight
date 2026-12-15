@@ -91,7 +91,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 
 	others := writeCryptographyFound(&text, report)
 	drawHosts(&text, report, true)
-	writeHostPackages(&text, report.PackageManager, report.Packages)
 	drawHosts(&text, report, false)
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
 	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows", report.Verdicts)
@@ -167,30 +166,6 @@ func shownInItsSection(finding string) bool {
 		}
 	}
 	return false
-}
-
-// writeHostPackages lists, on Windows, the installed programs that bring
-// cryptography of their own (OpenSSL, Java, Python, a browser and so on),
-// which can carry their own copies of libraries.
-//
-// Elsewhere the list is the cryptography packages that own no library in
-// TLS AND SSH SOFTWARE: command-line tools (openssl, gnutls-bin), parts of
-// libraries already listed (Nettle's libhogweed), the crypto policy's
-// package. It is in the JSON report and the CBOM for a complete
-// inventory, but not here: nothing in it is judged or needs action on its
-// own, and an "openssl" package listed without a word made readers worry
-// (the user's choice, 2026-12-11).
-func writeHostPackages(text *document, manager string, packages []hostreport.Package) {
-	if len(packages) == 0 || manager != "Windows installed programs" {
-		return
-	}
-	heading(text, "INSTALLED PROGRAMS WITH THEIR OWN CRYPTOGRAPHY")
-	explain(text, "Installed programs that bring cryptography of their own, and so can carry their own copies of libraries.")
-	rows := [][]string{}
-	for _, p := range packages {
-		rows = append(rows, []string{p.Name, noneIfEmpty(p.Version), p.Publisher})
-	}
-	namedTable(text, 2, []string{"NAME", "VERSION", "PUBLISHER"}, rows)
 }
 
 // writeOpenSSLConfigs describes each openssl.cnf.
