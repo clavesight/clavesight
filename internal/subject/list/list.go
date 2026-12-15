@@ -73,9 +73,10 @@ var clients = []subject.Client{
 // finders are the kinds of thing the disk search finds, in the order a file
 // is offered to them and their items are listed.
 var finders = []subject.Finder{
-	libraries.Finder{},   // first: the libraries came before everything else the search finds
-	java.LibraryFinder{}, // before dotnet and Go: the readiness parts keep this order
-	dotnetprog.Finder{},  // before goprog: the readiness parts keep this order
+	libraries.Finder{},        // first: the libraries came before everything else the search finds
+	java.InstallationFinder{}, // right after the libraries: the readiness parts keep this order
+	java.LibraryFinder{},      // before dotnet and Go: the readiness parts keep this order
+	dotnetprog.Finder{},       // before goprog: the readiness parts keep this order
 	goprog.Finder{},
 }
 

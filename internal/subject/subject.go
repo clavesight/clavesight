@@ -545,6 +545,22 @@ type Owned interface {
 	SetPackage(report *hostreport.Report, path string, p *hostreport.Package)
 }
 
+// Folders is implemented by a finder whose items are folders (a Java
+// installation) rather than files: a file inside one that a running program
+// uses counts as the item's use, and a container's folder can be the whole
+// installation. Such a finder gives no Files.
+type Folders interface {
+	Folders(report *hostreport.Report) []string
+}
+
+// Drawn is implemented by a finder that has a section of its own in the host
+// report (the Java installations). It is drawn whether or not the finder is
+// Present, after the subjects' sections and before the other findings, so a
+// section can say that nothing was found.
+type Drawn interface {
+	Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d Drawing)
+}
+
 // Tabled is implemented by a finder whose items are rows of the TLS AND SSH
 // SOFTWARE table (the rows themselves come from the readiness parts).
 type Tabled interface {

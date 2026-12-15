@@ -35,7 +35,6 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -60,23 +59,6 @@ func policyOrder(cell string) int {
 	return 4
 }
 
-// javaPolicy is a Java installation's COMPLIANCE cell, the same in
-// TLS AND SSH SOFTWARE and in JAVA: its verdict, and the weaknesses its
-// settings still allow that the policy refuses.
-func javaPolicy(j hostreport.Java, v *judgement.Report) string {
-	also := []string{}
-	for _, check := range j.Checks {
-		if check.Status != "disabled" && v.Of(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)).Classification == policy.NonCompliant {
-			also = append(also, check.Name)
-		}
-	}
-	verdict := v.Of(hostreport.PartJava, j.Path)
-	if verdict.Classification == "" {
-		return notAssessed("")
-	}
-	return policyColumn(verdict.Classification, verdict.Reason, also)
-}
-
 // writeCryptographyFound writes the table, then what is known about the
 // programs running during the scan.
 //
@@ -97,9 +79,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			}
 		}
 	}
-	for _, j := range report.Java {
-		notFromPackage[j.Path] = notFromPackage[j.Path] || j.NotFromPackage
-	}
 	pathText := func(path string) string {
 		if notFromPackage[path] {
 			return path + notFromPackageMark
@@ -113,9 +92,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	column := func(part, item string, also []string) string {
 		verdict := v.Of(part, item)
 		return policyColumn(verdict.Classification, verdict.Reason, also)
-	}
-	for _, j := range report.Java {
-		verdicts[j.Path] = javaPolicy(j, v)
 	}
 	for _, finder := range list.Finders() { // the finders: Go programs
 		if tabled, ok := finder.(subject.Tabled); ok {
@@ -338,11 +314,6 @@ func tableFindings(report *hostreport.Report, lines []string) []string {
 	for _, finder := range list.Finders() { // the finders' rows (each leaves out what has no readiness answer)
 		if tabled, ok := finder.(subject.Tabled); ok {
 			items = append(items, tabled.TableItems(report)...)
-		}
-	}
-	if report.PQReadiness != nil {
-		for _, j := range report.Java {
-			items = append(items, hostreport.JavaItem(j))
 		}
 	}
 	kept := []string{}

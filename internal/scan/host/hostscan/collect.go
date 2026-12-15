@@ -11,11 +11,9 @@ import (
 	"sort"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -50,29 +48,16 @@ func collectPackages(report *hostreport.Report) {
 		}
 	}
 
-	for i := range report.Java {
-		j := &report.Java[i]
-		file := j.VersionFrom
-		if file == "" && len(j.SettingsFiles) > 0 {
-			file = j.SettingsFiles[0]
+	// The other finders that ask the package manager themselves (the Java
+	// installations), in the order of the list.
+	for _, finder := range list.Finders() {
+		if _, leading := finder.(subject.Leading); !leading {
+			if owning, ok := finder.(subject.Owning); ok {
+				for _, name := range owning.FindOwners(report, lookup) {
+					owners[name] = true
+				}
+			}
 		}
-		if file == "" {
-			continue
-		}
-		if containers.Top(file) != "" {
-			continue
-		}
-		owner, found, err := manager.Owner(file)
-		if err != nil {
-			report.Problems = append(report.Problems, err.Error())
-			continue
-		}
-		if !found {
-			j.NotFromPackage = true // shown in the report's PATH column
-			continue
-		}
-		j.Package = toPackage(owner)
-		owners[owner.Name] = true
 	}
 
 	// Programs the finders found (Go programs) and Java archives found by
@@ -152,36 +137,6 @@ func collectFIPS(report *hostreport.Report, root string) {
 				"Windows' FIPS mode switch is on: SChannel then leaves out curve25519 (x25519), which is not FIPS approved, even where its list names it; on Windows Server 2025 and the Server 2028 preview nothing else changed (the TLS versions, every cipher suite and the ML-KEM groups stayed). (Microsoft no longer recommends this switch.)")
 		}
 	}
-}
-
-// collectJava finds the Java installations and reads their settings (see
-// package host/java).
-func collectJava(report *hostreport.Report, root string) {
-	found, problems := java.Find(root, report.FIPSMode == sysconfig.FIPSOn)
-	report.Problems = append(report.Problems, problems...)
-	for _, f := range found {
-		if f.Version == "" {
-			report.Problems = append(report.Problems, "could not read the version of the Java at "+f.Path)
-		}
-		report.Java = append(report.Java, javaFromInstallation(f))
-	}
-}
-
-// javaFromInstallation turns a Java installation into the report's form.
-func javaFromInstallation(f java.Installation) hostreport.Java {
-	j := hostreport.Java{
-		Path: f.Path, Version: f.Version, Vendor: f.Vendor, ImageType: f.ImageType,
-		FoundBy: f.FoundBy, VersionFrom: f.VersionFrom,
-		Capabilities: f.Capabilities, CapabilitiesNote: f.CapabilitiesNote, Primitives: f.Primitives,
-		FollowsCryptoPolicy: f.FollowsCryptoPolicy, CryptoPolicyHow: f.CryptoPolicyHow,
-		SettingsFiles: f.SettingsFiles, Providers: f.Providers, ProvidersNote: f.ProvidersNote,
-		TLSDisabledAlgorithms: f.TLSDisabledAlgorithms, CertPathDisabledAlgorithms: f.CertPathDisabledAlgorithms,
-		Checks: []hostreport.JavaCheck{},
-	}
-	for _, c := range f.Checks {
-		j.Checks = append(j.Checks, hostreport.JavaCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Detail: c.Detail, Primitives: c.Primitives})
-	}
-	return j
 }
 
 // orEmpty turns nil into an empty list, so the JSON shows [] rather than

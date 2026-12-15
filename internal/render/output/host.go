@@ -10,12 +10,10 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
 )
 
 // WriteHostText writes one host report as plain text.
@@ -94,7 +92,11 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
 	drawHosts(&text, report, subject.PlaceAfterConfigs)
 	drawHosts(&text, report, subject.PlaceLate)
-	writeJava(&text, report.Java, report.PQReadiness, report.Verdicts)
+	for _, finder := range list.Finders() { // the finders with a section of their own (the Java installations)
+		if drawn, ok := finder.(subject.Drawn); ok {
+			drawn.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{&text})
+		}
+	}
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
 	writeList(&text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
@@ -185,127 +187,6 @@ func writeOpenSSLConfigs(text *document, configs []hostreport.OpenSSLConfig) {
 			[]string{"Own TLS settings:", noneIfEmpty(strings.Join(config.Settings, "; "))})
 		table(text, 4, rows)
 	}
-}
-
-// writeJava describes the Java installations in one table, one row each:
-// what it is, whether it can use post-quantum key exchange, the policy's
-// verdict (with the weaknesses its settings still allow that the policy
-// refuses, as in TLS AND SSH SOFTWARE), its trust store and security
-// providers. Java gets a section of its own because it has its own TLS code
-// and its own trust store, whatever the system's libraries do.
-//
-// The table of known weaknesses (SSL 3.0, RSA key exchange and so on, and
-// whether each installation's settings refuse it) is in the JSON report
-// only: it is not about post-quantum readiness, and only Java had one (the
-// user's choice, 2026-12-11). The weaknesses the policy refuses are named
-// in the COMPLIANCE column.
-func writeJava(text *document, installations []hostreport.Java, readiness *hostreport.PQReadiness, v *judgement.Report) {
-	heading(text, "JAVA")
-	explain(text, "Java has its own TLS code and its own list of trusted root certificate authorities, so each installation is assessed on its own.")
-	if len(installations) == 0 {
-		note(text, "(none found)")
-		return
-	}
-
-	// Each installation's post-quantum answer, as in TLS AND SSH SOFTWARE.
-	answers := map[string]string{}
-	plain := map[string]string{} // the answer alone ("yes"), for sorting
-	if readiness != nil {
-		for _, part := range readiness.Parts {
-			if part.Protocol == "TLS" {
-				answers[part.Path] = withNote(answerText(part.PostQuantum), part.Why)
-				plain[part.Path] = part.PostQuantum
-			}
-		}
-	}
-
-	// Best first, as every table: by the post-quantum answer, then the
-	// policy's verdict, then the newest version (the user's choice,
-	// 2026-12-11: they were in the order found). The weakness table's
-	// columns follow the same order. A copy is sorted, not the report.
-	installations = slices.Clone(installations)
-	rank := func(j hostreport.Java) int {
-		if order, known := answerOrder[plain[j.Path]]; known {
-			return order
-		}
-		return answerOrder[hostreport.ReadyUnknown]
-	}
-	sort.SliceStable(installations, func(a, b int) bool {
-		ja, jb := installations[a], installations[b]
-		if rank(ja) != rank(jb) {
-			return rank(ja) < rank(jb)
-		}
-		if pa, pb := policyOrder(v.Of(hostreport.PartJava, ja.Path).Classification), policyOrder(v.Of(hostreport.PartJava, jb.Path).Classification); pa != pb {
-			return pa < pb
-		}
-		return newerVersion(ja.Version, jb.Version)
-	})
-	// FOLLOWS SYSTEM CRYPTO POLICY is about the machine's own crypto
-	// policy (update-crypto-policies, on the Red Hat family), not
-	// clavesight's: shown only where there is one, as elsewhere every
-	// row would say "not applicable".
-	systemPolicy := slices.ContainsFunc(installations, func(j hostreport.Java) bool {
-		return j.FollowsCryptoPolicy != "" && j.FollowsCryptoPolicy != "not applicable"
-	})
-
-	header := []string{"JAVA", "POST-QUANTUM", verdictColumn, "PATH", "PACKAGE"}
-	if systemPolicy {
-		header = append(header, "FOLLOWS SYSTEM CRYPTO POLICY")
-	}
-	rows := [][]string{append(header, "TRUST STORE", "SECURITY PROVIDERS")}
-	for _, j := range installations {
-		version := strings.TrimSpace("Java " + j.Version)
-		if about := strings.Join(nonEmpty(j.Vendor, j.ImageType), ", "); about != "" {
-			version += " (" + about + ")"
-		}
-		packageText := "(none)"
-		if j.Package != nil {
-			packageText = j.Package.Name + " " + j.Package.Version
-		}
-		policyText := j.FollowsCryptoPolicy
-		if j.CryptoPolicyHow != "" {
-			policyText += ", through " + j.CryptoPolicyHow
-		}
-		providers := noneIfEmpty(strings.Join(j.Providers, ", "))
-		if j.ProvidersNote != "" {
-			providers += " (" + j.ProvidersNote + ")"
-		}
-		trusted := "(none)"
-		if j.TrustStore != "" {
-			trusted = j.TrustStore
-		}
-		answer := answers[j.Path]
-		if answer == "" {
-			answer = answerText(hostreport.ReadyUnknown)
-		}
-		row := []string{version, answer, javaPolicy(j, v), j.Path, packageText}
-		if systemPolicy {
-			row = append(row, policyText)
-		}
-		rows = append(rows, append(row, trusted, providers))
-	}
-	headedTable(text, 2, rows)
-}
-
-// newerVersion says whether version a is newer than b, comparing the
-// numbers in turn ("27.0.1" is newer than "21.0.13.1", "1.8.0_481" than
-// "1.8.0_471"). A version that cannot be read sorts last.
-func newerVersion(a, b string) bool {
-	numbers := func(v string) []int {
-		result := []int{}
-		for _, part := range strings.FieldsFunc(v, func(r rune) bool { return r < '0' || r > '9' }) {
-			n, _ := strconv.Atoi(part)
-			result = append(result, n)
-		}
-		return result
-	}
-	na, nb := numbers(a), numbers(b)
-	for i := 0; i < len(na) && i < len(nb); i++ {
-		if na[i] != nb[i] {
-			return na[i] > nb[i]
-		}
-	}
-	return len(na) > len(nb)
 }
 
 // writeDiskSearch says what the disk search covered. It comes straight

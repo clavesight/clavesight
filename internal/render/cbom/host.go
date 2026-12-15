@@ -44,7 +44,6 @@ import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -56,9 +55,6 @@ import (
 // BuildHost makes a CycloneDX CBOM from one host report.
 func BuildHost(report *hostreport.Report) *BOM {
 	b := newBuilder(report.ScanStarted, hostComponent(report))
-	for _, j := range report.Java {
-		b.add(javaComponent(j))
-	}
 	for _, f := range list.Finders() { // the finders: Go programs
 		f.AddToCBOM(report, b)
 	}
@@ -192,69 +188,6 @@ func keyOrNone(key *certinfo.PublicKeyReport) certinfo.PublicKeyReport {
 	return *key
 }
 
-// javaComponent describes one Java installation.
-func javaComponent(j hostreport.Java) Component {
-	properties := []Property{
-		{"clavesight:path", j.Path},
-		{"clavesight:found-by", j.FoundBy},
-		{"clavesight:image-type", j.ImageType},
-		{"clavesight:follows-crypto-policy", j.FollowsCryptoPolicy},
-	}
-	purl := ""
-	if j.Package != nil {
-		purl = j.Package.PURL
-		properties = append(properties, Property{"clavesight:package", j.Package.Name + " " + j.Package.Version})
-	}
-	if j.CryptoPolicyHow != "" {
-		properties = append(properties, Property{"clavesight:crypto-policy-how", j.CryptoPolicyHow})
-	}
-	if j.TrustStore != "" { // its list of trusted CAs, as named in the host's clavesight:trust-store properties
-		properties = append(properties, Property{"clavesight:trust-store", j.TrustStore})
-	}
-	for _, capability := range j.Capabilities {
-		properties = append(properties, Property{"clavesight:capability", capability})
-	}
-	if j.CapabilitiesNote != "" {
-		properties = append(properties, Property{"clavesight:capabilities-note", j.CapabilitiesNote})
-	}
-	if len(j.Primitives) > 0 {
-		properties = append(properties, Property{"clavesight:primitives", strings.Join(j.Primitives, ", ")})
-	}
-	for _, file := range j.SettingsFiles {
-		properties = append(properties, Property{"clavesight:settings-file", file})
-	}
-	for i, provider := range j.Providers {
-		properties = append(properties, Property{"clavesight:security-provider", fmt.Sprintf("%d. %s", i+1, provider)})
-	}
-	properties = append(properties,
-		Property{"clavesight:tls-disabled-algorithms", strings.Join(j.TLSDisabledAlgorithms, ", ")},
-		Property{"clavesight:certpath-disabled-algorithms", strings.Join(j.CertPathDisabledAlgorithms, ", ")})
-	for _, check := range j.Checks {
-		text := check.Name + ": " + check.Status
-		if check.Detail != "" {
-			text += " (" + check.Detail + ")"
-		}
-		properties = append(properties, Property{"clavesight:check", text})
-	}
-
-	refVersion := j.Version
-	if j.Package != nil {
-		refVersion = j.Package.Version
-	}
-	if refVersion == "" {
-		refVersion = "unknown"
-	}
-	return Component{
-		Type:        "framework",
-		BOMRef:      "java:" + j.Path + "@" + refVersion,
-		Name:        strings.TrimSpace("Java " + j.ImageType),
-		Version:     j.Version,
-		Description: j.Vendor,
-		Purl:        purl,
-		Properties:  properties,
-	}
-}
-
 // baseName gives the last part of a path, from Windows (C:\x\y.exe) or
 // anywhere else (/usr/bin/y): a results file made on one system may be
 // turned into a CBOM on another, so filepath.Base is not enough.
@@ -295,12 +228,6 @@ func (b *builder) tlsGroups() []string {
 // standard CycloneDX "provides". It says what the component can do, not
 // whether the machine lets it (that is the readiness report's job).
 func (b *builder) addProvides(report *hostreport.Report) {
-	tlsGroups := b.tlsGroups
-	for _, j := range report.Java {
-		if slices.Contains(j.Capabilities, hostreport.JavaTLSMLKEM) {
-			b.provides(javaComponent(j).BOMRef, tlsGroups()...)
-		}
-	}
 	for _, f := range list.Finders() { // the finders: Go programs
 		if p, ok := f.(subject.Providing); ok {
 			p.Provides(report, b)

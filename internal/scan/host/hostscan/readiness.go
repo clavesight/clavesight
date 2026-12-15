@@ -24,7 +24,6 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/subject/java"
 )
 
 // readinessPart is one part of the readiness answer while
@@ -66,21 +65,6 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		if _, leading := finder.(subject.Leading); leading {
 			parts = append(parts, finderParts(finder, report)...)
 		}
-	}
-
-	for _, j := range report.Java {
-		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText("Java", j.Version), Path: j.Path}, usedFile: j.Path, usedFolder: true}
-		switch {
-		case slices.Contains(j.Capabilities, java.CapabilityTLSMLKEM):
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "TLS offers X25519MLKEM768"
-		case slices.Contains(j.Capabilities, java.CapabilityTLSMLKEMBackport):
-			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "X25519MLKEM768 backported into this Java; whether it is on by default is not known"
-		case j.CapabilitiesNote != "":
-			part.PostQuantum, part.Why = hostreport.ReadyNo, j.CapabilitiesNote
-		default:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)"
-		}
-		parts = append(parts, part)
 	}
 
 	for _, finder := range list.Finders() { // the other finders: Bouncy Castle in Java archives, .NET Framework programs, Go programs

@@ -168,7 +168,6 @@ func commonFirstWord(problems []findingProblem) string {
 func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	f := &hostFindings{judged: &judgement.Report{Policy: p.Info()}}
 
-	p.classifyJava(report, f)
 	p.judgeFinders(report, f)
 	p.judgeSubjects(report, f)
 
@@ -177,34 +176,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 		f.judged.Notes = []string{QuantumNote}
 	}
 	return f.judged
-}
-
-// classifyJava classifies each Java installation.
-func (p *Policy) classifyJava(report *hostreport.Report, f *hostFindings) {
-	// Java: the version, and every weakness its settings do not fully
-	// refuse.
-	for i := range report.Java {
-		j := &report.Java[i]
-		where := hostreport.JavaItem(*j)
-		if len(j.Primitives) > 0 {
-			verdict := p.Classify(ProtocolHost, "Java", j.Primitives)
-			f.judge(hostreport.PartJava, j.Path, verdict)
-			f.note(where, verdict)
-		}
-		for k := range j.Checks {
-			check := &j.Checks[k]
-			if check.Status == "disabled" {
-				continue
-			}
-			verdict := p.Classify(ProtocolHost, check.Name, check.Primitives)
-			f.judge(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name), verdict)
-			what := "allows " + check.Name
-			if check.Detail != "" {
-				what += " (" + check.Detail + ")"
-			}
-			f.noteAbout(where, what, verdict)
-		}
-	}
 }
 
 // judgeFinders lets each kind of thing the disk search finds (package
