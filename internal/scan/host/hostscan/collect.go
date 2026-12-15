@@ -36,26 +36,12 @@ func collectPackages(report *hostreport.Report) {
 
 	owners := map[string]bool{} // package names that own something found
 	lookup := &ownerLookup{manager: manager, report: report}
-	// The finders that come first (the libraries) ask before the Java
-	// installations, where they always did.
+	// The finders that ask the package manager themselves (the libraries,
+	// the Java installations), in the order of the list.
 	for _, finder := range list.Finders() {
-		if _, leading := finder.(subject.Leading); leading {
-			if owning, ok := finder.(subject.Owning); ok {
-				for _, name := range owning.FindOwners(report, lookup) {
-					owners[name] = true
-				}
-			}
-		}
-	}
-
-	// The other finders that ask the package manager themselves (the Java
-	// installations), in the order of the list.
-	for _, finder := range list.Finders() {
-		if _, leading := finder.(subject.Leading); !leading {
-			if owning, ok := finder.(subject.Owning); ok {
-				for _, name := range owning.FindOwners(report, lookup) {
-					owners[name] = true
-				}
+		if owning, ok := finder.(subject.Owning); ok {
+			for _, name := range owning.FindOwners(report, lookup) {
+				owners[name] = true
 			}
 		}
 	}

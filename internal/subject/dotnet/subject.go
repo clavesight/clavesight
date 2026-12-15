@@ -27,15 +27,15 @@ const Name = "dotnet-framework"
 type Subject struct{}
 
 var (
-	_ subject.Host      = Subject{}
-	_ subject.Stacked   = Subject{}
-	_ subject.Prior     = Subject{}
-	_ subject.Described = Subject{}
+	_ subject.Host         = Subject{}
+	_ subject.Stacked      = Subject{}
+	_ subject.BeforeSearch = Subject{}
+	_ subject.Described    = Subject{}
 )
 
-// Prior says the settings are collected early (see subject.Prior): the disk
-// search's .NET program finder reads them.
-func (Subject) Prior() {}
+// BeforeSearch says the settings are collected before the disk search (see
+// subject.BeforeSearch): its .NET program finder reads them.
+func (Subject) BeforeSearch() {}
 
 func (Subject) Name() string { return Name }
 

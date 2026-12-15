@@ -309,15 +309,18 @@ const (
 	// PlaceAfterConfigs is after the OpenSSL configurations, where the trust
 	// stores are.
 	PlaceAfterConfigs
-	// PlaceLate is just before the Java installations, after the sections
-	// that are not subjects yet (the certificates and the key files).
+	// PlaceLate is just before the Java installations, after the
+	// certificate and key files.
 	PlaceLate
 )
 
 // Placed is implemented by a host subject whose section is not drawn in the
-// usual place. It exists only so the report keeps its order while some
-// sections are not subjects yet; when all are, the order of the list is the
-// order of the report and this goes.
+// usual place. The order of the sections in the report is not the order of
+// the list (which is the order of collecting, judging and the readiness
+// parts, each with its own dependencies: the machine's certificates must
+// follow the trust stores they check against, and their readiness parts
+// follow every other subject's), and the OpenSSL configurations, which are
+// not a subject's section, come between two of the places.
 type Placed interface{ Place() Place }
 
 // PlaceOf says where a subject's section is drawn.
@@ -337,20 +340,11 @@ type Described interface {
 	MachineProperties(report *hostreport.Report) []Property
 }
 
-// Prior is implemented by a host subject that is collected early, before
-// the Java installations and the disk search, instead of with the others at
-// the end. It exists while some Windows readers are not subjects yet: the
-// scan's notes keep their order, and the .NET Framework's settings are
-// ready for the disk search's .NET program finder. When they all are, this
-// goes with them.
-type Prior interface{ Prior() }
-
-// AfterSearch is implemented by a host subject that is collected right after
-// the disk search, before the other subjects, because a part of the scan that
-// is not a subject yet needs what it reads (the trust stores, for the
-// certificates). When those are subjects, the order of the list does it and
-// this goes.
-type AfterSearch interface{ AfterSearch() }
+// BeforeSearch is implemented by a host subject that is collected before the
+// Java installations and the disk search, instead of after it with the
+// others, because something in the search reads what it collects (the .NET
+// Framework's settings, for the .NET program finder).
+type BeforeSearch interface{ BeforeSearch() }
 
 // AfterRunning is implemented by a host subject that says, once the running
 // programs are known, whether what it found is in use (a certificate's
@@ -401,17 +395,9 @@ type StackPart struct {
 	Folder bool
 }
 
-// Leading is implemented by a finder whose readiness parts come before the
-// Java installations' (the libraries', where they always were). It is only
-// there to keep the report's order of parts, and can go if that order is
-// reconsidered.
-type Leading interface {
-	Leading()
-}
-
 // Trailing is implemented by a finder with readiness parts that come after
 // the machine's other SSH parts (libssh's, where they always were), as well
-// as, or instead of, its Stacks. Like Leading, it only keeps the order.
+// as, or instead of, its Stacks. It only keeps the order.
 type Trailing interface {
 	TrailingStacks(report *hostreport.Report) []StackPart
 }

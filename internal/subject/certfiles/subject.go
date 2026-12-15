@@ -38,20 +38,14 @@ const (
 type Subject struct{}
 
 var (
-	_ subject.Host        = Subject{}
-	_ subject.Placed      = Subject{}
-	_ subject.AfterSearch = Subject{}
-	_ subject.Searcher    = Subject{}
+	_ subject.Host     = Subject{}
+	_ subject.Placed   = Subject{}
+	_ subject.Searcher = Subject{}
 )
 
 // Place says the sections are drawn after the machine's own certificates,
 // where they always were (see subject.Placed).
 func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
-
-// AfterSearch says it is collected right after the disk search, after the
-// trust stores and the machine's certificates, which it reads (see
-// subject.AfterSearch).
-func (Subject) AfterSearch() {}
 
 func (Subject) Name() string { return Name }
 

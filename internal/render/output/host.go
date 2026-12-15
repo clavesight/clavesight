@@ -107,7 +107,7 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 
 // drawHosts draws the sections of the subjects that belong in one place.
 // Most are drawn after the SSH clients; some keep the place they always had
-// among the sections that are not subjects yet (subject.Placed).
+// among the others (subject.Placed).
 func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
 	for _, s := range list.Hosts() {
 		if subject.PlaceOf(s) == place && s.Present(report) {

@@ -40,11 +40,7 @@ type Subject struct{}
 var (
 	_ subject.Host    = Subject{}
 	_ subject.Stacked = Subject{}
-	_ subject.Prior   = Subject{}
 )
-
-// Prior says SChannel is collected early (see subject.Prior).
-func (Subject) Prior() {}
 
 func (Subject) Name() string { return Name }
 

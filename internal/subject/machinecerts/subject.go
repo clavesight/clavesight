@@ -32,10 +32,9 @@ const policyTLS = "tls"
 type Subject struct{}
 
 // The optional parts of a host subject it takes part in: placed where the
-// section always was (after the trust stores), collected right after them,
-// and told what was running.
+// section always was (after the trust stores), collected after them (the list
+// order), and told what was running.
 func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
-func (Subject) AfterSearch()         {}
 
 // Name is the subject's name.
 func (Subject) Name() string { return Name }

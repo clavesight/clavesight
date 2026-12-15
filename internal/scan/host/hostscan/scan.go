@@ -98,9 +98,9 @@ func Scan(options Options) *hostreport.Report {
 			collecting.Collect(report, options.root)
 		}
 	}
-	// The subjects that are collected early (subject.Prior).
+	// The subjects whose settings the disk search reads (subject.BeforeSearch).
 	for _, s := range list.Hosts() {
-		if _, prior := s.(subject.Prior); prior {
+		if _, before := s.(subject.BeforeSearch); before {
 			s.Collect(report, options.root, found)
 		}
 	}
@@ -113,22 +113,11 @@ func Scan(options Options) *hostreport.Report {
 	defer func() { release() }()                                                               // also if the scan fails part-way
 	collectDisk(report, found, options.root, starts, options.SkipPaths, options.IncludeCaches) // disksearch.go
 	report.DiskSearch.WholeDisk = len(options.SearchPaths) == 0
-	// The trust stores (truststore.go), after the Java installations
-	// (also those the disk search found), whose own lists are among them;
-	// a root is expired if it was when the scan started.
-	// The subjects collected right after it (the trust stores).
-	for _, s := range list.Hosts() {
-		if _, after := s.(subject.AfterSearch); after {
-			s.Collect(report, options.root, found)
-		}
-	}
 	collectPackages(report)
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
 	for _, s := range list.Hosts() {
-		_, prior := s.(subject.Prior)
-		_, after := s.(subject.AfterSearch)
-		if !prior && !after {
+		if _, before := s.(subject.BeforeSearch); !before {
 			s.Collect(report, options.root, found)
 		}
 	}
