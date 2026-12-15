@@ -96,9 +96,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
 	}
 	drawHosts(&text, report, false)
-	if report.DotNet != nil {
-		writeDotNet(&text, report.DotNet)
-	}
 	if report.WindowsCrypto != nil {
 		writeWindowsCrypto(&text, report.WindowsCrypto)
 	}
@@ -200,31 +197,6 @@ func writeHostPackages(text *document, manager string, packages []hostreport.Pac
 		rows = append(rows, []string{p.Name, noneIfEmpty(p.Version), p.Publisher})
 	}
 	namedTable(text, 2, []string{"NAME", "VERSION", "PUBLISHER"}, rows)
-}
-
-// writeDotNet shows the .NET Framework's TLS settings.
-func writeDotNet(text *document, d *hostreport.DotNetFramework) {
-	heading(text, ".NET FRAMEWORK")
-	explain(text, "The settings that decide which TLS versions .NET Framework programs use.")
-	versions := []string{}
-	if d.Version != "" {
-		versions = append(versions, d.Version)
-	}
-	if d.Version35 {
-		versions = append(versions, "3.5")
-	}
-	table(text, 2, [][]string{{"Installed:", strings.Join(versions, ", ")}})
-	shown := func(value string) string {
-		if value == "" {
-			return "not set"
-		}
-		return value
-	}
-	rows := [][]string{{"RUNTIME", "PROGRAMS", "SYSTEMDEFAULTTLSVERSIONS", "SCHUSESTRONGCRYPTO"}}
-	for _, s := range d.Settings {
-		rows = append(rows, []string{s.Runtime, s.Programs, shown(s.SystemDefaultTLSVersions), shown(s.SchUseStrongCrypto)})
-	}
-	headedTable(text, 2, rows)
 }
 
 // writeWindowsCrypto lists Windows' cryptography files and the

@@ -13,6 +13,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/disk"
+	"github.com/clavesight/clavesight/internal/subject/dotnet"
 	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
@@ -74,6 +75,7 @@ var hosts = []subject.Host{
 	openssh.Client{},
 	vpn.Subject{},
 	schannel.Subject{},
+	dotnet.Subject{},
 }
 
 // Servers are the network protocols that are subjects, in report order.

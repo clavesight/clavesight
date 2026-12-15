@@ -1,4 +1,4 @@
-package sysconfig
+package dotnet
 
 // This file reads the .NET Framework's TLS settings. .NET Framework
 // programs use SChannel, but one built for 4.6.2 or older picks the TLS
@@ -17,18 +17,22 @@ package sysconfig
 // WOW6432Node), and one for the 3.5 runtime (v2.0.50727), which has no TLS
 // 1.3 whatever is set.
 
-import "strconv"
+import (
+	"strconv"
 
-// DotNet is what is installed and set.
-type DotNet struct {
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+)
+
+// Settings is what is installed and set.
+type Settings struct {
 	Version  string // the 4.x version, "" if none
 	Has35    bool
-	Settings []DotNetSetting
+	Settings []Setting
 }
 
-// DotNetSetting is the two values for one runtime and kind of program.
+// Setting is the two values for one runtime and kind of program.
 // Each is "1", "0" or "" (not set).
-type DotNetSetting struct {
+type Setting struct {
 	Runtime  string // "v4.0.30319" or "v2.0.50727"
 	Programs string // "64-bit" or "32-bit"
 
@@ -52,11 +56,11 @@ var dotNetReleases = []struct {
 	{394802, "4.6.2"}, {394254, "4.6.1"}, {393295, "4.6"}, {378389, "4.5"},
 }
 
-// ReadDotNet reads them. is64 says Windows is 64-bit, with its second set
+// Read reads them. is64 says Windows is 64-bit, with its second set
 // of settings for 32-bit programs. It returns nil if there is no .NET
 // Framework.
-func ReadDotNet(r Registry, is64 bool) *DotNet {
-	d := &DotNet{Settings: []DotNetSetting{}}
+func Read(r sysconfig.Registry, is64 bool) *Settings {
+	d := &Settings{Settings: []Setting{}}
 	if release, found := r.Integer(dotNetSetupKey+`\v4\Full`, "Release"); found {
 		for _, known := range dotNetReleases {
 			if release >= known.release {
@@ -87,7 +91,7 @@ func ReadDotNet(r Registry, is64 bool) *DotNet {
 		}
 		for _, view := range views {
 			key := view.key + `\` + runtime
-			d.Settings = append(d.Settings, DotNetSetting{Runtime: runtime, Programs: view.programs,
+			d.Settings = append(d.Settings, Setting{Runtime: runtime, Programs: view.programs,
 				SystemDefaultTLSVersions: value(key, "SystemDefaultTlsVersions"),
 				SchUseStrongCrypto:       value(key, "SchUseStrongCrypto")})
 		}

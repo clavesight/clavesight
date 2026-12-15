@@ -226,13 +226,10 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		}
 	}
 
-	for _, s := range list.Hosts() { // the subjects collected early (SChannel), where their parts always were
+	for _, s := range list.Hosts() { // the subjects collected early (SChannel, the .NET Framework), where their parts always were
 		if _, prior := s.(subject.Prior); prior {
 			parts = append(parts, stackParts(s, report)...)
 		}
-	}
-	if report.DotNet != nil {
-		parts = append(parts, withoutFile(dotNetParts(report.DotNet))...) // dotnet.go
 	}
 	parts = append(parts, withoutFile(winHTTPParts(report.WinHTTP))...) // dotnet.go
 

@@ -301,6 +301,15 @@ type Summary struct {
 // are, the order of the list is the order of the report and this goes.
 type Early interface{ Early() }
 
+// Described is implemented by a host subject that adds properties to the
+// machine's own component in the CBOM (the facts about the machine that
+// the CBOM has no field for), where the subject has no component of its own.
+type Described interface {
+	// MachineProperties gives them; it is called only if the subject is
+	// Present.
+	MachineProperties(report *hostreport.Report) []Property
+}
+
 // Prior is implemented by a host subject that is collected early, before
 // the Java installations and the disk search, instead of with the others at
 // the end. It exists while some Windows readers are not subjects yet: the

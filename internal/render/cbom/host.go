@@ -123,11 +123,11 @@ func hostComponent(report *hostreport.Report) *Component {
 	if report.TPM != nil {
 		properties = append(properties, Property{"clavesight:tpm", report.TPM.String()})
 	}
-	if d := report.DotNet; d != nil {
-		for _, s := range d.Settings {
-			properties = append(properties, Property{"clavesight:dotnet-framework", fmt.Sprintf(
-				"%s, %s programs: SystemDefaultTlsVersions %q, SchUseStrongCrypto %q (empty = not set)",
-				s.Runtime, s.Programs, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)})
+	for _, s := range list.Hosts() { // the subjects' properties of the machine
+		if described, ok := s.(subject.Described); ok && s.Present(report) {
+			for _, property := range described.MachineProperties(report) {
+				properties = append(properties, Property{property.Name, property.Value})
+			}
 		}
 	}
 	for _, server := range report.SSHServers {

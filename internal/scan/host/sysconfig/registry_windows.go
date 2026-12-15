@@ -67,8 +67,3 @@ func ReadSystemWinHTTP(is64 bool) []WinHTTPSetting {
 func ReadSystemWindowsFIPS() string {
 	return WindowsFIPS(systemRegistry{})
 }
-
-// ReadSystemDotNet reads this machine's .NET Framework settings.
-func ReadSystemDotNet(is64 bool) *DotNet {
-	return ReadDotNet(systemRegistry{}, is64)
-}
