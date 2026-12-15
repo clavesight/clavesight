@@ -33,6 +33,9 @@ type hostSample struct {
 	fill    func(report *hostreport.Report)
 }
 
+// unjudgedSubjects are the subjects whose facts the policy has no rule for.
+var unjudgedSubjects = map[string]bool{"dotnet-framework": true}
+
 var hostSamples = []hostSample{
 	{"disk", "/dev/sda3", func(r *hostreport.Report) {
 		algorithm, primitives := diskcrypt.CipherName("aes-xts-plain64", 512)
@@ -68,6 +71,10 @@ var hostSamples = []hostSample{
 			CipherSuites: []hostreport.SChannelEntry{}, Groups: []hostreport.SChannelEntry{}, SignatureSchemes: []hostreport.SChannelEntry{},
 			KeySizes: []hostreport.SChannelKeySize{},
 		}
+	}},
+	{"dotnet-framework", "v4.0.30319", func(r *hostreport.Report) {
+		r.DotNet = &hostreport.DotNetFramework{Version: "4.8", Settings: []hostreport.DotNetSetting{
+			{Runtime: "v4.0.30319", Programs: "64-bit", SystemDefaultTLSVersions: "0"}}}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{
@@ -140,7 +147,7 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			}
 			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.BuildHost(bare)), asJSON(t, cbom.BuildHost(report)))
 
-			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
+			if !unjudgedSubjects[sample.subject] && !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
 				t.Error("JudgeHost: nothing was judged")
 			}
 			protocol := ""

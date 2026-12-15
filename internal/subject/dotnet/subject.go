@@ -1,0 +1,121 @@
+// Package dotnet is the .NET Framework settings subject (see package
+// subject): the two registry values that decide which TLS versions .NET
+// Framework programs use. Programs use SChannel, but one built for 4.6.2 or
+// older picks the TLS versions itself, and so never uses TLS 1.3, where
+// ML-KEM is, unless the machine says otherwise. (The programs themselves,
+// found by the disk search, are in package dotnetprog.)
+//
+// Everything about it is here: reading the registry (reader.go), putting it
+// in the report with its notes (collect.go), the readiness parts, the
+// .NET FRAMEWORK section of the report and its property on the machine's
+// CBOM component (this file).
+package dotnet
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// Name is the subject's name.
+const Name = "dotnet-framework"
+
+// Subject is the .NET Framework's settings as a subject. It holds nothing.
+type Subject struct{}
+
+var (
+	_ subject.Host      = Subject{}
+	_ subject.Stacked   = Subject{}
+	_ subject.Prior     = Subject{}
+	_ subject.Described = Subject{}
+)
+
+// Prior says the settings are collected early (see subject.Prior): the disk
+// search's .NET program finder reads them.
+func (Subject) Prior() {}
+
+func (Subject) Name() string { return Name }
+
+// ReadinessProtocol is empty: the parts count towards the TLS answer, which
+// is worked out with the libraries' (see subject.Stacked).
+func (Subject) ReadinessProtocol() string { return "" }
+
+func (Subject) Present(report *hostreport.Report) bool { return report.DotNet != nil }
+
+// Readiness gives no parts: see Stacks.
+func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Judge does nothing: the settings have no rule of their own. What they mean
+// for the programs is judged with the programs (package dotnetprog).
+func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
+
+// Stacks gives the .NET Framework's entries in the readiness summary. .NET
+// programs use SChannel, which has its own entry, so only what stops them
+// using its ML-KEM is listed.
+func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
+	d := report.DotNet
+	if d == nil {
+		return nil
+	}
+	parts := []hostreport.PQPart{}
+	off := []string{}
+	for _, s := range d.Settings {
+		if s.Runtime == "v4.0.30319" && s.SystemDefaultTLSVersions == "0" {
+			off = append(off, s.Programs)
+		}
+	}
+	if len(off) > 0 {
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework " + d.Version, PostQuantum: hostreport.ReadyNo,
+			Why: "SystemDefaultTlsVersions is 0 for " + strings.Join(off, " and ") + " programs, so they do not use TLS 1.3"})
+	}
+	if d.Version35 {
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo,
+			Why: "its programs have no TLS 1.3"})
+	}
+	return subject.Settings(parts)
+}
+
+// Draw shows the .NET Framework's TLS settings.
+func (Subject) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	f := report.DotNet
+	d.Heading(".NET FRAMEWORK")
+	d.Explain("The settings that decide which TLS versions .NET Framework programs use.")
+	versions := []string{}
+	if f.Version != "" {
+		versions = append(versions, f.Version)
+	}
+	if f.Version35 {
+		versions = append(versions, "3.5")
+	}
+	d.Table(2, [][]string{{"Installed:", strings.Join(versions, ", ")}})
+	shown := func(value string) string {
+		if value == "" {
+			return "not set"
+		}
+		return value
+	}
+	rows := [][]string{{"RUNTIME", "PROGRAMS", "SYSTEMDEFAULTTLSVERSIONS", "SCHUSESTRONGCRYPTO"}}
+	for _, s := range f.Settings {
+		rows = append(rows, []string{s.Runtime, s.Programs, shown(s.SystemDefaultTLSVersions), shown(s.SchUseStrongCrypto)})
+	}
+	d.HeadedTable(2, rows)
+}
+
+// AddToCBOM adds nothing of its own: the settings are properties of the
+// machine's component (see MachineProperties).
+func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
+
+// MachineProperties gives one property for each setting, for the machine's
+// CBOM component.
+func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
+	properties := []subject.Property{}
+	for _, s := range report.DotNet.Settings {
+		properties = append(properties, subject.Property{Name: "clavesight:dotnet-framework", Value: fmt.Sprintf(
+			"%s, %s programs: SystemDefaultTlsVersions %q, SchUseStrongCrypto %q (empty = not set)",
+			s.Runtime, s.Programs, s.SystemDefaultTLSVersions, s.SchUseStrongCrypto)})
+	}
+	return properties
+}
