@@ -17,7 +17,6 @@ package hostscan
 
 import (
 	"github.com/clavesight/clavesight/internal/subject"
-	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"sort"
@@ -130,7 +129,7 @@ func imageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 				part.Path, part.In = "/"+inside, ""
 				// Within its image it is not "bundled": it may well be the
 				// image's own system library.
-				part.What = strings.TrimSuffix(part.What, libsubject.BundledMark)
+				part.What = strings.TrimSuffix(part.What, hostreport.BundledMark)
 				own = append(own, part)
 			}
 		}

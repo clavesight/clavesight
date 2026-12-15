@@ -20,7 +20,6 @@ package hostscan
 
 import (
 	"github.com/clavesight/clavesight/internal/subject"
-	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -237,7 +236,7 @@ func replacedParts(replaced []hostreport.ReplacedLibrary) []hostreport.PQPart {
 			part := hostreport.PQPart{Protocol: library.protocol, What: "old copy of " + library.name + " still running", Path: was.Path,
 				PostQuantum: hostreport.ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
 				Use: hostreport.UseRunning, UsedBy: u.describe()}
-			if was.Name != "" && (was.Version != "" || libsubject.JudgedByFile[was.Name]) {
+			if was.Name != "" && (was.Version != "" || hostreport.JudgedByFile[was.Name]) {
 				part.What = "old " + hostreport.VersionText(was.Name, was.Version) + " still running"
 				if slices.Contains(was.Capabilities, "ML-KEM") {
 					part.PostQuantum, part.Why = hostreport.ReadyYes, "the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it"

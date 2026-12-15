@@ -57,7 +57,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		// FIPS mode.
 		inLibraryFolder := library.FoundBy == "library folder"
 		switch {
-		case library.UpstreamVersion == "" && !JudgedByFile[library.Name]:
+		case library.UpstreamVersion == "" && !hostreport.JudgedByFile[library.Name]:
 			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "version not known"
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
 			part.PostQuantum, part.Why = hostreport.ReadyNo, noMLKEMWhy(library)
@@ -75,7 +75,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case library.Description == libfiles.InsideNode || library.Description == libfiles.InsideProgram:
 			part.What = builtInName(library) // says where it is already
 		case library.FoundBy == "disk search":
-			part.What += BundledMark
+			part.What += hostreport.BundledMark
 		}
 		parts = append(parts, part)
 	}
@@ -138,12 +138,6 @@ func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
 	return parts
 }
 
-// BundledMark goes after the name of a library found by the disk search
-// ("NSS 3.125.1 (bundled copy)"): a copy that came with other software,
-// such as Firefox's own NSS, not the system's. It is part of the name, not
-// of the reason, since it says which copy this is, whatever the answer.
-const BundledMark = " (bundled copy)"
-
 // builtInName names a TLS library built into a program's file: "BoringSSL
 // in chrome", "OpenSSL 3.1.4 in code-tunnel". The file's name says which
 // program it is, so what the program was built from is added only when it
@@ -180,10 +174,6 @@ func rustlsProvider(library hostreport.Library, words string) string {
 // their OpenSSL.
 var tlsLibraries = map[string]bool{"OpenSSL": true, "LibreSSL": true, "GnuTLS": true, "NSS": true,
 	"wolfSSL": true, "Mbed TLS": true, "Botan": true}
-
-// JudgedByFile are the libraries whose post-quantum answer comes from what
-// the file holds, so they need no version for it.
-var JudgedByFile = map[string]bool{"Mbed TLS": true, "Botan": true, "wolfSSL": true}
 
 // policyAllowsTLSOrSSH says whether the crypto policy lets TLS (or the SSH
 // server) use a post-quantum key exchange, and says why in words. No
