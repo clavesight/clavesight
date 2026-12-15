@@ -4,6 +4,7 @@ package openssh
 // works out whether its key exchange list includes a post-quantum one.
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	"os"
 	"path"
@@ -19,7 +20,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/subject/ssh"
 )
 
 // sshdPlace is where one OpenSSH server keeps its settings, and where its
@@ -257,7 +257,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 			found = append(found, cert)
 			continue
 		}
-		report, ok := ssh.ParsePublicKeyFile(data)
+		report, ok := sshkey.ParseFile(data)
 		if !ok || report.Certificate == nil {
 			cert.Note = file + " holds no OpenSSH certificate clavesight understands"
 			found = append(found, cert)
@@ -309,7 +309,7 @@ func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSH
 			}
 			continue
 		}
-		report, ok := ssh.ParsePublicKeyFile(data)
+		report, ok := sshkey.ParseFile(data)
 		if !ok {
 			keys = append(keys, hostreport.SSHHostKey{Path: path, Algorithm: hostreport.Algorithm{Primitives: []string{}},
 				Note: path + ".pub holds no key clavesight understands"})

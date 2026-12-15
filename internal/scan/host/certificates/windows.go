@@ -21,10 +21,9 @@ package certificates
 import (
 	"crypto/x509"
 	"encoding/binary"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"strings"
 	"unicode/utf16"
-
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // Registry reads one registry root: the machine's, or one user's.
@@ -104,10 +103,10 @@ func Read(registry Registry, hive, owner string) *Result {
 			}
 			own := Own{
 				Store: hive + `\` + key, Owner: owner, Certificate: certificate,
-				FriendlyName: truststore.FriendlyName(properties),
-				Thumbprint:   truststore.SHA1Thumbprint(certificate),
+				FriendlyName: certread.FriendlyName(properties),
+				Thumbprint:   certread.SHA1Thumbprint(certificate),
 			}
-			own.Key, own.Provider = keyLocation(properties[truststore.PropKeyProviderInfo])
+			own.Key, own.Provider = keyLocation(properties[certread.PropKeyProviderInfo])
 			result.Certificates = append(result.Certificates, own)
 		}
 	}
@@ -118,7 +117,7 @@ func Read(registry Registry, hive, owner string) *Result {
 			if !ok {
 				continue
 			}
-			if certificate, err := x509.ParseCertificate(truststore.BlobProperties(blob)[truststore.PropCertificate]); err == nil {
+			if certificate, err := x509.ParseCertificate(certread.BlobProperties(blob)[certread.PropCertificate]); err == nil {
 				result.Pool = append(result.Pool, certificate)
 			}
 		}

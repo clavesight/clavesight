@@ -1,6 +1,7 @@
 package truststore
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +28,7 @@ func readTestdata(t testing.TB, name string) []byte {
 }
 
 func names(t *testing.T, name string) (string, string, error) {
-	certificates, format, err := parseKeystore(readTestdata(t, name))
+	certificates, format, err := certread.ParseKeystore(readTestdata(t, name))
 	list := []string{}
 	for _, certificate := range certificates {
 		list = append(list, certificate.Subject.CommonName)
@@ -50,15 +51,15 @@ func TestParseKeystores(t *testing.T) {
 			t.Errorf("%s: got %q (%s), %v", test.file, got, format, err)
 		}
 	}
-	if _, _, err := names(t, "keytool-pkcs12-password"); err != errEncrypted {
+	if _, _, err := names(t, "keytool-pkcs12-password"); err != certread.ErrEncrypted {
 		t.Errorf("password-protected PKCS #12: %v", err)
 	}
-	if _, _, err := parseKeystore([]byte("-----BEGIN CERTIFICATE-----")); err == nil {
+	if _, _, err := certread.ParseKeystore([]byte("-----BEGIN CERTIFICATE-----")); err == nil {
 		t.Error("PEM text read as a keystore")
 	}
 	// A cut-off file is an error, not a crash.
 	jks := readTestdata(t, "keytool-jks")
-	if _, _, err := parseKeystore(jks[:len(jks)/2]); err == nil {
+	if _, _, err := certread.ParseKeystore(jks[:len(jks)/2]); err == nil {
 		t.Error("cut-off JKS read without an error")
 	}
 }
@@ -128,18 +129,18 @@ func TestReadKeystoreWithKeys(t *testing.T) {
 	// clear, the key encrypted) and "keytool -genkeypair -storetype JKS".
 	for name, subject := range map[string]string{
 		"openssl-pkcs12-with-key": "CN=keystore-test", "keytool-jks-with-key": "CN=jks-key-test"} {
-		store, err := ReadKeystore(readTestdata(t, name))
+		store, err := certread.ReadKeystore(readTestdata(t, name))
 		if err != nil || store.PrivateKeys != 1 || len(store.Certificates) != 1 ||
 			store.Certificates[0].Subject.String() != subject {
 			t.Errorf("%s: %+v, %v", name, store, err)
 		}
 	}
 	// The usual "openssl pkcs12 -export": the certificates are encrypted.
-	if _, err := ReadKeystore(readTestdata(t, "openssl-pkcs12-encrypted")); err != ErrEncrypted {
+	if _, err := certread.ReadKeystore(readTestdata(t, "openssl-pkcs12-encrypted")); err != certread.ErrEncrypted {
 		t.Errorf("encrypted: %v", err)
 	}
 	// The trusted-certificates reader still leaves a key's chain out.
-	if certificates, _, err := parseKeystore(readTestdata(t, "keytool-jks-with-key")); err != nil || len(certificates) != 0 {
+	if certificates, _, err := certread.ParseKeystore(readTestdata(t, "keytool-jks-with-key")); err != nil || len(certificates) != 0 {
 		t.Errorf("parseKeystore: %d, %v", len(certificates), err)
 	}
 }

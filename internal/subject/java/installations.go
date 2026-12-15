@@ -42,6 +42,13 @@ var (
 	_ subject.Placed     = InstallationFinder{}
 )
 
+var _ subject.Referring = InstallationFinder{}
+
+// MachineRefs says a machine depends on these components (subject.Referring).
+func (InstallationFinder) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "java:", PerMachine: true}}
+}
+
 func (InstallationFinder) Name() string { return InstallationsName }
 
 // Present says whether any installation was found.

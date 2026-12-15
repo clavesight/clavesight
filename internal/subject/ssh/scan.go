@@ -12,6 +12,7 @@ package ssh
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"strings"
 	"time"
 )
@@ -126,7 +127,7 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 		}
 
 		// Have we seen this key already?
-		described := describeHostKey(key)
+		described := sshkey.Describe(key)
 		found := false
 		for i := range keys {
 			if keys[i].SHA256Fingerprint == described.SHA256Fingerprint {

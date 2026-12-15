@@ -30,6 +30,7 @@ package certfiles
 import (
 	"crypto/x509"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -251,7 +252,7 @@ func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, 
 		}
 		listed, reasons := 0, map[string]bool{}
 		for _, c := range file.Certificates {
-			fingerprint := truststore.Fingerprint(c)
+			fingerprint := certread.Fingerprint(c)
 			if why := known[fingerprint]; why != "" {
 				reasons[why] = true
 				continue
@@ -297,7 +298,7 @@ func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyTex
 		Subject: c.Subject.String(), Issuer: c.Issuer.String(),
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
 		SelfSigned: machinecerts.IsSelfSigned(c), CA: c.IsCA,
-		SHA256Fingerprint: truststore.Fingerprint(c), SerialNumber: c.SerialNumber.Text(16),
+		SHA256Fingerprint: certread.Fingerprint(c), SerialNumber: c.SerialNumber.Text(16),
 		PublicKey: &key, SignatureAlgorithm: certinfo.SignatureAlgorithmName(c),
 		PrivateKey: keyText,
 	}
@@ -421,7 +422,7 @@ func addStoreCertificates(report *hostreport.Report, found []certificates.StoreC
 				Path: s.Store, Owner: "machine", Format: "Windows certificate store", Store: s.Name, NotRead: s.NotRead})
 			continue
 		}
-		if why := known[truststore.Fingerprint(s.Certificate)]; why != "" {
+		if why := known[certread.Fingerprint(s.Certificate)]; why != "" {
 			left[why]++
 			continue
 		}
@@ -456,7 +457,7 @@ func knownCertificates(report *hostreport.Report, trusted *truststore.Result) ma
 		}
 		for _, store := range trusted.Stores {
 			for _, c := range store.Certificates {
-				known[truststore.Fingerprint(c)] = leftTrusted
+				known[certread.Fingerprint(c)] = leftTrusted
 			}
 		}
 	}

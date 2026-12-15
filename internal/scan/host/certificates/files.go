@@ -23,13 +23,13 @@ package certificates
 import (
 	"bytes"
 	"crypto/x509"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // More Key... words, for certificate files.
@@ -106,7 +106,7 @@ func ReadFiles(root string, trusted []*x509.Certificate) *Result {
 				}
 				continue
 			}
-			found, bad := truststore.ParseCertificates(data)
+			found, bad := certread.ParseCertificates(data)
 			if bad > 0 {
 				result.Problems = append(result.Problems, "a certificate in "+file+" could not be read")
 			}
@@ -130,13 +130,13 @@ func ReadFiles(root string, trusted []*x509.Certificate) *Result {
 						continue
 					}
 				}
-				fingerprint := truststore.Fingerprint(certificate)
+				fingerprint := certread.Fingerprint(certificate)
 				if seen[fingerprint] {
 					continue // the same certificate under another name (links, fullchain.pem and cert.pem)
 				}
 				seen[fingerprint] = true
 				position[fingerprint] = len(result.Certificates)
-				own := Own{Store: file, Owner: "machine", Certificate: certificate, Thumbprint: truststore.SHA1Thumbprint(certificate)}
+				own := Own{Store: file, Owner: "machine", Certificate: certificate, Thumbprint: certread.SHA1Thumbprint(certificate)}
 				own.Key, own.Provider = key, keyFile
 				result.Certificates = append(result.Certificates, own)
 			}
@@ -164,7 +164,7 @@ func (r *Result) addServices(root string, uses []ServiceUse, position map[string
 				", which could not be read: "+errorText(err))
 			continue
 		}
-		found, bad := truststore.ParseCertificates(data)
+		found, bad := certread.ParseCertificates(data)
 		if bad > 0 {
 			r.Problems = append(r.Problems, "a certificate in "+use.Certificate+" could not be read")
 		}
@@ -186,7 +186,7 @@ func (r *Result) addServices(root string, uses []ServiceUse, position map[string
 		if key == KeyMissing {
 			r.Problems = append(r.Problems, use.Service+" ("+use.Config+") names the key file "+use.Key+", which does not exist")
 		}
-		fingerprint := truststore.Fingerprint(leaf)
+		fingerprint := certread.Fingerprint(leaf)
 		if i, known := position[fingerprint]; known {
 			own := &r.Certificates[i]
 			own.Services = addService(own.Services, use)
@@ -197,7 +197,7 @@ func (r *Result) addServices(root string, uses []ServiceUse, position map[string
 		}
 		position[fingerprint] = len(r.Certificates)
 		r.Certificates = append(r.Certificates, Own{
-			Store: use.Certificate, Owner: "machine", Certificate: leaf, Thumbprint: truststore.SHA1Thumbprint(leaf),
+			Store: use.Certificate, Owner: "machine", Certificate: leaf, Thumbprint: certread.SHA1Thumbprint(leaf),
 			Key: key, Provider: keyFile, Services: []ServiceUse{use},
 		})
 	}

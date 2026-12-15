@@ -94,15 +94,16 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 
 	// Its cryptography. Protocol components are made its own; the rest
 	// are shared with other servers (add skips a bom-ref already there).
-	// A host also depends on its libraries and packages, which are shared
-	// between hosts that have the same one (a library file's facts are
+	// A host also depends on its libraries and packages (subject.Referring
+	// says which kinds), which are shared between hosts that have the same one (a library file's facts are
 	// the same on every machine). Java installations are made the host's
 	// own, like protocols, because their settings can differ between
 	// machines with the same Java.
 	protocols := []string{}
+	refs := machineRefs(b.subjects)
 	for _, component := range part.Components {
-		if strings.HasPrefix(component.BOMRef, "library:") || strings.HasPrefix(component.BOMRef, "package:") ||
-			strings.HasPrefix(component.BOMRef, "go:") || strings.HasPrefix(component.BOMRef, "jar:") {
+		kind, depends := refKind(refs, component.BOMRef)
+		if depends && !kind.PerMachine {
 			protocols = append(protocols, component.BOMRef)
 		}
 		// A host also depends on the roots its trust stores hold (those
@@ -111,8 +112,8 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 		if strings.HasPrefix(ref, "host:") && strings.HasPrefix(component.BOMRef, "certificate:") {
 			protocols = append(protocols, component.BOMRef)
 		}
-		if strings.HasPrefix(component.BOMRef, "java:") {
-			component.BOMRef = "java:" + strings.TrimPrefix(ref, "host:") + ":" + strings.TrimPrefix(component.BOMRef, "java:")
+		if depends && kind.PerMachine {
+			component.BOMRef = ownRef(kind, ref, component.BOMRef)
 			component.Name = component.Name + " (" + label + ")"
 			protocols = append(protocols, component.BOMRef)
 		}
@@ -132,8 +133,8 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 	// above).
 	for _, dependency := range part.Dependencies {
 		from := dependency.Ref
-		if strings.HasPrefix(from, "java:") {
-			from = "java:" + strings.TrimPrefix(ref, "host:") + ":" + strings.TrimPrefix(from, "java:")
+		if kind, found := refKind(refs, from); found && kind.PerMachine {
+			from = ownRef(kind, ref, from)
 		}
 		if len(dependency.DependsOn) > 0 {
 			b.dependsOn(from, dependency.DependsOn...)
@@ -142,6 +143,39 @@ func (b *builder) addPart(part *BOM, ref string, label string, record results.Re
 			b.provides(from, dependency.Provides...)
 		}
 	}
+}
+
+// machineRefs gathers the kinds of component a machine depends on, from the
+// finders and host subjects.
+func machineRefs(subjects subject.Set) []subject.MachineRef {
+	refs := []subject.MachineRef{}
+	for _, finder := range subjects.Finders {
+		if referring, ok := finder.(subject.Referring); ok {
+			refs = append(refs, referring.MachineRefs()...)
+		}
+	}
+	for _, host := range subjects.Hosts {
+		if referring, ok := host.(subject.Referring); ok {
+			refs = append(refs, referring.MachineRefs()...)
+		}
+	}
+	return refs
+}
+
+// refKind says which of those kinds a component's reference is, if any.
+func refKind(refs []subject.MachineRef, ref string) (subject.MachineRef, bool) {
+	for _, kind := range refs {
+		if strings.HasPrefix(ref, kind.Prefix) {
+			return kind, true
+		}
+	}
+	return subject.MachineRef{}, false
+}
+
+// ownRef makes a reference one machine's own: "java:/opt/jdk@21" on the
+// host "host:web1" is "java:web1:/opt/jdk@21".
+func ownRef(kind subject.MachineRef, host, ref string) string {
+	return kind.Prefix + strings.TrimPrefix(host, "host:") + ":" + strings.TrimPrefix(ref, kind.Prefix)
 }
 
 // linkRoots connects the servers' certificate chains with the roots the
@@ -164,8 +198,12 @@ func (b *builder) linkRoots(servers, hosts []results.Record) {
 	roots := map[string]hostreport.TrustedRoot{} // by SHA-256 fingerprint
 	bySubject := map[string][]string{}
 	for _, record := range hosts {
-		for _, store := range record.Host.TrustStores {
-			for _, root := range store.Roots {
+		for _, host := range b.subjects.Hosts {
+			rooting, ok := host.(subject.Rooting)
+			if !ok {
+				continue
+			}
+			for _, root := range rooting.TrustedRoots(record.Host) {
 				if _, found := roots[root.SHA256Fingerprint]; !found {
 					roots[root.SHA256Fingerprint] = root
 					bySubject[root.Subject] = append(bySubject[root.Subject], root.SHA256Fingerprint)

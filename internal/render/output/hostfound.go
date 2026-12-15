@@ -88,25 +88,9 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	// Each thing's verdict, found by its path, for the COMPLIANCE column.
 	verdicts := map[string]string{}
 	v := report.Verdicts
-	column := func(part, item string, also []string) string {
-		verdict := v.Of(part, item)
-		return policyColumn(verdict.Classification, verdict.Reason, also)
-	}
-	for _, finder := range text.subjects.Finders { // the finders: Go programs
-		if tabled, ok := finder.(subject.Tabled); ok {
-			for path, cell := range tabled.Cells(report, orNotJudged(v), drawing{text}) {
-				verdicts[path] = cell
-			}
-		}
-	}
-	for _, server := range report.SSHServers {
-		if verdict := column(hostreport.PartOpenSSHServer, server.Path, nil); verdict != "" {
-			verdicts[server.Path] = verdict
-		}
-	}
-	for _, client := range report.SSHClients {
-		if verdict := column(hostreport.PartOpenSSHClient, client.Path, nil); verdict != "" {
-			verdicts[client.Path] = verdict
+	for _, tabled := range tabledSubjects(text.subjects) { // Go programs, the OpenSSH server and client, ...
+		for path, cell := range tabled.Cells(report, orNotJudged(v), drawing{text}) {
+			verdicts[path] = cell
 		}
 	}
 	classification := func(path string) string {
@@ -153,7 +137,8 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	for _, finder := range text.subjects.Finders { // the finders' libraries: those in Java archives
 		if listed, ok := finder.(subject.Listed); ok {
 			for _, other := range listed.Others(report, counted) {
-				verdict := column(other.Part, other.Item, nil)
+				found := v.Of(other.Part, other.Item)
+				verdict := policyColumn(found.Classification, found.Reason, nil)
 				if verdict == "" {
 					verdict = notAssessed("")
 				}
@@ -297,6 +282,23 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 	}
 }
 
+// tabledSubjects are the finders and host subjects whose items are rows of
+// TLS AND SSH SOFTWARE.
+func tabledSubjects(subjects subject.Set) []subject.Tabled {
+	found := []subject.Tabled{}
+	for _, finder := range subjects.Finders {
+		if tabled, ok := finder.(subject.Tabled); ok {
+			found = append(found, tabled)
+		}
+	}
+	for _, host := range subjects.Hosts {
+		if tabled, ok := host.(subject.Tabled); ok {
+			found = append(found, tabled)
+		}
+	}
+	return found
+}
+
 // tableFindings leaves out of a findings list the lines about libraries and
 // programs that are rows in TLS AND SSH SOFTWARE, whose COMPLIANCE column says
 // the same. Java, Go and .NET programs are rows only when there are
@@ -304,16 +306,8 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 // programs only when they use TLS.
 func tableFindings(subjects subject.Set, report *hostreport.Report, lines []string) []string {
 	items := []string{}
-	for _, server := range report.SSHServers {
-		items = append(items, hostreport.OpenSSHServerItem(server))
-	}
-	for _, client := range report.SSHClients {
-		items = append(items, hostreport.OpenSSHClientItem(client))
-	}
-	for _, finder := range subjects.Finders { // the finders' rows (each leaves out what has no readiness answer)
-		if tabled, ok := finder.(subject.Tabled); ok {
-			items = append(items, tabled.TableItems(report)...)
-		}
+	for _, tabled := range tabledSubjects(subjects) { // each leaves out what has no row
+		items = append(items, tabled.TableItems(report)...)
 	}
 	kept := []string{}
 	for _, line := range lines {

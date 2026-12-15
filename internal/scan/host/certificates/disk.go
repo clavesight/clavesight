@@ -10,12 +10,12 @@ import (
 	"bytes"
 	"crypto/x509"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // diskExtensions are the file name endings of certificate files:
@@ -91,9 +91,9 @@ func ReadDiskFile(path string) (DiskFile, error) {
 		if err != nil {
 			return DiskFile{}, err
 		}
-		store, err := truststore.ReadKeystore(data)
+		store, err := certread.ReadKeystore(data)
 		switch {
-		case errors.Is(err, truststore.ErrEncrypted):
+		case errors.Is(err, certread.ErrEncrypted):
 			return DiskFile{Format: store.Format, Encrypted: true, PrivateKeys: store.PrivateKeys}, nil
 		case len(store.Certificates) == 0:
 			return DiskFile{}, ErrNotCertificateFile
@@ -117,7 +117,7 @@ func ReadDiskFile(path string) (DiskFile, error) {
 		if err != nil {
 			return DiskFile{}, err
 		}
-		certificates, _ := truststore.ParseCertificates(data)
+		certificates, _ := certread.ParseCertificates(data)
 		if len(certificates) == 0 {
 			return DiskFile{}, ErrNotCertificateFile
 		}
@@ -156,7 +156,7 @@ func readPEMFile(reader *bufio.Reader) (DiskFile, error) {
 			break
 		}
 	}
-	found, _ := truststore.ParseCertificates(kept.Bytes())
+	found, _ := certread.ParseCertificates(kept.Bytes())
 	if len(found) == 0 {
 		return DiskFile{}, ErrNotCertificateFile
 	}

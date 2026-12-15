@@ -32,6 +32,13 @@ var (
 	_ subject.Listed  = LibraryFinder{}
 )
 
+var _ subject.Referring = LibraryFinder{}
+
+// MachineRefs says a machine depends on these components (subject.Referring).
+func (LibraryFinder) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: "jar:"}}
+}
+
 func (LibraryFinder) Name() string { return LibraryName }
 
 func (LibraryFinder) Present(report *hostreport.Report) bool { return len(report.JavaLibraries) > 0 }

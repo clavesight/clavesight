@@ -40,3 +40,29 @@ func TestCoreDoesNotDependOnScanners(t *testing.T) {
 		}
 	}
 }
+
+// TestReadersDoNotDependOnSubjects: a subject uses readers, never the other
+// way round, so that two subjects can share a reader and a change to one
+// check cannot break it. (hostscan is not a reader: it runs the subjects.)
+func TestReadersDoNotDependOnSubjects(t *testing.T) {
+	const internal = "github.com/clavesight/clavesight/internal/"
+	out, err := exec.Command("go", "list", internal+"scan/host/...", internal+"scan/protocols/...").Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	for _, reader := range strings.Fields(string(out)) {
+		if reader == internal+"scan/host/hostscan" {
+			continue
+		}
+		deps, err := exec.Command("go", "list", "-deps", reader).Output()
+		if err != nil {
+			t.Fatalf("go list -deps %s: %v", reader, err)
+		}
+		for _, dependency := range strings.Fields(string(deps)) {
+			path, ours := strings.CutPrefix(dependency, internal)
+			if ours && strings.HasPrefix(path, "subject/") {
+				t.Errorf("%s depends on %s: move what it needs into a package of its own", reader, path)
+			}
+		}
+	}
+}

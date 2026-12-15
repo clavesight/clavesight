@@ -14,10 +14,9 @@ package certificates
 
 import (
 	"crypto/x509"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"sort"
 	"strings"
-
-	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // StoreCertificate is one certificate in one of the machine's other
@@ -132,8 +131,8 @@ func ReadOtherStores(registry Registry) (found []StoreCertificate, problems []st
 					continue
 				}
 				entry := StoreCertificate{Store: `HKLM\` + key, Name: name + p.words, Certificate: certificate,
-					FriendlyName: truststore.FriendlyName(properties)}
-				entry.Key, entry.Provider = keyLocation(properties[truststore.PropKeyProviderInfo])
+					FriendlyName: certread.FriendlyName(properties)}
+				entry.Key, entry.Provider = keyLocation(properties[certread.PropKeyProviderInfo])
 				found = append(found, entry)
 			}
 		}
@@ -149,8 +148,8 @@ func readBlob(registry Registry, key, place string) (*x509.Certificate, map[int]
 	if !ok {
 		return nil, nil, ""
 	}
-	properties := truststore.BlobProperties(blob)
-	der := properties[truststore.PropCertificate]
+	properties := certread.BlobProperties(blob)
+	der := properties[certread.PropCertificate]
 	if der == nil {
 		return nil, nil, "no certificate in " + place
 	}

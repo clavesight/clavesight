@@ -20,6 +20,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -139,7 +140,7 @@ func DescribeIn(read *certificates.Result, now time.Time, container string) (des
 			Subject: c.Subject.String(), Issuer: c.Issuer.String(), FriendlyName: own.FriendlyName,
 			Uses: certificateUses(c), NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
 			SelfSigned:        IsSelfSigned(c),
-			SHA256Fingerprint: truststore.Fingerprint(c), SHA1Thumbprint: own.Thumbprint,
+			SHA256Fingerprint: certread.Fingerprint(c), SHA1Thumbprint: own.Thumbprint,
 			PublicKey: certinfo.DescribePublicKey(c), SignatureAlgorithm: certinfo.SignatureAlgorithmName(c),
 			KeyLocation: own.Key, KeyProvider: own.Provider,
 			Chain: []hostreport.CertificateLink{}, UsedBy: []hostreport.CertificateService{},
@@ -182,13 +183,13 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 	if selfSigned {
 		return links, true
 	}
-	seen := map[string]bool{truststore.Fingerprint(c): true}
+	seen := map[string]bool{certread.Fingerprint(c): true}
 	for current := c; len(links) < maxChain; {
 		issuer := findIssuer(current, pool)
 		if issuer == nil {
 			return links, false
 		}
-		fingerprint := truststore.Fingerprint(issuer)
+		fingerprint := certread.Fingerprint(issuer)
 		if seen[fingerprint] {
 			return links, false
 		}

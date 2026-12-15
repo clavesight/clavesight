@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -44,7 +45,7 @@ func (f fakeRegistry) add(store string, der []byte, properties map[int][]byte) {
 	for id, data := range properties {
 		put(id, data)
 	}
-	put(propCertificate, der)
+	put(certread.PropCertificate, der)
 	f[store+`\Certificates\`+strings.ToUpper(hex.EncodeToString(sum[:]))] = map[string][]byte{"Blob": blob}
 }
 
@@ -125,7 +126,7 @@ var digiCertG2 = "" +
 func TestReadWindows(t *testing.T) {
 	registry := fakeRegistry{}
 	program, local, policy := newRoot(t, "Microsoft Listed Root"), newRoot(t, "Corporate Root"), newRoot(t, "Group Policy Root")
-	registry.add(systemCertificates+`\ROOT`, program, map[int][]byte{propFriendlyName: utf16Name("Listed")})
+	registry.add(systemCertificates+`\ROOT`, program, map[int][]byte{certread.PropFriendlyName: utf16Name("Listed")})
 	registry.add(systemCertificates+`\ROOT`, local, nil)
 	registry.add(`SOFTWARE\Policies\Microsoft\SystemCertificates\Root`, policy, nil)
 	g2, err := base64.StdEncoding.DecodeString(digiCertG2)
@@ -147,7 +148,7 @@ func TestReadWindows(t *testing.T) {
 	got := []string{}
 	for _, store := range result.Stores {
 		for _, certificate := range store.Certificates {
-			details := store.Windows[Fingerprint(certificate)]
+			details := store.Windows[certread.Fingerprint(certificate)]
 			got = append(got, store.Path+"|"+certificate.Subject.CommonName+"|"+details.Source+"|"+details.FriendlyName)
 		}
 	}
@@ -167,7 +168,7 @@ func TestReadWindows(t *testing.T) {
 
 	// The real Blob's uses and limit.
 	authRoot := result.Stores[1]
-	details := authRoot.Windows[Fingerprint(authRoot.Certificates[0])]
+	details := authRoot.Windows[certread.Fingerprint(authRoot.Certificates[0])]
 	if strings.Join(details.TrustedFor, ",") != "client authentication,code signing,email protection,server authentication,time stamping" ||
 		strings.Join(details.Limits, ",") != "not trusted for code signing in certificates issued after 2021-08-01" {
 		t.Errorf("G2: %+v", details)
@@ -204,7 +205,7 @@ func TestBlobLimits(t *testing.T) {
 		t.Errorf("limits: %v", limits)
 	}
 	// A damaged Blob gives what could be read, without failing.
-	if properties := blobProperties([]byte{32, 0, 0, 0, 1, 0, 0, 0, 0xff, 0, 0, 0, 1}); len(properties) != 0 {
+	if properties := certread.BlobProperties([]byte{32, 0, 0, 0, 1, 0, 0, 0, 0xff, 0, 0, 0, 1}); len(properties) != 0 {
 		t.Errorf("damaged blob: %v", properties)
 	}
 }

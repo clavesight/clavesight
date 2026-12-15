@@ -39,6 +39,7 @@ var (
 	_ subject.Stacked = Server{}
 	_ subject.Pathed  = Server{}
 	_ subject.Showing = Server{}
+	_ subject.Tabled  = Server{}
 )
 
 func (Server) Name() string { return ServerName }
@@ -483,4 +484,25 @@ func authorizedKeyProperties(a *hostreport.AuthorizedKeys, verdicts *judgement.R
 			Value: fmt.Sprintf("%s: %s in %s line %d", k.User, k.Key, k.File, k.Line)})
 	}
 	return properties
+}
+
+// Cells gives the COMPLIANCE cell of each server in the TLS AND SSH SOFTWARE
+// table (subject.Tabled).
+func (Server) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+	cells := map[string]string{}
+	for _, server := range report.SSHServers {
+		if cell := d.PolicyColumn(v.Of(hostreport.PartOpenSSHServer, server.Path), nil); cell != "" {
+			cells[server.Path] = cell
+		}
+	}
+	return cells
+}
+
+// TableItems are the servers that are rows of the table.
+func (Server) TableItems(report *hostreport.Report) []string {
+	items := []string{}
+	for _, server := range report.SSHServers {
+		items = append(items, hostreport.OpenSSHServerItem(server))
+	}
+	return items
 }
