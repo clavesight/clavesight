@@ -84,10 +84,6 @@ func findPaths(report *hostreport.Report) []string {
 	for _, j := range report.Java {
 		add(j.Path)
 	}
-	for _, l := range report.JavaLibraries {
-		add(l.Archive)
-		add(hostreport.JavaLibraryPath(l))
-	}
 	for _, s := range report.SSHServers {
 		add(s.Path)
 	}

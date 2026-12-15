@@ -66,9 +66,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 	for _, f := range list.Finders() { // the finders: Go programs
 		f.AddToCBOM(report, b)
 	}
-	for _, l := range report.JavaLibraries {
-		b.add(javaLibraryComponent(l))
-	}
 	for _, p := range report.Packages {
 		b.add(packageComponent(p))
 	}
@@ -720,36 +717,6 @@ func javaComponent(j hostreport.Java) Component {
 // turned into a CBOM on another, so filepath.Base is not enough.
 func baseName(path string) string {
 	return path[strings.LastIndexAny(path, `/\`)+1:]
-}
-
-// javaLibraryComponent describes one library inside a Java archive.
-func javaLibraryComponent(l hostreport.JavaLibrary) Component {
-	where := l.Archive
-	if l.Inside != "" {
-		where += "!" + l.Inside
-	}
-	properties := []Property{{"clavesight:archive", where}, {"clavesight:identified-by", l.IdentifiedBy}}
-	if l.Artifact != "" {
-		properties = append(properties, Property{"clavesight:artifact", l.Artifact})
-	}
-	if l.Package != nil {
-		properties = append(properties, Property{"clavesight:package", l.Package.Name + " " + l.Package.Version})
-	}
-	for _, capability := range l.Capabilities {
-		properties = append(properties, Property{"clavesight:capability", capability})
-	}
-	version := l.Version
-	if version == "" {
-		version = "unknown"
-	}
-	return Component{
-		Type:       "library",
-		BOMRef:     "jar:" + where + "@" + version,
-		Name:       l.Name,
-		Version:    l.Version,
-		Purl:       l.PURL,
-		Properties: properties,
-	}
 }
 
 // addCryptoPolicy adds what the crypto policy allows, as protocol

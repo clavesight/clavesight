@@ -6,7 +6,6 @@ package policy
 
 import (
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -175,7 +174,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyJava(report, f)
 	p.judgeFinders(report, f)
 	p.classifyCryptoPolicy(report, f)
-	p.classifyJavaLibraries(report, f)
 	p.judgeSubjects(report, f)
 	p.classifySChannelSettings(report, f)
 	p.classifyTrustStores(report, f)
@@ -263,31 +261,6 @@ func (p *Policy) classifyCryptoPolicy(report *hostreport.Report, f *hostFindings
 				f.noteAbout("Crypto policy "+c.Name, list.what+" "+algorithm.Name, verdict)
 			}
 		}
-	}
-}
-
-// classifyJavaLibraries classifies the libraries found in Java archives.
-func (p *Policy) classifyJavaLibraries(report *hostreport.Report, f *hostFindings) {
-	// Bouncy Castle's algorithms part, judged on having ML-KEM's classes,
-	// and its TLS part, judged on what its TLS offers by default. The
-	// other parts (bcpkix, bcmail, ...) hold no algorithms of their own,
-	// and the other libraries found in archives have no rules yet.
-	for i := range report.JavaLibraries {
-		l := &report.JavaLibraries[i]
-		var primitive string
-		switch part := hostreport.JavaLibraryPart(*l); {
-		case hostreport.IsBouncyCastleTLS(*l):
-			primitive = hostreport.BouncyCastleTLSPrimitive(*l)
-		case l.Name != "Bouncy Castle" || (part != "bcprov" && part != "bc-fips"):
-			continue
-		case slices.Contains(l.Capabilities, "ML-KEM"):
-			primitive = hostreport.PrimitiveBouncyCastlePQ
-		default:
-			primitive = hostreport.PrimitiveBouncyCastleNoPQ
-		}
-		verdict := p.Classify(ProtocolHost, l.Name, []string{primitive})
-		f.judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(*l), verdict)
-		f.note(hostreport.JavaLibraryItem(*l), verdict)
 	}
 }
 

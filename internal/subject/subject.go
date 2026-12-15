@@ -394,6 +394,10 @@ type Found interface {
 	// two agree on (the trust stores read the topic "go-root-list": the
 	// Go programs that carry Go's own list of root certificates).
 	Note(topic, path string)
+
+	// Unreadable says that a file the finder asked for could not be read
+	// (a damaged archive); the search counts them in its summary.
+	Unreadable()
 }
 
 // Owned is implemented by a finder whose items can belong to a package, so
@@ -431,4 +435,22 @@ type Crowded interface {
 	// how many to list, and the plural noun for "... and 3 more Go
 	// programs".
 	Crowd() (prefix string, limit int, plural string)
+}
+
+// Listed is implemented by a finder whose items are rows of the table of
+// other cryptography libraries (below the main TLS AND SSH SOFTWARE table)
+// when they are not rows of the main one.
+type Listed interface {
+	// Others gives a row for each item that is not already a row of the
+	// main table; counted holds the paths that are.
+	Others(report *hostreport.Report, counted map[string]bool) []OtherLibrary
+}
+
+// OtherLibrary is one row of the table of other cryptography libraries.
+type OtherLibrary struct {
+	// Name and About are the first two cells, Where the path.
+	Name, About, Where string
+	// Part and Item say where the policy's verdict for it is kept
+	// (judgement.Report.Of(Part, Item)).
+	Part, Item string
 }

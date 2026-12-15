@@ -85,9 +85,6 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 	for _, j := range report.Java {
 		add(j.Path, true)
 	}
-	for _, l := range report.JavaLibraries {
-		add(l.Archive, false)
-	}
 	for _, finder := range list.Finders() {
 		for _, path := range finder.Files(report) {
 			add(path, false)

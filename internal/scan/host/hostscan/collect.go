@@ -16,11 +16,11 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/java"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -147,9 +147,6 @@ func collectPackages(report *hostreport.Report) {
 		for _, o := range owned {
 			paths = append(paths, o.Paths(report)...)
 		}
-		for _, library := range report.JavaLibraries {
-			paths = append(paths, library.Archive)
-		}
 		batcher.Prefetch(paths)
 	}
 	for _, o := range owned {
@@ -160,19 +157,6 @@ func collectPackages(report *hostreport.Report) {
 			}
 		}
 	}
-	archiveOwners := map[string]*hostreport.Package{}
-	for i := range report.JavaLibraries {
-		archive := report.JavaLibraries[i].Archive
-		if _, asked := archiveOwners[archive]; !asked {
-			archiveOwners[archive] = nil
-			if owner, found, err := manager.Owner(archive); err == nil && found {
-				archiveOwners[archive] = toPackage(owner)
-				owners[owner.Name] = true
-			}
-		}
-		report.JavaLibraries[i].Package = archiveOwners[archive]
-	}
-
 	for _, p := range installed {
 		if packages.IsCrypto(p.Name) && !owners[p.Name] {
 			report.Packages = append(report.Packages, *toPackage(p))

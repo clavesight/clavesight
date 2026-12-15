@@ -7,7 +7,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/host/java"
+	"github.com/clavesight/clavesight/internal/subject/java"
 )
 
 // TestClassifyOpenSSH checks that the OpenSSH server and client are judged

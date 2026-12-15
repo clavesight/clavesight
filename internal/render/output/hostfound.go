@@ -91,22 +91,6 @@ func libraryPurpose(name string) string {
 	return "a cryptography library"
 }
 
-// bouncyCastleParts says what each part of Bouncy Castle is. Only bcprov
-// (and bc-fips) hold the algorithms; the other parts use them, so a part
-// without "can do" is not missing anything.
-var bouncyCastleParts = map[string]string{
-	"bcprov":      "the algorithms",
-	"bc-fips":     "the algorithms (FIPS build)",
-	"bctls":       "TLS, with bcprov's algorithms",
-	"bctls-fips":  "TLS, with bc-fips's algorithms",
-	"bcpkix":      "certificates and signed messages, with bcprov's algorithms",
-	"bcpkix-fips": "certificates and signed messages, with bc-fips's algorithms",
-	"bcutil":      "shared code for the other parts",
-	"bcpg":        "OpenPGP, with bcprov's algorithms",
-	"bcmail":      "S/MIME email, with bcprov's algorithms",
-	"bcjmail":     "S/MIME email, with bcprov's algorithms",
-}
-
 // writeCryptographyFound writes the table, then what is known about the
 // programs running during the scan.
 //
@@ -151,11 +135,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			for path, cell := range tabled.Cells(report, orNotJudged(v), drawing{text}) {
 				verdicts[path] = cell
 			}
-		}
-	}
-	for _, l := range report.JavaLibraries {
-		if verdict := column(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l), nil); hostreport.IsBouncyCastleTLS(l) && verdict != "" {
-			verdicts[hostreport.JavaLibraryPath(l)] = verdict
 		}
 	}
 	for _, server := range report.SSHServers {
@@ -223,29 +202,16 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		others = append(others, []string{strings.TrimSpace(l.Name + " " + l.UpstreamVersion),
 			strings.Join(about, "; "), classification(l.Path), pathText(l.Path)})
 	}
-	for _, l := range report.JavaLibraries {
-		if counted[hostreport.JavaLibraryPath(l)] {
-			continue // Bouncy Castle's TLS part, in the table above
+	for _, finder := range list.Finders() { // the finders' libraries: those in Java archives
+		if listed, ok := finder.(subject.Listed); ok {
+			for _, other := range listed.Others(report, counted) {
+				verdict := column(other.Part, other.Item, nil)
+				if verdict == "" {
+					verdict = notAssessed("")
+				}
+				others = append(others, []string{other.Name, other.About, verdict, other.Where})
+			}
 		}
-		about := "inside a Java archive"
-		if part := bouncyCastleParts[hostreport.JavaLibraryPart(l)]; part != "" && l.Name == "Bouncy Castle" {
-			about += "; " + part
-		}
-		if len(l.Capabilities) > 0 {
-			about += "; can do: " + strings.Join(l.Capabilities, ", ")
-		}
-		where := hostreport.JavaLibraryPath(l)
-		// The part as well as the name: one library is often several
-		// archives ("Bouncy Castle 1.80 (bcprov)", "... (bcpkix)").
-		name := strings.TrimSpace(l.Name + " " + l.Version)
-		if part := hostreport.JavaLibraryPart(l); part != "" && !strings.EqualFold(part, l.Name) {
-			name += " (" + part + ")"
-		}
-		verdict := column(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l), nil)
-		if verdict == "" {
-			verdict = notAssessed("")
-		}
-		others = append(others, []string{name, about, verdict, where})
 	}
 
 	if len(rows) == 0 {
@@ -392,20 +358,17 @@ func tableFindings(report *hostreport.Report, lines []string) []string {
 	for _, server := range report.SSHServers {
 		items = append(items, hostreport.OpenSSHServerItem(server))
 	}
-	for _, l := range report.JavaLibraries {
-		items = append(items, hostreport.JavaLibraryItem(l))
-	}
 	for _, client := range report.SSHClients {
 		items = append(items, hostreport.OpenSSHClientItem(client))
+	}
+	for _, finder := range list.Finders() { // the finders' rows (each leaves out what has no readiness answer)
+		if tabled, ok := finder.(subject.Tabled); ok {
+			items = append(items, tabled.TableItems(report)...)
+		}
 	}
 	if report.PQReadiness != nil {
 		for _, j := range report.Java {
 			items = append(items, hostreport.JavaItem(j))
-		}
-		for _, finder := range list.Finders() { // the finders: Go programs
-			if tabled, ok := finder.(subject.Tabled); ok {
-				items = append(items, tabled.TableItems(report)...)
-			}
 		}
 	}
 	kept := []string{}

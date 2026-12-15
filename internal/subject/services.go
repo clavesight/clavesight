@@ -194,6 +194,9 @@ type ApplicationComponent struct {
 	// what it is called, Version its version and PURL its package URL
 	// (empty for none).
 	Ref, Name, Version, PURL string
+	// Library says to describe it as a library, not an application (a
+	// library found inside a Java archive).
+	Library bool
 	// Properties are the facts about it the CBOM has no field for.
 	Properties []Property
 }

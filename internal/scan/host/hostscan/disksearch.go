@@ -36,12 +36,12 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
-	"github.com/clavesight/clavesight/internal/scan/host/java"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/linking"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/scan/host/truststore"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
+	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -168,11 +168,12 @@ func (d *diskVisitor) visitByName(path, full, name string, entry fs.DirEntry) bo
 		return d.readEmbedded(path, full)
 	case (name == "java" || name == "java.exe") && filepath.Base(folder) == "bin":
 		d.readJavaHome(folder)
-	case java.IsArchive(name):
-		return d.readArchive(path, full)
 	}
 	return d.offerToFinders(path, full, entry)
 }
+
+// Unreadable counts a file a finder could not read (subject.Found).
+func (d *diskVisitor) Unreadable() { d.archivesNotRead++ }
 
 // Note records a file for a later stage of the scan (subject.Found).
 func (d *diskVisitor) Note(topic, path string) {
@@ -277,19 +278,6 @@ func (d *diskVisitor) readJavaHome(binFolder string) {
 		d.seenJava[installation.Path] = true
 		d.report.Java = append(d.report.Java, javaFromInstallation(installation))
 	}
-}
-
-// readArchive reads the libraries inside a .jar, .war or .ear file.
-func (d *diskVisitor) readArchive(path, full string) bool {
-	libraries, err := java.ScanArchive(path, full)
-	if err != nil {
-		d.archivesNotRead++ // damaged, or not really an archive
-		return false
-	}
-	for _, l := range libraries {
-		d.report.JavaLibraries = append(d.report.JavaLibraries, javaLibraryFrom(l))
-	}
-	return true
 }
 
 // noteLinks records the libraries a program or library needs (package
@@ -435,19 +423,6 @@ const clavesightModule = "github.com/clavesight/clavesight"
 func isClavesight(full string) bool {
 	program, isGo := goprog.Read(full)
 	return isGo && program.MainModule == clavesightModule
-}
-
-// javaLibraryFrom turns a library found in an archive into the report's
-// form.
-func javaLibraryFrom(l java.ArchiveLibrary) hostreport.JavaLibrary {
-	library := hostreport.JavaLibrary{
-		Name: l.Name, Artifact: l.Artifact, Version: l.Version, Group: l.Group, MavenArtifact: l.MavenArtifact,
-		Archive: l.Archive, Inside: l.Inside, IdentifiedBy: l.IdentifiedBy, Capabilities: orEmpty(l.Capabilities),
-	}
-	if l.Group != "" && l.MavenArtifact != "" && l.Version != "" {
-		library.PURL = "pkg:maven/" + l.Group + "/" + l.MavenArtifact + "@" + l.Version
-	}
-	return library
 }
 
 // realPath follows symbolic links; a path that cannot be followed is kept.
