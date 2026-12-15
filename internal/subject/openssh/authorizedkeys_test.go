@@ -1,4 +1,4 @@
-package hostscan
+package openssh_test
 
 import (
 	"crypto/ed25519"
@@ -15,6 +15,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -61,9 +62,8 @@ func TestAuthorizedKeys(t *testing.T) {
 	put("home/carol/.ssh/authorized_keys", authorizedLine(t, caPublic, `cert-authority,principals="carol"`, "company CA")+
 		"not a key at all\n")
 
-	a, keys := readAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "")
+	a := openssh.ReadAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "", true)
 	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
-	sortAuthorizedKeys(map[*hostreport.AuthorizedKeys][]authorizedKey{a: keys})
 	report.Verdicts = policy.Default().JudgeHost(report)
 
 	if a.Users != 3 || a.Keys != 6 {
@@ -113,11 +113,11 @@ func TestAuthorizedKeys(t *testing.T) {
 	// can read anything).
 	if os.Geteuid() != 0 {
 		os.Chmod(filepath.Join(root, "home/alice/.ssh/authorized_keys"), 0)
-		if a, _ := readAuthorizedKeys(root, "", ""); a.NotRead != 1 {
+		if a := openssh.ReadAuthorizedKeys(root, "", "", false); a.NotRead != 1 {
 			t.Errorf("not read: %d", a.NotRead)
 		}
 	}
-	if a, _ := readAuthorizedKeys(root, "none", "/usr/bin/fetch-keys %u"); a.Keys != 0 || a.Command != "/usr/bin/fetch-keys %u" {
+	if a := openssh.ReadAuthorizedKeys(root, "none", "/usr/bin/fetch-keys %u", false); a.Keys != 0 || a.Command != "/usr/bin/fetch-keys %u" {
 		t.Errorf("AuthorizedKeysFile none: %+v", a)
 	}
 }
@@ -130,8 +130,13 @@ func TestIsPoorKey(t *testing.T) {
 		poor      bool
 	}{{"RSA", 1024, true}, {"RSA", 2048, false}, {"RSA", 4096, false}, {"Ed25519", 256, false}, {"DSA", 1024, true}, {"unknown", 0, true}} {
 		verdict := p.ClassifyAs(policy.ProtocolSSH, policy.UseEndEntity, "key", certinfo.KeyPrimitives(c.algorithm, c.bits, ""))
-		if got := policy.IsPoorKey(verdict); got != c.poor {
+		if got := openssh.IsPoorKey(verdict); got != c.poor {
 			t.Errorf("%s %d: poor %v (%s: %s)", c.algorithm, c.bits, got, verdict.Classification, verdict.Reason)
 		}
 	}
+}
+
+// class is the classification the policy gave an item.
+func class(report *hostreport.Report, part, item string) string {
+	return report.Verdicts.Of(part, item).Classification
 }

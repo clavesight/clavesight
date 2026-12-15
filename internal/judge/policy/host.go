@@ -165,28 +165,6 @@ func commonFirstWord(problems []findingProblem) string {
 // which the host report shows in its CRYPTOGRAPHY FOUND table instead of
 // among the findings (output/hostfound.go). Both use these, so they agree.
 
-// opensshPrimitive gives the policy rule name for the OpenSSH server or
-// client whose settings are at path, from its readiness answer: pq when it
-// uses a post-quantum key exchange, noPQ when it does not, "" when that is
-// not known (then it is not classified).
-func opensshPrimitive(report *hostreport.Report, path, pq, noPQ string) string {
-	if report.PQReadiness == nil {
-		return ""
-	}
-	for _, part := range report.PQReadiness.Parts {
-		if part.Protocol != "SSH" || part.Path != path {
-			continue
-		}
-		switch part.PostQuantum {
-		case hostreport.ReadyYes:
-			return pq
-		case hostreport.ReadyNo:
-			return noPQ
-		}
-	}
-	return ""
-}
-
 // JudgeHost judges a host report, and returns the verdicts; it does not
 // change the report. The order of the calls below is the order of the
 // findings.
@@ -198,12 +176,8 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifyDotNetPrograms(report, f)
 	p.classifyGoPrograms(report, f)
 	p.classifyCryptoPolicy(report, f)
-	p.classifySSHServers(report, f)
 	p.classifyJavaLibraries(report, f)
-	p.classifyOpenSSH(report, f)
 	p.judgeSubjects(report, f)
-	p.classifySSHHostCertificates(report, f)
-	p.classifySSHTrustedKeys(report, f)
 	p.classifySChannelSettings(report, f)
 	p.classifyTrustStores(report, f)
 	p.classifyCertificates(report, f)
@@ -328,40 +302,6 @@ func (p *Policy) classifyCryptoPolicy(report *hostreport.Report, f *hostFindings
 	}
 }
 
-// classifySSHServers classifies what each sshd_config allows, and the
-// server's host keys.
-func (p *Policy) classifySSHServers(report *hostreport.Report, f *hostFindings) {
-	// What sshd_config itself allows.
-	for _, server := range report.SSHServers {
-		for i := range server.KeyExchange {
-			algorithm := &server.KeyExchange[i]
-			verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.judge(hostreport.PartSSHDKex, algorithm.Name, verdict)
-			f.note(server.KexSetIn+" allows SSH server key exchange: "+algorithm.Name, verdict)
-		}
-		for i := range server.HostKeyAlgorithms {
-			algorithm := &server.HostKeyAlgorithms[i]
-			verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, algorithm.Name, algorithm.Primitives)
-			f.judge(hostreport.PartSSHDHostAlgo, algorithm.Name, verdict)
-			f.note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm: "+algorithm.Name, verdict)
-		}
-		classifySSHSymmetric(p, f, server.CiphersSetIn, "SSH server", hostreport.PartSSHDCipher, server.Ciphers, server.MACsSetIn, hostreport.PartSSHDMAC, server.MACs)
-		for i := range server.HostKeys {
-			key := &server.HostKeys[i]
-			if key.Type == "" {
-				continue
-			}
-			name := key.Kind
-			if key.Bits > 0 {
-				name += " " + strconv.Itoa(key.Bits)
-			}
-			verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, name, key.Algorithm.Primitives)
-			f.judge(hostreport.PartSSHDHostKey, key.Path, verdict)
-			f.note("SSH server host key "+key.Path+": "+name, verdict)
-		}
-	}
-}
-
 // classifyJavaLibraries classifies the libraries found in Java archives.
 func (p *Policy) classifyJavaLibraries(report *hostreport.Report, f *hostFindings) {
 	// Bouncy Castle's algorithms part, judged on having ML-KEM's classes,
@@ -387,21 +327,6 @@ func (p *Policy) classifyJavaLibraries(report *hostreport.Report, f *hostFinding
 	}
 }
 
-// classifyOpenSSH classifies the OpenSSH servers and clients themselves.
-func (p *Policy) classifyOpenSSH(report *hostreport.Report, f *hostFindings) {
-	// OpenSSH itself, judged on the key exchanges it really uses: its
-	// built-in list, or what its settings make of it. Without this, an
-	// sshd_config that sets nothing would leave sshd unjudged.
-	for i := range report.SSHServers {
-		server := &report.SSHServers[i]
-		if primitive := opensshPrimitive(report, server.Path, hostreport.PrimitiveSSHServerPQ, hostreport.PrimitiveSSHServerNoPQ); primitive != "" {
-			verdict := p.Classify(ProtocolHost, "OpenSSH server", []string{primitive})
-			f.judge(hostreport.PartOpenSSHServer, server.Path, verdict)
-			f.note(hostreport.OpenSSHServerItem(*server), verdict)
-		}
-	}
-}
-
 // judgeSubjects lets each subject (package subject) judge its own part of
 // the machine's report, where the machine's findings come in order after the
 // SSH client's.
@@ -411,57 +336,6 @@ func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
 			s.Judge(report, p, hostSubjectFindings{f})
 		}
 	}
-}
-
-// classifySSHHostCertificates classifies SSH host certificates.
-func (p *Policy) classifySSHHostCertificates(report *hostreport.Report, f *hostFindings) {
-	// Host certificates: the host key inside is an end-entity key, and the
-	// certificate authority's key that signed it is trusted directly by
-	// clients, so it is classified as a root.
-	for _, server := range report.SSHServers {
-		for i := range server.HostCertificates {
-			cert := &server.HostCertificates[i]
-			if cert.Note != "" {
-				continue
-			}
-			key := certinfo.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
-			verdict := p.ClassifyAs(ProtocolSSH, UseEndEntity, key, cert.Key.Primitives)
-			f.judge(hostreport.PartHostCertKey, cert.Path, verdict)
-			f.note("SSH host certificate "+cert.Path+" key: "+key, verdict)
-
-			authority := certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
-			verdict = p.ClassifyAs(ProtocolSSH, UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
-			f.judge(hostreport.PartHostCertAuthority, cert.Path, verdict)
-			f.note("SSH host certificate "+cert.Path+" authority key: "+authority, verdict)
-		}
-	}
-}
-
-// classifySSHTrustedKeys classifies the keys sshd and ssh trust: certificate
-// authorities and authorized keys.
-func (p *Policy) classifySSHTrustedKeys(report *hostreport.Report, f *hostFindings) {
-	// Authority keys sshd and ssh trust to sign certificates: clients and
-	// users are let in on their strength, so they are roots.
-	for _, server := range report.SSHServers {
-		for i := range server.UserCAKeys {
-			classifySSHAuthority(&server.UserCAKeys[i], p, f, hostreport.PartUserCA, "SSH user certificate authority key in")
-		}
-		if server.AuthorizedKeys != nil {
-			classifyAuthorizedKeys(server.AuthorizedKeys, p, f)
-		}
-	}
-}
-
-// classifySSHAuthority classifies one certificate authority key. what says
-// what trusts it, for the finding.
-func classifySSHAuthority(key *hostreport.SSHAuthorityKey, p *Policy, f *hostFindings, part, what string) {
-	if key.Note != "" {
-		return
-	}
-	name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
-	verdict := p.ClassifyAs(ProtocolSSH, UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
-	f.judge(part, hostreport.AuthorityItem(key.File, name), verdict)
-	f.note(what+" "+key.File+": "+name, verdict)
 }
 
 // classifySChannelSettings classifies what Windows' SChannel allows.
@@ -756,77 +630,4 @@ func classifyKeyFile(k *hostreport.KeyFile, p *Policy, f *hostFindings) {
 		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
 	f.judge(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, text), verdict)
 	f.noteAbout(hostreport.PrivateKeyFileItem(*k), "key "+text, verdict)
-}
-
-// classifySSHSymmetric classifies the ciphers and MACs an SSH server's or
-// client's settings allow, as the network scan does (see
-// applySSHSymmetric). who is "SSH server" or "SSH client".
-func classifySSHSymmetric(p *Policy, f *hostFindings, ciphersSetIn, who string, cipherPart string, ciphers []hostreport.Algorithm, macsSetIn, macPart string, macs []hostreport.Algorithm) {
-	for _, list := range []struct {
-		setIn, what, part string
-		algorithms        []hostreport.Algorithm
-	}{
-		{ciphersSetIn, "cipher", cipherPart, ciphers},
-		{macsSetIn, "MAC", macPart, macs},
-	} {
-		for i := range list.algorithms {
-			algorithm := &list.algorithms[i]
-			verdict := p.ClassifyAs(ProtocolSSH, "", algorithm.Name, algorithm.Primitives)
-			f.judge(list.part, algorithm.Name, verdict)
-			f.note(list.setIn+" allows "+who+" "+list.what+": "+algorithm.Name, verdict)
-		}
-	}
-}
-
-// classifyAuthorizedKeys classifies the keys that can log in: each kind,
-// each certificate authority, and of the keys listed by user those that
-// are poor (see IsPoorKey), which alone get a verdict and a finding.
-func classifyAuthorizedKeys(a *hostreport.AuthorizedKeys, p *Policy, f *hostFindings) {
-	judge := func(use, algorithm string, bits int, curve string) Verdict {
-		return p.ClassifyAs(ProtocolSSH, use, certinfo.KeyText(algorithm, bits, curve),
-			certinfo.KeyPrimitives(algorithm, bits, curve))
-	}
-	for i := range a.Kinds {
-		kind := &a.Kinds[i]
-		verdict := judge(UseEndEntity, kind.Algorithm, kind.Bits, kind.Curve)
-		f.judge(hostreport.PartAuthorizedKind, kind.Key, verdict)
-	}
-	for _, k := range a.ByUser() {
-		verdict := judge(UseEndEntity, k.Algorithm, k.Bits, k.Curve)
-		if !IsPoorKey(verdict) {
-			continue
-		}
-		f.judge(hostreport.PartPoorAuthorized, k.Key, verdict)
-		f.noteAbout("SSH authorized keys of "+k.User+" in "+k.File, "key "+k.Key, verdict)
-	}
-	for i := range a.Authorities {
-		k := &a.Authorities[i]
-		verdict := judge(UseCertificateAuthorityRoot, k.Algorithm, k.Bits, k.Curve)
-		f.judge(hostreport.PartAuthorizedAuthority, k.Key, verdict)
-		f.noteAbout("SSH authorized keys of "+k.User+" in "+k.File, "certificate authority key "+k.Key, verdict)
-	}
-}
-
-// IsPoorKey says whether a key's verdict rejects it for a reason other
-// than being quantum-vulnerable: a reason of the policy's own ("RSA key
-// too small", "deprecated"), or a kind of key the policy does not know.
-// The reasons of the primitives are joined as "RSA: quantum-vulnerable;
-// RSA-1024: RSA key too small".
-func IsPoorKey(verdict Verdict) bool {
-	switch verdict.Classification {
-	case Unclassified:
-		return true
-	case NonCompliant:
-	default:
-		return false
-	}
-	for _, part := range strings.Split(verdict.Reason, "; ") {
-		if _, text, found := strings.Cut(part, ": "); found {
-			part = text
-		}
-		if part != QuantumReason {
-			return true
-		}
-	}
-	return false
 }

@@ -1,7 +1,6 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 )
 
@@ -49,11 +48,6 @@ type collection struct {
 	// serviceSigns are, for each of the report's certificates in order,
 	// how to tell whether each of its services runs (certificates.go).
 	serviceSigns [][]serviceSigns
-
-	// authorizedKeys keeps every key read from each SSH server's
-	// authorized keys files (authorizedkeys.go), for
-	// sortAuthorizedKeys to sort into the report's lists.
-	authorizedKeys map[*hostreport.AuthorizedKeys][]authorizedKey
 }
 
 // newCollection makes an empty collection, its maps ready to fill.
@@ -61,6 +55,5 @@ func newCollection() *collection {
 	return &collection{
 		inventoryLeftOut: map[string]int{},
 		containerRuns:    map[string]*running.Result{},
-		authorizedKeys:   map[*hostreport.AuthorizedKeys][]authorizedKey{},
 	}
 }

@@ -1,4 +1,4 @@
-package hostscan
+package openssh
 
 // The keys that can log in to the OpenSSH server: each user's
 // authorized_keys file. Whoever holds the private part of one can log in

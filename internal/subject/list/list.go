@@ -58,6 +58,7 @@ var clients = []subject.Client{
 
 var hosts = []subject.Host{
 	disk.Subject{},
+	openssh.Server{},
 	openssh.Client{},
 	vpn.Subject{},
 }

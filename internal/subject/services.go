@@ -133,6 +133,11 @@ type Drawing interface {
 	RootVerdict(v judgement.Verdict) string
 	PolicyColumn(v judgement.Verdict, also []string) string
 
+	// ExtraReasonsCell is a verdict cell that gives the reasons beyond the
+	// policy's rule names and "no post-quantum key exchange", which a
+	// table with its own column for those leaves out.
+	ExtraReasonsCell(v judgement.Verdict) string
+
 	// AnswerText turns a readiness answer into words. YesNo writes a true
 	// or false as "yes" or "no", and NoneIfEmpty an empty value as
 	// "(none)": every report writes them the same way. VerdictColumn
