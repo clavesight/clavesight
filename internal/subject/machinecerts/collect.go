@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
@@ -49,7 +50,7 @@ type state struct {
 	// containerRuns are the programs running in each container whose
 	// certificates were read, by the container's name, so a certificate
 	// there can say whether its service runs.
-	containerRuns map[string]*running.Result
+	containerRuns map[string]*processreport.Result
 }
 
 // Collect reads the machine's own certificates: on Windows the registry's
@@ -68,7 +69,7 @@ func (Subject) Collect(report *hostreport.Report, root string, work subject.Work
 		read = certificates.ReadFiles(root, pool)
 	}
 	report.Problems = append(report.Problems, read.Problems...)
-	kept := &state{containerRuns: map[string]*running.Result{}}
+	kept := &state{containerRuns: map[string]*processreport.Result{}}
 	report.Certificates, kept.signs = DescribeIn(read, now, "")
 	collectContainerCertificates(report, kept, root, pool, now)
 	work.Keep(stateKey, kept)

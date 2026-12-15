@@ -14,49 +14,19 @@
 // systems are not supported.
 package running
 
-import "errors"
+import (
+	"errors"
 
-// Process is one running program.
-type Process struct {
-	Program string   // the program file's full path
-	Files   []string // the files it has loaded (not always the program itself)
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
+)
 
-	// Replaced lists files it has loaded that have since been replaced or
-	// removed on disk (by an update): it runs the old copy until restarted.
-	// Linux only.
-	Replaced []string
-
-	// ReplacedCopies says, for each file in Replaced, a path from which the
-	// copy it is still running can be read, if the system offers one
-	// (Linux's /proc/<pid>/map_files, which only root can open).
-	ReplacedCopies map[string]string
-
-	// Ports are the TCP ports it listens on for other machines (not those
-	// listening only on 127.0.0.1 or ::1).
-	Ports []int
-}
-
-// Result is what could be seen.
-type Result struct {
-	Processes []Process
-
-	// KernelPorts are the ports Windows itself listens on (HTTP.sys, which
-	// IIS and others use, is in the kernel's "System" process 4, which is
-	// not a program and so not in Processes).
-	KernelPorts []int
-
-	// Hidden counts processes whose files could not be read, normally
-	// because the scan was not run as root or administrator.
-	Hidden int
-
-	// Protected counts Windows' protected processes, which not even an
-	// administrator may read.
-	Protected int
-
-	// Containers counts processes with their own filesystem (containers,
-	// and similar). Their paths mean different files, so they are left out.
-	Containers int
-}
+// Process and Result are what this package gives. They are defined apart
+// from it, so that code which only looks at the list (package subject) does
+// not depend on the code that reads it.
+type (
+	Process = processreport.Process
+	Result  = processreport.Result
+)
 
 // ErrNotSupported means this operating system's processes are not read.
 var ErrNotSupported = errors.New("listing running programs is not supported on this operating system")

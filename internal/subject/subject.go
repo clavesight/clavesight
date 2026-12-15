@@ -7,8 +7,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/scan/host/running"
 )
 
 // Server is a network protocol, one part of a server's report
@@ -357,7 +357,7 @@ type BeforeSearch interface{ BeforeSearch() }
 // service, for example). processes is nil when the running programs were not
 // read (a scan of sample files). It runs after every subject has collected.
 type AfterRunning interface {
-	MarkUse(report *hostreport.Report, work Workspace, processes *running.Result)
+	MarkUse(report *hostreport.Report, work Workspace, processes *processreport.Result)
 }
 
 // Pathed is implemented by a host subject whose findings are files or

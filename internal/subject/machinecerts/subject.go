@@ -15,6 +15,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -348,7 +349,7 @@ func inContainer(c hostreport.MachineCertificate) string {
 // read. "Not seen" means something only if everything could be seen.
 // signs are the signs of each certificate's services, in the report's
 // order (DescribeIn).
-func (Subject) MarkUse(report *hostreport.Report, work subject.Workspace, hostProcesses *running.Result) {
+func (Subject) MarkUse(report *hostreport.Report, work subject.Workspace, hostProcesses *processreport.Result) {
 	kept, ok := work.Kept(stateKey).(*state)
 	if !ok {
 		return

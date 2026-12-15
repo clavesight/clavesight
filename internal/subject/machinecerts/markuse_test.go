@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 )
 
 // keptOnly is a subject.Workspace that holds what Collect keeps for MarkUse.
@@ -31,14 +31,14 @@ func TestMarkUse(t *testing.T) {
 		}
 		return certificates, kept
 	}
-	processes := &running.Result{Processes: []running.Process{
+	processes := &processreport.Result{Processes: []processreport.Process{
 		{Program: "/usr/sbin/nginx", Ports: []int{8443, 443}},
 		{Program: "/usr/sbin/slapd"},
 	}}
 
 	for _, test := range []struct {
 		name, administrator string
-		processes           *running.Result
+		processes           *processreport.Result
 		want                []string // the use of nginx, slapd and postgres
 	}{
 		{"everything seen", "yes", processes, []string{hostreport.UseListening, hostreport.UseRunning, hostreport.UseNotSeen}},
