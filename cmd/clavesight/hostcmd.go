@@ -23,9 +23,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/clavesight/clavesight/cbom"
 	"github.com/clavesight/clavesight/host/hostscan"
-	"github.com/clavesight/clavesight/output"
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/results"
 )
@@ -123,18 +121,7 @@ func hostCommand(args []string) int {
 	})
 
 	exitCode := 0
-	switch format {
-	case formatJSON:
-		err = printJSON(report, *compact)
-	case formatCBOM:
-		err = printJSON(cbom.BuildHost(report), *compact)
-	case formatMarkdown:
-		err = output.WriteHostMarkdown(os.Stdout, report)
-	case formatHTML:
-		err = output.WriteHostHTML(os.Stdout, report)
-	default:
-		err = output.WriteHostText(os.Stdout, report)
-	}
+	err = writeHost(os.Stdout, report, format, *compact)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		exitCode = 1

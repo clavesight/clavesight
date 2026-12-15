@@ -51,6 +51,7 @@ type netOptions struct {
 	parallel    int
 	saveFile    string // -save (or -output, its older name)
 	fromFile    string
+	reportOne   string // -target: with -from, the one result to give in full
 	site        string
 	machine     string
 }
@@ -77,6 +78,7 @@ func parseNetFlags(args []string) *netOptions {
 	flag.StringVar(&o.targetsFile, "targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by settings such as protocol=..., sni=..., site=..., openvpn-key=..., timeout=..., redirect-check=... and quic-check=...); \"-\" reads standard input. To scan what nmap found, first turn its XML output into a list with: clavesight nmap-to-list scan.xml")
 	flag.IntVar(&o.parallel, "parallel", 4, "with -targets: how many servers to scan at the same time")
 	saves := addSaveFlags(flag.CommandLine, "also add each report to the end of this results file (JSON Lines), keeping a history of every scan; report on it with -from")
+	flag.StringVar(&o.reportOne, "target", "", "with -from: give the full report of this one server, client or machine (a host name, host:port, a client's IP address or a machine's name), in the chosen -format, instead of the readiness report; not -format csv. Not to be confused with -targets, a list of servers to scan")
 	flag.StringVar(&o.fromFile, "from", "", "instead of scanning, read a results file written with -save and report on the newest result for each server, client and host: the post-quantum readiness report, or with -format cbom one environment-wide CBOM")
 	flag.StringVar(&o.checkPolicy, "check-policy", "", "with -policy: classify the results in this file (written with -save) again with the policy file and list the rules in it that decided nothing, such as misspelt names")
 	flag.StringVar(&o.site, "site", "", "with -save: the name of the network being scanned, or for -listen the network its clients are in (for example london), saved with each result so the same private address at two sites counts as two servers or clients; with -from: report on this site only")
@@ -129,6 +131,7 @@ func (o *netOptions) checkChoices() {
 		format: o.format,
 		listen: o.listenAddress != "",
 		target: o.targetsFile != "",
+		from:   o.fromFile != "",
 	}); err != nil {
 		usageError(err)
 	}

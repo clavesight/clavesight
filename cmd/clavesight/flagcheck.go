@@ -12,6 +12,7 @@ type flagUse struct {
 	given          map[string]bool // flags typed on the command line
 	format         string          // the format chosen (formatflag.go)
 	listen, target bool            // -listen or -targets was given a value
+	from           bool            // -from was given a value
 }
 
 // flagsGiven lists the flags typed on the command line, from a flag set
@@ -31,6 +32,8 @@ func checkFlagUse(use flagUse) error {
 		return errors.New("-compact only changes -format json and -format cbom; add one of them")
 	case use.given["count"] && !use.listen:
 		return errors.New("-count is used with -listen only")
+	case use.given["target"] && !use.from:
+		return errors.New("-target is used with -from only (to scan a list of servers, use -targets)")
 	case use.given["parallel"] && !use.target:
 		return errors.New("-parallel is used with -targets only")
 	}

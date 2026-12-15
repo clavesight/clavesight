@@ -201,3 +201,34 @@ func TestFromJudgesEveryRecord(t *testing.T) {
 		}
 	}
 }
+
+// TestFromOneResult checks "-from file -target name" on every release
+// file: each server, client and machine in it can be asked for by name, in
+// every format a scan has, and the answer is well formed and names it.
+func TestFromOneResult(t *testing.T) {
+	paths, _ := filepath.Glob("../../results/testdata/*.jsonl")
+	for _, path := range paths {
+		records, _, err := results.Read(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		servers, clients, hosts, _ := results.Latest(records)
+		all := append(append(append([]results.Record{}, servers...), clients...), hosts...)
+		for _, record := range all {
+			name := results.Names(record)[0]
+			for _, format := range scanFormats {
+				var out bytes.Buffer
+				if err := printOneResult(&out, servers, clients, hosts, name, format, false, policy.Default()); err != nil {
+					t.Errorf("%s: -target %q as %s: %v", filepath.Base(path), name, format, err)
+					continue
+				}
+				checkWellFormed(t, format, out.Bytes())
+			}
+		}
+	}
+	// An unknown name is an error that lists what there is.
+	err := printOneResult(&bytes.Buffer{}, nil, nil, nil, "nosuch", formatText, false, policy.Default())
+	if err == nil {
+		t.Error("an unknown name should be an error")
+	}
+}

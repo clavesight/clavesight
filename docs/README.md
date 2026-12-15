@@ -1182,6 +1182,23 @@ clavesight -from results.jsonl -format markdown > readiness.md  # for a ticket, 
 clavesight -from results.jsonl -site london                     # one site only
 ```
 
+To see the full report of one server, client or machine in the file, as a
+scan of it would have printed it, add `-target` and its name (not to be
+confused with `-targets`, the list of servers to scan):
+
+```sh
+clavesight -from results.jsonl -target www.example.com:443               # text
+clavesight -from results.jsonl -target web01 -format html > web01.html   # a machine
+clavesight -from results.jsonl -target 192.0.2.9 -format cbom            # a client
+```
+
+The name is a server's host (or `host:port`), a client's IP address, or a
+machine's name or machine ID; case does not matter. Any `-format` but `csv`
+works. If the name fits none of the newest results, or more than one (the
+same host on two ports), the error lists what the file holds, so you can
+pick one. The report is judged afresh with `-policy`, or the built-in
+policy, like every `-from` report.
+
 (`-format json` also works.) The report uses the newest result for each server,
 machine and client, and lists them as **not ready**, **partly**,
 **unknown** or **ready**, with the reason:
@@ -2471,6 +2488,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
 | `-save file` | Add each report to the end of this results file. |
 | `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-format cbom` one CBOM of everything. |
+| `-target name` | With `-from`: the full report of this one server, client or machine, in any `-format` but csv, instead of the readiness report. |
 | `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. In a list of targets, `openvpn-key=file` on a line gives that server its own. |
 | `-site name` | With `-save`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
 | `-machine name` | With `-save`: save this name as the machine, instead of the detected one. |
