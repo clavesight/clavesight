@@ -37,6 +37,8 @@ type Server struct{}
 var (
 	_ subject.Host    = Server{}
 	_ subject.Stacked = Server{}
+	_ subject.Pathed  = Server{}
+	_ subject.Showing = Server{}
 )
 
 func (Server) Name() string { return ServerName }

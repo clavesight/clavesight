@@ -41,6 +41,7 @@ var (
 	_ subject.Host     = Subject{}
 	_ subject.Placed   = Subject{}
 	_ subject.Searcher = Subject{}
+	_ subject.Showing  = Subject{}
 )
 
 // Place says the sections are drawn after the machine's own certificates,

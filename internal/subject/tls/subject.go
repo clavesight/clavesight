@@ -32,8 +32,9 @@ import (
 type Subject struct{}
 
 var (
-	_ subject.Server = Subject{}
-	_ subject.Ranked = Subject{}
+	_ subject.Server       = Subject{}
+	_ subject.Ranked       = Subject{}
+	_ subject.Certificated = Subject{}
 )
 
 func (Subject) Name() string { return Name }

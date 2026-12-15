@@ -34,8 +34,10 @@ const policyProtocol = "host"
 type Subject struct{}
 
 var (
-	_ subject.Host   = Subject{}
-	_ subject.Placed = Subject{}
+	_ subject.Host    = Subject{}
+	_ subject.Placed  = Subject{}
+	_ subject.Pathed  = Subject{}
+	_ subject.Showing = Subject{}
 )
 
 // Early puts the section before the package list, where the report has

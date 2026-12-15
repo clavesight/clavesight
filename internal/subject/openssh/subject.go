@@ -38,6 +38,8 @@ type Client struct{}
 var (
 	_ subject.Host    = Client{}
 	_ subject.Stacked = Client{}
+	_ subject.Pathed  = Client{}
+	_ subject.Showing = Client{}
 )
 
 func (Client) Name() string { return ClientName }

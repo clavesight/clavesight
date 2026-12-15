@@ -44,6 +44,7 @@ var (
 	_ subject.Host     = Subject{}
 	_ subject.Placed   = Subject{}
 	_ subject.Searcher = Subject{}
+	_ subject.Showing  = Subject{}
 )
 
 // Place says the section is drawn after the OpenSSL configurations, where it

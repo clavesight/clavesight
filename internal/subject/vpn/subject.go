@@ -39,7 +39,10 @@ const (
 // Subject is the VPN settings as a subject. It holds nothing.
 type Subject struct{}
 
-var _ subject.Host = Subject{}
+var (
+	_ subject.Host   = Subject{}
+	_ subject.Pathed = Subject{}
+)
 
 func (Subject) Name() string { return Name }
 
