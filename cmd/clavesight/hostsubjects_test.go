@@ -19,6 +19,7 @@ import (
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -40,6 +41,14 @@ var hostSamples = []hostSample{
 			Algorithm: algorithm, Primitives: primitives,
 			Unlock: []hostreport.UnlockMethod{{Type: "tpm2", Detail: "bound to PCR 7", PublicKey: hostreport.ReadyYes, Primitives: []string{"P-256"}}},
 		}}}
+	}},
+	{"openssh-client", "/etc/ssh/sample_config", func(r *hostreport.Report) {
+		r.SSHClients = []hostreport.SSHClient{{
+			Path: "/etc/ssh/sample_config", Files: []string{"/etc/ssh/sample_config"}, Program: "/usr/bin/ssh", Version: "8.7",
+			KexSetting: "ecdh-sha2-nistp256", KexSetIn: "/etc/ssh/sample_config",
+			KeyExchange: []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
+			Overrides:   []hostreport.SSHClientOverride{},
+		}}
 	}},
 	{"vpn", "strongSwan connection office", func(r *hostreport.Report) {
 		r.VPN = &hostreport.VPNSettings{
@@ -119,6 +128,9 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			for _, s := range list.Hosts() {
 				if s.Name() == sample.subject {
 					protocol = s.ReadinessProtocol()
+					if _, stacked := s.(subject.Stacked); stacked {
+						protocol = "SSH" // counted with the machine's SSH software
+					}
 				}
 			}
 			parts := 0

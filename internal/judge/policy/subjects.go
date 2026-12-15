@@ -28,6 +28,7 @@ type hostSubjectFindings struct{ f *hostFindings }
 func (s hostSubjectFindings) Judge(part, item string, verdict Verdict) {
 	s.f.judge(part, item, verdict)
 }
+func (s hostSubjectFindings) NoteItem(item string, verdict Verdict) { s.f.note(item, verdict) }
 func (s hostSubjectFindings) Note(category, name string, verdict Verdict) {
 	s.f.note(category+": "+name, verdict)
 }

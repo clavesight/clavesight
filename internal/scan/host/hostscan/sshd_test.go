@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -30,7 +31,7 @@ func TestKexAnswer(t *testing.T) {
 		{"-sntrup761*,mlkem*", "10.0", hostreport.ReadyNo},
 		{"^curve25519-sha256", "10.0", hostreport.ReadyYes},
 	} {
-		if got, why := kexAnswer(test.setting, test.version); got != test.want {
+		if got, why := openssh.KexAnswer(test.setting, test.version); got != test.want {
 			t.Errorf("%q with %q: %s (%s), want %s", test.setting, test.version, got, why, test.want)
 		}
 	}
@@ -75,11 +76,11 @@ func TestSSHDCiphersAndMACs(t *testing.T) {
 		t.Errorf("MACs: %q in %q", config.MACs, config.MACsFile)
 	}
 
-	ciphers := symmetricNames(config.Ciphers, sshreport.CipherPrimitives)
+	ciphers := openssh.SymmetricNames(config.Ciphers, sshreport.CipherPrimitives)
 	if len(ciphers) != 2 || ciphers[0].Name != "aes256-gcm@openssh.com" || strings.Join(ciphers[0].Primitives, ",") != "AES-256,GCM" {
 		t.Errorf("ciphers listed: %+v", ciphers)
 	}
-	if macs := symmetricNames(config.MACs, sshreport.MACPrimitives); len(macs) != 0 {
+	if macs := openssh.SymmetricNames(config.MACs, sshreport.MACPrimitives); len(macs) != 0 {
 		t.Errorf("a removal list should list nothing: %+v", macs)
 	}
 }
@@ -126,7 +127,7 @@ func TestWindowsKexAnswer(t *testing.T) {
 		{"curve25519-sha256", "10.0", hostreport.ReadyNo},
 		{"", "", hostreport.ReadyUnknown},
 	} {
-		if got, why := windowsKexAnswer(test.setting, test.version); got != test.want {
+		if got, why := openssh.WindowsKexAnswer(test.setting, test.version); got != test.want {
 			t.Errorf("%q with %q: %s (%s)", test.setting, test.version, got, why)
 		}
 	}
@@ -295,21 +296,21 @@ func TestSSHAuthorityKeys(t *testing.T) {
 		t.Fatalf("the first value wins: %q", config.TrustedUserCAKeys)
 	}
 	write(t, filepath.Join(root, "etc/ssh/user_ca.pub"), "# the company's CA\n"+line1+" company-ca\n\nnot a key\n")
-	keys := readAuthorityKeys(root, "/etc/ssh/user_ca.pub", false)
+	keys := openssh.ReadAuthorityKeys(root, "/etc/ssh/user_ca.pub", false)
 	if len(keys) != 2 || keys[0].Note != "" || keys[0].Kind != "Ed25519" || keys[0].SHA256Fingerprint == "" || keys[1].Note == "" {
 		t.Errorf("user CA keys: %+v", keys)
 	}
 
 	write(t, filepath.Join(root, "etc/ssh/ssh_known_hosts"),
 		"# hosts\n@cert-authority *.example.test "+line2+" ca\nhost.example.test "+line1+"\n@revoked *.old.test "+line1+"\n")
-	hosts := readAuthorityKeys(root, "/etc/ssh/ssh_known_hosts", true)
+	hosts := openssh.ReadAuthorityKeys(root, "/etc/ssh/ssh_known_hosts", true)
 	if len(hosts) != 1 || hosts[0].Hosts != "*.example.test" || hosts[0].Kind != "Ed25519" {
 		t.Errorf("host authorities: %+v", hosts)
 	}
-	if got := readAuthorityKeys(root, "/etc/ssh/missing_known_hosts", true); got != nil {
+	if got := openssh.ReadAuthorityKeys(root, "/etc/ssh/missing_known_hosts", true); got != nil {
 		t.Errorf("a missing known hosts file is normal: %+v", got)
 	}
-	if got := readAuthorityKeys(root, "/etc/ssh/missing_ca.pub", false); len(got) != 1 || !strings.Contains(got[0].Note, "could not read") {
+	if got := openssh.ReadAuthorityKeys(root, "/etc/ssh/missing_ca.pub", false); len(got) != 1 || !strings.Contains(got[0].Note, "could not read") {
 		t.Errorf("a missing user CA file is worth saying: %+v", got)
 	}
 }

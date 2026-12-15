@@ -27,7 +27,9 @@ package hostscan
 // SecP256r1MLKEM768, so FIPS mode alone does not stop GnuTLS or NSS.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -173,7 +175,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 
 	// SSH clients with their own cryptography (libfiles/sshclients.go).
 	for _, library := range report.Libraries {
-		if library.Description != libfiles.InsideSSHClient || judgedByConfig(report, library.Path) {
+		if library.Description != libfiles.InsideSSHClient || openssh.JudgedByConfig(report, library.Path) {
 			continue
 		}
 		part := readinessPart{PQPart: hostreport.PQPart{Protocol: "SSH", Path: library.Path, PostQuantum: hostreport.ReadyNo,
@@ -276,7 +278,11 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	} else {
 		parts = append(parts, withoutFile(fallbackSSHParts(report))...)
 	}
-	parts = append(parts, withoutFile(sshClientParts(report))...) // sshclient.go
+	for _, s := range list.Hosts() { // the subjects whose parts count with the stacks: the SSH client
+		if stacked, ok := s.(subject.Stacked); ok && s.Present(report) {
+			parts = append(parts, withoutFile(stacked.Stacks(report))...)
+		}
+	}
 	for _, library := range report.Libraries {
 		if library.Name != "libssh" {
 			continue
@@ -302,7 +308,9 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	for _, s := range list.Hosts() { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			r.Parts = append(r.Parts, s.Readiness(report)...)
-			r.SetAnswer(s.ReadinessProtocol(), overall(r.Parts, s.ReadinessProtocol(), false))
+			if protocol := s.ReadinessProtocol(); protocol != "" {
+				r.SetAnswer(protocol, overall(r.Parts, protocol, false))
+			}
 		}
 	}
 	if len(report.Certificates) > 0 {

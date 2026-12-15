@@ -7,6 +7,7 @@ package output
 import (
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"slices"
@@ -96,7 +97,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
 	}
 	writeSSHServers(&text, report.SSHServers, report.Verdicts)
-	writeSSHClients(&text, report.SSHClients, report.Verdicts)
 	drawHosts(&text, report, false)
 	if report.SChannel != nil {
 		writeSChannel(&text, report.SChannel, report.Verdicts)
@@ -424,7 +424,7 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer, v *judgemen
 		if server.HostKeyAlgorithmsSetIn != "" {
 			rows = append(rows, []string{"Set in:", server.HostKeyAlgorithmsSetIn})
 		}
-		rows = append(rows, symmetricSettingRows(server.CiphersSetting, server.CiphersSetIn, server.MACsSetting, server.MACsSetIn, "sshd")...)
+		rows = append(rows, layout.SymmetricSettingRows(server.CiphersSetting, server.CiphersSetIn, server.MACsSetting, server.MACsSetIn, "sshd")...)
 		table(text, 4, rows)
 		rows = [][]string{}
 		for _, a := range server.KeyExchange {
@@ -433,7 +433,7 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer, v *judgemen
 		for _, a := range server.HostKeyAlgorithms {
 			rows = append(rows, []string{a.Name + " (host key algorithm)", verdictText(v.Of(hostreport.PartSSHDHostAlgo, a.Name))})
 		}
-		rows = append(rows, symmetricRows(v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
+		rows = append(rows, layout.SymmetricRows(drawing{text}, v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
 		if len(rows) > 0 {
 			namedTable(text, 6, algorithmColumns, rows)
 		}
@@ -460,7 +460,7 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer, v *judgemen
 			noteAt(text, 4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
 		}
 
-		writeAuthorityKeys(text, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
+		layout.AuthorityKeys(drawing{text}, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
 		writeAuthorizedKeys(text, server.AuthorizedKeys, v)
 
 		// The host certificates (HostCertificate lines).
@@ -484,93 +484,6 @@ func writeSSHServers(text *document, servers []hostreport.SSHServer, v *judgemen
 			})
 		}
 	}
-}
-
-// writeSSHClients shows each OpenSSH client's key exchange setting, and the
-// settings that apply only to some hosts.
-func writeSSHClients(text *document, clients []hostreport.SSHClient, v *judgement.Report) {
-	if len(clients) == 0 {
-		return
-	}
-	heading(text, "SSH CLIENT SETTINGS")
-	explain(text, "How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.")
-	for _, client := range clients {
-		subheading(text, client.Path)
-		setting := client.KexSetting
-		switch {
-		case client.Unreadable != "":
-			setting = "not known: could not read " + client.Unreadable
-		case setting == "":
-			setting = "not set: ssh's default list applies"
-		}
-		version := client.Program + " (version not known)"
-		if client.Version != "" {
-			version = client.Program + " (OpenSSH " + client.Version + ")"
-		}
-		rows := [][]string{{"Program:", version}, {"KexAlgorithms:", setting}}
-		if client.KexSetIn != "" {
-			rows = append(rows, []string{"Set in:", client.KexSetIn})
-		}
-		rows = append(rows, symmetricSettingRows(client.CiphersSetting, client.CiphersSetIn, client.MACsSetting, client.MACsSetIn, "ssh")...)
-		table(text, 4, rows)
-		rows = [][]string{}
-		for _, a := range client.KeyExchange {
-			rows = append(rows, []string{a.Name, verdictText(v.Of(hostreport.PartSSHClientKex, a.Name))})
-		}
-		rows = append(rows, symmetricRows(v, hostreport.PartSSHCipher, client.Ciphers, hostreport.PartSSHMAC, client.MACs)...)
-		if len(rows) > 0 {
-			namedTable(text, 6, algorithmColumns, rows)
-		}
-		writeAuthorityKeys(text, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities, v, hostreport.PartHostCA)
-		if len(client.UserIncludes) > 0 {
-			line(text, 4, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
-		}
-		if len(client.Overrides) > 0 {
-			label(text, 4, "Only for some hosts:")
-			rows = [][]string{}
-			for _, o := range client.Overrides {
-				ready := "no post-quantum key exchange named"
-				if o.PostQuantum {
-					ready = "names a post-quantum key exchange"
-				}
-				rows = append(rows, []string{o.File, o.Condition, o.Value, ready})
-			}
-			namedTable(text, 6, []string{"FILE", "CONDITION", "SETTING", "POST-QUANTUM"}, rows)
-		}
-	}
-}
-
-// symmetricSettingRows are the Ciphers and MACs lines of an SSH server's or
-// client's settings table. program is "sshd" or "ssh", for "not set".
-func symmetricSettingRows(ciphers, ciphersSetIn, macs, macsSetIn, program string) [][]string {
-	rows := [][]string{}
-	for _, setting := range []struct{ name, value, setIn string }{
-		{"Ciphers:", ciphers, ciphersSetIn},
-		{"MACs:", macs, macsSetIn},
-	} {
-		value := setting.value
-		if value == "" {
-			value = "not set: " + program + "'s default list applies"
-		}
-		rows = append(rows, []string{setting.name, value})
-		if setting.setIn != "" {
-			rows = append(rows, []string{"Set in:", setting.setIn})
-		}
-	}
-	return rows
-}
-
-// symmetricRows are the algorithm table's rows for the ciphers and MACs a
-// setting allows.
-func symmetricRows(v *judgement.Report, cipherPart string, ciphers []hostreport.Algorithm, macPart string, macs []hostreport.Algorithm) [][]string {
-	rows := [][]string{}
-	for _, a := range ciphers {
-		rows = append(rows, []string{a.Name + " (cipher)", verdictText(v.Of(cipherPart, a.Name))})
-	}
-	for _, a := range macs {
-		rows = append(rows, []string{a.Name + " (MAC)", verdictText(v.Of(macPart, a.Name))})
-	}
-	return rows
 }
 
 // versionedProgram is the sshd program with its version, if known.
@@ -1109,29 +1022,6 @@ func providerText(provider string) string {
 		return ""
 	}
 	return " (" + provider + ")"
-}
-
-// writeAuthorityKeys lists the certificate authority keys a server or client
-// trusts, each with its classification.
-func writeAuthorityKeys(text *document, heading string, keys []hostreport.SSHAuthorityKey, v *judgement.Report, part string) {
-	if len(keys) == 0 {
-		return
-	}
-	label(text, 4, heading)
-	rows := [][]string{}
-	for _, key := range keys {
-		if key.Note != "" {
-			rows = append(rows, []string{key.File, key.Note})
-			continue
-		}
-		who := key.Hosts
-		if who == "" {
-			who = "(any user)"
-		}
-		rows = append(rows, []string{who, keyText(key.Kind, key.Bits, "") + ", " + key.SHA256Fingerprint,
-			verdictText(v.Of(part, hostreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, key.Bits, key.Curve))))})
-	}
-	namedTable(text, 6, []string{"FOR", "KEY", verdictColumn}, rows)
 }
 
 // certificateOwner says whose a certificate is: the account, or the running

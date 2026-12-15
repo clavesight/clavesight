@@ -59,7 +59,7 @@ func (Subject) Readiness(report *hostreport.Report) []hostreport.PQPart {
 
 // Judge classifies what the VPN settings allow: IPsec key exchanges by the
 // IKE rules, and WireGuard's X25519.
-func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.Findings) {
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for _, connection := range report.VPN.IPsec {
 		for i := range connection.KeyExchange {
 			algorithm := &connection.KeyExchange[i]

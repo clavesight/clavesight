@@ -1,0 +1,68 @@
+package openssh_test
+
+// Tests of the OpenSSH client as a subject, in an outside test package
+// because they use the policy, which uses the list of subjects, which
+// holds this subject.
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+)
+
+// sample is a client set to use only a classical key exchange, trusting one
+// host certificate authority.
+func sample() *hostreport.Report {
+	return &hostreport.Report{SSHClients: []hostreport.SSHClient{{
+		Path: "/etc/ssh/ssh_config", Program: "/usr/bin/ssh", Version: "8.7",
+		KexSetting: "ecdh-sha2-nistp256", KexSetIn: "/etc/ssh/ssh_config",
+		KeyExchange:  []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
+		CiphersSetIn: "/etc/ssh/ssh_config", CiphersSetting: "aes256-ctr",
+		Ciphers: []hostreport.Algorithm{{Name: "aes256-ctr", Primitives: []string{"AES-256", "CTR"}}},
+		HostAuthorities: []hostreport.SSHAuthorityKey{{File: "/etc/ssh/ssh_known_hosts", Hosts: "*", Kind: "RSA", Bits: 2048,
+			Algorithm: hostreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
+		Overrides: []hostreport.SSHClientOverride{},
+	}}}
+}
+
+// TestJudge checks the key exchange, cipher and authority key are judged,
+// OpenSSH itself is judged from its readiness part, and the summary lines
+// read as they always have. (The package spells out the policy's names for
+// the protocols, since it cannot import the policy: this fails if they
+// stop matching.)
+func TestJudge(t *testing.T) {
+	report := sample()
+	report.PQReadiness = hostscan.Assess(report)
+	verdicts := policy.Default().JudgeHost(report)
+
+	if verdicts.Of(hostreport.PartSSHClientKex, "ecdh-sha2-nistp256").Classification == "" {
+		t.Errorf("the key exchange was not judged")
+	}
+	if verdicts.Of(hostreport.PartSSHCipher, "aes256-ctr").Classification == "" {
+		t.Errorf("the cipher was not judged")
+	}
+	if verdicts.Of(hostreport.PartOpenSSHClient, "/etc/ssh/ssh_config").Classification == "" {
+		t.Errorf("OpenSSH itself was not judged")
+	}
+	if verdicts.Of(hostreport.PartHostCA, hostreport.AuthorityItem("/etc/ssh/ssh_known_hosts", certinfo.KeyText("RSA", 2048, ""))).Classification == "" {
+		t.Errorf("the authority key was not judged")
+	}
+	lines := strings.Join(append(append([]string{}, verdicts.NonCompliant...), verdicts.NotCovered...), "\n")
+	for _, want := range []string{"/etc/ssh/ssh_config allows SSH client key exchange: ecdh-sha2-nistp256", "OpenSSH client 8.7 (/etc/ssh/ssh_config)"} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("no summary line %q in:\n%s", want, lines)
+		}
+	}
+}
+
+// TestCountsTowardsSSH checks the client's part is in the machine's SSH
+// answer, which is worked out with the libraries'.
+func TestCountsTowardsSSH(t *testing.T) {
+	if got := hostscan.Assess(sample()).SSH; got != hostreport.ReadyNo {
+		t.Errorf("SSH answer = %q, want %q", got, hostreport.ReadyNo)
+	}
+}

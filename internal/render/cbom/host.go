@@ -80,7 +80,6 @@ func BuildHost(report *hostreport.Report) *BOM {
 		b.addCryptoPolicy(report.CryptoPolicy)
 	}
 	b.addSSHServers(report.SSHServers, report.Verdicts)
-	b.addSSHClients(report.SSHClients)
 	if report.WindowsCrypto != nil {
 		for _, f := range report.WindowsCrypto.SystemFiles {
 			b.add(windowsFileComponent(f, report.WindowsCrypto))
@@ -1134,37 +1133,6 @@ func authorizedKeyProperties(a *hostreport.AuthorizedKeys, verdicts *judgement.R
 			fmt.Sprintf("%s: %s in %s line %d", k.User, k.Key, k.File, k.Line)})
 	}
 	return properties
-}
-
-// addSSHClients adds, for each OpenSSH client, a protocol component pointing
-// at the key exchanges its own ssh_config allows. (Names that come from the
-// crypto policy are added with the policy.)
-func (b *builder) addSSHClients(clients []hostreport.SSHClient) {
-	for _, client := range clients {
-		refs := []string{}
-		for _, kex := range client.KeyExchange {
-			refs = append(refs, b.addAlgorithm(algorithm{name: kex.Name, role: roleKeyExchange, primitives: kex.Primitives}))
-		}
-		refs = append(refs, b.addHostSSHSymmetric(client.Ciphers, client.MACs)...)
-		refs = append(refs, b.addAuthorityKeys(client.HostAuthorities)...)
-		if len(refs) == 0 {
-			continue
-		}
-		b.add(Component{
-			Type:   "cryptographic-asset",
-			BOMRef: "protocol:ssh-client:" + client.Path,
-			Name:   "SSH client (" + client.Path + ")",
-			CryptoProperties: &CryptoProperties{
-				AssetType: "protocol",
-				ProtocolProperties: &ProtocolProperties{
-					Type:                       "ssh",
-					Version:                    "2.0",
-					RelatedCryptographicAssets: related(refs),
-				},
-			},
-			Properties: []Property{{"clavesight:source", strings.Join(client.Files, ", ")}},
-		})
-	}
 }
 
 // addHostSSHSymmetric adds the ciphers and MACs an SSH server's or

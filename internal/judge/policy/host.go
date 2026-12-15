@@ -201,7 +201,6 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 	p.classifySSHServers(report, f)
 	p.classifyJavaLibraries(report, f)
 	p.classifyOpenSSH(report, f)
-	p.classifySSHClients(report, f)
 	p.judgeSubjects(report, f)
 	p.classifySSHHostCertificates(report, f)
 	p.classifySSHTrustedKeys(report, f)
@@ -401,28 +400,6 @@ func (p *Policy) classifyOpenSSH(report *hostreport.Report, f *hostFindings) {
 			f.note(hostreport.OpenSSHServerItem(*server), verdict)
 		}
 	}
-	for i := range report.SSHClients {
-		client := &report.SSHClients[i]
-		if primitive := opensshPrimitive(report, client.Path, hostreport.PrimitiveSSHClientPQ, hostreport.PrimitiveSSHClientNoPQ); primitive != "" {
-			verdict := p.Classify(ProtocolHost, "OpenSSH client", []string{primitive})
-			f.judge(hostreport.PartOpenSSHClient, client.Path, verdict)
-			f.note(hostreport.OpenSSHClientItem(*client), verdict)
-		}
-	}
-}
-
-// classifySSHClients classifies what each ssh_config allows.
-func (p *Policy) classifySSHClients(report *hostreport.Report, f *hostFindings) {
-	// What ssh_config itself allows.
-	for _, client := range report.SSHClients {
-		for i := range client.KeyExchange {
-			algorithm := &client.KeyExchange[i]
-			verdict := p.ClassifyAs(ProtocolSSH, UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.judge(hostreport.PartSSHClientKex, algorithm.Name, verdict)
-			f.note(client.KexSetIn+" allows SSH client key exchange: "+algorithm.Name, verdict)
-		}
-		classifySSHSymmetric(p, f, client.CiphersSetIn, "SSH client", hostreport.PartSSHCipher, client.Ciphers, client.MACsSetIn, hostreport.PartSSHMAC, client.MACs)
-	}
 }
 
 // judgeSubjects lets each subject (package subject) judge its own part of
@@ -471,11 +448,6 @@ func (p *Policy) classifySSHTrustedKeys(report *hostreport.Report, f *hostFindin
 		}
 		if server.AuthorizedKeys != nil {
 			classifyAuthorizedKeys(server.AuthorizedKeys, p, f)
-		}
-	}
-	for _, client := range report.SSHClients {
-		for i := range client.HostAuthorities {
-			classifySSHAuthority(&client.HostAuthorities[i], p, f, hostreport.PartHostCA, "SSH host certificate authority key in")
 		}
 	}
 }

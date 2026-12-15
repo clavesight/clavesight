@@ -59,7 +59,7 @@ func (Subject) Readiness(report *hostreport.Report) []hostreport.PQPart {
 
 // Judge classifies each volume's data cipher, and the public-key algorithm
 // of each way to unlock it.
-func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.Findings) {
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.DiskEncryption.Volumes {
 		v := &report.DiskEncryption.Volumes[i]
 		if len(v.Primitives) > 0 {
