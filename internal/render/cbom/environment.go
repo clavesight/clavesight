@@ -35,6 +35,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
@@ -220,20 +222,20 @@ func keyIDMatch(authorityKeyID, subjectKeyID string) (string, bool) {
 }
 
 // serverCertificates lists every certificate report in a server report:
-// both SQL Server modes, the QUIC service an HTTPS server advertised, and
+// those the subjects hold (both SQL Server modes), the QUIC service an HTTPS server advertised, and
 // the servers HTTPS redirects led to.
 func serverCertificates(report *netreport.Server) []tlsreport.CertificateReport {
 	if report == nil {
 		return nil
 	}
-	list := []tlsreport.CertificateReport{}
-	for _, tls := range []*tlsreport.Report{report.TLS, report.TLSStrict} {
-		if tls != nil {
-			list = append(list, tls.Certificates...)
+	found := []tlsreport.CertificateReport{}
+	for _, s := range list.Servers() {
+		if c, ok := s.(subject.Certificated); ok && s.Present(report) {
+			found = append(found, c.Certificates(report)...)
 		}
 	}
-	list = append(list, serverCertificates(report.QUICScan)...)
-	return append(list, serverCertificates(report.RedirectScan)...)
+	found = append(found, serverCertificates(report.QUICScan)...)
+	return append(found, serverCertificates(report.RedirectScan)...)
 }
 
 // addProperty adds a property to a component already in the BOM, unless

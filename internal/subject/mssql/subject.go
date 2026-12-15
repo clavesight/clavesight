@@ -6,7 +6,7 @@
 // SQL Server's own is the second report, report.TLSStrict, and the way the
 // two are shown together: each under a banner saying which way of starting
 // TLS it is. So this subject judges and draws both, and the TLS subject
-// steps aside for the drawing (see tls.drawnByCarrier).
+// steps aside for the drawing (see subject.Embedding).
 //
 // The scan is in package scanner (scanSQLServer): it is the TLS scan run
 // twice, and not a protocol of its own.
@@ -16,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/tls"
 )
@@ -31,9 +32,11 @@ const Name = "tls_strict"
 type Subject struct{}
 
 var (
-	_ subject.Server      = Subject{}
-	_ subject.Ranked      = Subject{}
-	_ subject.Conditional = Subject{}
+	_ subject.Server       = Subject{}
+	_ subject.Ranked       = Subject{}
+	_ subject.Conditional  = Subject{}
+	_ subject.Embedding    = Subject{}
+	_ subject.Certificated = Subject{}
 )
 
 func (Subject) Name() string { return Name }
@@ -41,6 +44,18 @@ func (Subject) Name() string { return Name }
 // Present is true for a SQL Server, which has a TLS report or two.
 func (Subject) Present(report *netreport.Server) bool {
 	return report.StartTLS == netreport.StartTLSMSSQL
+}
+
+// Embeds: both TLS reports are drawn and added to the CBOM by this subject.
+func (Subject) Embeds() []string { return []string{tls.Name} }
+
+// Certificates are those of the second TLS report; the first is the TLS
+// subject's.
+func (Subject) Certificates(report *netreport.Server) []tlsreport.CertificateReport {
+	if report.TLSStrict == nil {
+		return nil
+	}
+	return report.TLSStrict.Certificates
 }
 
 // Judges: only the second report is this subject's to judge.

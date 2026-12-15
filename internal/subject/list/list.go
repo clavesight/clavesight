@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/dtls"
 	"github.com/clavesight/clavesight/internal/subject/ike"
@@ -51,6 +52,27 @@ var hosts = []subject.Host{
 
 // Servers are the network protocols that are subjects, in report order.
 func Servers() []subject.Server { return servers }
+
+// Standalone gives the subjects present in a report whose own Draw and
+// AddToCBOM are called: all the present ones, except those another present
+// subject draws inside its own sections (see subject.Embedding).
+func Standalone(report *netreport.Server) []subject.Server {
+	embedded := map[string]bool{}
+	for _, s := range servers {
+		if e, ok := s.(subject.Embedding); ok && s.Present(report) {
+			for _, name := range e.Embeds() {
+				embedded[name] = true
+			}
+		}
+	}
+	var found []subject.Server
+	for _, s := range servers {
+		if s.Present(report) && !embedded[s.Name()] {
+			found = append(found, s)
+		}
+	}
+	return found
+}
 
 // Hosts are the host report's sections that are subjects, in report order.
 func Hosts() []subject.Host { return hosts }

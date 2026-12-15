@@ -25,9 +25,9 @@ import (
 // every method works on the report it is given.
 //
 // Present is true for any server report that holds a TLS report. Judging
-// covers all of them. Drawing, though, is left to VNC and SQL Server, which
-// draw the TLS report inside their own sections, so Draw and AddToCBOM write
-// nothing for them (see drawnByCarrier).
+// covers all of them. VNC and SQL Server draw the TLS report inside their
+// own sections (they are subject.Embedding), and then this subject's Draw
+// and AddToCBOM are not called.
 type Subject struct{}
 
 var (
@@ -61,19 +61,15 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	return Answer(report.TLS)
 }
 
-// drawnByCarrier says whether another protocol draws the TLS report as
-// part of its own sections: VNC, and SQL Server with its two reports.
-func drawnByCarrier(report *netreport.Server) bool {
-	return report.VNC != nil || report.StartTLS == netreport.StartTLSMSSQL
+// Certificates are those of the TLS report.
+func (Subject) Certificates(report *netreport.Server) []tlsreport.CertificateReport {
+	return report.TLS.Certificates
 }
 
 // Draw writes every section of the TLS report: the server name sent, the
 // two summary lines, the findings, the detail sections, and the notes and
 // problems.
 func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Verdicts, d subject.Drawing) {
-	if drawnByCarrier(report) {
-		return
-	}
 	DrawReport(d, report.TLS, v, Subject{}.Summary(report))
 }
 
@@ -95,11 +91,8 @@ func DrawReport(d subject.Drawing, tls *tlsreport.Report, v *judgement.Report, s
 }
 
 // AddToCBOM adds the TLS report's components. VNC and SQL Server add their
-// own, so this adds nothing for them.
+// own, so this is not called for them.
 func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
-	if drawnByCarrier(report) {
-		return
-	}
 	b.AddTLS(report.TLS, subject.TLSMode{})
 	b.AddNotes(report.TLS.Notes, report.TLS.Problems)
 }

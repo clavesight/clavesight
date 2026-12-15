@@ -7,7 +7,7 @@ package vnc
 // if it offers TLS (VeNCrypt), a TLS one, which the TLS subject knows how to
 // judge, summarise and draw. The two are one server, so VNC draws and adds
 // the TLS part inside its own sections, and the TLS subject steps aside
-// (see tls.drawnByCarrier).
+// (see subject.Embedding).
 
 import (
 	"slices"
@@ -33,12 +33,16 @@ type Subject struct{}
 
 var (
 	_ subject.Server    = Subject{}
+	_ subject.Embedding = Subject{}
 	_ subject.Scannable = Subject{}
 )
 
 func (Subject) Name() string { return Name }
 
 func (Subject) Present(report *netreport.Server) bool { return report.VNC != nil }
+
+// Embeds: the TLS report is drawn and added to the CBOM inside VNC's own.
+func (Subject) Embeds() []string { return []string{tls.Name} }
 
 // The protocol: how a VNC server is found and scanned.
 

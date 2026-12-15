@@ -21,10 +21,8 @@ func Build(report *netreport.Server) *BOM {
 	b := newBuilder(report.ScanStarted, targetComponent(report))
 
 	// The protocols that are subjects add themselves.
-	for _, s := range list.Servers() {
-		if s.Present(report) {
-			s.AddToCBOM(report, b)
-		}
+	for _, s := range list.Standalone(report) {
+		s.AddToCBOM(report, b)
 	}
 
 	b.addQUIC(report)
