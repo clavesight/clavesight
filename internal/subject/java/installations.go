@@ -49,6 +49,7 @@ var (
 	_ subject.Providing  = InstallationFinder{}
 	_ subject.Folders    = InstallationFinder{}
 	_ subject.Drawn      = InstallationFinder{}
+	_ subject.Placed     = InstallationFinder{}
 )
 
 func (InstallationFinder) Name() string { return InstallationsName }
@@ -377,6 +378,10 @@ func (InstallationFinder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		})
 	}
 }
+
+// Place says the section comes last, before the findings no section showed
+// (see subject.Placed).
+func (InstallationFinder) Place() subject.Place { return subject.PlaceFinal }
 
 // Draw describes the installations in one table, one row each: what it is,
 // whether it can use post-quantum key exchange, the policy's verdict (with

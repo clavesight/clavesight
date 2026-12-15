@@ -89,14 +89,10 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	others := writeCryptographyFound(&text, report)
 	drawHosts(&text, report, subject.PlaceEarly)
 	drawHosts(&text, report, subject.PlaceUsual)
-	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
+	drawHosts(&text, report, subject.PlaceConfigs)
 	drawHosts(&text, report, subject.PlaceAfterConfigs)
 	drawHosts(&text, report, subject.PlaceLate)
-	for _, finder := range list.Finders() { // the finders with a section of their own (the Java installations)
-		if drawn, ok := finder.(subject.Drawn); ok {
-			drawn.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{&text})
-		}
-	}
+	drawHosts(&text, report, subject.PlaceFinal)
 	writeOtherFindings(&text, report)
 	writeOtherLibraries(&text, others)
 	writeList(&text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
@@ -105,13 +101,18 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	return writeOut(w, &text)
 }
 
-// drawHosts draws the sections of the subjects that belong in one place.
-// Most are drawn after the SSH clients; some keep the place they always had
-// among the others (subject.Placed).
+// drawHosts draws the sections of the subjects, and of the finders that have
+// one, that belong in one place. Most are drawn after the SSH clients; some
+// keep the place they always had among the others (subject.Placed).
 func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
 	for _, s := range list.Hosts() {
 		if subject.PlaceOf(s) == place && s.Present(report) {
 			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
+		}
+	}
+	for _, finder := range list.Finders() { // drawn whether or not anything was found
+		if drawn, ok := finder.(subject.Drawn); ok && subject.PlaceOf(finder) == place {
+			drawn.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
 		}
 	}
 }
@@ -168,35 +169,6 @@ func shownInItsSection(finding string) bool {
 		}
 	}
 	return false
-}
-
-// writeOpenSSLConfigs describes each openssl.cnf.
-func writeOpenSSLConfigs(text *document, configs []hostreport.OpenSSLConfig) {
-	if len(configs) == 0 {
-		return
-	}
-	heading(text, "OPENSSL CONFIGURATION")
-	explain(text, "The settings file OpenSSL reads, which can change what the programs using OpenSSL offer.")
-	for _, config := range configs {
-		subheading(text, config.Path)
-		usesPolicy := "no"
-		if config.UsesCryptoPolicy {
-			usesPolicy = "yes"
-		}
-		rows := [][]string{
-			{"Used by:", strings.Join(config.Libraries, ", ")},
-			{"Uses the crypto policy:", usesPolicy},
-			{"Providers switched on:", noneIfEmpty(strings.Join(config.Providers, ", "))},
-		}
-		if len(config.AutomaticProviders) > 0 {
-			rows = append(rows, []string{"Loaded automatically:", strings.Join(config.AutomaticProviders, ", ") +
-				" (the system is in FIPS mode, and this OpenSSL then loads them itself and uses only the fips provider's algorithms)"})
-		}
-		rows = append(rows,
-			[]string{"Includes:", noneIfEmpty(strings.Join(config.Includes, ", "))},
-			[]string{"Own TLS settings:", noneIfEmpty(strings.Join(config.Settings, "; "))})
-		table(text, 4, rows)
-	}
 }
 
 // writeDiskSearch says what the disk search covered. It comes straight
