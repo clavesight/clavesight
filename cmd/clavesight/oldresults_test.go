@@ -21,9 +21,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/estate"
-	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/internal/data/estate"
+	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 )
 
 // releaseAnswers is what reading one release's file must give: each
@@ -57,7 +57,7 @@ var expectedByRelease = map[string]releaseAnswers{
 }
 
 func TestOldResultsFiles(t *testing.T) {
-	paths, err := filepath.Glob("../../results/testdata/*.jsonl")
+	paths, err := filepath.Glob("../../internal/data/results/testdata/*.jsonl")
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("no release files found in results/testdata (%v)", err)
 	}
@@ -164,7 +164,7 @@ func checkWellFormed(t *testing.T, format string, out []byte) {
 // held: a record holds facts only, so before judgeRecords every record has
 // none, and after it every one has a verdict report.
 func TestFromJudgesEveryRecord(t *testing.T) {
-	paths, _ := filepath.Glob("../../results/testdata/*.jsonl")
+	paths, _ := filepath.Glob("../../internal/data/results/testdata/*.jsonl")
 	if len(paths) == 0 {
 		t.Fatal("no release files found in results/testdata")
 	}
@@ -206,7 +206,7 @@ func TestFromJudgesEveryRecord(t *testing.T) {
 // file: each server, client and machine in it can be asked for by name, in
 // every format a scan has, and the answer is well formed and names it.
 func TestFromOneResult(t *testing.T) {
-	paths, _ := filepath.Glob("../../results/testdata/*.jsonl")
+	paths, _ := filepath.Glob("../../internal/data/results/testdata/*.jsonl")
 	for _, path := range paths {
 		records, _, err := results.Read(path)
 		if err != nil {

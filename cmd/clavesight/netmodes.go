@@ -10,14 +10,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/listener"
-	"github.com/clavesight/clavesight/output"
-	"github.com/clavesight/clavesight/policy"
-	"github.com/clavesight/clavesight/protocols/openvpn"
-	"github.com/clavesight/clavesight/report/netreport"
-	"github.com/clavesight/clavesight/results"
-	"github.com/clavesight/clavesight/scanner"
-	"github.com/clavesight/clavesight/wording"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/render/output"
+	"github.com/clavesight/clavesight/internal/scan/listener"
+	"github.com/clavesight/clavesight/internal/scan/protocols/openvpn"
+	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // failed reports a problem that is not a mistake on the command line and

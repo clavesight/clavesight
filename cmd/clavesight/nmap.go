@@ -45,7 +45,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/clavesight/clavesight/wording"
+	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
 // nmapEntry is one open port found by nmap.

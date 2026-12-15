@@ -16,8 +16,8 @@
 *.jsonl
 *.cbom.json
 # except the results file from each release, which the tests read; they
-# describe the test machines only (see results/testdata/README.md)
-!results/testdata/*.jsonl
+# describe the test machines only (see internal/data/results/testdata/README.md)
+!internal/data/results/testdata/*.jsonl
 
 # Editor and operating system
 *.code-workspace

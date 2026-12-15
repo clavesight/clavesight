@@ -83,7 +83,7 @@ from a results file work the readiness answers out again from the facts.
 
 In the code, the scanners' report types hold facts only. The policy reads a
 report and returns its verdicts beside it, each one naming what it judges by
-a *part* and an *item* (the `report/judgement` package); it never writes into
+a *part* and an *item* (the `internal/data/report/judgement` package); it never writes into
 the report. The text, Markdown and web page writers read both. So a report can
 be judged again, by another policy, without being scanned again.
 
@@ -493,7 +493,7 @@ assemblies. Those are the cases the running check exists to cover.
   at a time for as long as you like, for example:
 
   ```sh
-  go test ./protocols/tlsscan -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 10m
+  go test ./internal/scan/protocols/tlsscan -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 10m
   ```
 
   An input that causes a problem is saved in the package's

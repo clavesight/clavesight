@@ -70,7 +70,7 @@ jobs:
           version=""
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME}"; fi
           go build -trimpath \
-            -ldflags "-X github.com/clavesight/clavesight/version.Version=${version}" \
+            -ldflags "-X github.com/clavesight/clavesight/internal/util/version.Version=${version}" \
             -o "${{ matrix.file }}" ./cmd/clavesight
       # Keep the build only when someone will use it: a reviewer of a pull
       # request, or the release job below. A plain push to main still builds
