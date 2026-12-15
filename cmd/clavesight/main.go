@@ -44,6 +44,7 @@ import (
 	"github.com/clavesight/clavesight/policy"
 	"github.com/clavesight/clavesight/report/netreport"
 	"github.com/clavesight/clavesight/results"
+	"github.com/clavesight/clavesight/scanner"
 	"github.com/clavesight/clavesight/version"
 	"github.com/clavesight/clavesight/wording"
 )
@@ -191,16 +192,29 @@ func printFromResults(path, site, format string, compact bool, securityPolicy *p
 	return writeFromResults(os.Stdout, servers, clients, hosts, failed, path, format, compact, securityPolicy)
 }
 
+// judgeRecords judges every record read from a results file with the
+// policy. A record holds facts only, so this is where its verdicts (and a
+// machine's post-quantum readiness, by this version's rules) are worked
+// out, the same judging a scan does when it is done. -from and
+// -check-policy both read records through it, so they cannot disagree.
+func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) {
+	for _, record := range servers {
+		scanner.Judge(record.Server, pol)
+	}
+	for _, record := range clients {
+		listener.Judge(record.Client, pol)
+	}
+	for _, record := range hosts {
+		hostscan.AssessSaved(record.Host)
+		record.Host.Verdicts = pol.JudgeHost(record.Host)
+	}
+}
+
 // writeFromResults writes what printFromResults prints, from the newest
 // records (as results.Latest picks them) to w. source names where they came
 // from, for the report.
 func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool, securityPolicy *policy.Policy) error {
-	// A record holds facts only: work out each machine's readiness with
-	// this version's rules, then judge it, as the policy looks at both.
-	for _, record := range hosts {
-		hostscan.AssessSaved(record.Host)
-		record.Host.Verdicts = securityPolicy.JudgeHost(record.Host)
-	}
+	judgeRecords(servers, clients, hosts, securityPolicy)
 	if format == formatCBOM {
 		return writeJSON(w, cbom.BuildEnvironment(servers, clients, hosts, failed, source), compact)
 	}

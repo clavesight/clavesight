@@ -1034,9 +1034,9 @@ A plain list can also be piped in: `cat servers.txt | clavesight -targets -`.
 ### Keeping a history
 
 `-save` adds every report to the end of a results file: the facts the scan
-found, without the policy's verdicts (`-check-policy` and future reports judge
-them afresh; the environment CBOM below uses them only to say which login keys
-are poor, with the policy given with `-policy` or the built-in one). clavesight checks
+found, without the policy's verdicts (`-from` and `-check-policy` judge
+every record afresh, with the policy given with `-policy` or the built-in one;
+verdicts found in a file written by an older version are ignored). clavesight checks
 the file can be written before it starts scanning, and creates it readable
 by its owner only (permissions 0600), because it lists every server, its
 weaknesses and the software on each machine. To let others read it, change

@@ -158,3 +158,46 @@ func checkWellFormed(t *testing.T, format string, out []byte) {
 		}
 	}
 }
+
+// TestFromJudgesEveryRecord checks that reading a results file judges all
+// three kinds of record afresh with the policy, whatever verdicts the file
+// held: a record holds facts only, so before judgeRecords every record has
+// none, and after it every one has a verdict report.
+func TestFromJudgesEveryRecord(t *testing.T) {
+	paths, _ := filepath.Glob("../../results/testdata/*.jsonl")
+	if len(paths) == 0 {
+		t.Fatal("no release files found in results/testdata")
+	}
+	for _, path := range paths {
+		records, _, err := results.Read(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		servers, clients, hosts, _ := results.Latest(records)
+		for _, record := range servers {
+			record.Server.Verdicts = nil
+		}
+		for _, record := range clients {
+			record.Client.Verdicts = nil
+		}
+		for _, record := range hosts {
+			record.Host.Verdicts = nil
+		}
+		judgeRecords(servers, clients, hosts, policy.Default())
+		for _, record := range servers {
+			if record.Server.Verdicts == nil {
+				t.Errorf("%s: server %s was not judged", path, record.Server.Target.Host)
+			}
+		}
+		for _, record := range clients {
+			if record.Client.Verdicts == nil {
+				t.Errorf("%s: a client was not judged", path)
+			}
+		}
+		for _, record := range hosts {
+			if record.Host.Verdicts == nil {
+				t.Errorf("%s: a host was not judged", path)
+			}
+		}
+	}
+}
