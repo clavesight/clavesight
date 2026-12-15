@@ -169,14 +169,8 @@ func TestOverallAndUpstream(t *testing.T) {
 	}
 }
 
-// TestPackageVersionIsLibrarys: Firefox's version is not its bundled
-// NSS's version, and a library of unknown version is "unknown".
+// A library of unknown version is "unknown".
 func TestPackageVersionIsLibrarys(t *testing.T) {
-	for pkg, want := range map[string]bool{"libnss3": true, "nss": true, "firefox-esr": false, "thunderbird": false} {
-		if packageVersionIsLibrarys("NSS", pkg) != want {
-			t.Errorf("%s", pkg)
-		}
-	}
 	report := &hostreport.Report{Libraries: []hostreport.Library{{Name: "NSS", FoundBy: "disk search"}}}
 	report.PQReadiness = Assess(report)
 	if got := answers(report.PQReadiness); got != "NSS (bundled copy)=unknown" || report.PQReadiness.TLS != hostreport.ReadyUnknown {

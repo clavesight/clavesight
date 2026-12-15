@@ -21,16 +21,10 @@ type collection struct {
 	// caBundles are the CA bundle files the disk search found, read with
 	// the trust stores (truststore.go).
 	caBundles []string
-	// nodeLists are the Node.js programs the disk search found, which carry
-	// a list of root certificates of their own.
-	nodeLists []string
 	// notes are the files the finders noted for later stages, by topic (the
 	// Go programs that carry Go's fallback list of root certificates, for
 	// the trust stores).
 	notes map[string][]string
-	// chromiumLists are the programs the disk search found with Chromium's
-	// own list of root certificates in them.
-	chromiumLists []string
 	// rubyCerts are the certificate files of RubyGems' ssl_certs folders.
 	rubyCerts []string
 

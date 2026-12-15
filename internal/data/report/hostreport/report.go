@@ -224,6 +224,13 @@ type Library struct {
 	Capabilities []string `json:"capabilities"`
 	Primitives   []string `json:"primitives"`
 
+	// OpenSSLDir is the folder an OpenSSL or LibreSSL in a library folder
+	// keeps its openssl.cnf and trusted certificates in (its OPENSSLDIR).
+	// It is for the scan's later parts only and not in the JSON, as it is a
+	// fact about the file that the report gives in other words (the trust
+	// stores and OpenSSL configurations).
+	OpenSSLDir string `json:"-"`
+
 	// LinkedBy are the programs, and modules such as Python's _ssl, that
 	// use this library file, directly or through other libraries, as
 	// their files say (package linking). Libraries opened while a

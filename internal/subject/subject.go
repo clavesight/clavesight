@@ -344,6 +344,21 @@ type StackPart struct {
 	Folder bool
 }
 
+// Leading is implemented by a finder whose readiness parts come before the
+// Java installations' (the libraries', where they always were). It is only
+// there to keep the report's order of parts, and can go if that order is
+// reconsidered.
+type Leading interface {
+	Leading()
+}
+
+// Trailing is implemented by a finder with readiness parts that come after
+// the machine's other SSH parts (libssh's, where they always were), as well
+// as, or instead of, its Stacks. Like Leading, it only keeps the order.
+type Trailing interface {
+	TrailingStacks(report *hostreport.Report) []StackPart
+}
+
 // Settings makes stack parts of parts that have no file to watch.
 func Settings(parts []hostreport.PQPart) []StackPart {
 	stack := make([]StackPart, 0, len(parts))
@@ -405,6 +420,52 @@ type Finder interface {
 	AddToCBOM(report *hostreport.Report, b CBOM)
 }
 
+// Collecting is implemented by a finder that also looks in the usual places
+// before the disk search (the libraries in the system's library folders, and
+// the configuration they use). It is called once, after the machine's FIPS
+// mode is known.
+type Collecting interface {
+	Collect(report *hostreport.Report, root string)
+}
+
+// Searcher is implemented by a finder that does more in the disk search than
+// answer Wants and Recognise: it reads files by their names or places before
+// the other finders are offered them (cryptography libraries), and looks at
+// every file that is not stopped (a library built into a program), keeping
+// what it learns across files, such as which programs need which library. A
+// stateless finder makes one Search for each scan.
+type Searcher interface {
+	Search(report *hostreport.Report, root string, found Found) Search
+}
+
+// Search is a finder's part of one disk search.
+type Search interface {
+	// ByName reads a file that its name or place picks out, and says what
+	// the search does next with it.
+	ByName(path, full string, entry fs.DirEntry) Outcome
+
+	// Inspect looks at a file no check stopped, whatever else it is.
+	Inspect(path, full string, entry fs.DirEntry)
+
+	// Finish is called when the walk is over. The report's DiskSearch is
+	// already there, for the search's own counts.
+	Finish()
+}
+
+// Outcome is what a Search says about a file it was offered by name.
+type Outcome int
+
+const (
+	// Continue: nothing picked the file out; the finders are offered it.
+	Continue Outcome = iota
+	// Handled: the file is read; the finders are not offered it, but
+	// Inspect still looks at it.
+	Handled
+	// Stop: nothing more is done with the file (it was listed already, or
+	// could not be read).
+	Stop
+)
+
 // Found is what the disk search gives a finder to pass facts on with.
 type Found interface {
 	// Note records a file for a later stage of the scan, under a topic the
@@ -461,6 +522,35 @@ type Listed interface {
 	// Others gives a row for each item that is not already a row of the
 	// main table; counted holds the paths that are.
 	Others(report *hostreport.Report, counted map[string]bool) []OtherLibrary
+}
+
+// Owning is implemented by a finder that does more with the package manager
+// than Owned allows: its items also take facts from the package (a
+// library's upstream version), and the package manager may say that a file
+// belongs to the base system. The scan gives it the package manager's
+// answers; it sets the packages and says which packages own something, so
+// the leftover cryptography packages can be listed.
+type Owning interface {
+	FindOwners(report *hostreport.Report, owners OwnerLookup) (names []string)
+}
+
+// OwnerLookup is the package manager, as far as a finder needs it.
+type OwnerLookup interface {
+	// Owner says which package owns the file at path. Errors are added to
+	// the report's problems by the caller.
+	Owner(path string) (owner Owner, found bool, err error)
+	// BaseSystemNote says, for a file of the operating system's base (FreeBSD),
+	// where it comes from; "" for any other file.
+	BaseSystemNote(path string) string
+}
+
+// Owner is the package that owns a file.
+type Owner struct {
+	// Package is the package in the report's form.
+	Package *hostreport.Package
+	// Name is the package's name, and Upstream the version it carries of the
+	// software itself (without the distribution's release number).
+	Name, Upstream string
 }
 
 // Unowned is implemented by a finder whose items can be files no package

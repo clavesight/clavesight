@@ -4,11 +4,10 @@ package hostscan
 // disks (package disksearch) and hands each file to the reader that knows
 // it, by name:
 //
-//   - library file names (libcrypto.so.*, libcrypto-3-x64.dll, …): the
-//     library table (package libfiles); anything in a folder called
-//     ossl-modules is an OpenSSL provider;
-//   - Node.js and Python's cryptography package: an OpenSSL built into
-//     the file;
+//   - library file names, OpenSSL built into Node.js or Python's
+//     cryptography package, and what is built into any program (package
+//     subject/libraries, with the rest of the finders that take part in the
+//     search: subject.Searcher);
 //   - "java" or "java.exe" in a "bin" folder: a Java installation
 //     (package java), such as one bundled inside an application;
 //   - .jar, .war and .ear files: the libraries inside (package java);
@@ -20,27 +19,20 @@ package hostscan
 //   - certificate and private key files (.pem, .crt, .p12, .key, id_rsa...):
 //     the inventory of certificates and keys on disk (diskcerts.go).
 //
-// Every program and library is also read for the libraries it needs
-// (package linking), to say which programs use each cryptography library.
-//
 // What was already found in the usual places is not repeated.
 
 import (
 	"errors"
+	"github.com/clavesight/clavesight/internal/subject"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
-	"github.com/clavesight/clavesight/internal/scan/host/linking"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/scan/host/truststore"
-	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -55,25 +47,15 @@ func collectDisk(report *hostreport.Report, found *collection, root string, star
 
 	d := newDiskVisitor(report, found, root)
 
-	if libfiles.Uses32BitView() {
-		report.Notes = append(report.Notes,
-			"This is the 32-bit clavesight on 64-bit Windows: during the disk search Windows shows it SysWOW64 in place of System32, so System32 is not searched. Use the 64-bit clavesight.exe for a complete disk search.")
-	}
 	summary := disksearch.Walk(root, starts, exclude, includeCaches, d.visit)
 
-	linkStarted := time.Now()
-	d.links.Finish()
-	for i, library := range report.Libraries {
-		if library.Path != "" {
-			report.Libraries[i].LinkedBy = d.links.LinkedBy(library.Path)
-		}
-	}
-	linkSeconds := time.Since(linkStarted).Seconds()
 	report.DiskSearch = &hostreport.DiskSearch{
 		Started: summary.Started, Skipped: summary.Skipped,
 		Folders: summary.Folders, Files: summary.Files, Seconds: summary.Seconds,
 		FoldersNotRead: summary.NotRead, NotReadExamples: summary.Examples, ArchivesNotRead: d.archivesNotRead,
-		LinkFiles: d.links.Files, LinkSeconds: linkSeconds,
+	}
+	for _, search := range d.searches { // the finders' own work after the walk (which programs use each library)
+		search.Finish()
 	}
 	if summary.NotRead > 0 {
 		report.Notes = append(report.Notes,
@@ -89,33 +71,32 @@ type diskVisitor struct {
 	root   string
 	fipsOn bool
 
-	// Real paths already reported, so nothing is listed twice.
-	seenLibraries   map[string]bool
-	seenJava        map[string]bool
-	providerFolders map[string]bool
+	// Java homes already reported, so nothing is listed twice.
+	seenJava map[string]bool
+
+	// searches are the finders' parts of this search (subject.Searcher).
+	searches []subject.Search
 
 	archivesNotRead int
 	self            fs.FileInfo       // clavesight's own program, which it does not report
 	names           *containers.Names // for Java inside containers
-	links           *linking.Graph    // which programs use each library
 }
 
 // newDiskVisitor gets ready to search, knowing what was already found in the
 // usual places.
 func newDiskVisitor(report *hostreport.Report, found *collection, root string) *diskVisitor {
 	d := &diskVisitor{
-		report:          report,
-		found:           found,
-		root:            root,
-		fipsOn:          report.FIPSMode == sysconfig.FIPSOn,
-		seenLibraries:   map[string]bool{},
-		seenJava:        map[string]bool{},
-		providerFolders: map[string]bool{},
-		names:           containers.Read(root),
-		links:           linking.New(root, libfiles.Folders(root), isCryptoFamily),
+		report:   report,
+		found:    found,
+		root:     root,
+		fipsOn:   report.FIPSMode == sysconfig.FIPSOn,
+		seenJava: map[string]bool{},
+		names:    containers.Read(root),
 	}
-	for _, library := range report.Libraries {
-		d.seenLibraries[realPath(library.Path)] = true
+	for _, finder := range list.Finders() {
+		if searcher, ok := finder.(subject.Searcher); ok {
+			d.searches = append(d.searches, searcher.Search(report, root, d))
+		}
 	}
 	for _, j := range report.Java {
 		d.seenJava[j.Path] = true
@@ -148,25 +129,26 @@ func (d *diskVisitor) visit(path string, entry fs.DirEntry) {
 	if !d.visitByName(path, full, name, entry) {
 		return
 	}
-	d.noteLinks(path, full, name, entry)
+	for _, search := range d.searches {
+		search.Inspect(path, full, entry)
+	}
 	d.collectForLater(path, entry)
-	d.readSSHClient(path, full, entry)
-	d.readBuiltIn(path, full, name, entry)
 }
 
 // visitByName reads a file that its name or place picks out. It says whether
-// to go on with the other checks: not for a library or Java already listed,
-// a file that could not be read, or a .NET program.
+// to go on with the other checks: not for a library already listed, a file
+// that could not be read, or a .NET program.
 func (d *diskVisitor) visitByName(path, full, name string, entry fs.DirEntry) bool {
 	folder := filepath.Dir(path)
-	switch {
-	case filepath.Base(folder) == "ossl-modules":
-		d.readProviders(folder, full)
-	case libfiles.MatchesName(name):
-		return d.readLibrary(path, full)
-	case mayEmbed(path):
-		return d.readEmbedded(path, full)
-	case (name == "java" || name == "java.exe") && filepath.Base(folder) == "bin":
+	for _, search := range d.searches {
+		switch search.ByName(path, full, entry) {
+		case subject.Stop:
+			return false
+		case subject.Handled:
+			return true
+		}
+	}
+	if (name == "java" || name == "java.exe") && filepath.Base(folder) == "bin" {
 		d.readJavaHome(folder)
 	}
 	return d.offerToFinders(path, full, entry)
@@ -188,71 +170,6 @@ func (d *diskVisitor) offerToFinders(path, full string, entry fs.DirEntry) bool 
 		if finder.Wants(path, entry) && finder.Recognise(d.report, path, full, d) {
 			return false
 		}
-	}
-	return true
-}
-
-// addLibrary lists a library found by the disk search.
-func (d *diskVisitor) addLibrary(found libfiles.Found) {
-	d.report.Libraries = append(d.report.Libraries, diskLibrary(found))
-}
-
-// couldNotRead notes a file that could not be read.
-func (d *diskVisitor) couldNotRead(path string, err error) {
-	d.report.Problems = append(d.report.Problems, "could not read "+path+": "+err.Error())
-}
-
-// readProviders reads the OpenSSL providers of one ossl-modules folder, once.
-func (d *diskVisitor) readProviders(folder, full string) {
-	if d.providerFolders[folder] {
-		return
-	}
-	d.providerFolders[folder] = true
-	found, problems := libfiles.IdentifyProviders(filepath.Dir(full), d.seenLibraries)
-	d.report.Problems = append(d.report.Problems, problems...)
-	for _, f := range found {
-		d.addLibrary(f)
-	}
-}
-
-// readLibrary reads a file with a cryptography library's name.
-func (d *diskVisitor) readLibrary(path, full string) bool {
-	real := realPath(full)
-	if d.seenLibraries[real] {
-		return false
-	}
-	f, found, err := libfiles.Identify(real)
-	if err != nil {
-		d.couldNotRead(path, err)
-		return false
-	}
-	if found {
-		d.seenLibraries[real] = true
-		d.addLibrary(f)
-	}
-	return true
-}
-
-// readEmbedded reads an OpenSSL built into Node.js or Python's cryptography
-// package (libfiles/embedded.go).
-func (d *diskVisitor) readEmbedded(path, full string) bool {
-	real := realPath(full)
-	if d.seenLibraries[real] {
-		return false
-	}
-	inside, _ := libfiles.MayEmbed(path)
-	if inside == libfiles.InsideNode && containers.Top(path) == "" && !d.seenLibraries["node-list:"+real] {
-		d.seenLibraries["node-list:"+real] = true
-		d.found.nodeLists = append(d.found.nodeLists, path)
-	}
-	f, found, err := libfiles.IdentifyEmbedded(real, inside)
-	if err != nil {
-		d.couldNotRead(path, err)
-		return false
-	}
-	if found {
-		d.seenLibraries[real] = true
-		d.addLibrary(f)
 	}
 	return true
 }
@@ -280,15 +197,6 @@ func (d *diskVisitor) readJavaHome(binFolder string) {
 	}
 }
 
-// noteLinks records the libraries a program or library needs (package
-// linking).
-func (d *diskVisitor) noteLinks(path, full, name string, entry fs.DirEntry) {
-	if info, err := entry.Info(); err == nil && info.Mode().IsRegular() &&
-		linking.MayLink(name, info.Mode().Perm()&0o111 != 0) && !ownLibraries(path) {
-		d.links.Add(full)
-	}
-}
-
 // collectForLater notes files that are read once the search is over.
 func (d *diskVisitor) collectForLater(path string, entry fs.DirEntry) {
 	if !entry.Type().IsRegular() {
@@ -310,54 +218,6 @@ func (d *diskVisitor) collectForLater(path string, entry fs.DirEntry) {
 	}
 }
 
-// readSSHClient reads an SSH client with its own cryptography
-// (libfiles/sshclients.go).
-func (d *diskVisitor) readSSHClient(path, full string, entry fs.DirEntry) {
-	if !entry.Type().IsRegular() || !libfiles.MayBeSSHClient(path) {
-		return
-	}
-	f, found, err := libfiles.IdentifySSHClient(full)
-	if err != nil {
-		d.couldNotRead(path, err)
-	}
-	if found {
-		f.Path = path
-		d.addLibrary(f)
-	}
-}
-
-// readBuiltIn looks for OpenSSL, rustls or Chromium's BoringSSL compiled into
-// a program or library (libfiles/builtin.go), whatever else the file is.
-func (d *diskVisitor) readBuiltIn(path, full, name string, entry fs.DirEntry) {
-	info, err := entry.Info()
-	if err != nil || !info.Mode().IsRegular() ||
-		!libfiles.MayHaveBuiltIn(path, info.Size(), info.Mode().Perm()&0o111 != 0) {
-		return
-	}
-	// Not OpenSSL again where the file is OpenSSL itself, one of its
-	// providers or Node.js.
-	openSSL := !libfiles.MatchesName(name) && !mayEmbed(path) &&
-		filepath.Base(filepath.Dir(path)) != "ossl-modules" && !d.seenLibraries[realPath(full)]
-	found, err := libfiles.IdentifyBuiltIn(full, openSSL)
-	if err != nil {
-		d.couldNotRead(path, err)
-	}
-	// Another copy of clavesight (a download for another machine, say)
-	// holds the very texts these libraries are recognised by, as its search
-	// patterns, but none of the libraries: it is written in Go and uses Go's
-	// own TLS.
-	if len(found) > 0 && isClavesight(full) {
-		found = nil
-	}
-	for _, f := range found {
-		f.Path = path
-		d.addLibrary(f)
-		if f.Description == libfiles.InsideChromium && containers.Top(path) == "" {
-			d.found.chromiumLists = append(d.found.chromiumLists, path)
-		}
-	}
-}
-
 // inContainer gives how to read files for something at path inside a
 // container, or nil if it is not in one.
 func inContainer(names *containers.Names, root, path string) func(string) string {
@@ -365,72 +225,6 @@ func inContainer(names *containers.Names, root, path string) func(string) string
 		return view.Locate
 	}
 	return nil
-}
-
-// companionLibraries are the other files of the cryptography libraries
-// that come with them, by the start of their names: OpenSSL's libssl,
-// NSS's libssl3, libsmime3 and the rest, GnuTLS's extras, Mbed TLS's TLS
-// and certificate parts. They need their library, but are part of it, not
-// a separate user of it.
-var companionLibraries = []string{"libssl", "libsmime3", "libnssutil3", "libsoftokn3", "libfreebl", "libnssdbm3",
-	"libnssckbi", "libgnutls", "libmbedtls", "libmbedx509", "libwolfssl", "libssh"}
-
-// isCryptoFamily says whether a file name is a cryptography library or one
-// of its companions (package linking does not count these as users).
-func isCryptoFamily(name string) bool {
-	if libfiles.MatchesName(name) {
-		return true
-	}
-	for _, prefix := range companionLibraries {
-		if strings.HasPrefix(name, prefix) {
-			return true
-		}
-	}
-	return false
-}
-
-// ownLibraries says whether a file is in a place with its own set of
-// libraries, which the machine's loader does not see: containers, snaps
-// and Flatpak applications. A program there that needs libcrypto.so.3
-// gets its own copy, so linking it to this machine's would be wrong;
-// such files are not read for links.
-func ownLibraries(path string) bool {
-	slashed := filepath.ToSlash(path)
-	return containers.Top(path) != "" || strings.HasPrefix(slashed, "/snap/") ||
-		strings.Contains(slashed, "/flatpak/")
-}
-
-// mayEmbed says whether a file may have OpenSSL built in.
-func mayEmbed(path string) bool {
-	_, ok := libfiles.MayEmbed(path)
-	return ok
-}
-
-// diskLibrary turns a library found by the disk search into the report's
-// form.
-func diskLibrary(f libfiles.Found) hostreport.Library {
-	return hostreport.Library{
-		Name: f.Name, UpstreamVersion: f.Version, Path: f.Path, Description: f.Description,
-		FoundBy: "disk search", Capabilities: orEmpty(f.Capabilities), Primitives: orEmpty(f.Primitives),
-	}
-}
-
-// clavesightModule is the Go module clavesight is built from.
-const clavesightModule = "github.com/clavesight/clavesight"
-
-// isClavesight says whether a file is a copy of clavesight, of any version
-// and for any machine, by the module Go records in every program it builds.
-func isClavesight(full string) bool {
-	program, isGo := goprog.Read(full)
-	return isGo && program.MainModule == clavesightModule
-}
-
-// realPath follows symbolic links; a path that cannot be followed is kept.
-func realPath(path string) string {
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		return real
-	}
-	return path
 }
 
 // inRoot gives where a system path is found (see package java).

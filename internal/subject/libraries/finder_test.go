@@ -20,3 +20,12 @@ func TestLinkedByText(t *testing.T) {
 		t.Errorf("twelve: %q", got)
 	}
 }
+
+// Firefox's version is not its bundled NSS's version.
+func TestPackageVersionIsLibrarys(t *testing.T) {
+	for pkg, want := range map[string]bool{"libnss3": true, "nss": true, "firefox-esr": false, "thunderbird": false} {
+		if packageVersionIsLibrarys("NSS", pkg) != want {
+			t.Errorf("%s", pkg)
+		}
+	}
+}
