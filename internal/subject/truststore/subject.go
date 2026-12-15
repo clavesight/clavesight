@@ -52,6 +52,12 @@ func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
 
 func (Subject) Name() string { return Name }
 
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Subject) Shown() subject.Shown {
+	return subject.Shown{Starts: []string{"Trusted root CA "}}
+}
+
 // ReadinessProtocol is empty: the roots give no readiness answer of their
 // own (there are no post-quantum roots yet).
 func (Subject) ReadinessProtocol() string { return "" }

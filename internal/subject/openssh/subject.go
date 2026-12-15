@@ -42,6 +42,13 @@ var (
 
 func (Client) Name() string { return ClientName }
 
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Client) Shown() subject.Shown {
+	return subject.Shown{Starts: []string{"SSH host certificate authority key in "},
+		Contains: []string{" allows SSH client key exchange: "}}
+}
+
 // ReadinessProtocol is empty: the client's part counts towards the SSH
 // answer, which is worked out with the libraries' (see subject.Stacked).
 func (Client) ReadinessProtocol() string { return "" }

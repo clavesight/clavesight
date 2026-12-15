@@ -354,6 +354,22 @@ type AfterRunning interface {
 	MarkUse(report *hostreport.Report, work Workspace, processes *running.Result)
 }
 
+// Showing is implemented by a host subject, or a finder, that shows each of
+// its findings with the verdict in its own section (a row's COMPLIANCE
+// column, a key, a root). The report's list of other non-compliant findings
+// leaves those out, as they would only be said twice.
+type Showing interface {
+	// Shown says how the findings' names begin, or contain, as the
+	// subject's Judge writes them.
+	Shown() Shown
+}
+
+// Shown is how a subject's findings are named: each finding starts with one
+// of Starts or contains one of Contains.
+type Shown struct {
+	Starts, Contains []string
+}
+
 // Workspace is what the parts of one scan leave for each other while it
 // runs. It is not part of the report: the report says what the machine has,
 // this holds what is still to be used, such as the trusted roots the

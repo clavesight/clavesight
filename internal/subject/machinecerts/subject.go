@@ -39,6 +39,12 @@ func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
 // Name is the subject's name.
 func (Subject) Name() string { return Name }
 
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Subject) Shown() subject.Shown {
+	return subject.Shown{Starts: []string{"Machine certificate "}}
+}
+
 // Present says whether the machine holds any certificates of its own.
 func (Subject) Present(report *hostreport.Report) bool { return len(report.Certificates) > 0 }
 

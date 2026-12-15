@@ -140,20 +140,30 @@ func writeOtherFindings(text *document, report *hostreport.Report) {
 }
 
 // shownInItsSection says whether a finding is shown, with its verdict, in
-// the section about it: the SSH settings, host keys and certificate
-// authority keys, the trust stores' roots, the machine's certificates, the
-// certificate and key files, the software-signing keys, the disks, the crypto policy and SChannel. The beginnings are those the
-// policy step writes (policy/host.go).
+// the section about it. Each subject and finder that shows its findings
+// says how they are named (subject.Showing), so a new kind needs nothing
+// here.
 func shownInItsSection(finding string) bool {
-	for _, start := range []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ",
-		"SSH host certificate authority key in ", "SSH authorized keys of ", "Trusted root CA ", "Machine certificate ", "Certificate file ", "Certificate in Windows store ", "Private key file ", "Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures", "Disk encryption: ", "Disk unlock: ",
-		"Crypto policy ", "SChannel"} {
-		if strings.HasPrefix(finding, start) {
+	showing := func(shown subject.Shown) bool {
+		for _, start := range shown.Starts {
+			if strings.HasPrefix(finding, start) {
+				return true
+			}
+		}
+		for _, part := range shown.Contains {
+			if strings.Contains(finding, part) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, s := range list.Hosts() {
+		if shows, ok := s.(subject.Showing); ok && showing(shows.Shown()) {
 			return true
 		}
 	}
-	for _, part := range []string{" allows SSH server key exchange: ", " allows SSH server host key algorithm: ", " allows SSH client key exchange: "} {
-		if strings.Contains(finding, part) {
+	for _, finder := range list.Finders() {
+		if shows, ok := finder.(subject.Showing); ok && showing(shows.Shown()) {
 			return true
 		}
 	}

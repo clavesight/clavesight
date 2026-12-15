@@ -49,6 +49,12 @@ func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
 
 func (Subject) Name() string { return Name }
 
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Subject) Shown() subject.Shown {
+	return subject.Shown{Starts: []string{"Certificate file ", "Certificate in Windows store ", "Private key file "}}
+}
+
 // ReadinessProtocol is empty: the inventory gives no readiness answer.
 func (Subject) ReadinessProtocol() string { return "" }
 

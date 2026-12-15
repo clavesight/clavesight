@@ -41,6 +41,13 @@ var (
 
 func (Server) Name() string { return ServerName }
 
+// Shown says which findings the section shows with their verdicts (see
+// subject.Showing).
+func (Server) Shown() subject.Shown {
+	return subject.Shown{Starts: []string{"SSH server host key ", "SSH host certificate ", "SSH user certificate authority key in ", "SSH authorized keys of "},
+		Contains: []string{" allows SSH server key exchange: ", " allows SSH server host key algorithm: "}}
+}
+
 // ReadinessProtocol is empty: the server's part counts towards the SSH
 // answer, which is worked out with the libraries' (see subject.Stacked).
 func (Server) ReadinessProtocol() string { return "" }
