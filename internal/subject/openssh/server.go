@@ -4,6 +4,7 @@ package openssh
 // works out whether its key exchange list includes a post-quantum one.
 
 import (
+	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	"os"
 	"path"
 	"path/filepath"
@@ -73,7 +74,7 @@ func programOf(command string) string {
 // crypto policy is read again here (a read of a few small files), as sshd
 // on RHEL 8 is given it on its command line and so it wins over sshd_config.
 func collectServers(report *hostreport.Report, root string) {
-	policy, _ := sysconfig.ReadCryptoPolicy(root) // an error is reported with the crypto policy
+	policy, _ := cryptopolicy.Read(root) // an error is reported with the crypto policy
 	// Every key read from the authorized keys files, until they are sorted
 	// into each server's lists below.
 	keysOf := map[*hostreport.AuthorizedKeys][]authorizedKey{}

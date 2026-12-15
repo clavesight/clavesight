@@ -92,9 +92,6 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	others := writeCryptographyFound(&text, report)
 	drawHosts(&text, report, true)
 	writeHostPackages(&text, report.PackageManager, report.Packages)
-	if report.CryptoPolicy != nil {
-		writeCryptoPolicy(&text, report.CryptoPolicy, report.Verdicts)
-	}
 	drawHosts(&text, report, false)
 	writeOpenSSLConfigs(&text, report.OpenSSLConfigs)
 	writeTrustStores(&text, report.TrustStores, report.RefusedCAs, report.Machine.OS == "windows", report.Verdicts)
@@ -194,52 +191,6 @@ func writeHostPackages(text *document, manager string, packages []hostreport.Pac
 		rows = append(rows, []string{p.Name, noneIfEmpty(p.Version), p.Publisher})
 	}
 	namedTable(text, 2, []string{"NAME", "VERSION", "PUBLISHER"}, rows)
-}
-
-// writeCryptoPolicy shows the system-wide crypto policy and every
-// algorithm it allows, classified.
-func writeCryptoPolicy(text *document, policy *hostreport.CryptoPolicy, v *judgement.Report) {
-	heading(text, "CRYPTO POLICY")
-	explain(text, "The system-wide setting that decides which algorithms most of the system's libraries and programs allow.")
-	table(text, 2, [][]string{
-		{"Policy:", policy.Name + " (set with update-crypto-policies)"},
-		{"Read from:", noneIfEmpty(strings.Join(policy.Files, ", "))},
-	})
-
-	sections := []struct {
-		title      string
-		part       string
-		algorithms []hostreport.Algorithm
-		note       string
-		optional   bool
-	}{
-		{"TLS versions (OpenSSL)", hostreport.PartPolicyTLSVersion, policy.TLSVersions, "", false},
-		{"TLS groups (OpenSSL)", hostreport.PartPolicyTLSGroup, policy.TLSGroups, policy.TLSGroupsNote, false},
-		{"TLS signature schemes (OpenSSL)", hostreport.PartPolicyTLSScheme, policy.TLSSignatureSchemes, "", false},
-		{"TLS groups (GnuTLS)", hostreport.PartPolicyGnuTLSGroup, policy.GnuTLSGroups, "", true},
-		{"TLS groups (NSS)", hostreport.PartPolicyNSSGroup, policy.NSSGroups, "", true},
-		{"SSH server key exchange (OpenSSH)", hostreport.PartPolicySSHKex, policy.SSHServerKeyExchange, "", false},
-		{"SSH client key exchange (OpenSSH)", hostreport.PartPolicySSHClientKex, policy.SSHClientKeyExchange, "", true},
-		{"SSH key exchange (libssh)", hostreport.PartPolicyLibsshKex, policy.LibsshKeyExchange, "", true},
-		{"SSH server host key algorithms (OpenSSH)", hostreport.PartPolicySSHHostKey, policy.SSHServerHostKeys, "", false},
-	}
-	for _, section := range sections {
-		// The lists for the other libraries appear only where the policy
-		// has a file for them (older releases have none).
-		if section.optional && len(section.algorithms) == 0 {
-			continue
-		}
-		subheading(text, section.title)
-		if section.note != "" {
-			noteAt(text, 4, sentence(section.note))
-			continue
-		}
-		rows := [][]string{}
-		for _, a := range section.algorithms {
-			rows = append(rows, []string{a.Name, verdictText(v.Of(section.part, a.Name))})
-		}
-		namedTable(text, 4, algorithmColumns, rows)
-	}
 }
 
 // writeOpenSSLConfigs describes each openssl.cnf.

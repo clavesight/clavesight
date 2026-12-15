@@ -12,6 +12,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	"github.com/clavesight/clavesight/internal/subject/disk"
 	"github.com/clavesight/clavesight/internal/subject/dotnet"
 	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
@@ -73,6 +74,7 @@ var finders = []subject.Finder{
 
 var hosts = []subject.Host{
 	disk.Subject{},
+	cryptopolicy.Subject{},
 	openssh.Server{},
 	openssh.Client{},
 	vpn.Subject{},

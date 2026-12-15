@@ -1,11 +1,10 @@
-// Package sysconfig reads the system settings that decide how a machine
-// uses cryptography: Red Hat's system-wide crypto policy, FIPS mode and
-// OpenSSL's configuration file. Everything here is reading plain text
-// files; nothing is run and nothing is changed.
+package cryptopolicy
+
+// This file reads Red Hat's system-wide crypto policy. Everything here is
+// reading plain text files; nothing is run and nothing is changed.
 //
 // Functions take root, the folder the system's files are under: "/" for
 // this machine, or a folder of sample files in the tests.
-package sysconfig
 
 import (
 	"os"
@@ -15,12 +14,12 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
-// CryptoPolicy is Red Hat's system-wide crypto policy (RHEL 8 and later,
+// Policy is Red Hat's system-wide crypto policy (RHEL 8 and later,
 // Fedora, and their relatives), as set with update-crypto-policies. One
 // policy controls OpenSSL, GnuTLS, NSS, OpenSSH, Kerberos, libssh and Java
 // at once; the files under /etc/crypto-policies/back-ends hold the exact
 // settings each of them is given.
-type CryptoPolicy struct {
+type Policy struct {
 	// Name is the whole policy as set, for example "DEFAULT:PQ": a base
 	// policy (Base, "DEFAULT") and optional sub-policies (SubPolicies,
 	// "PQ") that change it.
@@ -85,10 +84,10 @@ const (
 	opensshClientFile   = "/etc/crypto-policies/back-ends/openssh.config"
 )
 
-// ReadCryptoPolicy reads the crypto policy. It returns nil (and no error)
+// Read reads the crypto policy. It returns nil (and no error)
 // on a system without crypto policies. Back-end files that are missing
 // leave their settings empty.
-func ReadCryptoPolicy(root string) (*CryptoPolicy, error) {
+func Read(root string) (*Policy, error) {
 	state, err := regularfile.Read(filepath.Join(root, policyStateFile))
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -97,7 +96,7 @@ func ReadCryptoPolicy(root string) (*CryptoPolicy, error) {
 		return nil, err
 	}
 
-	policy := &CryptoPolicy{Name: strings.TrimSpace(string(state)), TLSGroups: []string{}, TLSSignatures: []string{},
+	policy := &Policy{Name: strings.TrimSpace(string(state)), TLSGroups: []string{}, TLSSignatures: []string{},
 		SSHServerKeyExchange: []string{}, SSHServerHostKeys: []string{}}
 	parts := strings.Split(policy.Name, ":")
 	policy.Base, policy.SubPolicies = parts[0], parts[1:]
@@ -139,7 +138,7 @@ func ReadCryptoPolicy(root string) (*CryptoPolicy, error) {
 
 // readOtherBackEnds reads the files for GnuTLS, NSS, libssh and the OpenSSH
 // client. Files that are missing leave their settings empty.
-func readOtherBackEnds(root string, policy *CryptoPolicy) {
+func readOtherBackEnds(root string, policy *Policy) {
 	policy.GnuTLSGroups, policy.NSSAllowed, policy.LibsshKeyExchange, policy.SSHClientKeyExchange =
 		[]string{}, []string{}, []string{}, []string{}
 
