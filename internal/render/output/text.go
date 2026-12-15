@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
@@ -119,9 +118,6 @@ func writeReport(text *document, report *netreport.Server) {
 		// The summary lines cover the advertised QUIC service too, if it
 		// was scanned (see serverSummary).
 		writeTLSSummarised(text, report.TLS, v.TLS, serverSummary(report))
-	}
-	if report.IKE != nil {
-		writeIKE(text, report.IKE, v.IKE)
 	}
 	if report.VNC != nil {
 		writeVNC(text, report.VNC, v.VNC, report.TLS, v.TLS)
@@ -484,71 +480,6 @@ func describeKey(key certinfo.PublicKeyReport) string {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// IKE
-// ---------------------------------------------------------------------------
-
-// writeIKE writes every section of an IKE report.
-func writeIKE(text *document, report *ikereport.Report, v *judgement.Report) {
-	// The two summary lines, then the findings that matter most.
-	summaryLines(text, summariseIKE(report))
-	writeVerdictFindings(text, v, report.Problems)
-
-	section(text, "PROTOCOL VERSIONS")
-	ikev2 := yesNo(report.IKEv2Supported)
-	if report.IKEv2Refused {
-		ikev2 = "answered in IKEv2 but accepted nothing offered: IKEv2 may be switched off, or on with other algorithms"
-	}
-	table(text, 2, [][]string{
-		{"IKEv2:", ikev2},
-		{"IKEv1:", report.IKEv1 + withVerdict(v.Of(ikereport.PartIKEv1, ikereport.IKEv1Item))},
-	})
-
-	// The post-quantum exchange is listed first, as the best comes first
-	// in the other reports.
-	section(text, "KEY EXCHANGE")
-	subheading(text, "Additional key exchange (post-quantum)")
-	namedTable(text, 4, algorithmColumns, algorithmRows(report.PostQuantumKeyExchange, v, ikereport.PartPostQuantumKeyExchange))
-	subheading(text, "Diffie-Hellman groups")
-	namedTable(text, 4, algorithmColumns, algorithmRows(report.KeyExchange, v, ikereport.PartKeyExchange))
-	algorithmSection(text, "ENCRYPTION", report.Encryption, v, ikereport.PartEncryption)
-	algorithmSection(text, "PRF (key derivation)", report.PRF, v, ikereport.PartPRF)
-	algorithmSection(text, "INTEGRITY (used with non-AEAD encryption)", report.Integrity, v, ikereport.PartIntegrity)
-
-	section(text, "AUTHENTICATION")
-	certificates := "no"
-	if report.CertificateRequested {
-		certificates = fmt.Sprintf("yes (%d certificate authorities named)", report.CertificateAuthoritiesRequested)
-	}
-	table(text, 2, [][]string{{"Server asks for certificates:", certificates}})
-	subheading(text, "Signature hash algorithms")
-	namedTable(text, 4, algorithmColumns, algorithmRows(report.SignatureHashes, v, ikereport.PartSignatureHash))
-
-	section(text, "SERVER'S CHOICE")
-	if report.ServerChoice == nil {
-		note(text, "Not determined: the server did not accept the full offer (see PROBLEMS).")
-	} else {
-		c := report.ServerChoice
-		table(text, 2, [][]string{
-			{"Encryption:", c.Encryption},
-			{"PRF:", c.PRF},
-			{"Integrity:", noneIfEmpty(c.Integrity)},
-			{"Key exchange:", c.KeyExchange},
-		})
-	}
-
-	section(text, "FEATURES ANNOUNCED")
-	if len(report.Features) == 0 {
-		note(text, "(none found)")
-	}
-	for _, feature := range report.Features {
-		bullet(text, feature)
-	}
-
-	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
-	writeList(text, "PROBLEMS", "", report.Problems)
-}
-
-// ---------------------------------------------------------------------------
 // VNC
 // ---------------------------------------------------------------------------
 
@@ -599,25 +530,9 @@ func writeVNC(text *document, report *vncreport.Report, v *judgement.Report, tls
 	writeList(text, "PROBLEMS", "", problems)
 }
 
-// algorithmSection writes a heading and a table of algorithms, with their
-// verdicts from v, judged in the given part.
-func algorithmSection(text *document, title string, algorithms []ikereport.AlgorithmReport, v *judgement.Report, part string) {
-	section(text, title)
-	namedTable(text, 2, algorithmColumns, algorithmRows(algorithms, v, part))
-}
-
-// algorithmColumns are the column names of a table made by algorithmRows.
+// algorithmColumns are the column names of a table of algorithms and their
+// verdicts.
 var algorithmColumns = []string{"NAME", verdictColumn}
-
-// algorithmRows turns algorithms into table rows, with their verdicts from
-// v, judged in the given part.
-func algorithmRows(algorithms []ikereport.AlgorithmReport, v *judgement.Report, part string) [][]string {
-	rows := [][]string{}
-	for _, a := range algorithms {
-		rows = append(rows, []string{a.Name, verdictText(v.Of(part, a.Name))})
-	}
-	return rows
-}
 
 // ---------------------------------------------------------------------------
 // Security policy

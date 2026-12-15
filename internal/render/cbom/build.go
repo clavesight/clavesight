@@ -46,9 +46,6 @@ func Build(report *netreport.Server) *BOM {
 	case report.TLS != nil:
 		b.addTLS(report.TLS, tlsMode{})
 		b.addNotes(report.TLS.Notes, report.TLS.Problems)
-	case report.IKE != nil:
-		b.addIKE(report.IKE)
-		b.addNotes(report.IKE.Notes, report.IKE.Problems)
 	default:
 		// The protocols that are subjects add themselves.
 		for _, s := range list.Servers() {
@@ -664,60 +661,6 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 		return "SHA-256 " + fingerprint[:16] + "..."
 	}
 	return "(no name)"
-}
-
-// ---------------------------------------------------------------------------
-// IKE
-// ---------------------------------------------------------------------------
-
-// addIKE adds a protocol component for IKEv2 (if supported), listing the
-// accepted algorithms by transform type, and one for IKEv1 if detected.
-func (b *builder) addIKE(report *ikereport.Report) {
-	if report.IKEv2Supported {
-		transforms := b.ikeTransforms(report.Encryption, report.PRF, report.Integrity, report.KeyExchange, report.PostQuantumKeyExchange)
-		hashes := b.addIKEAlgorithms("signature-hash", roleHash, report.SignatureHashes)
-
-		properties := []Property{{"clavesight:certificate-requested", fmt.Sprint(report.CertificateRequested)}}
-		if c := report.ServerChoice; c != nil {
-			choice := fmt.Sprintf("encryption %s, PRF %s, key exchange %s", c.Encryption, c.PRF, c.KeyExchange)
-			if c.Integrity != "" {
-				choice += ", integrity " + c.Integrity
-			}
-			properties = append(properties, Property{"clavesight:server-choice", choice})
-		}
-		for _, feature := range report.Features {
-			properties = append(properties, Property{"clavesight:ike-feature", feature})
-		}
-
-		b.add(Component{
-			Type:   "cryptographic-asset",
-			BOMRef: "protocol:IKEv2",
-			Name:   "IKEv2",
-			CryptoProperties: &CryptoProperties{
-				AssetType: "protocol",
-				ProtocolProperties: &ProtocolProperties{
-					Type:                       "ike",
-					Version:                    "2",
-					IKEv2TransformTypes:        transforms,
-					RelatedCryptographicAssets: related(hashes), // the signature hashes
-				},
-			},
-			Properties: properties,
-		})
-	}
-
-	if report.IKEv1Detected {
-		b.add(Component{
-			Type:        "cryptographic-asset",
-			BOMRef:      "protocol:IKEv1",
-			Name:        "IKEv1",
-			Description: report.IKEv1,
-			CryptoProperties: &CryptoProperties{
-				AssetType:          "protocol",
-				ProtocolProperties: &ProtocolProperties{Type: "ike", Version: "1"},
-			},
-		})
-	}
 }
 
 // ---------------------------------------------------------------------------

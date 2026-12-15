@@ -194,33 +194,6 @@ func decide(names []string, classicalAccepted, postSig, classicalSig bool, class
 	return overview{harvest: s.Harvest, status: s.Status}
 }
 
-// summariseIKE works out the two summary lines for an IKE report. In IKEv2 a
-// post-quantum key exchange is an additional exchange, run after the
-// classical one, and the scan cannot yet tell whether a server insists on it
-// or merely accepts it. So the first line never goes beyond "partly
-// protected". The scan does not look at what the server authenticates with
-// either, so the second line says it was not assessed.
-func summariseIKE(report *ikereport.Report) overview {
-	names := []string{}
-	for _, algorithm := range report.PostQuantumKeyExchange {
-		if pqc.HasKEM(algorithm.Primitives) {
-			names = append(names, algorithm.Name)
-		}
-	}
-	switch {
-	case len(names) > 0:
-		return overview{
-			"partly protected (" + strings.Join(names, ", ") + "; the scan does not check whether it is required)",
-			"not assessed (the authentication key is not checked)",
-		}
-	case report.IKEv2Supported:
-		return overview{"exposed (IKEv2 accepts no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
-	case report.IKEv1Detected:
-		return overview{"exposed (IKEv1 has no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
-	}
-	return overview{"unknown (no IKE answer)", "unknown"}
-}
-
 // A client report gets the same two lines as a server's, from what the
 // client offered. The server picks from that offer, so:
 //

@@ -1,0 +1,261 @@
+package ike
+
+// This file makes IKE (the key exchange of IPsec VPNs) a subject (see
+// package subject): everything about an IKE server except how a report is
+// laid out is here. The scan itself is in scan.go. IKE clients that connect
+// to listening mode are read by client.go; they are not a subject yet, but
+// they share Assets with the server and the VPN settings.
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/judge/pqc"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/layout"
+)
+
+// Name is the subject's name: the key of its verdicts in the JSON, and
+// the name a policy file gives its algorithm rules under.
+const Name = "ike"
+
+// Subject is IKE as a subject. It holds nothing: every method works on the
+// report it is given.
+type Subject struct{}
+
+var (
+	_ subject.Server    = Subject{}
+	_ subject.Scannable = Subject{}
+	_ subject.Ranked    = Subject{}
+)
+
+func (Subject) Name() string { return Name }
+
+func (Subject) Present(report *netreport.Server) bool { return report.IKE != nil }
+
+// The protocol: how an IKE server is found and scanned. It runs over UDP,
+// which cannot be told apart by connecting, so a scan of port 500 or 4500
+// is taken to be IKE. Port 4500 is NAT traversal.
+
+func (Subject) Protocol() string { return "ike" }
+func (Subject) Service(port string) string {
+	if port == "4500" {
+		return "IKE / IPsec VPN with NAT traversal (UDP)"
+	}
+	return "IKE / IPsec VPN (UDP)"
+}
+func (Subject) Port() string             { return "" }
+func (Subject) UDPPorts() []string       { return []string{"500", "4500"} }
+func (Subject) Greeting() string         { return "" }
+func (Subject) AlgorithmNames() []string { return ikereport.AllAlgorithmNames() }
+
+func (Subject) Scan(report *netreport.Server, address string, timeout time.Duration) {
+	s := &Scanner{Address: address, Timeout: timeout, NATTraversal: strings.HasSuffix(address, ":4500")}
+	report.IKE = s.Scan()
+}
+
+// BestFirst is the order the findings are listed in.
+func (Subject) BestFirst() []string { return ikereport.BestFirst() }
+
+// Judge classifies IKEv1 and every algorithm in the report.
+func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.Findings) {
+	ike := report.IKE
+	if ike.IKEv1Detected {
+		verdict := c.Classify(Name, "IKEv1", ikereport.IKEv1Primitives)
+		f.Judge(ikereport.PartIKEv1, ikereport.IKEv1Item, verdict)
+		f.Note("IKE version", "IKEv1 ("+ike.IKEv1+")", verdict)
+	}
+
+	for _, list := range []struct {
+		use        string
+		category   string
+		part       string
+		algorithms []ikereport.AlgorithmReport
+	}{
+		{subject.KeyExchangeUse(len(ike.PostQuantumKeyExchange) > 0), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
+		{subject.UseKeyExchange, "Post-quantum key exchange", ikereport.PartPostQuantumKeyExchange, ike.PostQuantumKeyExchange},
+		{"", "Encryption", ikereport.PartEncryption, ike.Encryption},
+		{"", "PRF", ikereport.PartPRF, ike.PRF},
+		{"", "Integrity", ikereport.PartIntegrity, ike.Integrity},
+		{subject.UseEndEntity, "Signature hash", ikereport.PartSignatureHash, ike.SignatureHashes},
+	} {
+		for i := range list.algorithms {
+			a := &list.algorithms[i]
+			verdict := c.ClassifyAs(Name, list.use, a.Name, a.Primitives)
+			f.Judge(list.part, a.Name, verdict)
+			f.Note(list.category, a.Name, verdict)
+		}
+	}
+}
+
+// Summary works out the two summary lines. In IKEv2 a post-quantum key
+// exchange is an additional exchange, run after the classical one, and the
+// scan cannot yet tell whether a server insists on it or merely accepts
+// it. So the first line never goes beyond "partly protected". The scan
+// does not look at what the server authenticates with either, so the
+// second line says it was not assessed.
+func (Subject) Summary(report *netreport.Server) subject.Summary {
+	ike := report.IKE
+	names := []string{}
+	for _, algorithm := range ike.PostQuantumKeyExchange {
+		if pqc.HasKEM(algorithm.Primitives) {
+			names = append(names, algorithm.Name)
+		}
+	}
+	switch {
+	case len(names) > 0:
+		return subject.Summary{
+			Harvest: "partly protected (" + strings.Join(names, ", ") + "; the scan does not check whether it is required)",
+			Status:  "not assessed (the authentication key is not checked)",
+		}
+	case ike.IKEv2Supported:
+		return subject.Summary{Harvest: "exposed (IKEv2 accepts no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+	case ike.IKEv1Detected:
+		return subject.Summary{Harvest: "exposed (IKEv1 has no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+	}
+	return subject.Summary{Harvest: "unknown (no IKE answer)", Status: "unknown"}
+}
+
+// Readiness answers from the key exchanges the server accepts.
+func (Subject) Readiness(report *netreport.Server) subject.Answer {
+	ike := report.IKE
+	names := []string{}
+	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, ike.KeyExchange...), ike.PostQuantumKeyExchange...) {
+		if pqc.HasKEM(algorithm.Primitives) {
+			names = append(names, algorithm.Name)
+		}
+	}
+	switch {
+	case len(names) > 0:
+		return subject.Answer{Answer: hostreport.ReadyYes, Why: "IKEv2 accepts " + strings.Join(names, ", ")}
+	case ike.IKEv2Supported:
+		return subject.Answer{Answer: hostreport.ReadyNo, Why: "IKEv2 accepts no ML-KEM key exchange"}
+	case ike.IKEv1Detected:
+		return subject.Answer{Answer: hostreport.ReadyNo, Why: "only IKEv1, which has no post-quantum key exchange"}
+	}
+	return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "no IKE answer"}
+}
+
+// Draw writes every section of the IKE report, with the findings that
+// matter most first.
+func (Subject) Draw(report *netreport.Server, v *judgement.Report, d subject.Drawing) {
+	ike := report.IKE
+	d.Summary(Subject{}.Summary(report))
+	d.Findings(v, ike.Problems)
+
+	d.Section("PROTOCOL VERSIONS", "")
+	ikev2 := d.YesNo(ike.IKEv2Supported)
+	if ike.IKEv2Refused {
+		ikev2 = "answered in IKEv2 but accepted nothing offered: IKEv2 may be switched off, or on with other algorithms"
+	}
+	d.Table(2, [][]string{
+		{"IKEv2:", ikev2},
+		{"IKEv1:", ike.IKEv1 + d.VerdictSuffix(v.Of(ikereport.PartIKEv1, ikereport.IKEv1Item))},
+	})
+
+	// The post-quantum exchange is listed first, as the best comes first
+	// in the other reports.
+	d.Section("KEY EXCHANGE", "")
+	d.Subheading("Additional key exchange (post-quantum)")
+	d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.PostQuantumKeyExchange, v, ikereport.PartPostQuantumKeyExchange))
+	d.Subheading("Diffie-Hellman groups")
+	d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.KeyExchange, v, ikereport.PartKeyExchange))
+	layout.IKEAlgorithmSection(d, "ENCRYPTION", ike.Encryption, v, ikereport.PartEncryption)
+	layout.IKEAlgorithmSection(d, "PRF (key derivation)", ike.PRF, v, ikereport.PartPRF)
+	layout.IKEAlgorithmSection(d, "INTEGRITY (used with non-AEAD encryption)", ike.Integrity, v, ikereport.PartIntegrity)
+
+	d.Section("AUTHENTICATION", "")
+	certificates := "no"
+	if ike.CertificateRequested {
+		certificates = fmt.Sprintf("yes (%d certificate authorities named)", ike.CertificateAuthoritiesRequested)
+	}
+	d.Table(2, [][]string{{"Server asks for certificates:", certificates}})
+	d.Subheading("Signature hash algorithms")
+	d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.SignatureHashes, v, ikereport.PartSignatureHash))
+
+	d.Section("SERVER'S CHOICE", "")
+	if ike.ServerChoice == nil {
+		d.Note("Not determined: the server did not accept the full offer (see PROBLEMS).")
+	} else {
+		c := ike.ServerChoice
+		d.Table(2, [][]string{
+			{"Encryption:", c.Encryption},
+			{"PRF:", c.PRF},
+			{"Integrity:", d.NoneIfEmpty(c.Integrity)},
+			{"Key exchange:", c.KeyExchange},
+		})
+	}
+
+	d.Section("FEATURES ANNOUNCED", "")
+	if len(ike.Features) == 0 {
+		d.Note("(none found)")
+	}
+	for _, feature := range ike.Features {
+		d.Bullet(feature)
+	}
+
+	d.Notes(ike.Notes, v)
+	d.Problems(ike.Problems)
+}
+
+// AddToCBOM adds a protocol component for IKEv2 (if supported), listing
+// the accepted algorithms by transform type, and one for IKEv1 if
+// detected.
+func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
+	ike := report.IKE
+	if ike.IKEv2Supported {
+		properties := []subject.Property{{Name: "clavesight:certificate-requested", Value: fmt.Sprint(ike.CertificateRequested)}}
+		if c := ike.ServerChoice; c != nil {
+			choice := fmt.Sprintf("encryption %s, PRF %s, key exchange %s", c.Encryption, c.PRF, c.KeyExchange)
+			if c.Integrity != "" {
+				choice += ", integrity " + c.Integrity
+			}
+			properties = append(properties, subject.Property{Name: "clavesight:server-choice", Value: choice})
+		}
+		for _, feature := range ike.Features {
+			properties = append(properties, subject.Property{Name: "clavesight:ike-feature", Value: feature})
+		}
+		b.AddProtocol(subject.ProtocolComponent{
+			Ref:        "protocol:IKEv2",
+			Name:       "IKEv2",
+			Kind:       "ike",
+			Version:    "2",
+			Properties: properties,
+			IKEv2: &subject.IKETransforms{
+				Encryption: ike.Encryption, PRF: ike.PRF, Integrity: ike.Integrity,
+				KeyExchange: ike.KeyExchange, Additional: ike.PostQuantumKeyExchange,
+			},
+			Assets: Assets("signature-hash", subject.Hash, ike.SignatureHashes), // the protocol points at these
+		})
+	}
+	if ike.IKEv1Detected {
+		b.AddProtocol(subject.ProtocolComponent{
+			Ref:         "protocol:IKEv1",
+			Name:        "IKEv1",
+			Description: ike.IKEv1,
+			Kind:        "ike",
+			Version:     "1",
+		})
+	}
+	b.AddNotes(ike.Notes, ike.Problems)
+}
+
+// Assets gives an algorithm for each IKE algorithm of one transform type
+// ("ke", "signature-hash" ...), with the number IKE gives it. The type is
+// part of the reference, because the same name can appear under more than
+// one type with a different number.
+func Assets(kind string, role subject.Role, algorithms []ikereport.AlgorithmReport) []subject.Asset {
+	var assets []subject.Asset
+	for _, a := range algorithms {
+		assets = append(assets, subject.Algorithm{
+			Ref: "algorithm:ike-" + kind + ":" + a.Name, Name: a.Name, Role: role,
+			Primitives: a.Primitives, ID: fmt.Sprint(a.ID),
+		})
+	}
+	return assets
+}

@@ -63,8 +63,15 @@ type Scannable interface {
 	// Protocol field ("pptp"), and the name the policy file uses for it.
 	Protocol() string
 
-	// Service is the readable name of what was scanned ("PPTP VPN").
-	Service() string
+	// Service is the readable name of what was scanned ("PPTP VPN"); port
+	// is the port scanned, for a protocol that is named differently on
+	// another (IKE's NAT traversal).
+	Service(port string) string
+
+	// UDPPorts are the ports where the protocol runs over UDP. UDP cannot
+	// be told apart by connecting, so a scan of one of these ports goes by
+	// the number alone; nil for a protocol that uses TCP.
+	UDPPorts() []string
 
 	// Port is the port the protocol usually uses, on which a silent
 	// server is taken to speak it; "" for none.

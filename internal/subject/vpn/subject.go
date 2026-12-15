@@ -13,8 +13,10 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -152,14 +154,30 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		if c.IKEVersion == "IKEv1" {
 			version = "1"
 		}
-		b.AddProtocol(subject.ProtocolComponent{
-			Ref:            "protocol:ipsec:" + c.File + ":" + c.Name,
-			Name:           c.Software + " connection " + c.Name,
-			Kind:           "ike",
-			Version:        version,
-			Properties:     properties,
-			IKEKeyExchange: c.KeyExchange,
-		})
+		// The key exchanges are the same components a network scan of IKE
+		// gives, with ML-KEM as an additional key exchange, as the scan
+		// tests it. IKEv2 lists them as its transform types too.
+		classical, mlkem := []ikereport.AlgorithmReport{}, []ikereport.AlgorithmReport{}
+		for _, a := range c.KeyExchange {
+			if a.ID >= 35 && a.ID <= 37 {
+				mlkem = append(mlkem, a)
+			} else {
+				classical = append(classical, a)
+			}
+		}
+		component := subject.ProtocolComponent{
+			Ref:        "protocol:ipsec:" + c.File + ":" + c.Name,
+			Name:       c.Software + " connection " + c.Name,
+			Kind:       "ike",
+			Version:    version,
+			Properties: properties,
+			Assets: append(ike.Assets("ke", subject.KeyExchange, classical),
+				ike.Assets("additional-ke", subject.KeyExchange, mlkem)...),
+		}
+		if version == "2" && len(c.KeyExchange) > 0 {
+			component.IKEv2 = &subject.IKETransforms{KeyExchange: classical, Additional: mlkem}
+		}
+		b.AddProtocol(component)
 	}
 	for _, t := range report.VPN.WireGuard {
 		var algorithms []subject.Asset

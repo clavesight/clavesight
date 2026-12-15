@@ -7,9 +7,11 @@
 package list
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/oracle"
 	"github.com/clavesight/clavesight/internal/subject/pptp"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
@@ -18,6 +20,7 @@ import (
 
 var servers = []subject.Server{
 	ssh.Subject{},
+	ike.Subject{},
 	oracle.Subject{},
 	pptp.Subject{},
 }
@@ -48,6 +51,17 @@ func Scannable(protocol string) subject.Scannable {
 func ScannableOnPort(port string) subject.Scannable {
 	for _, s := range servers {
 		if scannable, ok := s.(subject.Scannable); ok && scannable.Port() == port {
+			return scannable
+		}
+	}
+	return nil
+}
+
+// ScannableOnUDPPort gives the network subject that runs over UDP on this
+// port, or nil.
+func ScannableOnUDPPort(port string) subject.Scannable {
+	for _, s := range servers {
+		if scannable, ok := s.(subject.Scannable); ok && slices.Contains(scannable.UDPPorts(), port) {
 			return scannable
 		}
 	}

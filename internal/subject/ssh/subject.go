@@ -44,7 +44,8 @@ func (Subject) Present(report *netreport.Server) bool { return report.SSH != nil
 // first, with a banner that starts "SSH-", so no port is guessed.
 
 func (Subject) Protocol() string         { return "ssh" }
-func (Subject) Service() string          { return "SSH" }
+func (Subject) Service(string) string    { return "SSH" }
+func (Subject) UDPPorts() []string       { return nil }
 func (Subject) Port() string             { return "" }
 func (Subject) Greeting() string         { return "SSH-" }
 func (Subject) AlgorithmNames() []string { return sshreport.AllAlgorithmNames() }

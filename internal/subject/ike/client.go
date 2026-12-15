@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 // This file is the client side of the IKE scanner: it reads the first
 // message an IPsec VPN client (an IKE "initiator") sends when it connects

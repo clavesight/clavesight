@@ -152,10 +152,10 @@ type ProtocolComponent struct {
 	// "clavesight:".
 	Properties []Property
 
-	// IKEKeyExchange are the IKE key exchanges it allows, with their IANA
-	// numbers; the CBOM lists them as the transform types of IKEv2 and
-	// adds a component for each algorithm.
-	IKEKeyExchange []ikereport.AlgorithmReport
+	// IKEv2 are the algorithms an IKEv2 connection or server allows, by
+	// transform type; the CBOM lists them as the transform types of IKEv2
+	// and adds a component for each algorithm.
+	IKEv2 *IKETransforms
 
 	// Assets are the algorithms and keys it allows or uses, as a
 	// component each, which the protocol's component points at, in this
@@ -166,6 +166,14 @@ type ProtocolComponent struct {
 // Asset is something a protocol component points at: an Algorithm or a
 // Key.
 type Asset interface{ asset() }
+
+// IKETransforms are the algorithms IKEv2 allows, by transform type, with
+// their IANA numbers. Additional are the additional key exchanges of RFC
+// 9370, which is where the post-quantum ones go; the CBOM lists them with
+// the key exchanges.
+type IKETransforms struct {
+	Encryption, PRF, Integrity, KeyExchange, Additional []ikereport.AlgorithmReport
+}
 
 // Property is a name and a value in a CBOM component.
 type Property struct {
@@ -182,6 +190,9 @@ type Algorithm struct {
 	Name       string
 	Role       Role
 	Primitives []string
+
+	// ID is the number the protocol uses for it (IKE's), if any.
+	ID string
 }
 
 // Role is what an algorithm is used for, which decides how the CBOM
@@ -192,7 +203,8 @@ const (
 	KeyExchange Role = "key exchange"
 	Signature   Role = "signature" // signature schemes, host key algorithms
 	Encryption  Role = "encryption"
-	MAC         Role = "mac" // message authentication, integrity and PRF
+	MAC         Role = "mac"  // message authentication, integrity and PRF
+	Hash        Role = "hash" // IKE signature hashes
 )
 
 // Key is a public key a protocol uses, such as an SSH host key, with the

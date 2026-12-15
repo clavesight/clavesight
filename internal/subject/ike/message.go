@@ -1,4 +1,4 @@
-package ikescan
+package ike
 
 // This file builds the IKEv2 message we send, and reads the server's reply.
 //

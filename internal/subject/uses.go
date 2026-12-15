@@ -7,4 +7,16 @@ const (
 	UseKeyExchange              = "key-exchange"
 	UseEndEntity                = "end-entity"
 	UseCertificateAuthorityRoot = "certificate-authority-root"
+	UseHybridClassical          = "hybrid-classical"
 )
+
+// KeyExchangeUse gives the use for the classical key exchange of an IKE
+// proposal or server. If an additional, post-quantum exchange goes with it
+// (RFC 9370) the two together are a hybrid, so the classical one is judged
+// as the classical half of a hybrid (see UseHybridClassical).
+func KeyExchangeUse(hasPostQuantum bool) string {
+	if hasPostQuantum {
+		return UseHybridClassical
+	}
+	return UseKeyExchange
+}

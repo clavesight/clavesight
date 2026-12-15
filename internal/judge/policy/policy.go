@@ -118,7 +118,7 @@ const (
 	// It applies only when the key exchange also contains a post-quantum
 	// KEM (see pqc.IsKEM); the general rules for such a primitive
 	// are in force everywhere else, so a plain X25519 still fails.
-	UseHybridClassical = "hybrid-classical"
+	UseHybridClassical = subject.UseHybridClassical
 	// UseSoftwareSigning: a key the machine trusts to sign the software
 	// it installs or starts: package-signing keys (apt, rpm) and Secure
 	// Boot's keys. Like a root's key, only its publisher (the
@@ -152,7 +152,7 @@ var useParent = map[string]string{
 //
 // A protocol that is a subject (package subject) gives its own name.
 func policyProtocols() []string {
-	names := []string{ProtocolTLS, ProtocolIKE}
+	names := []string{ProtocolTLS}
 	for _, scannable := range list.Scannables() {
 		names = append(names, scannable.Protocol())
 	}
