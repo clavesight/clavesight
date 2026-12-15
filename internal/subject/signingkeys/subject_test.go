@@ -1,4 +1,4 @@
-package hostscan
+package signingkeys_test
 
 import (
 	"crypto/ecdsa"
@@ -17,16 +17,17 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/host/signingkeys"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/signingkeys"
 )
 
 func TestSigningKeys(t *testing.T) {
 	root := t.TempDir()
-	keyring, err := os.ReadFile("../signingkeys/testdata/rsa-with-subkeys.gpg")
+	keyring, err := os.ReadFile("testdata/rsa-with-subkeys.gpg")
 	if err != nil {
 		t.Fatal(err)
 	}
-	expired, _ := os.ReadFile("../signingkeys/testdata/expired-and-revoked.asc")
+	expired, _ := os.ReadFile("testdata/expired-and-revoked.asc")
 	for path, data := range map[string][]byte{
 		"usr/share/keyrings/vendor.gpg":         keyring,
 		"etc/apt/trusted.gpg.d/vendor-copy.gpg": keyring, // the same key, also global
@@ -43,7 +44,7 @@ func TestSigningKeys(t *testing.T) {
 		{Manager: "pkg", Path: "/usr/share/keys/pkg/trusted/pkg.freebsd.org.2013102301", Fingerprint: "b0170035"},
 	}
 	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
-	report := &hostreport.Report{SigningKeys: signingKeysFrom(root, keyrings, now)}
+	report := &hostreport.Report{SigningKeys: signingkeys.SigningKeysFrom(root, keyrings, now)}
 	report.Verdicts = policy.Default().JudgeHost(report)
 
 	byID := map[string]hostreport.SigningKey{}
@@ -118,7 +119,7 @@ func TestSecureBoot(t *testing.T) {
 		"db":  append(efiList(x509Kind, certificate), efiList(sha256Kind, make([]byte, 32))...),
 		"dbx": append(efiList(sha256Kind, make([]byte, 32), make([]byte, 32)), efiList(x509Kind, certificate)...),
 	}}
-	report := &hostreport.Report{SecureBoot: secureBootFrom(read, now)}
+	report := &hostreport.Report{SecureBoot: signingkeys.SecureBootFrom(read, now)}
 	report.Verdicts = policy.Default().JudgeHost(report)
 	s := report.SecureBoot
 	if s.State != "on" || len(s.Keys) != 2 || s.AllowedHashes != 1 || s.RefusedHashes != 2 || s.RefusedCertificates != 1 {
@@ -138,7 +139,7 @@ func TestSecureBoot(t *testing.T) {
 		t.Errorf("db: %+v %+v", db, db.PublicKey)
 	}
 
-	if got := secureBootFrom(&signingkeys.SecureBoot{NotUEFI: true}, now); got.State != "not UEFI" || len(got.Keys) != 0 {
+	if got := signingkeys.SecureBootFrom(&signingkeys.SecureBoot{NotUEFI: true}, now); got.State != "not UEFI" || len(got.Keys) != 0 {
 		t.Errorf("BIOS: %+v", got)
 	}
 }
@@ -150,7 +151,7 @@ func TestKernelKeysReport(t *testing.T) {
 			{Keyring: ".builtin_trusted_keys", Name: "Old key", Algorithm: "ECDSA", Curve: "P-192"},
 			{Keyring: ".secondary_trusted_keys", Name: "Post-quantum key", Algorithm: "ML-DSA-65"},
 		}}
-	report := &hostreport.Report{KernelKeys: kernelKeysReport(read)}
+	report := &hostreport.Report{KernelKeys: signingkeys.KernelKeysReport(read)}
 	report.Verdicts = policy.Default().JudgeHost(report)
 	k := report.KernelKeys
 	if k.ModuleSignatures != "required" || k.RequiredBy != "lockdown (integrity)" || k.Hash != "SHA-1" ||
@@ -179,16 +180,30 @@ func TestKernelKeysReport(t *testing.T) {
 		{&signingkeys.KernelKeys{Settings: true}, "not checked"},
 		{&signingkeys.KernelKeys{}, "not known"},
 	} {
-		if got := kernelKeysReport(c.read).ModuleSignatures; got != c.want {
+		if got := signingkeys.KernelKeysReport(c.read).ModuleSignatures; got != c.want {
 			t.Errorf("%+v: got %q, want %q", c.read, got, c.want)
 		}
 	}
-	if got := kernelKeysReport(&signingkeys.KernelKeys{Forced: true, SigEnforce: true, Settings: true}).RequiredBy; got != "the kernel's build (CONFIG_MODULE_SIG_FORCE)" {
+	if got := signingkeys.KernelKeysReport(&signingkeys.KernelKeys{Forced: true, SigEnforce: true, Settings: true}).RequiredBy; got != "the kernel's build (CONFIG_MODULE_SIG_FORCE)" {
 		t.Errorf("required by: %q", got)
 	}
 	for in, want := range map[string]string{"sha512": "SHA-512", "sha256": "SHA-256", "sha3-256": "SHA3-256", "sha1": "SHA-1"} {
-		if got := hashName(in); got != want {
-			t.Errorf("hashName(%q) = %q", in, got)
+		if got := signingkeys.HashName(in); got != want {
+			t.Errorf("signingkeys.HashName(%q) = %q", in, got)
 		}
+	}
+}
+
+// class is the policy's classification of one item.
+func class(report *hostreport.Report, part, item string) string {
+	return report.Verdicts.Of(part, item).Classification
+}
+
+// The subject keeps its own copies of the policy's rule names (it may not
+// import policy); this fails if they ever drift apart.
+func TestPolicyNamesMatch(t *testing.T) {
+	if signingkeys.PolicyTLS != policy.ProtocolTLS || subject.UseSoftwareSigning != policy.UseSoftwareSigning {
+		t.Errorf("subject uses %q and %q, policy uses %q and %q",
+			signingkeys.PolicyTLS, subject.UseSoftwareSigning, policy.ProtocolTLS, policy.UseSoftwareSigning)
 	}
 }

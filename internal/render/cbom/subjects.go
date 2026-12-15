@@ -143,3 +143,31 @@ func (b *builder) AddTLS(report *tlsreport.Report, mode subject.TLSMode) {
 func (b *builder) AddNotes(notes, problems []string) {
 	b.addNotes(notes, problems)
 }
+
+// AddPublicKey adds a key and its algorithm (subject.CBOM).
+func (b *builder) AddPublicKey(k subject.KeyComponent) string {
+	return b.addPublicKey(publicKey{ref: k.Ref, name: k.Name, id: k.ID, algorithm: k.Algorithm, bits: k.Bits,
+		curve: k.Curve, expires: k.Expires, private: k.Private})
+}
+
+// AddCertificate adds a certificate, its key and its signature algorithm
+// (subject.CBOM).
+func (b *builder) AddCertificate(c subject.CertificateComponent) string {
+	name := c.Name
+	if name == "" {
+		name = certificateName(c.Subject, c.DNSNames, c.Fingerprint)
+	}
+	return b.addX509(x509Certificate{
+		name: name, subject: c.Subject, issuer: c.Issuer, notBefore: c.NotBefore, notAfter: c.NotAfter,
+		serialNumber: c.SerialNumber, dnsNames: c.DNSNames, subjectKeyID: c.SubjectKeyID, authorityKeyID: c.AuthorityKeyID,
+		details: c.Details, key: c.Key, signatureAlgorithm: c.SignatureAlgorithm, issuerKey: c.IssuerKey,
+		fingerprint: c.Fingerprint, fromTrustStore: c.FromTrustStore, issuerFingerprint: c.IssuerFingerprint, issuerMatch: c.IssuerMatch,
+	})
+}
+
+// AddMachineProperty adds a fact to the machine's own component
+// (subject.CBOM).
+func (b *builder) AddMachineProperty(p subject.Property) {
+	host := b.bom.Metadata.Component
+	host.Properties = append(host.Properties, Property{p.Name, p.Value})
+}

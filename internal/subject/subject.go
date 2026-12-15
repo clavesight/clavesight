@@ -310,6 +310,13 @@ type Described interface {
 	MachineProperties(report *hostreport.Report) []Property
 }
 
+// Late is implemented by a host subject whose section is drawn after the
+// sections that are not subjects yet (the trust stores, the certificates and
+// the key files), where it always was: just before the Java installations.
+// Like Early, it only keeps the report's order until those sections are
+// subjects too.
+type Late interface{ Late() }
+
 // Prior is implemented by a host subject that is collected early, before
 // the Java installations and the disk search, instead of with the others at
 // the end. It exists while some Windows readers are not subjects yet: the
