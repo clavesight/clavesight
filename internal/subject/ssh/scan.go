@@ -10,9 +10,12 @@ package ssh
 //     key, and describe it (see hostkeys.go).
 
 import (
+	"errors"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
+	"io"
+	"net"
 	"strings"
 	"time"
 )
@@ -53,7 +56,12 @@ func (s *Scanner) Scan() *sshreport.Report {
 	banner, kex, err := readServerHello(s.Address, s.Timeout)
 	report.ServerBanner = banner
 	if err != nil {
-		s.addProblem(err.Error())
+		problem := err.Error()
+		if dropped(err) {
+			// Not certain: something that is not SSH can hang up too.
+			problem += ". The server may be refusing this address. " + sshreport.RefusalAdvice
+		}
+		s.addProblem(problem)
 		report.Problems = s.problems
 		return report
 	}
@@ -113,6 +121,7 @@ func describeKexInit(kex *kexInit) (keyExchange, hostKeyAlgorithms, markers []ss
 func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport {
 	keys := []sshreport.HostKeyReport{}
 	usable := libraryHostKeyAlgorithms()
+	cutOff := []string{} // the algorithms whose connection was dropped
 
 	for _, algorithm := range algorithms {
 		if !contains(usable, algorithm) {
@@ -121,6 +130,10 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 		}
 
 		key, err := fetchHostKey(s.Address, algorithm, s.Timeout)
+		if dropped(err) {
+			cutOff = append(cutOff, algorithm)
+			continue
+		}
 		if err != nil {
 			s.addProblem(fmt.Sprintf("could not fetch host key for algorithm %q: %v", algorithm, err))
 			continue
@@ -141,7 +154,21 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 			keys = append(keys, described)
 		}
 	}
+	if len(cutOff) > 0 {
+		s.addProblem("the server dropped the connections made to fetch the host key for " + strings.Join(cutOff, ", ") +
+			", so host keys may be missing from this report (the algorithm lists, from the first connection, are complete). " + sshreport.RefusalAdvice)
+	}
 	return keys
+}
+
+// dropped says whether an error is the server ending a connection it had
+// accepted, rather than not answering or not agreeing.
+func dropped(err error) bool {
+	var network *net.OpError
+	if errors.As(err, &network) {
+		return (network.Op == "read" || network.Op == "write") && !network.Timeout()
+	}
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // addProblem notes a problem for the report, once.

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
@@ -427,6 +428,8 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 			return ProtocolTLS, hint, "guessed from the port number; use -protocol to override", nil
 		}
 		return ProtocolTLS, "", "detected automatically (the server waited for the client to speak first)", nil
+	case strings.HasPrefix(greeting, sshreport.RefusalGreeting):
+		return "", "", "", fmt.Errorf("the SSH server refused the connection (%q). %s", firstLine, sshreport.RefusalAdvice)
 	case strings.HasPrefix(greeting, "\x15\x03"):
 		// A TLS "alert" (a refusal) sent before we said anything: a TLS
 		// server that cannot work, such as Net-SNMP with no usable version.

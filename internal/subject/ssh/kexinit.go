@@ -22,6 +22,8 @@ import (
 	"net"
 	"strings"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 )
 
 // clientBanner is the banner we send. Servers expect one before they reply.
@@ -106,6 +108,9 @@ func readBanner(reader *bufio.Reader) (string, error) {
 			return "", fmt.Errorf("did not receive an SSH banner: %w", err)
 		}
 		line := strings.TrimRight(string(raw), "\r\n")
+		if line == sshreport.RefusalGreeting {
+			return "", fmt.Errorf("the server refused the connection (%q). %s", line, sshreport.RefusalAdvice)
+		}
 		if strings.HasPrefix(line, "SSH-") {
 			if len(raw) > maxBannerLine {
 				return "", errors.New("the SSH banner is longer than the 255 characters RFC 4253 allows")

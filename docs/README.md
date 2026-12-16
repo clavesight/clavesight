@@ -2548,6 +2548,14 @@ passed; read the report's non-compliant findings for that.
   that, and stops early (saying so in the report) if a server reports
   that it has blocked it. Mail servers may also limit connections;
   clavesight waits and retries when told the server is busy.
+- **SSH servers may refuse a repeat scan.** OpenSSH 9.8 and later notices
+  an address that connects often without logging in, as a scan does, and
+  for a while drops or refuses its connections (`Not allowed at this
+  time`). The report says when this happens. Host keys may be missing from
+  it; the algorithm lists are complete if the report has them. Wait a few
+  minutes before scanning again. The server's administrator will see the
+  refusals in its log, and can exempt the scanning machine with
+  `PerSourcePenaltyExemptList`.
 - **TLS 1.3 signature schemes are inferred.** In TLS 1.3 the server's
   signature is encrypted. clavesight therefore works out which schemes
   are accepted from whether the server agrees to continue, and the
