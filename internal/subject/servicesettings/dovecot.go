@@ -11,6 +11,23 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
+var dovecot = service{
+	names: []string{serviceconf.Dovecot.Name},
+	read:  readDovecot,
+	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+		if s.Name == "ssl_curve_list" {
+			return groupList(s.Value)
+		}
+		return "", ""
+	},
+	versions: func(s hostreport.ServiceSetting) []string {
+		if s.Name == "ssl_min_protocol" {
+			return []string{s.Value}
+		}
+		return nil
+	},
+}
+
 // readDovecot gives the TLS settings of a Dovecot that has TLS on.
 func readDovecot(root string) []hostreport.ServiceSetting {
 	found := []hostreport.ServiceSetting{}

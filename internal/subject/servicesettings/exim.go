@@ -13,6 +13,14 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
+var exim = service{
+	names:       []string{serviceconf.Exim.Name},
+	read:        readExim,
+	restriction: eximRestriction,
+	// It only switches versions off.
+	versions: func(hostreport.ServiceSetting) []string { return nil },
+}
+
 // readExim gives the TLS settings of an Exim that offers TLS. Only the main
 // section of its configuration counts: what follows "begin" is for routers,
 // transports and the rest.
@@ -67,24 +75,22 @@ func eximLocalOnly(value string) bool {
 	return len(addresses) > 0 && localOnly(strings.Join(addresses, ","))
 }
 
-// eximRestriction is restriction for Exim's settings; known is false for a
-// setting that is not one of theirs.
-func eximRestriction(s hostreport.ServiceSetting) (why, fix string, known bool) {
+// eximRestriction is the restriction of Exim's settings.
+func eximRestriction(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
 	// A value that is a macro's name ("MAIN_CURVE") is not judged.
-	macro := strings.Contains(s.Value, "_") && s.Value == strings.ToUpper(s.Value)
-	switch {
-	case s.Service != serviceconf.Exim.Name || macro:
-	case s.Name == "tls_eccurve":
-		if !strings.EqualFold(s.Value, "auto") {
-			return "allows no ML-KEM group: Exim takes elliptic curve names only, and an ML-KEM name stops TLS altogether",
-				"remove the line, or set tls_eccurve = auto", true
-		}
-		return "", "", true
-	case s.Name == "openssl_options":
-		if slices.Contains(strings.Fields(strings.ToLower(s.Value)), "+no_tlsv1_3") {
-			return "switches TLS 1.3 off, which post-quantum key exchange needs", "take +no_tlsv1_3 out of it", true
-		}
-		return "", "", true
+	if strings.Contains(s.Value, "_") && s.Value == strings.ToUpper(s.Value) {
+		return "", ""
 	}
-	return "", "", false
+	switch s.Name {
+	case "tls_eccurve":
+		if !strings.EqualFold(s.Value, "auto") {
+			return noMLKEM + ": Exim takes elliptic curve names only, and an ML-KEM name stops TLS altogether",
+				"remove the line, or set tls_eccurve = auto"
+		}
+	case "openssl_options":
+		if slices.Contains(strings.Fields(strings.ToLower(s.Value)), "+no_tlsv1_3") {
+			return noTLS13, "take +no_tlsv1_3 out of it"
+		}
+	}
+	return "", ""
 }

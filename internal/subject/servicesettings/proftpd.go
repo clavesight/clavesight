@@ -11,6 +11,26 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
+var proFTPD = service{
+	names: []string{serviceconf.ProFTPD.Name},
+	read:  readProFTPD,
+	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+		switch s.Name {
+		case "tlsecdhcurve":
+			return groupList(s.Value)
+		case "tlsprotocol":
+			return versionList(s.Value)
+		}
+		return "", ""
+	},
+	versions: func(s hostreport.ServiceSetting) []string {
+		if s.Name == "tlsprotocol" {
+			return apacheVersions(s.Value)
+		}
+		return nil
+	},
+}
+
 // proftpdSettings are the settings that are kept.
 var proftpdSettings = []string{"tlsecdhcurve", "tlsprotocol", "tlsciphersuite"}
 

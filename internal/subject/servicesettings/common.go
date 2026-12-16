@@ -1,0 +1,150 @@
+package servicesettings
+
+// What more than one program needs.
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+)
+
+// The words the answers share.
+const (
+	noMLKEM  = "allows no ML-KEM group"
+	noTLS13  = "switches TLS 1.3 off, which post-quantum key exchange needs"
+	groupFix = "add X25519MLKEM768 (or SecP256r1MLKEM768) to it, or remove the line"
+)
+
+// groupList judges an OpenSSL list of key exchange groups. One with a
+// variable in it is not judged.
+func groupList(value string) (why, fix string) {
+	if strings.Contains(value, "$") || allowsMLKEM(value) {
+		return "", ""
+	}
+	return noMLKEM, groupFix
+}
+
+// versionList judges a list of the versions switched on and off, written as
+// Apache writes it ("all -TLSv1.3").
+func versionList(value string) (why, fix string) {
+	if strings.Contains(value, "$") || slices.Contains(apacheVersions(value), "TLSv1.3") {
+		return "", ""
+	}
+	return noTLS13, "allow TLSv1.3, or remove the line"
+}
+
+// belowTLS13 are the names of the versions before TLS 1.3, for a setting that
+// gives the highest one allowed.
+var belowTLS13 = []string{"sslv3", "tlsv1", "tlsv1.1", "tlsv1.2"}
+
+// allowsMLKEM says whether an OpenSSL group list has an ML-KEM group, or
+// stands for the library's own list ("auto" in nginx, "DEFAULT"). OpenSSL
+// 3.5 allows "?" and "*" before a name and "-" to take a group out.
+func allowsMLKEM(list string) bool {
+	for _, name := range strings.FieldsFunc(list, func(r rune) bool { return r == ':' || r == '/' || r == ' ' }) {
+		name = strings.ToLower(strings.TrimLeft(name, "?*"))
+		if strings.HasPrefix(name, "-") {
+			continue
+		}
+		if name == "auto" || name == "default" || strings.Contains(name, "mlkem") {
+			return true
+		}
+	}
+	return false
+}
+
+// apacheAll is what Apache's "all" stands for.
+var apacheAll = []string{"TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"}
+
+// apacheVersions gives the versions an SSLProtocol value leaves on: a name
+// or "+name" adds one, "-name" takes one away.
+func apacheVersions(value string) []string {
+	on := []string{}
+	for _, word := range strings.Fields(value) {
+		remove := strings.HasPrefix(word, "-")
+		word = strings.TrimLeft(word, "+-")
+		names := []string{word}
+		// ProFTPD's "SSLv23" means every version too.
+		if strings.EqualFold(word, "all") || strings.EqualFold(word, "sslv23") {
+			names = apacheAll
+		}
+		for _, name := range names {
+			i := slices.IndexFunc(on, func(v string) bool { return strings.EqualFold(v, name) })
+			switch {
+			case remove && i >= 0:
+				on = slices.Delete(on, i, i+1)
+			case !remove && i < 0:
+				// Spelt as Apache documents it, for the comparisons.
+				if k := slices.IndexFunc(apacheAll, func(v string) bool { return strings.EqualFold(v, name) }); k >= 0 {
+					name = apacheAll[k]
+				}
+				on = append(on, name)
+			}
+		}
+	}
+	return on
+}
+
+// programFolders are where a service's program is, if it is installed.
+var programFolders = []string{"/usr/sbin", "/usr/local/sbin", "/usr/bin", "/usr/local/bin", "/sbin",
+	"/usr/libexec", "/usr/local/libexec", "/usr/lib"}
+
+// installed says whether one of the programs is there: a configuration left
+// behind by a removed service is not read.
+func installed(root string, programs []string) bool {
+	return slices.ContainsFunc(programs, func(program string) bool {
+		return slices.ContainsFunc(programFolders, func(folder string) bool {
+			_, err := rootfs.Stat(root, folder+"/"+program)
+			return err == nil
+		})
+	})
+}
+
+// effective is the last value of each setting of a configuration.
+type effective map[string]hostreport.ServiceSetting
+
+// add reads the lines of a configuration into the values.
+func (e effective) add(config *serviceconf.Config, name func(string) string) {
+	config.Read(func(file string, lines []serviceconf.Line) {
+		for _, line := range lines {
+			values := line.Values
+			// A comment can follow a tab, which the reader leaves in.
+			if i := slices.IndexFunc(values, func(v string) bool { return strings.HasPrefix(v, "#") }); i >= 0 {
+				values = values[:i]
+			}
+			word := name(line.Word)
+			e[word] = hostreport.ServiceSetting{File: file, Line: line.Number, Name: word, Value: strings.Join(values, " ")}
+		}
+	})
+}
+
+// localOnly says whether a list of addresses to listen on has none that
+// other machines can reach.
+func localOnly(addresses string) bool {
+	for _, address := range strings.FieldsFunc(addresses, func(r rune) bool { return r == ',' || r == ' ' }) {
+		switch strings.Trim(address, `'"`) {
+		case "localhost", "127.0.0.1", "::1":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// majorVersion is the number a version starts with, 0 if it starts with none.
+func majorVersion(version string) int {
+	first, _, _ := strings.Cut(version, ".")
+	n, err := strconv.Atoi(first)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
+}
+
+func isOn(value string) bool {
+	return slices.Contains([]string{"on", "true", "yes", "1"}, strings.ToLower(value))
+}

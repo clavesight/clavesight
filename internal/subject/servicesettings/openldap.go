@@ -6,9 +6,29 @@ package servicesettings
 // always counts.
 
 import (
+	"strings"
+
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
+
+var openLDAP = service{
+	names: []string{serviceconf.SlapdFile.Name},
+	read:  readOpenLDAP,
+	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+		// "olc" starts the names in the configuration database.
+		if strings.TrimPrefix(s.Name, "olc") == "tlsecname" {
+			return groupList(s.Value)
+		}
+		return "", ""
+	},
+	versions: func(s hostreport.ServiceSetting) []string {
+		if strings.TrimPrefix(s.Name, "olc") == "tlsprotocolmin" {
+			return []string{openldapVersions[s.Value]}
+		}
+		return nil
+	},
+}
 
 // openldapVersions are what TLSProtocolMin's numbers stand for.
 var openldapVersions = map[string]string{"3.0": "SSLv3", "3.1": "TLSv1", "3.2": "TLSv1.1",

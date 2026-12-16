@@ -19,7 +19,7 @@ func summary(root string) []string {
 		if s.LocalOnly {
 			line += " local"
 		}
-		if why, _ := restriction(s); why != "" {
+		if len(Restrictions(&hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{s}})) > 0 {
 			line += " restricts"
 		}
 		got = append(got, line)

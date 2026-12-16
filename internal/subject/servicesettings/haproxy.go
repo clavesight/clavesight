@@ -13,6 +13,18 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
+var haproxy = service{
+	names:       []string{serviceconf.HAProxy.Name},
+	read:        readHAProxy,
+	restriction: haproxyRestriction,
+	versions: func(s hostreport.ServiceSetting) []string {
+		if strings.TrimPrefix(s.Name, "bind ") == "ssl-min-ver" {
+			return []string{s.Value}
+		}
+		return nil
+	},
+}
+
 // haproxyDefaults are the settings for every bind line that are kept.
 var haproxyDefaults = []string{"ssl-default-bind-curves", "ssl-default-bind-ciphers", "ssl-default-bind-ciphersuites"}
 
@@ -98,20 +110,20 @@ func localBind(address string) bool {
 	return true
 }
 
-// haproxyRestriction is restriction for HAProxy's settings; known is false
-// for a setting that is not one of theirs.
-func haproxyRestriction(s hostreport.ServiceSetting) (why, fix string, known bool) {
+// haproxyBelowTLS13 are the versions before TLS 1.3 as HAProxy spells them.
+var haproxyBelowTLS13 = []string{"sslv3", "tlsv1.0", "tlsv1.1", "tlsv1.2"}
+
+// haproxyRestriction is the restriction of HAProxy's settings.
+func haproxyRestriction(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
 	name, onBind := strings.CutPrefix(s.Name, "bind ")
 	switch {
-	case s.Service != serviceconf.HAProxy.Name:
 	case name == "ssl-default-bind-curves" || onBind && name == "curves":
 		if !allowsMLKEM(s.Value) {
-			return "allows no ML-KEM group", "add X25519MLKEM768 (or SecP256r1MLKEM768) to it, or remove it", true
+			return noMLKEM, "add X25519MLKEM768 (or SecP256r1MLKEM768) to it, or remove it"
 		}
-		return "", "", true
 	case name == "no-tlsv13",
-		name == "ssl-max-ver" && slices.Contains([]string{"sslv3", "tlsv1.0", "tlsv1.1", "tlsv1.2"}, strings.ToLower(s.Value)):
-		return "switches TLS 1.3 off, which post-quantum key exchange needs", "remove it", true
+		name == "ssl-max-ver" && slices.Contains(haproxyBelowTLS13, strings.ToLower(s.Value)):
+		return noTLS13, "remove it"
 	}
-	return "", "", false
+	return "", ""
 }
