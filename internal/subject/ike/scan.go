@@ -37,6 +37,7 @@ import (
 	"crypto/ecdh"
 	"crypto/mlkem"
 	"crypto/rand"
+	_ "embed"
 	"errors"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
@@ -471,11 +472,26 @@ func realKeyExchange(groups []uint16) (uint16, []byte) {
 	return 0, nil
 }
 
+// mlkem512Key is an ML-KEM-512 public key, which Go's standard library
+// cannot make. It was made once with OpenSSL 3.5, and its private half was
+// never saved:
+//
+//	openssl genpkey -algorithm ML-KEM-512 |
+//	    openssl pkey -pubout -outform DER | tail -c 800
+//
+// Sending the same one every time is safe: the scan never finishes the key
+// exchange, so no secret is agreed with it.
+//
+//go:embed mlkem512.pub
+var mlkem512Key []byte
+
 // realKey makes a genuine public value for one group, or returns nil if
-// we cannot make one for it (Curve448, the Brainpool curves and ML-KEM-512,
-// which Go's standard library does not have).
+// we cannot make one for it (Curve448 and the Brainpool curves, which Go's
+// standard library does not have).
 func realKey(group uint16) []byte {
 	switch group {
+	case 35: // ML-KEM-512
+		return mlkem512Key
 	case 36: // ML-KEM-768
 		if key, err := mlkem.GenerateKey768(); err == nil {
 			return key.EncapsulationKey().Bytes()

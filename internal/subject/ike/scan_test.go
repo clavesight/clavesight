@@ -404,6 +404,7 @@ func TestMLKEMAsFirstExchange(t *testing.T) {
 		required bool
 	}{
 		{"alone", []uint16{36}, []string{"ML-KEM-768"}, true},
+		{"512 alone, with the built-in key", []uint16{35}, []string{"ML-KEM-512"}, true},
 		{"beside a group", []uint16{36, 19}, []string{"ML-KEM-768", "ECP-256 (NIST P-256)"}, false},
 	} {
 		address := startServer(t, serverPolicy{
@@ -423,6 +424,15 @@ func TestMLKEMAsFirstExchange(t *testing.T) {
 		harvest := Subject{}.Summary(&netreport.Server{IKE: report}).Harvest
 		if strings.HasPrefix(harvest, "protected") != c.required {
 			t.Errorf("%s: harvest = %q", c.name, harvest)
+		}
+	}
+}
+
+// Every real key must be the size the table gives, or a server refuses it.
+func TestRealKeySizes(t *testing.T) {
+	for _, group := range ikereport.FirstExchanges() {
+		if key := realKey(group.ID); key != nil && len(key) != group.KeyExchangeBytes {
+			t.Errorf("%s: key of %d bytes, want %d", group.Name, len(key), group.KeyExchangeBytes)
 		}
 	}
 }
