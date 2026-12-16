@@ -11,6 +11,7 @@
 package version
 
 import (
+	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -30,12 +31,23 @@ func String() string {
 	if !ok {
 		return "dev"
 	}
-	// Go gives a build from a git checkout a made-up version that starts
-	// "v0.0.0-"; that is a development build, shown with its commit below.
-	if v := info.Main.Version; v != "" && v != "(devel)" && !strings.HasPrefix(v, "v0.0.0-") {
+	return fromBuildInfo(info)
+}
+
+// madeUp matches a version Go invents for a build that is not exactly a
+// release: a date and commit ("v0.4.1-0.20261216113152-19d41c00ec96"), or a
+// tag with changes not committed ("v0.4.0+dirty"). Either looks like a
+// release that does not exist.
+var madeUp = regexp.MustCompile(`[-.]\d{14}-([0-9a-f]{12})(\+.*)?$|\+dirty$`)
+
+// fromBuildInfo gives the version from what Go recorded in the program.
+func fromBuildInfo(info *debug.BuildInfo) string {
+	v := info.Main.Version
+	match := madeUp.FindStringSubmatch(v)
+	if v != "" && v != "(devel)" && match == nil {
 		return v
 	}
-	commit, modified := "", false
+	commit, modified := "", strings.HasSuffix(v, "+dirty")
 	for _, setting := range info.Settings {
 		switch setting.Key {
 		case "vcs.revision":
@@ -43,6 +55,10 @@ func String() string {
 		case "vcs.modified":
 			modified = setting.Value == "true"
 		}
+	}
+	// "go install ...@main" records no commit, but the version names it.
+	if commit == "" && match != nil {
+		commit = match[1]
 	}
 	if commit == "" {
 		return "dev"
