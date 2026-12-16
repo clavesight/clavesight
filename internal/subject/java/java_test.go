@@ -57,9 +57,9 @@ func TestParseVersion(t *testing.T) {
 		"1.8.0_514":       {major: 8, update: 514},
 		"1.8.0_514-b01":   {major: 8, update: 514},
 		"1.7.0_80":        {major: 7, update: 80},
-		"21.0.13.1":       {major: 21},
+		"21.0.13.1":       {major: 21, update: 13},
 		"25":              {major: 25},
-		"17.0.21.1+2-LTS": {major: 17},
+		"17.0.21.1+2-LTS": {major: 17, update: 21},
 	} {
 		if got, ok := parseVersion(text); !ok || got != want {
 			t.Errorf("%s: got %+v", text, got)
@@ -413,6 +413,25 @@ func TestTLSGroupFromFiles(t *testing.T) {
 		}
 		if has != test.capability || strings.Join(j.Primitives, ",") != test.primitives || j.CapabilitiesNote != test.note {
 			t.Errorf("%s: capabilities %v (%q), primitives %v", test.name, j.Capabilities, j.CapabilitiesNote, j.Primitives)
+		}
+	}
+}
+
+// Only Oracle's Java 25 backport is known to be on by default.
+func TestBackportOnByDefault(t *testing.T) {
+	for _, test := range []struct {
+		vendor, release string
+		want            bool
+	}{
+		{"Oracle Corporation", "25.0.5.1", true},
+		{"Oracle Corporation", "25.0.4", false},
+		{"Oracle Corporation", "21.0.14", false},
+		{"Red Hat, Inc.", "25.0.5", false},
+		{"", "25.0.5", false},
+	} {
+		v, ok := parseVersion(test.release)
+		if !ok || backportOnByDefault(test.vendor, v) != test.want {
+			t.Errorf("%s %s: want %v", test.vendor, test.release, test.want)
 		}
 	}
 }

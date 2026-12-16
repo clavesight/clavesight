@@ -169,12 +169,13 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 		TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}, Checks: []Check{},
 	}
 
-	major := 0 // the major version, 0 if not known
+	var release version // zero if not known
+	major := 0          // the major version, 0 if not known
 	if id, ok := readIdentity(locate, home); ok {
 		installation.Version, installation.VersionFrom, installation.Vendor, installation.ImageType = id.version, id.from, id.vendor, id.imageType
 		if v, ok := parseVersion(id.version); ok {
 			installation.Capabilities, installation.Primitives = details(v)
-			major = v.major
+			major, release = v.major, v
 		}
 	}
 	if installation.ImageType == "" {
@@ -202,7 +203,13 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 	// overrule the version (tlsgroups.go).
 	switch tlsGroupState(locate, home) {
 	case groupPresent:
-		if major > 0 && major < 27 {
+		switch {
+		case backportOnByDefault(installation.Vendor, release):
+			// Judged like a Java 27, whose settings checks below then
+			// apply to it too.
+			installation.Capabilities = append(installation.Capabilities, CapabilityTLSMLKEM)
+			installation.Primitives = []string{primitiveJava27}
+		case major > 0 && major < 27:
 			installation.Capabilities = append(installation.Capabilities, CapabilityTLSMLKEMBackport)
 			installation.Primitives = []string{primitiveTLSMLKEMBackport}
 		}
@@ -229,6 +236,15 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 		installation.CapabilitiesNote = fipsNote
 	}
 	return installation, ""
+}
+
+// backportOnByDefault says whether a Java's backported hybrid group is
+// known to be on without any setting. Only Oracle's Java 25.0.5 and later
+// updates of 25 have been seen: 25.0.5.1 offered X25519MLKEM768 as a client
+// and accepted it as a server (December 2026). Other vendors, and Oracle's
+// backports to 17 and 21, have not been tried.
+func backportOnByDefault(vendor string, v version) bool {
+	return strings.HasPrefix(vendor, "Oracle") && v.major == 25 && v.update >= 5
 }
 
 // realPath resolves symbolic links in a system path, keeping it a system

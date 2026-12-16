@@ -80,7 +80,7 @@ func AllPrimitives() []string {
 // version is a Java version split into the numbers that matter.
 type version struct {
 	major  int // 8 for "1.8.0_514", 21 for "21.0.5"
-	update int // Java 8 only: 514 for "1.8.0_514"
+	update int // 514 for "1.8.0_514", 5 for "21.0.5"; 0 if not given
 }
 
 // parseVersion reads a Java version string. Java 8 and older call
@@ -108,6 +108,10 @@ func parseVersion(text string) (version, bool) {
 	major, err := strconv.Atoi(parts[0])
 	if err != nil || major < 1 {
 		return version{}, false
+	}
+	// From Java 9 the update is the third number ("21.0.5"; "25" has none).
+	if major >= 9 && len(parts) > 2 {
+		update, _ = strconv.Atoi(parts[2])
 	}
 	return version{major: major, update: update}, true
 }

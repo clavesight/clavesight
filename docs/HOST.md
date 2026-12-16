@@ -931,8 +931,10 @@ are not counted.
   by the version alone: it looks for `X25519MLKEM768` in the Java's own
   TLS code (`lib/modules`, or Java 8's `jsse.jar`), with the classic
   group's name as a check that the code was readable. Without it, the
-  answer is "no", whatever the version. With it in a Java older than 27,
-  the answer is *unknown*, "backported; whether it is on by default is not
+  answer is "no", whatever the version. With it in Oracle's Java 25.0.5 or a
+  later update of 25, the answer is "yes": 25.0.5.1 offers and accepts
+  X25519MLKEM768 with no settings, and it is judged like Java 27. With it in
+  any other Java older than 27, the answer is *unknown*, "backported; whether it is on by default is not
   known", and the policy rule `Java-TLS-ML-KEM-backported` makes it
   non-compliant until that is checked (with `jdk.tls.namedGroups`). When
   the code cannot be read (a `jlink` image compressed), the version
