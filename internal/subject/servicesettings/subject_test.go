@@ -34,7 +34,16 @@ func TestRestrictions(t *testing.T) {
 		{"sslprotocol", "tlsv1.3", false},
 		{"sslciphersuite", "HIGH", false},
 	} {
-		why, fix := restriction(hostreport.ServiceSetting{Name: test.name, Value: test.value})
+		// The names that start "ssl_" are nginx's here, the rest Apache's.
+		service := "Apache"
+		if strings.HasPrefix(test.name, "ssl_") {
+			service = "nginx"
+		}
+		why, fix := "", ""
+		setting := hostreport.ServiceSetting{Service: service, Name: test.name, Value: test.value}
+		for _, r := range Restrictions(&hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{setting}}) {
+			why, fix = r.Why, r.Fix
+		}
 		if (why != "") != test.restricts || (why != "") != (fix != "") {
 			t.Errorf("%s %s: why %q, fix %q", test.name, test.value, why, fix)
 		}

@@ -4,10 +4,11 @@
 // exchange does not mean a service is told to use it, and the setting that
 // stops it is the thing to change.
 //
-// Only a setting that rules it out changes a readiness answer (evaluate.go):
-// an unset one leaves the library's own lists, which the machine's libraries
-// answer for. It reads stopped services too, which connecting to them
-// (subject services) cannot.
+// Only a setting that rules it out changes a readiness answer: an unset one
+// leaves the library's own lists, which the machine's libraries answer for. It
+// reads stopped services too, which connecting to them (subject services)
+// cannot. How the programs are put together, and how to add one, is in
+// service.go.
 package servicesettings
 
 import (

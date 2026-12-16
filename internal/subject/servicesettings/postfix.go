@@ -24,6 +24,18 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
+var postfix = service{
+	names:       []string{serviceconf.Postfix.Name},
+	read:        readPostfix,
+	restriction: postfixRestriction,
+	versions: func(s hostreport.ServiceSetting) []string {
+		if strings.HasSuffix(s.Name, "_protocols") {
+			return postfixNamed(s.Value)
+		}
+		return nil
+	},
+}
+
 const (
 	postfixCurves = "tls_eecdh_auto_curves"
 	postfixFFDHE  = "tls_ffdhe_auto_groups"
@@ -161,7 +173,7 @@ func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSet
 		if postfixLeavesTLS13(s.Value) {
 			return "", ""
 		}
-		return "switches TLS 1.3 off, which post-quantum key exchange needs", "allow TLSv1.3, or remove the line"
+		return noTLS13, "allow TLSv1.3, or remove the line"
 	}
 	if s.Name != postfixCurves {
 		return "", ""
@@ -180,12 +192,12 @@ func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSet
 	switch {
 	case !known:
 		if s.Value != "" && !allowsMLKEM(s.Value) {
-			return "allows no ML-KEM group", "add X25519MLKEM768 to it, or remove the line (Postfix 3.10 or later)"
+			return noMLKEM, "add X25519MLKEM768 to it, or remove the line (Postfix 3.10 or later)"
 		}
 	case bothEmpty && emptyListsWork(minor, patch):
 	case minor >= 10:
 		if !allowsMLKEM(s.Value) {
-			return "allows no ML-KEM group", "add X25519MLKEM768 to it, or remove the line"
+			return noMLKEM, "add X25519MLKEM768 to it, or remove the line"
 		}
 	case emptyListsWork(minor, patch):
 		return "allows no ML-KEM group, and Postfix before 3.10 cannot be given one by name", setEmpty
