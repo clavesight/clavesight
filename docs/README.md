@@ -541,7 +541,7 @@ a quantum computer?" as well as "is this still considered sound?". So:
 Almost every server on the internet today therefore has non-compliant
 findings, and that is the point: they are the places that will need to change.
 
-So that a good server does not show a wall of red beside its one hybrid group,
+To stop a good server showing a wall of red beside its one hybrid group,
 the summary at the top of a report puts the findings of one kind that fail
 for the same reason on one line: every x25519 or P-256 group the server also
 accepts, every ECDHE cipher suite, every RSA signature scheme. Which classical
@@ -585,7 +585,7 @@ Some names say more than the protocol means. In TLS 1.2 the three ECDSA
 signature schemes named after a curve (`ecdsa_secp256r1_sha256`,
 `ecdsa_secp384r1_sha384`, `ecdsa_secp521r1_sha512`) only mean "ECDSA
 with this hash", and the curve is that of the certificate's key; only
-TLS 1.3 ties them to the curve. So in the TLS 1.2 list they are shown
+TLS 1.3 ties them to the curve. In the TLS 1.2 list they are therefore shown
 with the key that actually signed, such as
 `ecdsa_secp256r1_sha256 (TLS 1.2: ECDSA with SHA-256, using the server's P-384 key)`
 (primitives ECDSA, P-384, SHA-256): the name is the protocol's, and the
@@ -659,7 +659,7 @@ these uses:
 
 The most specific rule wins: a rule under `certificate-authority-root`
 applies to roots, then one under `certificate-authority`, then the
-general rule. So roots and intermediates can be treated differently,
+general rule. Roots and intermediates can therefore be treated differently,
 for example to accept the roots of the trust store (the built-in policy
 does) but hold roots you operate yourself to a larger key:
 
@@ -880,7 +880,7 @@ A web server tells browsers that it also speaks HTTP/3 with an `Alt-Svc`
 header in its answer, such as `Alt-Svc: h3=":443"`. HTTP/3 runs over QUIC
 (on UDP), and QUIC has its own TLS 1.3 handshake, which can offer different
 key exchanges from the ordinary HTTPS one: a browser that has seen the
-header may use either. So when the web request described above finds the
+header may use either. When the web request described above finds the
 header, clavesight scans the QUIC service too, as part of the same scan:
 
 - the QUIC report appears after the HTTPS request, under its own banner;
@@ -989,7 +989,7 @@ results with `-save` and use `-from` instead (see below).
 clavesight does not search networks for servers itself; nmap does that
 well. But "scan every port nmap found open" is more than most security
 teams want: it would probe printers (which may print what is sent) and
-industrial or medical equipment. So clavesight does **not** scan nmap's
+industrial or medical equipment. For that reason clavesight does **not** scan nmap's
 output directly. `clavesight nmap-to-list` turns nmap's XML output into a
 plain list of targets first. Nothing is scanned at that step. You read the
 list, change it if you wish, and scan that:
@@ -1384,44 +1384,41 @@ whether or not they are running:
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts
 towards the machine's TLS answer, with the file, the line and what to change.
-For nginx, Apache, MariaDB, Dovecot, HAProxy, Exim, ProFTPD, vsftpd and OpenLDAP, a
-setting that is not there leaves the TLS library's own lists, which have ML-KEM where the library does.
-Some servers rule it out by themselves:
+The TLS versions a setting switches on are classified by the policy; cipher
+lists are shown but not classified.
 
-| Server | By default | What to do |
-| --- | --- | --- |
-| PostgreSQL before 18 | One classical curve, and it can be given no more. | Upgrade to 18 or later, and set `ssl_groups`. |
-| PostgreSQL 18 | `ssl_groups` has no ML-KEM group. | Set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`. |
-| MySQL 8 | Classical curves, with no setting for them. | Use a release that can. |
-| Postfix before 3.10 | A list of classical curves, and naming an ML-KEM group does nothing. | Upgrade to 3.10 or later. From 3.6.17, 3.7.13, 3.8.8 or 3.9.2, setting `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing also works. |
+**Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does
+not know the name, and some servers then do not start. Where a fix offers to
+remove the line instead, that is the safe choice.
 
-The advice to set both Postfix lists to nothing comes from Postfix's own
-manual; it has been tried with 3.11, and not with the older releases.
+A setting that is not there usually leaves the TLS library's own lists, which
+have ML-KEM where the library does. This table gives the exceptions, and what
+is particular to each server:
 
-PostgreSQL's settings are listed only where TLS is on (`ssl = on`). A
-database that accepts connections from its own machine only
-(PostgreSQL's default) is listed but does not count, as that traffic cannot
-be recorded on the way. The version comes from the data folder, which only
-root or the database's user can read.
+| Server | What to know |
+| --- | --- |
+| nginx before 1.23.4 | With no `ssl_protocols` line it does not offer TLS 1.3. The Red Hat family's packages do, so this is not reported for them. |
+| PostgreSQL before 18 | One classical curve by default, and it can be given no more: upgrade, then set `ssl_groups`. |
+| PostgreSQL 18 | `ssl_groups` has no ML-KEM group by default: set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`. The old name `ssl_ecdh_curve` still works, and is read. |
+| MySQL 8 | Classical curves, with no setting for them: use a release that can. |
+| Postfix before 3.10 | Its own list is classical, and naming an ML-KEM group does nothing: upgrade to 3.10 or later. From 3.6.17, 3.7.13, 3.8.8 or 3.9.2, setting `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing also works (from Postfix's manual; not tried on those releases). |
+| Exim | `tls_eccurve` takes elliptic curve names only. **Do not put an ML-KEM name in it**: tried with 4.100, every TLS connection then fails. Remove the line, or set it to `auto`. |
+| vsftpd | No setting for groups; only switching TLS 1.3 off counts. Red Hat's build spells that `ssl_tlsv1_3`, FreeBSD's `ssl_tlsv13` (its manual gives the first), and each does not start with the other. |
 
-Postfix's settings are listed where it uses TLS to receive mail or to send it.
-Its group lists serve both, and mail it sends leaves the machine: a Postfix
-that only listens on the machine itself still counts if it sends with TLS. Its
-version is read from its own library. TLS versions a setting switches on are
-classified by the policy; cipher lists are shown but not classified.
+**Built with GnuTLS.** Where Exim uses GnuTLS (Debian's does), its settings
+above are for OpenSSL only and are not reported; nor is `TLSECName` for such
+an OpenLDAP. Their GnuTLS settings are not read.
 
-Exim's `tls_eccurve` only takes elliptic curve names, so it can take ML-KEM
-away but not add it. **Do not put an ML-KEM name in it**: tried with Exim
-4.100, every TLS connection then fails. Remove the line, or set it to `auto`.
-An Exim built with GnuTLS (Debian's) ignores both of its settings above, and
-its GnuTLS settings are not read.
+**Which settings count.** A database that accepts connections from its own
+machine only (PostgreSQL's default) is listed but does not count, as that
+traffic cannot be recorded on the way. PostgreSQL's settings are listed only
+where TLS is on (`ssl = on`), and its version comes from the data folder,
+which only root or the database's user can read. Postfix's are listed where
+it uses TLS to receive mail or to send it: its group lists serve both, and
+mail it sends leaves the machine, so a Postfix that only listens on the
+machine itself still counts if it sends with TLS.
 
-vsftpd has no setting for key exchange groups; only switching TLS 1.3 off
-rules ML-KEM out. Its builds spell that differently: `ssl_tlsv1_3` on Red Hat
-and its relatives, `ssl_tlsv13` on FreeBSD (whose manual gives the first). A
-build does not start with the spelling it does not know.
-
-Settings are not matched to ports or names: every `server` or
+**Limits.** Settings are not matched to ports or names: every `server` or
 `<VirtualHost>` block counts, and one setting overridden everywhere still
 counts. A directive sharing a line with `server {` is not seen, nor are
 settings inside Apache's `<IfDefine>` read as conditional. Postfix's settings
@@ -1457,7 +1454,10 @@ own section.
 **What is connected to.** Only ports and programs clavesight knows to speak
 TLS: web, mail, directory, database, file transfer and messaging services,
 and Windows' RDP and HTTPS. Every other listening port is listed as not
-checked. SSH is left to the SSH server's settings. Services that listen only
+checked. A MySQL or MariaDB server that does not listen on loopback (one bound
+to a single network address) is also left alone, because connecting to it can
+get the machine's own address blocked. SSH is left to the SSH server's
+settings. Services that listen only
 on `127.0.0.1` or `::1`, UDP services, and programs running in containers
 (other than through a published port) are not checked.
 
@@ -2122,7 +2122,7 @@ file it is in and its answer:
   proposal it allows **requires** ML-KEM, for example strongSwan's
   `ecp256-ke1_mlkem768` or Libreswan's `;addke1=ml_kem_768`. ML-KEM that is
   only optional (`ke1_none`, `+none`, or alongside a classical choice) is
-  *not ready*, as a peer without it is still accepted. So is a connection
+  *not ready*, as a peer without it is still accepted. The same applies to a connection
   with no proposals of its own: neither program's default proposals
   include ML-KEM (checked with strongSwan 6.0.6 and Libreswan 5.4.2), and
   neither does Red Hat's crypto policy for Libreswan. Also *not ready*:

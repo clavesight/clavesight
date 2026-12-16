@@ -110,3 +110,14 @@ func TestSettingLinesProgramInFolder(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A database that would block the machine's own address is left alone.
+func TestDatabaseOnOneAddress(t *testing.T) {
+	targets := Subject{}.Targets(processreport.Result{Processes: []processreport.Process{
+		{Program: "/usr/sbin/mariadbd", Ports: []int{3306}, Addresses: map[int]string{3306: "192.0.2.5"}},
+		{Program: "/usr/sbin/mysqld", Ports: []int{3307}, Addresses: map[int]string{3307: "127.0.0.1"}},
+	}})
+	if len(targets) != 2 || targets[0].NotChecked != wouldBeBanned || targets[1].NotChecked != "" {
+		t.Errorf("got %+v", targets)
+	}
+}

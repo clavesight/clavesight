@@ -8,6 +8,7 @@ package services
 // answer for it.
 
 import (
+	"net"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -31,6 +32,7 @@ const (
 const (
 	notRecognised = "neither the port nor the program is one clavesight knows to speak TLS"
 	plainHTTP     = "port 80 is for plain HTTP"
+	wouldBeBanned = "MySQL and MariaDB block an address after broken-off connections, so one that does not listen on loopback is not connected to"
 )
 
 // portProtocols says what is spoken on well-known ports.
@@ -113,6 +115,10 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 		switch protocol, known := portProtocols[port]; {
 		case port == 80:
 			target.NotChecked = plainHTTP
+		case blocksAddresses(l.programs) && !net.ParseIP(address).IsLoopback():
+			// A server open on every address is reached on loopback,
+			// which it does not count.
+			target.NotChecked = wouldBeBanned
 		case known:
 			target.Protocol = protocol
 		default:
@@ -123,6 +129,16 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 		targets = append(targets, target)
 	}
 	return targets
+}
+
+// blocksAddresses says whether one of the programs shuts out an address
+// after enough connections that stop short, as a probe's do (seen with
+// MariaDB: "Host is blocked because of many connection errors").
+func blocksAddresses(programs []string) bool {
+	return slices.ContainsFunc(programs, func(p string) bool {
+		name := programName(p)
+		return name == "mysqld" || name == "mariadbd"
+	})
 }
 
 // better says whether address is to be used rather than old.

@@ -86,7 +86,7 @@ from a results file work the readiness answers out again from the facts.
 In the code, the scanners' report types hold facts only. The policy reads a
 report and returns its verdicts beside it, each one naming what it judges by
 a *part* and an *item* (the `internal/data/report/judgement` package); it never writes into
-the report. The text, Markdown and web page writers read both. So a report can
+the report. The text, Markdown and web page writers read both, which means a report can
 be judged again, by another policy, without being scanned again.
 
 ---
@@ -150,7 +150,7 @@ for each host key type fetches the host keys.
 Only the first, unencrypted exchange is used. clavesight proposes an
 algorithm together with a key for a *different* group. A reply of "wrong
 key" means the algorithm is accepted, and "no proposal chosen" means it is
-not. So no real keys are made and the server keeps no state. ML-KEM is
+not. No real keys are made and the server keeps no state. ML-KEM is
 tested the same way, as the first exchange and as an additional one. If it is accepted, one more
 offer of the groups without it shows whether it is required: only an
 explicit refusal counts, so a lost reply never makes a server look
@@ -237,7 +237,7 @@ extra library, so the file is also searched for the ML-KEM group names.
 ### The disk search
 
 Software often brings its own cryptography, and a machine whose system
-libraries are ready can still run a bundled copy that is not. So all local
+libraries are ready can still run a bundled copy that is not. That is why all local
 disks are searched, always. Caches are left out unless
 `-include-caches` is given, as they hold downloads rather than installed
 software. Pseudo, network and removable file systems are left out, and so
@@ -353,8 +353,8 @@ example, other users' programs cannot be seen as running.
 ## What is in use, and why two checks are made
 
 A library on the disk may never be used. A report that counted everything
-would bury the copy that matters under copies that do not. So each library
-and runtime is marked with how it is used, from two separate checks:
+would bury the copy that matters under copies that do not. Each library
+and runtime is therefore marked with how it is used, from two separate checks:
 
 | Mark | Meaning |
 | --- | --- |
@@ -435,7 +435,7 @@ installed program **counts as in use**.
 - "not running; no program found needs it" is shown only after a search of
   the whole disk, as a partial search could have missed the program.
 - Parts that are settings rather than files (the SSH server's settings,
-  .NET Framework) are always counted. So are libraries in containers, as
+  .NET Framework) are always counted, and so are libraries in containers, as
   programs inside containers are not looked at.
 - UDP listeners are not looked at.
 
@@ -474,7 +474,7 @@ OpenLDAP from their configuration files. Only what rules post-quantum key
 exchange out changes an answer. For most of them that takes a setting, as
 their default is to use the TLS library's lists. PostgreSQL and MySQL have
 defaults of their own that rule it out, so for them the server's version is
-read too, from the data folder. So does Postfix before 3.10, whose version
+read too, from the data folder. The same goes for Postfix before 3.10, whose version
 is a string in its own library: nothing else on disk records it. The
 settings are saved as written and judged when a report is made, so better
 rules reach saved results. Connecting and reading complete each other: the
