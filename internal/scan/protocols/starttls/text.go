@@ -13,6 +13,7 @@ package starttls
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -138,15 +139,20 @@ func sendLine(conn net.Conn, line string) error {
 }
 
 // readLine reads one line and returns it without the line ending.
+//
+// A line may be no longer than the reader's buffer (4096 bytes for
+// bufio.NewReader, which is what every caller uses). ReadSlice gives up when
+// the buffer is full, so a server that never sends a line end cannot make us
+// hold more than that.
 func readLine(reader *bufio.Reader) (string, error) {
-	line, err := reader.ReadString('\n')
+	line, err := reader.ReadSlice('\n')
+	if errors.Is(err, bufio.ErrBufferFull) {
+		return "", errTooLong
+	}
 	if err != nil {
 		return "", err
 	}
-	if len(line) > 4096 {
-		return "", errTooLong
-	}
-	return strings.TrimRight(line, "\r\n"), nil
+	return strings.TrimRight(string(line), "\r\n"), nil
 }
 
 // readNumberedReply reads an SMTP or FTP reply and checks its 3-digit code.
