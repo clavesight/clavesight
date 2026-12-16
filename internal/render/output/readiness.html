@@ -53,6 +53,9 @@ This page lists weak systems: share it with care.</div>
   </div>
 {{- end}}
 </div>
+{{- if .SettingsOnly}}
+<p>Machines that need only settings changed, with no newer software: {{.SettingsOnly}}.</p>
+{{- end}}
 
 <div class="filters">
   <input id="search" type="search" placeholder="Search" aria-label="Search">
@@ -94,6 +97,7 @@ This page lists weak systems: share it with care.</div>
   <td>{{.Service}}</td>
   <td>
     {{- if .TLS}}<div>TLS: <span class="{{class .TLS}}">{{.TLS}}</span>, SSH: <span class="{{class .SSH}}">{{.SSH}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{.Answer}}</span>{{end}}</div>{{end}}
+    {{- if .Fixes}}<div>To fix: {{fix .Fixes}}</div>{{end}}
     {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
     {{- if .Certificates}}<details><summary>Certificates (information only): <span class="{{class .Certificates}}">{{.Certificates}}</span></summary><ul>{{range .CertificateLines}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
     {{- if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary><ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul></details>

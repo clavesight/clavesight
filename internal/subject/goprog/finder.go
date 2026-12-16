@@ -6,6 +6,7 @@ package goprog
 // of the TLS AND SSH SOFTWARE table and CBOM component.
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"io/fs"
 	"path/filepath"
 	"runtime"
@@ -151,9 +152,10 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case slices.Contains(g.Primitives, mlkemPrimitive):
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default"
 		case slices.Contains(g.Primitives, kyberPrimitive):
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers only the pre-standard Kyber draft"
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "offers only the pre-standard Kyber draft", hostreport.FixSoftware
 		default:
 			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers no post-quantum key exchange by default"
+			part.Fix = fixFor(g.GoVersion)
 		}
 		parts = append(parts, part)
 	}
@@ -266,4 +268,16 @@ func (Finder) Provides(report *hostreport.Report, b subject.CBOM) {
 // programs: a developer's machine can have dozens.
 func (Finder) Crowd() (prefix string, limit int, plural string) {
 	return crowdReasonText, crowdLimit, "Go programs"
+}
+
+// fixFor says what it takes for a program built with this Go version that
+// offers no post-quantum key exchange to offer one. Go has it on by default
+// from 1.24, so such a program was built with it switched off (GODEBUG
+// tlsmlkem=0), which the environment can switch back on; an older one has
+// to be built again.
+func fixFor(goVersion string) string {
+	if libfiles.AtLeast(strings.TrimPrefix(goVersion, "go"), 1, 24, 0) {
+		return hostreport.FixSettings
+	}
+	return hostreport.FixSoftware
 }

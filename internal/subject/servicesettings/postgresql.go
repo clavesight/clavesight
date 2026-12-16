@@ -42,6 +42,10 @@ var postgreSQL = service{
 		}
 		return "", ""
 	},
+	needsUpgrade: func(s hostreport.ServiceSetting) bool {
+		major := majorVersion(s.Version)
+		return s.Name == "ssl_ecdh_curve" && major > 0 && major < 18
+	},
 	versions: func(s hostreport.ServiceSetting) []string {
 		if s.Name == "ssl_min_protocol_version" {
 			return []string{s.Value}

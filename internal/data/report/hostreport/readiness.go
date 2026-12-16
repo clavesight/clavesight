@@ -1,5 +1,10 @@
 package hostreport
 
+import (
+	"slices"
+	"strings"
+)
+
 // The answers, for the whole machine and for each part.
 const (
 	ReadyYes     = "yes"
@@ -53,6 +58,11 @@ type PQReadiness struct {
 	Certificates string   `json:"certificates,omitempty"`
 	Parts        []PQPart `json:"parts"`
 
+	// Fixes says what it takes to make the TLS, SSH and VPN answers "yes":
+	// the kinds (FixSettings, FixSoftware, FixUnknown) among the parts that
+	// count and are not ready. Empty if none of them is not ready.
+	Fixes []string `json:"fixes,omitempty"`
+
 	// Other holds the answers that have no field above, by the Protocol of
 	// their parts: a check added later keeps its answer here.
 	Other map[string]string `json:"other_answers,omitempty"`
@@ -99,6 +109,11 @@ type PQPart struct {
 	PostQuantum string `json:"post_quantum"` // ReadyYes, ReadyNo or ReadyUnknown
 	Why         string `json:"why"`
 
+	// Fix says what it takes to make a part that is not ready ready:
+	// FixSettings or FixSoftware; "" if that cannot be told, or the part
+	// is ready.
+	Fix string `json:"fix,omitempty"`
+
 	// Use says whether it was in use during the scan (UseListening,
 	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told),
 	// and UsedBy by which programs (inuse.go).
@@ -126,3 +141,56 @@ const BundledMark = " (bundled copy)"
 // JudgedByFile are the libraries whose post-quantum answer comes from what
 // the file holds, so they need no version for it.
 var JudgedByFile = map[string]bool{"Mbed TLS": true, "Botan": true, "wolfSSL": true}
+
+// The kinds of change that make a part that is not ready ready (PQPart.Fix
+// and PQReadiness.Fixes).
+const (
+	// FixSettings: the software can do it, and is set not to (or needs a
+	// restart to use what is installed).
+	FixSettings = "settings"
+	// FixSoftware: it needs a newer or different version of the software.
+	FixSoftware = "software"
+	// FixUnknown is used in PQReadiness.Fixes only, for a part whose Fix is "".
+	FixUnknown = "unknown"
+)
+
+// FixText says what the kinds in PQReadiness.Fixes mean; "" for none.
+func FixText(fixes []string) string {
+	has := func(kind string) bool { return slices.Contains(fixes, kind) }
+	known := ""
+	switch {
+	case has(FixSettings) && has(FixSoftware):
+		known = "settings changes and newer software"
+	case has(FixSettings):
+		known = "settings changes only"
+	case has(FixSoftware):
+		known = "newer software"
+	}
+	switch {
+	case !has(FixUnknown):
+		return known
+	case known == "":
+		return "cannot be told"
+	}
+	return strings.TrimSuffix(known, " only") + ", and more that cannot be told"
+}
+
+// FixKinds lists, sorted, the kinds of change the parts that are not ready
+// need, for PQReadiness.Fixes.
+func FixKinds(parts []PQPart) []string {
+	kinds := []string{}
+	for _, part := range parts {
+		if part.PostQuantum != ReadyNo {
+			continue
+		}
+		kind := part.Fix
+		if kind == "" {
+			kind = FixUnknown
+		}
+		if !slices.Contains(kinds, kind) {
+			kinds = append(kinds, kind)
+		}
+	}
+	slices.Sort(kinds)
+	return kinds
+}

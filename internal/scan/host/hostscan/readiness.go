@@ -103,6 +103,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 			part.In = is // not for a certificate in a running container, which has its own
 		}
 	}
+	r.Fixes = fixes(r.Parts, complete)
 	if report.ReadinessFacts != nil {
 		r.Images = imageAnswers(r.Parts, report.ReadinessFacts.Images)
 	}
@@ -160,14 +161,8 @@ func imageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 // on the disk need ("linked") counts, as they can be started at any time.
 // Otherwise every part counts.
 func overall(parts []hostreport.PQPart, protocol string, complete bool) string {
-	someInUse := slices.ContainsFunc(parts, func(p hostreport.PQPart) bool {
-		return p.Protocol == protocol && (p.Use == hostreport.UseListening || p.Use == hostreport.UseRunning || p.Use == hostreport.UseLinked)
-	})
 	yes, no, unknown := 0, 0, 0
-	for _, part := range parts {
-		if part.Protocol != protocol || (complete && someInUse && part.Use == hostreport.UseNotSeen) {
-			continue
-		}
+	for _, part := range counted(parts, protocol, complete) {
 		switch part.PostQuantum {
 		case hostreport.ReadyYes:
 			yes++
@@ -188,6 +183,35 @@ func overall(parts []hostreport.PQPart, protocol string, complete bool) string {
 		return hostreport.ReadyNo // none ready, and some certainly not
 	}
 	return hostreport.ReadyUnknown
+}
+
+// counted gives the parts of one protocol that count towards its answer
+// (see overall).
+func counted(parts []hostreport.PQPart, protocol string, complete bool) []hostreport.PQPart {
+	someInUse := slices.ContainsFunc(parts, func(p hostreport.PQPart) bool {
+		return p.Protocol == protocol && (p.Use == hostreport.UseListening || p.Use == hostreport.UseRunning || p.Use == hostreport.UseLinked)
+	})
+	result := []hostreport.PQPart{}
+	for _, part := range parts {
+		if part.Protocol == protocol && !(complete && someInUse && part.Use == hostreport.UseNotSeen) {
+			result = append(result, part)
+		}
+	}
+	return result
+}
+
+// fixes gathers the kinds of change the parts that are not ready need, of
+// the parts that count towards "harvest now, decrypt later": TLS, SSH and
+// the answers like VPN's. complete is as for overall.
+func fixes(parts []hostreport.PQPart, complete bool) []string {
+	needed := counted(parts, "TLS", complete)
+	needed = append(needed, counted(parts, "SSH", complete)...)
+	for _, s := range list.All().Hosts {
+		if answer := s.ReadinessAnswer(); answer.HarvestNow {
+			needed = append(needed, counted(parts, answer.Protocol, false)...)
+		}
+	}
+	return hostreport.FixKinds(needed)
 }
 
 // stackParts gives the readiness parts of a host subject that is Stacked

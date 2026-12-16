@@ -35,6 +35,8 @@ type IPsecConnection struct {
 	KeyExchange []ikereport.AlgorithmReport `json:"key_exchange"`
 	PostQuantum string                      `json:"post_quantum"` // "yes", "no"
 	Why         string                      `json:"why"`
+	// Fix is as PQPart.Fix; "" in results saved before it was recorded.
+	Fix string `json:"fix,omitempty"`
 }
 
 // WireGuardTunnel is one WireGuard tunnel.

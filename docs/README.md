@@ -1235,6 +1235,24 @@ Where it can be told which machine a server runs on, the two are shown
 together, so "not ready" can be followed to the old software behind it
 (the same matching as in the environment CBOM, below).
 
+**What it takes to fix.** Each machine and container image that is not ready,
+or partly, says what it takes ("To fix"; the `fix` column in CSV, `fixes` in
+JSON), and the report counts the machines that need only settings changed:
+
+| To fix | Meaning |
+| --- | --- |
+| settings changes only | The software can do it and is set not to: a crypto policy, a service's configuration, `KexAlgorithms`, a registry setting, a VPN connection without a pre-shared key. A restart, where programs still run a replaced library, counts here too. |
+| newer software | The library or program has no post-quantum key exchange, so it needs another version. |
+| settings changes and newer software | Some parts need one, some the other. |
+| cannot be told | For example a service that was probed and refused ML-KEM although its library has it, with no setting found to explain it. |
+
+Each reason ends with `[needs a settings change]` or `[needs newer
+software]` where that is known. Only the software that counts towards the
+machine's answer is considered. A "settings changes only" machine may still
+need its services restarted, and a change tried before it is relied on.
+Servers and clients seen over the network have no "To fix": it cannot be told
+from outside, but the machine they run on says, where that is known.
+
 In the text and Markdown reports, servers, clients and container images
 are a table each (name, service, post-quantum answer, reason, and the
 machine it runs on with that machine's answer); each machine has a short
@@ -1252,9 +1270,7 @@ scan) under it: the machine's certificates answer, and a line for each
 certificate with its key and chain answer and the service that uses it,
 running or not. These never change a machine's answer or its reasons. The
 text and Markdown reports list the first five certificates; the other formats list
-them all (`certificates` and `certificate_lines` in CSV and JSON). The
-VPN answer is the last CSV column (`vpn`), so the columns before it stay
-where they were.
+them all (`certificates` and `certificate_lines` in CSV and JSON).
 
 The web page is a single file that opens in any browser without a server
 or internet connection. You can search it, filter by answer or site, and

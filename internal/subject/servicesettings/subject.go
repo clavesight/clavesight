@@ -72,7 +72,11 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 			what = service + " key exchange groups"
 			where = "its own list (" + s.Value + ")"
 		}
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: what, Path: s.File,
+		fix := hostreport.FixSettings
+		if r.NeedsUpgrade {
+			fix = hostreport.FixSoftware
+		}
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: what, Path: s.File, Fix: fix,
 			PostQuantum: hostreport.ReadyNo, Why: where + " " + r.Why + ". To fix: " + r.Fix})
 	}
 	return subject.Settings(parts)

@@ -115,7 +115,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, d := range report.DotNetPrograms {
 		parts = append(parts, subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: ".NET Framework program " + filepath.Base(d.Path),
-			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why}, File: d.Path})
+			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why, Fix: hostreport.FixSettings}, File: d.Path})
 	}
 	return parts
 }

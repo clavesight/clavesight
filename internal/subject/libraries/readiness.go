@@ -60,11 +60,14 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case library.UpstreamVersion == "" && !hostreport.JudgedByFile[library.Name]:
 			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "version not known"
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
-			part.PostQuantum, part.Why = hostreport.ReadyNo, noMLKEMWhy(library)
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, noMLKEMWhy(library), hostreport.FixSoftware
 		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).allowed:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why, hostreport.FixSettings
 		case inLibraryFolder && library.Name == "OpenSSL" && fipsOn && usesFIPSProvider(report, library):
 			part.PostQuantum, part.Why = fipsProviderAnswer(report, library)
+			if part.PostQuantum == hostreport.ReadyNo {
+				part.Fix = hostreport.FixSoftware
+			}
 		default:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"
 			if inLibraryFolder && followsPolicy(report, library) {
@@ -87,9 +90,9 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", Path: library.Path, PostQuantum: hostreport.ReadyNo,
 			What: hostreport.VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
-			Why:  "this client has no post-quantum key exchange"}, File: library.Path}
+			Why:  "this client has no post-quantum key exchange", Fix: hostreport.FixSoftware}, File: library.Path}
 		if len(library.Capabilities) > 0 {
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "has "+strings.Join(library.Capabilities, " and ")+" key exchange"
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyYes, "has "+strings.Join(library.Capabilities, " and ")+" key exchange", ""
 		}
 		parts = append(parts, part)
 	}
@@ -104,7 +107,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case slices.Contains(library.Capabilities, "ML-KEM"):
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"+rustlsProvider(library, ", through ")
 		case len(library.Primitives) > 0:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "no ML-KEM"+rustlsProvider(library, ", with ")
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "no ML-KEM"+rustlsProvider(library, ", with "), hostreport.FixSoftware
 		default:
 			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "cannot tell"+rustlsProvider(library, ": built ")
 		}
@@ -125,9 +128,9 @@ func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("libssh", library.UpstreamVersion), Path: library.Path}, File: library.Path}
 		switch {
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "libssh has post-quantum key exchange only from 0.12"
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "libssh has post-quantum key exchange only from 0.12", hostreport.FixSoftware
 		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).allowed:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why, hostreport.FixSettings
 		case report.CryptoPolicy != nil && report.CryptoPolicy.LibsshSet && library.Package != nil:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why
 		default:

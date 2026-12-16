@@ -130,6 +130,9 @@ func clientParts(report *hostreport.Report) []hostreport.PQPart {
 		}
 		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH client", client.Version), Path: client.Path}
 		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
+		if part.PostQuantum == hostreport.ReadyNo {
+			part.Fix = kexFix(client.Version, false)
+		}
 		if client.WindowsBuild {
 			part.What = hostreport.VersionText("Windows OpenSSH client", client.Version)
 			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)

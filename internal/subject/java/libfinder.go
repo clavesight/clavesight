@@ -148,7 +148,7 @@ func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case hostreport.PrimitiveBCTLSLater:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default, after the classical groups"
 		case hostreport.PrimitiveBCTLSWithout:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)"
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)", hostreport.FixSoftware
 			if strings.Contains(hostreport.JavaLibraryPart(l), "fips") {
 				part.Why = "the FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM"
 			}

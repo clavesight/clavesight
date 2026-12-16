@@ -114,6 +114,9 @@ func describeIPsec(c vpnconfig.IKEConnection, fips bool, libreswan string) hostr
 		entry.KeyExchange = append(entry.KeyExchange, ikereport.DescribeKeyExchange(id))
 	}
 	entry.PostQuantum, entry.Why = ipsecAnswer(c, fips, libreswan)
+	if entry.PostQuantum == hostreport.ReadyNo {
+		entry.Fix = ipsecFix(c, fips, libreswan)
+	}
 	return entry
 }
 
@@ -159,6 +162,37 @@ func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer
 		return hostreport.ReadyNo, "offers " + strings.Join(mlkem, ", ") + " in some proposals only, so a peer can agree one without it"
 	}
 	return hostreport.ReadyNo, "no ML-KEM in its proposals"
+}
+
+// ipsecFix says what it takes for a connection that does not require
+// ML-KEM to require it: the cases are ipsecAnswer's. A connection that
+// names ML-KEM, and whose software can use it, needs its settings changed.
+// One that names none may or may not have software that knows it, which is
+// known only for Libreswan, by its version.
+func ipsecFix(c vpnconfig.IKEConnection, fips bool, libreswan string) string {
+	offers := false
+	for _, p := range c.Parsed {
+		offers = offers || p.OffersMLKEM()
+	}
+	isLibreswan := c.Software == "Libreswan" && libreswan != ""
+	switch {
+	case c.Software == "Libreswan" && fips:
+		return "" // in FIPS mode it refuses ML-KEM
+	case isLibreswan && versionBelow(libreswan, 5, 4, 2):
+		return hostreport.FixSoftware
+	case offers || isLibreswan:
+		return hostreport.FixSettings
+	}
+	return ""
+}
+
+// wireGuardFix says what a tunnel that is not ready needs: a pre-shared key,
+// which is a setting.
+func wireGuardFix(answer string) string {
+	if answer == hostreport.ReadyNo {
+		return hostreport.FixSettings
+	}
+	return ""
 }
 
 // describeWireGuard turns a tunnel into its report entry and answer.
@@ -220,13 +254,13 @@ func versionBelow(version string, major, minor, patch int) bool {
 func vpnParts(v *hostreport.VPNSettings) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range v.IPsec {
-		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: c.Software + " connection " + c.Name, Path: c.File, PostQuantum: c.PostQuantum, Why: c.Why})
+		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: c.Software + " connection " + c.Name, Path: c.File, PostQuantum: c.PostQuantum, Why: c.Why, Fix: c.Fix})
 	}
 	for _, t := range v.WireGuard {
 		if t.PostQuantum == "" {
 			continue // no peers: no traffic
 		}
-		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: "WireGuard tunnel " + t.Name + " (" + t.Source + ")", Path: t.File, PostQuantum: t.PostQuantum, Why: t.Why})
+		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: "WireGuard tunnel " + t.Name + " (" + t.Source + ")", Path: t.File, PostQuantum: t.PostQuantum, Why: t.Why, Fix: wireGuardFix(t.PostQuantum)})
 	}
 	for _, path := range v.NotRead {
 		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: "VPN settings", Path: path, PostQuantum: hostreport.ReadyUnknown, Why: "not readable: run as root to read them"})

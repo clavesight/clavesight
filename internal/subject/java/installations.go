@@ -255,13 +255,26 @@ func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart 
 		case slices.Contains(j.Capabilities, CapabilityTLSMLKEMBackport):
 			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "X25519MLKEM768 backported into this Java; whether it is on by default is not known"
 		case j.CapabilitiesNote != "":
-			part.PostQuantum, part.Why = hostreport.ReadyNo, j.CapabilitiesNote
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, j.CapabilitiesNote, noteFix(j.CapabilitiesNote)
 		default:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)"
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)", hostreport.FixSoftware
 		}
 		parts = append(parts, subject.StackPart{PQPart: part, File: j.Path, Folder: true})
 	}
 	return parts
+}
+
+// noteFix says what it takes for a Java whose TLS has no ML-KEM, for the
+// reason in note, to have it. "" for FIPS mode, where neither a setting of
+// Java's nor another version of it is known to help.
+func noteFix(note string) string {
+	switch note {
+	case tlsMLKEMNote:
+		return hostreport.FixSettings
+	case groupAbsentNote:
+		return hostreport.FixSoftware
+	}
+	return ""
 }
 
 // Cells gives each installation's COMPLIANCE cell, the same in TLS AND SSH

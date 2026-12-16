@@ -357,6 +357,9 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 			part.What = hostreport.VersionText("Windows OpenSSH server", version)
 			part.PostQuantum, part.Why = windowsKexAnswer(server.KexSetting, version)
 		}
+		if part.PostQuantum == hostreport.ReadyNo {
+			part.Fix = kexFix(version, server.WindowsBuild)
+		}
 		if server.KexSetIn != "" {
 			part.Why += " (set in " + server.KexSetIn + ")"
 		}
@@ -379,7 +382,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 		if allowed {
 			part.PostQuantum, part.Why = hostreport.ReadyYes, why
 		} else {
-			part.PostQuantum, part.Why = hostreport.ReadyNo, why
+			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, why, hostreport.FixSettings
 		}
 		parts = append(parts, part)
 	default:
@@ -393,6 +396,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 				part.PostQuantum, part.Why = hostreport.ReadyYes, "post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)"
 			} else {
 				part.PostQuantum, part.Why = hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
+				part.Fix = kexFix(version, false)
 			}
 			parts = append(parts, part)
 		}

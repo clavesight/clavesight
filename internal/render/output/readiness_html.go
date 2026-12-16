@@ -58,6 +58,7 @@ type readinessSection struct {
 func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 	parsed, err := template.New("report").Funcs(template.FuncMap{
 		"word":  hostreport.AnswerWord,
+		"fix":   hostreport.FixText,
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
 		"own":   func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
 	}).Parse(readinessPage)
@@ -80,9 +81,10 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 
 	var page strings.Builder
 	err = parsed.Execute(&page, map[string]any{
-		"Report": report,
-		"Made":   report.Made.Format("2006-01-02 15:04 UTC"),
-		"Sites":  sites,
+		"Report":       report,
+		"SettingsOnly": estate.SettingsOnly(report.Machines),
+		"Made":         report.Made.Format("2006-01-02 15:04 UTC"),
+		"Sites":        sites,
 		"Sections": []readinessSection{
 			{"Servers", "Server", "Service", "No server scans in the results file.", report.Servers, estate.CountItems(report.Servers)},
 			{"Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not ready.", report.Machines, estate.CountItems(report.Machines)},
