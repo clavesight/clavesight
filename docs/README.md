@@ -936,7 +936,12 @@ the command-line options. A value that contains spaces goes in double quotes, as
 to a slow or distant server without slowing the whole list (`-timeout`).
 `redirect-check=` is `auto`, `on` or `off`, as for `-redirect-check`: use
 `on` for a web server on an unusual port. `quic-check=` is `on` or `off`, as
-for `-quic-check`.
+for `-quic-check`. A mistake in any of these, or in `protocol=`, is
+reported before anything is scanned.
+
+Should a fault in clavesight stop the scan of one server, that server is
+reported as failed with the words "internal error", and the rest of the list
+is still scanned (listening mode likewise goes on to the next client).
 
 `openvpn-key=` is for OpenVPN servers that use `tls-auth` or `tls-crypt`,
 each of which has its own key file, so one `-openvpn-key` for the whole run

@@ -104,6 +104,11 @@ func parseNetFlags(args []string) *netOptions {
 // whichever mode runs: a bad value, two formats, a format the mode does not
 // offer, or a flag that would do nothing. It also sets o.format.
 func (o *netOptions) checkChoices() {
+	// Zero would quietly mean the default, and less than zero would make
+	// every connection time out at once.
+	if o.timeout <= 0 {
+		usageError(fmt.Sprintf("-timeout needs a length of time above zero, such as 10s or 1m30s, not %v", o.timeout))
+	}
 	switch o.redirectCheck {
 	case scanner.RedirectAuto, scanner.RedirectOn, scanner.RedirectOff:
 	default:

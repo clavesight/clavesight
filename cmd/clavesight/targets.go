@@ -40,8 +40,10 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/util/crash"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -171,6 +173,11 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 			case !isSetting:
 				address = append(address, field)
 			case setting == "protocol":
+				// Checked now, so that a misspelling is not found only when
+				// this line's turn comes, after the lines before it.
+				if value != "" && !slices.Contains(scanner.AllProtocols(), value) {
+					return nil, fmt.Errorf("%s line %d: unknown protocol %q (use one of: %s)", name, number, value, strings.Join(scanner.AllProtocols(), ", "))
+				}
 				t.Protocol = value
 			case setting == "sni":
 				t.ServerName = value
@@ -304,7 +311,7 @@ func scanTargets(targets []target, template scanner.Options, parallel int, done 
 			defer finished.Done()
 			for place := range work {
 				t := targets[place]
-				report, err := scanner.Scan(targetOptions(template, t))
+				report, err := scanOne(targetOptions(template, t))
 
 				oneAtATime.Lock()
 				done(place, t, report, err)
@@ -318,6 +325,18 @@ func scanTargets(targets []target, template scanner.Options, parallel int, done 
 	}
 	close(work)
 	finished.Wait()
+}
+
+// scan is scanner.Scan. (A variable so that a test can make it fail.)
+var scan = scanner.Scan
+
+// scanOne scans one target of a list. A fault in the scanner becomes that
+// target's error, and the rest of the list is still scanned.
+func scanOne(options scanner.Options) (report *netreport.Server, err error) {
+	if fault := crash.Catch(func() { report, err = scan(options) }); fault != nil {
+		return nil, fault
+	}
+	return report, err
 }
 
 // targetName writes a target for messages, for example "example.com port 443".
