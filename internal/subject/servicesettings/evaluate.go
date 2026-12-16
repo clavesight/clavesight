@@ -52,6 +52,9 @@ func restriction(s hostreport.ServiceSetting) (why, fix string) {
 	if why, fix, known := haproxyRestriction(s); known {
 		return why, fix
 	}
+	if why, fix, known := eximRestriction(s); known {
+		return why, fix
+	}
 	if why, fix, known := databaseRestriction(s); known {
 		return why, fix
 	}
@@ -61,7 +64,7 @@ func restriction(s hostreport.ServiceSetting) (why, fix string) {
 	const groupFix = "add X25519MLKEM768 (or SecP256r1MLKEM768) to it, or remove the line"
 	const versionFix = "allow TLSv1.3, or remove the line"
 	switch name {
-	case "ssl_ecdh_curve", "ssl_curve_list", "groups", "curves":
+	case "ssl_ecdh_curve", "ssl_curve_list", "groups", "curves", "tlsecdhcurve", "tlsecname", "olctlsecname":
 		if !allowsMLKEM(value) {
 			return "allows no ML-KEM group", groupFix
 		}
@@ -69,7 +72,7 @@ func restriction(s hostreport.ServiceSetting) (why, fix string) {
 		if !slices.ContainsFunc(strings.Fields(value), func(v string) bool { return strings.EqualFold(v, "TLSv1.3") }) {
 			return "switches TLS 1.3 off, which post-quantum key exchange needs", versionFix
 		}
-	case "sslprotocol":
+	case "sslprotocol", "tlsprotocol":
 		if !slices.Contains(apacheVersions(value), "TLSv1.3") {
 			return "switches TLS 1.3 off, which post-quantum key exchange needs", versionFix
 		}
@@ -108,7 +111,8 @@ func apacheVersions(value string) []string {
 		remove := strings.HasPrefix(word, "-")
 		word = strings.TrimLeft(word, "+-")
 		names := []string{word}
-		if strings.EqualFold(word, "all") {
+		// ProFTPD's "SSLv23" means every version too.
+		if strings.EqualFold(word, "all") || strings.EqualFold(word, "sslv23") {
 			names = apacheAll
 		}
 		for _, name := range names {
@@ -135,8 +139,10 @@ func versionsNamed(s hostreport.ServiceSetting) []string {
 	switch s.Name {
 	case "ssl_protocols":
 		words = strings.Fields(s.Value)
-	case "sslprotocol":
+	case "sslprotocol", "tlsprotocol":
 		words = apacheVersions(s.Value)
+	case "tlsprotocolmin", "olctlsprotocolmin":
+		words = []string{openldapVersions[s.Value]}
 	case "tls_version":
 		words = strings.Split(s.Value, ",")
 	case "ssl_min_protocol_version":

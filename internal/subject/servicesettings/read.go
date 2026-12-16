@@ -63,6 +63,7 @@ func Read(root string) []hostreport.ServiceSetting {
 	}
 	for _, read := range []func(string) []hostreport.ServiceSetting{
 		readPostgreSQL, readMySQL, readPostfix, readDovecot, readHAProxy,
+		readExim, readProFTPD, readOpenLDAP,
 	} {
 		found = append(found, read(root)...)
 	}
