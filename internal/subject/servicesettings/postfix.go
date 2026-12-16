@@ -28,6 +28,11 @@ var postfix = service{
 	names:       []string{serviceconf.Postfix.Name},
 	read:        readPostfix,
 	restriction: postfixRestriction,
+	// Before 3.10 only releases that can be given empty lists have a way.
+	needsUpgrade: func(s hostreport.ServiceSetting) bool {
+		minor, patch, known := versionNumbers(s.Version)
+		return s.Name == postfixCurves && known && minor < 10 && !emptyListsWork(minor, patch)
+	},
 	versions: func(s hostreport.ServiceSetting) []string {
 		if strings.HasSuffix(s.Name, "_protocols") {
 			return postfixNamed(s.Value)
