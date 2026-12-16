@@ -35,7 +35,7 @@ const (
 // keyExchangeSize returns the public value size for a group, or 0 if the
 // group is not one we know.
 func keyExchangeSize(group uint16) int {
-	a, found := ikereport.FindAlgorithm(ikereport.KeyExchangeGroups, group, 0)
+	a, found := ikereport.FindAlgorithm(ikereport.FirstExchanges(), group, 0)
 	if !found {
 		return 0
 	}

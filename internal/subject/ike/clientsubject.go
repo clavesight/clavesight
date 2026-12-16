@@ -103,9 +103,14 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 	}
 }
 
-// requiresPostQuantum says whether a proposal has an ML-KEM exchange that
-// is not optional.
+// requiresPostQuantum says whether a proposal cannot be used without
+// ML-KEM: every first exchange it offers is ML-KEM, or it has an additional
+// ML-KEM exchange that is not optional.
 func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
+	classical := slices.ContainsFunc(proposal.KeyExchange, func(a ikereport.AlgorithmReport) bool { return !pqc.HasKEM(a.Primitives) })
+	if len(proposal.KeyExchange) > 0 && !classical {
+		return true
+	}
 	for _, round := range proposal.AdditionalKeyExchanges {
 		if round.Optional {
 			continue
@@ -135,11 +140,13 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	}
 	names, required := []string{}, true
 	for _, proposal := range ike.Proposals {
+		offered := append([]ikereport.AlgorithmReport{}, proposal.KeyExchange...)
 		for _, round := range proposal.AdditionalKeyExchanges {
-			for _, algorithm := range round.Algorithms {
-				if pqc.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
-					names = append(names, algorithm.Name)
-				}
+			offered = append(offered, round.Algorithms...)
+		}
+		for _, algorithm := range offered {
+			if pqc.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
+				names = append(names, algorithm.Name)
 			}
 		}
 		required = required && requiresPostQuantum(&proposal)

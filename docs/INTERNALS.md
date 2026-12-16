@@ -150,8 +150,8 @@ for each host key type fetches the host keys.
 Only the first, unencrypted exchange is used. clavesight proposes an
 algorithm together with a key for a *different* group. A reply of "wrong
 key" means the algorithm is accepted, and "no proposal chosen" means it is
-not. So no real keys are made and the server keeps no state. ML-KEM in an
-additional exchange is tested the same way. If it is accepted, one more
+not. So no real keys are made and the server keeps no state. ML-KEM is
+tested the same way, as the first exchange and as an additional one. If it is accepted, one more
 offer of the groups without it shows whether it is required: only an
 explicit refusal counts, so a lost reply never makes a server look
 protected.

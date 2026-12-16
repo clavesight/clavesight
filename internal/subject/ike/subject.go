@@ -8,6 +8,7 @@ package ike
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -100,8 +101,8 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ike := report.IKE
 	names := []string{}
-	for _, algorithm := range ike.PostQuantumKeyExchange {
-		if pqc.HasKEM(algorithm.Primitives) {
+	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, ike.PostQuantumKeyExchange...), ike.KeyExchange...) {
+		if pqc.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
 			names = append(names, algorithm.Name)
 		}
 	}
@@ -166,7 +167,7 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 	// The post-quantum exchange is listed first, as the best comes first
 	// in the other reports.
 	d.Section("KEY EXCHANGE", "")
-	if len(ike.PostQuantumKeyExchange) > 0 {
+	if acceptsMLKEM(ike) {
 		required := "not determined"
 		if ike.PostQuantumRequired != nil {
 			required = d.YesNo(*ike.PostQuantumRequired)
@@ -175,7 +176,7 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 	}
 	d.Subheading("Additional key exchange (post-quantum)")
 	d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.PostQuantumKeyExchange, v, ikereport.PartPostQuantumKeyExchange))
-	d.Subheading("Diffie-Hellman groups")
+	d.Subheading("First key exchange")
 	d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.KeyExchange, v, ikereport.PartKeyExchange))
 	layout.IKEAlgorithmSection(d, "ENCRYPTION", ike.Encryption, v, ikereport.PartEncryption)
 	layout.IKEAlgorithmSection(d, "PRF (key derivation)", ike.PRF, v, ikereport.PartPRF)
