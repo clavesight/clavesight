@@ -55,11 +55,22 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	for _, r := range Restrictions(report) {
+		if !r.Counts() {
+			continue
+		}
 		s := r.Setting
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: s.Service + " setting " + s.Name, Path: s.File,
-			PostQuantum: hostreport.ReadyNo,
-			Why: "line " + strconv.Itoa(s.Line) + " (" + s.Name + " " + s.Value + ") " + r.Why +
-				". To fix: " + r.Fix})
+		where := "line " + strconv.Itoa(s.Line) + " (" + s.Name + " " + s.Value + ")"
+		if s.Default {
+			where = s.Name + " is not set (" + s.Value + ")"
+		}
+		service := strings.TrimSpace(s.Service + " " + s.Version)
+		what := service + " setting " + s.Name
+		if s.Name == builtInGroups {
+			what = service + " key exchange groups"
+			where = "its own list (" + s.Value + ")"
+		}
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: what, Path: s.File,
+			PostQuantum: hostreport.ReadyNo, Why: where + " " + r.Why + ". To fix: " + r.Fix})
 	}
 	return subject.Settings(parts)
 }
@@ -77,9 +88,30 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		for _, version := range versionsNamed(s) {
 			verdict := c.ClassifyAs(subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
 			f.Judge(partVersion, version, verdict)
-			f.NoteAbout(titleStart+s.Service+" at "+s.File+" line "+strconv.Itoa(s.Line), "Protocol version "+version, verdict)
+			if !s.LocalOnly {
+				f.NoteAbout(titleStart+s.Service+" at "+Where(s), "Protocol version "+version, verdict)
+			}
 		}
 	}
+}
+
+// SettingName names a setting for a reader.
+func SettingName(s hostreport.ServiceSetting) string {
+	switch {
+	case s.Name == builtInGroups:
+		return "its built-in key exchange groups"
+	case s.Default:
+		return s.Name + " (not set)"
+	}
+	return s.Name
+}
+
+// Where is the file, and the line if the setting is in it.
+func Where(s hostreport.ServiceSetting) string {
+	if s.Default {
+		return s.File
+	}
+	return s.File + " line " + strconv.Itoa(s.Line)
 }
 
 // partVersion names the verdicts on the versions in the report's verdicts.
@@ -91,19 +123,33 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		return
 	}
 	d.Heading("SERVICE TLS SETTINGS")
-	d.Explain("What the configuration of installed services says about TLS. A setting that is not listed is left to the TLS library.")
+	d.Explain("What the configuration of installed services says about TLS. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
 	effects := map[string]string{}
+	key := func(s hostreport.ServiceSetting) string { return Where(s) + " " + s.Name }
 	for _, r := range Restrictions(report) {
-		effects[r.Setting.File+":"+strconv.Itoa(r.Setting.Line)] = r.Why
+		effects[key(r.Setting)] = r.Why
+		if !r.Counts() {
+			effects[key(r.Setting)] += " (local connections only, so not counted)"
+		}
 	}
 	rows := [][]string{{"SERVICE", "SETTING", "VALUE", "EFFECT ON POST-QUANTUM", "WHERE"}}
 	for _, s := range report.ServiceSettings {
-		where := s.File + ":" + strconv.Itoa(s.Line)
-		effect := effects[where]
+		effect := effects[key(s)]
 		if effect == "" {
 			effect = "none seen"
 		}
-		rows = append(rows, []string{s.Service, s.Name, s.Value, effect, where})
+		service, value := s.Service, s.Value
+		if s.Version != "" {
+			service += " " + s.Version
+		}
+		name := s.Name
+		switch {
+		case s.Name == builtInGroups:
+			name, value = "(none: built in)", s.Value
+		case s.Default:
+			value = "(not set) " + value
+		}
+		rows = append(rows, []string{service, name, value, effect, Where(s)})
 	}
 	d.HeadedTable(2, rows)
 	ours := []string{}

@@ -110,6 +110,12 @@ func (l Layout) Open(root string) []*Config {
 	return configs
 }
 
+// File is the configuration that starts at one named file, for a file the
+// service reads without being told to (PostgreSQL's postgresql.auto.conf).
+func (l Layout) File(root, path string) *Config {
+	return &Config{Main: path, Base: filepath.ToSlash(filepath.Dir(path)), root: root, layout: l, seen: map[string]bool{}}
+}
+
 // Read reads the main file and the files it includes, and calls visit once
 // for each file read, with that file's lines. A file is visited after the
 // files it includes, unless the layout has IncludesLast.
