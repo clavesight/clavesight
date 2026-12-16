@@ -396,7 +396,7 @@ on the port number, or the server uses an unusual port, give
 | Oracle Net (detection only) | `oracle` | on port 1521 |
 | PPTP VPN (detection only) | `pptp` | on port 1723 |
 | VNC remote desktop | `vnc` | yes; silent servers on ports 5900 to 5909 |
-| OpenVPN (UDP or TCP) | `openvpn` | on port 1194 |
+| OpenVPN (UDP or TCP) | `openvpn` | on port 1194. If nothing there answers as OpenVPN, the server is detected as on any other port, unless `-openvpn-key` was given |
 
 Some notes:
 
