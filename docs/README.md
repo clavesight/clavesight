@@ -1088,9 +1088,10 @@ The format is chosen so that the file is safe to carry around:
   without clavesight.
 - **Old files stay readable.** A new version of clavesight reads the files
   every earlier release wrote, and older versions read newer files as well
-  as they can. If a file was written in a newer format than the version
-  reading it knows, `-from` says so in a warning: use the newest
-  clavesight to read a file that several versions have added to. Version
+  as they can. From v0.5.0, if a file was written in a newer format, or
+  holds something the version reading it does not know, `-from` says so in
+  a warning: use the newest clavesight to read a file that several versions
+  have added to. Version
   0.4.0 reading a newer file cannot answer for a machine: it says the
   machine was "scanned by an older version" and asks for another scan,
   when what is needed is a newer clavesight to read the file.
