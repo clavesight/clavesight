@@ -370,7 +370,10 @@ ports it listens on (TCP). On Linux this comes from `/proc`, on FreeBSD
 from `procstat` and `sockstat`, and on Windows from the system's process
 and connection tables. Command lines are never read. Windows protects some
 processes even from an administrator: the files they have loaded are not
-known, but their names and ports are.
+known, but their names and ports are. A scan without root still lists every
+listening port. FreeBSD names the program of each; Linux does not say which
+process another user's port belongs to, so it is shown as "unknown program"
+and is connected to only if its number is well known.
 
 ### The link check
 

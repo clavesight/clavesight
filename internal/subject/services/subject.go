@@ -17,6 +17,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -243,8 +244,16 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	for _, reason := range reasons {
 		d.Note("Not checked: " + strings.Join(skipped[reason], ", ") + ": " + reason + ".")
 	}
+	if report.Machine.Administrator != "yes" && slices.ContainsFunc(check.Services, unnamed) {
+		d.Note("Run as root to name the unknown programs: without a name, only well-known port numbers are connected to.")
+	}
 	listFindings(d, "Non-compliant:", v.NonCompliant)
 	listFindings(d, "Not covered by the policy:", v.NotCovered)
+}
+
+// unnamed says whether the program listening on the port could not be told.
+func unnamed(s hostreport.Service) bool {
+	return slices.Contains(s.Programs, processreport.UnknownProgram)
 }
 
 // listFindings lists those of the machine's findings that are about a

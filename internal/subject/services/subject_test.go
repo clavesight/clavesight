@@ -63,6 +63,22 @@ func TestTargetsUnreadProcesses(t *testing.T) {
 	}
 }
 
+// MySQL's port is left alone off loopback when the program is not known.
+func TestTargetsUnknownProgram(t *testing.T) {
+	processes := processreport.Result{Unread: []processreport.Process{{
+		Program: processreport.UnknownProgram, Ports: []int{443, 3306, 8443, 9999},
+		Addresses: map[int]string{3306: "192.0.2.1"},
+	}}}
+	got := []string{}
+	for _, s := range (Subject{}).Targets(processes) {
+		got = append(got, s.Protocol+s.NotChecked)
+	}
+	want := []string{"tls", wouldBeBanned, "tls", notRecognised}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
 // accepting is a TLS result with TLS 1.3 and one key exchange group.
 func accepting(group string, primitives ...string) *tlsreport.Report {
 	return &tlsreport.Report{

@@ -29,14 +29,19 @@ type Process struct {
 	Addresses map[int]string
 }
 
+// UnknownProgram stands for the program of a listening port whose owner
+// could not be told.
+const UnknownProgram = "unknown program"
+
 // Result is what could be seen.
 type Result struct {
 	Processes []Process
 
-	// Unread lists the processes that listen on a port but whose files
-	// could not be read (those counted by Hidden and Protected), so that
-	// their ports are still reported. Only Program, which is the file name
-	// without its folder, Ports and Addresses are set. Windows only.
+	// Unread lists what listens on a port but is not in Processes, because
+	// its files could not be read, so that the port is still reported. Only
+	// Program, Ports and Addresses are set. Program is a name without a
+	// folder, or UnknownProgram where the system does not say which process
+	// a port belongs to (Linux, without root).
 	Unread []Process
 
 	// KernelPorts are the ports Windows itself listens on (HTTP.sys, which

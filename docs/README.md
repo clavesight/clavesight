@@ -1444,7 +1444,10 @@ switch post-quantum key exchange off in its own settings, or be a version
 that cannot use it. With `-probe-services`, clavesight also connects to the
 services listening on the machine, from the machine itself, and records what
 each accepts. It works on Linux, FreeBSD and Windows. Run it as root or
-administrator, or it cannot see every listening program.
+administrator. Without that, every listening port is still listed, but
+Linux does not say which program another user's port belongs to. It is shown
+as "unknown program", and is connected to only if its port number is a well
+known one.
 
 The **listening services** section has a row for each service that answered:
 its port, program, TLS versions, TLS 1.3 key exchange groups and whether it

@@ -116,7 +116,7 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 		switch protocol, known := portProtocols[port]; {
 		case port == 80:
 			target.NotChecked = plainHTTP
-		case blocksAddresses(l.programs) && !net.ParseIP(address).IsLoopback():
+		case blocksAddresses(port, l.programs) && !net.ParseIP(address).IsLoopback():
 			// A server open on every address is reached on loopback,
 			// which it does not count.
 			target.NotChecked = wouldBeBanned
@@ -134,11 +134,12 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 
 // blocksAddresses says whether one of the programs shuts out an address
 // after enough connections that stop short, as a probe's do (seen with
-// MariaDB: "Host is blocked because of many connection errors").
-func blocksAddresses(programs []string) bool {
+// MariaDB: "Host is blocked because of many connection errors"). An unknown
+// program on MySQL's port is taken to be one of them.
+func blocksAddresses(port int, programs []string) bool {
 	return slices.ContainsFunc(programs, func(p string) bool {
 		name := programName(p)
-		return name == "mysqld" || name == "mariadbd"
+		return name == "mysqld" || name == "mariadbd" || port == 3306 && p == processreport.UnknownProgram
 	})
 }
 

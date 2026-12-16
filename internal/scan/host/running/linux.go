@@ -20,6 +20,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 )
 
 // deleted is what Linux adds to the path of a file that has been replaced
@@ -51,7 +53,35 @@ func Read() (Result, error) {
 		}
 		readProcess(folder, listening, &result)
 	}
+	result.Unread = unclaimed(listening, result.Processes)
 	return result, nil
+}
+
+// unclaimed gathers the listening ports that no process read has open. Only
+// root can see the open files of other users' processes, and the kernel's
+// own listeners (NFS) belong to no process.
+func unclaimed(listening map[string]socket, processes []Process) []Process {
+	claimed := map[int]bool{}
+	for _, process := range processes {
+		for _, port := range process.Ports {
+			claimed[port] = true
+		}
+	}
+	unknown := Process{Program: processreport.UnknownProgram}
+	for _, found := range listening {
+		if claimed[found.port] {
+			continue
+		}
+		if !slices.Contains(unknown.Ports, found.port) {
+			unknown.Ports = append(unknown.Ports, found.port)
+		}
+		unknown.Addresses = noteAddress(unknown.Addresses, found.port, found.address)
+	}
+	if unknown.Ports == nil {
+		return nil
+	}
+	slices.Sort(unknown.Ports)
+	return []Process{unknown}
 }
 
 // ReadContainer lists the programs running in one container: those that

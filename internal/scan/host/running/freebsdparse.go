@@ -4,6 +4,7 @@ package running
 // everywhere, so it can be tested anywhere.
 
 import (
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -38,6 +39,7 @@ func parseFreeBSD(programs, mappings, after, sockets string, self int) Result {
 
 	ports := map[int][]int{}
 	addresses := map[int]map[int]string{}
+	commands := map[int]string{}
 	for _, line := range strings.Split(sockets, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 6 {
@@ -54,6 +56,7 @@ func parseFreeBSD(programs, mappings, after, sockets string, self int) Result {
 		if err != nil || address == "::1" || strings.HasPrefix(address, "127.") {
 			continue
 		}
+		commands[pid] = fields[1]
 		if !slices.Contains(ports[pid], port) {
 			ports[pid] = append(ports[pid], port)
 		}
@@ -85,6 +88,13 @@ func parseFreeBSD(programs, mappings, after, sockets string, self int) Result {
 		}
 		result.Processes = append(result.Processes, Process{
 			Program: strings.Join(fields[3:], " "), Files: files[pid], Ports: ports[pid], Addresses: addresses[pid]})
+		delete(commands, pid) // its ports are listed
+	}
+	// sockstat shows every user's sockets, though procstat may not show the
+	// program, so what is left still has a name and ports.
+	delete(commands, self)
+	for _, pid := range slices.Sorted(maps.Keys(commands)) {
+		result.Unread = append(result.Unread, Process{Program: commands[pid], Ports: ports[pid], Addresses: addresses[pid]})
 	}
 	return result
 }

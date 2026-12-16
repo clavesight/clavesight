@@ -40,3 +40,13 @@ func TestReadFindsParent(t *testing.T) {
 		t.Fatalf("no processes found (pid %d): %+v", os.Getpid(), result)
 	}
 }
+
+// sockstat shows every user's sockets, so a port is listed even when
+// procstat does not show the program's files.
+func TestParseFreeBSDUnreadProcess(t *testing.T) {
+	result := parseFreeBSD("  PID COMM  OSREL PATH\n 20 httpd 1501000 -\n", "", "",
+		"USER COMMAND PID FD PROTO LOCAL FOREIGN\nwww httpd 20 3 tcp4 *:443 *:*\nroot own 99 3 tcp4 *:80 *:*\n", 99)
+	if len(result.Unread) != 1 || result.Unread[0].Program != "httpd" || !slices.Equal(result.Unread[0].Ports, []int{443}) {
+		t.Errorf("got %+v", result.Unread)
+	}
+}

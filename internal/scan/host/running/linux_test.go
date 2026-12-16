@@ -4,6 +4,8 @@ package running
 
 import (
 	"bufio"
+	"net"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -26,5 +28,23 @@ func TestLoadedFilesCopies(t *testing.T) {
 	if copies["/usr/lib/libcrypto.so.3"] != "/proc/42/map_files/7f1c2c000000-7f1c2c086000" ||
 		copies["/opt/my dir/libgnutls.so.30"] != "/proc/42/map_files/7f1c2d000000-7f1c2d100000" {
 		t.Errorf("copies: %v", copies)
+	}
+}
+
+// Without root the open files of other users' processes cannot be read, so
+// their ports belong to no process: they must be listed all the same.
+func TestUnclaimedPorts(t *testing.T) {
+	listening := map[string]socket{
+		"1": {443, net.ParseIP("0.0.0.0")},
+		"2": {443, net.ParseIP("::")},
+		"3": {25, net.ParseIP("192.0.2.1")},
+		"4": {8080, net.ParseIP("0.0.0.0")},
+	}
+	got := unclaimed(listening, []Process{{Ports: []int{8080}}})
+	if len(got) != 1 || !slices.Equal(got[0].Ports, []int{25, 443}) || got[0].Addresses[25] != "192.0.2.1" {
+		t.Errorf("got %+v", got)
+	}
+	if got := unclaimed(listening, []Process{{Ports: []int{25, 443, 8080}}}); got != nil {
+		t.Errorf("all claimed: got %+v", got)
 	}
 }
