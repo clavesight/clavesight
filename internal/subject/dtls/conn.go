@@ -356,7 +356,9 @@ func (c *conn) measureRoundTrip() {
 		return
 	}
 	c.measured = true
-	taken := time.Since(c.sentFresh)
+	// Windows' clock can show that a very quick reply took no time at all,
+	// and 0 means "not measured", so it counts as at least a millisecond.
+	taken := max(time.Since(c.sentFresh), time.Millisecond)
 	if known := c.roundTrip.Load(); known == 0 || int64(taken) < known {
 		c.roundTrip.Store(int64(taken))
 	}

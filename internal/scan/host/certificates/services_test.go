@@ -3,6 +3,7 @@ package certificates
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -293,6 +294,9 @@ func TestNetworkServices(t *testing.T) {
 // TestLinksInsideTheRoot: in a container's file system a link starting with
 // "/" means the container's own file (a Docker secret), not this machine's.
 func TestLinksInsideTheRoot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links starting with / in another system's files are followed only where such files are scanned, not on Windows")
+	}
 	root := t.TempDir()
 	write(t, root, "/etc/nginx/nginx.conf", []byte("ssl_certificate /etc/nginx/ssl/cert.pem;\nssl_certificate_key /etc/nginx/ssl/key.pem;\n"))
 	write(t, root, "/run/secrets/cert", certPEM(t, "secret.example.test", false))

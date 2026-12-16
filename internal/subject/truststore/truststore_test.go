@@ -198,7 +198,7 @@ func TestRubyGemsCertificates(t *testing.T) {
 // it is a symbolic link to the store's file, and a copy when it is a file
 // of its own with the same certificates.
 func TestMarkLinks(t *testing.T) {
-	root := t.TempDir()
+	root := longTempDir(t)
 	os.MkdirAll(filepath.Join(root, "etc"), 0o755)
 	os.WriteFile(filepath.Join(root, "etc", "store.pem"), []byte("x"), 0o644)
 	os.WriteFile(filepath.Join(root, "etc", "copy.pem"), []byte("x"), 0o644)

@@ -96,6 +96,9 @@ func write(t *testing.T, path, text string) {
 // and a DEFAULT crypto policy that still allows SHA-1 signatures and sets
 // no groups. (Packages are not read: the sample has no rpm database.)
 func TestScanSampleRHEL8(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the sample is a Linux machine; a Windows build also reads this machine's registry and certificate stores")
+	}
 	if !libsubject.ReadsFolders() {
 		t.Skip("library folders are not searched on " + runtime.GOOS)
 	}
@@ -242,6 +245,9 @@ func TestScanSampleRHELFIPS(t *testing.T) {
 // TestScanSampleDiskSearch runs the disk search over a sample folder holding
 // copies bundled with an application in /opt.
 func TestScanSampleDiskSearch(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the sample is a Linux machine; on Windows the disk search looks at whole drives")
+	}
 	if !libsubject.ReadsFolders() {
 		t.Skip("the sample layout is a Linux one")
 	}

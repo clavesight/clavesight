@@ -1,0 +1,4 @@
+# Keep every file exactly as committed, with no changing of line endings.
+# Git for Windows would otherwise turn them into Windows ones on checkout,
+# which would change the test data that the tests compare byte for byte.
+* -text
