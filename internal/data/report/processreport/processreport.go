@@ -33,6 +33,12 @@ type Process struct {
 type Result struct {
 	Processes []Process
 
+	// Unread lists the processes that listen on a port but whose files
+	// could not be read (those counted by Hidden and Protected), so that
+	// their ports are still reported. Only Program, which is the file name
+	// without its folder, Ports and Addresses are set. Windows only.
+	Unread []Process
+
 	// KernelPorts are the ports Windows itself listens on (HTTP.sys, which
 	// IIS and others use, is in the kernel's "System" process 4, which is
 	// not a program and so not in Processes).

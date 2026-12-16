@@ -43,6 +43,10 @@ func Read() (Result, error) {
 			} else if !errors.Is(err, windows.ERROR_INVALID_PARAMETER) { // it has ended
 				result.Hidden++
 			}
+			// Its ports are known even so, and so is its name.
+			if len(ports[pid]) > 0 && !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+				result.Unread = append(result.Unread, Process{Program: windows.UTF16ToString(entry.ExeFile[:]), Ports: ports[pid], Addresses: addresses[pid]})
+			}
 			continue
 		}
 		// The first module is the program itself.

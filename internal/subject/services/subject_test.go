@@ -45,6 +45,24 @@ func TestTargets(t *testing.T) {
 	}
 }
 
+// Windows lets nobody read a protected process, and only an administrator
+// read most others: their ports are still listed, and judged by the port
+// number and the program's name.
+func TestTargetsUnreadProcesses(t *testing.T) {
+	processes := processreport.Result{Unread: []processreport.Process{
+		{Program: "svchost.exe", Ports: []int{3389}},
+		{Program: "wininit.exe", Ports: []int{49665}},
+	}}
+	got := []string{}
+	for _, s := range (Subject{}).Targets(processes) {
+		got = append(got, strings.Join(s.Programs, "+")+" "+s.Protocol+s.NotChecked)
+	}
+	want := []string{"svchost.exe rdp", "wininit.exe " + notRecognised}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
 // accepting is a TLS result with TLS 1.3 and one key exchange group.
 func accepting(group string, primitives ...string) *tlsreport.Report {
 	return &tlsreport.Report{

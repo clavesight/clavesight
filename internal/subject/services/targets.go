@@ -86,7 +86,8 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 			l.paths = append(l.paths, path)
 		}
 	}
-	for _, process := range processes.Processes {
+	// A process that could not be read still has a name and ports.
+	for _, process := range slices.Concat(processes.Processes, processes.Unread) {
 		for _, port := range process.Ports {
 			add(port, process.Addresses[port], filepath.Base(process.Program), process.Program)
 		}

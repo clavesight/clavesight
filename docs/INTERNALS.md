@@ -368,7 +368,9 @@ and runtime is therefore marked with how it is used, from two separate checks:
 The running programs are listed, with the files each has loaded and the
 ports it listens on (TCP). On Linux this comes from `/proc`, on FreeBSD
 from `procstat` and `sockstat`, and on Windows from the system's process
-and connection tables. Command lines are never read.
+and connection tables. Command lines are never read. Windows protects some
+processes even from an administrator: the files they have loaded are not
+known, but their names and ports are.
 
 ### The link check
 
