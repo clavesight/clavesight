@@ -32,6 +32,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/util/crash"
 	"net"
 	"slices"
 	"strings"
@@ -223,8 +224,14 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 			continue
 		}
 		failures = 0
-		report := handleClient(conn, listener.Addr().String(), listeningPort, options)
-		report.Verdicts = options.Policy.JudgeClient(report)
+		var report *netreport.Client
+		fault := crash.Catch(func() {
+			report = handleClient(conn, listener.Addr().String(), listeningPort, options)
+			report.Verdicts = options.Policy.JudgeClient(report)
+		})
+		if fault != nil {
+			report = faultReport(listener.Addr().String(), conn.RemoteAddr(), options.Policy, fault)
+		}
 		conn.Close()
 		if err := handle(report); err != nil {
 			return err
@@ -244,6 +251,15 @@ func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Polic
 	if host, port, err := net.SplitHostPort(client.String()); err == nil {
 		report.Client = netreport.ClientAddress{IPAddress: host, Port: port}
 	}
+	return report
+}
+
+// faultReport is the report on a client whose reading hit a fault in the
+// scanner: it says so, and listening goes on.
+func faultReport(listeningOn string, client net.Addr, securityPolicy *policy.Policy, fault error) *netreport.Client {
+	report := newReport(listeningOn, client, securityPolicy)
+	report.Problems = append(report.Problems, fault.Error())
+	report.Verdicts = securityPolicy.JudgeClient(report)
 	return report
 }
 
@@ -427,7 +443,11 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		report := newReport(conn.LocalAddr().String(), client, options.Policy)
 		report.Protocol = listener.Name()
 		report.ProtocolDetection = how
-		reply := listener.ReadDatagram(report, datagram)
+		var reply []byte
+		if fault := crash.Catch(func() { reply = listener.ReadDatagram(report, datagram) }); fault != nil {
+			report = faultReport(conn.LocalAddr().String(), client, options.Policy, fault)
+			report.Protocol, report.ProtocolDetection = listener.Name(), how
+		}
 		if reply != nil {
 			_, _ = conn.WriteTo(reply, client)
 		}
