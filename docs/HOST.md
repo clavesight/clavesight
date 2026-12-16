@@ -576,6 +576,9 @@ OpenSSL's: on AlmaLinux 10 FIPS libssh allows `mlkem768x25519-sha256` and
 the OpenSSH server does not. The lists, and the OpenSSH client's, are shown
 and classified with the rest of the policy.
 
+**Botan 3.6** has ML-KEM but does not offer it unless the program using it
+asks, so it reads "unknown"; 3.7.0 and later offer it.
+
 **GnuTLS offers ML-KEM only when a setting asks for it.** Its default
 priorities in 3.8.8 to 3.8.14 name no ML-KEM group. Red Hat's and Fedora's
 crypto policy adds them. Without a crypto policy, the system's GnuTLS is

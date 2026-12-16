@@ -244,3 +244,17 @@ func TestReadinessGnuTLSWithoutPolicy(t *testing.T) {
 		t.Errorf("got %s (fix %q), want %s", got, r.Parts[0].Fix, want)
 	}
 }
+
+// TestReadinessBotanNotByDefault: Botan 3.6 has ML-KEM but its default
+// policy does not offer it; 3.7.0 does.
+func TestReadinessBotanNotByDefault(t *testing.T) {
+	report := &hostreport.Report{Libraries: []hostreport.Library{
+		{Name: "Botan", UpstreamVersion: "3.6.1", Path: "/usr/lib/libbotan-3.so.6", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+		{Name: "Botan", UpstreamVersion: "3.7.0", Path: "/usr/lib/libbotan-3.so.7", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+	}}
+	report.PQReadiness = Assess(report)
+	want := "Botan 3.6.1=unknown; Botan 3.7.0=yes"
+	if got := answers(report.PQReadiness); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}

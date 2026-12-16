@@ -80,6 +80,11 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 				part.PostQuantum, part.Why = hostreport.ReadyUnknown,
 					"has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read"
 			}
+		case library.Name == "Botan" && library.UpstreamVersion != "" && !libfiles.AtLeast(library.UpstreamVersion, 3, 7, 0):
+			// Botan 3.6 has the ML-KEM groups, but its default policy
+			// leaves them out until 3.7.0 (source of 3.6.0 and 3.7.0).
+			part.PostQuantum, part.Why = hostreport.ReadyUnknown,
+				"has ML-KEM, but offers it only if the program using it asks"
 		default:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"
 			if inLibraryFolder && followsPolicy(report, library) {
