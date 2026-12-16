@@ -328,3 +328,26 @@ func TestParseSignatureLists(t *testing.T) {
 		t.Error("a list cut short should be an error")
 	}
 }
+
+// Several repositories in one file that share a key are listed in the same
+// order on every run.
+func TestPkgRepositoryOrder(t *testing.T) {
+	root := t.TempDir()
+	conf := ""
+	for _, name := range []string{"e", "b", "d", "a", "c"} {
+		conf += name + ": { signature_type: \"pubkey\", pubkey: \"/usr/local/etc/repo.pub\" }\n"
+	}
+	folder := filepath.Join(root, "usr/local/etc/pkg/repos")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "all.conf"), []byte(conf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for range 20 {
+		keyrings := PkgKeyrings(root, "15.0").Keyrings
+		if len(keyrings) != 1 || strings.Join(keyrings[0].Repositories, " ") != "a b c d e" {
+			t.Fatalf("got %+v", keyrings)
+		}
+	}
+}

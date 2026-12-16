@@ -22,8 +22,10 @@ import (
 	"encoding/pem"
 	"errors"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -45,7 +47,11 @@ func PkgKeyrings(root, version string) PkgRepositories {
 		files, _ := filepath.Glob(filepath.Join(root, pattern))
 		sort.Strings(files)
 		for _, file := range files {
-			for name, values := range readPkgConf(file) {
+			// Sorted, so that the repositories of a key are listed in the
+			// same order on every run.
+			repositories := readPkgConf(file)
+			for _, name := range slices.Sorted(maps.Keys(repositories)) {
+				values := repositories[name]
 				if settings[name] == nil {
 					settings[name] = map[string]string{}
 					order = append(order, name)
