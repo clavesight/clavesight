@@ -51,6 +51,7 @@ func TestParseTargetsMistakes(t *testing.T) {
 	tests := map[string]string{
 		"example.com":                 "line 1",
 		"example.com 443 colour=blue": "unknown setting",
+		"a.example 22 protocol=shh":   "line 1: unknown protocol",
 		"# nothing\n\n":               "no targets",
 		"a.example 443\nb.example":    "line 2",
 	}

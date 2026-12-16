@@ -21,6 +21,7 @@
 package scanner
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -52,6 +53,10 @@ const (
 	// ProtocolDTLS is TLS over UDP (CoAP, some VPN data channels).
 	ProtocolDTLS = netreport.ProtocolDTLS
 )
+
+// errCannotConnect marks the failure to reach a server at all, which decides
+// whether a protocol over UDP is tried instead.
+var errCannotConnect = errors.New("cannot connect")
 
 // AllProtocols lists every value Options.Protocol accepts, for help text.
 func AllProtocols() []string {
@@ -200,7 +205,7 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 	case options.Protocol == ProtocolAuto || options.Protocol == "":
 		protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
 		switch {
-		case err != nil && list.All().CarrierOnFallbackPort(options.Port) != nil && strings.HasPrefix(err.Error(), "cannot connect to"):
+		case err != nil && list.All().CarrierOnFallbackPort(options.Port) != nil && errors.Is(err, errCannotConnect):
 			// Nothing answers over TCP, and this is a port that a
 			// protocol over UDP (DTLS) usually uses.
 			protocol, startTLS = list.All().CarrierOnFallbackPort(options.Port).Protocol(), ""
@@ -387,7 +392,7 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 func detectProtocol(address string, port string, timeout time.Duration) (string, string, string, error) {
 	conn, err := net.DialTimeout("tcp", address, timeout)
 	if err != nil {
-		return "", "", "", fmt.Errorf("cannot connect to %s: %w", address, err)
+		return "", "", "", fmt.Errorf("%w to %s: %w", errCannotConnect, address, err)
 	}
 	defer conn.Close()
 

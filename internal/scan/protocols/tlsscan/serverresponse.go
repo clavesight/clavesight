@@ -100,14 +100,14 @@ type serverResponse struct {
 	ServerKeyExchange []byte
 }
 
-// readServerResponse reads the server's reply until we have all we can use.
-// It returns errRefused if the server refused.
 // maxHandshakeMessage is the largest handshake message we will gather. The
 // length field allows 16 MiB, but even a long certificate chain is far
 // smaller than 1 MiB; a server claiming more is not behaving, and waiting
 // for it would let it make us hold as much memory as it likes.
 const maxHandshakeMessage = 1 << 20
 
+// readServerResponse reads the server's reply until we have all we can use.
+// It returns errRefused if the server refused.
 func readServerResponse(conn net.Conn) (*serverResponse, error) {
 	response := &serverResponse{}
 
