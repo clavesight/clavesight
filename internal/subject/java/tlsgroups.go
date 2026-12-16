@@ -24,10 +24,9 @@ package java
 // hybrid group), December 2026.
 
 import (
-	"archive/zip"
 	"bytes"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -48,7 +47,7 @@ var (
 // group.
 func tlsGroupState(locate locator, home string) string {
 	// Java 9 and later.
-	if file, err := os.Open(locate(filepath.Join(home, "lib", "modules"))); err == nil {
+	if file, err := regularfile.Open(locate(filepath.Join(home, "lib", "modules"))); err == nil {
 		defer file.Close()
 		hybrid, classic := searchReader(file)
 		return groupFrom(hybrid, classic)
@@ -78,11 +77,11 @@ func groupFrom(hybrid, classic bool) string {
 // false when the file is not there or not a jar, or holds no TLS classes,
 // so another file can be tried.
 func searchJar(path string) (state string, read bool) {
-	archive, err := zip.OpenReader(path)
+	archive, file, err := openZip(path)
 	if err != nil {
 		return groupUnknown, false
 	}
-	defer archive.Close()
+	defer file.Close()
 	hybrid, classic, seen := false, false, false
 	for _, entry := range archive.File {
 		if !strings.HasPrefix(entry.Name, "sun/security/ssl/") || !strings.HasSuffix(entry.Name, ".class") {

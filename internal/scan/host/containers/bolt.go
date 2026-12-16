@@ -28,6 +28,7 @@ package containers
 import (
 	"encoding/binary"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 )
 
@@ -65,7 +66,7 @@ func openBolt(path string) (*bolt, error) {
 	if info.Size() > boltMaxSize {
 		return nil, errors.New("database too large to read")
 	}
-	data, err := os.ReadFile(path)
+	data, err := regularfile.ReadLimit(path, boltMaxSize)
 	if err != nil {
 		return nil, err
 	}

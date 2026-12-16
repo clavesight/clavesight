@@ -130,12 +130,12 @@ func IsArchive(name string) bool {
 // (path as reported; file is where to open it, which differs only in the
 // tests).
 func ScanArchive(reportPath, file string) ([]ArchiveLibrary, error) {
-	archive, err := zip.OpenReader(file)
+	archive, opened, err := openZip(file)
 	if err != nil {
 		return nil, err
 	}
-	defer archive.Close()
-	found := scanZip(&archive.Reader, reportPath, "", path.Base(reportPath), 1)
+	defer opened.Close()
+	found := scanZip(archive, reportPath, "", path.Base(reportPath), 1)
 	sort.SliceStable(found, func(i, j int) bool { return found[i].Inside < found[j].Inside })
 	return found, nil
 }

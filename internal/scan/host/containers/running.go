@@ -16,13 +16,12 @@ package containers
 // service with RootDirectory) is found too, as "container (process N)".
 
 import (
-	"io"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // Running is one running container.
@@ -121,33 +120,11 @@ func kubernetesPod(root string) string {
 const maxSmallFile = 64 << 10
 
 // readFromRunning reads a small file of a running container, nil if it cannot.
-//
-// Whoever runs the container controls these files, and can change them while
-// we look, so checking first and reading afterwards (as View.Locate does) is
-// not enough here:
-//   - os.Root refuses a link that leads out of the container, which would
-//     otherwise put one of this machine's files into the report;
-//   - O_NONBLOCK stops a named pipe making the scan wait for ever, and the
-//     file is checked after it is opened, so it cannot be swapped;
-//   - only the first maxSmallFile bytes are read.
-//
-// os.Root also refuses a link starting with "/", even one meant to stay
-// inside. Kubernetes puts plain files here, so nothing is lost.
+// Whoever runs the container controls these files and can change them while
+// we look, so they are opened without leaving the container (see
+// regularfile.OpenWithin).
 func readFromRunning(root, path string) []byte {
-	container, err := os.OpenRoot(root)
-	if err != nil {
-		return nil
-	}
-	defer container.Close()
-	file, err := container.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil
-	}
-	defer file.Close()
-	if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
-		return nil
-	}
-	data, err := io.ReadAll(io.LimitReader(file, maxSmallFile))
+	data, err := regularfile.ReadWithin(root, path, maxSmallFile)
 	if err != nil {
 		return nil
 	}

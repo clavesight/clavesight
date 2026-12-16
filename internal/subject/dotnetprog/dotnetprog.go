@@ -22,6 +22,7 @@ import (
 	"debug/pe"
 	"encoding/binary"
 	"encoding/xml"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"strconv"
 	"strings"
@@ -63,7 +64,7 @@ func Read(path string) (program Program, found bool) {
 	if err != nil || info.Size() > maximumSize {
 		return Program{}, false
 	}
-	contents, err := os.ReadFile(path)
+	contents, err := regularfile.ReadLimit(path, maximumSize)
 	if err != nil {
 		return Program{}, false
 	}
@@ -73,7 +74,7 @@ func Read(path string) (program Program, found bool) {
 		return Program{}, false // .NET, or a library for either
 	}
 	program.Config = path + ".config"
-	config, err := os.ReadFile(program.Config)
+	config, err := regularfile.Read(program.Config)
 	if err != nil {
 		program.Config = ""
 		return program, true
@@ -88,11 +89,15 @@ func Read(path string) (program Program, found bool) {
 // isManaged says whether the file is a Windows program with a .NET (CLR)
 // header, which only the first bytes of the file show.
 func isManaged(path string) bool {
-	file, err := pe.Open(path)
+	opened, err := regularfile.Open(path)
 	if err != nil {
 		return false
 	}
-	defer file.Close()
+	defer opened.Close()
+	file, err := pe.NewFile(opened)
+	if err != nil {
+		return false
+	}
 	if file.Characteristics&pe.IMAGE_FILE_DLL != 0 {
 		return false // a program, not a library
 	}

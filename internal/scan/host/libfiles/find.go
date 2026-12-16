@@ -3,6 +3,7 @@ package libfiles
 import (
 	"bytes"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -309,7 +310,7 @@ func readBinary(path string) ([]byte, error) {
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxFileSize {
 		return nil, err
 	}
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return nil, err
 	}

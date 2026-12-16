@@ -23,6 +23,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"path/filepath"
 	"sort"
@@ -207,7 +208,7 @@ func readBlob(root, base, digest string, into any) bool {
 	if info, err := os.Stat(path); err != nil || info.Size() > maxBlob {
 		return false
 	}
-	data, err := os.ReadFile(path)
+	data, err := regularfile.ReadLimit(path, maxBlob)
 	return err == nil && json.Unmarshal(data, into) == nil
 }
 

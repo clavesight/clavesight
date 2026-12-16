@@ -125,7 +125,7 @@ func machineUsers(root string) []userHome {
 		}
 		return users
 	}
-	file, err := os.Open(filepath.Join(root, "etc/passwd"))
+	file, err := regularfile.Open(filepath.Join(root, "etc/passwd"))
 	if err != nil {
 		return users
 	}

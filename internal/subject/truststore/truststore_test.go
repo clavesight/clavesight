@@ -8,6 +8,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -169,6 +170,18 @@ func TestGoRootList(t *testing.T) {
 	read.AddGoLists(root, []string{"/usr/local/bin/tool"})
 	if len(read.Stores) != 1 || len(read.Stores[0].Certificates) != 4 {
 		t.Fatalf("want one store of four certificates, got %+v", read.Stores)
+	}
+
+	// A browser's main library is far larger than the files read whole
+	// elsewhere: the list in it must still be found. (Truncate makes the
+	// file longer without using disk space.)
+	if err := os.Truncate(filepath.Join(root, "usr/local/bin/tool"), regularfile.MaxRead+1); err != nil {
+		t.Fatal(err)
+	}
+	read = Result{}
+	read.AddChromiumLists(root, []string{"/usr/local/bin/tool"})
+	if len(read.Stores) != 1 {
+		t.Errorf("the list in a large program was not found")
 	}
 }
 

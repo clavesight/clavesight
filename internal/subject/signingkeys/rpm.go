@@ -9,7 +9,7 @@ package signingkeys
 // be imported when needed.
 
 import (
-	"os"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -59,7 +59,7 @@ type repoSettings struct {
 // keys, separated by spaces or commas or on following indented lines.
 // Disabled repositories (enabled=0) are left out.
 func readRepoFile(file string) []repoSettings {
-	data, err := os.ReadFile(file)
+	data, err := regularfile.Read(file)
 	if err != nil {
 		return nil
 	}
@@ -118,7 +118,7 @@ func keyFiles(value string) []string {
 // machine's architecture, overridden by files in /etc/dnf/vars.
 func dnfVariables(root string) map[string]string {
 	variables := map[string]string{}
-	if data, err := os.ReadFile(filepath.Join(root, "etc/os-release")); err == nil {
+	if data, err := regularfile.Read(filepath.Join(root, "etc/os-release")); err == nil {
 		for _, line := range strings.Split(string(data), "\n") {
 			if value, found := strings.CutPrefix(line, "VERSION_ID="); found {
 				version := strings.Trim(value, `"' `)
@@ -131,7 +131,7 @@ func dnfVariables(root string) map[string]string {
 	variables["arch"], variables["basearch"] = architecture, architecture
 	files, _ := filepath.Glob(filepath.Join(root, "etc/dnf/vars/*"))
 	for _, file := range files {
-		if data, err := os.ReadFile(file); err == nil {
+		if data, err := regularfile.Read(file); err == nil {
 			variables[filepath.Base(file)] = strings.TrimSpace(string(data))
 		}
 	}
