@@ -22,6 +22,11 @@ type Process struct {
 	// Ports are the TCP ports it listens on for other machines (not those
 	// listening only on 127.0.0.1 or ::1).
 	Ports []int
+
+	// Addresses gives, for each of those ports, an address this machine can
+	// connect to it at: the loopback address for a port open on every
+	// address.
+	Addresses map[int]string
 }
 
 // Result is what could be seen.
@@ -32,6 +37,8 @@ type Result struct {
 	// IIS and others use, is in the kernel's "System" process 4, which is
 	// not a program and so not in Processes).
 	KernelPorts []int
+	// KernelAddresses is Process.Addresses for the kernel's ports.
+	KernelAddresses map[int]string
 
 	// Hidden counts processes whose files could not be read, normally
 	// because the scan was not run as root or administrator.

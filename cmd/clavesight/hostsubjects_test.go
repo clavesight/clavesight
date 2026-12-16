@@ -16,6 +16,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
@@ -41,7 +42,7 @@ var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true
 var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
-var notInCBOM = map[string]bool{"winhttp": true}
+var notInCBOM = map[string]bool{"winhttp": true, "services": true}
 
 var hostSamples = []hostSample{
 	{"disk", "/dev/sda3", func(r *hostreport.Report) {
@@ -93,6 +94,12 @@ var hostSamples = []hostSample{
 			CNGAlgorithms: []hostreport.CNGAlgorithm{{Name: "RSA", Kind: "encryption"}},
 			Capabilities:  []string{},
 		}
+	}},
+	{"services", "sample-web", func(r *hostreport.Report) {
+		r.ServiceCheck = &hostreport.ServiceCheck{Services: []hostreport.Service{{
+			Port: 8443, Address: "127.0.0.1", Programs: []string{"sample-web"}, Service: "HTTPS (TLS)",
+			TLS: &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true, Primitives: []string{"TLS-1.2"}}}},
+		}}}
 	}},
 	{"winhttp", "WinHTTP (64-bit programs)", func(r *hostreport.Report) {
 		r.WinHTTP = []hostreport.WinHTTPSetting{{Programs: "64-bit", Protocols: []string{"TLS 1.0", "TLS 1.2"}}}
@@ -228,6 +235,9 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			for _, s := range list.All().Hosts {
 				if s.Name() == sample.subject {
 					protocol = s.ReadinessAnswer().Protocol
+					if _, concluding := s.(subject.Concluding); concluding {
+						protocol = "TLS" // worked out from the other parts
+					}
 					if stacked, ok := s.(subject.Stacked); ok {
 						// Counted with the machine's TLS or SSH software.
 						if parts := stacked.Stacks(report); len(parts) > 0 {

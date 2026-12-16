@@ -1,0 +1,234 @@
+// Package services is the listening services subject (see package subject):
+// what the services running on the machine accept when connected to. The
+// libraries say what the machine's software can do; a service can still
+// switch post-quantum key exchange off, and only asking it shows that.
+//
+// It is filled only when asked for (-probe-services): the host scan connects
+// to the ports this package chooses (targets.go; hostscan/services.go).
+// Here the results are turned into readiness parts, each saying what stops a
+// service that is not ready, judged by the policy, and drawn.
+package services
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/tls"
+)
+
+// Name is the subject's name.
+const Name = "services"
+
+// Subject is the listening services as a subject. It holds nothing.
+type Subject struct{}
+
+var (
+	_ subject.Host       = Subject{}
+	_ subject.Probing    = Subject{}
+	_ subject.Concluding = Subject{}
+	_ subject.Showing    = Subject{}
+)
+
+// titleStart is how title begins.
+const titleStart = "service on port "
+
+// Shown says the findings about services are listed in this section.
+func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{titleStart}} }
+
+func (Subject) Name() string { return Name }
+
+// ReadinessAnswer is empty: the parts count towards the TLS answer.
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
+
+func (Subject) Present(report *hostreport.Report) bool { return report.ServiceCheck != nil }
+
+// Collect does nothing: the ports are known only once the running programs
+// are, and the host scan makes the connections (see Targets).
+func (Subject) Collect(*hostreport.Report, string, subject.Workspace) {}
+
+// Readiness gives no parts: see Conclude.
+func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// title names a service in the readiness summary and the findings.
+func title(s hostreport.Service) string {
+	return titleStart + strconv.Itoa(s.Port) + " (" + strings.Join(s.Programs, ", ") + ")"
+}
+
+// Conclude gives a readiness part for each service that answered. parts are
+// those gathered so far, which tell whether the library a service uses has
+// ML-KEM.
+func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []hostreport.PQPart {
+	if report.ServiceCheck == nil {
+		return nil
+	}
+	found := []hostreport.PQPart{}
+	for _, s := range report.ServiceCheck.Services {
+		if s.TLS == nil {
+			continue
+		}
+		answer := tlsanswer.Answer(s.TLS)
+		why := answer.Why
+		if answer.Answer == hostreport.ReadyNo {
+			why += ". " + cause(report, s, parts)
+		}
+		found = append(found, hostreport.PQPart{Protocol: "TLS", What: title(s), PostQuantum: answer.Answer, Why: why,
+			Use: hostreport.UseListening, UsedBy: strings.Join(s.Programs, ", ") + "; listening on " + strconv.Itoa(s.Port)})
+	}
+	return found
+}
+
+// cause says what stops a service that is not ready, as far as the library
+// it uses tells: fixing a setting and upgrading software are very different
+// jobs. Which of the setting and the service it is needs the service's
+// configuration, which is not read yet.
+func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) string {
+	used := librariesOf(report, s, parts)
+	names, ready, notReady := []string{}, 0, 0
+	for _, part := range used {
+		names = append(names, part.What)
+		switch part.PostQuantum {
+		case hostreport.ReadyYes:
+			ready++
+		case hostreport.ReadyNo:
+			notReady++
+		}
+	}
+	list := strings.Join(names, ", ")
+	switch {
+	case len(used) == 0:
+		return "Cause unknown: the TLS library it uses was not identified"
+	case ready == len(used):
+		return "Cause: its settings or the service itself, not the library (" + list + " can do ML-KEM)"
+	case notReady == len(used):
+		return "Cause: the library (" + list + " cannot do ML-KEM here)"
+	}
+	return "Cause unknown: it has loaded " + list + ", and not all of them can do ML-KEM"
+}
+
+// librariesOf are the parts for the TLS libraries a service's programs have
+// loaded (or, for a Go or Java program, the program or installation itself).
+// On Windows a service with none of its own uses Windows' SChannel.
+func librariesOf(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) []hostreport.PQPart {
+	used := map[string]bool{} // the files the service's programs use
+	if report.ReadinessFacts != nil {
+		for _, file := range report.ReadinessFacts.Files {
+			if slices.ContainsFunc(file.Programs, func(p string) bool { return slices.Contains(s.Programs, p) }) {
+				used[file.Path] = true
+			}
+		}
+	}
+	found := []hostreport.PQPart{}
+	for _, part := range parts {
+		if part.Protocol == "TLS" && part.Path != "" && used[part.Path] {
+			found = append(found, part)
+		}
+	}
+	if len(found) == 0 && report.Machine.OS == "windows" {
+		for _, part := range parts {
+			if part.Protocol == "TLS" && strings.HasPrefix(part.What, "Windows SChannel") {
+				found = append(found, part)
+			}
+		}
+	}
+	return found
+}
+
+// Judge classifies the TLS versions and cipher suites each service accepted.
+// Its key exchange groups are in the section's table and its readiness part,
+// and listing every classical group and signature scheme of every service
+// would bury the rest. Certificates are left to the machine's own
+// certificates, which judge each one once.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	for _, s := range report.ServiceCheck.Services {
+		if s.TLS == nil {
+			continue
+		}
+		accepted := tlsreport.Report{ProtocolVersions: s.TLS.ProtocolVersions, CipherSuites: s.TLS.CipherSuites}
+		tls.JudgeReport(&accepted, c, findings{title(s), f})
+	}
+}
+
+// findings records one service's TLS verdicts as problems of that service.
+type findings struct {
+	service string
+	host    subject.HostFindings
+}
+
+func (f findings) Judge(part, item string, verdict judgement.Verdict) {
+	f.host.Judge(part, item, verdict)
+}
+
+func (f findings) Note(category, name string, verdict judgement.Verdict) {
+	f.host.NoteAbout(f.service, category+" "+name, verdict)
+}
+
+func (f findings) NoteLine(_, _, line string) {
+	f.host.NoteAbout(f.service, line, judgement.Verdict{Classification: judgement.NonCompliant})
+}
+
+// Draw writes a row for each service that answered, and lists the ports
+// that were not checked.
+func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	check := report.ServiceCheck
+	if check == nil {
+		return
+	}
+	d.Heading("LISTENING SERVICES")
+	d.Explain("What each service on this machine accepted when connected to from the machine itself.")
+	rows := [][]string{{"PORT", "PROGRAM", "SERVICE", "TLS VERSIONS", "TLS 1.3 KEY EXCHANGE", "POST-QUANTUM"}}
+	reasons, skipped := []string{}, map[string][]string{}
+	for _, s := range check.Services {
+		program := strings.Join(s.Programs, ", ")
+		if s.TLS == nil {
+			if _, seen := skipped[s.NotChecked]; !seen {
+				reasons = append(reasons, s.NotChecked)
+			}
+			skipped[s.NotChecked] = append(skipped[s.NotChecked], strconv.Itoa(s.Port)+" ("+program+")")
+			continue
+		}
+		versions, groups := []string{}, []string{}
+		for _, v := range s.TLS.ProtocolVersions {
+			if v.Supported {
+				versions = append(versions, v.Version)
+			}
+		}
+		for _, g := range s.TLS.KeyExchange.TLS13Groups {
+			groups = append(groups, g.Name)
+		}
+		rows = append(rows, []string{strconv.Itoa(s.Port), program, s.Service, strings.Join(versions, ", "),
+			strings.Join(groups, ", "), tlsanswer.Answer(s.TLS).Answer})
+	}
+	if len(rows) > 1 {
+		d.HeadedTable(2, rows)
+	} else {
+		d.Note("(no service answered with TLS)")
+	}
+	for _, reason := range reasons {
+		d.Note("Not checked: " + strings.Join(skipped[reason], ", ") + ": " + reason + ".")
+	}
+	listFindings(d, "Non-compliant:", v.NonCompliant)
+	listFindings(d, "Not covered by the policy:", v.NotCovered)
+}
+
+// listFindings lists those of the machine's findings that are about a
+// service.
+func listFindings(d subject.Drawing, heading string, lines []string) {
+	ours := []string{}
+	for _, line := range lines {
+		if strings.HasPrefix(line, titleStart) {
+			ours = append(ours, line)
+		}
+	}
+	if len(ours) > 0 {
+		d.List(heading, ours)
+	}
+}
+
+// AddToCBOM adds nothing yet.
+func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}

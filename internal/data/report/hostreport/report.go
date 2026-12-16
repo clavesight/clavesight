@@ -87,8 +87,11 @@ type Report struct {
 	// DotNet is the .NET Framework and its TLS settings (Windows).
 	DotNet *DotNetFramework `json:"dotnet_framework,omitempty"`
 	// WinHTTP lists DefaultSecureProtocols where it is set (Windows).
-	WinHTTP       []WinHTTPSetting `json:"winhttp,omitempty"`
-	WindowsCrypto *WindowsCrypto   `json:"windows_crypto,omitempty"`
+	WinHTTP []WinHTTPSetting `json:"winhttp,omitempty"`
+	// ServiceCheck is what connecting to the machine's own services found;
+	// nil unless that was asked for (-probe-services).
+	ServiceCheck  *ServiceCheck  `json:"service_check,omitempty"`
+	WindowsCrypto *WindowsCrypto `json:"windows_crypto,omitempty"`
 
 	// TrustStores lists the lists of trusted certificate authorities
 	// (truststore.go): the system's own, and each OpenSSL's default CA

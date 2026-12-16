@@ -1,0 +1,100 @@
+package services
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+)
+
+func TestTargets(t *testing.T) {
+	processes := processreport.Result{
+		Processes: []processreport.Process{
+			{Program: "/usr/sbin/sshd", Ports: []int{22, 2222}},
+			{Program: "/usr/sbin/nginx", Ports: []int{80, 443, 8081}, Addresses: map[int]string{443: "::1"}},
+			{Program: "/usr/sbin/nginx", Ports: []int{443}, Addresses: map[int]string{443: "192.0.2.1"}},
+			{Program: "/usr/libexec/postfix/master", Ports: []int{25, 10025}},
+			{Program: "/opt/thing/master", Ports: []int{9000}},
+			{Program: "/usr/bin/postgres", Ports: []int{5433}},
+		},
+		KernelPorts: []int{445},
+	}
+	got := []string{}
+	for _, s := range (Subject{}).Targets(processes) {
+		line := strings.Join(s.Programs, "+") + " " + s.Address + " " + s.Protocol + s.NotChecked
+		got = append(got, line)
+		if s.Port == 443 && line != "nginx 192.0.2.1 tls" {
+			t.Errorf("port 443: %q", line)
+		}
+	}
+	want := []string{
+		"master 127.0.0.1 smtp",
+		"nginx 127.0.0.1 " + plainHTTP,
+		"nginx 192.0.2.1 tls",
+		"System 127.0.0.1 " + notRecognised,
+		"postgres 127.0.0.1 postgres",
+		"nginx 127.0.0.1 auto",
+		"master 127.0.0.1 " + notRecognised,
+		"master 127.0.0.1 auto",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// accepting is a TLS result with TLS 1.3 and one key exchange group.
+func accepting(group string, primitives ...string) *tlsreport.Report {
+	return &tlsreport.Report{
+		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
+		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{{Name: group, Primitives: primitives}}},
+	}
+}
+
+// A service that is not ready says whether the library it uses is why.
+func TestCause(t *testing.T) {
+	library := func(path, answer string) hostreport.PQPart {
+		return hostreport.PQPart{Protocol: "TLS", What: "lib " + path, Path: path, PostQuantum: answer}
+	}
+	parts := []hostreport.PQPart{library("/new", hostreport.ReadyYes), library("/old", hostreport.ReadyNo)}
+	for _, test := range []struct {
+		name  string
+		files []string // the libraries the program has loaded
+		want  string
+	}{
+		{"setting", []string{"/new"}, "not the library (lib /new can do ML-KEM)"},
+		{"library", []string{"/old"}, "Cause: the library (lib /old cannot"},
+		{"both", []string{"/new", "/old"}, "not all of them"},
+		{"none", nil, "was not identified"},
+	} {
+		report := &hostreport.Report{
+			ReadinessFacts: &hostreport.ReadinessFacts{},
+			ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
+				{Port: 443, Programs: []string{"web"}, TLS: accepting("x25519", "X25519")},
+				{Port: 444, Programs: []string{"web"}, NotChecked: "no answer"},
+			}},
+		}
+		for _, file := range test.files {
+			report.ReadinessFacts.Files = append(report.ReadinessFacts.Files, hostreport.FileUse{Path: file, Programs: []string{"web"}})
+		}
+		got := Subject{}.Conclude(report, parts)
+		if len(got) != 1 || got[0].PostQuantum != hostreport.ReadyNo || !strings.Contains(got[0].Why, test.want) {
+			t.Errorf("%s: got %+v, want a reason with %q", test.name, got, test.want)
+		}
+	}
+}
+
+// On Windows, a service with no library of its own uses SChannel.
+func TestCauseOnWindows(t *testing.T) {
+	report := &hostreport.Report{Machine: hostreport.Machine{OS: "windows"},
+		ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
+			{Port: 443, Programs: []string{windowsKernel}, TLS: accepting("x25519", "X25519")},
+		}}}
+	parts := []hostreport.PQPart{{Protocol: "TLS", What: "Windows SChannel (build 29706)", PostQuantum: hostreport.ReadyYes}}
+	got := Subject{}.Conclude(report, parts)
+	if len(got) != 1 || !strings.Contains(got[0].Why, "Windows SChannel (build 29706) can do ML-KEM") {
+		t.Errorf("got %+v", got)
+	}
+}

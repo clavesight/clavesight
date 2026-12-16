@@ -12,13 +12,17 @@ func TestParseFreeBSD(t *testing.T) {
 	result := parseFreeBSD(programs,
 		"  PID START END PRT RES PRES REF SHD FLAG TP PATH\n 12 0x1 0x2 r-x 1 1 1 0 CN--- vn /lib/libcrypto.so.35\n 12 0x2 0x3 rw- 1 1 1 0 CN--- vn /data\n",
 		" 12 sshd 1501000 /usr/sbin/sshd\n 13 other 1501000 /bin/other\n",
-		"USER COMMAND PID FD PROTO LOCAL FOREIGN\nroot sshd 12 6 tcp6 *:22 *:*\nroot sshd 12 7 tcp4 127.0.0.1:6010 *:*\n", 99)
+		"USER COMMAND PID FD PROTO LOCAL FOREIGN\nroot sshd 12 6 tcp6 *:22 *:*\nroot sshd 12 7 tcp4 127.0.0.1:6010 *:*\nroot sshd 12 8 tcp6 [::1]:6011 *:*\n", 99)
 	if result.Hidden != 1 || len(result.Processes) != 1 {
 		t.Fatalf("%+v", result)
 	}
 	p := result.Processes[0]
 	if !slices.Equal(p.Files, []string{"/lib/libcrypto.so.35"}) || !slices.Equal(p.Ports, []int{22}) {
 		t.Errorf("%+v", p)
+	}
+	// sshd listens on every IPv6 address, so it is reached on loopback.
+	if p.Addresses[22] != "::1" {
+		t.Errorf("addresses %v", p.Addresses)
 	}
 }
 

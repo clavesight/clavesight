@@ -25,8 +25,8 @@ func Read() (Result, error) {
 	}
 	defer windows.CloseHandle(snapshot)
 
-	ports := listeningPorts()
-	result.KernelPorts = ports[4]
+	ports, addresses := listeningPorts()
+	result.KernelPorts, result.KernelAddresses = ports[4], addresses[4]
 	elevated := windows.GetCurrentProcessToken().IsElevated()
 	entry := windows.ProcessEntry32{}
 	entry.Size = uint32(unsafe.Sizeof(entry))
@@ -46,7 +46,7 @@ func Read() (Result, error) {
 			continue
 		}
 		// The first module is the program itself.
-		result.Processes = append(result.Processes, Process{Program: files[0], Files: files, Ports: ports[pid]})
+		result.Processes = append(result.Processes, Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid]})
 	}
 	return result, nil
 }
@@ -80,13 +80,18 @@ var getExtendedTCPTable = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("GetE
 
 // listeningPorts maps each process number to the ports it listens on for
 // other machines.
-func listeningPorts() map[uint32][]int {
+func listeningPorts() (map[uint32][]int, map[uint32]map[int]string) {
 	ports := map[uint32][]int{}
+	addresses := map[uint32]map[int]string{}
 	add := func(address []byte, port []byte, pid uint32) {
 		// The port is in network byte order.
 		number := int(binary.BigEndian.Uint16(port))
-		if !net.IP(address).IsLoopback() && !slices.Contains(ports[pid], number) {
-			ports[pid] = append(ports[pid], number)
+		if !net.IP(address).IsLoopback() {
+			if !slices.Contains(ports[pid], number) {
+				ports[pid] = append(ports[pid], number)
+			}
+			// A copy: address is part of a table.
+			addresses[pid] = noteAddress(addresses[pid], number, slices.Clone(net.IP(address)))
 		}
 	}
 	// An IPv4 row is six 4-byte numbers: state, local address, local port,
@@ -99,7 +104,7 @@ func listeningPorts() map[uint32][]int {
 	for _, row := range tcpRows(windows.AF_INET6, 56) {
 		add(row[0:16], row[20:22], binary.LittleEndian.Uint32(row[52:56]))
 	}
-	return ports
+	return ports, addresses
 }
 
 // tcpRows asks Windows for the table of listening TCP sockets of one

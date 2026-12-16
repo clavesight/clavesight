@@ -4,6 +4,7 @@ package running
 // everywhere, so it can be tested anywhere.
 
 import (
+	"net"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +37,7 @@ func parseFreeBSD(programs, mappings, after, sockets string, self int) Result {
 	}
 
 	ports := map[int][]int{}
+	addresses := map[int]map[int]string{}
 	for _, line := range strings.Split(sockets, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 6 {
@@ -46,12 +48,23 @@ func parseFreeBSD(programs, mappings, after, sockets string, self int) Result {
 		if err != nil || colon < 0 {
 			continue
 		}
-		address := fields[5][:colon]
+		// sockstat puts an IPv6 address in brackets ("[::1]:5432").
+		address := strings.Trim(fields[5][:colon], "[]")
 		port, err := strconv.Atoi(fields[5][colon+1:])
-		if err != nil || address == "::1" || strings.HasPrefix(address, "127.") || slices.Contains(ports[pid], port) {
+		if err != nil || address == "::1" || strings.HasPrefix(address, "127.") {
 			continue
 		}
-		ports[pid] = append(ports[pid], port)
+		if !slices.Contains(ports[pid], port) {
+			ports[pid] = append(ports[pid], port)
+		}
+		// "*" is every address; the protocol column says of which family.
+		if address == "*" {
+			address = "0.0.0.0"
+			if strings.HasSuffix(fields[4], "6") {
+				address = "::"
+			}
+		}
+		addresses[pid] = noteAddress(addresses[pid], port, net.ParseIP(address))
 	}
 
 	result := Result{}
@@ -71,7 +84,7 @@ func parseFreeBSD(programs, mappings, after, sockets string, self int) Result {
 			continue
 		}
 		result.Processes = append(result.Processes, Process{
-			Program: strings.Join(fields[3:], " "), Files: files[pid], Ports: ports[pid]})
+			Program: strings.Join(fields[3:], " "), Files: files[pid], Ports: ports[pid], Addresses: addresses[pid]})
 	}
 	return result
 }

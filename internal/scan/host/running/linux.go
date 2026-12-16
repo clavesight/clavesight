@@ -12,8 +12,10 @@ package running
 
 import (
 	"bufio"
+	"encoding/hex"
 	"errors"
 	"io/fs"
+	"net"
 	"os"
 	"slices"
 	"strconv"
@@ -88,7 +90,7 @@ func sameNamespace(a, b string) bool {
 
 // readProcess adds the process in a /proc folder to the result, or counts it
 // as hidden if it cannot be read.
-func readProcess(folder string, listening map[string]int, result *Result) {
+func readProcess(folder string, listening map[string]socket, result *Result) {
 	program, err := os.Readlink(folder + "/exe")
 	if err != nil {
 		// Kernel threads have no program; others may have just ended.
@@ -106,7 +108,7 @@ func readProcess(folder string, listening map[string]int, result *Result) {
 	process.Files, process.Replaced, process.ReplacedCopies = loadedFiles(bufio.NewScanner(maps), folder)
 	maps.Close()
 	process.Program = strings.TrimSuffix(program, deleted)
-	process.Ports = portsOf(folder+"/fd", listening)
+	process.Ports, process.Addresses = portsOf(folder+"/fd", listening)
 	result.Processes = append(result.Processes, process)
 }
 
@@ -146,10 +148,16 @@ func loadedFiles(lines *bufio.Scanner, folder string) (files, replaced []string,
 	return files, replaced, copies
 }
 
-// listeningSockets maps socket numbers (inodes) to the port, for sockets
+// socket is a listening socket: its port, and the address it listens on.
+type socket struct {
+	port    int
+	address net.IP
+}
+
+// listeningSockets maps socket numbers (inodes) to the socket, for sockets
 // listening on an address other machines can reach.
-func listeningSockets(tables ...string) map[string]int {
-	sockets := map[string]int{}
+func listeningSockets(tables ...string) map[string]socket {
+	sockets := map[string]socket{}
 	for _, table := range tables {
 		contents, err := os.ReadFile(table)
 		if err != nil {
@@ -167,7 +175,7 @@ func listeningSockets(tables ...string) map[string]int {
 			if err != nil || isLoopback(address) {
 				continue
 			}
-			sockets[fields[9]] = int(port)
+			sockets[fields[9]] = socket{int(port), procAddress(address)}
 		}
 	}
 	return sockets
@@ -186,12 +194,27 @@ func isLoopback(address string) bool {
 	return false
 }
 
-// portsOf lists the listening ports among a process's open files.
-func portsOf(folder string, listening map[string]int) []int {
+// procAddress reads an address as /proc/net writes it (see isLoopback); nil
+// if it is not one.
+func procAddress(text string) net.IP {
+	bytes, err := hex.DecodeString(text)
+	if err != nil || (len(bytes) != net.IPv4len && len(bytes) != net.IPv6len) {
+		return nil
+	}
+	for i := 0; i < len(bytes); i += 4 {
+		slices.Reverse(bytes[i : i+4])
+	}
+	return net.IP(bytes)
+}
+
+// portsOf lists the listening ports among a process's open files, and how
+// to connect to each.
+func portsOf(folder string, listening map[string]socket) ([]int, map[int]string) {
 	ports := []int{}
+	var addresses map[int]string
 	entries, err := os.ReadDir(folder)
 	if err != nil {
-		return ports
+		return ports, nil
 	}
 	for _, entry := range entries {
 		link, err := os.Readlink(folder + "/" + entry.Name())
@@ -199,10 +222,13 @@ func portsOf(folder string, listening map[string]int) []int {
 		if err != nil || !isSocket {
 			continue
 		}
-		if port, ok := listening[strings.TrimSuffix(inode, "]")]; ok && !slices.Contains(ports, port) {
-			ports = append(ports, port)
+		if found, ok := listening[strings.TrimSuffix(inode, "]")]; ok {
+			if !slices.Contains(ports, found.port) {
+				ports = append(ports, found.port)
+			}
+			addresses = noteAddress(addresses, found.port, found.address)
 		}
 	}
 	slices.Sort(ports)
-	return ports
+	return ports, addresses
 }

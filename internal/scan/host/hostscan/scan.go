@@ -45,6 +45,10 @@ type Options struct {
 	// IncludeCaches (-include-caches) searches caches too, which the disk
 	// search otherwise leaves out (disksearch/cache.go).
 	IncludeCaches bool
+
+	// ProbeServices (-probe-services) connects to the services listening on
+	// this machine, to see what they accept (services.go).
+	ProbeServices bool
 }
 
 // Scan scans the machine it runs on. It always returns a report: anything
@@ -134,6 +138,9 @@ func Scan(options Options) *hostreport.Report {
 		if marking, ok := s.(subject.AfterRunning); ok {
 			marking.MarkUse(report, found, processes)
 		}
+	}
+	if options.ProbeServices {
+		probeServices(report, processes, options.Policy) // services.go
 	}
 	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
 	if processes != nil {
