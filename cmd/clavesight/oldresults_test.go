@@ -54,6 +54,8 @@ var sameScansAsV010 = releaseAnswers{
 // expectedByRelease has an entry for every file in results/testdata.
 var expectedByRelease = map[string]releaseAnswers{
 	"v0.1.0.jsonl": sameScansAsV010,
+	"v0.2.0.jsonl": sameScansAsV010,
+	"v0.3.0.jsonl": sameScansAsV010,
 	"v0.4.0.jsonl": sameScansAsV010,
 }
 
