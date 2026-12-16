@@ -74,3 +74,25 @@ func TestOpenLDAP(t *testing.T) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
+
+func TestVsftpd(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/usr/local/libexec/vsftpd", "")
+	const config = "/usr/local/etc/vsftpd.conf"
+	write(t, root, config, "ssl_tlsv13=NO\n")
+	if got := found(root); len(got) != 0 {
+		t.Errorf("got %q with TLS off", got)
+	}
+
+	write(t, root, config, "ssl_enable=YES\nlisten=YES\nssl_tlsv13=NO\nssl_tlsv1=YES\nssl_ciphers=HIGH\n")
+	want := []string{"ssl_tlsv13 NO restricts", "ssl_tlsv1 YES", "ssl_ciphers HIGH"}
+	if got := found(root); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+
+	write(t, root, config, "ssl_enable=YES\nlisten=YES\nlisten_address=127.0.0.1\nssl_tlsv1_3=NO\n")
+	want = []string{"ssl_tlsv1_3 NO local restricts"}
+	if got := found(root); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
