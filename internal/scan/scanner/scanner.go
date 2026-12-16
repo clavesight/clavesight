@@ -170,7 +170,11 @@ func Scan(options Options) (*netreport.Server, error) {
 	if err := chooseProtocol(report, options, address); err != nil {
 		return nil, err
 	}
-	if err := runScan(report, options, address); err != nil {
+	err = runScan(report, options, address)
+	if err != nil && guessedByProbePort(options) {
+		err = scanWithoutGuess(report, options, address, err)
+	}
+	if err != nil {
 		return nil, err
 	}
 	// The redirect and QUIC scans, if any, were judged by their own Scan.
@@ -221,11 +225,48 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 		return fmt.Errorf("unknown protocol %q (use one of: %s)", options.Protocol, strings.Join(AllProtocols(), ", "))
 	}
 
-	// Give it a readable name.
-	service, guessedFromPort := serviceLabel(report.Protocol, report.StartTLS, options.Port)
+	nameService(report, options.Port)
+	return nil
+}
+
+// nameService gives the report's protocol a readable name.
+func nameService(report *netreport.Server, port string) {
+	service, guessedFromPort := serviceLabel(report.Protocol, report.StartTLS, port)
 	report.Service = service
 	if guessedFromPort && !strings.Contains(report.ProtocolDetection, "port number") {
 		report.ProtocolDetection += "; service name guessed from the port number"
+	}
+}
+
+// guessedByProbePort says whether the protocol was taken from the port
+// number alone, and another may be tried if it gets no answer. With a key
+// for OpenVPN, the user means OpenVPN, so its failure is the answer.
+func guessedByProbePort(options Options) bool {
+	return (options.Protocol == ProtocolAuto || options.Protocol == "") &&
+		list.All().CarrierOnProbePort(options.Port) != nil && options.OpenVPNKey == nil
+}
+
+// scanWithoutGuess detects the server as on any other port, after the
+// protocol usual for this one (OpenVPN) got no answer: first is that
+// failure.
+func scanWithoutGuess(report *netreport.Server, options Options, address string, first error) error {
+	tried := list.All().CarrierOnProbePort(options.Port).Protocol()
+	const hint = "an OpenVPN server that uses tls-auth or tls-crypt answers only when given its key (-openvpn-key)"
+
+	protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
+	if err != nil {
+		return fmt.Errorf("%w. Nothing else was recognised either (%v). Note that %s", first, err, hint)
+	}
+	report.Protocol, report.StartTLS = protocol, startTLS
+	report.ProtocolDetection = how + "; " + tried + " was tried first, as usual on this port, and got no answer"
+	nameService(report, options.Port)
+	if err := runScan(report, options, address); err != nil {
+		return err
+	}
+	// A silent server is taken to be TLS. If it is not that either, a
+	// report of nothing would hide what happened.
+	if protocol == ProtocolTLS && startTLS == "" && !acceptedAnyVersion(report.TLS) {
+		return fmt.Errorf("%w. It did not answer as a TLS server either. Note that %s", first, hint)
 	}
 	return nil
 }
