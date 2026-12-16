@@ -19,3 +19,12 @@ func TestProcAddress(t *testing.T) {
 		t.Error("not an address, but one was read")
 	}
 }
+
+// FuzzProcAddress reads an address of any shape.
+func FuzzProcAddress(f *testing.F) {
+	f.Add("0100007F")
+	f.Add("00000000000000000000000001000000")
+	f.Fuzz(func(t *testing.T, text string) {
+		noteAddress(map[int]string{1: text}, 1, procAddress(text))
+	})
+}
