@@ -79,6 +79,13 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	}
 
 	r.Parts = applyUse(report, parts) // inuse.go
+	// The parts that depend on those (a listening service's, on the library
+	// it uses).
+	for _, s := range list.All().Hosts {
+		if concluding, ok := s.(subject.Concluding); ok {
+			r.Parts = append(r.Parts, concluding.Conclude(report, r.Parts)...)
+		}
+	}
 	complete := report.Running != nil && report.Running.Complete
 	r.TLS = overall(r.Parts, "TLS", complete)
 	r.SSH = overall(r.Parts, "SSH", complete)

@@ -445,6 +445,27 @@ assemblies. Those are the cases the running check exists to cover.
 
 ---
 
+## Connecting to the listening services
+
+`clavesight host -probe-services` connects to the machine's own services
+with the network scanner. Asking a service is the one way to learn what it
+accepts that needs no knowledge of its configuration files: it covers
+services built on Java, GnuTLS or NSS and ones clavesight has never heard of,
+with their defaults already applied.
+
+The addresses come from the running-programs check: a port open on every
+address is reached on the loopback address. Only well-known ports and
+programs are connected to, as probes sent to an unknown program could upset
+it.
+
+A service without post-quantum key exchange is compared with the TLS
+libraries its programs have loaded, so that a poor setting is not mistaken
+for software that cannot do better. The report stores what each service
+accepted, and the readiness answer is worked out from that when a results
+file is read.
+
+---
+
 ## Results, history and the CBOM
 
 - **Results file:** `-save results.jsonl` adds each report as one JSON

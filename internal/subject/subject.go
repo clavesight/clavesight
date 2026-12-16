@@ -430,6 +430,23 @@ type AfterRunning interface {
 	MarkUse(report *hostreport.Report, work Workspace, processes *processreport.Result)
 }
 
+// Probing is a host subject that wants this machine's own services connected
+// to. The host scan asks it which ports, connects to them (only if the user
+// asked for that) and puts the results in the report: a subject cannot use
+// the scanner itself, which knows every subject.
+type Probing interface {
+	// Targets lists the listening ports, from the running programs. One
+	// with NotChecked set is not to be connected to.
+	Targets(processes processreport.Result) []hostreport.Service
+}
+
+// Concluding is a host subject whose readiness parts depend on other parts:
+// it is given those gathered so far (the libraries', with their use) and
+// returns its own.
+type Concluding interface {
+	Conclude(report *hostreport.Report, parts []hostreport.PQPart) []hostreport.PQPart
+}
+
 // Pathed is implemented by a host subject whose findings are files or
 // folders that may be inside a container or an image: the scan tells which
 // container each is in.

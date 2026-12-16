@@ -1,0 +1,164 @@
+package services
+
+// Which listening ports are connected to, and as what protocol.
+//
+// Only a port or a program that clavesight knows to speak TLS is connected
+// to: probes sent to an unknown program could upset it. Every other port is
+// listed as not checked. SSH is left out altogether, as the OpenSSH settings
+// answer for it.
+
+import (
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
+)
+
+const (
+	protocolAuto = "auto" // look at what the server says (scanner.ProtocolAuto)
+	protocolTLS  = "tls"
+
+	// windowsKernel is the program name given to ports Windows itself
+	// listens on (HTTP.sys, which IIS and others use).
+	windowsKernel = "System"
+)
+
+// Why a port is not connected to.
+const (
+	notRecognised = "neither the port nor the program is one clavesight knows to speak TLS"
+	plainHTTP     = "port 80 is for plain HTTP"
+)
+
+// portProtocols says what is spoken on well-known ports.
+var portProtocols = map[int]string{
+	// TLS from the first byte.
+	443: protocolTLS, 465: protocolTLS, 563: protocolTLS, 636: protocolTLS, 853: protocolTLS,
+	989: protocolTLS, 990: protocolTLS, 993: protocolTLS, 995: protocolTLS, 2484: protocolTLS,
+	3269: protocolTLS, 4460: protocolTLS, 5061: protocolTLS, 5223: protocolTLS, 5671: protocolTLS,
+	5986: protocolTLS, 6380: protocolTLS, 6514: protocolTLS, 6697: protocolTLS, 8443: protocolTLS,
+	8883: protocolTLS,
+	// Plain text first, then TLS.
+	21: starttls.FTP, 25: starttls.SMTP, 110: starttls.POP3, 119: starttls.NNTP,
+	143: starttls.IMAP, 389: starttls.LDAP, 587: starttls.SMTP, 1433: starttls.MSSQL,
+	3268: starttls.LDAP, 3306: starttls.MySQL, 3389: starttls.RDP, 4190: starttls.Sieve,
+	5222: starttls.XMPP, 5269: starttls.XMPPServer, 5432: starttls.Postgres,
+}
+
+// tlsPrograms are programs whose other ports are worth looking at, with
+// what each is taken to speak there.
+var tlsPrograms = map[string]string{
+	"nginx": protocolAuto, "httpd": protocolAuto, "apache2": protocolAuto, "lighttpd": protocolAuto,
+	"caddy": protocolAuto, "traefik": protocolAuto, "envoy": protocolAuto, "haproxy": protocolAuto,
+	"dovecot": protocolAuto, "exim": protocolAuto, "exim4": protocolAuto, "slapd": protocolAuto,
+	"proftpd": protocolAuto, "vsftpd": protocolAuto, "pure-ftpd": protocolAuto,
+	"mysqld": protocolAuto, "mariadbd": protocolAuto, "postgres": starttls.Postgres,
+}
+
+// listener is one port and the programs listening on it.
+type listener struct {
+	address  string
+	programs []string // their file names, as the running programs report them
+	paths    []string
+}
+
+// Targets lists the listening ports, saying which to connect to and how.
+func (Subject) Targets(processes processreport.Result) []hostreport.Service {
+	ports := map[int]*listener{}
+	add := func(port int, address, program, path string) {
+		l := ports[port]
+		if l == nil {
+			l = &listener{address: address}
+			ports[port] = l
+		}
+		// An IPv4 address is preferred, and then the lower one, so that
+		// the choice is the same whatever order the programs come in.
+		if better(address, l.address) {
+			l.address = address
+		}
+		if !slices.Contains(l.programs, program) {
+			l.programs = append(l.programs, program)
+			l.paths = append(l.paths, path)
+		}
+	}
+	for _, process := range processes.Processes {
+		for _, port := range process.Ports {
+			add(port, process.Addresses[port], filepath.Base(process.Program), process.Program)
+		}
+	}
+	for _, port := range processes.KernelPorts {
+		add(port, processes.KernelAddresses[port], windowsKernel, windowsKernel)
+	}
+
+	numbers := []int{}
+	for port := range ports {
+		numbers = append(numbers, port)
+	}
+	sort.Ints(numbers)
+	targets := []hostreport.Service{}
+	for _, port := range numbers {
+		l := ports[port]
+		if port == 22 || slices.ContainsFunc(l.programs, isSSHServer) {
+			continue
+		}
+		address := l.address
+		if address == "" {
+			address = "127.0.0.1"
+		}
+		sort.Strings(l.programs)
+		target := hostreport.Service{Port: port, Address: address, Programs: l.programs}
+		switch protocol, known := portProtocols[port]; {
+		case port == 80:
+			target.NotChecked = plainHTTP
+		case known:
+			target.Protocol = protocol
+		default:
+			if target.Protocol = programProtocol(l.paths); target.Protocol == "" {
+				target.NotChecked = notRecognised
+			}
+		}
+		targets = append(targets, target)
+	}
+	return targets
+}
+
+// better says whether address is to be used rather than old.
+func better(address, old string) bool {
+	if address == "" || old == "" {
+		return address != ""
+	}
+	six, oldSix := strings.Contains(address, ":"), strings.Contains(old, ":")
+	if six != oldSix {
+		return oldSix
+	}
+	return address < old
+}
+
+// programName is a program's name without its folder or ".exe", in lower
+// case.
+func programName(program string) string {
+	return strings.TrimSuffix(strings.ToLower(filepath.Base(program)), ".exe")
+}
+
+func isSSHServer(program string) bool {
+	name := programName(program)
+	return name == "sshd" || name == "sshd-session"
+}
+
+// programProtocol says what the programs are taken to speak on a port that
+// is not a well-known one; "" if none of them is known.
+func programProtocol(paths []string) string {
+	for _, path := range paths {
+		// Postfix's listening program is called just "master".
+		if programName(path) == "master" && strings.Contains(path, "postfix") {
+			return protocolAuto
+		}
+		if protocol, found := tlsPrograms[programName(path)]; found {
+			return protocol
+		}
+	}
+	return ""
+}

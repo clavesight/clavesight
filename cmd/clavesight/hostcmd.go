@@ -11,6 +11,7 @@ package main
 //	clavesight host -save results.jsonl      also add it to a results file
 //	clavesight host -skip-path /srv/share    leave a folder out of the search
 //	clavesight host -include-caches          search caches too
+//	clavesight host -probe-services          also connect to listening services
 //
 // The flags it shares with the network scan (-format and the older options
 // it replaced, -compact, -policy, -save, -site, -machine) mean the same in
@@ -43,6 +44,7 @@ func hostCommand(args []string) int {
 	searchPath := flags.String("search-path", "", "search only these folders for bundled copies and programs, separated by commas (for example /opt,/srv), instead of the whole machine")
 	skipPath := flags.String("skip-path", "", "do not search these folders, separated by commas (for example a file server's storage area)")
 	includeCaches := flags.Bool("include-caches", false, "search caches too (~/.cache, Go's module cache, ~/Library/Caches, Windows temporary folders), which are left out by default")
+	probeServices := flags.Bool("probe-services", false, "also connect to the services listening on this machine, to see whether they accept post-quantum key exchange (the connections show in their logs)")
 	machine := flags.String("machine", "", "the name to give this machine, instead of its host name and detected machine ID (for cloned virtual machines, which can share an ID)")
 	flags.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage: clavesight host [flags]")
@@ -119,6 +121,7 @@ func hostCommand(args []string) int {
 		SearchPaths:     searchPaths,
 		SkipPaths:       skipPaths,
 		IncludeCaches:   *includeCaches,
+		ProbeServices:   *probeServices,
 	})
 
 	exitCode := 0

@@ -1,0 +1,28 @@
+package hostreport
+
+import "github.com/clavesight/clavesight/internal/data/report/tlsreport"
+
+// ServiceCheck is the result of connecting to the services listening on the
+// machine, to see what they accept.
+type ServiceCheck struct {
+	Services []Service `json:"services"`
+}
+
+// Service is one listening TCP port and what connecting to it showed.
+type Service struct {
+	Port     int      `json:"port"`
+	Address  string   `json:"address"`  // the address connected to
+	Programs []string `json:"programs"` // who listens ("System" is Windows' own)
+
+	// Protocol is what the port was taken to speak: "auto" (looked at),
+	// "tls" or a STARTTLS protocol. Service is the scan's name for it.
+	Protocol string `json:"protocol,omitempty"`
+	Service  string `json:"service,omitempty"`
+
+	// NotChecked says why there is no result: not connected to, or no TLS
+	// there.
+	NotChecked string `json:"not_checked,omitempty"`
+
+	// TLS is what the service accepted, if it speaks TLS.
+	TLS *tlsreport.Report `json:"tls,omitempty"`
+}

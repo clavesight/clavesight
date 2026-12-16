@@ -1343,8 +1343,9 @@ heading says.
 
 ## Scanning this machine (`clavesight host`)
 
-`clavesight host` reports on the machine it runs on, with no network
-connections. Run it on each machine to cover, from the USB stick or a
+`clavesight host` reports on the machine it runs on. It makes no network
+connections unless asked to with
+[`-probe-services`](#connecting-to-the-services--probe-services). Run it on each machine to cover, from the USB stick or a
 file share:
 
 ```sh
@@ -1357,7 +1358,50 @@ clavesight host -save results.jsonl -site london  # add it to the results file
 clavesight host -skip-path /srv/share,/data       # leave large data folders out of the search
 clavesight host -include-caches                   # search caches too (left out by default)
 clavesight host -search-path /opt,/srv              # search only these folders
+clavesight host -probe-services                   # also connect to the listening services
 ```
+
+### Connecting to the services (`-probe-services`)
+
+The libraries show what a machine's software can do. A service can still
+switch post-quantum key exchange off in its own settings, or be a version
+that cannot use it. With `-probe-services`, clavesight also connects to the
+services listening on the machine, from the machine itself, and records what
+each accepts. It works on Linux, FreeBSD and Windows. Run it as root or
+administrator, or it cannot see every listening program.
+
+The **listening services** section has a row for each service that answered:
+its port, program, TLS versions, TLS 1.3 key exchange groups and whether it
+is post-quantum ready. Each service also counts towards the machine's TLS
+answer. One with no post-quantum key exchange says what stops it, as far as
+the library it uses can tell:
+
+| Cause | What it means |
+| --- | --- |
+| its settings or the service itself, not the library | The library can do ML-KEM. Look at the service's settings, or for a newer version of the service. |
+| the library | The TLS library it uses cannot do ML-KEM here. |
+| unknown | The library was not identified, or it has loaded several that differ. |
+
+TLS versions and cipher suites are classified by the policy, and those that
+do not comply are listed under the table. Certificates are judged in their
+own section.
+
+**What is connected to.** Only ports and programs clavesight knows to speak
+TLS: web, mail, directory, database, file transfer and messaging services,
+and Windows' RDP and HTTPS. Every other listening port is listed as not
+checked. SSH is left to the SSH server's settings. Services that listen only
+on `127.0.0.1` or `::1`, UDP services, and programs running in containers
+(other than through a published port) are not checked.
+
+**Before using it, know that:**
+
+- A full TLS scan is made of each service, which is many short connections.
+  They appear in the services' logs, and a tool that blocks repeated
+  connections (fail2ban, for example) could act on them.
+- One connection sees one virtual host: another name on the same port may be
+  set up differently.
+- A service that refuses the machine's own name, or needs a particular one,
+  is listed as not checked, with what it said.
 
 The report starts like a server report: what was scanned, then the two
 summary lines. Each section then starts with one sentence saying what it
