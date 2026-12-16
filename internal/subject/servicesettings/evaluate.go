@@ -18,6 +18,10 @@ type Restriction struct {
 	Fix     string // what to change
 }
 
+// Counts says whether it counts against the machine: a service that takes
+// local connections only has no traffic that can be recorded on the way.
+func (r Restriction) Counts() bool { return !r.Setting.LocalOnly }
+
 // Restrictions lists the settings in the report that rule it out. Which
 // server or virtual host block wins is not worked out: each counts.
 func Restrictions(report *hostreport.Report) []Restriction {
@@ -38,6 +42,9 @@ func restriction(s hostreport.ServiceSetting) (why, fix string) {
 	if name == "ssl_conf_command" || name == "sslopensslconfcmd" {
 		command, rest, _ := strings.Cut(value, " ")
 		name, value = strings.ToLower(command), rest
+	}
+	if why, fix, known := databaseRestriction(s); known {
+		return why, fix
 	}
 	if strings.Contains(value, "$") {
 		return "", ""
@@ -121,9 +128,13 @@ func versionsNamed(s hostreport.ServiceSetting) []string {
 		words = strings.Fields(s.Value)
 	case "sslprotocol":
 		words = apacheVersions(s.Value)
+	case "tls_version":
+		words = strings.Split(s.Value, ",")
+	case "ssl_min_protocol_version":
+		words = []string{s.Value}
 	}
 	policyNames := map[string]string{"sslv2": "SSL 2.0", "sslv3": "SSL 3.0", "tlsv1": "TLS 1.0",
-		"tlsv1.1": "TLS 1.1", "tlsv1.2": "TLS 1.2", "tlsv1.3": "TLS 1.3"}
+		"tlsv1.0": "TLS 1.0", "tlsv1.1": "TLS 1.1", "tlsv1.2": "TLS 1.2", "tlsv1.3": "TLS 1.3"}
 	names := []string{}
 	for _, word := range words {
 		if name, known := policyNames[strings.ToLower(word)]; known {

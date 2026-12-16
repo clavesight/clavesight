@@ -36,4 +36,13 @@ type ServiceSetting struct {
 	Line     int      `json:"line"`
 	Name     string   `json:"name"` // in lower case
 	Value    string   `json:"value"`
+
+	// Version is the service's version, where a setting's meaning depends
+	// on it ("16", "8.4.13").
+	Version string `json:"version,omitempty"`
+	// Default says the setting is not in the file: Value is what the service
+	// then does, and Line is 0.
+	Default bool `json:"default,omitempty"`
+	// LocalOnly says the service takes connections from this machine only.
+	LocalOnly bool `json:"local_only,omitempty"`
 }

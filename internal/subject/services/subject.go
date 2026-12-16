@@ -121,8 +121,8 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 func settingLines(report *hostreport.Report, s hostreport.Service) string {
 	lines := []string{}
 	for _, r := range servicesettings.Restrictions(report) {
-		if slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, p) }) {
-			lines = append(lines, r.Setting.Name+" at "+r.Setting.File+" line "+strconv.Itoa(r.Setting.Line))
+		if r.Counts() && slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, p) }) {
+			lines = append(lines, servicesettings.SettingName(r.Setting)+" at "+servicesettings.Where(r.Setting)+": to fix, "+r.Fix)
 		}
 	}
 	return strings.Join(lines, "; ")

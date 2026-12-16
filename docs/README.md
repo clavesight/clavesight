@@ -1363,18 +1363,34 @@ clavesight host -probe-services                   # also connect to the listenin
 
 ### Services' TLS settings
 
-On Linux and FreeBSD the host scan reads the TLS settings of **nginx** and
-**Apache**, if they are installed, whether or not they are running:
+On Linux and FreeBSD the host scan reads the TLS settings of **nginx**,
+**Apache**, **PostgreSQL**, **MariaDB** and **MySQL**, if they are installed,
+whether or not they are running:
 
 | Service | Settings read |
 | --- | --- |
 | nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command` |
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
+| PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
+| MariaDB, MySQL | `tls_version`, `ssl_cipher`, `tls_ciphersuites` |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts
 towards the machine's TLS answer, with the file, the line and what to change.
-A setting that is not there leaves the TLS library's own lists, which have
-ML-KEM where the library does. TLS versions a setting switches on are
+For nginx, Apache and MariaDB, a setting that is not there leaves the TLS
+library's own lists, which have ML-KEM where the library does. Two databases
+rule it out by themselves:
+
+| Server | By default | What to do |
+| --- | --- | --- |
+| PostgreSQL before 18 | One classical curve, and it can be given no more. | Upgrade to 18 or later, and set `ssl_groups`. |
+| PostgreSQL 18 | `ssl_groups` has no ML-KEM group. | Set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`. |
+| MySQL 8 | Classical curves, with no setting for them. | Use a release that can. |
+
+PostgreSQL's settings are listed only where TLS is on (`ssl = on`). A
+database that accepts connections from its own machine only
+(PostgreSQL's default) is listed but does not count, as that traffic cannot
+be recorded on the way. The version comes from the data folder, which only
+root or the database's user can read. TLS versions a setting switches on are
 classified by the policy; cipher lists are shown but not classified.
 
 Settings are not matched to ports or names: every `server` or

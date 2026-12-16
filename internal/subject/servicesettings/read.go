@@ -29,7 +29,8 @@ var services = []service{
 }
 
 // programFolders are where a service's program is, if it is installed.
-var programFolders = []string{"/usr/sbin", "/usr/local/sbin", "/usr/bin", "/usr/local/bin", "/sbin"}
+var programFolders = []string{"/usr/sbin", "/usr/local/sbin", "/usr/bin", "/usr/local/bin", "/sbin",
+	"/usr/libexec", "/usr/local/libexec"}
 
 // installed says whether one of the programs is there: a configuration left
 // behind by a removed service is not read.
@@ -60,7 +61,8 @@ func Read(root string) []hostreport.ServiceSetting {
 			})
 		}
 	}
-	return found
+	found = append(found, readPostgreSQL(root)...)
+	return append(found, readMySQL(root)...)
 }
 
 // setting makes a report's setting of a line, if it is one that is kept.
