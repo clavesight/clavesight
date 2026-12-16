@@ -53,6 +53,9 @@ For a page that is easier to read and to send to others:
 ./clavesight -format html example.com 443 > example.html
 ```
 
+[This example report](examples/server-report.md) shows a server that is partly
+protected.
+
 ## 4. Scan the machine you are on
 
 A network scan sees only what a server offers. To see what a machine could

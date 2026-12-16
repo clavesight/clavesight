@@ -127,6 +127,10 @@ distribution.
 - [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md): your first scans, and how
   to read them.
 - [docs/README.md](docs/README.md): the user guide, with every option.
+- [An example report](docs/examples/server-report.md) of a server (also as a
+  [web page](docs/examples/server-report.html): download it and open it in a
+  browser).
+- [SECURITY.md](SECURITY.md): how to report a security problem.
 - [docs/PROTOCOLS.md](docs/PROTOCOLS.md): protocols and products tested, and
   known limits.
 
