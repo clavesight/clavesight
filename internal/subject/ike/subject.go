@@ -76,7 +76,7 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 		part       string
 		algorithms []ikereport.AlgorithmReport
 	}{
-		{subject.KeyExchangeUse(len(ike.PostQuantumKeyExchange) > 0), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
+		{subject.KeyExchangeUse(ike.RequiresPostQuantum()), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
 		{subject.UseKeyExchange, "Post-quantum key exchange", ikereport.PartPostQuantumKeyExchange, ike.PostQuantumKeyExchange},
 		{"", "Encryption", ikereport.PartEncryption, ike.Encryption},
 		{"", "PRF", ikereport.PartPRF, ike.PRF},
@@ -92,12 +92,11 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 	}
 }
 
-// Summary works out the two summary lines. In IKEv2 a post-quantum key
-// exchange is an additional exchange, run after the classical one, and the
-// scan cannot yet tell whether a server insists on it or merely accepts
-// it. So the first line never goes beyond "partly protected". The scan
-// does not look at what the server authenticates with either, so the
-// second line says it was not assessed.
+// Summary works out the two summary lines. A server is "protected" only if
+// it requires ML-KEM: one that merely accepts it, or still allows IKEv1,
+// lets a client use a classical exchange. The scan does not look at what
+// the server authenticates with, so the second line says it was not
+// assessed.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ike := report.IKE
 	names := []string{}
@@ -106,18 +105,25 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 			names = append(names, algorithm.Name)
 		}
 	}
+	accepted := strings.Join(names, ", ")
+	harvest := ""
 	switch {
-	case len(names) > 0:
-		return subject.Summary{
-			Harvest: "partly protected (" + strings.Join(names, ", ") + "; the scan does not check whether it is required)",
-			Status:  "not assessed (the authentication key is not checked)",
-		}
-	case ike.IKEv2Supported:
+	case len(names) == 0 && ike.IKEv2Supported:
 		return subject.Summary{Harvest: "exposed (IKEv2 accepts no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
-	case ike.IKEv1Detected:
+	case len(names) == 0 && ike.IKEv1Detected:
 		return subject.Summary{Harvest: "exposed (IKEv1 has no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+	case len(names) == 0:
+		return subject.Summary{Harvest: "unknown (no IKE answer)", Status: "unknown"}
+	case ike.PostQuantumRequired == nil:
+		harvest = "partly protected (" + accepted + "; not known whether it is required)"
+	case !*ike.PostQuantumRequired:
+		harvest = "partly protected (" + accepted + "; optional, so a classical exchange alone is still accepted)"
+	case ike.IKEv1Detected:
+		harvest = "partly protected (" + accepted + " required by IKEv2, but IKEv1 is still accepted)"
+	default:
+		harvest = "protected (" + accepted + " required)"
 	}
-	return subject.Summary{Harvest: "unknown (no IKE answer)", Status: "unknown"}
+	return subject.Summary{Harvest: harvest, Status: "not assessed (the authentication key is not checked)"}
 }
 
 // Readiness answers from the key exchanges the server accepts.
@@ -160,6 +166,13 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 	// The post-quantum exchange is listed first, as the best comes first
 	// in the other reports.
 	d.Section("KEY EXCHANGE", "")
+	if len(ike.PostQuantumKeyExchange) > 0 {
+		required := "not determined"
+		if ike.PostQuantumRequired != nil {
+			required = d.YesNo(*ike.PostQuantumRequired)
+		}
+		d.Table(2, [][]string{{"ML-KEM required:", required}})
+	}
 	d.Subheading("Additional key exchange (post-quantum)")
 	d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.PostQuantumKeyExchange, v, ikereport.PartPostQuantumKeyExchange))
 	d.Subheading("Diffie-Hellman groups")
@@ -215,6 +228,13 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 				choice += ", integrity " + c.Integrity
 			}
 			properties = append(properties, subject.Property{Name: "clavesight:server-choice", Value: choice})
+		}
+		if required := ike.PostQuantumRequired; required != nil {
+			value := "no"
+			if *required {
+				value = "yes"
+			}
+			properties = append(properties, subject.Property{Name: "clavesight:post-quantum-required", Value: value})
 		}
 		for _, feature := range ike.Features {
 			properties = append(properties, subject.Property{Name: "clavesight:ike-feature", Value: feature})

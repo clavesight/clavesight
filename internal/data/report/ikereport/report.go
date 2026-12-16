@@ -27,6 +27,12 @@ type Report struct {
 	PRF                    []AlgorithmReport `json:"prf"`
 	Integrity              []AlgorithmReport `json:"integrity"`
 
+	// PostQuantumRequired says whether the server refuses an exchange
+	// without ML-KEM. It is absent when the server accepts no ML-KEM, when
+	// the check got no clear answer, and in results from releases that did
+	// not check.
+	PostQuantumRequired *bool `json:"post_quantum_required,omitempty"`
+
 	// SignatureHashes are the hashes the server says it supports for
 	// signature (certificate) authentication.
 	SignatureHashes []AlgorithmReport `json:"signature_hashes"`
@@ -46,6 +52,12 @@ type Report struct {
 
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
+}
+
+// RequiresPostQuantum is true only if the scan showed that the server
+// refuses an exchange without ML-KEM. Not knowing is not requiring.
+func (r *Report) RequiresPostQuantum() bool {
+	return r.PostQuantumRequired != nil && *r.PostQuantumRequired
 }
 
 // AlgorithmReport describes one accepted algorithm.
