@@ -42,6 +42,9 @@ type Layout struct {
 	Include      []string
 	IncludesLast bool
 
+	// Continued: a line that starts with a space or tab carries on the one
+	// before it (Postfix).
+	Continued bool
 	// Several: one value may name several things, separated by commas or
 	// spaces (Postfix's lists).
 	Several bool
@@ -134,6 +137,9 @@ func (c *Config) read(path string, depth int, visit func(string, []Line)) {
 		return
 	}
 	lines := strings.Split(string(data), "\n")
+	if c.layout.Continued {
+		joinContinued(lines)
+	}
 	if c.layout.Macros {
 		c.readMacros(lines)
 	}
@@ -226,6 +232,24 @@ func (c *Config) Expand(value string) []string {
 		files = append(files, name)
 	}
 	return files
+}
+
+// joinContinued puts each line that carries another on onto the end of that
+// one, and leaves it empty, so that line numbers stay as they were. Comments
+// and empty lines in between do not end a setting.
+func joinContinued(lines []string) {
+	last := -1
+	for i, line := range lines {
+		text := strings.TrimSpace(line)
+		switch {
+		case text == "" || strings.HasPrefix(text, "#"):
+		case last >= 0 && (line[0] == ' ' || line[0] == '\t'):
+			lines[last] += " " + text
+			lines[i] = ""
+		default:
+			last = i
+		}
+	}
 }
 
 // joinFirstWords turns "tls certfile = /x" into "tls_certfile = /x": the

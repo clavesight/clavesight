@@ -19,13 +19,13 @@ var (
 		Include: []string{"include", "includeoptional"},
 	}
 	Postfix = Layout{
-		Name: "Postfix", Programs: []string{"postfix/sbin/master", "postfix/master"}, Several: true,
+		Name: "Postfix", Programs: []string{"postfix/sbin/master", "postfix/master"}, Several: true, Continued: true,
 		Files: []File{{Glob: "/etc/postfix/main.cf"}, {Glob: "/usr/local/etc/postfix/main.cf"}},
 	}
 	Dovecot = Layout{
 		Name: "Dovecot", Programs: []string{"dovecot"},
 		Files:   []File{{Glob: "/etc/dovecot/dovecot.conf"}, {Glob: "/usr/local/etc/dovecot/dovecot.conf"}},
-		Include: []string{"!include", "!include_try"},
+		Include: []string{"!include", "!include_try"}, IncludesLast: true,
 	}
 	HAProxy = Layout{
 		Name: "HAProxy", Programs: []string{"haproxy"},

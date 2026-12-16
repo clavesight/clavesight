@@ -10,6 +10,7 @@
 package services
 
 import (
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -121,7 +122,9 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 func settingLines(report *hostreport.Report, s hostreport.Service) string {
 	lines := []string{}
 	for _, r := range servicesettings.Restrictions(report) {
-		if r.Counts() && slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, p) }) {
+		// A layout may give a program with its folder ("postfix/master");
+		// a running one is named by its file alone.
+		if r.Counts() && slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, path.Base(p)) }) {
 			lines = append(lines, servicesettings.SettingName(r.Setting)+" at "+servicesettings.Where(r.Setting)+": to fix, "+r.Fix)
 		}
 	}
