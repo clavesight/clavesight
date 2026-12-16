@@ -46,7 +46,7 @@ func loadPolicy(path string) *policy.Policy {
 // something for the results in a file.
 func runCheckPolicy(o *netOptions, securityPolicy *policy.Policy) {
 	if o.policyFile == "" || len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveFile != "" ||
-		o.fromFile != "" || o.formats.given() {
+		o.fromFile != "" || o.formatTyped != "" {
 		usageError("-check-policy needs -policy (the file to check), may use -site, and nothing to scan")
 	}
 	if err := checkPolicyUse(o.checkPolicy, o.site, securityPolicy); err != nil {

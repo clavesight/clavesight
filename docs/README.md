@@ -330,11 +330,6 @@ need changing.
 the readiness report (`-from`, below) can also be `csv`. Capitals are
 allowed (`-format JSON`).
 
-**Older option names.** Versions up to v0.4.0 had one option for each
-format (`-json`, `-cbom`, `-markdown`, `-html`, `-csv`) and called `-save`
-`-output`. Those names still work, with a warning naming the new one, so
-scripts keep working for now; they will be removed in a later release.
-
 Reports go to the screen (standard output). Progress messages and errors
 go to standard error, so they never end up in a saved report.
 
@@ -2628,10 +2623,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-listen address` | Listening mode: wait for clients on this address, for example `:8443`. |
 | `-count 1` | With `-listen`: how many clients to report on (`0` = until Ctrl-C). |
 
-`clavesight -h` prints the same list. The older names `-json`, `-cbom`,
-`-markdown`, `-html`, `-csv` (now `-format ...`) and `-output` (now
-`-save`) still work, with a warning; see
-[Choosing the output](#choosing-the-output-text-markdown-html-json-or-cbom).
+`clavesight -h` prints the same list.
 
 A flag that would do nothing is treated as a mistake, not ignored:
 `-compact` without `-format json` or `-format cbom`, `-count` without `-listen`, and

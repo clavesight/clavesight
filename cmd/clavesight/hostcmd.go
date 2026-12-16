@@ -36,10 +36,10 @@ import (
 // in the policy file.
 func hostCommand(args []string) int {
 	flags := flag.NewFlagSet("clavesight host", flag.ContinueOnError)
-	formats := addFormatFlags(flags, "how to print the report: text (the default), json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials)", hostOldFlags)
+	formatTyped := flags.String("format", "", "how to print the report: text (the default), json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials)")
 	compact := flags.Bool("compact", false, "with -format json or cbom: print the JSON on one line instead of indented")
 	policyFile := flags.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
-	saves := addSaveFlags(flags, "also add the report to the end of this results file (JSON Lines); build an environment-wide CBOM from it with \"clavesight -from file -format cbom\"")
+	saveFile := flags.String("save", "", "also add the report to the end of this results file (JSON Lines); build an environment-wide CBOM from it with \"clavesight -from file -format cbom\"")
 	site := flags.String("site", "", "with -save: the name of the network this machine is in (for example london), saved with the result")
 	searchPath := flags.String("search-path", "", "search only these folders for bundled copies and programs, separated by commas (for example /opt,/srv), instead of the whole machine")
 	skipPath := flags.String("skip-path", "", "do not search these folders, separated by commas (for example a file server's storage area)")
@@ -71,14 +71,7 @@ func hostCommand(args []string) int {
 	}
 	searchPaths := pathList(*searchPath)
 	skipPaths := pathList(*skipPath)
-	// The older names of -format and -save still work, with a warning
-	// (printed below, once the command line has passed its checks).
-	saveFile, saveWarning, err := saves.path()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
-		return 2
-	}
-	format, err := formats.choose("clavesight host", scanFormats)
+	format, err := chooseFormat(*formatTyped, "clavesight host", scanFormats)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
@@ -87,15 +80,11 @@ func hostCommand(args []string) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
 	}
-	printWarnings(formats.warnings())
-	if saveWarning != "" {
-		printWarnings([]string{saveWarning})
-	}
 	// Find a results file that cannot be written now, not after the
 	// minutes a disk search can take.
-	if saveFile != "" {
-		if err := results.CheckWritable(saveFile); err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", saveFile, err)
+	if *saveFile != "" {
+		if err := results.CheckWritable(*saveFile); err != nil {
+			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", *saveFile, err)
 			return 2
 		}
 	}
@@ -130,7 +119,7 @@ func hostCommand(args []string) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		exitCode = 1
 	}
-	if err := save(saveFile, results.NewHostRecord(report, origin, *site)); err != nil {
+	if err := save(*saveFile, results.NewHostRecord(report, origin, *site)); err != nil {
 		exitCode = 1
 	}
 	return exitCode

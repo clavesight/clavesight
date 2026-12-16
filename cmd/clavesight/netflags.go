@@ -27,15 +27,11 @@ type netOptions struct {
 	redirectCheck   string
 	quicCheck       string
 
-	// How to print: formats is what was typed (formatflag.go), and format
-	// the one chosen from it, by checkChoices, once the mode is known.
-	formats *formatFlags
-	format  string
-	compact bool
-
-	// warnings are about older option names that were used; printed by
-	// checkChoices once the command line has passed its checks.
-	warnings []string
+	// How to print: format is chosen from formatTyped by checkChoices, once
+	// the mode is known (formatflag.go).
+	formatTyped string // -format as typed, "" if not given
+	format      string
+	compact     bool
 
 	// The security policy.
 	policyFile  string
@@ -49,7 +45,7 @@ type netOptions struct {
 	// A list of targets, and the results file.
 	targetsFile string
 	parallel    int
-	saveFile    string // -save (or -output, its older name)
+	saveFile    string
 	fromFile    string
 	reportOne   string // -target: with -from, the one result to give in full
 	site        string
@@ -64,8 +60,8 @@ func parseNetFlags(args []string) *netOptions {
 	flag.StringVar(&o.serverName, "sni", "", "TLS only: host name to send to the server, and the domain for XMPP (default: the host given, unless it is an IP address)")
 	flag.StringVar(&o.protocol, "protocol", scanner.ProtocolAuto, "protocol to scan: "+strings.Join(scanner.AllProtocols(), ", ")+
 		"; with -listen: "+strings.Join(listener.AllProtocols(), ", "))
-	o.formats = addFormatFlags(flag.CommandLine, "how to print the report: text (the default), json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials); "+
-		"with -from also csv (for a spreadsheet). With -targets or -listen, html and markdown put every report on one page, and json and cbom give one document each", netOldFlags)
+	flag.StringVar(&o.formatTyped, "format", "", "how to print the report: text (the default), json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials); "+
+		"with -from also csv (for a spreadsheet). With -targets or -listen, html and markdown put every report on one page, and json and cbom give one document each")
 	flag.BoolVar(&o.compact, "compact", false, "with -format json or cbom: print the JSON on one line instead of indented")
 	flag.StringVar(&o.policyFile, "policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
 	flag.BoolVar(&o.writePolicy, "write-policy", false, "print the built-in security policy, as a starting point for your own, and exit")
@@ -77,7 +73,7 @@ func parseNetFlags(args []string) *netOptions {
 	flag.IntVar(&o.count, "count", 1, "with -listen: how many clients to report on before stopping (0: until stopped with Ctrl-C)")
 	flag.StringVar(&o.targetsFile, "targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by settings such as protocol=..., sni=..., site=..., openvpn-key=..., timeout=..., redirect-check=... and quic-check=...); \"-\" reads standard input. To scan what nmap found, first turn its XML output into a list with: clavesight nmap-to-list scan.xml")
 	flag.IntVar(&o.parallel, "parallel", 4, "with -targets: how many servers to scan at the same time")
-	saves := addSaveFlags(flag.CommandLine, "also add each report to the end of this results file (JSON Lines), keeping a history of every scan; report on it with -from")
+	flag.StringVar(&o.saveFile, "save", "", "also add each report to the end of this results file (JSON Lines), keeping a history of every scan; report on it with -from")
 	flag.StringVar(&o.reportOne, "target", "", "with -from: give the full report of this one server, client or machine (a host name, host:port, a client's IP address or a machine's name), in the chosen -format, instead of the readiness report; not -format csv. Not to be confused with -targets, a list of servers to scan")
 	flag.StringVar(&o.fromFile, "from", "", "instead of scanning, read a results file written with -save and report on the newest result for each server, client and host: the post-quantum readiness report, or with -format cbom one environment-wide CBOM")
 	flag.StringVar(&o.checkPolicy, "check-policy", "", "with -policy: classify the results in this file (written with -save) again with the policy file and list the rules in it that decided nothing, such as misspelt names")
@@ -86,17 +82,6 @@ func parseNetFlags(args []string) *netOptions {
 	flag.Usage = printUsage
 	flag.CommandLine.Parse(args)
 	o.args = flag.Args()
-
-	// The older names still work, with a warning naming the new one.
-	saveFile, warning, err := saves.path()
-	if err != nil {
-		usageError(err)
-	}
-	o.saveFile = saveFile
-	o.warnings = o.formats.warnings()
-	if warning != "" {
-		o.warnings = append(o.warnings, warning)
-	}
 	return o
 }
 
@@ -125,7 +110,7 @@ func (o *netOptions) checkChoices() {
 	if o.fromFile != "" {
 		what, allowed = "the readiness report (-from)", readinessFormats
 	}
-	format, err := o.formats.choose(what, allowed)
+	format, err := chooseFormat(o.formatTyped, what, allowed)
 	if err != nil {
 		usageError(err)
 	}
@@ -139,14 +124,6 @@ func (o *netOptions) checkChoices() {
 		from:   o.fromFile != "",
 	}); err != nil {
 		usageError(err)
-	}
-	printWarnings(o.warnings)
-}
-
-// printWarnings prints warnings about the command line, one a line.
-func printWarnings(lines []string) {
-	for _, line := range lines {
-		fmt.Fprintln(os.Stderr, "warning:", line)
 	}
 }
 
