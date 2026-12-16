@@ -29,4 +29,9 @@ func TestDetailsFromFile(t *testing.T) {
 	if len(prims) != 1 || prims[0] != primitiveWolfSSLPQ {
 		t.Errorf("wolfSSL with ML-KEM: got %v", prims)
 	}
+	// Before 5.8.0: only the draft Kyber groups.
+	_, prims, _ = detailsFromFile("wolfSSL", []byte("wolfSSL 5.7.6 wc_KyberKey_Init"))
+	if len(prims) != 1 || prims[0] != primitiveWolfSSLNoPQ {
+		t.Errorf("wolfSSL with draft Kyber only: got %v", prims)
+	}
 }

@@ -373,10 +373,16 @@ var (
 	botanMLKEMText = []byte("/ML-KEM")
 
 	// wolfSSL has ML-KEM only if built with it. A build that has it holds
-	// the exported function wc_MlKemKey_Init (wc_KyberKey_Init before the
-	// standard name), which survives stripping; checked against a build made
-	// with --enable-mlkem and Debian's 5.7.2, which has neither.
-	wolfSSLMLKEMTexts = [][]byte{[]byte("wc_MlKemKey_Init"), []byte("wc_KyberKey_Init")}
+	// the exported function wc_MlKemKey_Init, which survives stripping;
+	// checked against a build made with --enable-mlkem and Debian's 5.7.2,
+	// which has no such function.
+	//
+	// Releases before 5.8.0 name it wc_KyberKey_Init, and that must not
+	// count: their TLS groups use wolfSSL's own code numbers (12103 and the
+	// like, not X25519MLKEM768's 4588), so no other library's post-quantum
+	// key exchange works with them. From 5.8.0 wc_KyberKey_Init is only a
+	// macro (checked in the source of 5.7.6, 5.8.0 and 5.8.4).
+	wolfSSLMLKEMText = []byte("wc_MlKemKey_Init")
 
 	// Mbed TLS has no post-quantum algorithm in any release checked (3.6.6;
 	// ML-DSA and ML-KEM are on its roadmap), so its files are asked for the
@@ -404,10 +410,8 @@ func detailsFromFile(name string, contents []byte) (capabilities, primitives []s
 		}
 		return capabilities, []string{primitiveMbedTLSPQ}, true
 	case "wolfSSL":
-		for _, text := range wolfSSLMLKEMTexts {
-			if bytes.Contains(contents, text) {
-				return []string{"ML-KEM"}, []string{primitiveWolfSSLPQ}, true
-			}
+		if bytes.Contains(contents, wolfSSLMLKEMText) {
+			return []string{"ML-KEM"}, []string{primitiveWolfSSLPQ}, true
 		}
 		return []string{}, []string{primitiveWolfSSLNoPQ}, true
 	case "Botan":

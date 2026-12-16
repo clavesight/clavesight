@@ -781,7 +781,8 @@ are not counted.
   no program found is ever run. The built-in policy judges
   OpenSSL, GnuTLS, NSS, Libgcrypt and libssh by version (Mbed TLS and
   Botan by whether their file holds ML-KEM or ML-DSA; wolfSSL by whether it was built
-  with ML-KEM, a build option), chiefly on
+  with ML-KEM, a build option of 5.8.0 and later: the draft Kyber of earlier
+  releases does not count), chiefly on
   whether they have ML-KEM; GnuTLS 3.8.8 or later also needs to have
   been built with ML-KEM (Red Hat's is, Debian 13's is not), which
   clavesight reads from the library file;
