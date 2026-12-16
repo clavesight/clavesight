@@ -2571,6 +2571,18 @@ components (CNG's algorithm list is a property of
 `bcryptprimitives.dll`), and installed programs with their own
 cryptography `application` components.
 
+Services' TLS appears in two ways. Each service whose
+[settings](#services-tls-settings) were read is an `application` component of
+its machine, such as `nginx`, with a `clavesight:tls-setting` property for
+each setting: its value as written, or what the service does when it is not
+set, and the file and line. With
+[`-probe-services`](#connecting-to-the-services--probe-services), what each
+service accepted is added as TLS protocol components with their algorithms and
+certificates, as for a network scan, named by program and port
+(`TLS 1.3 (nginx on port 443)`). A port that was not checked is a
+`clavesight:listening-port-not-checked` property of the machine, with the
+reason, so that its absence is not mistaken for there being nothing there.
+
 The post-quantum readiness answers are not in the CBOM, which holds facts
 only: they are in the text, JSON and HTML reports, and in the readiness
 report made with `-from`. A library that programs need

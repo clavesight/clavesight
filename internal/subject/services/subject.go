@@ -250,5 +250,30 @@ func listFindings(d subject.Drawing, heading string, lines []string) {
 	}
 }
 
-// AddToCBOM adds nothing yet.
-func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
+// AddToCBOM adds the TLS each service accepted as a network scan of it
+// would: a protocol component for each version ("protocol:service:8443:TLS
+// 1.3"), with its algorithms and certificates. The ports that were not
+// checked are properties of the machine, so that a reader does not take
+// them to be missing.
+func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	for _, s := range report.ServiceCheck.Services {
+		port := strconv.Itoa(s.Port)
+		program := strings.Join(s.Programs, ", ")
+		if s.TLS == nil {
+			b.AddMachineProperty(subject.Property{Name: "clavesight:listening-port-not-checked", Value: port + " (" + program + "): " + s.NotChecked})
+			continue
+		}
+		label := program + " on port " + port
+		b.AddTLS(s.TLS, subject.TLSMode{RefPart: "service:" + port, Label: label})
+		b.AddNotes(labelled(label, s.TLS.Notes), labelled(label, s.TLS.Problems))
+	}
+}
+
+// labelled says which service each note or problem is about.
+func labelled(label string, lines []string) []string {
+	result := []string{}
+	for _, line := range lines {
+		result = append(result, label+": "+line)
+	}
+	return result
+}

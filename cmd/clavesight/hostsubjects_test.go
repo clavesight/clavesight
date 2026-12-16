@@ -42,7 +42,7 @@ var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true
 var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
-var notInCBOM = map[string]bool{"winhttp": true, "services": true, "service-settings": true}
+var notInCBOM = map[string]bool{"winhttp": true}
 
 var hostSamples = []hostSample{
 	{"disk", "/dev/sda3", func(r *hostreport.Report) {

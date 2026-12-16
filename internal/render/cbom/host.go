@@ -39,6 +39,11 @@ package cbom
 //     "protocol:sshd:<path>", pointing at the key exchanges and host key
 //     algorithms its own file allows and at its host keys (as algorithm
 //     components named "RSA 3072", "Ed25519"...).
+//   - A service whose TLS settings were read is a component of type
+//     "application", bom-ref "service-settings:<name>", with each setting as a
+//     property. With -probe-services, what each listening service accepted
+//     is protocol components, "protocol:service:<port>:TLS 1.3", as a network
+//     scan's.
 
 import (
 	"fmt"

@@ -29,9 +29,10 @@ const Name = "service-settings"
 type Subject struct{}
 
 var (
-	_ subject.Host    = Subject{}
-	_ subject.Stacked = Subject{}
-	_ subject.Showing = Subject{}
+	_ subject.Host      = Subject{}
+	_ subject.Stacked   = Subject{}
+	_ subject.Showing   = Subject{}
+	_ subject.Referring = Subject{}
 )
 
 func (Subject) Name() string { return Name }
@@ -176,5 +177,69 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	}
 }
 
-// AddToCBOM adds nothing yet.
-func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}
+// componentPrefix starts the references of the services' components.
+const componentPrefix = "service-settings:"
+
+// AddToCBOM adds a component for each service whose configuration says
+// something about TLS, with each setting as written and where. It gives no
+// verdicts: the CBOM holds facts only.
+func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
+	names, byService := []string{}, map[string][]hostreport.ServiceSetting{}
+	for _, s := range report.ServiceSettings {
+		if _, seen := byService[s.Service]; !seen {
+			names = append(names, s.Service)
+		}
+		byService[s.Service] = append(byService[s.Service], s)
+	}
+	for _, name := range names {
+		settings := byService[name]
+		version := commonVersion(settings)
+		properties := []subject.Property{}
+		for _, s := range settings {
+			properties = append(properties, subject.Property{Name: "clavesight:tls-setting", Value: settingFact(s, version)})
+		}
+		b.AddApplication(subject.ApplicationComponent{Ref: componentPrefix + name, Name: name, Version: version,
+			Description: "TLS settings read from its configuration", Properties: properties})
+	}
+}
+
+// commonVersion is the service's version, if the settings that give one
+// agree: two installations (PostgreSQL's clusters) can differ.
+func commonVersion(settings []hostreport.ServiceSetting) string {
+	version := ""
+	for _, s := range settings {
+		switch {
+		case s.Version == "" || s.Version == version:
+		case version == "":
+			version = s.Version
+		default:
+			return ""
+		}
+	}
+	return version
+}
+
+// settingFact puts one setting in words: its name, value and place. version
+// is the component's, so that only a different one is said here.
+func settingFact(s hostreport.ServiceSetting, version string) string {
+	text := s.Name + " " + shownValue(s) + " (" + Where(s)
+	switch {
+	case isBuiltIn(s):
+		text = "built-in key exchange groups " + s.Value + " (" + Where(s)
+	case s.Default:
+		text = s.Name + " not set, so " + s.Value + " (" + Where(s)
+	}
+	if s.Version != "" && s.Version != version {
+		text += ", version " + s.Version
+	}
+	if s.LocalOnly {
+		text += ", local connections only"
+	}
+	return text + ")"
+}
+
+// MachineRefs says that each machine has its own such components: the same
+// service is set differently on different machines.
+func (Subject) MachineRefs() []subject.MachineRef {
+	return []subject.MachineRef{{Prefix: componentPrefix, PerMachine: true}}
+}
