@@ -19,6 +19,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 	"github.com/clavesight/clavesight/internal/subject/tls"
 )
 
@@ -76,6 +77,9 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 		why := answer.Why
 		if answer.Answer == hostreport.ReadyNo {
 			why += ". " + cause(report, s, parts)
+			if lines := settingLines(report, s); lines != "" {
+				why += ". Settings of this program that rule ML-KEM out (some may belong to its other ports): " + lines
+			}
 		}
 		found = append(found, hostreport.PQPart{Protocol: "TLS", What: title(s), PostQuantum: answer.Answer, Why: why,
 			Use: hostreport.UseListening, UsedBy: strings.Join(s.Programs, ", ") + "; listening on " + strconv.Itoa(s.Port)})
@@ -85,8 +89,8 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 
 // cause says what stops a service that is not ready, as far as the library
 // it uses tells: fixing a setting and upgrading software are very different
-// jobs. Which of the setting and the service it is needs the service's
-// configuration, which is not read yet.
+// jobs. The settings that rule it out, where they are read, are named after
+// it (settingLines).
 func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) string {
 	used := librariesOf(report, s, parts)
 	names, ready, notReady := []string{}, 0, 0
@@ -109,6 +113,19 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 		return "Cause: the library (" + list + " cannot do ML-KEM here)"
 	}
 	return "Cause unknown: it has loaded " + list + ", and not all of them can do ML-KEM"
+}
+
+// settingLines names the settings of the service's programs that rule
+// post-quantum key exchange out. Which server or virtual host block belongs
+// to the port is not worked out, so all of them are named.
+func settingLines(report *hostreport.Report, s hostreport.Service) string {
+	lines := []string{}
+	for _, r := range servicesettings.Restrictions(report) {
+		if slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, p) }) {
+			lines = append(lines, r.Setting.Name+" at "+r.Setting.File+" line "+strconv.Itoa(r.Setting.Line))
+		}
+	}
+	return strings.Join(lines, "; ")
 }
 
 // librariesOf are the parts for the TLS libraries a service's programs have

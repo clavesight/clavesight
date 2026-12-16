@@ -1361,6 +1361,27 @@ clavesight host -search-path /opt,/srv              # search only these folders
 clavesight host -probe-services                   # also connect to the listening services
 ```
 
+### Services' TLS settings
+
+On Linux and FreeBSD the host scan reads the TLS settings of **nginx** and
+**Apache**, if they are installed, whether or not they are running:
+
+| Service | Settings read |
+| --- | --- |
+| nginx | `ssl_protocols`, `ssl_ecdh_curve`, `ssl_ciphers`, `ssl_conf_command` |
+| Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
+
+A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts
+towards the machine's TLS answer, with the file, the line and what to change.
+A setting that is not there leaves the TLS library's own lists, which have
+ML-KEM where the library does. TLS versions a setting switches on are
+classified by the policy; cipher lists are shown but not classified.
+
+Settings are not matched to ports or names: every `server` or
+`<VirtualHost>` block counts, and one setting overridden everywhere still
+counts. A directive sharing a line with `server {` is not seen, nor are
+settings inside Apache's `<IfDefine>` read as conditional.
+
 ### Connecting to the services (`-probe-services`)
 
 The libraries show what a machine's software can do. A service can still
@@ -1392,6 +1413,9 @@ and Windows' RDP and HTTPS. Every other listening port is listed as not
 checked. SSH is left to the SSH server's settings. Services that listen only
 on `127.0.0.1` or `::1`, UDP services, and programs running in containers
 (other than through a published port) are not checked.
+
+A setting that rules ML-KEM out is named after the cause, where clavesight
+reads that service's settings (next section).
 
 **Before using it, know that:**
 

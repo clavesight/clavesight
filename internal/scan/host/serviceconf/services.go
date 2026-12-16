@@ -11,10 +11,10 @@ var (
 	Apache = Layout{
 		Name: "Apache", Programs: []string{"apache2", "httpd"},
 		Files: []File{
-			{Glob: "/etc/apache2/apache2.conf"},                      // Debian, Ubuntu
-			{Glob: "/etc/httpd/conf/httpd.conf", Base: "/etc/httpd"}, // Red Hat family
-			{Glob: "/usr/local/etc/apache24/httpd.conf"},             // FreeBSD
-			{Glob: "/etc/apache2/httpd.conf"},                        // SUSE
+			{Glob: "/etc/apache2/apache2.conf"},                              // Debian, Ubuntu
+			{Glob: "/etc/httpd/conf/httpd.conf", Base: "/etc/httpd"},         // Red Hat family
+			{Glob: "/usr/local/etc/apache24/httpd.conf", Base: "/usr/local"}, // FreeBSD
+			{Glob: "/etc/apache2/httpd.conf"},                                // SUSE
 		},
 		Include: []string{"include", "includeoptional"},
 	}

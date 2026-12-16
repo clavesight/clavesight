@@ -1,0 +1,121 @@
+// Package servicesettings is the service TLS settings subject (see package
+// subject): what the configuration of the services installed on a Linux or
+// FreeBSD machine says about TLS. A library that can do post-quantum key
+// exchange does not mean a service is told to use it, and the setting that
+// stops it is the thing to change.
+//
+// Only a setting that rules it out changes a readiness answer (evaluate.go):
+// an unset one leaves the library's own lists, which the machine's libraries
+// answer for. It reads stopped services too, which connecting to them
+// (subject services) cannot.
+package servicesettings
+
+import (
+	"runtime"
+	"strconv"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
+)
+
+// Name is the subject's name.
+const Name = "service-settings"
+
+// Subject is the services' TLS settings as a subject. It holds nothing.
+type Subject struct{}
+
+var (
+	_ subject.Host    = Subject{}
+	_ subject.Stacked = Subject{}
+	_ subject.Showing = Subject{}
+)
+
+func (Subject) Name() string { return Name }
+
+// ReadinessAnswer is empty: the parts count towards the TLS answer.
+func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAnswer{} }
+
+func (Subject) Present(report *hostreport.Report) bool { return len(report.ServiceSettings) > 0 }
+
+// Collect reads the settings. Windows' services use SChannel, whose settings
+// are read by their own subject.
+func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+	if runtime.GOOS != "windows" {
+		report.ServiceSettings = Read(root)
+	}
+}
+
+// Readiness gives no parts: see Stacks.
+func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Stacks gives a part for each setting that rules post-quantum key exchange
+// out, saying what to change.
+func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
+	parts := []hostreport.PQPart{}
+	for _, r := range Restrictions(report) {
+		s := r.Setting
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: s.Service + " setting " + s.Name, Path: s.File,
+			PostQuantum: hostreport.ReadyNo,
+			Why: "line " + strconv.Itoa(s.Line) + " (" + s.Name + " " + s.Value + ") " + r.Why +
+				". To fix: " + r.Fix})
+	}
+	return subject.Settings(parts)
+}
+
+// titleStart is how the findings about a setting begin.
+const titleStart = "setting of "
+
+// Shown says those findings are listed in this section.
+func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{titleStart}} }
+
+// Judge classifies the TLS versions the settings switch on by name. Cipher
+// lists are shown but not judged.
+func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	for _, s := range report.ServiceSettings {
+		for _, version := range versionsNamed(s) {
+			verdict := c.ClassifyAs(subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
+			f.Judge(partVersion, version, verdict)
+			f.NoteAbout(titleStart+s.Service+" at "+s.File+" line "+strconv.Itoa(s.Line), "Protocol version "+version, verdict)
+		}
+	}
+}
+
+// partVersion names the verdicts on the versions in the report's verdicts.
+const partVersion = "service_setting_version"
+
+// Draw writes a row for each setting, then the findings about them.
+func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	if len(report.ServiceSettings) == 0 {
+		return
+	}
+	d.Heading("SERVICE TLS SETTINGS")
+	d.Explain("What the configuration of installed services says about TLS. A setting that is not listed is left to the TLS library.")
+	effects := map[string]string{}
+	for _, r := range Restrictions(report) {
+		effects[r.Setting.File+":"+strconv.Itoa(r.Setting.Line)] = r.Why
+	}
+	rows := [][]string{{"SERVICE", "SETTING", "VALUE", "EFFECT ON POST-QUANTUM", "WHERE"}}
+	for _, s := range report.ServiceSettings {
+		where := s.File + ":" + strconv.Itoa(s.Line)
+		effect := effects[where]
+		if effect == "" {
+			effect = "none seen"
+		}
+		rows = append(rows, []string{s.Service, s.Name, s.Value, effect, where})
+	}
+	d.HeadedTable(2, rows)
+	ours := []string{}
+	for _, line := range v.NonCompliant {
+		if strings.HasPrefix(line, titleStart) {
+			ours = append(ours, line)
+		}
+	}
+	if len(ours) > 0 {
+		d.List("Non-compliant:", ours)
+	}
+}
+
+// AddToCBOM adds nothing yet.
+func (Subject) AddToCBOM(*hostreport.Report, subject.CBOM) {}

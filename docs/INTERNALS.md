@@ -466,6 +466,18 @@ file is read.
 
 ---
 
+## Services' TLS settings
+
+The host scan also reads the TLS settings of nginx and Apache from their
+configuration files. Only a setting that rules post-quantum key exchange out
+changes an answer: the default of both is to use the TLS library's lists.
+The settings are saved as written and judged when a report is made, so better
+rules reach saved results. Connecting and reading complete each other: the
+first shows what a running service does, the second names the line to change
+and covers a service that is stopped.
+
+---
+
 ## Results, history and the CBOM
 
 - **Results file:** `-save results.jsonl` adds each report as one JSON
