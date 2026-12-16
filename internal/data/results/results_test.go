@@ -246,3 +246,28 @@ func TestRecordFormat(t *testing.T) {
 		t.Errorf("records %d, warnings %v", len(records), warnings)
 	}
 }
+
+// TestUnknownFields checks that what a newer version added is pointed out
+// once, and that nothing is said about an older release's records, which
+// hold fields since removed.
+func TestUnknownFields(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	lines := `{"record":"error","saved_at":"2026-12-01T10:00:00Z","gone":1,"target":{"host":"old.example","port":"22"},"error":"refused"}
+{"record":"error","format":2,"clavesight_version":"v9.0.0","saved_at":"2027-06-01T10:00:00Z","target":{"host":"a.example","port":"22","zone":"x"},"error":"refused"}
+{"record":"error","format":2,"clavesight_version":"v9.0.0","saved_at":"2027-06-01T10:00:00Z","shiny":true,"target":{"host":"b.example","port":"22"},"error":"refused"}
+{"record":"network","format":2,"saved_at":"2027-06-01T10:00:00Z"}
+`
+	if err := os.WriteFile(path, []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	records, warnings, err := Read(path)
+	if err != nil || len(records) != 3 || len(warnings) != 2 {
+		t.Fatalf("records %d, warnings %q, error %v", len(records), warnings, err)
+	}
+	if !strings.Contains(warnings[0], `kind of record ("network")`) {
+		t.Errorf("kind warning = %q", warnings[0])
+	}
+	if !strings.Contains(warnings[1], `("zone", written by v9.0.0)`) {
+		t.Errorf("field warning = %q", warnings[1])
+	}
+}

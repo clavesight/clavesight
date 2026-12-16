@@ -29,6 +29,9 @@ func checkPolicyUse(path, site string, pol *policy.Policy) error {
 	}
 	servers, clients, hosts, _ := results.Latest(records)
 	if len(servers)+len(clients)+len(hosts) == 0 {
+		if len(warnings) > 0 {
+			return fmt.Errorf("%s has no results this version can read: see the warnings above", path)
+		}
 		return fmt.Errorf("%s has no results in it", path)
 	}
 

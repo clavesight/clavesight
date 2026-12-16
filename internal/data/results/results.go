@@ -227,7 +227,8 @@ func Append(path string, record Record) error {
 
 // Read reads every record in the file, oldest first. Lines that cannot be
 // read (damaged, or not clavesight records) are skipped, and each is
-// described in the returned warnings.
+// described in the returned warnings. One more warning says if the file
+// holds things this version does not know, which a newer one wrote.
 func Read(path string) ([]Record, []string, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -238,6 +239,9 @@ func Read(path string) ([]Record, []string, error) {
 	records := []Record{}
 	warnings := []string{}
 	newest := 0 // the highest format seen, to warn once if it is too new
+	// The first field found that this version does not know, and the
+	// version that wrote it.
+	unknown, unknownFrom := "", ""
 	// A bufio.Reader rather than a bufio.Scanner, because one report can
 	// be longer than a Scanner's line limit.
 	reader := bufio.NewReader(file)
@@ -248,11 +252,18 @@ func Read(path string) ([]Record, []string, error) {
 			switch decodeErr := json.Unmarshal(line, &record); {
 			case decodeErr != nil:
 				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not complete JSON (%v)", path, lineNumber, shorten(decodeErr)))
+			case !record.valid() && record.FormatOf() > 1 && !record.knownKind():
+				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: this version of clavesight does not know its kind of record (%q), so use a newer one to read it", path, lineNumber, record.Kind))
 			case !record.valid():
 				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not a clavesight record", path, lineNumber))
 			default:
 				records = append(records, record)
 				newest = max(newest, record.FormatOf())
+				// Releases that wrote format 1 are all older than this
+				// one, and saved fields since removed.
+				if unknown == "" && record.FormatOf() > 1 {
+					unknown, unknownFrom = unknownField(line), record.ClavesightVersion
+				}
 			}
 		}
 		if errors.Is(err, io.EOF) {
@@ -262,9 +273,16 @@ func Read(path string) ([]Record, []string, error) {
 			return records, warnings, err
 		}
 	}
-	if newest > CurrentFormat {
+	switch {
+	case newest > CurrentFormat:
 		warnings = append(warnings, fmt.Sprintf("%s was written by a newer clavesight (record format %d; this version knows up to %d): "+
 			"its records are read as well as this version can, but some answers may be missing or wrong, so use a newer clavesight to read it", path, newest, CurrentFormat))
+	case unknown != "":
+		if unknownFrom == "" {
+			unknownFrom = "an unnamed version"
+		}
+		warnings = append(warnings, fmt.Sprintf("%s holds something this version of clavesight does not know (%q, written by %s), so it was probably made by a newer one: "+
+			"reports leave such things out, so use the newest clavesight to read it", path, unknown, unknownFrom))
 	}
 	return records, warnings, nil
 }
@@ -276,6 +294,35 @@ func (r Record) FormatOf() int {
 		return 1
 	}
 	return r.Format
+}
+
+// unknownField gives the name of a field in the line that this version has
+// no place for, or "" if it knows them all. A newer version adds fields
+// without changing the format (see CurrentFormat), so this is the only
+// sign of them.
+func unknownField(line []byte) string {
+	decoder := json.NewDecoder(bytes.NewReader(line))
+	decoder.DisallowUnknownFields()
+	var record Record
+	err := decoder.Decode(&record)
+	if err == nil {
+		return ""
+	}
+	// encoding/json has no error type for this, only the text.
+	name, found := strings.CutPrefix(err.Error(), "json: unknown field ")
+	if !found {
+		return ""
+	}
+	return strings.Trim(name, `"`)
+}
+
+// knownKind says whether this version knows the record's kind.
+func (r Record) knownKind() bool {
+	switch r.Kind {
+	case KindServer, KindClient, KindHost, KindError:
+		return true
+	}
+	return false
 }
 
 // valid says whether a record has the part its kind needs.

@@ -173,6 +173,9 @@ func printFromResults(path, site, one, format string, compact bool, securityPoli
 	}
 	servers, clients, hosts, failed := results.Latest(records)
 	if len(servers) == 0 && len(clients) == 0 && len(hosts) == 0 && len(failed) == 0 {
+		if len(warnings) > 0 {
+			return fmt.Errorf("%s has no results this version can read: see the warnings above", path)
+		}
 		return fmt.Errorf("%s has no results in it", path)
 	}
 	fmt.Fprintf(os.Stderr, "%s: %s; newest results for %s, %s and %s",
