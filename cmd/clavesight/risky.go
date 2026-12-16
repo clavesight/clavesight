@@ -16,7 +16,7 @@ package main
 // (its -p option, and the networks it is pointed at).
 //
 // To add a port or service, add a line to the lists below. The documentation
-// of "nmap-to-list" (docs/README.md) lists them too.
+// of "nmap-to-list" (docs/SERVERS.md) lists them too.
 
 import "strings"
 

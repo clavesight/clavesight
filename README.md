@@ -124,7 +124,9 @@ distribution.
 
 ## Documentation
 
-- [docs/README.md](docs/README.md): the full user guide, with every option.
+- [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md): your first scans, and how
+  to read them.
+- [docs/README.md](docs/README.md): the user guide, with every option.
 - [docs/PROTOCOLS.md](docs/PROTOCOLS.md): protocols and products tested, and
   known limits.
 

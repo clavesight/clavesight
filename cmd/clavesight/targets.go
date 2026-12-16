@@ -5,7 +5,7 @@ package main
 //
 // The file has one target per line, "host port" or "host:port", optionally
 // followed by settings (protocol=, site= and others) that override the
-// command line's flags for that line only. "From a list" in docs/README.md
+// command line's flags for that line only. "From a list" in docs/SERVERS.md
 // describes the format, with examples.
 //
 // Each OpenVPN key file named is read once, before any scanning starts, so
