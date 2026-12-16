@@ -177,7 +177,7 @@ func parseInitiatorV2(message []byte, report *ikereport.ClientReport) error {
 			}
 		case payloadKeyExchange:
 			if len(body) >= 4 {
-				group := describeTransform(ikereport.KeyExchangeGroups, transform{ID: binary.BigEndian.Uint16(body[0:2])})
+				group := describeTransform(ikereport.FirstExchanges(), transform{ID: binary.BigEndian.Uint16(body[0:2])})
 				report.KeyExchangeSent = &group
 				report.KeyExchangeBytes = len(body) - 4
 			}
@@ -227,7 +227,7 @@ func describeProposal(number int, p proposal) ikereport.ClientProposal {
 			}
 		case t.Type == transformKeyExchange:
 			if t.ID != 0 {
-				result.KeyExchange = append(result.KeyExchange, describeTransform(ikereport.KeyExchangeGroups, t))
+				result.KeyExchange = append(result.KeyExchange, describeTransform(ikereport.FirstExchanges(), t))
 			}
 		case t.Type >= transformAdditional1 && t.Type <= transformAdditional1+6:
 			round := int(t.Type-transformAdditional1) + 1

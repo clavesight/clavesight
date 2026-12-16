@@ -149,13 +149,20 @@ var KeyExchangeGroups = []Algorithm{
 	{ID: 1, Name: "MODP-768", Primitives: p("FFDH-768"), KeyExchangeBytes: 96},
 }
 
-// PostQuantumKeyExchanges are tested as "additional key exchanges" (RFC
-// 9370) on top of a classic group, which is how IKEv2 adds ML-KEM. The
-// numbers are the IANA assignments for ML-KEM in IKEv2.
+// PostQuantumKeyExchanges are ML-KEM, by the numbers IANA assigns it in
+// IKEv2. It can be an "additional key exchange" (RFC 9370) on top of a
+// classic group, or the first exchange on its own, so both are tested.
+// KeyExchangeBytes is the size of what the side starting the exchange sends.
 var PostQuantumKeyExchanges = []Algorithm{
-	{ID: 37, Name: "ML-KEM-1024", Primitives: p("ML-KEM-1024")},
-	{ID: 36, Name: "ML-KEM-768", Primitives: p("ML-KEM-768")},
-	{ID: 35, Name: "ML-KEM-512", Primitives: p("ML-KEM-512")},
+	{ID: 37, Name: "ML-KEM-1024", Primitives: p("ML-KEM-1024"), KeyExchangeBytes: 1568},
+	{ID: 36, Name: "ML-KEM-768", Primitives: p("ML-KEM-768"), KeyExchangeBytes: 1184},
+	{ID: 35, Name: "ML-KEM-512", Primitives: p("ML-KEM-512"), KeyExchangeBytes: 800},
+}
+
+// FirstExchanges are all that can be the first key exchange: ML-KEM and the
+// Diffie-Hellman groups, best first.
+func FirstExchanges() []Algorithm {
+	return append(append([]Algorithm{}, PostQuantumKeyExchanges...), KeyExchangeGroups...)
 }
 
 // SignatureHashes are the hash algorithms a server can list for signature
@@ -188,8 +195,7 @@ func FindAlgorithm(list []Algorithm, id uint16, keyBits uint16) (Algorithm, bool
 // The host scan uses it for key exchanges named in VPN settings files. An
 // unknown number gives "unknown (ID n)" and no primitives.
 func DescribeKeyExchange(id int) AlgorithmReport {
-	all := append(append([]Algorithm{}, KeyExchangeGroups...), PostQuantumKeyExchanges...)
-	if a, found := FindAlgorithm(all, uint16(id), 0); found {
+	if a, found := FindAlgorithm(FirstExchanges(), uint16(id), 0); found {
 		return Describe(a)
 	}
 	return AlgorithmReport{Name: fmt.Sprintf("unknown (ID %d)", id), ID: id}

@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"net"
 	"slices"
 	"strings"
@@ -390,6 +391,49 @@ func TestRequirementNotKnown(t *testing.T) {
 	}
 	if len(s.problems) != 1 {
 		t.Errorf("problems = %v, want one saying it could not be checked", s.problems)
+	}
+}
+
+// ML-KEM can be the first exchange, with no Diffie-Hellman group at all, or
+// offered beside one, which leaves it optional.
+func TestMLKEMAsFirstExchange(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		groups   []uint16
+		want     []string
+		required bool
+	}{
+		{"alone", []uint16{36}, []string{"ML-KEM-768"}, true},
+		{"512 alone, with the built-in key", []uint16{35}, []string{"ML-KEM-512"}, true},
+		{"beside a group", []uint16{36, 19}, []string{"ML-KEM-768", "ECP-256 (NIST P-256)"}, false},
+	} {
+		address := startServer(t, serverPolicy{
+			encryption: []transform{{transformEncryption, 20, 256}},
+			prf:        []uint16{6},
+			groups:     c.groups,
+		})
+
+		report := (&Scanner{Address: address, Timeout: time.Second}).Scan()
+		checkNames(t, c.name+": key exchange", report.KeyExchange, c.want)
+		if report.PostQuantumRequired == nil || *report.PostQuantumRequired != c.required {
+			t.Errorf("%s: ML-KEM required = %v, want %v", c.name, report.PostQuantumRequired, c.required)
+		}
+		if len(report.Problems) != 0 || report.ServerChoice == nil {
+			t.Errorf("%s: problems = %v, server choice = %+v", c.name, report.Problems, report.ServerChoice)
+		}
+		harvest := Subject{}.Summary(&netreport.Server{IKE: report}).Harvest
+		if strings.HasPrefix(harvest, "protected") != c.required {
+			t.Errorf("%s: harvest = %q", c.name, harvest)
+		}
+	}
+}
+
+// Every real key must be the size the table gives, or a server refuses it.
+func TestRealKeySizes(t *testing.T) {
+	for _, group := range ikereport.FirstExchanges() {
+		if key := realKey(group.ID); key != nil && len(key) != group.KeyExchangeBytes {
+			t.Errorf("%s: key of %d bytes, want %d", group.Name, len(key), group.KeyExchangeBytes)
+		}
 	}
 }
 

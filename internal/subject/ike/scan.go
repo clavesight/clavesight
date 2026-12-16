@@ -35,10 +35,13 @@ package ike
 import (
 	"bytes"
 	"crypto/ecdh"
+	"crypto/mlkem"
 	"crypto/rand"
+	_ "embed"
 	"errors"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"net"
 	"strings"
 	"time"
@@ -115,7 +118,7 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 
 	// Step 2: key exchange groups, one at a time.
 	supportedGroups := []uint16{}
-	for _, group := range ikereport.KeyExchangeGroups {
+	for _, group := range ikereport.FirstExchanges() {
 		if s.accepts(allProposals([]uint16{group.ID}, nil), []uint16{group.ID}) {
 			report.KeyExchange = append(report.KeyExchange, ikereport.Describe(group))
 			supportedGroups = append(supportedGroups, group.ID)
@@ -184,13 +187,13 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 			report.Notes = append(report.Notes, "The server ignores the post-quantum part of an offer (it also accepted a key exchange that does not exist), so no post-quantum support is counted.")
 		}
 	}
-	if len(report.PostQuantumKeyExchange) == 0 {
+	if !acceptsMLKEM(report) {
 		report.Notes = append(report.Notes, "No post-quantum (ML-KEM) key exchange is offered.")
 	}
 
 	// Step 5: whether ML-KEM is required. A server that merely accepts it
 	// lets a client use a classical exchange alone.
-	if len(report.PostQuantumKeyExchange) > 0 {
+	if acceptsMLKEM(report) {
 		report.PostQuantumRequired = s.requiresMLKEM(supportedGroups)
 	}
 
@@ -199,13 +202,43 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	s.realOffer(report, supportedGroups)
 }
 
-// requiresMLKEM offers every accepted group with no ML-KEM at all. Only an
-// explicit refusal shows that ML-KEM is required: it returns nil, for "not
-// known", if the answer is lost or is some other error, so that a lost
-// packet never makes a server look protected.
+// acceptsMLKEM says whether ML-KEM was accepted, as the first exchange or
+// as an additional one.
+func acceptsMLKEM(report *ikereport.Report) bool {
+	for _, list := range [][]ikereport.AlgorithmReport{report.KeyExchange, report.PostQuantumKeyExchange} {
+		for _, algorithm := range list {
+			if pqc.HasKEM(algorithm.Primitives) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// classicalFirst splits the accepted first exchanges, keeping their order,
+// into Diffie-Hellman groups and ML-KEM.
+func classicalFirst(supportedGroups []uint16) (classical, mlkem []uint16) {
+	for _, group := range groupsByID(supportedGroups) {
+		if pqc.HasKEM(group.Primitives) {
+			mlkem = append(mlkem, group.ID)
+		} else {
+			classical = append(classical, group.ID)
+		}
+	}
+	return classical, mlkem
+}
+
+// requiresMLKEM offers every accepted Diffie-Hellman group with no ML-KEM
+// at all. Only an explicit refusal shows that ML-KEM is required: it returns
+// nil, for "not known", if the answer is lost or is some other error, so
+// that a lost packet never makes a server look protected.
 func (s *Scanner) requiresMLKEM(supportedGroups []uint16) *bool {
 	yes, no := true, false
-	response, err := s.send(allProposals(supportedGroups, nil), groupForKey(supportedGroups))
+	classical, _ := classicalFirst(supportedGroups)
+	if len(classical) == 0 {
+		return &yes
+	}
+	response, err := s.send(allProposals(classical, nil), groupForKey(classical))
 	if err == nil {
 		if _, found := response.findNotify(notifyInvalidKEPayload); found || response.Chosen != nil {
 			return &no
@@ -237,7 +270,10 @@ func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) 
 	var response *ikeResponse
 	refused := []string{}
 	tried := 0
-	for _, group := range supportedGroups {
+	// Diffie-Hellman groups first: an ML-KEM key makes a message that some
+	// networks only carry in pieces.
+	classical, mlkemGroups := classicalFirst(supportedGroups)
+	for _, group := range append(classical, mlkemGroups...) {
 		keyData := realKey(group)
 		if keyData == nil {
 			continue // a group we cannot make a key for
@@ -262,7 +298,7 @@ func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) 
 			response = answer
 			break
 		}
-		refused = append(refused, nameOf(ikereport.KeyExchangeGroups, transform{Type: transformKeyExchange, ID: group}))
+		refused = append(refused, nameOf(ikereport.FirstExchanges(), transform{Type: transformKeyExchange, ID: group}))
 	}
 
 	if tried == 0 {
@@ -288,7 +324,7 @@ func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) 
 		case transformIntegrity:
 			choice.Integrity = nameOf(ikereport.IntegrityAlgorithms, t)
 		case transformKeyExchange:
-			choice.KeyExchange = nameOf(ikereport.KeyExchangeGroups, t)
+			choice.KeyExchange = nameOf(ikereport.FirstExchanges(), t)
 		}
 	}
 	report.ServerChoice = choice
@@ -367,7 +403,7 @@ func allProposals(groups []uint16, extra []transform) []proposal {
 // allGroupIDs returns the number of every group we know.
 func allGroupIDs() []uint16 {
 	ids := []uint16{}
-	for _, g := range ikereport.KeyExchangeGroups {
+	for _, g := range ikereport.FirstExchanges() {
 		ids = append(ids, g.ID)
 	}
 	return ids
@@ -377,7 +413,7 @@ func allGroupIDs() []uint16 {
 func groupsByID(ids []uint16) []ikereport.Algorithm {
 	result := []ikereport.Algorithm{}
 	for _, id := range ids {
-		if g, found := ikereport.FindAlgorithm(ikereport.KeyExchangeGroups, id, 0); found {
+		if g, found := ikereport.FindAlgorithm(ikereport.FirstExchanges(), id, 0); found {
 			result = append(result, g)
 		}
 	}
@@ -390,7 +426,12 @@ func groupsByID(ids []uint16) []ikereport.Algorithm {
 // bytes of the right size; the server rejects the mismatch before looking at
 // them.
 func groupForKey(offered []uint16) keyExchangeChoice {
-	candidates := append([]uint16{14, 19}, allGroupIDs()...)
+	// Only Diffie-Hellman groups: an ML-KEM value would make the message
+	// too large to cross some networks in one piece.
+	candidates := []uint16{14, 19}
+	for _, group := range ikereport.KeyExchangeGroups {
+		candidates = append(candidates, group.ID)
+	}
 	for _, candidate := range candidates {
 		if !containsID(offered, candidate) {
 			data := make([]byte, keyExchangeSize(candidate))
@@ -431,11 +472,34 @@ func realKeyExchange(groups []uint16) (uint16, []byte) {
 	return 0, nil
 }
 
+// mlkem512Key is an ML-KEM-512 public key, which Go's standard library
+// cannot make. It was made once with OpenSSL 3.5, and its private half was
+// never saved:
+//
+//	openssl genpkey -algorithm ML-KEM-512 |
+//	    openssl pkey -pubout -outform DER | tail -c 800
+//
+// Sending the same one every time is safe: the scan never finishes the key
+// exchange, so no secret is agreed with it.
+//
+//go:embed mlkem512.pub
+var mlkem512Key []byte
+
 // realKey makes a genuine public value for one group, or returns nil if
 // we cannot make one for it (Curve448 and the Brainpool curves, which Go's
 // standard library does not have).
 func realKey(group uint16) []byte {
 	switch group {
+	case 35: // ML-KEM-512
+		return mlkem512Key
+	case 36: // ML-KEM-768
+		if key, err := mlkem.GenerateKey768(); err == nil {
+			return key.EncapsulationKey().Bytes()
+		}
+	case 37: // ML-KEM-1024
+		if key, err := mlkem.GenerateKey1024(); err == nil {
+			return key.EncapsulationKey().Bytes()
+		}
 	case 31: // Curve25519
 		if key, err := ecdh.X25519().GenerateKey(rand.Reader); err == nil {
 			return key.PublicKey().Bytes()
