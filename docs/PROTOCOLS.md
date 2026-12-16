@@ -262,9 +262,8 @@ tested direct-TLS case. Scan them with the default settings, or with
   only within the scanned domain: `vpn.example.com` may lead to
   `gw2.example.com`, never to another company's server (an identity
   provider, say), which is reported with the command to scan it
-  separately. For two-part names under a country code (`vpn.example.de`)
-  only subdomains of the whole name are followed, to stay on the safe side
-  of suffixes like `co.uk`. At most three redirects in a row are followed,
+  separately. The domain is the registered one by the Public Suffix List, so
+  country domains work and the hosting providers on the list are kept apart. At most three redirects in a row are followed,
   and a circle of redirects is scanned once. Redirects to plain HTTP are
   reported, not scanned. Redirects that only happen after logging in (such
   as GlobalProtect's gateway list) cannot be seen. Tested against nginx

@@ -24,9 +24,21 @@ func TestSameDomain(t *testing.T) {
 		{"vpn.example.com", "login.microsoftonline.com", false},
 		{"vpn.example.com", "badexample.com", false},
 		{"www.example.co.uk", "vpn.example.co.uk", true},
-		{"example.co.uk", "other.co.uk", false},     // co.uk is far too broad
-		{"vpn.example.de", "www.example.de", false}, // kept on the safe side
-		{"vpn.example.de", "a.vpn.example.de", true},
+		{"example.co.uk", "other.co.uk", false}, // co.uk is far too broad
+		{"vpn.example.de", "www.example.de", true},
+		{"www.example.de", "example.de", true},
+		{"www.example.de", "other.de", false},
+		{"vpn.example.io", "sso.example.io", true},
+		{"a.b.example.com", "example.com", true},
+		// Shared hosting: each customer's name is a domain of its own.
+		{"tenant.herokuapp.com", "other.herokuapp.com", false},
+		{"x.azurewebsites.net", "y.azurewebsites.net", false},
+		{"x.cloudfront.net", "y.cloudfront.net", false},
+		{"herokuapp.com", "other.herokuapp.com", false},
+		// Names in a private network, and names of a single word.
+		{"vpn.office.lan", "gw.office.lan", true},
+		{"intranet", "intranet", true},
+		{"intranet", "other", false},
 		{"VPN.Example.COM.", "gw.example.com", true},
 		{"192.0.2.1", "192.0.2.1", true},
 		{"192.0.2.1", "192.0.2.2", false},

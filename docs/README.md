@@ -855,9 +855,13 @@ clavesight -follow-redirects vpn.example.com 443
 
 Only redirects within the same domain are followed (`vpn.example.com`
 may lead to `gw2.example.com`, but not to another company's server), at
-most three in a row. clavesight cannot tell names given out by shared
-hosting providers (`app.azurewebsites.net`), so there a redirect to
-another customer's name in the same domain would be followed. Each redirect target's report appears below the
+most three in a row. "The same domain" means the part of the name that one
+owner registered, such as `example.de` or `example.co.uk`, as given by the
+[Public Suffix List](https://publicsuffix.org) built into the program. The
+list includes many shared hosting providers, so a redirect from one
+customer's name to another's (`one.herokuapp.com` to `two.herokuapp.com`)
+is not followed. For a provider that is not on the list it would be.
+Each redirect target's report appears below the
 first one, and in the same CBOM.
 
 ---

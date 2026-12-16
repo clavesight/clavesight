@@ -19,6 +19,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/httpcheck"
+	"golang.org/x/net/publicsuffix"
 )
 
 // maxRedirects is how many redirects one scan follows, one after another,
@@ -162,51 +163,47 @@ func scannedName(options Options) string {
 	return options.Host
 }
 
-// sameDomain says whether target belongs to the same domain as scanned
-// (see domainOf), so a redirect to it may be followed. For an IP address,
-// only the same address counts.
+// sameDomain says whether target belongs to the same domain as scanned, so a
+// redirect to it may be followed: both names must have the same registered
+// domain (see registeredDomain). The same name is always the same domain.
+// For an IP address, only the same address counts.
 func sameDomain(scanned string, target string) bool {
 	scanned = strings.ToLower(strings.TrimSuffix(scanned, "."))
 	target = strings.ToLower(strings.TrimSuffix(target, "."))
-	if net.ParseIP(scanned) != nil || net.ParseIP(target) != nil {
-		return scanned == target
+	if scanned == target {
+		return true
 	}
-	domain := domainOf(scanned)
-	return target == domain || strings.HasSuffix(target, "."+domain)
+	if net.ParseIP(scanned) != nil || net.ParseIP(target) != nil {
+		return false
+	}
+	domain := registeredDomain(scanned)
+	return domain != "" && registeredDomain(target) == domain
 }
 
-// domainOf gives the domain a scanned host name belongs to, for deciding
-// which redirects to follow. It is the name with its first part removed
-// (vpn.example.com belongs to example.com), but never shorter than two
-// parts (example.com belongs to itself, so www.example.com is followed
-// but example.net is not).
+// registeredDomain gives the part of a host name that one owner registered:
+// example.com for vpn.example.com, example.co.uk for www.example.co.uk. It is
+// "" for a name nobody can own alone, such as co.uk or a single word.
 //
-// There is no complete list here of names like co.uk, under which anyone
-// can register a domain, so this errs on the safe side: if removing the
-// first part would leave just two parts ending in a two-letter country
-// code, the whole name is kept. So example.co.uk keeps its whole name
-// (co.uk would be far too broad), and so does vpn.example.de (which
-// therefore follows redirects to its own subdomains, but not to
-// www.example.de). www.example.co.uk belongs to example.co.uk as
-// expected. This sometimes follows fewer redirects than it could, but
-// never strays into someone else's domain because of a country suffix.
-//
-// It cannot tell shared hosting names, where each customer gets a name
-// under the provider's domain (app.azurewebsites.net, app.herokuapp.com).
-// A server there that redirects to another customer's name under the same
-// domain is followed. The redirect has to come from the server being
-// scanned, so this needs that server's own help.
+// Where the owner's part starts cannot be seen from the name itself, so this
+// uses the Public Suffix List (https://publicsuffix.org), which is built into
+// the program. The list also has many shared hosting providers, under which
+// each customer's name is its own domain (app.herokuapp.com). A provider
+// that is not on the list is treated as one owner.
+func registeredDomain(host string) string {
+	domain, err := publicsuffix.EffectiveTLDPlusOne(host)
+	if err != nil {
+		return ""
+	}
+	return domain
+}
+
+// domainOf is the domain to name in a message about a scanned host: its
+// registered domain, or the whole name if it has none.
 func domainOf(host string) string {
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	parts := strings.Split(host, ".")
-	if len(parts) < 3 {
-		return host
+	if domain := registeredDomain(strings.ToLower(strings.TrimSuffix(host, "."))); domain != "" {
+		return domain
 	}
-	parent := parts[1:]
-	if len(parent) == 2 && len(parent[1]) == 2 {
-		return host // for example co.uk: too broad
-	}
-	return strings.Join(parent, ".")
+	return host
 }
 
 // contains says whether a list holds an item.
