@@ -1365,7 +1365,7 @@ clavesight host -probe-services                   # also connect to the listenin
 
 On Linux and FreeBSD the host scan reads the TLS settings of **nginx**,
 **Apache**, **PostgreSQL**, **MariaDB**, **MySQL**, **Postfix**, **Dovecot**,
-**HAProxy**, **Exim**, **ProFTPD** and **OpenLDAP**, if they are installed,
+**HAProxy**, **Exim**, **ProFTPD**, **vsftpd** and **OpenLDAP**, if they are installed,
 whether or not they are running:
 
 | Service | Settings read |
@@ -1379,11 +1379,12 @@ whether or not they are running:
 | HAProxy | `ssl-default-bind-curves`, `-ciphers`, `-ciphersuites`, `-options`; on `bind` lines `curves`, `ciphers`, `ciphersuites`, `ssl-min-ver`, `ssl-max-ver`, `no-tlsv13` |
 | Exim | `tls_eccurve`, `openssl_options` |
 | ProFTPD | `TLSECDHCurve`, `TLSProtocol`, `TLSCipherSuite` |
+| vsftpd | `ssl_ciphers`, `ssl_ciphersuites`, and the version switches `ssl_sslv2` to `ssl_tlsv1_3` |
 | OpenLDAP | `TLSECName`, `TLSProtocolMin`, `TLSCipherSuite`, in `slapd.conf` or as `olc…` in `cn=config` |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts
 towards the machine's TLS answer, with the file, the line and what to change.
-For nginx, Apache, MariaDB, Dovecot, HAProxy, Exim, ProFTPD and OpenLDAP, a
+For nginx, Apache, MariaDB, Dovecot, HAProxy, Exim, ProFTPD, vsftpd and OpenLDAP, a
 setting that is not there leaves the TLS library's own lists, which have ML-KEM where the library does.
 Some servers rule it out by themselves:
 
@@ -1414,6 +1415,11 @@ away but not add it. **Do not put an ML-KEM name in it**: tried with Exim
 4.100, every TLS connection then fails. Remove the line, or set it to `auto`.
 An Exim built with GnuTLS (Debian's) ignores both of its settings above, and
 its GnuTLS settings are not read.
+
+vsftpd has no setting for key exchange groups; only switching TLS 1.3 off
+rules ML-KEM out. Its builds spell that differently: `ssl_tlsv1_3` on Red Hat
+and its relatives, `ssl_tlsv13` on FreeBSD (whose manual gives the first). A
+build does not start with the spelling it does not know.
 
 Settings are not matched to ports or names: every `server` or
 `<VirtualHost>` block counts, and one setting overridden everywhere still
