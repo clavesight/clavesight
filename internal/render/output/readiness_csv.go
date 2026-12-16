@@ -19,7 +19,9 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 	out := csv.NewWriter(w)
 	write := func(cells ...string) {
 		for i := range cells {
-			cells[i] = safeCell(cells[i])
+			// No control codes, then no formula: trimmed first, so that a
+			// removed code cannot leave a space in front of an "=".
+			cells[i] = safeCell(strings.TrimSpace(oneLine(cells[i])))
 		}
 		out.Write(cells) // any error is returned by out.Error below
 	}

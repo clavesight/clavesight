@@ -78,7 +78,8 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 	}
 	sort.Strings(sites)
 
-	return parsed.Execute(w, map[string]any{
+	var page strings.Builder
+	err = parsed.Execute(&page, map[string]any{
 		"Report": report,
 		"Made":   report.Made.Format("2006-01-02 15:04 UTC"),
 		"Sites":  sites,
@@ -89,4 +90,12 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 			{"Clients", "Client", "Protocol", "No clients in the results file (listening mode, -listen, records them).", report.Clients, estate.CountItems(report.Clients)},
 		},
 	})
+	if err != nil {
+		return err
+	}
+	// html/template stops a name being read as HTML, but passes control
+	// codes through, which matter if the file is shown in a terminal. They
+	// are taken out of the whole page, keeping its line breaks.
+	_, err = io.WriteString(w, printable(page.String()))
+	return err
 }
