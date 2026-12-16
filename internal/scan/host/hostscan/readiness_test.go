@@ -228,3 +228,19 @@ func TestBuiltInNames(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestReadinessGnuTLSWithoutPolicy: GnuTLS offers ML-KEM only when a
+// setting asks, so without a crypto policy the system's copy is not ready,
+// and a copy whose settings cannot be read is not known.
+func TestReadinessGnuTLSWithoutPolicy(t *testing.T) {
+	report := &hostreport.Report{Libraries: []hostreport.Library{
+		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/usr/lib/libgnutls.so.30", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/opt/app/libgnutls.so.30", FoundBy: "disk search", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+	}}
+	report.PQReadiness = Assess(report)
+	r := report.PQReadiness
+	want := "GnuTLS 3.8.14=no; GnuTLS 3.8.14 (bundled copy)=unknown"
+	if got := answers(r); got != want || r.Parts[0].Fix != hostreport.FixSettings {
+		t.Errorf("got %s (fix %q), want %s", got, r.Parts[0].Fix, want)
+	}
+}

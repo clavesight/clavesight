@@ -140,7 +140,7 @@ ML-KEM group, so both say "not ready" for that reason. The answer takes into
 account:
 
 - each library's version, and for GnuTLS whether it was built with
-  ML-KEM;
+  ML-KEM and whether a crypto policy switches it on (see below);
 - the crypto policy, for the distribution's own OpenSSL, GnuTLS, NSS,
   libssh and OpenSSH server;
 - FIPS mode: Red Hat's OpenSSL then uses its FIPS provider, which has
@@ -575,6 +575,14 @@ nothing.
 OpenSSL's: on AlmaLinux 10 FIPS libssh allows `mlkem768x25519-sha256` and
 the OpenSSH server does not. The lists, and the OpenSSH client's, are shown
 and classified with the rest of the policy.
+
+**GnuTLS offers ML-KEM only when a setting asks for it.** Its default
+priorities in 3.8.8 to 3.8.14 name no ML-KEM group. Red Hat's and Fedora's
+crypto policy adds them. Without a crypto policy, the system's GnuTLS is
+therefore "no", to be fixed by a setting, even when the library was built
+with ML-KEM; its own config file (`/etc/gnutls/config`) is not read. A
+bundled copy, or one inside a container image, is "unknown", as its
+settings cannot be told. A program can also name the groups itself.
 
 ### OpenSSH server and client
 

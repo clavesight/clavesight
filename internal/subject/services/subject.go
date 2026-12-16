@@ -103,7 +103,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 // it (settingLines).
 func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) (why, fix string) {
 	used := librariesOf(report, s, parts)
-	names, ready, notReady := []string{}, 0, 0
+	names, ready, notReady, settings := []string{}, 0, 0, 0
 	for _, part := range used {
 		names = append(names, part.What)
 		switch part.PostQuantum {
@@ -111,6 +111,9 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 			ready++
 		case hostreport.ReadyNo:
 			notReady++
+			if part.Fix == hostreport.FixSettings {
+				settings++
+			}
 		}
 	}
 	list := strings.Join(names, ", ")
@@ -120,6 +123,8 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 	case ready == len(used):
 		// It may be a setting that is not read, or the service's own limit.
 		return "Cause: its settings or the service itself, not the library (" + list + " can do ML-KEM)", ""
+	case settings == len(used):
+		return "Cause: the library's settings (" + list + " does not offer ML-KEM as set up)", hostreport.FixSettings
 	case notReady == len(used):
 		return "Cause: the library (" + list + " cannot do ML-KEM here)", hostreport.FixSoftware
 	}

@@ -68,6 +68,18 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			if part.PostQuantum == hostreport.ReadyNo {
 				part.Fix = hostreport.FixSoftware
 			}
+		case library.Name == "GnuTLS" && !(inLibraryFolder && followsPolicy(report, library)):
+			// GnuTLS has its ML-KEM groups but none in its default
+			// priorities, so without a crypto policy that adds them it
+			// offers none (tried with Arch's 3.8.14, December 2026; the
+			// lists in GnuTLS 3.8.8 to 3.8.14's lib/priority.c agree).
+			if inLibraryFolder {
+				part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo,
+					"has ML-KEM, but offers it only when a setting asks for it (its own config file is not read)", hostreport.FixSettings
+			} else {
+				part.PostQuantum, part.Why = hostreport.ReadyUnknown,
+					"has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read"
+			}
 		default:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"
 			if inLibraryFolder && followsPolicy(report, library) {
