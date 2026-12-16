@@ -1636,7 +1636,8 @@ lists them, and:
   They are still listed. A library that programs on the disk need counts,
   even if none was running: they can be started at any time.
 - Without those rights, or if nothing for that protocol is running, every
-  find counts.
+  find counts. What no running program was found using then reads "not
+  seen" instead of "not running".
 - A library updated on disk but still loaded in its old form is listed
   with the programs to **restart** (Linux only). As administrator (root),
   the old copy is read from the running program's memory map and judged by

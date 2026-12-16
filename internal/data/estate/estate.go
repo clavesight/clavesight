@@ -386,9 +386,9 @@ func machineItem(answers []subject.MachineAnswer, record results.Record) Item {
 			case hostreport.UseListening, hostreport.UseRunning:
 				reason += " [in use: " + part.UsedBy + "]"
 			case hostreport.UseLinked:
-				reason += " [not running; needed by " + part.UsedBy + "]"
+				reason += " [" + record.Host.Running.Idle() + "; needed by " + part.UsedBy + "]"
 			case hostreport.UseNotSeen:
-				reason += " [on disk, not running]"
+				reason += " [on disk, " + record.Host.Running.Idle() + "]"
 			}
 			reason += fixNote(part.PQPart)
 			item.Reasons = append(item.Reasons, reason)

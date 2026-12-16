@@ -24,6 +24,16 @@ type RunningPrograms struct {
 	Replaced []ReplacedLibrary `json:"replaced"`
 }
 
+// Idle says in words that something was not found running: "not running"
+// when every program could be seen, and otherwise only "not seen", as it
+// may be running where the scan could not look.
+func (r *RunningPrograms) Idle() string {
+	if r != nil && !r.Complete {
+		return "not seen"
+	}
+	return "not running"
+}
+
 // ReplacedLibrary is an updated library whose old copy is still loaded.
 type ReplacedLibrary struct {
 	Path     string   `json:"path"`

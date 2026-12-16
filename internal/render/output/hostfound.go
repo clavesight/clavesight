@@ -120,7 +120,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 		for _, part := range hostreport.GroupParts(shown) {
 			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
-				classification(part.Path), usedByText(part.PQPart, report.DiskSearch), placeText(part) + markIf(notFromPackage[part.Path])}})
+				classification(part.Path), usedByText(part.PQPart, report.Running, report.DiskSearch), placeText(part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
 
@@ -225,16 +225,17 @@ func writeOtherLibraries(text *document, others [][]string) {
 // usedByText is the IN USE BY cell of one part: the programs running it
 // (and the ports they listen on), or for a library nothing was running,
 // the programs on the disk that need it. "nothing found needs it" is said
-// only when the whole disk was searched for programs.
-func usedByText(part hostreport.PQPart, search *hostreport.DiskSearch) string {
+// only when the whole disk was searched for programs. After a scan that
+// could not see every program it says "not seen", not "not running".
+func usedByText(part hostreport.PQPart, running *hostreport.RunningPrograms, search *hostreport.DiskSearch) string {
 	switch part.Use {
 	case hostreport.UseLinked:
-		return "not running; needed by " + part.UsedBy
+		return running.Idle() + "; needed by " + part.UsedBy
 	case hostreport.UseNotSeen:
 		if search != nil && search.WholeDisk && search.LinkFiles > 0 && isLibraryPart(part) {
-			return "not running; no program found needs it"
+			return running.Idle() + "; no program found needs it"
 		}
-		return "not running"
+		return running.Idle()
 	}
 	return part.UsedBy
 }
