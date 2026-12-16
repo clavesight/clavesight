@@ -17,6 +17,9 @@ curl -sk https://127.0.0.1:8443/                          # a TLS client
 sudo clavesight host -search-path /etc -output vX.Y.Z.jsonl
 ```
 
+v0.5.0 also scanned the Windows server's HTTP/3, so its file has a second
+answer for that server.
+
 These files are never edited: they are what each release wrote. When a
 release is made, add its file the same way, and its expected answers to
 `expectedByRelease` in the test.
