@@ -4,41 +4,15 @@
 // # HOW CLASSIFICATION WORKS
 //
 // Every algorithm the scanners report comes with a list of the building
-// blocks ("primitives") it is made of. For example, the TLS signature scheme
-// ecdsa_secp256r1_sha256 is made of ECDSA, P-256 and SHA-256. Those facts
-// are recorded in each scanner's registry.go.
-//
-// A policy says how each primitive is classified:
-//
-//	recommended    current best practice
-//	acceptable     still secure, but not the first choice
-//	non-compliant  old, weak, deprecated or not allowed
-//
-// An algorithm gets the WORST classification of its primitives. So one line
-// in a policy, such as "P-256 is non-compliant", flags every algorithm in
-// every protocol that uses P-256.
-//
-// A policy can also name individual algorithms, which then ignore their
-// primitives. This is for exceptions, for example allowing a hybrid
-// post-quantum group that includes P-256.
-//
-// A policy can also classify a primitive differently for one use, in its
-// "uses" section. For example, P-256 can stay acceptable for key exchange
-// and server keys but be non-compliant for certificate authorities:
-//
-//	"uses": {"certificate-authority": {"P-256": {"classification": "non-compliant"}}}
-//
-// The uses are listed in policyUses. A use rule replaces the general
-// primitive rule only where the scanner says the primitive is used that
-// way; everywhere else the general rule still applies. Two uses are more
-// specific forms of "certificate-authority" (see useParent): a rule under
-// "certificate-authority-root" applies to roots only, and one under
-// "certificate-authority" to roots and intermediates alike, unless the
-// specific use has its own rule for that primitive.
-//
-// If an algorithm uses a primitive the policy does not mention, it is
-// marked "unclassified" (unless something else already makes it
-// non-compliant), so gaps in a policy are always visible.
+// blocks ("primitives") it is made of, recorded in each report's
+// registry.go. A policy classifies each primitive as recommended,
+// acceptable or non-compliant, and an algorithm gets the WORST of them. A
+// policy can instead name an algorithm, which then ignores its primitives,
+// and can classify a primitive differently for one use (policyUses; see
+// useParent for the two forms of certificate authority). A primitive the
+// policy does not mention makes the algorithm "unclassified", so gaps are
+// always visible. The "Security policies" section of docs/README.md gives
+// the full rules, with examples.
 //
 // # POLICY FILES
 //

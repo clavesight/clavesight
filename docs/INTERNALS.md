@@ -29,9 +29,11 @@ report, not only read it. How to run the program is in the
   installs nothing and writes only the files you ask for.
 - **Never run what it finds.** On a machine, programs such as `java`,
   `openssl`, `sshd` or `node` are only read as files, never started. The
-  only programs it runs are fixed system tools (the package manager, and
-  on FreeBSD `procstat`, `sockstat` and `devinfo`), from fixed system
-  folders, never found through `PATH`.
+  only programs it runs are fixed system tools, from fixed system folders,
+  never found through `PATH`: the package managers; `zfs` on Linux, to list
+  the datasets of stopped containers; `procstat`, `sockstat` and `devinfo`
+  on FreeBSD; `ioreg` on macOS; and PowerShell on Windows, to ask about
+  BitLocker.
 - **Few connections.** Some servers block a client that opens too many
   part-finished connections (MySQL and MariaDB after 100, some VNC servers
   after 5). A network scan normally makes 50 to 80 connections, and fewer

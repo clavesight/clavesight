@@ -3,34 +3,13 @@ package main
 // This file handles -targets: scanning a list of servers from a file,
 // several at a time (-parallel).
 //
-// The file has one target per line, written as on the command line, with
-// optional settings after it:
+// The file has one target per line, "host port" or "host:port", optionally
+// followed by settings (protocol=, site= and others) that override the
+// command line's flags for that line only. "From a list" in docs/README.md
+// describes the format, with examples.
 //
-//	# Comments start with #; blank lines are ignored.
-//	www.example.com 443
-//	mail.example.com:587 protocol=smtp
-//	192.0.2.10 443 sni=www.example.com
-//	[2001:db8::1]:22
-//	10.0.0.5 443 site=london
-//	vpn.example.com 1194 openvpn-key=/etc/keys/vpn.key
-//	vpn2.example.com 1194 openvpn-key="C:\Keys\Head Office\ta.key"
-//	slow.example.com 443 timeout=30s
-//	vpn.example.com 7443 redirect-check=on
-//	www.example.com 443 quic-check=off
-//
-// A setting given on the line (protocol=, sni=, site=, openvpn-key=,
-// timeout=, redirect-check=, quic-check=) overrides the command-line flag
-// (-protocol, -sni, -site, -openvpn-key, -timeout, -redirect-check,
-// -quic-check) for that target only. timeout= is a length of time such as
-// 10s or 1m30s, more than zero; redirect-check= is auto, on or off;
-// quic-check= is on or off. A value with spaces in it is put in double quotes.
-// openvpn-key= is for OpenVPN servers that use tls-auth or tls-crypt, each of
-// which has its own key file; a relative path is from the folder clavesight
-// is run in. Each key file is read once, before any scanning starts, so a
-// wrong path is reported at once, with its line number. site=
-// names the network the target is in, so that reused private addresses
-// (10.0.0.5 in London and 10.0.0.5 in Leeds) are kept apart in the results
-// file; see the results package.
+// Each OpenVPN key file named is read once, before any scanning starts, so
+// a wrong path is reported at once, with its line number.
 //
 // "-targets -" reads the list from standard input. The file cannot be
 // nmap's XML output: turn that into a list first with "clavesight
