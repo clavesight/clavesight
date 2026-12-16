@@ -12,6 +12,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"testing"
@@ -145,5 +146,57 @@ func TestMergeDirections(t *testing.T) {
 func TestParseKexInitRejectsShortMessage(t *testing.T) {
 	if _, err := parseKexInit([]byte{messageKexInit, 1, 2}); err == nil {
 		t.Error("expected an error for a truncated KEXINIT")
+	}
+}
+
+// startPenalisingServer passes the first connections on to a test server
+// and refuses the rest as OpenSSH 9.8 and later does.
+func startPenalisingServer(t *testing.T, allowed int) string {
+	t.Helper()
+	server := startTestServer(t)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+
+	go func() {
+		for count := 1; ; count++ {
+			conn, err := listener.Accept()
+			if err != nil {
+				return // the listener was closed
+			}
+			if count > allowed {
+				conn.Write([]byte(sshreport.RefusalGreeting + "\r\n"))
+				conn.Close()
+				continue
+			}
+			go func() {
+				defer conn.Close()
+				onward, err := net.Dial("tcp", server)
+				if err != nil {
+					return
+				}
+				defer onward.Close()
+				go io.Copy(onward, conn)
+				io.Copy(conn, onward)
+			}()
+		}
+	}()
+	return listener.Addr().String()
+}
+
+// A server that starts refusing part-way, or from the start, must be said
+// to be doing so, not leave a report quietly short.
+func TestPenalisedScan(t *testing.T) {
+	for _, allowed := range []int{0, 2} {
+		s := &Scanner{Address: startPenalisingServer(t, allowed), Timeout: 2 * time.Second}
+		report := s.Scan()
+		if len(report.Problems) != 1 || !strings.Contains(report.Problems[0], sshreport.RefusalAdvice) {
+			t.Errorf("%d connections allowed: problems = %q", allowed, report.Problems)
+		}
+		if allowed > 0 && (len(report.KeyExchange) == 0 || len(report.HostKeys) == 0) {
+			t.Errorf("%d connections allowed: lost what the first ones found", allowed)
+		}
 	}
 }

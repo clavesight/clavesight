@@ -230,6 +230,7 @@ tested direct-TLS case. Scan them with the default settings, or with
 - **IKEv1 refusals are not marked.** IKEv1 counts as enabled only if the
   server accepts an offer. One that answers IKEv1 and accepts nothing may
   have it switched off, or may want algorithms clavesight does not offer.
+- **OpenSSH refuses repeat scans** (PerSourcePenalties, seen 2026-12-16 with 9.9 on AlmaLinux 10, default settings): after about three scans in quick succession it dropped the host key connections, then answered `Not allowed at this time`. The report says so in both cases, and it recovered after a few minutes.
 - **VPN servers limit repeated IKE scans.** strongSwan keeps a few
   unfinished connections per address for about 30 seconds, and ignores the
   address once there are 5. The fifth scan in quick succession got no answer;
