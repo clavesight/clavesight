@@ -156,7 +156,7 @@ func TestSSHHostKeys(t *testing.T) {
 	if len(keys) != 2 {
 		t.Fatalf("default keys: %+v", keys)
 	}
-	if keys[0].Note == "" || keys[0].Path != "/etc/ssh/ssh_host_rsa_key" {
+	if keys[0].Note == "" || filepath.ToSlash(keys[0].Path) != "/etc/ssh/ssh_host_rsa_key" {
 		t.Errorf("RSA without .pub: %+v", keys[0])
 	}
 	if keys[1].Kind != "Ed25519" || keys[1].Type != "ssh-ed25519" || keys[1].SHA256Fingerprint == "" ||

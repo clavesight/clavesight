@@ -3,6 +3,7 @@ package vpn
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -24,6 +25,9 @@ func writeFile(t *testing.T, root, path, text string) {
 // TestVPNAnswers checks the answer for each kind of connection and tunnel,
 // and the machine's VPN answer.
 func TestVPNAnswers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the VPN settings read here are those of Linux and FreeBSD")
+	}
 	root := t.TempDir()
 	// Red Hat's layout: strongSwan under /etc/strongswan, Libreswan in
 	// /etc/ipsec.conf (its program pluto is there).

@@ -3,11 +3,15 @@ package containers
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 // Links and absolute paths inside a container must stay inside it.
 func TestViewStaysInContainer(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("containers are not looked into on Windows")
+	}
 	root := t.TempDir()
 	base, upper := "/var/lib/docker/overlay2/base/diff", "/var/lib/docker/overlay2/upper/diff"
 	write := func(path, text string) {

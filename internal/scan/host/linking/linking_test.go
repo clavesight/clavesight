@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -184,7 +185,7 @@ func isCrypto(name string) bool {
 }
 
 func TestLinkedBy(t *testing.T) {
-	root := t.TempDir()
+	root := longTempDir(t)
 	lib := filepath.Join(root, "usr/lib")
 	// The system's OpenSSL 3, and curl reaching it through libcurl and
 	// libssl.
@@ -227,7 +228,7 @@ func TestLinkedBy(t *testing.T) {
 		"opt/app/lib/libcrypto.so.3": {"/opt/app/bin/app"},
 		"opt/old/lib/libcrypto.so.3": nil,
 	} {
-		if got := g.LinkedBy(filepath.Join(root, path)); !slices.Equal(got, want) && !(len(got) == 0 && len(want) == 0) {
+		if got := slashed(g.LinkedBy(filepath.Join(root, path))); !slices.Equal(got, want) && !(len(got) == 0 && len(want) == 0) {
 			t.Errorf("%s: linked by %q, want %q", path, got, want)
 		}
 	}
@@ -240,7 +241,7 @@ func TestLinkedBy(t *testing.T) {
 }
 
 func TestWindows(t *testing.T) {
-	root := t.TempDir()
+	root := longTempDir(t)
 	app := filepath.Join(root, "Program Files/App")
 	system := filepath.Join(root, "Windows/System32")
 	writePE(t, filepath.Join(app, "app.exe"), false,
@@ -268,17 +269,44 @@ func TestWindows(t *testing.T) {
 		filepath.Join(app, "libcurl.dll"):         {"/Program Files/App/app.exe"},
 		filepath.Join(system, "KERNEL32.dll"):     {"/Program Files/App/app.exe"},
 	} {
-		if got := g.LinkedBy(path); !slices.Equal(got, want) {
+		if got := slashed(g.LinkedBy(path)); !slices.Equal(got, want) {
 			t.Errorf("%s: linked by %q, want %q", path, got, want)
 		}
 	}
 }
 
 func TestMayLink(t *testing.T) {
-	if !MayLink("libssl.so.3", false) || !MayLink("_ssl.cpython-313-x86_64-linux-gnu.so", false) || !MayLink("curl", true) {
-		t.Error("a library or program was not offered")
+	// Windows knows programs and libraries by their names' endings; other
+	// systems by ".so", or by a program being executable.
+	offered := []bool{MayLink("libssl.so.3", false), MayLink("_ssl.cpython-313-x86_64-linux-gnu.so", false), MayLink("curl", true)}
+	if runtime.GOOS == "windows" {
+		offered = []bool{MayLink("libssl-3-x64.dll", false), MayLink("App.EXE", false)}
+	}
+	if slices.Contains(offered, false) {
+		t.Errorf("a library or program was not offered: %v", offered)
 	}
 	if MayLink("README", false) || MayLink("libssl.a", false) {
 		t.Error("a file that cannot be linked was offered")
 	}
+}
+
+// slashed writes paths with "/", as the tests give them: Windows gives back
+// "\", which is what its reports should show.
+func slashed(paths []string) []string {
+	for i := range paths {
+		paths[i] = filepath.ToSlash(paths[i])
+	}
+	return paths
+}
+
+// longTempDir is t.TempDir() with its full name. On Windows the temporary
+// folder may be given in the short form (RUNNER~1, on GitHub's machines),
+// while the paths read back from it have the long one.
+func longTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestAuthorizedKeys(t *testing.T) {
 	}
 	got := []string{}
 	for _, p := range a.PoorKeys(report.Verdicts) {
-		got = append(got, fmt.Sprint(p.User, "|", p.Key, "|", p.File, "|", p.Lines))
+		got = append(got, fmt.Sprint(p.User, "|", p.Key, "|", filepath.ToSlash(p.File), "|", p.Lines))
 	}
 	want := []string{
 		"alice|RSA 1024 bits|/home/alice/.ssh/authorized_keys|[1 4]",
@@ -111,8 +112,9 @@ func TestAuthorizedKeys(t *testing.T) {
 	}
 
 	// A user's file that cannot be read is counted (not as root, which
-	// can read anything).
-	if os.Geteuid() != 0 {
+	// can read anything, nor on Windows, where Chmod cannot take the right
+	// to read away).
+	if os.Geteuid() != 0 && runtime.GOOS != "windows" {
 		os.Chmod(filepath.Join(root, "home/alice/.ssh/authorized_keys"), 0)
 		if a := openssh.ReadAuthorizedKeys(root, "", "", false); a.NotRead != 1 {
 			t.Errorf("not read: %d", a.NotRead)

@@ -70,7 +70,7 @@ MinProtocol = TLSv1.3
 	if err != nil || config == nil {
 		t.Fatal(config, err)
 	}
-	if config.Path != "/etc/pki/tls/openssl.cnf" || !config.UsesCryptoPolicy ||
+	if filepath.ToSlash(config.Path) != "/etc/pki/tls/openssl.cnf" || !config.UsesCryptoPolicy ||
 		strings.Join(config.Includes, ",") != "/etc/pki/tls/openssl.d,/etc/crypto-policies/back-ends/opensslcnf.config" {
 		t.Errorf("includes: %+v", config)
 	}

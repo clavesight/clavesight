@@ -1,9 +1,10 @@
 # Builds and tests clavesight on GitHub.
 #
 # - Every push to main and every pull request: check the formatting, run
-#   "go vet" and the tests, then build the program for each system and keep
-#   the builds as downloadable files on the run's page (only for pull requests
-#   and tags, and kept for 3 days).
+#   "go vet" and the tests (on Linux and on Windows, as parts of the program
+#   and of the tests differ between them), then build the program for each
+#   system and keep the builds as downloadable files on the run's page (only
+#   for pull requests and tags, and kept for 3 days).
 # - Every tag that starts with "v" (for example v0.1.0): the same, and then
 #   a GitHub release is made with those builds and a list of their checksums.
 #
@@ -23,14 +24,21 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      # Let both systems finish, to see whether a failure is on one or both.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       # The Go version is the one go.mod asks for.
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # Formatting is the same everywhere, so it is checked once.
       - name: Check formatting
+        if: runner.os == 'Linux'
         run: |
           unformatted=$(gofmt -l .)
           if [ -n "$unformatted" ]; then

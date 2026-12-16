@@ -86,14 +86,15 @@ func TestAddJavaStore(t *testing.T) {
 	}
 	got := []string{}
 	for _, store := range result.Stores {
-		got = append(got, store.Kind+" "+store.Path+" also "+strings.Join(store.AlsoAt, ",")+" java "+strings.Join(store.JavaHomes, ","))
+		// Windows gives paths back with "\\"; compare them with "/".
+		got = append(got, filepath.ToSlash(store.Kind+" "+store.Path+" also "+strings.Join(store.AlsoAt, ",")+" java "+strings.Join(store.JavaHomes, ",")))
 	}
 	want := "system /etc/ssl/certs/ca-certificates.crt also /opt/java21/lib/security/cacerts,/opt/java17/lib/security/jssecacerts," +
 		"/opt/java8/jre/lib/security/cacerts java /opt/java21,/opt/java17,/opt/java8"
 	if strings.Join(got, "|") != want {
 		t.Errorf("stores:\n got %s\nwant %s", strings.Join(got, "|"), want)
 	}
-	if len(result.Problems) != 1 || !strings.Contains(result.Problems[0], "/opt/locked/lib/security/cacerts (PKCS #12): its certificates are encrypted") {
+	if len(result.Problems) != 1 || !strings.Contains(filepath.ToSlash(result.Problems[0]), "/opt/locked/lib/security/cacerts (PKCS #12): its certificates are encrypted") {
 		t.Errorf("problems: %v", result.Problems)
 	}
 }
@@ -101,7 +102,7 @@ func TestAddJavaStore(t *testing.T) {
 // TestJavaStoreLinks: Debian links every Java's cacerts to one shared
 // file, which names the store; the links are listed with it.
 func TestJavaStoreLinks(t *testing.T) {
-	root := t.TempDir()
+	root := longTempDir(t)
 	put(t, root, "etc/ssl/certs/java/cacerts", string(readTestdata(t, "keytool-jks")))
 	for _, home := range []string{"usr/lib/jvm/java-17", "usr/lib/jvm/java-21"} {
 		os.MkdirAll(filepath.Join(root, home, "lib/security"), 0o755)
@@ -117,8 +118,8 @@ func TestJavaStoreLinks(t *testing.T) {
 		t.Fatalf("stores %+v, problems %v", result.Stores, result.Problems)
 	}
 	store := result.Stores[0]
-	if store.Path != "/etc/ssl/certs/java/cacerts" ||
-		strings.Join(store.AlsoAt, ",") != "/usr/lib/jvm/java-17/lib/security/cacerts,/usr/lib/jvm/java-21/lib/security/cacerts" ||
+	if filepath.ToSlash(store.Path) != "/etc/ssl/certs/java/cacerts" ||
+		filepath.ToSlash(strings.Join(store.AlsoAt, ",")) != "/usr/lib/jvm/java-17/lib/security/cacerts,/usr/lib/jvm/java-21/lib/security/cacerts" ||
 		strings.Join(store.JavaHomes, ",") != "/usr/lib/jvm/java-17,/usr/lib/jvm/java-21" {
 		t.Errorf("store: %s also %v java %v", store.Path, store.AlsoAt, store.JavaHomes)
 	}
@@ -143,4 +144,16 @@ func TestReadKeystoreWithKeys(t *testing.T) {
 	if certificates, _, err := certread.ParseKeystore(readTestdata(t, "keytool-jks-with-key")); err != nil || len(certificates) != 0 {
 		t.Errorf("parseKeystore: %d, %v", len(certificates), err)
 	}
+}
+
+// longTempDir is t.TempDir() with its full name. On Windows the temporary
+// folder may be given in the short form (RUNNER~1, on GitHub's machines),
+// while the paths read back from it have the long one.
+func longTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

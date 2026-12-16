@@ -3,6 +3,7 @@ package libfiles
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -22,6 +23,9 @@ func fakeLibrary(t *testing.T, path, text string) {
 
 // TestFind builds a small RHEL 9-like folder tree and checks what is found.
 func TestFind(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the library folders in this test are Linux ones; a Windows build searches its own")
+	}
 	root := t.TempDir()
 	lib := filepath.Join(root, "usr/lib64")
 	fakeLibrary(t, filepath.Join(lib, "libcrypto.so.3.5.9"),

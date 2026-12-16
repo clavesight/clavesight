@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -97,9 +98,13 @@ func TestCertificateFiles(t *testing.T) {
 	certfiles.CollectCertificateFiles(report, found, "/", trusted, time.Now())
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
+	// within is a file's path inside the test folder, written with "/".
+	within := func(path string) string {
+		return strings.TrimPrefix(filepath.ToSlash(path), filepath.ToSlash(folder)+"/")
+	}
 	byPath := map[string][]hostreport.CertificateFile{}
 	for _, c := range report.CertificateFiles {
-		byPath[strings.TrimPrefix(c.Path, folder+"/")] = append(byPath[strings.TrimPrefix(c.Path, folder+"/")], c)
+		byPath[within(c.Path)] = append(byPath[within(c.Path)], c)
 	}
 	if len(byPath) != 2 {
 		t.Errorf("certificate files: %v", byPath)
@@ -114,7 +119,7 @@ func TestCertificateFiles(t *testing.T) {
 
 	keys := map[string]hostreport.KeyFile{}
 	for _, k := range report.KeyFiles {
-		keys[strings.TrimPrefix(k.Path, folder+"/")] = k
+		keys[within(k.Path)] = k
 	}
 	if len(keys) != 2 {
 		t.Errorf("key files: %+v", keys)
@@ -152,6 +157,11 @@ func TestFileOwner(t *testing.T) {
 		"/srv/home/eve/certs/cert.pem": "machine",
 	}
 	for path, want := range cases {
+		// On Windows every path starts with a drive, and only C:\Users
+		// holds home folders, so the other systems' layouts do not apply.
+		if runtime.GOOS == "windows" && !strings.HasPrefix(path, "C:") {
+			continue
+		}
 		if got := certfiles.FileOwner(path); got != want {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
