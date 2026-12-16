@@ -192,6 +192,17 @@ func TestReadSChannelOlderWindows(t *testing.T) {
 	}
 }
 
+// Windows 10 (build 19045) lists the TLS 1.3 suites but has no TLS 1.3.
+func TestTLS13SuitesBeforeServer2022(t *testing.T) {
+	registry := fakeRegistry{strings: server2025Lists()}
+	for build, want := range map[int]string{19045: StatusNotSupported, 26100: StatusEnabled} {
+		got := statuses(ReadSChannel(registry, build).CipherSuites)
+		if !slices.Contains(got, "TLS_AES_256_GCM_SHA384: "+want) {
+			t.Errorf("build %d: %q", build, got)
+		}
+	}
+}
+
 // TestFIPSLeavesOutCurve25519: in FIPS mode curve25519 is left out; the
 // other groups stay.
 func TestFIPSLeavesOutCurve25519(t *testing.T) {

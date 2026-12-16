@@ -329,6 +329,12 @@ func ReadSChannel(registry sysconfig.Registry, build int) *SChannel {
 				break
 			}
 		}
+		// Windows 10 and Server 2019 list the TLS 1.3 suites (the names
+		// without "_WITH_") but cannot use them.
+		if build < buildServer2022 && !strings.Contains(upper, "_WITH_") {
+			setting.Status = StatusNotSupported
+			setting.Setting = "in the list (" + s.CipherSuitesFrom + "), but this Windows has no TLS 1.3"
+		}
 		s.CipherSuites = append(s.CipherSuites, setting)
 	}
 	// In FIPS mode SChannel leaves out curve25519, which is not FIPS
