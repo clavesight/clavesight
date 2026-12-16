@@ -26,3 +26,14 @@ type Service struct {
 	// TLS is what the service accepted, if it speaks TLS.
 	TLS *tlsreport.Report `json:"tls,omitempty"`
 }
+
+// ServiceSetting is one TLS setting in a service's configuration, as written.
+type ServiceSetting struct {
+	Service string `json:"service"` // "nginx", "Apache"
+	// Programs are the names of the service's programs.
+	Programs []string `json:"programs"`
+	File     string   `json:"file"`
+	Line     int      `json:"line"`
+	Name     string   `json:"name"` // in lower case
+	Value    string   `json:"value"`
+}

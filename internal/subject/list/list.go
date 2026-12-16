@@ -26,6 +26,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/quic"
 	"github.com/clavesight/clavesight/internal/subject/schannel"
 	"github.com/clavesight/clavesight/internal/subject/services"
+	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 	"github.com/clavesight/clavesight/internal/subject/signingkeys"
 	"github.com/clavesight/clavesight/internal/subject/ssh"
 	"github.com/clavesight/clavesight/internal/subject/tls"
@@ -92,6 +93,7 @@ var hosts = []subject.Host{
 	// followed every other subject's.
 	machinecerts.Subject{},
 	certfiles.Subject{}, // after the machine's certificates, which it leaves out
+	servicesettings.Subject{},
 	services.Subject{},
 }
 

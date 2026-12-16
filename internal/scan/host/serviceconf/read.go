@@ -70,6 +70,7 @@ type File struct {
 type Line struct {
 	Word   string   // the first word, in lower case
 	Values []string // what follows it, without quotes, "=" or a final ";"
+	Number int      // its line in the file, from 1
 }
 
 // Config is one configuration of a service found on the machine: a main file
@@ -133,7 +134,7 @@ func (c *Config) read(path string, depth int, visit func(string, []Line)) {
 	var found []Line
 	var later []string // included files to read after this one
 	section := ""
-	for _, line := range lines {
+	for number, line := range lines {
 		if c.layout.LDIF {
 			line = strings.Replace(line, ": ", " ", 1)
 		}
@@ -158,7 +159,7 @@ func (c *Config) read(path string, depth int, visit func(string, []Line)) {
 			values = c.replaceMacros(values)
 		}
 		if !include {
-			found = append(found, Line{Word: word, Values: values})
+			found = append(found, Line{Word: word, Values: values, Number: number + 1})
 			continue
 		}
 		for _, value := range values {

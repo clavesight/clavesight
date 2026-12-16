@@ -118,6 +118,7 @@ var offered = map[string]map[string][]string{
 		"dotnet-framework":     {"Described", "BeforeSearch", "Stacked"},
 		"winhttp":              {"Stacked"},
 		"services":             {"Showing", "Probing", "Concluding"},
+		"service-settings":     {"Showing", "Stacked"},
 		"windows-crypto":       {},
 		"machine-certificates": {"Placed", "AfterRunning", "Pathed", "Showing"},
 		"certificate-files":    {"Placed", "Showing", "Searcher"},

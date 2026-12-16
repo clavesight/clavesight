@@ -42,7 +42,7 @@ var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true
 var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
-var notInCBOM = map[string]bool{"winhttp": true, "services": true}
+var notInCBOM = map[string]bool{"winhttp": true, "services": true, "service-settings": true}
 
 var hostSamples = []hostSample{
 	{"disk", "/dev/sda3", func(r *hostreport.Report) {
@@ -94,6 +94,10 @@ var hostSamples = []hostSample{
 			CNGAlgorithms: []hostreport.CNGAlgorithm{{Name: "RSA", Kind: "encryption"}},
 			Capabilities:  []string{},
 		}
+	}},
+	{"service-settings", "/etc/nginx/sample.conf", func(r *hostreport.Report) {
+		r.ServiceSettings = []hostreport.ServiceSetting{{Service: "nginx", Programs: []string{"nginx"},
+			File: "/etc/nginx/sample.conf", Line: 3, Name: "ssl_protocols", Value: "TLSv1.1 TLSv1.2"}}
 	}},
 	{"services", "sample-web", func(r *hostreport.Report) {
 		r.ServiceCheck = &hostreport.ServiceCheck{Services: []hostreport.Service{{

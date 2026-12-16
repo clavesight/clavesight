@@ -90,8 +90,11 @@ type Report struct {
 	WinHTTP []WinHTTPSetting `json:"winhttp,omitempty"`
 	// ServiceCheck is what connecting to the machine's own services found;
 	// nil unless that was asked for (-probe-services).
-	ServiceCheck  *ServiceCheck  `json:"service_check,omitempty"`
-	WindowsCrypto *WindowsCrypto `json:"windows_crypto,omitempty"`
+	ServiceCheck *ServiceCheck `json:"service_check,omitempty"`
+	// ServiceSettings are the TLS settings of the installed services that are
+	// read (Linux and FreeBSD).
+	ServiceSettings []ServiceSetting `json:"service_settings,omitempty"`
+	WindowsCrypto   *WindowsCrypto   `json:"windows_crypto,omitempty"`
 
 	// TrustStores lists the lists of trusted certificate authorities
 	// (truststore.go): the system's own, and each OpenSSL's default CA
