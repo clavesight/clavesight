@@ -140,6 +140,9 @@ func (c *Config) read(path string, depth int, visit func(string, []Line)) {
 	if c.layout.Continued {
 		joinContinued(lines)
 	}
+	if c.layout.LDIF {
+		joinFolded(lines)
+	}
 	if c.layout.Macros {
 		c.readMacros(lines)
 	}
@@ -247,6 +250,21 @@ func joinContinued(lines []string) {
 			lines[last] += " " + text
 			lines[i] = ""
 		default:
+			last = i
+		}
+	}
+}
+
+// joinFolded undoes LDIF's folding of long lines: a line that starts with one
+// space is the rest of the one before, with that space taken off. Lines stay
+// where they were, so that line numbers do not change.
+func joinFolded(lines []string) {
+	last := -1
+	for i, line := range lines {
+		if rest, folded := strings.CutPrefix(line, " "); folded && last >= 0 {
+			lines[last] = strings.TrimSuffix(lines[last], "\r") + rest
+			lines[i] = ""
+		} else {
 			last = i
 		}
 	}

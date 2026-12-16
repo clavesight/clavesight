@@ -1364,8 +1364,9 @@ clavesight host -probe-services                   # also connect to the listenin
 ### Services' TLS settings
 
 On Linux and FreeBSD the host scan reads the TLS settings of **nginx**,
-**Apache**, **PostgreSQL**, **MariaDB**, **MySQL**, **Postfix**, **Dovecot** and
-**HAProxy**, if they are installed, whether or not they are running:
+**Apache**, **PostgreSQL**, **MariaDB**, **MySQL**, **Postfix**, **Dovecot**,
+**HAProxy**, **Exim**, **ProFTPD** and **OpenLDAP**, if they are installed,
+whether or not they are running:
 
 | Service | Settings read |
 | --- | --- |
@@ -1376,11 +1377,14 @@ On Linux and FreeBSD the host scan reads the TLS settings of **nginx**,
 | Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms |
 | Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list` |
 | HAProxy | `ssl-default-bind-curves`, `-ciphers`, `-ciphersuites`, `-options`; on `bind` lines `curves`, `ciphers`, `ciphersuites`, `ssl-min-ver`, `ssl-max-ver`, `no-tlsv13` |
+| Exim | `tls_eccurve`, `openssl_options` |
+| ProFTPD | `TLSECDHCurve`, `TLSProtocol`, `TLSCipherSuite` |
+| OpenLDAP | `TLSECName`, `TLSProtocolMin`, `TLSCipherSuite`, in `slapd.conf` or as `olc…` in `cn=config` |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts
 towards the machine's TLS answer, with the file, the line and what to change.
-For nginx, Apache, MariaDB, Dovecot and HAProxy, a setting that is not there
-leaves the TLS library's own lists, which have ML-KEM where the library does.
+For nginx, Apache, MariaDB, Dovecot, HAProxy, Exim, ProFTPD and OpenLDAP, a
+setting that is not there leaves the TLS library's own lists, which have ML-KEM where the library does.
 Some servers rule it out by themselves:
 
 | Server | By default | What to do |
@@ -1405,12 +1409,19 @@ that only listens on the machine itself still counts if it sends with TLS. Its
 version is read from its own library. TLS versions a setting switches on are
 classified by the policy; cipher lists are shown but not classified.
 
+Exim's `tls_eccurve` only takes elliptic curve names, so it can take ML-KEM
+away but not add it. **Do not put an ML-KEM name in it**: tried with Exim
+4.100, every TLS connection then fails. Remove the line, or set it to `auto`.
+An Exim built with GnuTLS (Debian's) ignores both of its settings above, and
+its GnuTLS settings are not read.
+
 Settings are not matched to ports or names: every `server` or
 `<VirtualHost>` block counts, and one setting overridden everywhere still
 counts. A directive sharing a line with `server {` is not seen, nor are
 settings inside Apache's `<IfDefine>` read as conditional. Postfix's settings
 for one port (`-o` in `master.cf`) are not read, nor is what HAProxy and nginx
-use to connect to the servers behind them.
+use to connect to the servers behind them, or Exim's settings for outgoing
+mail.
 
 ### Connecting to the services (`-probe-services`)
 

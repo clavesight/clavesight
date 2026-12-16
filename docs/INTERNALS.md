@@ -469,7 +469,7 @@ file is read.
 ## Services' TLS settings
 
 The host scan also reads the TLS settings of nginx, Apache, PostgreSQL,
-MariaDB, MySQL, Postfix, Dovecot and HAProxy from their configuration files. Only what rules
+MariaDB, MySQL, Postfix, Dovecot, HAProxy, Exim, ProFTPD and OpenLDAP from their configuration files. Only what rules
 post-quantum key exchange out changes an answer. For the web servers and
 MariaDB that takes a setting, as their default is to use the TLS library's
 lists. PostgreSQL and MySQL have defaults of their own that rule it out, so
