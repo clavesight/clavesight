@@ -102,7 +102,7 @@ func TestReadinessMarkdown(t *testing.T) {
 // an image, raw HTML, a code span or a new table cell, and no format may
 // pass a control code on.
 func TestReadinessHostileNames(t *testing.T) {
-	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code` | cell \x1b[2J *bold* _it_ ~~gone~~ &amp; \\"
+	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code` | cell \x1b[2J \r \u009b *bold* _it_ ~~gone~~ &amp; \\"
 	item := estate.Item{Name: hostile, Service: hostile, Answer: estate.No, Reasons: []string{hostile}, RunsOn: hostile, Serves: []string{hostile},
 		TPM: hostile, Certificates: estate.No, CertificateLines: []string{hostile}}
 	report := &estate.Report{Source: hostile, Servers: []estate.Item{item}, Machines: []estate.Item{item},
@@ -112,6 +112,16 @@ func TestReadinessHostileNames(t *testing.T) {
 	_ = WriteReadinessText(list.All(), &text, report)
 	if strings.Contains(text.String(), "\x1b") {
 		t.Error("the text passes control codes to the terminal")
+	}
+
+	// The web page and CSV may be looked at in a terminal too (cat, less).
+	var page, table strings.Builder
+	_ = WriteReadinessHTML(&page, report)
+	_ = WriteReadinessCSV(&table, report)
+	for name, written := range map[string]string{"web page": page.String(), "CSV": table.String()} {
+		if strings.ContainsAny(written, "\x1b\r\u009b") || !strings.Contains(written, "evil") {
+			t.Errorf("the %s passes control codes on, or lost the name", name)
+		}
 	}
 
 	var out strings.Builder
