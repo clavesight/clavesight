@@ -24,6 +24,7 @@ package goprog
 import (
 	"bytes"
 	"debug/buildinfo"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"os"
 	"strconv"
@@ -87,7 +88,12 @@ func Read(path string) (program Program, isGo bool) {
 	if err != nil || !info.Mode().IsRegular() || info.Size() < minimumSize || info.Size() > maximumSize {
 		return Program{}, false
 	}
-	build, err := buildinfo.ReadFile(path)
+	file, err := regularfile.Open(path)
+	if err != nil {
+		return Program{}, false
+	}
+	defer file.Close()
+	build, err := buildinfo.Read(file)
 	if err != nil {
 		return Program{}, false
 	}
@@ -236,7 +242,7 @@ func looksLikeCrypto(modulePath string) bool {
 
 // containsText searches a file for some bytes, a megabyte at a time.
 func containsText(path string, text []byte) bool {
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return false
 	}

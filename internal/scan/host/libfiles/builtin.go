@@ -38,6 +38,7 @@ package libfiles
 import (
 	"bytes"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -184,7 +185,7 @@ func besideChromium(path string) bool {
 // openSSL is false for a file that is already reported as OpenSSL: the
 // library itself, a provider, or Node.js.
 func IdentifyBuiltIn(path string, openSSL bool) ([]Found, error) {
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return nil, err
 	}

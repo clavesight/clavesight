@@ -73,14 +73,11 @@ func releaseValues(text string) map[string]string {
 // "Name: value" lines up to the first blank line. Only the zip's index and
 // that one entry are read, not the whole (large) file.
 func readManifest(path string) (map[string]string, bool) {
-	if regularfile.Check(path) != nil {
-		return nil, false
-	}
-	archive, err := zip.OpenReader(path)
+	archive, file, err := openZip(path)
 	if err != nil {
 		return nil, false
 	}
-	defer archive.Close()
+	defer file.Close()
 	for _, file := range archive.File {
 		if file.Name != "META-INF/MANIFEST.MF" {
 			continue
@@ -104,4 +101,22 @@ func readManifest(path string) (map[string]string, bool) {
 		return values, true
 	}
 	return nil, false
+}
+
+// openZip opens a jar as a zip archive, if it is an ordinary file. Close the
+// file when done with the archive.
+func openZip(path string) (*zip.Reader, io.Closer, error) {
+	file, err := regularfile.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := file.Stat()
+	if err == nil {
+		var archive *zip.Reader
+		if archive, err = zip.NewReader(file, info.Size()); err == nil {
+			return archive, file, nil
+		}
+	}
+	file.Close()
+	return nil, nil, err
 }

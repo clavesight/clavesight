@@ -21,6 +21,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"path/filepath"
 	"sort"
@@ -112,7 +113,7 @@ func PkgKeyrings(root, version string) PkgRepositories {
 //	}
 //	FreeBSD: { enabled: no }
 func readPkgConf(file string) map[string]map[string]string {
-	data, err := os.ReadFile(file)
+	data, err := regularfile.Read(file)
 	if err != nil {
 		return nil
 	}
@@ -167,7 +168,7 @@ func readPkgConf(file string) map[string]map[string]string {
 //	function: "sha256"
 //	fingerprint: "b0170035af3acc5f3f3ae1859dc717101b4e6c1d0a794ad554928ca0cbb2f438"
 func readFingerprint(file string) string {
-	data, err := os.ReadFile(file)
+	data, err := regularfile.Read(file)
 	if err != nil {
 		return ""
 	}

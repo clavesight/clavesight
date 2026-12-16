@@ -100,7 +100,7 @@ func (r *Result) AddBundles(root string, paths []string) {
 // adds to it.
 func (r *Result) AddNodeLists(root string, paths []string) {
 	for _, path := range paths {
-		data, err := regularfile.Read(filepath.Join(root, path))
+		data, err := regularfile.ReadLimit(filepath.Join(root, path), regularfile.MaxProgram)
 		if err != nil {
 			continue // not there, or not an ordinary file
 		}
@@ -137,7 +137,7 @@ func (r *Result) AddChromiumLists(root string, paths []string) {
 // addEmbeddedLists reads the DER certificates from each program file.
 func (r *Result) addEmbeddedLists(root string, paths []string, note string) {
 	for _, path := range paths {
-		data, err := regularfile.Read(filepath.Join(root, path))
+		data, err := regularfile.ReadLimit(filepath.Join(root, path), regularfile.MaxProgram)
 		if err != nil {
 			continue
 		}
@@ -559,7 +559,7 @@ func countDebianRefused(root string) int {
 	if regularfile.Check(path) != nil {
 		return 0
 	}
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return 0
 	}

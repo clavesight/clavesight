@@ -128,7 +128,7 @@ func Read(path string) (Key, error) {
 	if err := regularfile.Check(path); err != nil {
 		return Key{}, err
 	}
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return Key{}, err
 	}

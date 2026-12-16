@@ -7,8 +7,8 @@ package linking
 import (
 	"bytes"
 	"debug/elf"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -17,7 +17,7 @@ import (
 // readELF reads one ELF program or library. It gives nil if the file is
 // not one.
 func readELF(path string) *object {
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return nil
 	}

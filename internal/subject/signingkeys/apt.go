@@ -15,6 +15,7 @@ package signingkeys
 // longer uses (debian-archive-removed-keys.gpg).
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"path/filepath"
 	"sort"
@@ -109,7 +110,7 @@ func AptKeyrings(root string) []Keyring {
 //
 //	deb [arch=amd64 signed-by=/usr/share/keyrings/x.gpg] https://example.com/apt stable main
 func readOneLineSources(root, path string) []aptSource {
-	data, err := os.ReadFile(filepath.Join(root, path))
+	data, err := regularfile.Read(filepath.Join(root, path))
 	if err != nil {
 		return nil
 	}
@@ -156,7 +157,7 @@ func readOneLineSources(root, path string) []aptSource {
 // start with a space; a line of just " ." is a blank line inside it
 // (how a key written in the file keeps its blank line).
 func readStanzaSources(root, path string) []aptSource {
-	data, err := os.ReadFile(filepath.Join(root, path))
+	data, err := regularfile.Read(filepath.Join(root, path))
 	if err != nil {
 		return nil
 	}

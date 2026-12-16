@@ -11,8 +11,8 @@ import (
 	"bytes"
 	"debug/pe"
 	"encoding/binary"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -29,7 +29,7 @@ const (
 // readPE reads one Windows program or DLL. It gives nil if the file is not
 // one.
 func readPE(path string) *object {
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return nil
 	}

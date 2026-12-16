@@ -102,7 +102,7 @@ func ReadDiskFile(path string) (DiskFile, error) {
 			Bundle: len(store.Certificates) > MaxCertificatesInFile}, nil
 	}
 
-	file, err := os.Open(path)
+	file, err := regularfile.Open(path)
 	if err != nil {
 		return DiskFile{}, err
 	}

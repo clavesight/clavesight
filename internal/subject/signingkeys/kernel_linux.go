@@ -3,6 +3,7 @@ package signingkeys
 import (
 	"compress/gzip"
 	"encoding/binary"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,7 +17,7 @@ import (
 // belong to the running kernel, not to files).
 func ReadKernelKeys(root string) *KernelKeys {
 	k := &KernelKeys{}
-	release, _ := os.ReadFile(filepath.Join(root, "proc/sys/kernel/osrelease"))
+	release, _ := regularfile.Read(filepath.Join(root, "proc/sys/kernel/osrelease"))
 	k.Release = strings.TrimSpace(string(release))
 	if k.Release == "" {
 		return nil
@@ -25,13 +26,13 @@ func ReadKernelKeys(root string) *KernelKeys {
 	// The build settings: beside the kernel in /boot, or where some
 	// distributions keep them, or from the kernel itself.
 	for _, path := range []string{"boot/config-" + k.Release, "usr/lib/modules/" + k.Release + "/config", "lib/modules/" + k.Release + "/config"} {
-		if data, err := os.ReadFile(filepath.Join(root, path)); err == nil {
+		if data, err := regularfile.Read(filepath.Join(root, path)); err == nil {
 			parseKernelConfig(string(data), k)
 			break
 		}
 	}
 	if !k.Settings {
-		if file, err := os.Open(filepath.Join(root, "proc/config.gz")); err == nil {
+		if file, err := regularfile.Open(filepath.Join(root, "proc/config.gz")); err == nil {
 			if reader, err := gzip.NewReader(file); err == nil {
 				data, _ := io.ReadAll(io.LimitReader(reader, 4<<20))
 				parseKernelConfig(string(data), k)
@@ -39,10 +40,10 @@ func ReadKernelKeys(root string) *KernelKeys {
 			file.Close()
 		}
 	}
-	if data, err := os.ReadFile(filepath.Join(root, "sys/module/module/parameters/sig_enforce")); err == nil {
+	if data, err := regularfile.Read(filepath.Join(root, "sys/module/module/parameters/sig_enforce")); err == nil {
 		k.SigEnforce = strings.TrimSpace(string(data)) == "Y"
 	}
-	if data, err := os.ReadFile(filepath.Join(root, "sys/kernel/security/lockdown")); err == nil {
+	if data, err := regularfile.Read(filepath.Join(root, "sys/kernel/security/lockdown")); err == nil {
 		k.Lockdown = lockdownMode(string(data))
 	}
 

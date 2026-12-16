@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"errors"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/subject"
 	"math/big"
 	"os"
@@ -91,7 +92,7 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostrepor
 		data := keyring.Inline
 		if data == nil {
 			var err error
-			data, err = os.ReadFile(filepath.Join(root, keyring.Path))
+			data, err = regularfile.Read(filepath.Join(root, keyring.Path))
 			if err != nil {
 				why := "could not be read: " + err.Error()
 				if errors.Is(err, os.ErrNotExist) {
