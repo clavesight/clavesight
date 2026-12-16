@@ -6,15 +6,10 @@
 //
 // clavesight checks many different things: each network protocol it can
 // scan (PPTP, SSH, IKE ...) and each part of a machine's host report (VPN
-// settings, Java, SSH servers ...). Each such thing is a subject. Before
-// subjects, a new check was spread over the packages that read it, the
-// report types, the policy, the text/Markdown/HTML writer, the CBOM
-// builder and the readiness report: every one of them had to know every
-// subject. The change was always the same six or so edits in different
-// places.
-//
-// With a subject, everything about one check is in one package under this
-// folder: reading it, judging it, drawing it, its CBOM components and its
+// settings, Java, SSH servers ...). Each such thing is a subject, so that
+// adding or changing a check does not mean editing every package that
+// judges or draws results. Everything about one check is in one package
+// under this folder: reading it, judging it, drawing it, its CBOM components and its
 // part of the readiness answer. The shared packages (`policy`, `output`,
 // `cbom`, `estate`, `hostscan`, `scanner`) loop over the list of subjects
 // (package `list`) and name none of them. A new check is a new package and
