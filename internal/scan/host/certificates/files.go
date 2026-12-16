@@ -24,12 +24,11 @@ import (
 	"bytes"
 	"crypto/x509"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // More Key... words, for certificate files.
@@ -99,7 +98,7 @@ func ReadFiles(root string, trusted []*x509.Certificate) *Result {
 	position := map[string]int{} // fingerprint -> its place in result.Certificates
 	for _, folder := range certFolders {
 		for _, file := range filesIn(root, folder) {
-			data, err := readSmallFile(locate(root, file))
+			data, err := rootfs.ReadFile(root, file, maxFile)
 			if err != nil {
 				if !os.IsNotExist(err) {
 					result.Problems = append(result.Problems, "could not read "+file+": "+err.Error())
@@ -158,7 +157,7 @@ func ReadFiles(root string, trusted []*x509.Certificate) *Result {
 // added as the machine's own, wherever its file is.
 func (r *Result) addServices(root string, uses []ServiceUse, position map[string]int) {
 	for _, use := range uses {
-		data, err := readSmallFile(locate(root, use.Certificate))
+		data, err := rootfs.ReadFile(root, use.Certificate, maxFile)
 		if err != nil {
 			r.Problems = append(r.Problems, use.Service+" ("+use.Config+") names the certificate file "+use.Certificate+
 				", which could not be read: "+errorText(err))
@@ -219,7 +218,7 @@ func addService(list []ServiceUse, use ServiceUse) []ServiceUse {
 // or else in the certificate file itself (a bundle).
 func serviceKey(root string, use ServiceUse, certificateFile []byte) (location, keyFile string) {
 	if use.Key != "" {
-		_, err := statIn(root, use.Key)
+		_, err := rootfs.Stat(root, use.Key)
 		switch {
 		case err == nil:
 			return KeyFile, use.Key
@@ -251,7 +250,7 @@ func filesIn(root string, folder certFolder) []string {
 	folders := []string{folder.path}
 	if folder.inSubfolders {
 		folders = nil
-		entries, err := readDirIn(root, folder.path)
+		entries, err := rootfs.ReadDir(root, folder.path)
 		if err != nil {
 			return nil
 		}
@@ -263,7 +262,7 @@ func filesIn(root string, folder certFolder) []string {
 	}
 	files := []string{}
 	for _, dir := range folders {
-		entries, err := readDirIn(root, dir)
+		entries, err := rootfs.ReadDir(root, dir)
 		if err != nil {
 			continue
 		}
@@ -282,18 +281,6 @@ func filesIn(root string, folder certFolder) []string {
 		}
 	}
 	return files
-}
-
-// readSmallFile reads an ordinary file of a reasonable size.
-func readSmallFile(path string) ([]byte, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if info.Size() > maxFile {
-		return nil, nil // not a certificate file
-	}
-	return regularfile.Read(path)
 }
 
 // findKeyFile looks for a key file next to a certificate by the usual
@@ -317,7 +304,7 @@ func findKeyFile(root, certificate string, folder certFolder) (location, keyFile
 	}
 	unreadable := false
 	for _, candidate := range candidates {
-		_, err := statIn(root, candidate)
+		_, err := rootfs.Stat(root, candidate)
 		switch {
 		case err == nil:
 			return KeyFile, candidate

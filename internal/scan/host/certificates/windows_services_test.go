@@ -2,6 +2,7 @@ package certificates
 
 import (
 	"encoding/hex"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,7 +16,7 @@ func (r serviceRegistry) SubKeys(key string) []string {
 	for k := range r {
 		if rest, ok := strings.CutPrefix(k, prefix); ok {
 			name, _, _ := strings.Cut(rest, "|")
-			if !strings.Contains(name, `\`) && !contains(names, name) {
+			if !strings.Contains(name, `\`) && !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}
