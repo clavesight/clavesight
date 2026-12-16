@@ -34,9 +34,10 @@ type releaseAnswers struct {
 	machines map[string]string
 	clients  map[string]string
 	failed   string // part of the one failed target's line
+	format   int    // the record format the release wrote
 }
 
-// sameScansAsV010 is what the file of every release so far holds. Each was
+// sameScansAsV010 is what the files of v0.1.0 to v0.4.0 hold. Each was
 // made on the AlmaLinux test machine with the same scans: its own SSH
 // server, the Windows test machine's HTTPS server, a port with nothing
 // listening, a TLS client (curl) in listening mode, and a host scan
@@ -49,6 +50,24 @@ var sameScansAsV010 = releaseAnswers{
 	machines: map[string]string{"localhost.localdomain": estate.Yes},
 	clients:  map[string]string{"client 127.0.0.1 of localhost.localdomain": estate.Yes},
 	failed:   "127.0.0.1 port 9 on localhost.localdomain",
+	format:   1,
+}
+
+// scansOfV050 is what v0.5.0 gave for the same scans. Its records hold the
+// facts only (format 2), so the answers are worked out when they are read.
+// Two answers differ from the earlier files. The Windows server's HTTP/3 is
+// now scanned too, and it refuses a connection by IP address with no host
+// name. The machine also has VPN settings by now, only some of them ready.
+var scansOfV050 = releaseAnswers{
+	servers: map[string]string{
+		"172.28.135.60:443":                       estate.Yes,
+		"172.28.135.60:443, QUIC on UDP port 443": estate.Unknown,
+		"172.28.135.80:22":                        estate.Yes,
+	},
+	machines: map[string]string{"localhost.localdomain": estate.Partly},
+	clients:  sameScansAsV010.clients,
+	failed:   sameScansAsV010.failed,
+	format:   2,
 }
 
 // expectedByRelease has an entry for every file in results/testdata.
@@ -57,6 +76,7 @@ var expectedByRelease = map[string]releaseAnswers{
 	"v0.2.0.jsonl": sameScansAsV010,
 	"v0.3.0.jsonl": sameScansAsV010,
 	"v0.4.0.jsonl": sameScansAsV010,
+	"v0.5.0.jsonl": scansOfV050,
 }
 
 func TestOldResultsFiles(t *testing.T) {
@@ -84,11 +104,12 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 		t.Fatalf("reading: error %v, warnings %v", err, warnings)
 	}
 	for _, record := range records {
-		if record.FormatOf() != 1 {
-			t.Errorf("a %s record is format %d, want 1", record.Kind, record.FormatOf())
+		if record.FormatOf() != want.format {
+			t.Errorf("a %s record is format %d, want %d", record.Kind, record.FormatOf(), want.format)
 		}
 	}
 	servers, clients, hosts, failed := results.Latest(records)
+	judgeRecords(servers, clients, hosts, policy.Default(list.All())) // as -from does
 	report := estate.Build(list.All(), servers, clients, hosts, failed, path)
 
 	checkAnswers(t, "server", report.Servers, want.servers)
@@ -97,8 +118,8 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	if len(report.NotScanned) != 1 || !strings.Contains(report.NotScanned[0], want.failed) {
 		t.Errorf("not scanned = %q, want one line with %q", report.NotScanned, want.failed)
 	}
-	// A machine's TLS and SSH answers are worked out when it is scanned;
-	// check that they are still read.
+	// A machine's TLS and SSH answers come from what was found when it was
+	// scanned; check that they are still read.
 	for _, machine := range report.Machines {
 		if machine.TLS == "" || machine.SSH == "" {
 			t.Errorf("machine %s: TLS %q, SSH %q, want both answered", machine.Name, machine.TLS, machine.SSH)
@@ -120,6 +141,16 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 		}
 		checkWellFormed(t, format, out.Bytes())
 		for _, name := range names {
+			// The CBOM keeps a server's QUIC service inside that server's
+			// entry, not as a second one.
+			if format == formatCBOM {
+				if server, isQUIC := strings.CutSuffix(name, ", QUIC on UDP port 443"); isQUIC {
+					if !strings.Contains(out.String(), "clavesight:quic-scan") {
+						t.Errorf("-from as cbom says nothing about QUIC on %s", server)
+					}
+					name = server
+				}
+			}
 			if !strings.Contains(out.String(), name) {
 				t.Errorf("-from as %s does not name %s", format, name)
 			}
