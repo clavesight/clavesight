@@ -16,11 +16,13 @@ package containers
 // service with RootDirectory) is found too, as "container (process N)".
 
 import (
+	"io"
 	"os"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // Running is one running container.
@@ -106,17 +108,50 @@ var searchDomain = regexp.MustCompile(`(?m)^search\s+([a-z0-9-]+)\.svc\.`)
 // call to the cluster: the pod's host name is the pod's name, and its
 // namespace is in its DNS search list. "" if either is not there.
 func kubernetesPod(root string) string {
-	hostname, err := os.ReadFile(root + "/etc/hostname")
-	if err != nil {
-		return ""
-	}
-	resolv, _ := os.ReadFile(root + "/etc/resolv.conf")
-	match := searchDomain.FindSubmatch(resolv)
+	hostname := readFromRunning(root, "etc/hostname")
+	match := searchDomain.FindSubmatch(readFromRunning(root, "etc/resolv.conf"))
 	name := strings.TrimSpace(string(hostname))
 	if match == nil || name == "" {
 		return ""
 	}
 	return string(match[1]) + "/" + name
+}
+
+// maxSmallFile is far more than a host name or a resolv.conf needs.
+const maxSmallFile = 64 << 10
+
+// readFromRunning reads a small file of a running container, nil if it cannot.
+//
+// Whoever runs the container controls these files, and can change them while
+// we look, so checking first and reading afterwards (as View.Locate does) is
+// not enough here:
+//   - os.Root refuses a link that leads out of the container, which would
+//     otherwise put one of this machine's files into the report;
+//   - O_NONBLOCK stops a named pipe making the scan wait for ever, and the
+//     file is checked after it is opened, so it cannot be swapped;
+//   - only the first maxSmallFile bytes are read.
+//
+// os.Root also refuses a link starting with "/", even one meant to stay
+// inside. Kubernetes puts plain files here, so nothing is lost.
+func readFromRunning(root, path string) []byte {
+	container, err := os.OpenRoot(root)
+	if err != nil {
+		return nil
+	}
+	defer container.Close()
+	file, err := container.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxSmallFile))
+	if err != nil {
+		return nil
+	}
+	return data
 }
 
 // dockerContainerName reads a Docker container's name, "" if it is not known.
