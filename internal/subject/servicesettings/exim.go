@@ -30,6 +30,9 @@ func readExim(root string) []hostreport.ServiceSetting {
 	if !installed(root, layout.Programs) {
 		return found
 	}
+	if usesGnuTLS(root, programFiles(root, layout.Programs)) {
+		return found // it ignores both settings
+	}
 	// Macros are not replaced: a group name such as X25519MLKEM768 looks
 	// like one that was never defined, and would be dropped.
 	layout.Macros = false

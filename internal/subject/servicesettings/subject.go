@@ -18,6 +18,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -66,7 +67,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		service := strings.TrimSpace(s.Service + " " + s.Version)
 		what := service + " setting " + s.Name
-		if s.Name == builtInGroups {
+		if isBuiltIn(s) {
 			what = service + " key exchange groups"
 			where = "its own list (" + s.Value + ")"
 		}
@@ -99,7 +100,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 // SettingName names a setting for a reader.
 func SettingName(s hostreport.ServiceSetting) string {
 	switch {
-	case s.Name == builtInGroups:
+	case isBuiltIn(s):
 		return "its built-in key exchange groups"
 	case s.Default:
 		return s.Name + " (not set)"
@@ -110,6 +111,9 @@ func SettingName(s hostreport.ServiceSetting) string {
 // shownValue is a setting's value, saying so if it was set to nothing.
 func shownValue(s hostreport.ServiceSetting) string {
 	if s.Value == "" {
+		if s.Service == serviceconf.HAProxy.Name {
+			return "(on)" // a word that stands alone
+		}
 		return "(empty)"
 	}
 	return s.Value
@@ -153,7 +157,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		}
 		name, value := s.Name, shownValue(s)
 		switch {
-		case s.Name == builtInGroups:
+		case isBuiltIn(s):
 			name, value = "(none: built in)", s.Value
 		case s.Default:
 			value = "(not set) " + value

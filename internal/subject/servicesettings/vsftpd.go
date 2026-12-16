@@ -48,7 +48,7 @@ func readVsftpd(root string) []hostreport.ServiceSetting {
 	}
 	for _, config := range layout.Open(root) {
 		values := effective{}
-		values.add(config, func(word string) string { return word })
+		values.add(config, nil)
 		if !isOn(values["ssl_enable"].Value) {
 			continue // no TLS, the default
 		}

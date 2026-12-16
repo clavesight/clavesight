@@ -21,14 +21,19 @@ var postgreSQL = service{
 	read:  readPostgreSQL,
 	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
 		const set18 = "set ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'"
+		const only35 = " (OpenSSL before 3.5 does not know ML-KEM, and PostgreSQL will not start)"
 		switch s.Name {
 		case "ssl_ecdh_curve":
-			if major := majorVersion(s.Version); major > 0 && major < 18 {
-				return "is one classical curve, and PostgreSQL before 18 can be given no more", "upgrade to PostgreSQL 18 or later, and " + set18
+			major := majorVersion(s.Version)
+			if major >= 18 && !allowsMLKEM(s.Value) {
+				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35
+			}
+			if major > 0 && major < 18 {
+				return "is one classical curve, and PostgreSQL before 18 can be given no more", "upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and " + set18
 			}
 		case "ssl_groups":
 			if !allowsMLKEM(s.Value) {
-				return noMLKEM, set18
+				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35
 			}
 		case "ssl_max_protocol_version":
 			if slices.Contains(belowTLS13, strings.ToLower(s.Value)) {
@@ -56,20 +61,27 @@ func readPostgreSQL(root string) []hostreport.ServiceSetting {
 		return found
 	}
 	layout := serviceconf.PostgreSQL
-	same := func(word string) string { return word }
 	for _, config := range layout.Open(root) {
 		values := effective{}
-		values.add(config, same)
+		values.add(config, nil)
 		data := path.Dir(config.Main)
 		if folder := values["data_directory"].Value; strings.HasPrefix(folder, "/") {
 			data = folder
 		}
 		// What ALTER SYSTEM wrote, which overrides the file.
-		values.add(layout.File(root, data+"/postgresql.auto.conf"), same)
+		auto := data + "/postgresql.auto.conf"
+		values.add(layout.File(root, auto), nil)
 		if !isOn(values["ssl"].Value) {
 			continue // no TLS, the default
 		}
 		version := postgresVersion(root, config.Main, data)
+		if majorVersion(version) >= 18 {
+			// The old name is still taken for the new: read again, so that
+			// whichever is last counts.
+			values = effective{}
+			values.add(layout.File(root, config.Main), postgres18Name)
+			values.add(layout.File(root, auto), postgres18Name)
+		}
 		listen, set := values["listen_addresses"]
 		local := !set || localOnly(listen.Value)
 		add := func(name, otherwise string) {
@@ -99,6 +111,14 @@ func readPostgreSQL(root string) []hostreport.ServiceSetting {
 		add("ssl_ciphers", "")
 	}
 	return found
+}
+
+// postgres18Name is the name a setting goes by from version 18.
+func postgres18Name(word string) string {
+	if word == "ssl_ecdh_curve" {
+		return "ssl_groups"
+	}
+	return word
 }
 
 // postgresVersion is the major version of a server: from the PG_VERSION file

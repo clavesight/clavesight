@@ -15,8 +15,9 @@ import (
 )
 
 var mySQL = service{
-	names: []string{"MariaDB", "MySQL"},
-	read:  readMySQL,
+	names:   []string{"MariaDB", "MySQL"},
+	read:    readMySQL,
+	builtIn: builtInGroups,
 	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
 		switch s.Name {
 		case builtInGroups:
@@ -65,7 +66,8 @@ func readMySQL(root string) []hostreport.ServiceSetting {
 		values.add(config, mysqlName)
 	}
 	bind, bound := values["bind_address"]
-	_, noNetwork := values["skip_networking"]
+	skip, set := values["skip_networking"]
+	noNetwork := set && !isOff(skip.Value) // on when named alone
 	local := noNetwork || bound && localOnly(bind.Value)
 
 	service, version := "MariaDB", ""
@@ -91,6 +93,7 @@ func readMySQL(root string) []hostreport.ServiceSetting {
 	}
 	for _, name := range []string{"tls_version", "ssl_cipher", "tls_ciphersuites"} {
 		if s, set := values[name]; set {
+			s.Name = name // written with "-" or "_"
 			add(s)
 		}
 	}

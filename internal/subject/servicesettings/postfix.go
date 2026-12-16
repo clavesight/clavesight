@@ -107,7 +107,7 @@ func readPostfix(root string) []hostreport.ServiceSetting {
 	version := postfixVersion(root)
 	for _, config := range layout.Open(root) {
 		values := effective{}
-		values.add(config, func(word string) string { return word })
+		values.add(config, nil)
 		level := func(name, oldSwitch string) string {
 			if l := strings.ToLower(values[name].Value); l != "" {
 				return l
@@ -192,18 +192,18 @@ func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSet
 	switch {
 	case !known:
 		if s.Value != "" && !allowsMLKEM(s.Value) {
-			return noMLKEM, "add X25519MLKEM768 to it, or remove the line (Postfix 3.10 or later)"
+			return noMLKEM, "remove the line, or add X25519MLKEM768 to it (this needs Postfix 3.10 and OpenSSL 3.5, or later)"
 		}
 	case bothEmpty && emptyListsWork(minor, patch):
 	case minor >= 10:
 		if !allowsMLKEM(s.Value) {
-			return noMLKEM, "add X25519MLKEM768 to it, or remove the line"
+			return noMLKEM, "remove the line, or add X25519MLKEM768 to it (this needs OpenSSL 3.5 or later)"
 		}
 	case emptyListsWork(minor, patch):
 		return "allows no ML-KEM group, and Postfix before 3.10 cannot be given one by name", setEmpty
 	default:
 		return "allows no ML-KEM group, and this Postfix cannot be given one",
-			"upgrade to Postfix 3.10 or later, or to 3.8.8 or later and " + setEmpty
+			"upgrade to Postfix 3.10 or later, or to 3.8.8 or later and " + setEmpty + " (ML-KEM also needs OpenSSL 3.5 or later)"
 	}
 	return "", ""
 }

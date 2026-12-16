@@ -1,0 +1,49 @@
+package servicesettings
+
+import (
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+)
+
+// FuzzRead gives every program's configuration the same text: a file on a
+// scanned machine may hold anything.
+func FuzzRead(f *testing.F) {
+	f.Add("ssl = on\nssl_enable=YES\nTLSEngine on\ntls_eccurve = x\nbegin\n")
+	f.Add("frontend w\n bind :1,[::1]:2 ssl curves\n}\n{\nremote x {\n ssl = no\n")
+	f.Add("smtpd_tls_security_level = may\ntls_eecdh_auto_curves =\n  X\ninet_interfaces = <; ,\nlocal_interfaces = <;\n")
+	files := []string{"/etc/nginx/nginx.conf", "/etc/apache2/apache2.conf", "/var/lib/pgsql/data/postgresql.conf",
+		"/etc/my.cnf", "/etc/postfix/main.cf", "/etc/dovecot/dovecot.conf", "/etc/haproxy/haproxy.cfg",
+		"/etc/exim/exim.conf", "/etc/proftpd.conf", "/etc/vsftpd.conf", "/etc/openldap/slapd.conf"}
+	programs := []string{"nginx", "apache2", "postgres", "mariadbd", "postfix/master", "dovecot", "haproxy",
+		"exim", "proftpd", "vsftpd", "slapd"}
+	f.Fuzz(func(t *testing.T, text string) {
+		root := t.TempDir()
+		for _, program := range programs {
+			write(t, root, "/usr/sbin/"+program, text)
+		}
+		for _, file := range files {
+			write(t, root, file, text)
+		}
+		report := &hostreport.Report{ServiceSettings: Read(root)}
+		Restrictions(report)
+		for _, s := range report.ServiceSettings {
+			versionsNamed(s)
+		}
+	})
+}
+
+// FuzzJudge judges a setting from a results file, which people keep and
+// edit.
+func FuzzJudge(f *testing.F) {
+	f.Add("Postfix", "tls_eecdh_auto_curves", "", "3.")
+	f.Add("nginx", "ssl_conf_command", "Groups", "")
+	f.Add("Exim", "tls_eccurve", "<;", "-1")
+	f.Fuzz(func(t *testing.T, service, name, value, version string) {
+		s := hostreport.ServiceSetting{Service: service, Name: name, Value: value, Version: version}
+		report := &hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{s}}
+		Restrictions(report)
+		Subject{}.Stacks(report)
+		versionsNamed(s)
+	})
+}

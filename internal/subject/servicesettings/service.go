@@ -18,6 +18,9 @@ import (
 type service struct {
 	// names are the Service values its settings have in a report.
 	names []string
+	// builtIn is the name under which something the program has built in,
+	// with no setting for it, is listed as one; "" if there is none.
+	builtIn string
 	// read lists its settings under root, if it is installed.
 	read func(root string) []hostreport.ServiceSetting
 	// restriction says what one of its settings rules out, and how to
@@ -40,6 +43,12 @@ func serviceOf(s hostreport.ServiceSetting) *service {
 		}
 	}
 	return nil
+}
+
+// isBuiltIn says whether a listed setting is something built in.
+func isBuiltIn(s hostreport.ServiceSetting) bool {
+	of := serviceOf(s)
+	return of != nil && of.builtIn != "" && s.Name == of.builtIn
 }
 
 // Read lists the TLS settings of the installed services under root.

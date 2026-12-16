@@ -3,20 +3,26 @@ package servicesettings
 // What more than one program needs.
 
 import (
+	"debug/elf"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 // The words the answers share.
 const (
-	noMLKEM  = "allows no ML-KEM group"
-	noTLS13  = "switches TLS 1.3 off, which post-quantum key exchange needs"
-	groupFix = "add X25519MLKEM768 (or SecP256r1MLKEM768) to it, or remove the line"
+	noMLKEM = "allows no ML-KEM group"
+	noTLS13 = "switches TLS 1.3 off, which post-quantum key exchange needs"
+	// Naming a group the library does not know stops some servers from
+	// starting (nginx), so no fix says to add one without saying this.
+	needsNewSSL = "if its TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the server may not start)"
+	addMLKEM    = "add X25519MLKEM768 (or SecP256r1MLKEM768) to it " + needsNewSSL
+	groupFix    = "remove the line, or " + addMLKEM
 )
 
 // groupList judges an OpenSSL list of key exchange groups. One with a
@@ -93,33 +99,70 @@ func apacheVersions(value string) []string {
 var programFolders = []string{"/usr/sbin", "/usr/local/sbin", "/usr/bin", "/usr/local/bin", "/sbin",
 	"/usr/libexec", "/usr/local/libexec", "/usr/lib"}
 
+// programFiles lists where the programs are.
+func programFiles(root string, programs []string) []string {
+	found := []string{}
+	for _, program := range programs {
+		for _, folder := range programFolders {
+			if _, err := rootfs.Stat(root, folder+"/"+program); err == nil {
+				found = append(found, folder+"/"+program)
+			}
+		}
+	}
+	return found
+}
+
 // installed says whether one of the programs is there: a configuration left
 // behind by a removed service is not read.
 func installed(root string, programs []string) bool {
-	return slices.ContainsFunc(programs, func(program string) bool {
-		return slices.ContainsFunc(programFolders, func(folder string) bool {
-			_, err := rootfs.Stat(root, folder+"/"+program)
-			return err == nil
-		})
+	return len(programFiles(root, programs)) > 0
+}
+
+// usesGnuTLS says whether one of the programs or libraries is built with
+// GnuTLS, which ignores the settings made for OpenSSL. It reads the list of
+// libraries each needs; nothing is run.
+func usesGnuTLS(root string, files []string) bool {
+	return slices.ContainsFunc(files, func(name string) bool {
+		f, err := regularfile.Open(rootfs.Locate(root, name))
+		if err != nil {
+			return false
+		}
+		defer f.Close()
+		program, err := elf.NewFile(f)
+		if err != nil {
+			return false
+		}
+		needed, err := program.ImportedLibraries()
+		return err == nil && slices.ContainsFunc(needed, func(l string) bool { return strings.HasPrefix(l, "libgnutls") })
 	})
 }
 
 // effective is the last value of each setting of a configuration.
 type effective map[string]hostreport.ServiceSetting
 
-// add reads the lines of a configuration into the values.
-func (e effective) add(config *serviceconf.Config, name func(string) string) {
+// add reads the lines of a configuration into the values. key gives the name
+// a setting is kept under, for a program that takes one setting by two names
+// (nil: its own); the setting keeps the name as written.
+func (e effective) add(config *serviceconf.Config, key func(string) string) {
 	config.Read(func(file string, lines []serviceconf.Line) {
 		for _, line := range lines {
-			values := line.Values
-			// A comment can follow a tab, which the reader leaves in.
-			if i := slices.IndexFunc(values, func(v string) bool { return strings.HasPrefix(v, "#") }); i >= 0 {
-				values = values[:i]
+			word := line.Word
+			if key != nil {
+				word = key(word)
 			}
-			word := name(line.Word)
-			e[word] = hostreport.ServiceSetting{File: file, Line: line.Number, Name: word, Value: strings.Join(values, " ")}
+			e[word] = hostreport.ServiceSetting{File: file, Line: line.Number, Name: line.Word, Value: lineValue(line)}
 		}
 	})
+}
+
+// lineValue is what a line sets, without a comment after it.
+func lineValue(line serviceconf.Line) string {
+	values := line.Values
+	// A comment can follow a tab, which the reader leaves in.
+	if i := slices.IndexFunc(values, func(v string) bool { return strings.HasPrefix(v, "#") }); i >= 0 {
+		values = values[:i]
+	}
+	return strings.Join(values, " ")
 }
 
 // localOnly says whether a list of addresses to listen on has none that
@@ -147,4 +190,8 @@ func majorVersion(version string) int {
 
 func isOn(value string) bool {
 	return slices.Contains([]string{"on", "true", "yes", "1"}, strings.ToLower(value))
+}
+
+func isOff(value string) bool {
+	return slices.Contains([]string{"off", "false", "no", "0"}, strings.ToLower(value))
 }

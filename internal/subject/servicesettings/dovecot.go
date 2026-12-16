@@ -5,6 +5,7 @@ package servicesettings
 // single address or name in a block is treated the same way.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -28,7 +29,12 @@ var dovecot = service{
 	},
 }
 
-// readDovecot gives the TLS settings of a Dovecot that has TLS on.
+// dovecotSettings are the settings that are kept.
+var dovecotSettings = []string{"ssl_curve_list", "ssl_min_protocol", "ssl_cipher_list"}
+
+// readDovecot gives the TLS settings of a Dovecot that has TLS on. A setting
+// inside a block ("local_name x {") is for part of the server: it is listed
+// beside the general one and does not take its place.
 func readDovecot(root string) []hostreport.ServiceSetting {
 	found := []hostreport.ServiceSetting{}
 	layout := serviceconf.Dovecot
@@ -36,16 +42,40 @@ func readDovecot(root string) []hostreport.ServiceSetting {
 		return found
 	}
 	for _, config := range layout.Open(root) {
-		values := effective{}
-		values.add(config, func(word string) string { return word })
-		if strings.EqualFold(values["ssl"].Value, "no") {
+		general, inBlocks, onInBlock := effective{}, []hostreport.ServiceSetting{}, false
+		config.Read(func(file string, lines []serviceconf.Line) {
+			depth := 0
+			for _, line := range lines {
+				value := lineValue(line)
+				setting := hostreport.ServiceSetting{File: file, Line: line.Number, Name: line.Word, Value: value}
+				switch {
+				case line.Word == "}":
+					depth--
+				case line.Word == "{" || strings.HasSuffix(value, "{"):
+					depth++
+				case depth <= 0:
+					general[line.Word] = setting
+				case line.Word == "ssl":
+					onInBlock = onInBlock || !strings.EqualFold(value, "no")
+				case slices.Contains(dovecotSettings, line.Word):
+					inBlocks = append(inBlocks, setting)
+				}
+			}
+		})
+		if strings.EqualFold(general["ssl"].Value, "no") && !onInBlock {
 			continue
 		}
-		listen, set := values["listen"]
+		listen, set := general["listen"]
 		local := set && localOnly(listen.Value)
-		for _, name := range []string{"ssl_curve_list", "ssl_min_protocol", "ssl_cipher_list"} {
+		settings := []hostreport.ServiceSetting{}
+		for _, name := range dovecotSettings {
+			if s, set := general[name]; set {
+				settings = append(settings, s)
+			}
+		}
+		for _, s := range append(settings, inBlocks...) {
 			// Set to nothing means the default.
-			if s, set := values[name]; set && s.Value != "" {
+			if s.Value != "" {
 				s.Service, s.Programs, s.LocalOnly = layout.Name, layout.Programs, local
 				found = append(found, s)
 			}
