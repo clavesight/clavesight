@@ -263,7 +263,7 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 // whether the machine lets it (that is the readiness report's job).
 func (Finder) Provides(report *hostreport.Report, b subject.CBOM) {
 	for _, l := range report.Libraries {
-		if !slices.Contains(l.Capabilities, "ML-KEM") {
+		if !slices.Contains(l.Capabilities, "ML-KEM") || withoutTLS(l) {
 			continue
 		}
 		switch l.Name {

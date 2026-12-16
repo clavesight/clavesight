@@ -2,12 +2,15 @@ package libfiles
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -234,7 +237,24 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 		// Only OpenSSL 3 has providers (and so a ModulesDir).
 		result.FollowsFIPSMode = result.ModulesDir != "" && bytes.Contains(contents, []byte(kernelFIPSSwitch))
 	}
+	if lacksLibssl(path) {
+		result.Description = WithoutLibssl
+		result.Capabilities = slices.DeleteFunc(result.Capabilities, func(c string) bool { return c == "TLS 1.3" })
+	}
 	return result, true, nil
+}
+
+// lacksLibssl says whether a Windows libcrypto.dll has no libssl.dll in its
+// folder, and so no way to make a TLS connection. OpenSSH for Windows, both
+// Microsoft's own and the Win32-OpenSSH download, ships LibreSSL's
+// cryptography this way. Only the unversioned name is judged so: a
+// libcrypto-3-x64.dll keeps its place as a TLS library.
+func lacksLibssl(path string) bool {
+	if !strings.EqualFold(filepath.Base(path), "libcrypto.dll") {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(filepath.Dir(path), "libssl.dll"))
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // findProviders lists the OpenSSL 3 provider modules in a folder.

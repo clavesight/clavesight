@@ -2187,7 +2187,10 @@ are not counted.
   liboqs, found in the system's library folders (including those listed
   in `/etc/ld.so.conf`; on Windows `System32`, `SysWOW64` and the folders
   on the `PATH`, which finds the LibreSSL Windows Server 2025 ships as
-  `System32\libcrypto.dll`). For each: its version, file, and what it can do
+  `System32\libcrypto.dll`). A `libcrypto.dll` with no `libssl.dll` beside
+  it, as OpenSSH for Windows ships, cannot make TLS connections: it is listed
+  under other cryptography libraries and does not count towards the TLS
+  answer. For each library: its version, file, and what it can do
   (TLS 1.3, ML-KEM and so on). Versions are read from the files
   themselves (NSS's `libnss3.so` has a "Version: NSS 3.110" text, which
   also gives the version of the copy inside Firefox's package; Firefox's

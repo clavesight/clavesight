@@ -180,3 +180,22 @@ func TestIdentifyRunning(t *testing.T) {
 		t.Error("identified a file that is not there")
 	}
 }
+
+// OpenSSH for Windows ships libcrypto.dll alone: it can make no TLS
+// connection.
+func TestLacksLibssl(t *testing.T) {
+	dir := t.TempDir()
+	alone := filepath.Join(dir, "libcrypto.dll")
+	if !lacksLibssl(alone) {
+		t.Error("libcrypto.dll with no libssl.dll")
+	}
+	if lacksLibssl(filepath.Join(dir, "libcrypto-3-x64.dll")) {
+		t.Error("a versioned name is left as it is")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "libssl.dll"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if lacksLibssl(alone) {
+		t.Error("libssl.dll is beside it")
+	}
+}

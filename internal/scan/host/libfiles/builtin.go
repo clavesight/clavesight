@@ -52,6 +52,7 @@ import (
 const (
 	InsideProgram  = "built into this program"
 	InsideNoTLS    = "built into this program, without TLS"
+	WithoutLibssl  = "without TLS: no libssl.dll beside it"
 	InsideRust     = "built into a Rust program"
 	InsideChromium = "built into Chromium"
 	InsideElectron = "built into Electron"

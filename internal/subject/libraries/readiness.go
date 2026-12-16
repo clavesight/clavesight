@@ -48,7 +48,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		// The copy inside Python's cryptography package is for
 		// cryptography in general: Python's own TLS uses the ssl module's
 		// OpenSSL, so it is listed but not counted as a TLS stack.
-		if !tlsLibraries[library.Name] || library.Description == libfiles.InsideCryptography || library.Description == libfiles.InsideNoTLS {
+		if !tlsLibraries[library.Name] || library.Description == libfiles.InsideCryptography || withoutTLS(library) {
 			continue
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path}, File: library.Path}
@@ -139,6 +139,11 @@ func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
 		parts = append(parts, part)
 	}
 	return parts
+}
+
+// withoutTLS says whether a copy of a TLS library has only its cryptography.
+func withoutTLS(library hostreport.Library) bool {
+	return library.Description == libfiles.InsideNoTLS || library.Description == libfiles.WithoutLibssl
 }
 
 // builtInName names a TLS library built into a program's file: "BoringSSL
