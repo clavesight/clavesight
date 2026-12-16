@@ -151,7 +151,10 @@ Only the first, unencrypted exchange is used. clavesight proposes an
 algorithm together with a key for a *different* group. A reply of "wrong
 key" means the algorithm is accepted, and "no proposal chosen" means it is
 not. So no real keys are made and the server keeps no state. ML-KEM in an
-additional exchange is tested the same way.
+additional exchange is tested the same way. If it is accepted, one more
+offer of the groups without it shows whether it is required: only an
+explicit refusal counts, so a lost reply never makes a server look
+protected.
 
 ### QUIC and DTLS
 

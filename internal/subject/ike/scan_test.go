@@ -38,6 +38,10 @@ type serverPolicy struct {
 	// requireAdditional refuses offers without a post-quantum exchange.
 	requireAdditional bool
 
+	// loseClassical gives no answer to an offer without a post-quantum
+	// exchange, as if every such message or reply were lost.
+	loseClassical bool
+
 	// ignoreAdditional accepts offers whatever post-quantum exchange they
 	// name, as Windows does.
 	ignoreAdditional bool
@@ -189,6 +193,9 @@ func (p serverPolicy) answer(request []byte) []byte {
 				ok = false
 			}
 		}
+		if _, found := chosen[transformAdditional1]; p.loseClassical && !found {
+			return nil
+		}
 		if _, found := chosen[transformAdditional1]; p.requireAdditional && !found {
 			ok = false
 		}
@@ -280,6 +287,9 @@ func TestModernServer(t *testing.T) {
 	checkNames(t, "integrity", report.Integrity, []string{"HMAC-SHA2-256-128"})
 	checkNames(t, "post-quantum", report.PostQuantumKeyExchange, []string{"ML-KEM-768"})
 	checkNames(t, "signature hashes", report.SignatureHashes, []string{"SHA2-256", "SHA2-384", "SHA2-512"})
+	if report.PostQuantumRequired == nil || *report.PostQuantumRequired {
+		t.Errorf("ML-KEM required = %v, want no: it is only accepted", report.PostQuantumRequired)
+	}
 
 	if report.IKEv1Detected || report.IKEv1 != "not detected" {
 		t.Errorf("IKEv1 = %q, want not detected", report.IKEv1)
@@ -354,8 +364,32 @@ func TestServerRequiringPostQuantum(t *testing.T) {
 	checkNames(t, "key exchange", report.KeyExchange, []string{"Curve25519"})
 	checkNames(t, "encryption", report.Encryption, []string{"AES-GCM-16 (256-bit key)"})
 	checkNames(t, "post-quantum", report.PostQuantumKeyExchange, []string{"ML-KEM-768"})
+	if !report.RequiresPostQuantum() {
+		t.Error("ML-KEM not reported as required")
+	}
 	if len(report.Problems) != 0 || report.ServerChoice == nil {
 		t.Errorf("problems = %v, server choice = %+v", report.Problems, report.ServerChoice)
+	}
+}
+
+// A lost answer to the offer without ML-KEM must not count as a refusal.
+func TestRequirementNotKnown(t *testing.T) {
+	address := startServer(t, serverPolicy{
+		encryption:    []transform{{transformEncryption, 20, 256}},
+		prf:           []uint16{6},
+		groups:        []uint16{31},
+		additional:    []uint16{36},
+		loseClassical: true,
+	})
+
+	// The probe alone: a server losing every offer without ML-KEM would
+	// not get as far as this in a whole scan.
+	s := &Scanner{Address: address, Timeout: 300 * time.Millisecond}
+	if required := s.requiresMLKEM([]uint16{31}); required != nil {
+		t.Errorf("ML-KEM required = %v, want not known", *required)
+	}
+	if len(s.problems) != 1 {
+		t.Errorf("problems = %v, want one saying it could not be checked", s.problems)
 	}
 }
 

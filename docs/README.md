@@ -199,11 +199,19 @@ the answer at a glance:
   common, most servers will show *not yet*. For SSH the host key takes the
   place of the certificate, and no SSH server has a post-quantum host key yet.
 
-For IKE the harvest line never goes beyond *partly protected*: IKEv2 adds a
-post-quantum exchange to a classical one, and the scan cannot yet tell
-whether a server insists on it or only accepts it. The status line says
-*not assessed*, as the scan does not look at the key the server
-authenticates with.
+For an IKE (IPsec VPN) server, IKEv2 adds the post-quantum exchange to a
+classical one. If the server accepts ML-KEM, clavesight also offers no
+ML-KEM at all, and the report says whether ML-KEM is **required**. Only a
+server that requires it, and does not allow IKEv1, is *protected*; its
+classical groups are then judged as half of a hybrid. Where ML-KEM is
+optional, or the answer could not be determined, the server is *partly
+protected* and its classical groups are judged on their own, as a client
+can use one alone. The same applies to the groups in a VPN client's
+proposal. Results saved by v0.4.0 and earlier did not check this, so
+`-from` treats their ML-KEM as not known to be required. The status line
+says *not assessed*, as the scan does not look at the key the server
+authenticates with. The scan offers ML-KEM only as an additional exchange,
+so a server that accepts it only as the first one is not recognised.
 
 In SSH the client's own list decides which key exchange is used, so the order
 the server lists its algorithms in does not change the outcome, and the report

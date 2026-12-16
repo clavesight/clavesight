@@ -79,7 +79,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 			{"", "Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
 			{"", "PRF", ikereport.PartProposalPRF, proposal.PRF},
 			{"", "Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
-			{subject.KeyExchangeUse(hasPostQuantumRounds(proposal.AdditionalKeyExchanges)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
+			{subject.KeyExchangeUse(requiresPostQuantum(proposal)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
 		} {
 			for j := range list.algorithms {
 				a := &list.algorithms[j]
@@ -103,15 +103,16 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 	}
 }
 
-// hasPostQuantumRounds says whether any of a proposal's additional key
-// exchange rounds uses a post-quantum KEM.
-func hasPostQuantumRounds(rounds []ikereport.AdditionalKeyExchange) bool {
-	for _, round := range rounds {
+// requiresPostQuantum says whether a proposal has an ML-KEM exchange that
+// is not optional.
+func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
+	for _, round := range proposal.AdditionalKeyExchanges {
+		if round.Optional {
+			continue
+		}
 		for _, algorithm := range round.Algorithms {
-			for _, primitive := range algorithm.Primitives {
-				if pqc.IsKEM(primitive) {
-					return true
-				}
+			if pqc.HasKEM(algorithm.Primitives) {
+				return true
 			}
 		}
 	}
@@ -134,20 +135,14 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	}
 	names, required := []string{}, true
 	for _, proposal := range ike.Proposals {
-		requiredHere := false
 		for _, round := range proposal.AdditionalKeyExchanges {
 			for _, algorithm := range round.Algorithms {
-				if pqc.HasKEM(algorithm.Primitives) {
-					if !slices.Contains(names, algorithm.Name) {
-						names = append(names, algorithm.Name)
-					}
-					if !round.Optional {
-						requiredHere = true
-					}
+				if pqc.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
+					names = append(names, algorithm.Name)
 				}
 			}
 		}
-		required = required && requiredHere
+		required = required && requiresPostQuantum(&proposal)
 	}
 	notAssessed := "not assessed (the authentication key is not checked)"
 	switch {

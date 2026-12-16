@@ -14,11 +14,12 @@ const (
 )
 
 // KeyExchangeUse gives the use for the classical key exchange of an IKE
-// proposal or server. If an additional, post-quantum exchange goes with it
-// (RFC 9370) the two together are a hybrid, so the classical one is judged
-// as the classical half of a hybrid (see UseHybridClassical).
-func KeyExchangeUse(hasPostQuantum bool) string {
-	if hasPostQuantum {
+// proposal or server. If a post-quantum exchange must go with it (RFC 9370)
+// the two together are a hybrid, so the classical one is judged as the
+// classical half of a hybrid (see UseHybridClassical). If the post-quantum
+// one is optional, the classical one can be used alone and is judged so.
+func KeyExchangeUse(requiresPostQuantum bool) string {
+	if requiresPostQuantum {
 		return UseHybridClassical
 	}
 	return UseKeyExchange

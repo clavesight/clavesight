@@ -27,9 +27,10 @@ package ike
 //  3. Which encryption, PRF and integrity algorithms are accepted? (Each is
 //     tested alongside a group found in step 2.)
 //  4. Which post-quantum additional key exchanges (ML-KEM) are accepted?
-//  5. One real offer of everything, to see what the server picks and which
+//  5. If ML-KEM is accepted: is it required? (Offer no ML-KEM at all.)
+//  6. One real offer of everything, to see what the server picks and which
 //     signature hashes and features it announces.
-//  6. Does the server still speak the deprecated IKEv1?
+//  7. Does the server still speak the deprecated IKEv1?
 
 import (
 	"bytes"
@@ -85,7 +86,7 @@ func (s *Scanner) Scan() *ikereport.Report {
 
 	s.scanIKEv2(report)
 
-	// Step 6: IKEv1.
+	// Step 7: IKEv1.
 	if description, enabled := s.checkIKEv1(); description != "" {
 		report.IKEv1 = description
 		report.IKEv1Detected = enabled
@@ -98,7 +99,7 @@ func (s *Scanner) Scan() *ikereport.Report {
 	return report
 }
 
-// scanIKEv2 runs steps 1 to 5.
+// scanIKEv2 runs steps 1 to 6.
 func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	// Step 1: is anyone answering in IKEv2? Offer everything we know.
 	response, err := s.send(allProposals(allGroupIDs(), nil), groupForKey(nil))
@@ -187,9 +188,34 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 		report.Notes = append(report.Notes, "No post-quantum (ML-KEM) key exchange is offered.")
 	}
 
-	// Step 5: one real offer, to see the server's own choice and the
+	// Step 5: whether ML-KEM is required. A server that merely accepts it
+	// lets a client use a classical exchange alone.
+	if len(report.PostQuantumKeyExchange) > 0 {
+		report.PostQuantumRequired = s.requiresMLKEM(supportedGroups)
+	}
+
+	// Step 6: one real offer, to see the server's own choice and the
 	// features it announces.
 	s.realOffer(report, supportedGroups)
+}
+
+// requiresMLKEM offers every accepted group with no ML-KEM at all. Only an
+// explicit refusal shows that ML-KEM is required: it returns nil, for "not
+// known", if the answer is lost or is some other error, so that a lost
+// packet never makes a server look protected.
+func (s *Scanner) requiresMLKEM(supportedGroups []uint16) *bool {
+	yes, no := true, false
+	response, err := s.send(allProposals(supportedGroups, nil), groupForKey(supportedGroups))
+	if err == nil {
+		if _, found := response.findNotify(notifyInvalidKEPayload); found || response.Chosen != nil {
+			return &no
+		}
+		if _, found := response.findNotify(notifyNoProposalChosen); found {
+			return &yes
+		}
+	}
+	s.addProblem("could not check whether ML-KEM is required: the offer without it got no clear answer")
+	return nil
 }
 
 // realOfferGroups is how many groups realOffer tries at most. One is
