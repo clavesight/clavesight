@@ -1364,8 +1364,8 @@ clavesight host -probe-services                   # also connect to the listenin
 ### Services' TLS settings
 
 On Linux and FreeBSD the host scan reads the TLS settings of **nginx**,
-**Apache**, **PostgreSQL**, **MariaDB** and **MySQL**, if they are installed,
-whether or not they are running:
+**Apache**, **PostgreSQL**, **MariaDB**, **MySQL**, **Postfix**, **Dovecot** and
+**HAProxy**, if they are installed, whether or not they are running:
 
 | Service | Settings read |
 | --- | --- |
@@ -1373,30 +1373,44 @@ whether or not they are running:
 | Apache | `SSLProtocol`, `SSLCipherSuite`, `SSLOpenSSLConfCmd` |
 | PostgreSQL | `ssl_ecdh_curve` or `ssl_groups`, `ssl_min_protocol_version`, `ssl_max_protocol_version`, `ssl_ciphers` |
 | MariaDB, MySQL | `tls_version`, `ssl_cipher`, `tls_ciphersuites` |
+| Postfix | `tls_eecdh_auto_curves`, `tls_ffdhe_auto_groups`, `smtpd_tls_protocols`, `smtp_tls_protocols` and their `_mandatory_` forms |
+| Dovecot | `ssl_curve_list`, `ssl_min_protocol`, `ssl_cipher_list` |
+| HAProxy | `ssl-default-bind-curves`, `-ciphers`, `-ciphersuites`, `-options`; on `bind` lines `curves`, `ciphers`, `ciphersuites`, `ssl-min-ver`, `ssl-max-ver`, `no-tlsv13` |
 
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts
 towards the machine's TLS answer, with the file, the line and what to change.
-For nginx, Apache and MariaDB, a setting that is not there leaves the TLS
-library's own lists, which have ML-KEM where the library does. Two databases
-rule it out by themselves:
+For nginx, Apache, MariaDB, Dovecot and HAProxy, a setting that is not there
+leaves the TLS library's own lists, which have ML-KEM where the library does.
+Some servers rule it out by themselves:
 
 | Server | By default | What to do |
 | --- | --- | --- |
 | PostgreSQL before 18 | One classical curve, and it can be given no more. | Upgrade to 18 or later, and set `ssl_groups`. |
 | PostgreSQL 18 | `ssl_groups` has no ML-KEM group. | Set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`. |
 | MySQL 8 | Classical curves, with no setting for them. | Use a release that can. |
+| Postfix before 3.10 | A list of classical curves, and naming an ML-KEM group does nothing. | Upgrade to 3.10 or later. From 3.6.17, 3.7.13, 3.8.8 or 3.9.2, setting `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing also works. |
+
+The advice to set both Postfix lists to nothing comes from Postfix's own
+manual; it has been tried with 3.11, and not with the older releases.
 
 PostgreSQL's settings are listed only where TLS is on (`ssl = on`). A
 database that accepts connections from its own machine only
 (PostgreSQL's default) is listed but does not count, as that traffic cannot
 be recorded on the way. The version comes from the data folder, which only
-root or the database's user can read. TLS versions a setting switches on are
+root or the database's user can read.
+
+Postfix's settings are listed where it uses TLS to receive mail or to send it.
+Its group lists serve both, and mail it sends leaves the machine: a Postfix
+that only listens on the machine itself still counts if it sends with TLS. Its
+version is read from its own library. TLS versions a setting switches on are
 classified by the policy; cipher lists are shown but not classified.
 
 Settings are not matched to ports or names: every `server` or
 `<VirtualHost>` block counts, and one setting overridden everywhere still
 counts. A directive sharing a line with `server {` is not seen, nor are
-settings inside Apache's `<IfDefine>` read as conditional.
+settings inside Apache's `<IfDefine>` read as conditional. Postfix's settings
+for one port (`-o` in `master.cf`) are not read, nor is what HAProxy and nginx
+use to connect to the servers behind them.
 
 ### Connecting to the services (`-probe-services`)
 

@@ -105,8 +105,10 @@ func TestRead(t *testing.T) {
 func FuzzRead(f *testing.F) {
 	f.Add("include conf.d/*\nA = /b\ncert = A/c;\n[mysqld]\nssl_cert: <\"x\", $y\n")
 	f.Add("include main.conf\ninclude .\ninclude /\nAAAA = AAAAAAAA\n")
+	f.Add("a = b,\n c\n# d\n\te\n f\n")
 	layout := Layout{Files: []File{{Glob: "/main.conf"}}, Include: []string{"include"},
-		Macros: true, Several: true, LDIF: true, JoinWords: true}
+		Macros: true, Several: true, LDIF: true, JoinWords: true,
+		Continued: true}
 	f.Fuzz(func(t *testing.T, text string) {
 		root := t.TempDir()
 		write(t, root, "/main.conf", text)

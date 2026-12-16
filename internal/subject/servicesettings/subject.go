@@ -59,7 +59,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 			continue
 		}
 		s := r.Setting
-		where := "line " + strconv.Itoa(s.Line) + " (" + s.Name + " " + s.Value + ")"
+		where := "line " + strconv.Itoa(s.Line) + " (" + s.Name + " " + shownValue(s) + ")"
 		if s.Default {
 			where = s.Name + " is not set (" + s.Value + ")"
 		}
@@ -106,6 +106,14 @@ func SettingName(s hostreport.ServiceSetting) string {
 	return s.Name
 }
 
+// shownValue is a setting's value, saying so if it was set to nothing.
+func shownValue(s hostreport.ServiceSetting) string {
+	if s.Value == "" {
+		return "(empty)"
+	}
+	return s.Value
+}
+
 // Where is the file, and the line if the setting is in it.
 func Where(s hostreport.ServiceSetting) string {
 	if s.Default {
@@ -138,11 +146,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		if effect == "" {
 			effect = "none seen"
 		}
-		service, value := s.Service, s.Value
+		service := s.Service
 		if s.Version != "" {
 			service += " " + s.Version
 		}
-		name := s.Name
+		name, value := s.Name, shownValue(s)
 		switch {
 		case s.Name == builtInGroups:
 			name, value = "(none: built in)", s.Value

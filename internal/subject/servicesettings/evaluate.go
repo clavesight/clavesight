@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 // Restriction is a setting that rules post-quantum key exchange out.
@@ -27,7 +28,12 @@ func (r Restriction) Counts() bool { return !r.Setting.LocalOnly }
 func Restrictions(report *hostreport.Report) []Restriction {
 	found := []Restriction{}
 	for _, s := range report.ServiceSettings {
-		if why, fix := restriction(s); why != "" {
+		why, fix := restriction(s)
+		if s.Service == serviceconf.Postfix.Name {
+			// Its two group lists are judged together.
+			why, fix = postfixRestriction(s, report.ServiceSettings)
+		}
+		if why != "" {
 			found = append(found, Restriction{Setting: s, Why: why, Fix: fix})
 		}
 	}
@@ -43,6 +49,9 @@ func restriction(s hostreport.ServiceSetting) (why, fix string) {
 		command, rest, _ := strings.Cut(value, " ")
 		name, value = strings.ToLower(command), rest
 	}
+	if why, fix, known := haproxyRestriction(s); known {
+		return why, fix
+	}
 	if why, fix, known := databaseRestriction(s); known {
 		return why, fix
 	}
@@ -52,7 +61,7 @@ func restriction(s hostreport.ServiceSetting) (why, fix string) {
 	const groupFix = "add X25519MLKEM768 (or SecP256r1MLKEM768) to it, or remove the line"
 	const versionFix = "allow TLSv1.3, or remove the line"
 	switch name {
-	case "ssl_ecdh_curve", "groups", "curves":
+	case "ssl_ecdh_curve", "ssl_curve_list", "groups", "curves":
 		if !allowsMLKEM(value) {
 			return "allows no ML-KEM group", groupFix
 		}
@@ -132,6 +141,10 @@ func versionsNamed(s hostreport.ServiceSetting) []string {
 		words = strings.Split(s.Value, ",")
 	case "ssl_min_protocol_version":
 		words = []string{s.Value}
+	case "ssl_min_protocol", "ssl-min-ver", "bind ssl-min-ver":
+		words = []string{s.Value}
+	case "smtpd_tls_protocols", "smtpd_tls_mandatory_protocols", "smtp_tls_protocols", "smtp_tls_mandatory_protocols":
+		words = postfixNamed(s.Value)
 	}
 	policyNames := map[string]string{"sslv2": "SSL 2.0", "sslv3": "SSL 3.0", "tlsv1": "TLS 1.0",
 		"tlsv1.0": "TLS 1.0", "tlsv1.1": "TLS 1.1", "tlsv1.2": "TLS 1.2", "tlsv1.3": "TLS 1.3"}

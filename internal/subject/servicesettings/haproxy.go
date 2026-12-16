@@ -1,0 +1,117 @@
+package servicesettings
+
+// HAProxy. A setting is either a default for every "bind" line with TLS
+// ("ssl-default-bind-curves") or a word on one of those lines ("curves"),
+// which is recorded as "bind curves". The connections HAProxy makes to the
+// servers behind it are not read.
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+)
+
+// haproxyDefaults are the settings for every bind line that are kept.
+var haproxyDefaults = []string{"ssl-default-bind-curves", "ssl-default-bind-ciphers", "ssl-default-bind-ciphersuites"}
+
+// haproxyWords are the words of a bind line that are kept, with their value.
+var haproxyWords = []string{"curves", "ciphers", "ciphersuites", "ssl-min-ver", "ssl-max-ver"}
+
+// readHAProxy gives the TLS settings of an HAProxy that takes TLS
+// connections.
+func readHAProxy(root string) []hostreport.ServiceSetting {
+	found := []hostreport.ServiceSetting{}
+	layout := serviceconf.HAProxy
+	if !installed(root, layout.Programs) {
+		return found
+	}
+	for _, config := range layout.Open(root) {
+		defaults, binds := []hostreport.ServiceSetting{}, []hostreport.ServiceSetting{}
+		tls, reachable := false, false
+		config.Read(func(file string, lines []serviceconf.Line) {
+			for _, line := range lines {
+				setting := func(name, value string) hostreport.ServiceSetting {
+					return hostreport.ServiceSetting{Service: layout.Name, Programs: layout.Programs,
+						File: file, Line: line.Number, Name: name, Value: value}
+				}
+				switch {
+				case slices.Contains(haproxyDefaults, line.Word) && len(line.Values) > 0:
+					defaults = append(defaults, setting(line.Word, line.Values[0]))
+				case line.Word == "ssl-default-bind-options":
+					for _, word := range haproxyOptions(line.Values) {
+						defaults = append(defaults, setting(word[0], word[1]))
+					}
+				case line.Word == "bind" && slices.Contains(line.Values, "ssl"):
+					local := localBind(line.Values[0])
+					tls, reachable = true, reachable || !local
+					for _, word := range haproxyOptions(line.Values[1:]) {
+						s := setting("bind "+word[0], word[1])
+						s.LocalOnly = local
+						binds = append(binds, s)
+					}
+				}
+			}
+		})
+		if !tls {
+			continue
+		}
+		for i := range defaults {
+			defaults[i].LocalOnly = !reachable
+		}
+		found = append(append(found, defaults...), binds...)
+	}
+	return found
+}
+
+// haproxyOptions picks the kept words out of a line, each with its value
+// ("" for one that has none).
+func haproxyOptions(values []string) [][2]string {
+	found := [][2]string{}
+	for i, word := range values {
+		switch {
+		case word == "no-tlsv13":
+			found = append(found, [2]string{word, ""})
+		case slices.Contains(haproxyWords, word) && i+1 < len(values):
+			found = append(found, [2]string{word, values[i+1]})
+		}
+	}
+	return found
+}
+
+// localBind says whether a bind address ("127.0.0.1:443", "*:443",
+// "[::1]:443,:8443") is reached from this machine only. A socket file is.
+func localBind(address string) bool {
+	for _, one := range strings.Split(address, ",") {
+		if strings.HasPrefix(one, "/") || strings.HasPrefix(one, "unix@") {
+			continue
+		}
+		host := ""
+		if colon := strings.LastIndex(one, ":"); colon >= 0 {
+			host = strings.Trim(one[:colon], "[]")
+		}
+		if host == "" || !localOnly(host) {
+			return false
+		}
+	}
+	return true
+}
+
+// haproxyRestriction is restriction for HAProxy's settings; known is false
+// for a setting that is not one of theirs.
+func haproxyRestriction(s hostreport.ServiceSetting) (why, fix string, known bool) {
+	name, onBind := strings.CutPrefix(s.Name, "bind ")
+	switch {
+	case s.Service != serviceconf.HAProxy.Name:
+	case name == "ssl-default-bind-curves" || onBind && name == "curves":
+		if !allowsMLKEM(s.Value) {
+			return "allows no ML-KEM group", "add X25519MLKEM768 (or SecP256r1MLKEM768) to it, or remove it", true
+		}
+		return "", "", true
+	case name == "no-tlsv13",
+		name == "ssl-max-ver" && slices.Contains([]string{"sslv3", "tlsv1.0", "tlsv1.1", "tlsv1.2"}, strings.ToLower(s.Value)):
+		return "switches TLS 1.3 off, which post-quantum key exchange needs", "remove it", true
+	}
+	return "", "", false
+}

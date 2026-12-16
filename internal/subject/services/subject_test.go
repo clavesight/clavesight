@@ -98,3 +98,15 @@ func TestCauseOnWindows(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+// Postfix's listening program is "master", though its layout gives the folder
+// too.
+func TestSettingLinesProgramInFolder(t *testing.T) {
+	report := &hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{
+		{Service: "HAProxy", Programs: []string{"postfix/master"}, File: "/etc/x", Line: 3, Name: "bind curves", Value: "prime256v1"},
+	}}
+	got := settingLines(report, hostreport.Service{Programs: []string{"master"}})
+	if !strings.Contains(got, "bind curves at /etc/x line 3") {
+		t.Errorf("got %q", got)
+	}
+}
