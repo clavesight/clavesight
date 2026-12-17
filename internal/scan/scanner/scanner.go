@@ -454,7 +454,8 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 	defer conn.Close()
 
 	// Greetings arrive almost at once, so there is no need to wait the
-	// full timeout. Two seconds is plenty even for a slow server.
+	// full timeout. A server that greets later is found by
+	// retryOnLateGreeting, if it then accepts no TLS handshake.
 	if err := conn.SetReadDeadline(time.Now().Add(greetingWait(timeout))); err != nil {
 		return "", "", "", err
 	}

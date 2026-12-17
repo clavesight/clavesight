@@ -186,11 +186,12 @@ These are the known causes:
 
 - **The server wants to be asked in a particular way.** Some servers answer
   only when given the right server name (SNI) or ALPN protocol, or only
-  when the first message is the one they expect. A server that waits for
-  the client to speak first, or takes many seconds to greet (some news
-  servers wait up to 16 seconds), may be taken for a different kind of
-  service or for a closed port. Where a name is needed and clavesight has
-  only an address, give it one with `-sni`.
+  when the first message is the one they expect. When every handshake is
+  refused with an "unrecognized name" alert, the report says so: give the
+  name with `-sni`. A server that is slow to answer is waited for, up to
+  30 seconds a reply, and the report says it was slow; a mail server that
+  greets late is found out and scanned as mail, though such a scan can
+  take a minute. A server slower than that needs a longer `-timeout`.
 - **The server wants a login first.** Some VPN servers ignore every client
   that has not already logged in over another connection, so their UDP
   port shows no answer.

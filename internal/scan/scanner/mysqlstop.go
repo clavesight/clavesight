@@ -23,8 +23,8 @@ import (
 var ErrMySQLLeftAlone = errors.New("the server is MySQL or MariaDB, which block an address after broken-off connections, so the port was not probed further")
 
 // greetingWait is how long to wait for a server's greeting: they arrive
-// almost at once, so the full timeout is not needed. Two seconds is plenty
-// even for a slow server.
+// almost at once, so the full timeout is not needed. A server that greets
+// later is found by retryOnLateGreeting.
 func greetingWait(timeout time.Duration) time.Duration {
 	if timeout < 2*time.Second {
 		return timeout
