@@ -140,7 +140,7 @@ func Scan(options Options) *hostreport.Report {
 		}
 	}
 	if options.ProbeServices {
-		probeServices(report, processes, options.Policy) // services.go
+		probeServices(report, options.root, processes, options.Policy) // services.go
 	}
 	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
 	if processes != nil {

@@ -26,11 +26,24 @@ type Service struct {
 	// TLS is what the service accepted, if it speaks TLS.
 	TLS *tlsreport.Report `json:"tls,omitempty"`
 
+	// Sites are the answers for other host names on this port, where a web
+	// server holds several sites (virtual hosts) and one answers differently
+	// from the default (TLS). A name whose answer is the same is left out.
+	// Reports from before this field read as a port with no other sites.
+	Sites []SiteResult `json:"sites,omitempty"`
+
 	// IsMySQLServer is set when the listener is the MySQL or MariaDB server
 	// itself, on loopback, where it does not count connections. Any other
 	// port that turns out to speak MySQL is not probed. It is only passed
 	// from the choice of ports to the probing, so it is not in the report.
 	IsMySQLServer bool `json:"-"`
+}
+
+// SiteResult is what a service accepted when a host name was sent that
+// differs from the default site's answer.
+type SiteResult struct {
+	Name string            `json:"name"` // the server name sent, from the configuration
+	TLS  *tlsreport.Report `json:"tls"`
 }
 
 // ServiceSetting is one TLS setting in a service's configuration, as written.

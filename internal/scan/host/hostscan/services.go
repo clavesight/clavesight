@@ -5,6 +5,7 @@ package hostscan
 // and what to make of the results, is the subject's business.
 
 import (
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -13,7 +14,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -25,7 +28,10 @@ const probeTimeout = 3 * time.Second
 
 // probeServices connects to the listening services and records what each
 // accepted. They are done one at a time, to be gentle with them.
-func probeServices(report *hostreport.Report, processes *processreport.Result, pol *policy.Policy) {
+//
+// root is where the configuration files are read from, to learn the host
+// names a web server answers to on each port.
+func probeServices(report *hostreport.Report, root string, processes *processreport.Result, pol *policy.Policy) {
 	if processes == nil {
 		report.Problems = append(report.Problems, "services were not checked: the running programs could not be read")
 		return
@@ -36,12 +42,55 @@ func probeServices(report *hostreport.Report, processes *processreport.Result, p
 			check.Services = append(check.Services, probing.Targets(*processes)...)
 		}
 	}
+	names := webNames(root)
 	for i := range check.Services {
 		if service := &check.Services[i]; service.NotChecked == "" {
 			probeService(service, report.Machine.HostName, pol)
+			probeSites(service, names[service.Port], pol)
 		}
 	}
 	report.ServiceCheck = check
+}
+
+// webNames gives the host names the web servers' configuration lists, for
+// each TLS port.
+func webNames(root string) map[int][]string {
+	names := map[int][]string{}
+	for _, port := range serviceconf.WebHosts(root) {
+		names[port.Port] = port.Names
+	}
+	return names
+}
+
+// probeSites connects to a port again for each name its web server answers
+// to, and keeps the answers that differ from the default's. A port whose
+// default did not answer is left alone: there is nothing to compare with.
+func probeSites(service *hostreport.Service, names []string, pol *policy.Policy) {
+	if service.TLS == nil {
+		return
+	}
+	for _, name := range names {
+		other := *service
+		other.TLS, other.NotChecked = nil, ""
+		probeNamed(&other, name, pol)
+		if other.TLS != nil && !sameAnswer(service.TLS, other.TLS) {
+			service.Sites = append(service.Sites, hostreport.SiteResult{Name: name, TLS: other.TLS})
+		}
+	}
+}
+
+// sameAnswer says whether two scans of one port found the same thing. The
+// name sent and the session features are not compared: the first is the
+// difference being tried, and the second is slow to read and not about the
+// site.
+func sameAnswer(a, b *tlsreport.Report) bool {
+	plain := func(r *tlsreport.Report) string {
+		copied := *r
+		copied.ServerNameSent, copied.SessionFeatures = "", nil
+		text, _ := json.Marshal(copied)
+		return string(text)
+	}
+	return plain(a) == plain(b)
 }
 
 // probeService scans one port. The machine's name is sent as the server
@@ -51,40 +100,54 @@ func probeService(service *hostreport.Service, hostName string, pol *policy.Poli
 	// failure is why the first attempt got nowhere: the second, without a
 	// name, can fail only because it has none.
 	var failure string
-	fail := func(why string) {
+	for _, name := range []string{hostName, ""} {
+		done, why := attempt(service, name, pol)
+		if done {
+			return
+		}
 		if failure == "" {
 			failure = why
 		}
 	}
-	for _, name := range []string{hostName, ""} {
-		result, err := scanner.Scan(scanner.Options{
-			Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: service.Protocol, ServerName: name,
-			Timeout: probeTimeout, Policy: pol,
-			// Only this port: no web request, and no QUIC.
-			RedirectCheck: scanner.RedirectOff, QUICCheck: scanner.QUICCheckOff,
-			// Anything that greets as MySQL is left alone, unless it is
-			// the database server itself, on loopback.
-			StopAtMySQL: !service.IsMySQLServer,
-		})
-		switch {
-		case errors.Is(err, scanner.ErrMySQLLeftAlone):
-			// Not a second try either: that is one more counted connection.
-			service.NotChecked = err.Error()
-			return
-		case err != nil:
-			fail(err.Error())
-			continue
-		case result.TLS == nil:
-			service.NotChecked = "not TLS (" + result.Service + ")"
-			return
-		case !acceptedAVersion(result):
-			fail(refused(result))
-			continue
-		}
-		service.Service, service.TLS = result.Service, result.TLS
-		return
-	}
 	service.NotChecked = failure
+}
+
+// probeNamed scans one port with one server name, and records what it
+// accepted or why not.
+func probeNamed(service *hostreport.Service, name string, pol *policy.Policy) {
+	if done, why := attempt(service, name, pol); !done {
+		service.NotChecked = why
+	}
+}
+
+// attempt scans the port once with the given server name. It says whether
+// that settled the matter (the service's result, or NotChecked, is set), and
+// if not, why the attempt failed.
+func attempt(service *hostreport.Service, name string, pol *policy.Policy) (done bool, failure string) {
+	result, err := scanner.Scan(scanner.Options{
+		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: service.Protocol, ServerName: name,
+		Timeout: probeTimeout, Policy: pol,
+		// Only this port: no web request, and no QUIC.
+		RedirectCheck: scanner.RedirectOff, QUICCheck: scanner.QUICCheckOff,
+		// Anything that greets as MySQL is left alone, unless it is
+		// the database server itself, on loopback.
+		StopAtMySQL: !service.IsMySQLServer,
+	})
+	switch {
+	case errors.Is(err, scanner.ErrMySQLLeftAlone):
+		// Not a second try either: that is one more counted connection.
+		service.NotChecked = err.Error()
+		return true, ""
+	case err != nil:
+		return false, err.Error()
+	case result.TLS == nil:
+		service.NotChecked = "not TLS (" + result.Service + ")"
+		return true, ""
+	case !acceptedAVersion(result):
+		return false, refused(result)
+	}
+	service.Service, service.TLS = result.Service, result.TLS
+	return true, ""
 }
 
 // acceptedAVersion says whether the scan got as far as a TLS version.

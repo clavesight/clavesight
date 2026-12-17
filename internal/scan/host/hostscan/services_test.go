@@ -1,9 +1,12 @@
 package hostscan
 
 import (
+	"crypto/tls"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -38,7 +41,7 @@ func TestProbeServices(t *testing.T) {
 		{Program: "/usr/sbin/nginx", Ports: []int{port, gone}},
 	}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
-	probeServices(report, processes, policy.Default(list.All()))
+	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
 
 	if report.ServiceCheck == nil || len(report.ServiceCheck.Services) != 2 {
 		t.Fatalf("got %+v (problems %q), want two services", report.ServiceCheck, report.Problems)
@@ -82,5 +85,55 @@ func TestProbeServicesLeavesMySQLAlone(t *testing.T) {
 	}
 	if got := connections.Load(); got != 1 {
 		t.Errorf("%d connections, want 1 (no second try)", got)
+	}
+}
+
+// A web server with several sites is connected to once for each name its
+// configuration gives, and only the answers that differ from the default's
+// are kept.
+func TestProbeServicesBySiteName(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	server.TLS = &tls.Config{
+		// The old site accepts TLS 1.2 only; every other name gets the default.
+		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+			if hello.ServerName != "old.example.com" {
+				return nil, nil
+			}
+			// StartTLS has filled in the test certificate by now.
+			old := server.TLS.Clone()
+			old.GetConfigForClient, old.MaxVersion = nil, tls.VersionTLS12
+			return old, nil
+		},
+	}
+	server.StartTLS()
+	defer server.Close()
+	_, portText, _ := net.SplitHostPort(server.Listener.Addr().String())
+	port, _ := strconv.Atoi(portText)
+
+	root := t.TempDir()
+	config := "events { }\nhttp {\n"
+	for _, name := range []string{"new.example.com", "old.example.com"} {
+		config += "server {\n  listen " + portText + " ssl;\n  server_name " + name + ";\n}\n"
+	}
+	config += "}\n"
+	if err := os.MkdirAll(filepath.Join(root, "etc/nginx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "etc/nginx/nginx.conf"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	processes := &processreport.Result{Processes: []processreport.Process{
+		{Program: "/usr/sbin/nginx", Ports: []int{port}},
+	}}
+	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+	probeServices(report, root, processes, policy.Default(list.All()))
+
+	if len(report.ServiceCheck.Services) != 1 {
+		t.Fatalf("got %+v", report.ServiceCheck)
+	}
+	service := report.ServiceCheck.Services[0]
+	if service.TLS == nil || len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Fatalf("want only old.example.com to differ, got %+v; versions %+v; problems %q", service.Sites, service.TLS.ProtocolVersions, report.Problems)
 	}
 }
