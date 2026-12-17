@@ -6,7 +6,7 @@ var (
 	Nginx = Layout{
 		Name: "nginx", Programs: []string{"nginx"},
 		Files:   []File{{Glob: "/etc/nginx/nginx.conf"}, {Glob: "/usr/local/etc/nginx/nginx.conf"}},
-		Include: []string{"include"},
+		Include: []string{"include"}, Blocks: BlocksBraces,
 	}
 	Apache = Layout{
 		Name: "Apache", Programs: []string{"apache2", "httpd"},
@@ -16,7 +16,7 @@ var (
 			{Glob: "/usr/local/etc/apache24/httpd.conf", Base: "/usr/local"}, // FreeBSD
 			{Glob: "/etc/apache2/httpd.conf"},                                // SUSE
 		},
-		Include: []string{"include", "includeoptional"},
+		Include: []string{"include", "includeoptional"}, Blocks: BlocksTags,
 	}
 	Postfix = Layout{
 		Name: "Postfix", Programs: []string{"postfix/sbin/master", "postfix/master"}, Several: true, Continued: true,

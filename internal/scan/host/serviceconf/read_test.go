@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -109,9 +110,141 @@ func FuzzRead(f *testing.F) {
 	layout := Layout{Files: []File{{Glob: "/main.conf"}}, Include: []string{"include"},
 		Macros: true, Several: true, LDIF: true, JoinWords: true,
 		Continued: true}
+	f.Add("server {\nserver_name a;\n}\n<VirtualHost *:1>\n</VirtualHost>\n}\n}\n{{{{\n<<\n</\n")
+	braces, tags := layout, layout
+	braces.Blocks, tags.Blocks = BlocksBraces, BlocksTags
 	f.Fuzz(func(t *testing.T, text string) {
 		root := t.TempDir()
 		write(t, root, "/main.conf", text)
 		readAll(root, layout)
+		blockLines(root, braces)
+		blockLines(root, tags)
 	})
+}
+
+// blockLines reads a layout and gives each setting as "word: the blocks it
+// is in" ("listen: http/server#2"), the number being the block's ID.
+func blockLines(root string, layout Layout) []string {
+	got := []string{}
+	for _, config := range layout.Open(root) {
+		config.Read(func(_ string, lines []Line) {
+			for _, line := range lines {
+				chain := []string{}
+				for b := line.Block; b != nil; b = b.Parent {
+					chain = append([]string{b.Name + "#" + strconv.Itoa(b.ID)}, chain...)
+				}
+				got = append(got, line.Word+": "+strings.Join(chain, "/"))
+			}
+		})
+	}
+	return got
+}
+
+// TestBlocks: each setting knows the block it is in, two blocks of one name
+// are told apart, and an included file's settings are in the block that
+// holds the include line.
+func TestBlocks(t *testing.T) {
+	files := []File{{Glob: "/etc/s/main.conf"}}
+	for _, test := range []struct {
+		name   string
+		layout Layout
+		files  map[string]string
+		want   []string
+	}{
+		{
+			name:   "nginx",
+			layout: Layout{Files: files, Include: []string{"include"}, Blocks: BlocksBraces},
+			files: map[string]string{
+				"main.conf": "events {\n}\nhttp {\n  server {\n    listen 443 ssl;\n    server_name a.example.com b.example.com;\n" +
+					"    include snippet;\n    location /x {\n      root /srv;\n    }\n  }\n  server{\n    listen 8443 ssl;\n  }\n}\nafter 1;\n",
+				"snippet": "ssl_protocols TLSv1.3;\n",
+			},
+			// events is #1, http #2, the first server #3, its location #4,
+			// the second server #5. The included file is visited first, as
+			// always, and its setting is in the server that includes it.
+			want: []string{"ssl_protocols: http#2/server#3", "events: ", "}: events#1", "http: ", "server: http#2",
+				"listen: http#2/server#3", "server_name: http#2/server#3", "location: http#2/server#3",
+				"root: http#2/server#3/location#4", "}: http#2/server#3/location#4", "}: http#2/server#3",
+				"server{: http#2", "listen: http#2/server#5", "}: http#2/server#5", "}: http#2", "after: "},
+		},
+		{
+			name:   "Apache",
+			layout: Layout{Files: files, Blocks: BlocksTags},
+			files: map[string]string{
+				"main.conf": "Listen 443\n<VirtualHost *:443>\n  ServerName a.example.com\n  <Directory \"/var/www\">\n    Require all granted\n" +
+					"  </Directory>\n</VirtualHost>\n<VirtualHost 192.0.2.1:8443>\n  SSLProtocol all\n</VirtualHost>\n",
+			},
+			want: []string{"listen: ", "<virtualhost: ", "servername: virtualhost#1", "<directory: virtualhost#1",
+				"require: virtualhost#1/directory#2", "</directory>: virtualhost#1/directory#2", "</virtualhost>: virtualhost#1",
+				"<virtualhost: ", "sslprotocol: virtualhost#3", "</virtualhost>: virtualhost#3"},
+		},
+		{
+			// Without Blocks no line has one, and a stray "}" does no harm.
+			name:   "no blocks",
+			layout: Layout{Files: files},
+			files:  map[string]string{"main.conf": "server {\n listen 80;\n}\n}\n"},
+			want:   []string{"server: ", "listen: ", "}: ", "}: "},
+		},
+		{
+			name:   "stray closers",
+			layout: Layout{Files: files, Blocks: BlocksBraces},
+			files:  map[string]string{"main.conf": "}\n}\nserver {\n listen 80;\n}\n}\nlisten 81;\n"},
+			want:   []string{"}: ", "}: ", "server: ", "listen: server#1", "}: server#1", "}: ", "listen: "},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			for name, text := range test.files {
+				write(t, root, "/etc/s/"+name, text)
+			}
+			if got := blockLines(root, test.layout); !reflect.DeepEqual(got, test.want) {
+				t.Errorf("got %q\nwant %q", got, test.want)
+			}
+		})
+	}
+}
+
+// TestBlockArguments: a block's arguments are what follows its name.
+func TestBlockArguments(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/s/main.conf", "<VirtualHost *:443 [::]:443>\n<Directory \"/var/www\">\nx 1\n</Directory>\nlocation_in_apache 1\n</VirtualHost>\n")
+	apache := Layout{Files: []File{{Glob: "/etc/s/main.conf"}}, Blocks: BlocksTags}
+	var inner *Block
+	apache.Open(root)[0].Read(func(_ string, lines []Line) {
+		for _, line := range lines {
+			if line.Word == "x" {
+				inner = line.Block
+			}
+		}
+	})
+	if inner == nil || inner.Name != "directory" || !reflect.DeepEqual(inner.Args, []string{"/var/www"}) {
+		t.Fatalf("inner %+v", inner)
+	}
+	host := inner.Enclosing("virtualhost")
+	if host == nil || !reflect.DeepEqual(host.Args, []string{"*:443", "[::]:443"}) || inner.Enclosing("server") != nil {
+		t.Errorf("host %+v", host)
+	}
+	var none *Block
+	if none.Enclosing("server") != nil {
+		t.Error("a nil block holds nothing")
+	}
+}
+
+// TestBlockDepthIsLimited: a file that opens blocks without end does not
+// grow the chain without limit.
+func TestBlockDepthIsLimited(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/s/main.conf", strings.Repeat("a {\n", 500)+"x 1\n")
+	depth := 0
+	nginx := Layout{Files: []File{{Glob: "/etc/s/main.conf"}}, Blocks: BlocksBraces}
+	nginx.Open(root)[0].Read(func(_ string, lines []Line) {
+		for _, line := range lines {
+			if line.Word == "x" {
+				depth = depthOf(line.Block)
+			}
+		}
+	})
+	if depth != maxBlockDepth {
+		t.Errorf("depth %d, want %d", depth, maxBlockDepth)
+	}
 }

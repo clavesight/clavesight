@@ -61,7 +61,24 @@ type Layout struct {
 	// JoinWords: a setting is written as two words ("tls certfile = ..." in
 	// Samba) and is read as one, "tls_certfile".
 	JoinWords bool
+	// Blocks says how the file groups settings in blocks, so that each Line
+	// knows which one it is in (see Line.Block). BlocksNone, the usual, keeps
+	// no track.
+	Blocks BlockStyle
 }
+
+// BlockStyle is how a configuration file writes blocks of settings.
+type BlockStyle int
+
+const (
+	// BlocksNone: the file has none, or they are not wanted.
+	BlocksNone BlockStyle = iota
+	// BlocksBraces: "server {" opens a block and "}" closes it (nginx).
+	BlocksBraces
+	// BlocksTags: "<VirtualHost *:443>" opens one and "</VirtualHost>"
+	// closes it (Apache).
+	BlocksTags
+)
 
 // File is a main configuration file of a service.
 type File struct {
@@ -74,6 +91,38 @@ type Line struct {
 	Word   string   // the first word, in lower case
 	Values []string // what follows it, without quotes, "=" or a final ";"
 	Number int      // its line in the file, from 1
+
+	// Block is the innermost block the line is in, nil outside any (and
+	// always, for a layout without Blocks). A line that opens a block is
+	// outside it, and the line that closes one is inside. A line of an
+	// included file is in the block that holds the include line.
+	Block *Block
+}
+
+// Block is a group of settings in a configuration file: an nginx "server",
+// an Apache "VirtualHost".
+type Block struct {
+	// ID is different for each block read, so that the lines of two blocks
+	// of the same name ("server" twice) are not taken for one.
+	ID int
+	// Name is the block's word in lower case ("server", "virtualhost"), and
+	// Args what follows it ("*:443" for an Apache VirtualHost; nginx's
+	// "location" has its path).
+	Name string
+	Args []string
+	// Parent is the block that holds this one, nil for one at the top.
+	Parent *Block
+}
+
+// Enclosing gives the closest block, this one or one around it, with the
+// name given (in lower case), nil if there is none. It may be called on nil.
+func (b *Block) Enclosing(name string) *Block {
+	for ; b != nil; b = b.Parent {
+		if b.Name == name {
+			return b
+		}
+	}
+	return nil
 }
 
 // Config is one configuration of a service found on the machine: a main file
@@ -82,10 +131,11 @@ type Config struct {
 	Main string // the main configuration file
 	Base string // the folder relative names are under
 
-	root   string
-	layout Layout
-	seen   map[string]bool
-	macros map[string]string
+	root     string
+	layout   Layout
+	seen     map[string]bool
+	macros   map[string]string
+	blocksID int // the last Block.ID given
 }
 
 const (
@@ -95,6 +145,9 @@ const (
 	maxFiles = 500
 	// maxFile is the largest configuration file read.
 	maxFile = 1 << 20
+	// maxBlockDepth is the deepest nesting of blocks followed: a file with
+	// more has its deeper blocks counted as the one at this depth.
+	maxBlockDepth = 32
 )
 
 // Open finds the service's configurations under root: one for each main
@@ -123,11 +176,12 @@ func (l Layout) File(root, path string) *Config {
 // for each file read, with that file's lines. A file is visited after the
 // files it includes, unless the layout has IncludesLast.
 func (c *Config) Read(visit func(path string, lines []Line)) {
-	c.read(c.Main, 0, visit)
+	c.read(c.Main, 0, nil, visit)
 }
 
-// read reads one configuration file, and the files it includes.
-func (c *Config) read(path string, depth int, visit func(string, []Line)) {
+// read reads one configuration file, and the files it includes. block is
+// the block the include line was in, for a file read because of one.
+func (c *Config) read(path string, depth int, block *Block, visit func(string, []Line)) {
 	if depth > maxIncludeDepth || c.seen[path] || len(c.seen) >= maxFiles {
 		return
 	}
@@ -174,7 +228,11 @@ func (c *Config) read(path string, depth int, visit func(string, []Line)) {
 			values = c.replaceMacros(values)
 		}
 		if !include {
-			found = append(found, Line{Word: word, Values: values, Number: number + 1})
+			line := Line{Word: word, Values: values, Number: number + 1, Block: block}
+			if c.layout.Blocks != BlocksNone {
+				block = c.trackBlocks(&line, block)
+			}
+			found = append(found, line)
 			continue
 		}
 		for _, value := range values {
@@ -182,15 +240,81 @@ func (c *Config) read(path string, depth int, visit func(string, []Line)) {
 				if c.layout.IncludesLast {
 					later = append(later, match)
 				} else {
-					c.read(match, depth+1, visit)
+					c.read(match, depth+1, block, visit)
 				}
 			}
 		}
 	}
 	visit(path, found)
 	for _, match := range later {
-		c.read(match, depth+1, visit)
+		c.read(match, depth+1, nil, visit)
 	}
+}
+
+// trackBlocks looks at a line for the start or end of a block, and gives the
+// block that holds the lines after it. line.Block is changed to the
+// block just closed for a closing line, so that the line is inside it; an
+// opening line stays outside what it opens.
+func (c *Config) trackBlocks(line *Line, block *Block) *Block {
+	opens, name, args, closes := blockMark(c.layout.Blocks, line.Word, line.Values)
+	switch {
+	case closes:
+		return parentOrSame(block)
+	case opens && depthOf(block) < maxBlockDepth:
+		c.blocksID++
+		return &Block{ID: c.blocksID, Name: name, Args: args, Parent: block}
+	}
+	return block
+}
+
+// parentOrSame is the block around b, nil at the top. A closing line with
+// no block open (a file's stray "}") leaves things as they are.
+func parentOrSame(b *Block) *Block {
+	if b == nil {
+		return nil
+	}
+	return b.Parent
+}
+
+// depthOf counts the blocks around and including b.
+func depthOf(b *Block) int {
+	n := 0
+	for ; b != nil; b = b.Parent {
+		n++
+	}
+	return n
+}
+
+// blockMark says whether a line (as splitLine gives it) opens a block, with
+// its name and arguments, or closes one.
+func blockMark(style BlockStyle, word string, values []string) (opens bool, name string, args []string, closes bool) {
+	switch style {
+	case BlocksBraces:
+		switch {
+		case word == "}":
+			return false, "", nil, true
+		case strings.HasSuffix(word, "{") && len(values) == 0: // "server{"
+			return true, strings.TrimSuffix(word, "{"), nil, false
+		case len(values) > 0 && values[len(values)-1] == "{": // "server {", "location /a {"
+			return true, word, values[:len(values)-1], false
+		}
+	case BlocksTags:
+		switch {
+		case strings.HasPrefix(word, "</"):
+			return false, "", nil, true
+		case strings.HasPrefix(word, "<"):
+			name = strings.TrimSuffix(strings.TrimPrefix(word, "<"), ">")
+			args = slices.Clone(values)
+			if n := len(args); n > 0 {
+				// The ">" that ends the tag is on the last word.
+				if args[n-1] = strings.Trim(strings.TrimSuffix(args[n-1], ">"), `"'`); args[n-1] == "" {
+					args = args[:n-1]
+				}
+			}
+			return true, name, args, false
+		}
+	}
+	return false, "", nil, false
 }
 
 // Absolute makes a file name found in the configuration into a path: a name
