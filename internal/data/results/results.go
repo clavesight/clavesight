@@ -208,11 +208,10 @@ func CheckWritable(path string) error {
 // lines up. (On a network share that is not guaranteed; a mixed-up line is
 // skipped when the file is read.)
 func Append(path string, record Record) error {
-	line, err := json.Marshal(record)
+	line, err := encodeLine(record)
 	if err != nil {
 		return err
 	}
-	line = append(line, '\n')
 
 	file, err := openForAppend(path)
 	if err != nil {
@@ -223,6 +222,26 @@ func Append(path string, record Record) error {
 		return err
 	}
 	return file.Close()
+}
+
+// WriteLine writes one record, as one line of JSON, to w (standard output,
+// for "-save -"), with a single write like Append.
+func WriteLine(w io.Writer, record Record) error {
+	line, err := encodeLine(record)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(line)
+	return err
+}
+
+// encodeLine gives the record as one line of JSON ending in a newline.
+func encodeLine(record Record) ([]byte, error) {
+	line, err := json.Marshal(record)
+	if err != nil {
+		return nil, err
+	}
+	return append(line, '\n'), nil
 }
 
 // Read reads every record in the file, oldest first. Lines that cannot be

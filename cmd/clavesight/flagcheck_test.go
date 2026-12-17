@@ -12,8 +12,9 @@ func TestCheckFlagUse(t *testing.T) {
 		bad  bool
 	}{
 		{"nothing given", flagUse{}, false},
-		{"compact with json", flagUse{given: map[string]bool{"compact": true}, format: formatJSON}, false},
-		{"compact with cbom", flagUse{given: map[string]bool{"compact": true}, format: formatCBOM}, false},
+		{"compact with json", flagUse{given: map[string]bool{"compact": true}, format: formatJSON, report: true}, false},
+		{"compact with cbom", flagUse{given: map[string]bool{"compact": true}, format: formatCBOM, report: true}, false},
+		{"compact with no report", flagUse{given: map[string]bool{"compact": true}}, true},
 		{"compact with html", flagUse{given: map[string]bool{"compact": true}, format: formatHTML}, true},
 		{"compact alone", flagUse{given: map[string]bool{"compact": true}}, true},
 		{"count when listening", flagUse{given: map[string]bool{"count": true}, listen: true}, false},

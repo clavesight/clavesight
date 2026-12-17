@@ -3,18 +3,17 @@ package main
 // This file runs "clavesight host": a scan of the machine clavesight runs
 // on (see package hostscan).
 //
-//	clavesight host                          text report
-//	clavesight host -format markdown         Markdown
-//	clavesight host -format html             one web page
-//	clavesight host -format json             JSON
-//	clavesight host -format cbom             CycloneDX CBOM
-//	clavesight host -save results.jsonl      also add it to a results file
+//	clavesight host                          save to clavesight.jsonl, print a summary
+//	clavesight host -report text             also print the full report (or markdown,
+//	                                         html, json, cbom)
+//	clavesight host -save results.jsonl      save to another results file
+//	clavesight host -save none               save nothing
 //	clavesight host -skip-path /srv/share    leave a folder out of the search
 //	clavesight host -include-caches          search caches too
 //	clavesight host -probe-services          also connect to listening services
 //
-// The flags it shares with the network scan (-format and the older options
-// it replaced, -compact, -policy, -save, -site, -machine) mean the same in
+// The flags it shares with the network scan (-report, -save and the older
+// options they replaced, -compact, -policy, -save, -site, -machine) mean the same in
 // both (formatflag.go).
 
 import (
@@ -27,6 +26,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 )
 
@@ -36,11 +36,11 @@ import (
 // in the policy file.
 func hostCommand(args []string) int {
 	flags := flag.NewFlagSet("clavesight host", flag.ContinueOnError)
-	formatTyped := flags.String("format", "", "how to print the report: text (the default), json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials)")
-	compact := flags.Bool("compact", false, "with -format json or cbom: print the JSON on one line instead of indented")
+	reportTyped := flags.String("report", "", "print the full report instead of a summary: text, json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials)")
+	compact := flags.Bool("compact", false, "with -report json or cbom: print the JSON on one line instead of indented")
 	policyFile := flags.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
-	saveFile := flags.String("save", "", "also add the report to the end of this results file (JSON Lines); build an environment-wide CBOM from it with \"clavesight -from file -format cbom\"")
-	site := flags.String("site", "", "with -save: the name of the network this machine is in (for example london), saved with the result")
+	saveTyped := flags.String("save", defaultSaveFile, "the results file (JSON Lines) the report is added to; build an environment-wide CBOM from it with \"clavesight -from file -report cbom\". \"none\" saves nothing; \"-\" writes the result to standard output instead")
+	site := flags.String("site", "", "the name of the network this machine is in (for example london), saved with the result")
 	searchPath := flags.String("search-path", "", "search only these folders for bundled copies and programs, separated by commas (for example /opt,/srv), instead of the whole machine")
 	skipPath := flags.String("skip-path", "", "do not search these folders, separated by commas (for example a file server's storage area)")
 	includeCaches := flags.Bool("include-caches", false, "search caches too (~/.cache, Go's module cache, ~/Library/Caches, Windows temporary folders), which are left out by default")
@@ -58,6 +58,10 @@ func hostCommand(args []string) int {
 		fmt.Fprintln(os.Stderr, "Flags:")
 		flags.PrintDefaults()
 	}
+	if err := checkRetiredFlags(args); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 2
+	}
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
@@ -71,22 +75,26 @@ func hostCommand(args []string) int {
 	}
 	searchPaths := pathList(*searchPath)
 	skipPaths := pathList(*skipPath)
-	format, err := chooseFormat(*formatTyped, "clavesight host", scanFormats)
+	format, err := chooseFormat(*reportTyped, "clavesight host", scanFormats)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
 	}
-	if err := checkFlagUse(flagUse{given: flagsGiven(flags), format: format}); err != nil {
+	wantReport := *reportTyped != ""
+	if err := checkFlagUse(flagUse{given: flagsGiven(flags), format: format, report: wantReport}); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 2
+	}
+	dest := chooseDestination(*saveTyped, flagsGiven(flags)["save"])
+	if err := checkReportAndSave(wantReport, dest); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
 	}
 	// Find a results file that cannot be written now, not after the
 	// minutes a disk search can take.
-	if *saveFile != "" {
-		if err := results.CheckWritable(*saveFile); err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", *saveFile, err)
-			return 2
-		}
+	if err := dest.check(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 2
 	}
 	securityPolicy := policy.Default(list.All())
 	if *policyFile != "" {
@@ -114,14 +122,21 @@ func hostCommand(args []string) int {
 	})
 
 	exitCode := 0
-	err = writeHost(os.Stdout, report, format, *compact)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+	notes := dest.messages()
+	if wantReport {
+		err = writeHost(os.Stdout, report, format, *compact)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			exitCode = 1
+		}
+		notes = os.Stderr // standard output holds the report
+	} else {
+		writeBrief(notes, report.Machine.HostName, output.BriefHost(subjectsForBrief, report))
+	}
+	if err := dest.save(results.NewHostRecord(report, origin, *site)); err != nil {
 		exitCode = 1
 	}
-	if err := save(*saveFile, results.NewHostRecord(report, origin, *site)); err != nil {
-		exitCode = 1
-	}
+	dest.afterScan(notes, 1, report.Machine.HostName, *site)
 	return exitCode
 }
 

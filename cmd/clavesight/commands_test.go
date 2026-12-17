@@ -73,14 +73,14 @@ func TestScanSaveAndReport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page := runNet(t, "-targets", targets, "-save", saved, "-format", "markdown")
+	page := runNet(t, "-targets", targets, "-save", saved, "-report", "markdown")
 	wantAll(t, "a list of targets", page, host, port)
-	wantAll(t, "one target", runNet(t, "-protocol", "tls", "-redirect-check", "off", "-format", "json", host, port), `"TLS 1.3"`)
+	wantAll(t, "one target", runNet(t, "-protocol", "tls", "-redirect-check", "off", "-save", "none", "-report", "json", host, port), `"TLS 1.3"`)
 
 	for format, piece := range map[string]string{
 		"text": host, "markdown": host, "html": "<html", "csv": "kind,answer,name", "json": "{", "cbom": "CycloneDX",
 	} {
-		wantAll(t, "-from as "+format, runNet(t, "-from", saved, "-format", format), piece)
+		wantAll(t, "-from as "+format, runNet(t, "-from", saved, "-report", format), piece)
 	}
 	wantAll(t, "-target", runNet(t, "-from", saved, "-target", address), "TLS 1.3")
 
@@ -101,7 +101,7 @@ func TestHostCommand(t *testing.T) {
 	saved := filepath.Join(t.TempDir(), "results.jsonl")
 	var status int
 	report := printedBy(t, func() {
-		status = hostCommand([]string{"-search-path", t.TempDir(), "-format", "json", "-save", saved})
+		status = hostCommand([]string{"-search-path", t.TempDir(), "-report", "json", "-save", saved})
 	})
 	if status != 0 || !json.Valid([]byte(report)) {
 		t.Fatalf("exit status %d, printed %.500s", status, report)

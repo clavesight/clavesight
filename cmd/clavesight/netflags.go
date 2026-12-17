@@ -27,9 +27,11 @@ type netOptions struct {
 	redirectCheck   string
 	quicCheck       string
 
-	// How to print: format is chosen from formatTyped by checkChoices, once
-	// the mode is known (formatflag.go).
-	formatTyped string // -format as typed, "" if not given
+	// How to print: format is chosen from reportTyped by checkChoices, once
+	// the mode is known (formatflag.go). Without -report a scan prints a
+	// short summary (wantReport is false); -from always prints a report.
+	reportTyped string // -report as typed, "" if not given
+	wantReport  bool   // a full report is to be printed
 	format      string
 	compact     bool
 
@@ -45,7 +47,9 @@ type netOptions struct {
 	// A list of targets, and the results file.
 	targetsFile string
 	parallel    int
-	saveFile    string
+	saveTyped   string // -save as typed (see chooseDestination)
+	saveGiven   bool   // -save was typed
+	save        destination
 	fromFile    string
 	reportOne   string // -target: with -from, the one result to give in full
 	site        string
@@ -60,9 +64,9 @@ func parseNetFlags(args []string) *netOptions {
 	flag.StringVar(&o.serverName, "sni", "", "TLS only: host name to send to the server, and the domain for XMPP (default: the host given, unless it is an IP address)")
 	flag.StringVar(&o.protocol, "protocol", scanner.ProtocolAuto, "protocol to scan: "+strings.Join(scanner.AllProtocols(), ", ")+
 		"; with -listen: "+strings.Join(listener.AllProtocols(), ", "))
-	flag.StringVar(&o.formatTyped, "format", "", "how to print the report: text (the default), json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials); "+
-		"with -from also csv (for a spreadsheet). With -targets or -listen, html and markdown put every report on one page, and json and cbom give one document each")
-	flag.BoolVar(&o.compact, "compact", false, "with -format json or cbom: print the JSON on one line instead of indented")
+	flag.StringVar(&o.reportTyped, "report", "", "print the full report instead of a summary: text, json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials); "+
+		"with -from also csv (for a spreadsheet), and -from alone prints the readiness report as text. With -targets or -listen, html and markdown put every report on one page, and json and cbom give one document each")
+	flag.BoolVar(&o.compact, "compact", false, "with -report json or cbom: print the JSON on one line instead of indented")
 	flag.StringVar(&o.policyFile, "policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
 	flag.BoolVar(&o.writePolicy, "write-policy", false, "print the built-in security policy, as a starting point for your own, and exit")
 	flag.StringVar(&o.listenAddress, "listen", "", "listening mode: wait for clients (TLS, SSH, STARTTLS or IKE) on this address (for example :8443) and report what each offers, instead of scanning a server")
@@ -73,15 +77,20 @@ func parseNetFlags(args []string) *netOptions {
 	flag.IntVar(&o.count, "count", 1, "with -listen: how many clients to report on before stopping (0: until stopped with Ctrl-C)")
 	flag.StringVar(&o.targetsFile, "targets", "", "scan every target listed in this file, one per line (\"host port\" or \"host:port\", optionally followed by settings such as protocol=..., sni=..., site=..., openvpn-key=..., timeout=..., redirect-check=... and quic-check=...); \"-\" reads standard input. To scan what nmap found, first turn its XML output into a list with: clavesight nmap-to-list scan.xml")
 	flag.IntVar(&o.parallel, "parallel", 4, "with -targets: how many servers to scan at the same time")
-	flag.StringVar(&o.saveFile, "save", "", "also add each report to the end of this results file (JSON Lines), keeping a history of every scan; report on it with -from")
-	flag.StringVar(&o.reportOne, "target", "", "with -from: give the full report of this one server, client or machine (a host name, host:port, a client's IP address or a machine's name), in the chosen -format, instead of the readiness report; not -format csv. Not to be confused with -targets, a list of servers to scan")
-	flag.StringVar(&o.fromFile, "from", "", "instead of scanning, read a results file written with -save and report on the newest result for each server, client and host: the post-quantum readiness report, or with -format cbom one environment-wide CBOM")
+	flag.StringVar(&o.saveTyped, "save", defaultSaveFile, "the results file (JSON Lines) that every scan is added to, keeping a history; read it with -from. \"none\" saves nothing; \"-\" writes the results to standard output instead")
+	flag.StringVar(&o.reportOne, "target", "", "with -from: give the full report of this one server, client or machine (a host name, host:port, a client's IP address or a machine's name), in the chosen -report format (text if none), instead of the readiness report; not csv. Not to be confused with -targets, a list of servers to scan")
+	flag.StringVar(&o.fromFile, "from", "", "instead of scanning, read a results file written with -save and report on the newest result for each server, client and host: the post-quantum readiness report, or with -report cbom one environment-wide CBOM")
 	flag.StringVar(&o.checkPolicy, "check-policy", "", "with -policy: classify the results in this file (written with -save) again with the policy file and list the rules in it that decided nothing, such as misspelt names")
-	flag.StringVar(&o.site, "site", "", "with -save: the name of the network being scanned, or for -listen the network its clients are in (for example london), saved with each result so the same private address at two sites counts as two servers or clients; with -from: report on this site only")
-	flag.StringVar(&o.machine, "machine", "", "with -save: the name to save as the machine doing the scan, instead of its host name and detected machine ID (for cloned virtual machines, which can share an ID)")
+	flag.StringVar(&o.site, "site", "", "with a scan: the name of the network being scanned, or for -listen the network its clients are in (for example london), saved with each result so the same private address at two sites counts as two servers or clients; with -from: report on this site only")
+	flag.StringVar(&o.machine, "machine", "", "the name to save as the machine doing the scan, instead of its host name and detected machine ID (for cloned virtual machines, which can share an ID)")
 	flag.Usage = printUsage
+	if err := checkRetiredFlags(args); err != nil {
+		usageError(err)
+	}
 	flag.CommandLine.Parse(args)
 	o.args = flag.Args()
+	o.saveGiven = flagsGiven(flag.CommandLine)["save"]
+	o.save = chooseDestination(o.saveTyped, o.saveGiven)
 	return o
 }
 
@@ -110,15 +119,20 @@ func (o *netOptions) checkChoices() {
 	if o.fromFile != "" {
 		what, allowed = "the readiness report (-from)", readinessFormats
 	}
-	format, err := chooseFormat(o.formatTyped, what, allowed)
+	format, err := chooseFormat(o.reportTyped, what, allowed)
 	if err != nil {
 		usageError(err)
 	}
 	o.format = format
+	o.wantReport = o.reportTyped != "" || o.fromFile != ""
+	if err := checkReportAndSave(o.reportTyped != "", o.save); err != nil {
+		usageError(err)
+	}
 
 	if err := checkFlagUse(flagUse{
 		given:  flagsGiven(flag.CommandLine),
 		format: o.format,
+		report: o.reportTyped != "",
 		listen: o.listenAddress != "",
 		target: o.targetsFile != "",
 		from:   o.fromFile != "",

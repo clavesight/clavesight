@@ -106,11 +106,8 @@ func netCommand(args []string) {
 	}
 
 	// Find a results file that cannot be written now, not after a scan.
-	if o.saveFile != "" {
-		if err := results.CheckWritable(o.saveFile); err != nil {
-			fmt.Fprintf(os.Stderr, "error: cannot write to %s: %v\n", o.saveFile, err)
-			os.Exit(2)
-		}
+	if err := o.save.check(); err != nil {
+		usageError(err)
 	}
 
 	// Which machine is doing the scan, for the results file.
@@ -139,19 +136,6 @@ func printCombined(parts []output.Part, format string) error {
 // json, cbom, markdown or html.
 func printServerReport(report *netreport.Server, format string, compact bool) error {
 	return writeServer(os.Stdout, report, format, compact)
-}
-
-// save adds a record to the results file, if -save was given. A failure
-// is reported straight away, because results would otherwise be lost.
-func save(path string, record results.Record) error {
-	if path == "" {
-		return nil
-	}
-	err := results.Append(path, record)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: could not save to %s: %v\n", path, err)
-	}
-	return err
 }
 
 // printFromResults reports on the newest results in a results file: the
@@ -300,28 +284,34 @@ func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, fai
 }
 
 // listen runs listening mode: it waits for clients on address and prints
-// a report on each one as soon as it is ready, in the chosen format. With
-// -format json or cbom each client gets its own JSON document; with -compact
+// a report (or, without -report, a summary line) on each one as soon as
+// it is ready, in the chosen format, and saves each to dest. With
+// -report json or cbom each client gets its own JSON document; with -compact
 // that is one line per client (JSON Lines). With html or markdown and
 // more than one client (-count other than 1), the reports are kept and
 // printed together as one page or document when the last client is done,
 // or when Ctrl-C is pressed. The protocol and count have already been
 // checked by runListen.
-func listen(address string, options listener.Options, format string, compact bool, saveFile string, origin results.Origin, site string) error {
+func listen(address string, options listener.Options, format string, compact, wantReport bool, dest destination, origin results.Origin, site string) error {
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
 		waitingFor = "for " + wording.Count(options.Count, "client")
 	}
-	combine := options.Count != 1 && (format == formatHTML || format == formatMarkdown)
+	combine := wantReport && options.Count != 1 && (format == formatHTML || format == formatMarkdown)
 	var parts []output.Part
 
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
 	printReport := func(report *netreport.Client) error {
 		printed++
-		if err := save(saveFile, results.NewClientRecord(report, origin, site)); err != nil {
+		if err := dest.save(results.NewClientRecord(report, origin, site)); err != nil {
 			return err
+		}
+		if !wantReport {
+			name := report.Client.IPAddress + " port " + report.Client.Port
+			fmt.Fprintln(dest.messages(), briefLine(name, output.BriefClient(subjectsForBrief, report)))
+			return nil
 		}
 		if combine {
 			parts = append(parts, output.Part{Client: report})
@@ -357,8 +347,15 @@ func listen(address string, options listener.Options, format string, compact boo
 	}
 	defer socket.Close()
 
+	// Say where the results are once listening ends.
+	notes := dest.messages()
+	if wantReport {
+		notes = os.Stderr
+	}
 	if !combine {
-		return serve()
+		err := serve()
+		dest.afterScan(notes, printed, "", site)
+		return err
 	}
 
 	// Combining: Ctrl-C stops the wait without ending the program, so the
@@ -378,6 +375,7 @@ func listen(address string, options listener.Options, format string, compact boo
 		err = nil
 		fmt.Fprintln(os.Stderr, "Stopped.")
 	}
+	defer dest.afterScan(notes, printed, "", site)
 	if len(parts) == 0 {
 		fmt.Fprintln(os.Stderr, "No client connected, so there is nothing to report.")
 		return err
@@ -435,7 +433,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] host:port")
 	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -targets file        (many servers)")
 	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -listen [address]:port   (report on clients instead)")
-	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -format cbom for one CBOM)")
+	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -report cbom for one CBOM)")
 	fmt.Fprintln(os.Stderr, "       clavesight host [flags]                       (scan this machine; clavesight host -h for its flags)")
 	fmt.Fprintln(os.Stderr, "       clavesight nmap-to-list file.xml > targets.txt   (nmap's output into a list for -targets; scans nothing)")
 	fmt.Fprintln(os.Stderr, "       clavesight -version                           (which version this is)")

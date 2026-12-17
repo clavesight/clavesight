@@ -45,8 +45,8 @@ func loadPolicy(path string) *policy.Policy {
 // runCheckPolicy is -check-policy: which rules of a policy file decided
 // something for the results in a file.
 func runCheckPolicy(o *netOptions, securityPolicy *policy.Policy) {
-	if o.policyFile == "" || len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveFile != "" ||
-		o.fromFile != "" || o.formatTyped != "" {
+	if o.policyFile == "" || len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveGiven ||
+		o.fromFile != "" || o.reportTyped != "" {
 		usageError("-check-policy needs -policy (the file to check), may use -site, and nothing to scan")
 	}
 	if err := checkPolicyUse(o.checkPolicy, o.site, securityPolicy); err != nil {
@@ -54,14 +54,14 @@ func runCheckPolicy(o *netOptions, securityPolicy *policy.Policy) {
 	}
 }
 
-// runFromResults is -from: the readiness report (text, or -format html, csv,
-// markdown or json), or one CBOM (-format cbom), of a results file.
+// runFromResults is -from: the readiness report (text, or -report html, csv,
+// markdown or json), or one CBOM (-report cbom), of a results file.
 func runFromResults(o *netOptions, securityPolicy *policy.Policy) {
-	if len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveFile != "" {
+	if len(o.args) > 0 || o.targetsFile != "" || o.listenAddress != "" || o.saveGiven {
 		usageError("-from reports on a results file: give it nothing to scan, and no -save")
 	}
 	if o.reportOne != "" && o.format == formatCSV {
-		usageError("-target gives one full report, which cannot be CSV; use another -format")
+		usageError("-target gives one full report, which cannot be CSV; use another -report")
 	}
 	if err := printFromResults(o.fromFile, o.site, o.reportOne, o.format, o.compact, securityPolicy); err != nil {
 		failed(err)
@@ -86,7 +86,7 @@ func runListen(o *netOptions, securityPolicy *policy.Policy, origin results.Orig
 		Count:    o.count,
 		Timeout:  o.timeout,
 		Policy:   securityPolicy,
-	}, o.format, o.compact, o.saveFile, origin, o.site)
+	}, o.format, o.compact, o.wantReport, o.save, origin, o.site)
 	if err != nil {
 		failed(err)
 	}
@@ -143,21 +143,26 @@ func chooseTargets(o *netOptions) ([]target, int) {
 	return targets, o.parallel
 }
 
-// runScans scans one server, or every server in a list.
+// runScans scans one server, or every server in a list. Each result is
+// saved as soon as it is ready. Without -report the reader gets a summary
+// (the full summary lines for one server, a line each for a list); with
+// it, the full reports.
 func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origin) {
 	options := sharedScanOptions(o, securityPolicy)
 	targets, parallel := chooseTargets(o)
 	format := o.format
+	messages := o.save.messages()
 
-	// With -format html or markdown, several targets make one page (or
+	// With -report html or markdown, several targets make one page (or
 	// document): the reports are kept in parts, in the list's order, and
 	// written when every scan has finished.
-	combine := len(targets) > 1 && (format == formatHTML || format == formatMarkdown)
+	combine := o.wantReport && len(targets) > 1 && (format == formatHTML || format == formatMarkdown)
 	parts := make([]output.Part, len(targets))
 
-	// Run the scans. Each report is printed (and saved, with -save) as
+	// Run the scans. Each report is saved (and printed, with -report) as
 	// soon as it is ready; a target that fails does not stop the others.
 	printed, failures, finished := 0, 0, 0
+	lastName := ""
 	scanTargets(targets, options, parallel, func(place int, t target, report *netreport.Server, scanErr error) {
 		finished++
 		targetSite := o.site
@@ -168,14 +173,24 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 			failures++
 			fmt.Fprintf(os.Stderr, "error: %s: %v\n", targetName(t), scanErr)
 			parts[place] = output.Part{Name: targetName(t), Failure: scanErr.Error()}
-			if err := save(o.saveFile, results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
+			if err := o.save.save(results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
 				failures++
 			}
 			return
 		}
 		printed++
-		if err := save(o.saveFile, results.NewServerRecord(report, origin, targetSite)); err != nil {
+		lastName = report.Target.Host + ":" + report.Target.Port
+		if err := o.save.save(results.NewServerRecord(report, origin, targetSite)); err != nil {
 			failures++
+		}
+		if !o.wantReport {
+			brief := output.BriefServer(subjectsForBrief, report)
+			if len(targets) == 1 {
+				writeBrief(messages, report.Target.Host+" port "+report.Target.Port, brief)
+			} else {
+				fmt.Fprintln(messages, briefLine(report.Target.Host+" port "+report.Target.Port, brief))
+			}
+			return
 		}
 		if combine {
 			parts[place] = output.Part{Server: report}
@@ -201,6 +216,15 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 	if len(targets) > 1 {
 		fmt.Fprintf(os.Stderr, "Finished: %d scanned, %d failed.\n", printed, len(targets)-printed)
 	}
+	// Where the results are, and how to read them in full.
+	one := ""
+	if len(targets) == 1 {
+		one = lastName
+	}
+	if o.wantReport {
+		messages = os.Stderr // stdout holds the report
+	}
+	o.save.afterScan(messages, len(targets), one, o.site)
 	if failures > 0 {
 		os.Exit(1)
 	}

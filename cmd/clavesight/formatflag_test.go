@@ -16,7 +16,7 @@ func TestChooseFormat(t *testing.T) {
 		{"json", scanFormats, formatJSON, ""},
 		{"JSON", scanFormats, formatJSON, ""},
 		{"csv", readinessFormats, formatCSV, ""},
-		{"xml", scanFormats, "", "-format xml cannot be used for the test: choose -format text, json, markdown, html or cbom"},
+		{"xml", scanFormats, "", "-report xml cannot be used for the test: choose -report text, json, markdown, html or cbom"},
 		{"csv", scanFormats, "", "(csv is for the readiness report, -from)"},
 	}
 	for _, test := range tests {
