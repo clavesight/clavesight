@@ -195,3 +195,17 @@ func TestConcludeSites(t *testing.T) {
 		t.Fatalf("a port with another site: %+v", got)
 	}
 }
+
+// A service in a container is named for it, and its cause is not worked out
+// from the machine's libraries.
+func TestConcludeContainer(t *testing.T) {
+	service := hostreport.Service{Port: 443, Programs: []string{"nginx"}, Container: "Podman container web", TLS: &tlsreport.Report{}}
+	report := &hostreport.Report{ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{service}}}
+	got := Subject{}.Conclude(report, nil)
+	if len(got) != 1 || got[0].What != "service on port 443 (nginx) in Podman container web" {
+		t.Fatalf("%+v", got)
+	}
+	if got[0].PostQuantum == hostreport.ReadyNo && !strings.Contains(got[0].Why, "in a container") {
+		t.Errorf("cause: %q", got[0].Why)
+	}
+}

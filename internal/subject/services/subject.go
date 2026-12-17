@@ -62,6 +62,22 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 // other than the port's default says so, so that its findings stay apart.
 func title(s hostreport.Service) string {
 	text := titleStart + strconv.Itoa(s.Port) + " (" + strings.Join(s.Programs, ", ") + ")"
+	if s.Container != "" {
+		text += " in " + s.Container
+	}
+	if s.Site != "" {
+		text += " for " + s.Site
+	}
+	return text
+}
+
+// where says which port a service is, for a table or a label: the port, and
+// the container and site when it is not the machine's own default.
+func where(s hostreport.Service) string {
+	text := strconv.Itoa(s.Port)
+	if s.Container != "" {
+		text += " in " + s.Container
+	}
 	if s.Site != "" {
 		text += " for " + s.Site
 	}
@@ -99,7 +115,10 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 		}
 		answer := tlsanswer.Answer(s.TLS)
 		why, fix := answer.Why, ""
-		if answer.Answer == hostreport.ReadyNo {
+		if answer.Answer == hostreport.ReadyNo && s.Container != "" {
+			// The libraries and settings compared are the machine's own.
+			why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared"
+		} else if answer.Answer == hostreport.ReadyNo {
 			reason, kind := cause(report, s, parts)
 			why, fix = why+". "+reason, kind
 			if lines, upgrade := settingLines(report, s); lines != "" {
@@ -244,10 +263,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	reasons, skipped := []string{}, map[string][]string{}
 	for _, s := range entries(check) {
 		program := strings.Join(s.Programs, ", ")
-		port := strconv.Itoa(s.Port)
-		if s.Site != "" {
-			port += " for " + s.Site
-		}
+		port := where(s)
 		if s.TLS == nil {
 			if _, seen := skipped[s.NotChecked]; !seen {
 				reasons = append(reasons, s.NotChecked)
@@ -316,10 +332,14 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		port := strconv.Itoa(s.Port)
 		program := strings.Join(s.Programs, ", ")
 		if s.TLS == nil {
-			b.AddMachineProperty(subject.Property{Name: "clavesight:listening-port-not-checked", Value: port + " (" + program + "): " + s.NotChecked})
+			b.AddMachineProperty(subject.Property{Name: "clavesight:listening-port-not-checked", Value: where(s) + " (" + program + "): " + s.NotChecked})
 			continue
 		}
 		label, ref := program+" on port "+port, "service:"+port
+		if s.Container != "" {
+			label += " in " + s.Container
+			ref += ":" + s.Container
+		}
 		if s.Site != "" {
 			label += " for " + s.Site
 			ref += ":" + s.Site

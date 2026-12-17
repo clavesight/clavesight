@@ -471,7 +471,9 @@ server blocks and virtual hosts (the configuration reader tells each setting
 which block it is in), and the probe connects once more for each name. The
 names in the certificates the running services use are added for those
 services' ports, which covers proxies whose configuration is not read. On
-Windows the host name of each HTTP.sys SNI binding is added too. The
+Windows the host name of each HTTP.sys SNI binding is added too. A running
+container's services are connected to at its own network address (found from
+its routing table), with its names read from its own files. The
 first answer stays in the service's `tls`; an answer that differs is added to
 its `sites`, and the readiness parts, table rows and CBOM entries treat each
 site as a service of its own. A results file without `sites` reads as before.

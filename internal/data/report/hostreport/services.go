@@ -14,6 +14,11 @@ type Service struct {
 	Address  string   `json:"address"`  // the address connected to
 	Programs []string `json:"programs"` // who listens ("System" is Windows' own)
 
+	// Container names the running container the service is in ("Docker
+	// container web"), "" for one of the machine's own. Address is then the
+	// container's own network address.
+	Container string `json:"container,omitempty"`
+
 	// Protocol is what the port was taken to speak: "auto" (looked at),
 	// "tls" or a STARTTLS protocol. Service is the scan's name for it.
 	Protocol string `json:"protocol,omitempty"`

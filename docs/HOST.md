@@ -1354,14 +1354,22 @@ Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
 names made from variables or placeholders and IP addresses. The report lists
 what was skipped.
 
-Not read: sites in containers (a container's own files, and its ports are
-reached from the host only if they are published), sites that Traefik gets
-from Docker labels or Kubernetes resources and Envoy from a control plane,
-HAProxy rules that use pattern files (`-f`),
-a Caddyfile for one site written without
-braces, a whole site on one line, and Caddy's JSON configuration. Caddy
-obtains its certificates by itself, so its Caddyfile is the one place its
-sites are named. For a server on another machine, give the name with `-sni`.
+**Services in containers.** On Linux, run as root, the services in running
+containers are connected to as well, at the container's own network address
+(Docker's bridge, Podman's network as root, a Kubernetes pod's address), and
+their configuration files are read as the container sees them. A service in a
+container is marked "in *container*" in the table, and its names are read from
+its own files and certificates. The cause of a service that is not ready is
+not worked out for one in a container, as the libraries and settings compared
+are the machine's own. A container that cannot be reached from the machine
+(Podman without root, for example) is listed as not checked.
+
+Not read: sites that Traefik gets from Docker labels or Kubernetes
+resources, and that Envoy gets from a control plane; HAProxy rules that use
+pattern files (`-f`); a Caddyfile for one site written without braces, a whole
+site on one line, and Caddy's JSON configuration. Caddy obtains its
+certificates by itself, so its Caddyfile is the one place its sites are
+named. For a server on another machine, give the name with `-sni`.
 
 TLS versions and cipher suites are classified by the policy, and those that
 do not comply are listed under the table. Certificates are judged in their

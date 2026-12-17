@@ -7,6 +7,8 @@ package hostscan
 import (
 	"encoding/json"
 	"errors"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +18,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -37,22 +41,95 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 		return
 	}
 	check := &hostreport.ServiceCheck{Services: []hostreport.Service{}}
-	for _, s := range list.All().Hosts {
-		if probing, ok := s.(subject.Probing); ok {
-			check.Services = append(check.Services, probing.Targets(*processes)...)
+	roots := []string{}
+	add := func(found []hostreport.Service, container, folder string) {
+		for _, service := range found {
+			if container != "" && slices.ContainsFunc(check.Services, func(other hostreport.Service) bool {
+				return other.Address == service.Address && other.Port == service.Port
+			}) {
+				continue // a container on this machine's network: already there
+			}
+			service.Container = container
+			check.Services = append(check.Services, service)
+			roots = append(roots, folder)
 		}
 	}
-	names := webNames(root, report.Certificates)
+	add(targetsOf(*processes), "", root)
+	for _, container := range containerTargets(root, report) {
+		add(container.services, container.name, container.root)
+	}
+	// Each folder's names are read once.
+	names := map[string]map[int]*serviceconf.WebPort{}
 	for i := range check.Services {
-		if service := &check.Services[i]; service.NotChecked == "" {
-			refused := probeService(service, report.Machine.HostName, pol)
-			if web := names[service.Port]; web != nil {
-				service.NamesSkipped = web.Skipped
-				probeSites(service, web.Names, report.Machine.HostName, refused, pol)
-			}
+		service := &check.Services[i]
+		if service.NotChecked != "" {
+			continue
+		}
+		if names[roots[i]+"|"+service.Container] == nil {
+			names[roots[i]+"|"+service.Container] = webNames(roots[i], report.Certificates, service.Container)
+		}
+		refused := probeService(service, report.Machine.HostName, pol)
+		if web := names[roots[i]+"|"+service.Container][service.Port]; web != nil {
+			service.NamesSkipped = web.Skipped
+			probeSites(service, web.Names, report.Machine.HostName, refused, pol)
 		}
 	}
 	report.ServiceCheck = check
+}
+
+// targetsOf asks the subjects which of the programs' ports to connect to.
+func targetsOf(processes processreport.Result) []hostreport.Service {
+	found := []hostreport.Service{}
+	for _, s := range list.All().Hosts {
+		if probing, ok := s.(subject.Probing); ok {
+			found = append(found, probing.Targets(processes)...)
+		}
+	}
+	return found
+}
+
+// containerServices are the services found in one running container, and
+// where its files are.
+type containerServices struct {
+	name     string
+	root     string
+	services []hostreport.Service
+}
+
+// containerTargets finds the services in the running containers (the
+// machine's own scan only). The container's network is its own, so its
+// services are connected to at its own address: reachable from this machine
+// for Docker's bridge, Podman's network (as root) and a Kubernetes pod's
+// address. One that cannot be reached says so. A service already connected
+// to at the same address and port (a container on this machine's network)
+// is not done twice.
+func containerTargets(root string, report *hostreport.Report) []containerServices {
+	if runtime.GOOS != "linux" || (root != "/" && root != "") {
+		return nil
+	}
+	found := []containerServices{}
+	for _, container := range containers.FindRunning() {
+		processes, err := running.ReadContainer(container.Pid)
+		if err != nil {
+			continue
+		}
+		address, shared := running.ContainerAddress(container.Pid)
+		services := targetsOf(processes)
+		for i := range services {
+			switch {
+			case shared: // this machine's network: the addresses are ours
+			case address == "":
+				services[i].NotChecked = "the container's network address could not be found"
+			case services[i].Address == "127.0.0.1" || services[i].Address == "::1":
+				services[i].Address = address // open on every address: reached on its own
+			}
+			// A port open to the container only (127.0.0.1) is not in the list.
+		}
+		if len(services) > 0 {
+			found = append(found, containerServices{name: container.Name, root: container.Root, services: services})
+		}
+	}
+	return found
 }
 
 // webNames gives what the configuration and the certificates say about each
@@ -61,7 +138,7 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 // for). The names in the certificates the services use are added for the
 // ports those services listen on: whatever the proxy, they are the names
 // clients ask for.
-func webNames(root string, certificates []hostreport.MachineCertificate) map[int]*serviceconf.WebPort {
+func webNames(root string, certificates []hostreport.MachineCertificate, container string) map[int]*serviceconf.WebPort {
 	names := map[int]*serviceconf.WebPort{}
 	entry := func(port int) *serviceconf.WebPort {
 		if names[port] == nil {
@@ -74,6 +151,9 @@ func webNames(root string, certificates []hostreport.MachineCertificate) map[int
 		names[port.Port] = &port
 	}
 	for _, certificate := range certificates {
+		if certificate.Container != container { // a container's ports are its own
+			continue
+		}
 		for _, use := range certificate.UsedBy {
 			if use.Use != hostreport.UseListening {
 				continue
