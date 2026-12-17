@@ -37,8 +37,8 @@ summary lines are its post-quantum readiness answers (described below).
 ### The two summary lines
 
 **Harvest now, decrypt later** is *protected* when every TLS and SSH
-stack found can use a post-quantum key exchange (and every VPN connection
-requires one), *partly protected* when some can and *exposed* when none
+stack found can use a post-quantum key exchange (and every VPN program can,
+and every VPN connection requires one), *partly protected* when some can and *exposed* when none
 can. The brackets name every protocol it looked at, TLS, SSH and VPN (IPsec and WireGuard), each with its
 answer, or "none found" where the machine has none: `(TLS partly, SSH ready, VPN none found)`. **Post-quantum status** also looks at the machine's own
 certificates: *PQC safe* (protected, and every certificate post-quantum
@@ -708,10 +708,23 @@ hosts each line names. They are listed and classified as root keys like the
 server's user authorities; plain host keys and `@revoked` lines are left out.
 Users' own `known_hosts` files are not read.
 
-### VPN settings
+### VPN software and settings
 
-**VPN settings** (Linux and FreeBSD) give the machine a **VPN** answer of
-its own, beside TLS and SSH. A network scan sees a VPN only where it
+**VPN software and settings** (Linux and FreeBSD) give the machine a **VPN**
+answer of its own, beside TLS and SSH. The answer is made of two kinds of
+find, as TLS and SSH are: the **software** and the **settings**.
+
+The software is strongSwan and Libreswan, found by their daemons or their
+packages (a version comes from the package). Each is a part of its own,
+judged by its version: it can do ML-KEM only from strongSwan 6.0 and
+Libreswan 5.4 (5.4.2 for the fix of CVE-2026-115846), and Libreswan refuses
+it in FIPS mode. A machine with an old strongSwan is therefore *not ready*
+even before a connection is set up. Like a library, a copy that nothing runs does
+not count when every running program was seen and another copy is in use.
+WireGuard has no software to judge: it uses X25519 whatever its version.
+OpenVPN and the mesh VPNs are not yet looked for on the machine.
+
+The settings are what follows. A network scan sees a VPN only where it
 listens; a gateway or laptop that only connects out shows nothing to it,
 yet its traffic can be recorded just the same. Only files are read: no
 program is run, and private keys are never read, only whether a setting
@@ -831,10 +844,11 @@ are not counted.
   "loaded automatically". Any other OpenSSL 3 (one built by hand, or
   brought by other software) ignores FIPS mode, and a note says so
   unless its `openssl.cnf` switches the `fips` provider on;
-- **VPN settings** (Linux and FreeBSD): each strongSwan and Libreswan
-  connection, with its IKE proposals and whether they require ML-KEM, and
+- **VPN software and settings** (Linux and FreeBSD): the strongSwan and
+  Libreswan found and whether each can do ML-KEM, each strongSwan and
+  Libreswan connection, with its IKE proposals and whether they require ML-KEM, and
   each WireGuard tunnel, with whether every peer has a pre-shared key (see
-  "VPN settings" above);
+  "VPN software and settings" above);
 - the **trust stores** (Linux, FreeBSD, Windows and Java): the lists of
   root certificate authorities (CAs) the machine trusts. These are the system's own store
   (`/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem` on the Red Hat

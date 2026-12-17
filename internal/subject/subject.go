@@ -496,12 +496,14 @@ type Workspace interface {
 }
 
 // Stacked is implemented by a host subject, or a finder, whose readiness
-// parts are TLS or SSH software, such as an SSH client or a Go program. The
-// machine's TLS and SSH answers are worked out from every such part
+// parts are TLS, SSH or VPN software, such as an SSH client, a Go program or
+// strongSwan. The machine's answers are worked out from every such part
 // together (the libraries' too), after looking at which were in use, so
 // these parts are gathered with theirs instead of being added later by
-// Readiness. A Stacked host subject returns no parts from Readiness and the
-// zero MachineAnswer from ReadinessAnswer.
+// Readiness. A Stacked host subject returns no parts from Readiness. Its
+// ReadinessAnswer is the zero MachineAnswer if the protocol is TLS or SSH,
+// whose answers stackanswers declares; a subject that is the one source of
+// its protocol (VPN) declares the answer itself.
 type Stacked interface {
 	// Stacks gives the parts, each with the protocol ("TLS" or "SSH") it
 	// counts towards. It is asked whether or not the subject is Present:

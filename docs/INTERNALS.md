@@ -296,9 +296,10 @@ Settings often say more than versions do.
 - **Java:** each `java.security` file, read the way Java reads it, and Java's
   own TLS code searched for the ML-KEM group (vendors backport it to
   versions that would otherwise lack it).
-- **VPN settings** for strongSwan, Libreswan and WireGuard on Linux and
-  FreeBSD. A VPN that only connects out is invisible to a network scan.
-  For IPsec, "ready" means every proposal *requires* ML-KEM. WireGuard
+- **VPN software and settings** for strongSwan, Libreswan and WireGuard on
+  Linux and FreeBSD. A VPN that only connects out is invisible to a network
+  scan. The software is judged by its version (ML-KEM from strongSwan 6.0 and
+  Libreswan 5.4). For IPsec, "ready" means every proposal *requires* ML-KEM. WireGuard
   always uses X25519, so it is ready only when every peer has a preshared
   key.
 

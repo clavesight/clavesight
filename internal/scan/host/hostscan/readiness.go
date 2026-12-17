@@ -94,11 +94,17 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 			r.SetAnswer(answer.Protocol, overall(r.Parts, answer.Protocol, complete))
 		}
 	}
-	for _, s := range list.All().Hosts { // the subjects: disk encryption, VPN settings
+	// The subjects that give parts of their own (disk encryption) or with
+	// the stacks' (VPN), and their answers. An answer is given for a subject
+	// whose facts were found, or whose parts the stacks hold (VPN software
+	// with no settings), not for a machine with neither.
+	for _, s := range list.All().Hosts {
 		if s.Present(report) {
 			r.Parts = append(r.Parts, s.Readiness(report)...)
-			if protocol := s.ReadinessAnswer().Protocol; protocol != "" {
-				r.SetAnswer(protocol, overall(r.Parts, protocol, false))
+		}
+		if answer := s.ReadinessAnswer(); answer.Protocol != "" && !answer.FromStacks {
+			if value := overall(r.Parts, answer.Protocol, complete); s.Present(report) || value != hostreport.ReadyNone {
+				r.SetAnswer(answer.Protocol, value)
 			}
 		}
 	}
@@ -211,7 +217,7 @@ func counted(parts []hostreport.PQPart, protocol string, complete bool) []hostre
 func fixes(parts []hostreport.PQPart, complete bool) []string {
 	needed := []hostreport.PQPart{}
 	for _, answer := range list.All().HarvestNowAnswers() {
-		needed = append(needed, counted(parts, answer.Protocol, complete && answer.FromStacks)...)
+		needed = append(needed, counted(parts, answer.Protocol, complete)...)
 	}
 	return hostreport.FixKinds(needed)
 }

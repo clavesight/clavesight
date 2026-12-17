@@ -1,11 +1,12 @@
-// Package vpn is the VPN settings subject (see package subject): what the
-// machine's own IPsec (strongSwan, Libreswan) and WireGuard settings allow,
-// and whether each connection would keep recorded traffic secret from a
-// quantum computer.
+// Package vpn is the VPN subject (see package subject): what the machine's
+// own IPsec (strongSwan, Libreswan) and WireGuard software and settings
+// allow, and whether each connection would keep recorded traffic secret from
+// a quantum computer.
 //
-// Everything about it is here: reading the settings (vpnconfig/ and
-// collect.go), judging them, the readiness answer, the VPN SETTINGS
-// section of the report and its CBOM components (this file).
+// Everything about it is here: finding the software (software.go), reading
+// the settings (vpnconfig/ and collect.go), judging them, the readiness
+// answer, the VPN SETTINGS section of the report and its CBOM components
+// (this file).
 package vpn
 
 import (
@@ -32,6 +33,7 @@ type Subject struct{}
 
 var (
 	_ subject.Host    = Subject{}
+	_ subject.Stacked = Subject{}
 	_ subject.Pathed  = Subject{}
 	_ subject.Showing = Subject{}
 )
@@ -60,23 +62,33 @@ func (Subject) Paths(report *hostreport.Report) []string {
 	return paths
 }
 
-// ReadinessAnswer describes the answer the parts below make up.
+// ReadinessAnswer describes the answer the parts make up. It is worked out
+// with the stacks' (see Stacks), but shown among the machine's own answers.
 func (Subject) ReadinessAnswer() subject.MachineAnswer {
 	return subject.MachineAnswer{Protocol: readinessProtocol, Label: "VPN", HarvestNow: true}
 }
 
 func (Subject) Present(report *hostreport.Report) bool { return report.VPN != nil }
 
-// Collect reads the settings. It needs the FIPS mode and Libreswan's
-// package, so it runs after both are in the report.
+// Collect finds the IPsec software and reads the settings. It needs the
+// FIPS mode and the packages, so it runs after both are in the report.
 func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+	collectSoftware(report, root)
 	collectVPN(report, root)
 }
 
-// Readiness gives a part for each connection and tunnel, and each file
-// that could not be read.
-func (Subject) Readiness(report *hostreport.Report) []hostreport.PQPart {
-	return vpnParts(report.VPN)
+// Readiness gives no parts: see Stacks.
+func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
+
+// Stacks gives the software found, each with whether it can do ML-KEM, and
+// a part for each connection and tunnel, and each file that could not be
+// read. The software is asked for whether or not any settings were found.
+func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
+	parts := softwareParts(report)
+	if report.VPN != nil {
+		parts = append(parts, subject.Settings(vpnParts(report.VPN))...)
+	}
+	return parts
 }
 
 // Judge classifies what the VPN settings allow: IPsec key exchanges by the

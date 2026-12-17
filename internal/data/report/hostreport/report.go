@@ -52,6 +52,10 @@ type Report struct {
 	// Libreswan and WireGuard. nil where none were found, and on Windows.
 	VPN *VPNSettings `json:"vpn,omitempty"`
 
+	// VPNSoftware is the IPsec software found (strongSwan, Libreswan),
+	// whether or not any connection is set up (vpn.go). Empty on Windows.
+	VPNSoftware []VPNProgram `json:"vpn_software,omitempty"`
+
 	// Libraries lists the cryptographic libraries found, sorted by name.
 	Libraries []Library `json:"libraries"`
 

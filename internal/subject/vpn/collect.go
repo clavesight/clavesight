@@ -30,8 +30,6 @@ package vpn
 // traffic's keys come from the IKE exchange's keys.
 
 import (
-	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -44,14 +42,6 @@ import (
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
-// The programs whose presence says who reads /etc/ipsec.conf, which both
-// Libreswan and strongSwan's older setup use.
-var (
-	libreswanPrograms  = []string{"/usr/libexec/ipsec/pluto", "/usr/lib/ipsec/pluto", "/usr/local/libexec/ipsec/pluto"}
-	strongSwanPrograms = []string{"/usr/lib/ipsec/starter", "/usr/lib/ipsec/charon", "/usr/libexec/ipsec/starter",
-		"/usr/libexec/ipsec/charon", "/usr/local/libexec/ipsec/starter", "/usr/local/libexec/ipsec/charon"}
-)
-
 // collectVPN reads the VPN settings of a Linux or FreeBSD machine. Nothing
 // is recorded when there are none.
 func collectVPN(report *hostreport.Report, root string) {
@@ -60,7 +50,7 @@ func collectVPN(report *hostreport.Report, root string) {
 	}
 	vpn := &hostreport.VPNSettings{IPsec: []hostreport.IPsecConnection{}, WireGuard: []hostreport.WireGuardTunnel{}}
 	fips := report.FIPSMode == sysconfig.FIPSOn
-	libreswan := libreswanVersion(report)
+	libreswan, _ := packageVersion(report, libreswanSoftware.pkg)
 
 	connections := []vpnconfig.IKEConnection{}
 	for _, path := range []string{"/etc/swanctl/swanctl.conf", "/etc/strongswan/swanctl/swanctl.conf", "/usr/local/etc/swanctl/swanctl.conf"} {
@@ -72,9 +62,9 @@ func collectVPN(report *hostreport.Report, root string) {
 	ipsecFiles := map[string]string{"/etc/strongswan/ipsec.conf": "strongSwan"} // Red Hat's strongSwan
 	for _, path := range []string{"/etc/ipsec.conf", "/usr/local/etc/ipsec.conf"} {
 		switch {
-		case anyExists(root, libreswanPrograms):
+		case libreswanSoftware.program(root) != "":
 			ipsecFiles[path] = "Libreswan"
-		case anyExists(root, strongSwanPrograms):
+		case strongSwanSoftware.program(root) != "":
 			ipsecFiles[path] = "strongSwan"
 		}
 	}
@@ -216,25 +206,6 @@ func describeWireGuard(t vpnconfig.WireGuardTunnel) hostreport.WireGuardTunnel {
 	return entry
 }
 
-// libreswanVersion gives the installed Libreswan's own version ("5.4.2"
-// from the package version "5.4.2-1.el10_3", "4.12" from FreeBSD's
-// "4.12_4"), or "" if no Libreswan package was found.
-func libreswanVersion(report *hostreport.Report) string {
-	for _, p := range report.Packages {
-		if p.Name != "libreswan" {
-			continue
-		}
-		version := p.Version
-		if _, after, epoch := strings.Cut(version, ":"); epoch {
-			version = after
-		}
-		version, _, _ = strings.Cut(version, "-")
-		version, _, _ = strings.Cut(version, "_")
-		return version
-	}
-	return ""
-}
-
 // versionBelow says whether a version ("5.4.1") is older than the one
 // given by its three numbers.
 func versionBelow(version string, major, minor, patch int) bool {
@@ -266,14 +237,6 @@ func vpnParts(v *hostreport.VPNSettings) []hostreport.PQPart {
 		parts = append(parts, hostreport.PQPart{Protocol: "VPN", What: "VPN settings", Path: path, PostQuantum: hostreport.ReadyUnknown, Why: "not readable: run as root to read them"})
 	}
 	return parts
-}
-
-// anyExists says whether any of the files exists under root.
-func anyExists(root string, paths []string) bool {
-	return slices.ContainsFunc(paths, func(path string) bool {
-		_, err := os.Stat(filepath.Join(root, path))
-		return err == nil
-	})
 }
 
 // sortedKeys gives a map's keys in order, so the report's order is fixed.

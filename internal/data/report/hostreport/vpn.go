@@ -13,6 +13,18 @@ type VPNSettings struct {
 	NotRead []string `json:"not_read,omitempty"`
 }
 
+// VPNProgram is IPsec software found on the machine: what it is, which
+// version, and the daemon that runs it.
+type VPNProgram struct {
+	Name string `json:"name"` // "strongSwan" or "Libreswan"
+	// Version is the software's own version ("5.4.2"), from its package.
+	// Empty if no package was found (built from source).
+	Version string `json:"version,omitempty"`
+	// Program is the daemon's file, which a running program is seen to use.
+	// Empty if only the package was found.
+	Program string `json:"program,omitempty"`
+}
+
 // IPsecConnection is one strongSwan or Libreswan connection.
 type IPsecConnection struct {
 	Software   string `json:"software"` // "strongSwan" or "Libreswan"
