@@ -28,6 +28,15 @@ type Keystore struct {
 // ReadKeystore reads a JKS or PKCS #12 file for the inventory. A PKCS #12
 // file whose certificates are encrypted gives ErrEncrypted.
 func ReadKeystore(data []byte) (Keystore, error) {
+	return ReadKeystoreWithPassword(data, "")
+}
+
+// ReadKeystoreWithPassword is ReadKeystore for a PKCS #12 file that is
+// opened with the password an administrator has put in the settings of the
+// server that uses it (never one guessed: with "" it is ReadKeystore). A
+// password that does not open it gives ErrWrongPassword. The password is
+// used here and nowhere kept.
+func ReadKeystoreWithPassword(data []byte, password string) (Keystore, error) {
 	var contents keystoreContents
 	var format string
 	var err error
@@ -40,7 +49,7 @@ func ReadKeystore(data []byte) (Keystore, error) {
 		contents, err = readJKS(data)
 	case len(data) > 0 && data[0] == 0x30:
 		format = "PKCS #12"
-		contents, err = readPKCS12(data)
+		contents, err = readPKCS12(data, password)
 		if err == nil && len(contents.trusted)+len(contents.others) == 0 && contents.encrypted {
 			err = ErrEncrypted
 		}
@@ -213,7 +222,7 @@ var (
 // only those are returned (the others belong to a private key's chain);
 // otherwise all are.
 func parsePKCS12(data []byte) ([]*x509.Certificate, error) {
-	contents, err := readPKCS12(data)
+	contents, err := readPKCS12(data, "")
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +241,7 @@ func parsePKCS12(data []byte) ([]*x509.Certificate, error) {
 
 // readPKCS12 reads a PKCS #12 file's parts that are not encrypted (see
 // parsePKCS12), and counts its private keys.
-func readPKCS12(data []byte) (keystoreContents, error) {
+func readPKCS12(data []byte, password string) (keystoreContents, error) {
 	var contents keystoreContents
 	pfx, err := Children(data, 1)
 	if err != nil {
@@ -242,7 +251,7 @@ func readPKCS12(data []byte) (keystoreContents, error) {
 	if err != nil {
 		return contents, err
 	}
-	authSafe, err := dataContent(fields[1])
+	authSafe, err := dataContent(fields[1], "")
 	if err != nil {
 		return contents, err
 	}
@@ -256,7 +265,7 @@ func readPKCS12(data []byte) (keystoreContents, error) {
 	}
 
 	for _, part := range parts {
-		safeContents, err := dataContent(part)
+		safeContents, err := dataContent(part, password)
 		if errors.Is(err, ErrEncrypted) {
 			contents.encrypted = true
 			continue
@@ -311,7 +320,7 @@ func isKeyBag(bag asn1.RawValue) bool {
 
 // dataContent returns what a "data" ContentInfo holds: the bytes of its
 // OCTET STRING. An "encryptedData" one gives ErrEncrypted.
-func dataContent(contentInfo asn1.RawValue) ([]byte, error) {
+func dataContent(contentInfo asn1.RawValue, password string) ([]byte, error) {
 	fields, err := Children(contentInfo.Bytes, 2)
 	if err != nil {
 		return nil, err
@@ -322,7 +331,10 @@ func dataContent(contentInfo asn1.RawValue) ([]byte, error) {
 	}
 	switch {
 	case contentType.Equal(oidEncryptedData):
-		return nil, ErrEncrypted
+		if password == "" {
+			return nil, ErrEncrypted
+		}
+		return openEncryptedData(fields[1], password)
 	case !contentType.Equal(oidData):
 		return nil, fmt.Errorf("unexpected content type %s", contentType)
 	}
@@ -379,4 +391,40 @@ func certificateBag(bag asn1.RawValue) (certificate *x509.Certificate, trusted b
 		}
 	}
 	return certificate, trusted, nil
+}
+
+// openEncryptedData decrypts an "encryptedData" ContentInfo's contents with
+// a password:
+//
+//	[0] { EncryptedData { version, EncryptedContentInfo { contentType,
+//	  contentEncryptionAlgorithm, [0] encryptedContent } } }
+//
+// A password that does not fit gives ErrWrongPassword.
+func openEncryptedData(explicit asn1.RawValue, password string) ([]byte, error) {
+	inner, err := Children(explicit.Bytes, 1)
+	if err != nil {
+		return nil, err
+	}
+	data, err := Children(inner[0].Bytes, 2)
+	if err != nil {
+		return nil, err
+	}
+	info, err := Children(data[1].Bytes, 3)
+	if err != nil {
+		return nil, err
+	}
+	if info[2].Class != asn1.ClassContextSpecific || info[2].IsCompound {
+		return nil, errors.New("encrypted contents not in DER form")
+	}
+	plain, err := decryptWithPassword(info[1], info[2].Bytes, password)
+	if err != nil {
+		return nil, err
+	}
+	// What is inside must be a SEQUENCE: if not, the password was wrong
+	// though the padding looked right.
+	var check asn1.RawValue
+	if _, err := asn1.Unmarshal(plain, &check); err != nil || check.Tag != asn1.TagSequence {
+		return nil, ErrWrongPassword
+	}
+	return plain, nil
 }
