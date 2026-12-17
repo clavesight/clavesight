@@ -116,6 +116,8 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 		}
 		sort.Strings(l.programs)
 		target := hostreport.Service{Port: port, Address: address, Programs: l.programs}
+		// Its own server on loopback is safe to probe (see isMySQL).
+		target.IsMySQLServer = slices.ContainsFunc(l.programs, isMySQL) && net.ParseIP(address).IsLoopback()
 		switch protocol, known := portProtocols[port]; {
 		case port == 80:
 			target.NotChecked = plainHTTP

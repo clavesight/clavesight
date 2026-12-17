@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -48,5 +50,37 @@ func TestProbeServices(t *testing.T) {
 		case service.Port == gone && (service.TLS != nil || service.NotChecked == ""):
 			t.Errorf("the closed port: %+v", service)
 		}
+	}
+}
+
+// Something that greets as MySQL, such as a proxy in front of a database, is
+// connected to once and not probed; the database server itself is.
+func TestProbeServicesLeavesMySQLAlone(t *testing.T) {
+	var connections atomic.Int32
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			connections.Add(1)
+			// The start of a MariaDB greeting.
+			_, _ = conn.Write([]byte("[\x00\x00\x00\n11.4.14-MariaDB\x00\x05\x00\x00\x00^76LXW.z\x00"))
+			conn.Close()
+		}
+	}()
+	service := hostreport.Service{Address: "127.0.0.1", Protocol: "tls", Programs: []string{"haproxy"}}
+	service.Port = listener.Addr().(*net.TCPAddr).Port
+	probeService(&service, "test-machine", policy.Default(list.All()))
+	if service.TLS != nil || !strings.Contains(service.NotChecked, "MySQL") {
+		t.Errorf("got %+v, want it left alone", service)
+	}
+	if got := connections.Load(); got != 1 {
+		t.Errorf("%d connections, want 1 (no second try)", got)
 	}
 }

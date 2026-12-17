@@ -5,6 +5,7 @@ package hostscan
 // and what to make of the results, is the subject's business.
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -61,8 +62,15 @@ func probeService(service *hostreport.Service, hostName string, pol *policy.Poli
 			Timeout: probeTimeout, Policy: pol,
 			// Only this port: no web request, and no QUIC.
 			RedirectCheck: scanner.RedirectOff, QUICCheck: scanner.QUICCheckOff,
+			// Anything that greets as MySQL is left alone, unless it is
+			// the database server itself, on loopback.
+			StopAtMySQL: !service.IsMySQLServer,
 		})
 		switch {
+		case errors.Is(err, scanner.ErrMySQLLeftAlone):
+			// Not a second try either: that is one more counted connection.
+			service.NotChecked = err.Error()
+			return
 		case err != nil:
 			fail(err.Error())
 			continue

@@ -133,6 +133,12 @@ type Options struct {
 	// or tls-crypt (the -openvpn-key option). Other targets ignore it.
 	OpenVPNKey *openvpn.Key
 
+	// StopAtMySQL makes the scan stop, with ErrMySQLLeftAlone, if the server
+	// greets as MySQL or MariaDB (see mysqlstop.go). The host scan sets it
+	// for the ports it connects to, as one of them may be a proxy for a
+	// database.
+	StopAtMySQL bool
+
 	// visited lists the servers ("host port") already scanned in a chain
 	// of redirects. It is used only inside this package.
 	visited []string
@@ -167,6 +173,11 @@ func Scan(options Options) (*netreport.Server, error) {
 		ScanStarted: started.UTC(),
 	}
 
+	if options.StopAtMySQL {
+		if err := stopAtMySQL(address, options.Timeout); err != nil {
+			return nil, err
+		}
+	}
 	if err := chooseProtocol(report, options, address); err != nil {
 		return nil, err
 	}
@@ -440,11 +451,7 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 
 	// Greetings arrive almost at once, so there is no need to wait the
 	// full timeout. Two seconds is plenty even for a slow server.
-	wait := 2 * time.Second
-	if timeout < wait {
-		wait = timeout
-	}
-	if err := conn.SetReadDeadline(time.Now().Add(wait)); err != nil {
+	if err := conn.SetReadDeadline(time.Now().Add(greetingWait(timeout))); err != nil {
 		return "", "", "", err
 	}
 

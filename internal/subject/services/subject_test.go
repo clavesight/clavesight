@@ -171,4 +171,8 @@ func TestDatabaseOnOneAddress(t *testing.T) {
 	if len(targets) != 2 || targets[0].NotChecked != wouldBeBanned || targets[1].NotChecked != "" {
 		t.Errorf("got %+v", targets)
 	}
+	// Only the server itself on loopback is exempt from the greeting check.
+	if targets[0].IsMySQLServer || !targets[1].IsMySQLServer {
+		t.Errorf("IsMySQLServer: got %v and %v, want false and true", targets[0].IsMySQLServer, targets[1].IsMySQLServer)
+	}
 }

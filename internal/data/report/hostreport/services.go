@@ -25,6 +25,12 @@ type Service struct {
 
 	// TLS is what the service accepted, if it speaks TLS.
 	TLS *tlsreport.Report `json:"tls,omitempty"`
+
+	// IsMySQLServer is set when the listener is the MySQL or MariaDB server
+	// itself, on loopback, where it does not count connections. Any other
+	// port that turns out to speak MySQL is not probed. It is only passed
+	// from the choice of ports to the probing, so it is not in the report.
+	IsMySQLServer bool `json:"-"`
 }
 
 // ServiceSetting is one TLS setting in a service's configuration, as written.

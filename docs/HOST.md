@@ -1262,12 +1262,18 @@ and Windows' RDP and HTTPS. Every other listening port is listed as not
 checked.
 
 MySQL and MariaDB block an address after 100 broken-off connections by
-default, and two scans can be enough to reach that. They are therefore connected to only where they
-run on this machine and listen on loopback, which they never block. One bound
-to a single network address is left alone, and so is port 3306 when anything
-else listens there, such as Docker passing it on to a container. A proxy that
-passes a database on from another port is not recognised: if you have one,
-scan without `-probe-services`.
+default, and two scans can be enough to reach that. They are therefore
+connected to in full only where they run on this machine and listen on
+loopback, which they never block. One bound to a single network address is
+left alone, and so is port 3306 when anything else listens there, such as
+Docker passing it on to a container.
+
+On every other port, clavesight first connects once and listens for a greeting.
+MySQL and MariaDB speak first, so a database behind a proxy, or on an
+unexpected port, shows itself and the port is listed as not checked. That one
+connection still counts against the address, but it is one rather than
+dozens. A TLS service says nothing first, so clavesight waits up to two
+seconds for each such port.
 
 SSH is left to the SSH server's settings. Services that listen only on
 `127.0.0.1` or `::1`, UDP services, and programs running in containers (other
