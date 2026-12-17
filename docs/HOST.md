@@ -1393,7 +1393,9 @@ the administrator put in the server's own settings, for the keystore those
 settings name, and never one it made up. The password is used in memory and
 is not stored in the results, the report or the CBOM. A password in another
 form (`CRYPT:`, `MD5:`) or kept elsewhere leaves the keystore closed. A Java server behind a proxy usually listens for plain
-HTTP: that port is reported as not TLS.
+HTTP: that port is reported as not TLS. When a Java server is not ready for post-quantum cryptography, the
+reason given is the Java installation's own (a version without ML-KEM in its
+TLS code, or FIPS mode), and not the other libraries the program has loaded.
 
 Not read: sites that Traefik gets from Docker labels or Kubernetes
 resources, and that Envoy gets from a control plane; HAProxy rules that use

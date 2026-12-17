@@ -154,6 +154,14 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 // rule it out, where they are read, are named after it (settingLines).
 func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) (why, fix string) {
 	used := librariesOf(report, s, parts)
+	if s.Application != "" {
+		// A Java program does its own TLS. Libraries it has loaded besides
+		// (NSS for Java's PKCS #11, say) only serve it when it asks, so the
+		// Java installation is what decides.
+		if java := javaParts(used); len(java) > 0 {
+			used = java
+		}
+	}
 	names, ready, notReady, settings := []string{}, 0, 0, 0
 	for _, part := range used {
 		names = append(names, part.What)
@@ -176,10 +184,24 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 		return "Cause: its settings or the service itself, not the library (" + list + " can do ML-KEM)", ""
 	case settings == len(used):
 		return "Cause: the library's settings (" + list + " does not offer ML-KEM as set up)", hostreport.FixSettings
+	case notReady == len(used) && s.Application != "" && len(used) == 1 && used[0].Why != "":
+		// A Java installation says why in its own words (too old, FIPS mode).
+		return "Cause: the Java installation (" + list + "): " + used[0].Why, hostreport.FixSoftware
 	case notReady == len(used):
 		return "Cause: the library (" + list + " cannot do ML-KEM here)", hostreport.FixSoftware
 	}
 	return "Cause unknown: it has loaded " + list + ", and not all of them can do ML-KEM", ""
+}
+
+// javaParts are the readiness parts of Java installations among parts.
+func javaParts(parts []hostreport.PQPart) []hostreport.PQPart {
+	var java []hostreport.PQPart
+	for _, part := range parts {
+		if strings.HasPrefix(part.What, "Java ") {
+			java = append(java, part)
+		}
+	}
+	return java
 }
 
 // settingLines names the settings of the service's programs that rule

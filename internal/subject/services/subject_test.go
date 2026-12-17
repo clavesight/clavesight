@@ -137,6 +137,33 @@ func TestCause(t *testing.T) {
 	}
 }
 
+// A Java server's answer rests on the Java installation, not on the NSS
+// library that Java has loaded for its PKCS #11 support.
+func TestCauseOfJavaServer(t *testing.T) {
+	parts := []hostreport.PQPart{
+		{Protocol: "TLS", What: "NSS 3.124", Path: "/lib/libnss.so", PostQuantum: hostreport.ReadyYes},
+		{Protocol: "TLS", What: "Java 21.0.13", Path: "/jvm", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
+	}
+	report := &hostreport.Report{
+		ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{
+			{Path: "/lib/libnss.so", Programs: []string{"java"}}, {Path: "/jvm", Programs: []string{"java"}}}},
+		ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
+			{Port: 8443, Programs: []string{"java"}, Application: "Jetty", TLS: accepting("x25519", "X25519")},
+			{Port: 9443, Programs: []string{"java"}, TLS: accepting("x25519", "X25519")}, // not recognised
+		}},
+	}
+	got := Subject{}.Conclude(report, parts)
+	if len(got) != 2 {
+		t.Fatalf("got %+v", got)
+	}
+	if !strings.Contains(got[0].Why, "Cause: the Java installation (Java 21.0.13): X25519MLKEM768 is not in") || got[0].Fix != hostreport.FixSoftware {
+		t.Errorf("recognised: %+v", got[0])
+	}
+	if !strings.Contains(got[1].Why, "not all of them") {
+		t.Errorf("not recognised, both libraries count: %+v", got[1])
+	}
+}
+
 // On Windows, a service with no library of its own uses SChannel.
 func TestCauseOnWindows(t *testing.T) {
 	report := &hostreport.Report{Machine: hostreport.Machine{OS: "windows"},
