@@ -596,15 +596,43 @@ OpenSSL's: on AlmaLinux 10 FIPS libssh allows `mlkem768x25519-sha256` and
 the OpenSSH server does not. The lists, and the OpenSSH client's, are shown
 and classified with the rest of the policy.
 
-**Botan and wolfSSL** read "unknown" even when they have ML-KEM, because of
-what a real handshake showed (against OpenSSL 3.5's server, December 2026).
-Botan 3.6 has ML-KEM but does not offer it unless the program using it asks.
-Botan 3.7 and later, and wolfSSL 5.8 built with ML-KEM, list ML-KEM among the
-groups they accept but send only a classical key share. A server that takes
-that share, as OpenSSL's does by default, agrees a classical exchange; ML-KEM
-is used only when the server insists on it or the program asks for it. wolfSSL
-built without ML-KEM, and the draft Kyber of 5.7 and earlier, cannot reach a
-server that requires ML-KEM at all, and read "no".
+**Botan and wolfSSL** read "unknown" even when they have ML-KEM. The reason
+is a detail of how a connection starts, which is worth knowing because it
+applies to any software, not only these two.
+
+When a program connects with TLS 1.3, its first message does two things.
+It lists the key exchange methods it can use, called *groups* (X25519 and
+P-256 are classical ones; X25519MLKEM768 is a hybrid that adds ML-KEM). It
+also guesses which group the server will pick, and sends its half of that
+exchange straight away. That half is the *key share*. The guess saves a
+round trip: if the server agrees, it can answer at once and the connection
+carries on. If the server would rather use a different group from the
+client's list, it sends back a "retry" message, and the client starts again
+with a key share for the group the server chose.
+
+What matters for ML-KEM is the guess. A library can list ML-KEM and still
+guess a classical group. The server then sees a key share it can accept, and
+OpenSSL's server, the one tried, simply takes it. The connection is
+classical, and traffic recorded today could be read once quantum computers
+exist, although both sides could have used ML-KEM. ML-KEM is used only if
+the server insists on it, which makes it ask for a retry, or if the program
+tells the library to guess it. OpenSSL 3.5's own client guesses X25519MLKEM768
+by default, which is why it is judged differently.
+
+Real handshakes (against OpenSSL 3.5's server, December 2026) showed this:
+
+- **Botan 3.7 and later, and wolfSSL 5.8 built with ML-KEM,** list ML-KEM but
+  guess x25519 or P-256. An ordinary server gives a classical exchange. A
+  server that allows only ML-KEM gets it, after the retry.
+- **Botan 3.6** has ML-KEM but does not list it unless the program using it
+  asks, and fails against a server that requires it.
+- **wolfSSL built without ML-KEM,** and the draft Kyber of wolfSSL 5.7 and
+  earlier (whose group numbers no other software uses), cannot reach a server
+  that requires ML-KEM at all, and read "no".
+
+clavesight reads "unknown" for the first two because the answer depends on the
+server and on the program. To make the connection safe whatever the server,
+the program or its configuration must ask the library to guess ML-KEM first.
 
 **GnuTLS offers ML-KEM only when a setting asks for it.** Its default
 priorities in 3.8.8 to 3.8.14 name no ML-KEM group. Red Hat's and Fedora's
