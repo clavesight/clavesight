@@ -292,3 +292,31 @@ func TestProbeServicesSaysWhichNamesFailed(t *testing.T) {
 		t.Errorf("skipped: %q", service.NamesSkipped)
 	}
 }
+
+// A Tomcat is connected to on its TLS port, with the site names its
+// server.xml gives, found from the folder on its command line.
+func TestProbeServicesTomcat(t *testing.T) {
+	portText, port := startTwoSites(t)
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "srv/tomcat/conf"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := `<Server><Service><Connector port="` + portText + `" SSLEnabled="true">
+  <SSLHostConfig hostName="new.example.com"/><SSLHostConfig hostName="old.example.com"/>
+</Connector></Service></Server>`
+	if err := os.WriteFile(filepath.Join(root, "srv/tomcat/conf/server.xml"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	processes := &processreport.Result{Processes: []processreport.Process{{
+		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Tomcat", Home: "/srv/tomcat",
+	}}}
+	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+	probeServices(report, root, processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if service.Application != "Tomcat" || service.TLS == nil {
+		t.Fatalf("not probed: %+v", service)
+	}
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Errorf("sites: %+v", service.Sites)
+	}
+}

@@ -110,6 +110,15 @@ func (p *WebPort) Add(names []string) {
 	}
 }
 
+// Merge adds what another reading of the same port found: its names (within
+// the limit) and the reasons for the ones it left out.
+func (p *WebPort) Merge(other WebPort) {
+	p.Add(other.Names)
+	for _, why := range other.Skipped {
+		p.skip(why)
+	}
+}
+
 // skip notes a reason once.
 func (p *WebPort) skip(why string) {
 	if !slices.Contains(p.Skipped, why) {

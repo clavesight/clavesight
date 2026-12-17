@@ -471,7 +471,10 @@ server blocks and virtual hosts (the configuration reader tells each setting
 which block it is in), and the probe connects once more for each name. The
 names in the certificates the running services use are added for those
 services' ports, which covers proxies whose configuration is not read. On
-Windows the host name of each HTTP.sys SNI binding is added too. A running
+Windows the host name of each HTTP.sys SNI binding is added too. A Java
+program's command line says whether it is Tomcat, Jetty or WildFly (only the
+name and home folder are kept), and Tomcat's server.xml gives its TLS ports and
+site names. A running
 container's services are connected to at its own network address (found from
 its routing table), with its names read from its own files. The
 first answer stays in the service's `tls`; an answer that differs is added to

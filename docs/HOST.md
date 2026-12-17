@@ -1364,6 +1364,18 @@ not worked out for one in a container, as the libraries and settings compared
 are the machine's own. A container that cannot be reached from the machine
 (Podman without root, for example) is listed as not checked.
 
+**Java web servers.** A Java program is only "java" to the system, so
+clavesight reads the command line of those that listen, to tell Tomcat, Jetty
+and WildFly, and keeps only the kind of server and its home folder (the
+command line can hold passwords, and is not kept). A recognised server is
+connected to on each of its ports, and shows as "java: Tomcat" in the table.
+For Tomcat, `conf/server.xml` in its home folder gives the TLS connectors
+and the `hostName` of each `SSLHostConfig`, tried as site names. Other Java
+programs, such as Kafka or JMX, are not connected to. Jetty and WildFly are
+recognised but their configuration is not read yet, and neither are Spring
+Boot's applications. A Java server behind a proxy usually listens for plain
+HTTP: that port is reported as not TLS.
+
 Not read: sites that Traefik gets from Docker labels or Kubernetes
 resources, and that Envoy gets from a control plane; HAProxy rules that use
 pattern files (`-f`); a Caddyfile for one site written without braces, a whole
