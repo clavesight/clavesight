@@ -384,12 +384,18 @@ var (
 	// macro (checked in the source of 5.7.6, 5.8.0 and 5.8.4).
 	wolfSSLMLKEMText = []byte("wc_MlKemKey_Init")
 
+	// The same for wolfSSL linked into a program (builtin.go), where a
+	// stripped file keeps the group names but not the function's: the name
+	// from 5.8.0, and the one that replaced it (seen in 5.8.4 and 5.9).
+	// "P256_KYBER_LEVEL3" is not one of them: it is the draft's.
+	wolfSSLGroupTexts = [][]byte{[]byte("P256_ML_KEM_768"), []byte("SecP256r1MLKEM768")}
+
 	// Mbed TLS has no post-quantum algorithm in any release checked (3.6.6;
 	// ML-DSA and ML-KEM are on its roadmap), so its files are asked for the
 	// standard algorithms' names, which a release that has them would hold.
 )
 
-// detailsFromFile judges Mbed TLS and Botan from the file's contents.
+// detailsFromFile judges Mbed TLS, wolfSSL and Botan from the file's contents.
 // ok is false for any other library, and when there are no contents (the
 // version alone cannot say).
 func detailsFromFile(name string, contents []byte) (capabilities, primitives []string, ok bool) {

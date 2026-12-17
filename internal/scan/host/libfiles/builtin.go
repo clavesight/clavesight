@@ -25,9 +25,9 @@ package libfiles
 //   - wolfSSL and Mbed TLS linked in statically. Neither leaves a version
 //     in a stripped program, but each leaves its own cipher suite names:
 //     wolfSSL "TLS13-AES128-GCM-SHA256", Mbed TLS "TLS1-3-AES-128-GCM-SHA256".
-//     wolfSSL has ML-KEM only if built with it, and then the group name
-//     "SecP256r1MLKEM768" is in the program (a build without it has
-//     neither). Mbed TLS has no ML-KEM or ML-DSA in any release. Checked
+//     wolfSSL has ML-KEM only if built with it, and then a group name such
+//     as "SecP256r1MLKEM768" is in the program (wolfSSLGroupTexts; a build
+//     without it has none). Mbed TLS has no ML-KEM or ML-DSA in any release. Checked
 //     with wolfSSL 5.9.4 and Mbed TLS 3.6.6 linked into small stripped
 //     programs (December 2026).
 //
@@ -109,7 +109,9 @@ func (m *builtInMarks) look(block []byte) {
 		bytes.Contains(block, []byte(`third_party\boringssl`))
 	m.tls = m.tls || bytes.Contains(block, []byte("ECDHE-RSA-AES128-GCM-SHA256"))
 	m.wolfSSLTLS = m.wolfSSLTLS || bytes.Contains(block, []byte("TLS13-AES128-GCM-SHA256"))
-	m.wolfSSLPQ = m.wolfSSLPQ || bytes.Contains(block, []byte("SecP256r1MLKEM768")) || bytes.Contains(block, []byte("P256_KYBER_LEVEL3"))
+	for _, text := range wolfSSLGroupTexts {
+		m.wolfSSLPQ = m.wolfSSLPQ || bytes.Contains(block, text)
+	}
 	m.mbedTLS = m.mbedTLS || bytes.Contains(block, []byte("TLS1-3-AES-128-GCM-SHA256"))
 	m.mbedPQ = m.mbedPQ || bytes.Contains(block, []byte("MLKEM")) || bytes.Contains(block, []byte("ML-KEM"))
 	m.mlkem = m.mlkem || bytes.Contains(block, []byte("X25519MLKEM768"))

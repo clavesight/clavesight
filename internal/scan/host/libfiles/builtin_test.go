@@ -160,6 +160,15 @@ func TestStaticWolfSSLAndMbedTLS(t *testing.T) {
 	if len(found) != 1 || found[0].Name != "wolfSSL" || found[0].Primitives[0] != primitiveWolfSSLPQ {
 		t.Fatalf("wolfSSL with ML-KEM: %+v", found)
 	}
+	// 5.8.0's name for the group counts; the draft's, and 5.7.6's, do not.
+	for text, want := range map[string]string{"P256_ML_KEM_768": primitiveWolfSSLPQ,
+		"P256_KYBER_LEVEL3": primitiveWolfSSLNoPQ, "P384_ML_KEM_768 P256_ML_KEM_512": primitiveWolfSSLNoPQ} {
+		marks = builtInMarks{crates: map[string]map[string]bool{}, openSSL: map[string]bool{}}
+		marks.look([]byte("x TLS13-AES128-GCM-SHA256 y " + text + " z"))
+		if found = marks.found("/usr/bin/tool", false); len(found) != 1 || found[0].Primitives[0] != want {
+			t.Errorf("wolfSSL with %s: %+v, want %s", text, found, want)
+		}
+	}
 	marks = builtInMarks{crates: map[string]map[string]bool{}, openSSL: map[string]bool{}}
 	marks.look([]byte("TLS13-AES128-GCM-SHA256 TLS1-3-AES-128-GCM-SHA256"))
 	found = marks.found("/usr/bin/tool", false)
