@@ -18,6 +18,7 @@ package tlsscan
 //  5. Collect and check its certificates.
 
 import (
+	"bytes"
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/rand"
@@ -85,6 +86,9 @@ type Scanner struct {
 	// sawSilence is set when a probe got no reply in time, and plainText
 	// when a server answered with something that is not TLS (a greeting).
 	sawSilence, plainText bool
+
+	// plainStart is what the server's text answer began with.
+	plainStart []byte
 
 	// slowNote is a note for the report when a slow server was waited for.
 	slowNote string
@@ -155,8 +159,11 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		if s.Datagram {
 			s.addProblem("the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
 				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
-		} else if s.speaksPlainHTTP() {
+		} else if s.plainText && bytes.HasPrefix(s.plainStart, []byte("HTTP/")) || !s.plainText && s.speaksPlainHTTP() {
 			s.addProblem(PlainHTTPProblem)
+		} else if s.plainText {
+			s.addProblem(fmt.Sprintf("the server answered with text, not TLS (%q): it starts in plain text, so choose "+
+				"the protocol with -protocol", s.plainStart))
 		} else if s.sawSilence {
 			s.addProblem("the server did not accept any TLS handshake, and did not answer in time: it may be slow " +
 				"(a mail server looking up this address, for example), so try a longer -timeout. If it is a service " +
@@ -165,6 +172,15 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			s.addProblem("the server did not accept any TLS handshake. If it is a service that starts in plain text " +
 				"(mail, LDAP, RDP and so on), choose the protocol with -protocol")
 		}
+	}
+
+	if s.plainText && !(supported[tlsreport.VersionTLS10] || supported[tlsreport.VersionTLS11] ||
+		supported[tlsreport.VersionTLS12] || supported[tlsreport.VersionTLS13]) {
+		// Nothing more to learn: every later step would fail the same way,
+		// each after a wait. The caller may go on from what the server said.
+		report.PlainTextStart = s.plainStart
+		report.Problems = s.problems
+		return report
 	}
 
 	// Step 2: cipher suites for each supported version. They are scanned
@@ -325,6 +341,16 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 	return supported, answers
 }
 
+// notePlainText remembers that a server answered with text, and what it
+// started with, if err says so.
+func (s *Scanner) notePlainText(err error) {
+	var text *notTLSError
+	if errors.As(err, &text) {
+		s.plainText = true
+		s.plainStart = text.start
+	}
+}
+
 // trySlow is called when the first probe got no reply in time. Some servers
 // are only slow to answer (a mail server looking this address up before it
 // speaks, say). It makes one probe with a longer timeout. If that is answered
@@ -346,9 +372,7 @@ func (s *Scanner) trySlow() bool {
 	_, err := s.probe(s.tls13Options())
 	took := time.Since(started)
 	s.problems = s.problems[:problemsBefore]
-	if errors.Is(err, errNotTLS) {
-		s.plainText = true
-	}
+	s.notePlainText(err)
 	if isSilence(err) || errors.Is(err, errNotTLS) || took <= usual {
 		s.Timeout = usual
 		return false
@@ -371,7 +395,7 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 	response, err := s.probe(options)
 	if err != nil {
 		s.sawSilence = s.sawSilence || isSilence(err)
-		s.plainText = s.plainText || errors.Is(err, errNotTLS)
+		s.notePlainText(err)
 		return false, nil
 	}
 	// The server may answer with an older version than we asked for.

@@ -585,16 +585,24 @@ func retryOnLateGreeting(report *netreport.Server, options Options, address stri
 		slices.Contains(report.TLS.Problems, tlsscan.PlainHTTPProblem) { // a web server does not greet
 		return nil
 	}
-	buffer, waited := waitForGreeting(address, options.Timeout)
+	// The TLS probes may have been answered with the greeting already.
+	buffer, waited := report.TLS.PlainTextStart, time.Duration(0)
+	if len(buffer) == 0 {
+		buffer, waited = waitForGreeting(address, options.Timeout)
+	}
 	if len(buffer) == 0 || buffer[0] == 0x15 || buffer[0] == 0x16 { // nothing, or TLS
 		return nil
 	}
 	protocol, startTLS, how, err := classifyGreeting(buffer, options.Port)
 	if err != nil {
-		return fmt.Errorf("the server was silent for two seconds, then sent a greeting after %s that is not recognised: %w", waited.Round(time.Second), err)
+		return fmt.Errorf("the server was silent at first, then sent a greeting that is not recognised: %w", err)
 	}
 	report.Protocol, report.StartTLS, report.TLS = protocol, startTLS, nil
-	report.ProtocolDetection = fmt.Sprintf("%s, which came %s after connecting (the server was first taken to speak TLS, as it was silent at first)", how, waited.Round(time.Second))
+	late := "which came late"
+	if waited > 0 {
+		late = fmt.Sprintf("which came %s after connecting", waited.Round(time.Second))
+	}
+	report.ProtocolDetection = fmt.Sprintf("%s, %s (the server was first taken to speak TLS, as it was silent at first)", how, late)
 	nameService(report, options.Port)
 	return runScan(report, options, address)
 }

@@ -24,6 +24,12 @@ type Report struct {
 
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
+
+	// PlainTextStart is what the server sent when it answered with text
+	// instead of TLS (a greeting such as "220 mail ESMTP"), from its first
+	// bytes. It lets the caller see what the server really speaks. It is not
+	// part of the report's output.
+	PlainTextStart []byte `json:"-"`
 }
 
 // VersionReport says whether one TLS version is supported.

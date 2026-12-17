@@ -30,6 +30,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"io"
 	"net"
+	"slices"
+	"time"
 )
 
 // TLS record types (the first byte of every record).
@@ -63,6 +65,16 @@ var errRefused = errors.New("server refused the handshake")
 // errNotTLS means the server answered with something that is not TLS, such
 // as a plain-text greeting.
 var errNotTLS = errors.New("the server did not reply with TLS")
+
+// notTLSError is errNotTLS with the first bytes the server sent, which are
+// usually a greeting.
+type notTLSError struct{ start []byte }
+
+func (e *notTLSError) Error() string {
+	return fmt.Sprintf("%v (it starts %q)", errNotTLS, e.start)
+}
+
+func (e *notTLSError) Is(target error) bool { return target == errNotTLS }
 
 // serverHello is what we learn from the server's ServerHello.
 type serverHello struct {
@@ -213,7 +225,12 @@ func readRecord(conn net.Conn) (byte, []byte, error) {
 	// noticed at once rather than waited on for the "length" it seems to
 	// claim.
 	if recordType < 20 || recordType > 24 || header[1] != 3 {
-		return 0, nil, fmt.Errorf("%w (it starts %q)", errNotTLS, header)
+		// Read what else came with it, to show what the server said.
+		start := slices.Clone(header)
+		_ = conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+		more := make([]byte, 256)
+		n, _ := conn.Read(more)
+		return 0, nil, &notTLSError{start: append(start, more[:n]...)}
 	}
 
 	// No real TLS record is bigger than this. A larger value means we are
