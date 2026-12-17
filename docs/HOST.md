@@ -1381,11 +1381,14 @@ sees it, so a jar in a container is found. On Windows the same is done for
 (`tomcat10.exe` and its relatives), whose home folder is read from the
 service's settings or taken from where the program is. FreeBSD does the same through `procstat`, again with a full path for a jar. Only Tomcat's configuration is
 read: the others are connected to on their ports, but their own settings are
-not compared yet. The exception is Jetty. Its base folder's `start.ini` and
-`start.d/*.ini` give the TLS port, the keystore and the keystore's password
-(plain, or in Jetty's `OBF:` form), and clavesight opens that one keystore
-with that one password to read the names in its certificates, which it then
-tries as site names. This is the only place clavesight uses a password: one
+not compared yet. The exceptions are Jetty and WildFly. Jetty's base folder's `start.ini` and
+`start.d/*.ini`, and WildFly's `standalone.xml`, give the TLS port, the
+keystore and the keystore's password (written plainly, or in Jetty's `OBF:`
+form), and clavesight opens that one keystore with that one password to read
+the names in its certificates, which it then tries as site names. A WildFly
+password kept in a credential store, a vault or a `MASK-` string cannot be
+read, and its keystore stays closed unless it is a JKS file, whose
+certificates need no password. This is the only place clavesight uses a password: one
 the administrator put in the server's own settings, for the keystore those
 settings name, and never one it made up. The password is used in memory and
 is not stored in the results, the report or the CBOM. A password in another
