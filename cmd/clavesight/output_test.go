@@ -107,3 +107,14 @@ func TestUnwritableDefaultFile(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A machine's summary names it as the machine, as a server's names its service.
+func TestHostSummaryNamesTheMachine(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var status int
+	printed := printedBy(t, func() { status = hostCommand([]string{"-search-path", t.TempDir()}) })
+	if status != 0 {
+		t.Fatalf("exit status %d", status)
+	}
+	wantAll(t, "the host summary", printed, " (this machine)\n", "Harvest now, decrypt later:")
+}

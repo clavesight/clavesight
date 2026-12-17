@@ -13,7 +13,7 @@ import (
 // Brief is the two summary lines of one report, as plain words with the
 // reason in brackets ("exposed (no post-quantum key exchange)").
 type Brief struct {
-	Service string // what was found: "TLS", "SSH", a client's protocol; empty for a machine
+	Service string // what was found: "TLS", "SSH", a client's protocol, or "this machine"
 	Harvest string // the "Harvest now, decrypt later" line
 	Status  string // the "Post-quantum status" line
 }
@@ -33,5 +33,5 @@ func BriefClient(subjects subject.Set, report *netreport.Client) Brief {
 // BriefHost gives the summary lines of a machine's report.
 func BriefHost(subjects subject.Set, report *hostreport.Report) Brief {
 	sum := summariseHost(subjects, report.PQReadiness)
-	return Brief{Harvest: sum.harvest, Status: sum.status}
+	return Brief{Service: "this machine", Harvest: sum.harvest, Status: sum.status}
 }
