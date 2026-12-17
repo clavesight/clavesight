@@ -19,6 +19,13 @@ type Process struct {
 	// (Linux's /proc/<pid>/map_files, which only root can open).
 	ReplacedCopies map[string]string
 
+	// Application names the kind of server a Java program is ("Tomcat"),
+	// told from its command line, and Home is the folder its configuration
+	// is under (Tomcat's catalina.base). "" if it is not a server clavesight
+	// knows. The command line itself is never kept: it can hold passwords.
+	Application string
+	Home        string
+
 	// Ports are the TCP ports it listens on for other machines (not those
 	// listening only on 127.0.0.1 or ::1).
 	Ports []int

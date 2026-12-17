@@ -15,9 +15,11 @@ import (
 	"bufio"
 	"encoding/hex"
 	"errors"
+	"io"
 	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -153,7 +155,29 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 	maps.Close()
 	process.Program = strings.TrimSuffix(program, deleted)
 	process.Ports, process.Addresses, process.UDPPorts = portsOf(folder+"/fd", listening, receiving)
+	if len(process.Ports) > 0 && strings.HasPrefix(filepath.Base(process.Program), "java") {
+		// Only a Java program that listens is worth reading the command line of.
+		process.Application, process.Home = javaApplication(readCommand(folder + "/cmdline"))
+	}
 	result.Processes = append(result.Processes, process)
+}
+
+// maxCommandLine is the most of a command line that is read.
+const maxCommandLine = 64 << 10
+
+// readCommand gives a process's command line as its arguments, or nil if it
+// cannot be read.
+func readCommand(file string) []string {
+	handle, err := os.Open(file)
+	if err != nil {
+		return nil
+	}
+	defer handle.Close()
+	data, err := io.ReadAll(io.LimitReader(handle, maxCommandLine))
+	if err != nil {
+		return nil
+	}
+	return splitCommand(string(data))
 }
 
 // loadedFiles reads a maps file. A line looks like this, and only mappings
