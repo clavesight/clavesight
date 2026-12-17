@@ -231,7 +231,8 @@ const (
 	IssuerMatchName      = "issuer name and key identifier (signature not checked)"
 )
 
-// UnansweredPostQuantum starts the problem the QUIC scan reports when an
-// ML-KEM offer got no answer. The readiness report looks for it, to say
-// "unknown" not "no".
+// UnansweredPostQuantum starts the problem the QUIC and TLS scans report when
+// an offer that decides the answer (an ML-KEM group, or TLS 1.3) got no answer
+// though the server answered others. The readiness report looks for it, to
+// say "unknown" not "no".
 const UnansweredPostQuantum = "no answer to some post-quantum offers"

@@ -73,7 +73,7 @@ func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
 				return subject.Summary{Harvest: "unknown (the scan stopped early)", Status: "unknown"}
 			}
 			if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
-				return subject.Summary{Harvest: "unknown (the post-quantum offers got no answer over QUIC)", Status: "unknown"}
+				return subject.Summary{Harvest: "unknown (some offers got no answer)", Status: "unknown"}
 			}
 		}
 		if !anyVersionAccepted(report.ProtocolVersions) {
@@ -153,7 +153,7 @@ func Answer(report *tlsreport.Report) subject.Answer {
 	}
 	for _, problem := range report.Problems {
 		if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
-			return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "the post-quantum offers got no answer over QUIC"}
+			return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "some offers got no answer, so the result is incomplete"}
 		}
 	}
 	switch {

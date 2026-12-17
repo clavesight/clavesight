@@ -260,3 +260,35 @@ func TestProbeServicesRefusingDefault(t *testing.T) {
 		t.Errorf("without names: %+v", service)
 	}
 }
+
+// A name that could not be tried is said so, not left out as if it answered
+// like the default.
+func TestProbeServicesSaysWhichNamesFailed(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	server.TLS = &tls.Config{
+		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+			if hello.ServerName == "bad.example.com" {
+				return nil, errors.New("no site for this name")
+			}
+			return nil, nil
+		},
+	}
+	server.StartTLS()
+	defer server.Close()
+	_, portText, _ := net.SplitHostPort(server.Listener.Addr().String())
+	port, _ := strconv.Atoi(portText)
+
+	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
+	report := &hostreport.Report{
+		Machine: hostreport.Machine{HostName: "test-machine"},
+		Certificates: []hostreport.MachineCertificate{{
+			DNSNames: []string{"bad.example.com"},
+			UsedBy:   []hostreport.CertificateService{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
+		}},
+	}
+	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.NamesSkipped) != 1 || !strings.Contains(service.NamesSkipped[0], "no answer for bad.example.com") {
+		t.Errorf("skipped: %q", service.NamesSkipped)
+	}
+}

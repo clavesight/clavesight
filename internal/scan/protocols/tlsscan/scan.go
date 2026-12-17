@@ -100,6 +100,14 @@ type Scanner struct {
 	// slowNote is a note for the report when a slow server was waited for.
 	slowNote string
 
+	// answered is set once any probe got a proper TLS answer: from then on a
+	// silent or broken connection is a surprise, not the server's usual way.
+	answered bool
+
+	// unanswered lists the offers that were still not answered after a second
+	// try, though the server had answered others (see probeConfirmed).
+	unanswered []string
+
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
@@ -312,6 +320,11 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		"Only the cipher suites, groups and signature schemes clavesight knows about are tested; anything else the server supports is not shown.",
 		"SSL 2.0 and SSL 3.0 are not tested.")
 
+	if len(s.unanswered) > 0 {
+		// The readiness answer is "unknown" for these, not "no".
+		s.addProblem(tlsreport.UnansweredPostQuantum + " (" + strings.Join(s.unanswered, ", ") +
+			" got no answer, though the server answered other offers; its result may be incomplete)")
+	}
 	report.AnsweredWithAlert = s.sawAlert
 	report.Problems = s.problems
 	if report.Problems == nil {
@@ -416,7 +429,13 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 		options = s.legacyOptions(version, s.legacySuiteIDs())
 	}
 
-	response, err := s.probe(options)
+	var response *serverResponse
+	var err error
+	if version == tlsreport.VersionTLS13 {
+		response, err = s.probeConfirmed(options, "the TLS 1.3 offer")
+	} else {
+		response, err = s.probe(options)
+	}
 	if err != nil {
 		s.sawSilence = s.sawSilence || isSilence(err)
 		s.notePlainText(err)
@@ -665,9 +684,9 @@ func (s *Scanner) scanTLS13Groups() ([]tlsreport.GroupReport, string) {
 		options.Groups = remaining
 		options.KeyShares = []keyShare{} // deliberately empty, see above
 
-		response, err := s.probe(options)
+		response, err := s.probeConfirmed(options, "the TLS 1.3 key exchange groups")
 		if err != nil || response.Hello.Version != tlsreport.VersionTLS13 {
-			break // the server supports none of the remaining groups
+			break // the server supports none of the remaining groups (or did not say: see probeConfirmed)
 		}
 		chosen := response.Hello.KeyShareGroup
 		if !containsID(remaining, chosen) {
@@ -1088,12 +1107,22 @@ func (s *Scanner) probeOnce(options clientHelloOptions) (*serverResponse, error)
 		if s.blocked == nil { // a block has already been reported
 			s.addProblem("connection failed during scan (results may be incomplete): " + err.Error())
 		}
-		return nil, err
+		return nil, &transportError{err}
 	}
 	defer conn.Close()
 
 	if _, err := conn.Write(buildClientHello(options)); err != nil {
-		return nil, errRefused
+		var network net.Error
+		if !errors.As(err, &network) {
+			// Not the network's doing: a connection that cannot carry this
+			// offer (DTLS has no equivalent of some TLS versions). That
+			// is as good as a refusal.
+			return nil, errRefused
+		}
+		// The offer was not even sent: that says nothing about whether the
+		// server would have accepted it.
+		s.addProblem("connection failed during scan (results may be incomplete): " + err.Error())
+		return nil, &transportError{err}
 	}
 
 	response, err := readServerResponse(conn)
@@ -1103,7 +1132,41 @@ func (s *Scanner) probeOnce(options clientHelloOptions) (*serverResponse, error)
 	if response.Hello == nil {
 		return nil, errRefused
 	}
+	s.answered = true
 	return response, nil
+}
+
+// transportError is a failure to make the connection or to send the offer: not
+// an answer of any kind, so no evidence that the server refuses it.
+type transportError struct{ err error }
+
+func (e *transportError) Error() string { return e.err.Error() }
+func (e *transportError) Unwrap() error { return e.err }
+
+// inconclusive says whether a failed probe tells nothing about what the
+// server accepts: nothing came back in time, or the connection could not be
+// made or written to. A refusal (an alert, or the server hanging up) does
+// tell: it is how a server says no.
+func inconclusive(err error) bool {
+	var transport *transportError
+	return isSilence(err) || errors.As(err, &transport)
+}
+
+// probeConfirmed is probe for an offer whose refusal would change an answer
+// (TLS 1.3, the key exchange groups). If the server had answered other offers
+// and this one is inconclusive, it is asked once more, as a lost packet or a
+// busy moment looks like a refusal. If that is no better, the offer is noted
+// (see Scan) so that the report says "unknown", not "no".
+func (s *Scanner) probeConfirmed(options clientHelloOptions, what string) (*serverResponse, error) {
+	response, err := s.probe(options)
+	if err == nil || !inconclusive(err) || !s.answered || s.Datagram || s.blocked != nil {
+		return response, err
+	}
+	response, err = s.probe(options)
+	if err != nil && inconclusive(err) && !slices.Contains(s.unanswered, what) {
+		s.unanswered = append(s.unanswered, what)
+	}
+	return response, err
 }
 
 // errSkipped stands for a step that was not made (see Datagram).

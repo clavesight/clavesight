@@ -209,6 +209,13 @@ These are the known causes:
   with some loss by repeating questions, but a lossy path can still leave
   gaps.
 
+When a server that has been answering suddenly goes quiet on the offers that
+decide the post-quantum answer (TLS 1.3, or a key exchange group), clavesight
+asks again once. If that gets no answer either, the report lists "no answer
+to some post-quantum offers" and the answer is "unknown", not "no". A server
+that refuses with an alert, or hangs up, is still taken to have said no, as
+that is how a server says it.
+
 What to do about it:
 
 - **Read the `problems` list** in the report. It says where a scan had

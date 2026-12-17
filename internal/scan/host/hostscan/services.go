@@ -195,7 +195,12 @@ func probeSites(service *hostreport.Service, names []string, already string, ref
 		other := *service
 		other.TLS, other.NotChecked = nil, ""
 		probeNamed(&other, name, pol)
-		if other.TLS != nil && !sameAnswer(service.TLS, other.TLS) {
+		switch {
+		case other.TLS == nil:
+			// Said, not dropped: a site that could not be tried is not a
+			// site that answers like the default.
+			service.NamesSkipped = append(service.NamesSkipped, "no answer for "+name+": "+other.NotChecked)
+		case !sameAnswer(service.TLS, other.TLS):
 			service.Sites = append(service.Sites, hostreport.SiteResult{Name: name, TLS: other.TLS})
 		}
 	}
