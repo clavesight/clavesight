@@ -62,10 +62,6 @@ func JettyPorts(root, base string) []WebPort {
 	if !path.IsAbs(store) {
 		store = path.Join(base, store)
 	}
-	data, err := rootfs.ReadFile(root, store, maxKeystore)
-	if err != nil || data == nil {
-		return []WebPort{result}
-	}
 	// The passwords to try: the store's, and the key's if it is another.
 	// Only these two, from the settings, are tried.
 	var passwords []string
@@ -74,15 +70,27 @@ func JettyPorts(root, base string) []WebPort {
 			passwords = append(passwords, password)
 		}
 	}
-	for _, password := range passwords {
+	result.Add(keystoreNames(root, store, passwords))
+	return []WebPort{result}
+}
+
+// keystoreNames gives the DNS names in the certificates of a keystore,
+// opening it with the first of the passwords that works (a JKS keystore's
+// certificates need none). nil if it cannot be read. The passwords are the
+// ones a server's own settings name for this keystore, never others.
+func keystoreNames(root, file string, passwords []string) []string {
+	data, err := rootfs.ReadFile(root, file, maxKeystore)
+	if err != nil || data == nil {
+		return nil
+	}
+	for _, password := range append(passwords, "") {
 		keystore, err := certread.ReadKeystoreWithPassword(data, password)
 		if err != nil {
 			continue
 		}
-		result.Add(certificateNames(keystore.Certificates))
-		break
+		return certificateNames(keystore.Certificates)
 	}
-	return []WebPort{result}
+	return nil
 }
 
 func contains(list []string, item string) bool {

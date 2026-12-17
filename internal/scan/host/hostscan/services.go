@@ -66,9 +66,11 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 			continue
 		}
 		if names[roots[i]+"|"+service.Container] == nil {
-			names[roots[i]+"|"+service.Container] = webNames(roots[i], report.Certificates, service.Container,
-				javaHomes(check.Services, roots, roots[i], service.Container, "Tomcat"),
-				javaHomes(check.Services, roots, roots[i], service.Container, "Jetty"))
+			names[roots[i]+"|"+service.Container] = webNames(roots[i], report.Certificates, service.Container, map[string][]string{
+				"Tomcat":  javaHomes(check.Services, roots, roots[i], service.Container, "Tomcat"),
+				"Jetty":   javaHomes(check.Services, roots, roots[i], service.Container, "Jetty"),
+				"WildFly": javaHomes(check.Services, roots, roots[i], service.Container, "WildFly"),
+			})
 		}
 		refused := probeService(service, report.Machine.HostName, pol)
 		if web := names[roots[i]+"|"+service.Container][service.Port]; web != nil {
@@ -153,7 +155,7 @@ func containerTargets(root string, report *hostreport.Report) []containerService
 // for). The names in the certificates the services use are added for the
 // ports those services listen on: whatever the proxy, they are the names
 // clients ask for.
-func webNames(root string, certificates []hostreport.MachineCertificate, container string, tomcats, jettys []string) map[int]*serviceconf.WebPort {
+func webNames(root string, certificates []hostreport.MachineCertificate, container string, homes map[string][]string) map[int]*serviceconf.WebPort {
 	names := map[int]*serviceconf.WebPort{}
 	entry := func(port int) *serviceconf.WebPort {
 		if names[port] == nil {
@@ -165,12 +167,17 @@ func webNames(root string, certificates []hostreport.MachineCertificate, contain
 		port := port
 		names[port.Port] = &port
 	}
-	for _, home := range tomcats { // read from the folder each was started with
+	for _, home := range homes["Tomcat"] { // read from the folder each was started with
 		for _, port := range serviceconf.TomcatPorts(root, home) {
 			entry(port.Port).Merge(port)
 		}
 	}
-	for _, home := range jettys { // and the names in each keystore its settings open
+	for _, home := range homes["WildFly"] { // standalone.xml: the HTTPS listeners and their keystores
+		for _, port := range serviceconf.WildFlyPorts(root, home) {
+			entry(port.Port).Merge(port)
+		}
+	}
+	for _, home := range homes["Jetty"] { // and the names in each keystore its settings open
 		for _, port := range serviceconf.JettyPorts(root, home) {
 			entry(port.Port).Merge(port)
 		}

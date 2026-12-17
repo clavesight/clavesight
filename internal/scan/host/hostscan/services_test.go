@@ -360,3 +360,42 @@ func TestProbeServicesJettyKeystore(t *testing.T) {
 		t.Error("the keystore password is in the report")
 	}
 }
+
+// A WildFly is connected to on the HTTPS port in its standalone.xml, with
+// the names in the keystore that file names, opened with the password in it.
+func TestProbeServicesWildFlyKeystore(t *testing.T) {
+	portText, port := startTwoSites(t)
+	root := t.TempDir()
+	store, err := os.ReadFile("testdata/jetty.p12") // new.example.com and old.example.com, "changeit"
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(root, "opt/wildfly/standalone/configuration")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := `<server><subsystem><tls>
+  <key-stores><key-store name="KS"><credential-reference clear-text="changeit"/>
+    <file path="app.keystore" relative-to="jboss.server.config.dir"/></key-store></key-stores>
+  <key-managers><key-manager name="KM" key-store="KS"/></key-managers>
+  <server-ssl-contexts><server-ssl-context name="SSC" key-manager="KM"/></server-ssl-contexts></tls>
+  <server name="default-server"><https-listener name="https" socket-binding="https" ssl-context="SSC"/></server></subsystem>
+  <socket-binding-group name="s"><socket-binding name="https" port="` + portText + `"/></socket-binding-group></server>`
+	for name, data := range map[string][]byte{"app.keystore": store, "standalone.xml": []byte(config)} {
+		if err := os.WriteFile(filepath.Join(folder, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	processes := &processreport.Result{Processes: []processreport.Process{{
+		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "WildFly", Home: "/opt/wildfly/standalone",
+	}}}
+	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+	probeServices(report, root, processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Errorf("sites: %+v", service.Sites)
+	}
+	if text, _ := json.Marshal(report); strings.Contains(string(text), "changeit") {
+		t.Error("the keystore password is in the report")
+	}
+}
