@@ -19,13 +19,13 @@ var proFTPD = service{
 		case "tlsecdhcurve":
 			return groupList(s.Value)
 		case "tlsprotocol":
-			return versionList(s.Value)
+			return versionList(s.Value, proftpdVersions)
 		}
 		return "", ""
 	},
 	versions: func(s hostreport.ServiceSetting) []string {
 		if s.Name == "tlsprotocol" {
-			return apacheVersions(s.Value)
+			return proftpdVersions(s.Value)
 		}
 		return nil
 	},

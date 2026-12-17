@@ -16,7 +16,7 @@ var apache = service{
 		case "sslopensslconfcmd":
 			return commandRestriction(s.Value)
 		case "sslprotocol":
-			return versionList(s.Value)
+			return versionList(s.Value, apacheVersions)
 		}
 		return "", ""
 	},

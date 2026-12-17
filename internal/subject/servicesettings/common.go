@@ -34,10 +34,11 @@ func groupList(value string) (why, fix string) {
 	return noMLKEM, groupFix
 }
 
-// versionList judges a list of the versions switched on and off, written as
-// Apache writes it ("all -TLSv1.3").
-func versionList(value string) (why, fix string) {
-	if strings.Contains(value, "$") || slices.Contains(apacheVersions(value), "TLSv1.3") {
+// versionList judges a list of the versions switched on and off ("all
+// -TLSv1.3"). versions is how the program reads it: apacheVersions or
+// proftpdVersions.
+func versionList(value string, versions func(string) []string) (why, fix string) {
+	if strings.Contains(value, "$") || slices.Contains(versions(value), "TLSv1.3") {
 		return "", ""
 	}
 	return noTLS13, "allow TLSv1.3, or remove the line"
@@ -66,12 +67,25 @@ func allowsMLKEM(list string) bool {
 // apacheAll is what Apache's "all" stands for.
 var apacheAll = []string{"TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"}
 
-// apacheVersions gives the versions an SSLProtocol value leaves on: a name
-// or "+name" adds one, "-name" takes one away.
-func apacheVersions(value string) []string {
+// apacheVersions gives the versions Apache's SSLProtocol leaves on: "+name"
+// adds one, "-name" takes one away, and a name alone replaces all that came
+// before it, so that "TLSv1.3 TLSv1.2" leaves TLS 1.2 only (Apache warns that
+// it "overrides already set parameter(s)"; ssl_engine_config.c of 2.4.62).
+func apacheVersions(value string) []string { return versionsOn(value, true) }
+
+// proftpdVersions is the same for ProFTPD's TLSProtocol, where a name alone
+// adds to the others (mod_tls.c of 1.3.8).
+func proftpdVersions(value string) []string { return versionsOn(value, false) }
+
+// versionsOn reads a list of versions for the two above. replaces says what
+// a name with no sign does.
+func versionsOn(value string, replaces bool) []string {
 	on := []string{}
 	for _, word := range strings.Fields(value) {
 		remove := strings.HasPrefix(word, "-")
+		if replaces && !remove && !strings.HasPrefix(word, "+") {
+			on = []string{}
+		}
 		word = strings.TrimLeft(word, "+-")
 		names := []string{word}
 		// ProFTPD's "SSLv23" means every version too.
