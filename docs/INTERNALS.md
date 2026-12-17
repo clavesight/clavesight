@@ -370,7 +370,7 @@ The running programs are listed, with the files each has loaded and the
 TCP ports it listens on and the UDP ports it receives on (a UDP socket
 connected to nothing, outside the range a client sends from). On Linux this comes from `/proc`, on FreeBSD
 from `procstat` and `sockstat`, and on Windows from the system's process
-and connection tables. Command lines are read only for Java programs (below). Windows protects some
+and connection tables. Command lines (`procstat -ac` on FreeBSD) are read only for Java programs (below). Windows protects some
 processes even from an administrator: the files they have loaded are not
 known, but their names and ports are. A scan without root still lists every
 listening port. FreeBSD names the program of each; Linux does not say which

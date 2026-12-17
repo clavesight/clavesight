@@ -6,6 +6,7 @@ package running
 import (
 	"maps"
 	"net"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,14 @@ import (
 // sockets are the listening TCP sockets ("sockstat -l -P tcp"), datagrams
 // the UDP ones ("sockstat -l -P udp").
 func parseFreeBSD(programs, mappings, after, sockets, datagrams string, self int) Result {
+	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, "", nil, self)
+}
+
+// parseFreeBSDWithArguments is parseFreeBSD that also tells Java web servers
+// apart. arguments is "procstat -ac" (PID COMM ARGS, the arguments joined by
+// spaces), read only for a Java program that listens. readJar gives the
+// classes a jar's manifest starts from, and may be nil.
+func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments string, readJar func(file string) []string, self int) Result {
 	stillThere := map[string]bool{} // process numbers
 	for _, line := range strings.Split(after, "\n") {
 		if fields := strings.Fields(line); len(fields) > 0 {
@@ -44,6 +53,7 @@ func parseFreeBSD(programs, mappings, after, sockets, datagrams string, self int
 	udpPorts, _, udpCommands := sockstatPorts(datagrams, true)
 	maps.Copy(commands, udpCommands)
 
+	argumentsOf := freebsdArguments(arguments)
 	result := Result{}
 	for _, line := range strings.Split(programs, "\n") {
 		fields := strings.Fields(line)
@@ -60,8 +70,12 @@ func parseFreeBSD(programs, mappings, after, sockets, datagrams string, self int
 			}
 			continue
 		}
-		result.Processes = append(result.Processes, Process{
-			Program: strings.Join(fields[3:], " "), Files: files[pid], Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]})
+		process := Process{
+			Program: strings.Join(fields[3:], " "), Files: files[pid], Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
+		if len(process.Ports) > 0 && strings.HasPrefix(path.Base(process.Program), "java") {
+			process.Application, process.Home = javaFromArguments(argumentsOf[pid], readJar)
+		}
+		result.Processes = append(result.Processes, process)
 		delete(commands, pid) // its ports are listed
 	}
 	// sockstat shows every user's sockets, though procstat may not show the
@@ -118,4 +132,34 @@ func sockstatPorts(text string, udp bool) (ports map[int][]int, addresses map[in
 		addresses[pid] = noteAddress(addresses[pid], port, net.ParseIP(address))
 	}
 	return ports, addresses, commands
+}
+
+// freebsdArguments reads "procstat -ac" into each process's arguments. A
+// line is the process number, its command name and its arguments joined by
+// spaces (the system does not say where one ends), so a name with a space in
+// it is split. Kernel threads have "-".
+func freebsdArguments(text string) map[int][]string {
+	result := map[int][]string{}
+	for _, line := range strings.Split(text, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		if pid, err := strconv.Atoi(fields[0]); err == nil {
+			result[pid] = fields[2:]
+		}
+	}
+	return result
+}
+
+// javaFromArguments says which Java server a program is, as javaApplication
+// does, and falls back on the manifest of a jar named by a full path.
+func javaFromArguments(args []string, readJar func(file string) []string) (application, home string) {
+	if application, home = javaApplication(args); application != "" || readJar == nil {
+		return application, home
+	}
+	if jar := jarArgument(args); strings.HasPrefix(jar, "/") {
+		return applicationOfClasses(readJar(path.Clean(jar)))
+	}
+	return "", ""
 }

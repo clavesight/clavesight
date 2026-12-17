@@ -4,8 +4,9 @@ package running
 
 // FreeBSD has no /proc by default, so the system's own tools are asked:
 // "procstat -ab" (each process's program), "procstat -av" (what it has
-// mapped) and "sockstat" (listening TCP sockets and bound UDP ones). They are run from fixed
-// paths, never through a shell. Reading their output is in
+// mapped), "procstat -ac" (arguments, kept only for Java servers) and
+// "sockstat" (listening TCP sockets and bound UDP ones). They are run from
+// fixed paths, never through a shell. Reading their output is in
 // freebsdparse.go.
 
 import (
@@ -46,7 +47,10 @@ func Read() (Result, error) {
 	}
 	sockets, _ := run("/usr/bin/sockstat", "-46", "-l", "-P", "tcp") // without it, no ports
 	datagrams, _ := run("/usr/bin/sockstat", "-46", "-l", "-P", "udp")
-	return parseFreeBSD(programs, mappings, after, sockets, datagrams, os.Getpid()), nil
+	// Command lines are read only for Java programs that listen; without
+	// them the programs are still listed.
+	arguments, _ := run("/usr/bin/procstat", "-ac")
+	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments, readJarClasses, os.Getpid()), nil
 }
 
 // ReadContainer is not supported on this system.

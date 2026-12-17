@@ -1377,7 +1377,7 @@ from a `-jar` file's manifest (its launcher class), looked for as the program
 sees it, so a jar in a container is found. On Windows the same is done for
 `java.exe` (a jar named by a full path) and for Tomcat's service program
 (`tomcat10.exe` and its relatives), whose home folder is read from the
-service's settings or taken from where the program is. Only Tomcat's configuration is
+service's settings or taken from where the program is. FreeBSD does the same through `procstat`, again with a full path for a jar. Only Tomcat's configuration is
 read: the others are connected to on their ports, but their own settings are
 not compared yet. A Java server behind a proxy usually listens for plain
 HTTP: that port is reported as not TLS.

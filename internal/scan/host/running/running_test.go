@@ -71,3 +71,34 @@ func TestParseFreeBSDUDP(t *testing.T) {
 		t.Errorf("unread %+v", result.Unread)
 	}
 }
+
+func TestFreeBSDRecognisesJavaServers(t *testing.T) {
+	programs := "  PID COMM OSREL PATH\n 10 java 1501000 /usr/local/openjdk21/bin/java\n 11 java 1501000 /usr/local/openjdk21/bin/java\n 12 java 1501000 /usr/local/openjdk21/bin/java\n"
+	mappings := " 10 0x1 0x2 r-x 1 1 1 0 CN-- vn /usr/local/openjdk21/lib/libjvm.so\n" +
+		" 11 0x1 0x2 r-x 1 1 1 0 CN-- vn /usr/local/openjdk21/lib/libjvm.so\n" +
+		" 12 0x1 0x2 r-x 1 1 1 0 CN-- vn /usr/local/openjdk21/lib/libjvm.so\n"
+	sockets := "USER COMMAND PID FD PROTO LOCAL FOREIGN\nwww java 10 5 tcp4 *:8443 *:*\nwww java 11 5 tcp4 *:7445 *:*\nwww java 12 5 tcp4 *:9000 *:*\n"
+	arguments := "  PID COMM ARGS\n" +
+		" 10 java java -Dcatalina.base=/usr/local/apache-tomcat-10 -Dpassword=hunter2 org.apache.catalina.startup.Bootstrap start\n" +
+		" 11 java java -jar /srv/app.jar --server.port=7445\n" +
+		" 12 java java -jar /srv/kafka.jar\n"
+	jar := func(file string) []string {
+		if file == "/srv/app.jar" {
+			return []string{"org.springframework.boot.loader.launch.JarLauncher"}
+		}
+		return nil
+	}
+	got := map[int]Process{}
+	for _, p := range parseFreeBSDWithArguments(programs, mappings, programs, sockets, "", arguments, jar, 1).Processes {
+		got[p.Ports[0]] = p
+	}
+	if p := got[8443]; p.Application != "Tomcat" || p.Home != "/usr/local/apache-tomcat-10" {
+		t.Errorf("tomcat: %+v", p)
+	}
+	if p := got[7445]; p.Application != "Spring Boot" {
+		t.Errorf("spring boot: %+v", p)
+	}
+	if p := got[9000]; p.Application != "" {
+		t.Errorf("unknown java: %+v", p)
+	}
+}
