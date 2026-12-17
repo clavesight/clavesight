@@ -246,14 +246,18 @@ func TestReadinessGnuTLSWithoutPolicy(t *testing.T) {
 }
 
 // TestReadinessBotanNotByDefault: Botan 3.6 has ML-KEM but its default
-// policy does not offer it; 3.7.0 does.
+// policy does not offer it; 3.7.0 lists it but sends a classical key share
+// first, as wolfSSL built with ML-KEM does, so neither is "yes" (real
+// handshakes, see the reasons in libraries/readiness.go).
 func TestReadinessBotanNotByDefault(t *testing.T) {
 	report := &hostreport.Report{Libraries: []hostreport.Library{
 		{Name: "Botan", UpstreamVersion: "3.6.1", Path: "/usr/lib/libbotan-3.so.6", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
 		{Name: "Botan", UpstreamVersion: "3.7.0", Path: "/usr/lib/libbotan-3.so.7", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+		{Name: "wolfSSL", UpstreamVersion: "5.8.4", Path: "/usr/lib/libwolfssl.so.44", FoundBy: "library folder", Capabilities: []string{"ML-KEM"}},
+		{Name: "wolfSSL", UpstreamVersion: "5.7.6", Path: "/opt/old/libwolfssl.so.42", FoundBy: "library folder", Capabilities: []string{}},
 	}}
 	report.PQReadiness = Assess(report)
-	want := "Botan 3.6.1=unknown; Botan 3.7.0=yes"
+	want := "Botan 3.6.1=unknown; Botan 3.7.0=unknown; wolfSSL 5.8.4=unknown; wolfSSL 5.7.6=no"
 	if got := answers(report.PQReadiness); got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}

@@ -596,8 +596,15 @@ OpenSSL's: on AlmaLinux 10 FIPS libssh allows `mlkem768x25519-sha256` and
 the OpenSSH server does not. The lists, and the OpenSSH client's, are shown
 and classified with the rest of the policy.
 
-**Botan 3.6** has ML-KEM but does not offer it unless the program using it
-asks, so it reads "unknown"; 3.7.0 and later offer it.
+**Botan and wolfSSL** read "unknown" even when they have ML-KEM, because of
+what a real handshake showed (against OpenSSL 3.5's server, December 2026).
+Botan 3.6 has ML-KEM but does not offer it unless the program using it asks.
+Botan 3.7 and later, and wolfSSL 5.8 built with ML-KEM, list ML-KEM among the
+groups they accept but send only a classical key share. A server that takes
+that share, as OpenSSL's does by default, agrees a classical exchange; ML-KEM
+is used only when the server insists on it or the program asks for it. wolfSSL
+built without ML-KEM, and the draft Kyber of 5.7 and earlier, cannot reach a
+server that requires ML-KEM at all, and read "no".
 
 **GnuTLS offers ML-KEM only when a setting asks for it.** Its default
 priorities in 3.8.8 to 3.8.14 name no ML-KEM group. Red Hat's and Fedora's
@@ -818,7 +825,7 @@ are not counted.
   OpenSSL, GnuTLS, NSS, Libgcrypt and libssh by version (Mbed TLS and
   Botan by whether their file holds ML-KEM or ML-DSA; wolfSSL by whether it was built
   with ML-KEM, a build option of 5.8.0 and later: the draft Kyber of earlier
-  releases does not count), chiefly on
+  releases does not count; both then read "unknown", see below), chiefly on
   whether they have ML-KEM; GnuTLS 3.8.8 or later also needs to have
   been built with ML-KEM (Red Hat's is, Debian 13's is not), which
   clavesight reads from the library file;

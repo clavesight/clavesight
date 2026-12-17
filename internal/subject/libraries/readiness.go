@@ -82,9 +82,23 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			}
 		case library.Name == "Botan" && library.UpstreamVersion != "" && !libfiles.AtLeast(library.UpstreamVersion, 3, 7, 0):
 			// Botan 3.6 has the ML-KEM groups, but its default policy
-			// leaves them out until 3.7.0 (source of 3.6.0 and 3.7.0).
+			// leaves them out until 3.7.0 (source of 3.6.0 and 3.7.0;
+			// a real handshake with 3.6.1 against a server that
+			// required ML-KEM failed, December 2026).
 			part.PostQuantum, part.Why = hostreport.ReadyUnknown,
 				"has ML-KEM, but offers it only if the program using it asks"
+		case library.Name == "Botan" || library.Name == "wolfSSL":
+			// Both list ML-KEM among their groups but send a classical key
+			// share, so a server that accepts that share (OpenSSL's default
+			// does) agrees a classical exchange; ML-KEM is used only with a
+			// server that insists on it (by asking for a retry) or a program
+			// that asks for it. Real handshakes against OpenSSL 3.5.10's
+			// s_server, December 2026: Botan 3.7.1 and 3.12.0 and wolfSSL
+			// 5.8.4 (built with ML-KEM) negotiated x25519 or P-256 with its
+			// default groups, and X25519MLKEM768 or SecP256r1MLKEM768 with
+			// one that allowed only ML-KEM.
+			part.PostQuantum, part.Why = hostreport.ReadyUnknown,
+				"has ML-KEM and lists it, but sends a classical key share first, so a server that accepts it (OpenSSL's default does) agrees no ML-KEM; it is used only with a server that insists, or a program that asks"
 		default:
 			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"
 			if inLibraryFolder && followsPolicy(report, library) {
