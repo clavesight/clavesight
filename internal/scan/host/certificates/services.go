@@ -48,6 +48,9 @@ type ServiceUse struct {
 	// Windows' own that has no program of its own (Remote Desktop).
 	Programs []string
 	Port     int
+	// Host is the host name a Windows SNI binding answers to, "" for a
+	// service that answers to any.
+	Host string
 }
 
 // serviceSpec says which lines of one service's configuration name its

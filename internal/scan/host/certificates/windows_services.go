@@ -39,6 +39,9 @@ type WindowsBinding struct {
 	Where      string // the registry key that says so
 	Thumbprint string // SHA-1, upper case hex
 	Port       int    // the port it listens on, if known
+	// Host is the host name of an SNI binding ("www.example.com" for
+	// "www.example.com:443"): the binding answers only to that name.
+	Host string
 }
 
 const (
@@ -71,12 +74,16 @@ func ReadWindowsServices(registry ServiceRegistry) []WindowsBinding {
 			if !found || len(hash) != sha1HashSize {
 				continue
 			}
-			bindings = append(bindings, WindowsBinding{
+			binding := WindowsBinding{
 				Service:    httpService(registry, key),
 				Where:      `HKLM\` + key,
 				Thumbprint: strings.ToUpper(hex.EncodeToString(hash)),
 				Port:       portOf(name),
-			})
+			}
+			if folder == "SslSniBindingInfo" {
+				binding.Host = hostOf(name)
+			}
+			bindings = append(bindings, binding)
 		}
 	}
 	return bindings
@@ -107,6 +114,12 @@ func portOf(name string) int {
 	return port
 }
 
+// hostOf takes the port off the end of an SNI binding's name and gives what
+// is left: "www.example.com:443" is "www.example.com".
+func hostOf(name string) string {
+	return name[:max(strings.LastIndex(name, ":"), 0)]
+}
+
 // AttachWindowsServices adds each binding to the certificate with that
 // thumbprint among the machine's own, and reports a binding whose
 // certificate is not among them.
@@ -135,7 +148,7 @@ func (r *Result) AttachWindowsServices(bindings []WindowsBinding) {
 			if own.Owner != "machine" || !strings.EqualFold(own.Thumbprint, binding.Thumbprint) {
 				continue
 			}
-			use := ServiceUse{Service: binding.Service, Config: binding.Where, Port: binding.Port}
+			use := ServiceUse{Service: binding.Service, Config: binding.Where, Port: binding.Port, Host: binding.Host}
 			own.Services = addService(own.Services, use)
 			attached = true
 		}

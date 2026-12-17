@@ -151,7 +151,7 @@ func DescribeIn(read *certificates.Result, now time.Time, container string) (des
 		}
 		entrySigns := []serviceSigns{}
 		for _, use := range own.Services {
-			entry.UsedBy = append(entry.UsedBy, hostreport.CertificateService{Service: use.Service, Config: use.Config})
+			entry.UsedBy = append(entry.UsedBy, hostreport.CertificateService{Service: use.Service, Config: use.Config, Host: use.Host})
 			entrySigns = append(entrySigns, serviceSigns{programs: use.Programs, port: use.Port})
 		}
 		key := entry.SHA256Fingerprint + "|" + own.Store + "|" + own.Owner + "|" + container

@@ -1332,7 +1332,12 @@ the first is left out. One that differs gets a row of its own, marked "for
 The names in the certificates that a running service uses (the host names
 the certificate lists) are tried on that service's ports too. This covers
 proxies whose configuration clavesight does not read, such as HAProxy, Traefik
-or Envoy, as long as the certificate files are found.
+or Envoy, as long as the certificate files are found. On Windows, the host
+names of IIS and other HTTP.sys bindings that use SNI (the "Require Server
+Name Indication" setting) are tried as well, even when the certificate is a
+wildcard one that does not list them. A binding without SNI has one
+certificate for its address and port whatever the name, so there is nothing
+more to find.
 
 Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
 names made from variables and IP addresses. The report lists what was skipped.

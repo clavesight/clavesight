@@ -188,3 +188,26 @@ func TestProbeServicesBySiteNameFromCertificates(t *testing.T) {
 		t.Errorf("skipped: %q", service.NamesSkipped)
 	}
 }
+
+// A Windows binding made for one host name is tried even when the
+// certificate (a wildcard one, say) does not list it.
+func TestProbeServicesByBindingHost(t *testing.T) {
+	_, port := startTwoSites(t)
+	// Windows' own listener is only connected to on well-known ports, which a
+	// test cannot bind, so a program stands in for it.
+	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
+	report := &hostreport.Report{
+		Machine: hostreport.Machine{HostName: "test-machine"},
+		Certificates: []hostreport.MachineCertificate{{
+			DNSNames: []string{"*.example.com"},
+			UsedBy: []hostreport.CertificateService{
+				{Service: "IIS (HTTP.sys)", Host: "old.example.com", Use: hostreport.UseListening, Ports: []int{port}},
+			},
+		}},
+	}
+	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Fatalf("want old.example.com to differ, got %+v (%+v)", service.Sites, service)
+	}
+}

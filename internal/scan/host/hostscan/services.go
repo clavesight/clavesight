@@ -80,6 +80,9 @@ func webNames(root string, certificates []hostreport.MachineCertificate) map[int
 			}
 			for _, port := range use.Ports {
 				entry(port).Add(certificate.DNSNames)
+				if use.Host != "" { // a binding made for one name
+					entry(port).Add([]string{use.Host})
+				}
 			}
 		}
 	}

@@ -72,6 +72,10 @@ type CertificateService struct {
 	Service string `json:"service"` // "nginx"
 	Config  string `json:"config"`  // the configuration file that names the certificate
 
+	// Host is the host name the service uses the certificate for, where it
+	// says (a Windows SNI binding); "" if it answers to any name.
+	Host string `json:"host,omitempty"`
+
 	// Use says whether the service was running when the scan was made
 	// (UseListening, UseRunning, UseNotSeen), and Ports the ports it
 	// listens on for other machines. "" if running programs were not

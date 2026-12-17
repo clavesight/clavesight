@@ -67,10 +67,10 @@ func TestWindowsServices(t *testing.T) {
 		t.Errorf("RDP: %+v", rdp)
 	}
 	web := got[`HKLM\`+httpKey+`\SslBindingInfo\0.0.0.0:443`]
-	if web.Service != "IIS (HTTP.sys)" || web.Port != 443 || web.Thumbprint != "AABBCCDDEEFF00112233445566778899AABBCCDD" {
+	if web.Service != "IIS (HTTP.sys)" || web.Port != 443 || web.Host != "" || web.Thumbprint != "AABBCCDDEEFF00112233445566778899AABBCCDD" {
 		t.Errorf("IIS: %+v", web)
 	}
-	if sni := got[`HKLM\`+httpKey+`\SslSniBindingInfo\www.example.test:8443`]; sni.Service != "HTTP.sys binding" || sni.Port != 8443 {
+	if sni := got[`HKLM\`+httpKey+`\SslSniBindingInfo\www.example.test:8443`]; sni.Service != "HTTP.sys binding" || sni.Port != 8443 || sni.Host != "www.example.test" {
 		t.Errorf("SNI: %+v", sni)
 	}
 
