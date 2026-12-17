@@ -1339,6 +1339,11 @@ wildcard one that does not list them. A binding without SNI has one
 certificate for its address and port whatever the name, so there is nothing
 more to find.
 
+Some servers turn away any name they have no site for, and give no answer to
+a connection without a name that matches. When the first connection is
+refused, clavesight takes the first of the names it knows that is answered as
+the port's answer, and compares the others with it.
+
 Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
 names made from variables and IP addresses. The report lists what was skipped.
 Sites in containers are not read this way. For a server on another machine,

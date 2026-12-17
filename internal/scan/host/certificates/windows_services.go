@@ -31,6 +31,8 @@ type ServiceRegistry interface {
 	Binary(key, name string) (value []byte, found bool)
 	// Number reads a REG_DWORD value.
 	Number(key, name string) (value uint32, found bool)
+	// Text reads a REG_SZ value.
+	Text(key, name string) (value string, found bool)
 }
 
 // WindowsBinding is a service's use of a certificate, named by thumbprint.
@@ -70,6 +72,12 @@ func ReadWindowsServices(registry ServiceRegistry) []WindowsBinding {
 		parent := httpKey + `\` + folder
 		for _, name := range registry.SubKeys(parent) {
 			key := parent + `\` + name
+			// Current Windows names an SNI binding by a GUID and keeps its
+			// host name and port in a value; older ones used them as the
+			// key's name.
+			if text, found := registry.Text(key, "HostnamePort"); found {
+				name = text
+			}
 			hash, found := registry.Binary(key, "SslCertHash")
 			if !found || len(hash) != sha1HashSize {
 				continue

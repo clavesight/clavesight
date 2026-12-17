@@ -53,6 +53,16 @@ func (r rootRegistry) Number(key, name string) (uint32, bool) {
 	return uint32(value), err == nil
 }
 
+func (r rootRegistry) Text(key, name string) (string, bool) {
+	k, ok := r.open(key)
+	if !ok {
+		return "", false
+	}
+	defer k.Close()
+	value, _, err := k.GetStringValue(name)
+	return value, err == nil
+}
+
 // ReadSystem reads this machine's own certificates, and those of every
 // user whose profile is loaded (logged on, or with a program running).
 func ReadSystem() *Result {

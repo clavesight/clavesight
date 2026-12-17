@@ -45,10 +45,10 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	names := webNames(root, report.Certificates)
 	for i := range check.Services {
 		if service := &check.Services[i]; service.NotChecked == "" {
-			probeService(service, report.Machine.HostName, pol)
+			refused := probeService(service, report.Machine.HostName, pol)
 			if web := names[service.Port]; web != nil {
 				service.NamesSkipped = web.Skipped
-				probeSites(service, web.Names, report.Machine.HostName, pol)
+				probeSites(service, web.Names, report.Machine.HostName, refused, pol)
 			}
 		}
 	}
@@ -90,15 +90,26 @@ func webNames(root string, certificates []hostreport.MachineCertificate) map[int
 }
 
 // probeSites connects to a port again for each name its web server answers
-// to, and keeps the answers that differ from the default's. A port whose
-// default did not answer is left alone: there is nothing to compare with.
-// already is the name the default was asked with.
-func probeSites(service *hostreport.Service, names []string, already string, pol *policy.Policy) {
-	if service.TLS == nil {
+// to, and keeps the answers that differ from the default's. already is the
+// name the default was asked with.
+//
+// A server that serves only the sites it has names for (IIS with only SNI
+// bindings, nginx with ssl_reject_handshake) turns the default away. Then
+// refused is set: the first name that is answered takes the default's place,
+// and the others are compared with it. A port that did not answer for any
+// other reason, such as one that does not speak TLS, is left alone.
+func probeSites(service *hostreport.Service, names []string, already string, refused bool, pol *policy.Policy) {
+	if service.TLS == nil && !refused {
 		return
 	}
+	original := service.NotChecked
 	for _, name := range names {
-		if name == already { // the default's answer was for this name
+		if name == already { // the default was asked with this name
+			continue
+		}
+		if service.TLS == nil {
+			service.NotChecked = ""
+			probeNamed(service, name, pol)
 			continue
 		}
 		other := *service
@@ -107,6 +118,9 @@ func probeSites(service *hostreport.Service, names []string, already string, pol
 		if other.TLS != nil && !sameAnswer(service.TLS, other.TLS) {
 			service.Sites = append(service.Sites, hostreport.SiteResult{Name: name, TLS: other.TLS})
 		}
+	}
+	if service.TLS == nil { // no name got an answer either: the first reason stands
+		service.NotChecked = original
 	}
 }
 
@@ -126,21 +140,23 @@ func sameAnswer(a, b *tlsreport.Report) bool {
 
 // probeService scans one port. The machine's name is sent as the server
 // name first, as some servers answer only to a name, and if that gets
-// nowhere the scan is made again without one.
-func probeService(service *hostreport.Service, hostName string, pol *policy.Policy) {
+// nowhere the scan is made again without one. refused says the port did not
+// answer either way (as opposed to answering, or not being TLS).
+func probeService(service *hostreport.Service, hostName string, pol *policy.Policy) (refused bool) {
 	// failure is why the first attempt got nowhere: the second, without a
 	// name, can fail only because it has none.
 	var failure string
 	for _, name := range []string{hostName, ""} {
 		done, why := attempt(service, name, pol)
 		if done {
-			return
+			return false
 		}
 		if failure == "" {
 			failure = why
 		}
 	}
 	service.NotChecked = failure
+	return true
 }
 
 // probeNamed scans one port with one server name, and records what it

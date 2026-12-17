@@ -2,6 +2,7 @@ package hostscan
 
 import (
 	"crypto/tls"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -209,5 +210,53 @@ func TestProbeServicesByBindingHost(t *testing.T) {
 	service := report.ServiceCheck.Services[0]
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Fatalf("want old.example.com to differ, got %+v (%+v)", service.Sites, service)
+	}
+}
+
+// A server that turns away any name it does not have a site for (IIS with
+// only SNI bindings) is seen through the names from the certificates: the
+// first that is answered stands for the port, and the next is compared.
+func TestProbeServicesRefusingDefault(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	server.TLS = &tls.Config{
+		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+			switch hello.ServerName {
+			case "a.example.com":
+				return nil, nil
+			case "b.example.com":
+				other := server.TLS.Clone()
+				other.GetConfigForClient, other.MaxVersion = nil, tls.VersionTLS12
+				return other, nil
+			}
+			return nil, errors.New("no site for this name")
+		},
+	}
+	server.StartTLS()
+	defer server.Close()
+	_, portText, _ := net.SplitHostPort(server.Listener.Addr().String())
+	port, _ := strconv.Atoi(portText)
+
+	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
+	report := &hostreport.Report{
+		Machine: hostreport.Machine{HostName: "test-machine"},
+		Certificates: []hostreport.MachineCertificate{{
+			DNSNames: []string{"a.example.com", "b.example.com"},
+			UsedBy:   []hostreport.CertificateService{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
+		}},
+	}
+	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if service.TLS == nil || service.NotChecked != "" || service.TLS.ServerNameSent != "a.example.com" {
+		t.Fatalf("the first name should stand for the port: %+v", service)
+	}
+	if len(service.Sites) != 1 || service.Sites[0].Name != "b.example.com" {
+		t.Errorf("sites: %+v", service.Sites)
+	}
+
+	// With no names to try, the refusal is what is reported.
+	report.Certificates = nil
+	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	if service := report.ServiceCheck.Services[0]; service.TLS != nil || service.NotChecked == "" {
+		t.Errorf("without names: %+v", service)
 	}
 }

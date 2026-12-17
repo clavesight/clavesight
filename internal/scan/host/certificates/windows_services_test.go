@@ -30,6 +30,11 @@ func (r serviceRegistry) Binary(key, name string) ([]byte, bool) {
 	return value, found
 }
 
+func (r serviceRegistry) Text(key, name string) (string, bool) {
+	value, found := r[key+"|"+name]
+	return string(value), found
+}
+
 func (r serviceRegistry) Number(key, name string) (uint32, bool) {
 	value, found := r[key+"|"+name]
 	if !found {
@@ -53,13 +58,16 @@ func TestWindowsServices(t *testing.T) {
 		httpKey + `\SslBindingInfo\0.0.0.0:443|AppId`:                    iis,
 		httpKey + `\SslSniBindingInfo\www.example.test:8443|SslCertHash`: webHash,
 		httpKey + `\SslBindingInfo\[::]:5986|SslCertHash`:                rdpHash[:19], // too short: not a hash
+		// Current Windows names an SNI binding by a GUID.
+		httpKey + `\SslSniBindingInfo\{91c5cde0-f568}|SslCertHash`:  webHash,
+		httpKey + `\SslSniBindingInfo\{91c5cde0-f568}|HostnamePort`: []byte("old.example.test:9443"),
 	}
 	bindings := ReadWindowsServices(registry)
 	got := map[string]WindowsBinding{}
 	for _, b := range bindings {
 		got[b.Where] = b
 	}
-	if len(bindings) != 3 {
+	if len(bindings) != 4 {
 		t.Fatalf("%d bindings: %+v", len(bindings), bindings)
 	}
 	rdp := got[`HKLM\`+rdpKey]
@@ -74,6 +82,10 @@ func TestWindowsServices(t *testing.T) {
 		t.Errorf("SNI: %+v", sni)
 	}
 
+	if guid := got[`HKLM\`+httpKey+`\SslSniBindingInfo\{91c5cde0-f568}`]; guid.Port != 9443 || guid.Host != "old.example.test" {
+		t.Errorf("SNI named by a GUID: %+v", guid)
+	}
+
 	// Attaching: a machine certificate gets the services; a binding with no
 	// certificate is a problem; a user's certificate is not used.
 	result := &Result{Certificates: []Own{
@@ -81,7 +93,7 @@ func TestWindowsServices(t *testing.T) {
 		{Owner: "user S-1-5-21-1", Thumbprint: "0102030405060708090A0B0C0D0E0F1011121314"},
 	}}
 	result.AttachWindowsServices(bindings)
-	if n := len(result.Certificates[0].Services); n != 2 {
+	if n := len(result.Certificates[0].Services); n != 3 {
 		t.Errorf("the web certificate has %d services: %+v", n, result.Certificates[0].Services)
 	}
 	if len(result.Certificates[1].Services) != 0 {
