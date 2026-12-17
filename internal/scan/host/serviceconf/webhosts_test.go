@@ -1,0 +1,140 @@
+package serviceconf
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// describe gives each port as "443: a.example.com b.example.com | skipped: why; why".
+func describe(ports []WebPort) []string {
+	got := []string{}
+	for _, p := range ports {
+		text := fmt.Sprintf("%d: %s", p.Port, strings.Join(p.Names, " "))
+		if len(p.Skipped) > 0 {
+			text += " | skipped: " + strings.Join(p.Skipped, "; ")
+		}
+		got = append(got, text)
+	}
+	return got
+}
+
+func TestWebHostsNginx(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/nginx/nginx.conf", `
+events { }
+http {
+    include /etc/nginx/conf.d/*.conf;
+    server {
+        listen 80;
+        server_name plain.example.com;
+    }
+    server {
+        listen 443 ssl http2;
+        listen [::]:443 ssl http2;
+        server_name www.example.com example.com;
+        location / { root /srv; }
+    }
+}
+stream {
+    server {
+        listen 993 ssl;
+        server_name imap.example.com;
+    }
+}
+`)
+	write(t, root, "/etc/nginx/conf.d/shop.conf", `
+server {
+    listen 192.0.2.1:443 ssl;
+    server_name shop.example.com .example.org ~^(?<n>.+)\.example\.net$ *.cdn.example.com $host 203.0.113.9 _;
+}
+server {
+    listen 8443 ssl;
+    listen 8080;
+}
+server {
+    listen unix:/run/nginx.sock ssl;
+    server_name hidden.example.com;
+}
+`)
+	// The conf.d file is included at the top of http, so its sites come first.
+	want := []string{
+		"443: shop.example.com example.org www.example.com example.com | skipped: a name that is a regular expression; a wildcard name; a name made from a variable; an IP address, which cannot be sent as a name",
+		"8443: ",
+	}
+	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+func TestWebHostsApache(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/apache2/apache2.conf", "IncludeOptional sites-enabled/*.conf\n")
+	write(t, root, "/etc/apache2/sites-enabled/a.conf", `
+<VirtualHost *:80>
+    ServerName plain.example.com
+</VirtualHost>
+<VirtualHost *:443>
+    ServerName www.example.com:443
+    ServerAlias example.com Shop.Example.com
+    SSLEngine on
+</VirtualHost>
+<VirtualHost _default_:443 [::]:443>
+    ServerName www.example.com
+</VirtualHost>
+<VirtualHost 192.0.2.1:8443>
+    ServerName alt.example.com
+    SSLEngine on
+</VirtualHost>
+<VirtualHost 192.0.2.1:9000>
+    ServerName nossl.example.com
+</VirtualHost>
+`)
+	want := []string{
+		"443: www.example.com example.com shop.example.com",
+		"8443: alt.example.com",
+	}
+	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestWebHostsLimit: only the first names on a port are given, and that is
+// said.
+func TestWebHostsLimit(t *testing.T) {
+	root := t.TempDir()
+	names := []string{}
+	for i := 0; i < 15; i++ {
+		names = append(names, fmt.Sprintf("h%d.example.com", i))
+	}
+	write(t, root, "/etc/nginx/nginx.conf", "http {\nserver {\nlisten 443 ssl;\nserver_name "+strings.Join(names, " ")+";\n}\n}\n")
+	ports := WebHosts(root)
+	if len(ports) != 1 || len(ports[0].Names) != maxWebNames || ports[0].Names[0] != "h0.example.com" ||
+		!strings.Contains(strings.Join(ports[0].Skipped, ";"), "more than 10 names") {
+		t.Errorf("got %+v", ports)
+	}
+}
+
+func TestWebHostsNothing(t *testing.T) {
+	if got := WebHosts(t.TempDir()); len(got) != 0 {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// FuzzWebHosts checks that no configuration file makes reading the names
+// crash or hang.
+func FuzzWebHosts(f *testing.F) {
+	f.Add("http {\nserver {\nlisten 443 ssl;\nserver_name a b ~c;\n}\n}\n", "<VirtualHost *:443>\nServerName a\n</VirtualHost>\n")
+	f.Add("http { server { listen [::]:99999 ssl; listen :; listen unix:; server_name }}}", "<VirtualHost>\n<VirtualHost :>\nServerName [::\n")
+	f.Fuzz(func(t *testing.T, nginx, apache string) {
+		root := t.TempDir()
+		write(t, root, "/etc/nginx/nginx.conf", nginx)
+		write(t, root, "/etc/apache2/apache2.conf", apache)
+		for _, port := range WebHosts(root) {
+			if len(port.Names) > maxWebNames || port.Port <= 0 || port.Port >= 65536 {
+				t.Fatalf("bad result %+v", port)
+			}
+		}
+	})
+}
