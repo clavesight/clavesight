@@ -62,6 +62,19 @@ var helloRetryRequestRandom = []byte{
 // the connection. For a probe, this simply means "not supported".
 var errRefused = errors.New("server refused the handshake")
 
+// alertUnrecognizedName is the TLS alert a server sends when it needs a
+// server name (SNI) it knows, as nginx does with ssl_reject_handshake.
+const alertUnrecognizedName = 112
+
+// alertError is errRefused with the description of the alert the server sent.
+type alertError struct{ description byte }
+
+func (e *alertError) Error() string {
+	return fmt.Sprintf("%v (TLS alert %d)", errRefused, e.description)
+}
+
+func (e *alertError) Is(target error) bool { return target == errRefused }
+
 // errNotTLS means the server answered with something that is not TLS, such
 // as a plain-text greeting.
 var errNotTLS = errors.New("the server did not reply with TLS")
@@ -143,7 +156,11 @@ func readServerResponse(conn net.Conn) (*serverResponse, error) {
 
 		switch recordType {
 		case recordAlert:
-			return nil, errRefused
+			description := byte(0)
+			if len(payload) >= 2 {
+				description = payload[1]
+			}
+			return nil, &alertError{description: description}
 		case recordChangeCipherSpec:
 			continue // a compatibility message with no content; skip it
 		case recordHandshake:

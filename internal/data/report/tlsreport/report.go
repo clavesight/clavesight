@@ -30,6 +30,11 @@ type Report struct {
 	// bytes. It lets the caller see what the server really speaks. It is not
 	// part of the report's output.
 	PlainTextStart []byte `json:"-"`
+
+	// AnsweredWithAlert is set when the server answered a hello with a TLS
+	// alert: it speaks TLS, even if it refused everything. Not part of the
+	// report's output.
+	AnsweredWithAlert bool `json:"-"`
 }
 
 // VersionReport says whether one TLS version is supported.

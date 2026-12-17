@@ -87,6 +87,13 @@ type Scanner struct {
 	// when a server answered with something that is not TLS (a greeting).
 	sawSilence, plainText bool
 
+	// unrecognizedName is set when a server refused a handshake with the
+	// alert that asks for a server name it knows.
+	unrecognizedName bool
+
+	// sawAlert is set when any probe was answered with a TLS alert.
+	sawAlert bool
+
 	// plainStart is what the server's text answer began with.
 	plainStart []byte
 
@@ -159,8 +166,14 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		if s.Datagram {
 			s.addProblem("the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
 				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
-		} else if s.plainText && bytes.HasPrefix(s.plainStart, []byte("HTTP/")) || !s.plainText && s.speaksPlainHTTP() {
+		} else if s.unrecognizedName {
+			s.addProblem("the server refused every handshake with an \"unrecognized name\" alert: it needs a server name it knows. " +
+				"Scanning by IP address sends none, so give the name with -sni")
+		} else if plain, httpsOnly := s.plainOrHTTPSOnly(); plain {
 			s.addProblem(PlainHTTPProblem)
+		} else if httpsOnly {
+			s.addProblem("the server did not accept any TLS handshake, yet its web server says this port is for HTTPS: " +
+				"it may need a server name (-sni), a client certificate, or settings clavesight does not offer")
 		} else if s.plainText {
 			s.addProblem(fmt.Sprintf("the server answered with text, not TLS (%q): it starts in plain text, so choose "+
 				"the protocol with -protocol", s.plainStart))
@@ -179,6 +192,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		// Nothing more to learn: every later step would fail the same way,
 		// each after a wait. The caller may go on from what the server said.
 		report.PlainTextStart = s.plainStart
+		report.AnsweredWithAlert = s.sawAlert
 		report.Problems = s.problems
 		return report
 	}
@@ -298,6 +312,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		"Only the cipher suites, groups and signature schemes clavesight knows about are tested; anything else the server supports is not shown.",
 		"SSL 2.0 and SSL 3.0 are not tested.")
 
+	report.AnsweredWithAlert = s.sawAlert
 	report.Problems = s.problems
 	if report.Problems == nil {
 		report.Problems = []string{}
@@ -339,6 +354,15 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 		}
 	}
 	return supported, answers
+}
+
+// plainOrHTTPSOnly asks (see speaksPlainHTTP) unless a text answer has told
+// already: an HTTP reply to a TLS probe is plain HTTP.
+func (s *Scanner) plainOrHTTPSOnly() (plain, httpsOnly bool) {
+	if s.plainText {
+		return bytes.HasPrefix(s.plainStart, []byte("HTTP/")), false
+	}
+	return s.speaksPlainHTTP()
 }
 
 // notePlainText remembers that a server answered with text, and what it
@@ -396,6 +420,11 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 	if err != nil {
 		s.sawSilence = s.sawSilence || isSilence(err)
 		s.notePlainText(err)
+		var alert *alertError
+		if errors.As(err, &alert) {
+			s.sawAlert = true
+			s.unrecognizedName = s.unrecognizedName || alert.description == alertUnrecognizedName
+		}
 		return false, nil
 	}
 	// The server may answer with an older version than we asked for.

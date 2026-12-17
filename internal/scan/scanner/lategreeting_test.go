@@ -70,3 +70,35 @@ func TestScanPlainHTTPIsNotWaitedOn(t *testing.T) {
 		t.Errorf("took %v: the server was waited on for a greeting", took)
 	}
 }
+
+// A server that answers a TLS hello with an alert speaks TLS, and is not
+// waited on for a greeting.
+func TestScanRefusingTLSServerIsNotWaitedOn(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				buffer := make([]byte, 2048)
+				if n, _ := conn.Read(buffer); n > 0 && buffer[0] == 0x16 {
+					_, _ = conn.Write([]byte{0x15, 0x03, 0x03, 0x00, 0x02, 0x02, 112}) // unrecognized name
+				}
+			}()
+		}
+	}()
+	host, port, _ := net.SplitHostPort(listener.Addr().String())
+	started := time.Now()
+	_, _ = Scan(Options{Host: host, Port: port, Protocol: ProtocolAuto, Timeout: 200 * time.Millisecond,
+		RedirectCheck: RedirectOff, QUICCheck: QUICCheckOff})
+	if took := time.Since(started); took > 10*time.Second {
+		t.Errorf("took %v: a TLS server was waited on for a greeting", took)
+	}
+}

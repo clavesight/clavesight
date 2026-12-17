@@ -583,6 +583,7 @@ const lateGreetingWait = 30 * time.Second
 func retryOnLateGreeting(report *netreport.Server, options Options, address string) error {
 	if report.ProtocolDetection != silentDetection || report.Protocol != ProtocolTLS ||
 		report.StartTLS != "" || report.TLS == nil || acceptedAnyVersion(report.TLS) ||
+		report.TLS.AnsweredWithAlert || // it speaks TLS, and refused
 		slices.Contains(report.TLS.Problems, tlsscan.PlainHTTPProblem) { // a web server does not greet
 		return nil
 	}
