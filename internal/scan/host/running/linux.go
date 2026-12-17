@@ -12,6 +12,7 @@ package running
 // /proc/net/udp and udp6 the UDP sockets bound to a port.
 
 import (
+	"archive/zip"
 	"bufio"
 	"encoding/hex"
 	"errors"
@@ -157,7 +158,11 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 	process.Ports, process.Addresses, process.UDPPorts = portsOf(folder+"/fd", listening, receiving)
 	if len(process.Ports) > 0 && strings.HasPrefix(filepath.Base(process.Program), "java") {
 		// Only a Java program that listens is worth reading the command line of.
-		process.Application, process.Home = javaApplication(readCommand(folder + "/cmdline"))
+		command := readCommand(folder + "/cmdline")
+		if process.Application, process.Home = javaApplication(command); process.Application == "" {
+			// "java -jar app.jar": the jar's manifest says what it is.
+			process.Application, process.Home = applicationOfClasses(jarClasses(folder, command))
+		}
 	}
 	result.Processes = append(result.Processes, process)
 }
@@ -351,4 +356,45 @@ func portsOf(folder string, listening, receiving map[string]socket) ([]int, map[
 	slices.Sort(ports)
 	slices.Sort(udp)
 	return ports, addresses, udp
+}
+
+// maxManifest is the most of a jar's manifest that is read.
+const maxManifest = 64 << 10
+
+// jarClasses reads the classes the jar named after -jar in a command line
+// starts from. The jar is looked for as the process sees it: a relative name
+// from its working folder, inside its own root (so a container's jar is read).
+// The name is made safe first, so a ".." in it cannot lead out of them.
+func jarClasses(folder string, args []string) []string {
+	jar := jarArgument(args)
+	if jar == "" {
+		return nil
+	}
+	var file string
+	if strings.HasPrefix(jar, "/") {
+		file = folder + "/root" + filepath.Clean(jar)
+	} else {
+		file = folder + "/cwd" + filepath.Clean("/"+jar)
+	}
+	archive, err := zip.OpenReader(file)
+	if err != nil {
+		return nil
+	}
+	defer archive.Close()
+	for _, entry := range archive.File {
+		if entry.Name != "META-INF/MANIFEST.MF" {
+			continue
+		}
+		handle, err := entry.Open()
+		if err != nil {
+			return nil
+		}
+		defer handle.Close()
+		data, err := io.ReadAll(io.LimitReader(handle, maxManifest))
+		if err != nil {
+			return nil
+		}
+		return manifestClasses(string(data))
+	}
+	return nil
 }

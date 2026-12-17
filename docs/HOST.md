@@ -1365,15 +1365,18 @@ are the machine's own. A container that cannot be reached from the machine
 (Podman without root, for example) is listed as not checked.
 
 **Java web servers.** A Java program is only "java" to the system, so
-clavesight reads the command line of those that listen, to tell Tomcat, Jetty
-and WildFly, and keeps only the kind of server and its home folder (the
+clavesight reads the command line of those that listen, to tell Tomcat, Jetty,
+WildFly, Spring Boot, Quarkus (which Keycloak is built on), Elasticsearch and
+OpenSearch, and keeps only the kind of server and its home folder (the
 command line can hold passwords, and is not kept). A recognised server is
 connected to on each of its ports, and shows as "java: Tomcat" in the table.
 For Tomcat, `conf/server.xml` in its home folder gives the TLS connectors
 and the `hostName` of each `SSLHostConfig`, tried as site names. Other Java
-programs, such as Kafka or JMX, are not connected to. Jetty and WildFly are
-recognised but their configuration is not read yet, and neither are Spring
-Boot's applications. A Java server behind a proxy usually listens for plain
+programs, such as Kafka or JMX, are not connected to. Spring Boot is told
+from a `-jar` file's manifest (its launcher class), looked for as the program
+sees it, so a jar in a container is found. Only Tomcat's configuration is
+read: the others are connected to on their ports, but their own settings are
+not compared yet. A Java server behind a proxy usually listens for plain
 HTTP: that port is reported as not TLS.
 
 Not read: sites that Traefik gets from Docker labels or Kubernetes
