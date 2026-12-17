@@ -131,33 +131,34 @@ These are the options of the network scan (`clavesight net`, or just
 | `-protocol name` | The protocol to scan (default `auto`). See [Protocols](SERVERS.md#protocols). |
 | `-sni name` | TLS only: the server name to send, and the domain for XMPP (default: the host given, unless it is an IP address). |
 | `-timeout 5s` | How long to wait for each connection and reply. In a list of targets, `timeout=30s` on a line gives that server its own. |
-| `-format name` | How to print the report: `text` (the default), `json`, `cbom` (a CycloneDX 1.7 CBOM), `markdown` or `html` (one web page), for a scan report, a client report (`-listen`), a host report (`clavesight host`) or, with `-from`, the readiness report, which can also be `csv` (for a spreadsheet). With `markdown` or `html`, several targets or clients make one document or page, with an overview first. |
-| `-compact` | With `-format json` or `-format cbom`: one line instead of indented. |
+| `-report name` | Print the full report instead of the summary: `text`, `json`, `cbom` (a CycloneDX 1.7 CBOM), `markdown` or `html` (one web page), for a scan report, a client report (`-listen`), a host report (`clavesight host`) or, with `-from`, the readiness report, which can also be `csv` (for a spreadsheet). With `markdown` or `html`, several targets or clients make one document or page, with an overview first. |
+| `-compact` | With `-report json` or `-report cbom`: one line instead of indented. |
 | `-policy file` | Classify with this policy file instead of the built-in one. |
 | `-write-policy` | Print the built-in policy and stop. |
 | `-version` | Print the version and stop (it must be the only argument). |
-| `-check-policy file` | With `-policy`: list the rules of the policy file that decided nothing for the results in this file (written with `-save`). |
+| `-check-policy file` | With `-policy`: list the rules of the policy file that decided nothing for the results in this file (a results file). |
 | `-redirect-check` | TLS only: make the web request that finds HTTPS redirects: `auto` (the default: only on usual web ports such as 443 and 8443), `on` (every port) or `off` (never). In a list of targets, `redirect-check=on` on a line gives that server its own. |
 | `-follow-redirects` | TLS only: also scan where the server redirects HTTPS visitors, within the same domain (up to 3 redirects). Also lets the QUIC service an `Alt-Svc` header places on another server in the same domain be scanned. |
 | `-quic-check` | TLS only: if the web request finds that the server advertises HTTP/3, scan its QUIC service too: `on` (the default) or `off`. In a list of targets, `quic-check=off` on a line leaves it out for that server. See [HTTP/3](SERVERS.md#http3). |
 | `-targets file` | Scan every target in this list. `-` reads standard input. For nmap's output, convert it first with `clavesight nmap-to-list`. |
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
-| `-save file` | Add each report to the end of this results file. |
-| `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report, or with `-format cbom` one CBOM of everything. |
-| `-target name` | With `-from`: the full report of this one server, client or machine, in any `-format` but csv, instead of the readiness report. |
+| `-save file` | The results file every scan is added to (default `clavesight.jsonl` in the current folder). `none` saves nothing; `-` writes the results to standard output as JSON Lines, which cannot be combined with `-report`. |
+| `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report (as text unless `-report` says otherwise), or with `-report cbom` one CBOM of everything. |
+| `-target name` | With `-from`: the full report of this one server, client or machine, in any `-report` but csv, instead of the readiness report. |
 | `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. In a list of targets, `openvpn-key=file` on a line gives that server its own. |
-| `-site name` | With `-save`: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
-| `-machine name` | With `-save`: save this name as the machine, instead of the detected one. |
+| `-site name` | With a scan: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
+| `-machine name` | Save this name as the machine, instead of the detected one. |
 | `-listen address` | Listening mode: wait for clients on this address, for example `:8443`. |
 | `-count 1` | With `-listen`: how many clients to report on (`0` = until Ctrl-C). |
 
 `clavesight -h` prints the same list.
 
 A flag that would do nothing is treated as a mistake, not ignored:
-`-compact` without `-format json` or `-format cbom`, `-count` without `-listen`, and
-`-parallel` without `-targets` stop with exit code 2. `-save` (and
-`host -save`) also stops with exit code 2, before any scanning, if the
-results file cannot be written.
+`-compact` without `-report json` or `-report cbom`, `-count` without `-listen`, and
+`-parallel` without `-targets` stop with exit code 2, and so does a results
+file that cannot be written, before any scanning (name another with
+`-save`, or use `-save none`). The old name of `-report`, `-format`, stops
+with a message that says so.
 
 **Exit codes:**
 

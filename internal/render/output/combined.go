@@ -3,7 +3,7 @@ package output
 // This file writes several reports as one web page or one Markdown
 // document: the servers of a targets list (clavesight -targets), or the
 // clients seen in listening mode (clavesight -listen -count 5). It is
-// only used for -format html and markdown; the text report just prints one
+// only used for -report html and markdown; the text report just prints one
 // report after another, and JSON has one document per report.
 //
 // The document starts with a title and an overview table: one row per

@@ -8,7 +8,7 @@ import (
 )
 
 // Report is the result of scanning one machine. Its JSON form is what
-// "clavesight host -format json" prints and what the results file stores.
+// "clavesight host -report json" prints and what the results file stores.
 type Report struct {
 	// Verdicts is what the policy says about this report. The policy makes
 	// it and never changes the report itself; the writers read both.

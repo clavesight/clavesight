@@ -188,7 +188,7 @@ func firstFewCertificates(lines []string) []string {
 		return lines
 	}
 	kept := slices.Clone(lines[:maxCertificateLines])
-	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with -format csv, html or json)", len(lines)-maxCertificateLines))
+	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with -report csv, html or json)", len(lines)-maxCertificateLines))
 }
 
 // shortenedReasons leaves out all but the first few of a kind the finders
@@ -220,7 +220,7 @@ func shortenCrowd(reasons []string, crowded subject.Crowded) []string {
 		kept = append(kept, reason)
 	}
 	if more := count - limit; more > 0 {
-		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more %s (all are listed with -format csv, html or json)", more, plural))
+		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more %s (all are listed with -report csv, html or json)", more, plural))
 	}
 	return kept
 }

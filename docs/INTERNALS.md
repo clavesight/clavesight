@@ -490,8 +490,9 @@ and covers a service that is stopped.
 
 ## Results, history and the CBOM
 
-- **Results file:** `-save results.jsonl` adds each report as one JSON
-  line. Network scans, client reports and host scans from many machines can
+- **Results file:** every scan adds each report as one JSON line to
+  `clavesight.jsonl` (or the file `-save` names), and prints only a summary
+  unless `-report` asks for the full report. Network scans, client reports and host scans from many machines can
   share one file, so it becomes a history of the environment.
 - **Machines and sites:** reports are told apart by machine and by
   `-site`, so private addresses reused in different networks do not get

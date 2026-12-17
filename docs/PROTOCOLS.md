@@ -110,14 +110,14 @@ reports a failed connection. `-count` sets how many clients to wait for
 `mysql`, `mssql`, `xmpp`; the newer `xmpp-server`, `nntp`, `managesieve`,
 `irc` and `lmtp` are for scanning servers only).
 
-With `-save results.jsonl`, each client's report is added to the
-results file, like a server's, and appears in the environment CBOM built
+Each client's report is added to the
+results file (`clavesight.jsonl`, or the file `-save` names), like a server's, and appears in the environment CBOM built
 with `-from`. Each client is kept apart by the machine that listened, so
 the same client seen by listeners on two machines counts twice. `-site
 london` also records the network the listener was in, as for server
 scans: clients with reused private addresses at two sites (10.0.0.5 in
 London and 10.0.0.5 in Leeds) are then kept apart, and `-from
-results.jsonl -site london -format cbom` includes only that site's clients and
+results.jsonl -site london -report cbom` includes only that site's clients and
 servers. For example: `clavesight -listen :8443 -count 0 -site london
 -save results.jsonl`.
 
@@ -189,7 +189,7 @@ Points to bear in mind:
   report says nothing about which certificates the client trusts or how it
   checks them.
 - **One client at a time.** Clients are handled in the order they connect;
-  others wait a few seconds in the queue. With `-format json` or `-format cbom`, each
+  others wait a few seconds in the queue. With `-report json` or `-report cbom`, each
   client gets its own JSON document (one line each with `-compact`).
 
 ## Should work: TLS from the first byte, but not specifically tested
@@ -281,7 +281,7 @@ A scan can come back incomplete, and a missing result is not always a "no": see 
   UDP 443, 500, 4500 and 1194; ports and services of printers and of
   industrial and medical equipment are commented out for review; tested
   with nmap 7.95), `-save results.jsonl` keeps every report from every run as one
-  line each, and `-from results.jsonl -format cbom` builds one CycloneDX CBOM of
+  line each, and `-from results.jsonl -report cbom` builds one CycloneDX CBOM of
   the newest result for each server and client. Tested with a list of
   three nginx servers, an OpenSSH server and an unreachable target, plus a
   client from listening mode; the environment CBOM validates against

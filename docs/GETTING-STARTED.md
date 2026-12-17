@@ -29,9 +29,21 @@ Put your own server's name and port in place of `example.com 443`. Mail,
 database, directory, remote desktop, SSH and VPN ports work too: clavesight
 usually works out the protocol itself.
 
+Every scan is saved to a file called `clavesight.jsonl` in the folder you are
+in, and clavesight prints a short summary. The file is the real result: each
+scan adds a line to it, so it becomes a history you can report on later.
+Use `-save results.jsonl` to choose another file, or `-save none` to keep
+nothing.
+
 ## 3. Read the answer
 
-Two lines near the top give the answer:
+The summary has two lines:
+
+```text
+example.com port 443 (TLS)
+  Harvest now, decrypt later: exposed (no post-quantum key exchange)
+  Post-quantum status:        not yet (no post-quantum key exchange)
+```
 
 - **Harvest now, decrypt later:** can traffic recorded today be read once
   there is a large quantum computer? *Protected* means the server offers a
@@ -42,15 +54,22 @@ Two lines near the top give the answer:
   account as well. Few servers can be *PQC safe* yet, because public
   certificate authorities do not issue post-quantum certificates.
 
-Below them, each thing the server accepts is marked **recommended**,
-**acceptable** or **non-compliant**, with the reason. The built-in policy
-judges RSA and elliptic curves as non-compliant, because a quantum computer
-breaks them. If that is too strict for you, [change the policy](POLICIES.md).
+For the reasons behind them, print the full report by adding `-report text`:
+
+```sh
+./clavesight -report text example.com 443
+```
+
+Below the same two lines, each thing the server accepts is marked
+**recommended**, **acceptable** or **non-compliant**, with the reason. The
+built-in policy judges RSA and elliptic curves as non-compliant, because a
+quantum computer breaks them. If that is too strict for you,
+[change the policy](POLICIES.md).
 
 For a page that is easier to read and to send to others:
 
 ```sh
-./clavesight -format html example.com 443 > example.html
+./clavesight -report html example.com 443 > example.html
 ```
 
 [This example report](examples/server-report.md) shows a server that is partly
@@ -63,7 +82,7 @@ offer, and what it uses as a client, run clavesight on it, as root or as
 Administrator:
 
 ```sh
-sudo ./clavesight host -format html > machine.html
+sudo ./clavesight host -report html > machine.html
 ```
 
 It reads libraries, settings, certificates and installed programs, and
@@ -80,20 +99,22 @@ mail.example.com 25
 192.0.2.10 22
 ```
 
-Scan them, keeping the results:
+Scan them. Each result is added to `clavesight.jsonl`, and you get one line
+for each server:
 
 ```sh
-./clavesight -targets servers.txt -save results.jsonl
+./clavesight -targets servers.txt
 ```
 
 Then ask which of them are ready, and what needs doing:
 
 ```sh
-./clavesight -from results.jsonl -format html > readiness.html
+./clavesight -from clavesight.jsonl -report html > readiness.html
 ```
 
 To add machines, carry the program and the results file to each one and run
-`sudo ./clavesight host -save results.jsonl`. Every scan adds to the file.
+`sudo ./clavesight host`, which adds to `clavesight.jsonl` in the folder you
+are in. Every scan adds to the file.
 
 ## Where to go next
 

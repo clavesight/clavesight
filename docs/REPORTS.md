@@ -1,21 +1,46 @@
 # Reports and results
 
+## What a scan prints, and what it keeps
+
+Every scan adds its result to a results file, `clavesight.jsonl` in the
+current folder unless `-save` names another. That file is the main output:
+it keeps what the scan found, and every report below can be made from it
+later. What the scan prints is a short summary, the two lines that head a
+full report:
+
+```text
+example.com port 443 (TLS)
+  Harvest now, decrypt later: exposed (no post-quantum key exchange)
+  Post-quantum status:        not yet (no post-quantum key exchange)
+
+Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.jsonl -target example.com:443 -report text
+```
+
+With `-targets` or `-listen` there is one line for each server or client. To
+print the full report as well, add `-report` (see below); the result is
+saved all the same. `-save none` saves nothing, and `-save -` writes the
+results to standard output as JSON Lines, for another program to read, with
+the summary on standard error.
+
+Scripts that read the text report need `-report text`.
+
 ## Choosing the output: text, Markdown, HTML, JSON or CBOM
 
 | Option | Output |
 | --- | --- |
-| (none) | A readable text report, as above. |
-| `-format markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. The host report starts with a table of contents linking to each section (the links work on GitHub, GitLab and most Markdown viewers). With several targets or clients it is one document, like `-format html` (see below). |
-| `-format html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links to anywhere else, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. With several targets (`-targets`) or clients (`-listen -count`), it is one page: an overview table first, with each one's two summary lines and a link to its report, then the reports in the list's order (see [Scanning many servers](SERVERS.md#scanning-many-servers)). The [readiness report](#post-quantum-readiness-report)'s web page is different: it has a script of its own, for searching and sorting. |
-| `-format json` | The full report as JSON, for other programs to read. |
-| `-format cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. For example, each TLS cipher suite points at its parts (its cipher such as AES-128-GCM, its MAC such as HMAC-SHA-1 or, for GCM, CCM and ChaCha20-Poly1305, its key derivation such as HKDF-SHA-256, and RSA key transport when it uses it), so a question such as "which servers still use 3DES?" can be answered from the CBOM. The CBOM holds facts only: what was found, and each algorithm's strength from published tables (below). The policy's verdicts (acceptable, non-compliant ...) and the post-quantum readiness answers are opinions, so they are in the reports (text, JSON, HTML) and not in the CBOM: a system that reads the CBOM can apply its own policy, and a CBOM made from scans run with different policies is not a mixture of their verdicts. Each algorithm and key also has its registered object identifier (`oid`, such as 2.16.840.1.101.3.4.1.46 for AES-256-GCM) where one names it exactly; where none does (hybrid groups such as X25519MLKEM768, elliptic curve Diffie-Hellman, AES in CTR mode, shortened MACs such as hmac-sha1-96, OpenSSH's own chacha20-poly1305) it is left out rather than guessed. Each public-key algorithm has its strength against a quantum computer (`nistQuantumSecurityLevel`: 0 for RSA, elliptic curves and Diffie-Hellman, which a quantum computer could break, and the NIST category from FIPS 203 and 204 for ML-KEM, ML-DSA and hybrids with them). Each algorithm has its strength against today's computers (`classicalSecurityLevel`, in bits, from NIST SP 800-57 Part 1: 112 for 3DES and RSA 2048, 128 for AES-128, P-256 and ML-KEM-512, 256 for AES-256; a signature takes the weaker of its key and hash, a hybrid key exchange the stronger of its parts) and its family (`algorithmFamily`, such as AES, SHA-2, ECDH, ML-KEM, HMAC or HKDF, from CycloneDX's list). The level is left out where NIST gives none or the algorithm is broken (MD5, SHA-1, RC4) and for MACs and key derivations; the family is left out where CycloneDX's list has none (RSA, hybrid groups). A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
-| `-compact` | With `-format json` or `-format cbom`: the JSON on one line instead of indented. |
+| `-report text` | A readable text report, as above. |
+| `-report markdown` | The same report as Markdown, to paste into a ticket, a wiki or a pull request. Headings, tables and lists, with everything taken from the server escaped so it cannot add links, images or HTML. Verdicts have a symbol: ✅ recommended or protected, ⚠️ acceptable or partly protected, ❌ **non-compliant** or **exposed**, ❓ **unclassified** or **unknown**. Each line of the compliant and non-compliant findings starts with the symbol of its verdict. The host report starts with a table of contents linking to each section (the links work on GitHub, GitLab and most Markdown viewers). With several targets or clients it is one document, like `-report html` (see below). |
+| `-report html` | The same report as one web page, for a browser or an email attachment. A single file with its styles inside, no scripts and no links to anywhere else, so it opens anywhere without a server or internet connection. Verdicts are coloured (green, amber, red), with the word still there, and so are the bullet points of the compliant and non-compliant findings. The host report's page starts with a table of contents linking to each section. Long paths in a table wrap at their folders, so the table fits the window. Printed, a page comes out landscape, with smaller tables whose column names repeat on each page. Printing keeps the colours. With several targets (`-targets`) or clients (`-listen -count`), it is one page: an overview table first, with each one's two summary lines and a link to its report, then the reports in the list's order (see [Scanning many servers](SERVERS.md#scanning-many-servers)). The [readiness report](#post-quantum-readiness-report)'s web page is different: it has a script of its own, for searching and sorting. |
+| `-report json` | The full report as JSON, for other programs to read. |
+| `-report cbom` | A CycloneDX 1.7 CBOM: the standard format for an inventory of cryptography. It holds all the cryptography the scan saw, not only what matters for post-quantum readiness, so the same results can answer other questions later. For example, each TLS cipher suite points at its parts (its cipher such as AES-128-GCM, its MAC such as HMAC-SHA-1 or, for GCM, CCM and ChaCha20-Poly1305, its key derivation such as HKDF-SHA-256, and RSA key transport when it uses it), so a question such as "which servers still use 3DES?" can be answered from the CBOM. The CBOM holds facts only: what was found, and each algorithm's strength from published tables (below). The policy's verdicts (acceptable, non-compliant ...) and the post-quantum readiness answers are opinions, so they are in the reports (text, JSON, HTML) and not in the CBOM: a system that reads the CBOM can apply its own policy, and a CBOM made from scans run with different policies is not a mixture of their verdicts. Each algorithm and key also has its registered object identifier (`oid`, such as 2.16.840.1.101.3.4.1.46 for AES-256-GCM) where one names it exactly; where none does (hybrid groups such as X25519MLKEM768, elliptic curve Diffie-Hellman, AES in CTR mode, shortened MACs such as hmac-sha1-96, OpenSSH's own chacha20-poly1305) it is left out rather than guessed. Each public-key algorithm has its strength against a quantum computer (`nistQuantumSecurityLevel`: 0 for RSA, elliptic curves and Diffie-Hellman, which a quantum computer could break, and the NIST category from FIPS 203 and 204 for ML-KEM, ML-DSA and hybrids with them). Each algorithm has its strength against today's computers (`classicalSecurityLevel`, in bits, from NIST SP 800-57 Part 1: 112 for 3DES and RSA 2048, 128 for AES-128, P-256 and ML-KEM-512, 256 for AES-256; a signature takes the weaker of its key and hash, a hybrid key exchange the stronger of its parts) and its family (`algorithmFamily`, such as AES, SHA-2, ECDH, ML-KEM, HMAC or HKDF, from CycloneDX's list). The level is left out where NIST gives none or the algorithm is broken (MD5, SHA-1, RC4) and for MACs and key derivations; the family is left out where CycloneDX's list has none (RSA, hybrid groups). A tool that reads only CycloneDX 1.6 may refuse it: 1.7 renamed the links between components (`relatedCryptographicAssets`) and the curve field (`ellipticCurve`). |
+| `-compact` | With `-report json` or `-report cbom`: the JSON on one line instead of indented. |
 
 ```sh
-clavesight -format markdown example.com 443 > example.md
-clavesight -format html example.com 443 > example.html
-clavesight -format json example.com 443 > example.json
-clavesight -format cbom example.com 443 > example.cbom.json
+clavesight -report text example.com 443 > example.txt
+clavesight -report markdown example.com 443 > example.md
+clavesight -report html example.com 443 > example.html
+clavesight -report json example.com 443 > example.json
+clavesight -report cbom example.com 443 > example.cbom.json
 ```
 
 ### The JSON report: facts and verdicts
@@ -59,7 +84,7 @@ For example, to list what is non-compliant on a server with
 [jq](https://jqlang.org):
 
 ```sh
-clavesight -format json example.com 443 | jq -r '.verdicts.tls.non_compliant[]'
+clavesight -report json example.com 443 | jq -r '.verdicts.tls.non_compliant[]'
 ```
 
 Up to version 0.4.0 the JSON gave each item's `classification` and `reason`
@@ -67,9 +92,9 @@ beside its facts, with `policy`, `compliant`, `non_compliant` and
 `not_covered_by_policy` in each part of the report. Programs that read those
 need changing.
 
-`-format` takes `text` (the default), `markdown`, `html`, `json` or `cbom`;
+`-report` takes `text`, `markdown`, `html`, `json` or `cbom`;
 the readiness report (`-from`, below) can also be `csv`. Capitals are
-allowed (`-format JSON`).
+allowed (`-report JSON`).
 
 Reports go to the screen (standard output). Progress messages and errors
 go to standard error, so they never end up in a saved report.
@@ -108,7 +133,8 @@ scans make a single handshake, so they record only OCSP stapling.
 
 ### Keeping a history
 
-`-save` adds every report to the end of a results file: the facts the scan
+Every scan adds its report to the end of the results file (`-save`; by default
+`clavesight.jsonl`): the facts the scan
 found, without the policy's verdicts (`-from` and `-check-policy` judge
 every record afresh, with the policy given with `-policy` or the built-in one;
 verdicts found in a file written by an older version are ignored). clavesight checks
@@ -118,8 +144,8 @@ weaknesses and the software on each machine. To let others read it, change
 the permissions yourself; an existing file's are left alone.
 
 ```sh
-clavesight -targets servers.txt -save results.jsonl
-clavesight -save results.jsonl db.example.com 5432
+clavesight -targets servers.txt                       # adds to clavesight.jsonl
+clavesight -save results.jsonl db.example.com 5432   # or to a file of your choice
 ```
 
 The file is "JSON Lines": one complete JSON record per line. Each run
@@ -162,7 +188,7 @@ each machine its own file.
 ### One CBOM for the whole environment
 
 ```sh
-clavesight -from results.jsonl -format cbom > environment.cbom.json
+clavesight -from clavesight.jsonl -report cbom > environment.cbom.json
 ```
 
 This builds one CBOM from the **newest** result for each server and
@@ -240,7 +266,7 @@ match: `london` and `ldn` count as two sites. To build the CBOM of one
 site only:
 
 ```sh
-clavesight -from results.jsonl -site london -format cbom > london.cbom.json
+clavesight -from results.jsonl -site london -report cbom > london.cbom.json
 ```
 
 ---
@@ -252,9 +278,9 @@ on a results file:
 
 ```sh
 clavesight -from results.jsonl                                  # text, worst first
-clavesight -from results.jsonl -format html > readiness.html    # a web page
-clavesight -from results.jsonl -format csv > readiness.csv      # for a spreadsheet
-clavesight -from results.jsonl -format markdown > readiness.md  # for a ticket, wiki or pull request
+clavesight -from results.jsonl -report html > readiness.html    # a web page
+clavesight -from results.jsonl -report csv > readiness.csv      # for a spreadsheet
+clavesight -from results.jsonl -report markdown > readiness.md  # for a ticket, wiki or pull request
 clavesight -from results.jsonl -site london                     # one site only
 ```
 
@@ -264,18 +290,18 @@ confused with `-targets`, the list of servers to scan):
 
 ```sh
 clavesight -from results.jsonl -target www.example.com:443               # text
-clavesight -from results.jsonl -target web01 -format html > web01.html   # a machine
-clavesight -from results.jsonl -target 192.0.2.9 -format cbom            # a client
+clavesight -from results.jsonl -target web01 -report html > web01.html   # a machine
+clavesight -from results.jsonl -target 192.0.2.9 -report cbom            # a client
 ```
 
 The name is a server's host (or `host:port`), a client's IP address, or a
-machine's name or machine ID; case does not matter. Any `-format` but `csv`
+machine's name or machine ID; case does not matter. Any `-report` but `csv`
 works. If the name fits none of the newest results, or more than one (the
 same host on two ports), the error lists what the file holds, so you can
 pick one. The report is judged afresh with `-policy`, or the built-in
 policy, like every `-from` report.
 
-(`-format json` also works.) The report uses the newest result for each server,
+(`-report json` also works.) The report uses the newest result for each server,
 machine and client, and lists them as **not ready**, **partly**,
 **unknown** or **ready**, with the reason:
 

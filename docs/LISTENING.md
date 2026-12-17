@@ -31,21 +31,21 @@ Detection of the client's protocol:
 Ports below 1024, such as 443, 22 and 500, need administrator (root)
 rights.
 
-Reports can be printed as text, Markdown (`-format markdown`), a web page (`-format html`),
-JSON (`-format json`, with `-compact` for one line per client) or a CBOM (`-format cbom`).
-With `-format html` or `-format markdown` and more than one client, the clients go into one
+Without `-report`, each client gets one summary line. Full reports can be printed as text, Markdown (`-report markdown`), a web page (`-report html`),
+JSON (`-report json`, with `-compact` for one line per client) or a CBOM (`-report cbom`).
+With `-report html` or `-report markdown` and more than one client, the clients go into one
 page or document, with an overview table first (as for a
 [list of targets](SERVERS.md#from-a-list)). It is printed after the last client
 (`-count 3`), or when Ctrl-C is pressed (any `-count`), with the clients seen
 so far:
 
 ```sh
-clavesight -listen :8443 -count 0 -format html > clients.html   # press Ctrl-C when done
-``` They can be added to the results
-file, labelled with a site:
+clavesight -listen :8443 -count 0 -report html > clients.html   # press Ctrl-C when done
+``` Every client is added to the results file
+(`clavesight.jsonl` unless `-save` says otherwise), which can label it with a site:
 
 ```sh
-clavesight -listen :8443 -count 0 -site london -save results.jsonl
+clavesight -listen :8443 -count 0 -site london
 ```
 
 Clients saved this way appear in the environment CBOM alongside the

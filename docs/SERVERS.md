@@ -23,7 +23,8 @@ clavesight [2001:db8::1]:22         # IPv6 addresses go in square brackets
 
 clavesight works out the protocol by itself (TLS, SSH, a mail server
 using STARTTLS, and so on; see [Protocols](#protocols)). A scan usually
-takes a few seconds and makes 50 to 80 connections to the server.
+takes a few seconds and makes 50 to 80 connections to the server. It prints a
+short summary and saves the result; add `-report text` for the full report.
 
 Part of a text report:
 
@@ -411,12 +412,12 @@ clients that make too many. A target that fails does not stop the
 others. At the end, a summary of how many targets were scanned and how
 many failed goes to standard error.
 
-Text reports are printed one after another as each scan finishes. With
-`-format html` or `-format markdown` the whole list becomes one web page or one Markdown
+Without `-report`, each target gets one summary line as its scan finishes, and every result is saved to the results file. Full text reports (`-report text`) are printed one after another as each scan finishes. With
+`-report html` or `-report markdown` the whole list becomes one web page or one Markdown
 document, printed when the last scan has finished:
 
 ```sh
-clavesight -targets servers.txt -format html > servers.html
+clavesight -targets servers.txt -report html > servers.html
 ```
 
 It starts with an overview table: one row per target, in the order of the
@@ -425,7 +426,7 @@ post-quantum status). On the web page each target links to its full report
 further down. A target that could not be scanned has a row saying why, and
 no report. While the scans run, a line on standard error says which have
 finished. For the readiness of a whole environment over time, save the
-results with `-save` and use `-from` instead (see the
+results (they are saved to `clavesight.jsonl` anyway) and use `-from` instead (see the
 [post-quantum readiness report](REPORTS.md#post-quantum-readiness-report)).
 
 ### From nmap
@@ -442,7 +443,7 @@ list, change it if you wish, and scan that:
 nmap -p 22,443,993,3389 -oX scan.xml 10.0.0.0/24
 clavesight nmap-to-list scan.xml > targets.txt     # nothing is scanned yet
 # read targets.txt; delete lines, or add settings such as site=london
-clavesight -targets targets.txt -save results.jsonl
+clavesight -targets targets.txt
 ```
 
 The list is also a record of exactly what was scanned, which can go with a

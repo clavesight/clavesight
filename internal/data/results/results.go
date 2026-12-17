@@ -16,14 +16,14 @@
 //
 // Each record is one of four kinds:
 //
-//	server  a server scan: the full report, as printed with -format json
+//	server  a server scan: the full report, as printed with -report json
 //	client  a client seen in listening mode: the full client report
 //	host    a scan of the machine clavesight ran on (clavesight host)
 //	error   a target that could not be scanned (host not found, nothing
 //	        listening, and so on)
 //
 // Latest picks the newest result for each server, client and host, which is what
-// the environment CBOM is built from (clavesight -from results.jsonl -format cbom).
+// the environment CBOM is built from (clavesight -from results.jsonl -report cbom).
 //
 // # TELLING SERVERS APART
 //

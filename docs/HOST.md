@@ -6,12 +6,14 @@ connections unless asked to with
 file share:
 
 ```sh
-clavesight host                                   # text report
-clavesight host -format markdown                  # Markdown, for a ticket or wiki
-clavesight host -format html > machine.html       # one web page
-clavesight host -format json                      # JSON
-clavesight host -format cbom                      # CBOM of this machine
-clavesight host -save results.jsonl -site london  # add it to the results file
+clavesight host                                   # summary; the result is saved to clavesight.jsonl
+clavesight host -report text                      # the full report as text
+clavesight host -report markdown                  # Markdown, for a ticket or wiki
+clavesight host -report html > machine.html       # one web page
+clavesight host -report json                      # JSON
+clavesight host -report cbom                      # CBOM of this machine
+clavesight host -save results.jsonl -site london  # save to another results file, labelled with a site
+clavesight host -save none                        # save nothing
 clavesight host -skip-path /srv/share,/data       # leave large data folders out of the search
 clavesight host -include-caches                   # search caches too (left out by default)
 clavesight host -search-path /opt,/srv              # search only these folders
@@ -19,6 +21,12 @@ clavesight host -probe-services                   # also connect to the listenin
 ```
 
 ## The report
+
+Without `-report`, `clavesight host` prints only the two summary lines and
+says where it saved the result. The report below is the full one, printed
+with `-report text` (or `markdown`, `html`, `json` or `cbom`) and read back
+later from the results file with `clavesight -from clavesight.jsonl -target
+NAME -report text`, NAME being the machine's name.
 
 The report starts like a server report: what was scanned, then the two
 summary lines. Each section then starts with one sentence saying what it
@@ -129,7 +137,7 @@ TLS (can this machine's TLS stacks negotiate ML-KEM?) and one for SSH
 (can its SSH use a post-quantum key exchange?), each *ready* (every stack
 found can), *partly* (some can), *not ready* (none can) or *none found*,
 the same words as the readiness report and its CSV. The JSON report and
-the readiness report's `-format json` use short fixed values for programs:
+the readiness report's `-report json` use short fixed values for programs:
 `yes`, `partly`, `no`, `unknown` and `none`. Both
 are in brackets on the first summary line, and each stack, with why, is a
 row of *TLS and SSH software* (the JSON report has them under
@@ -1156,7 +1164,7 @@ not read yet.
 **Run it as administrator (root).** Without those rights some files
 cannot be read, and the report says so.
 
-Its options are `-format` (`text`, `json`, `markdown`, `html` or `cbom`),
+Its options are `-report` (`text`, `json`, `markdown`, `html` or `cbom`),
 `-compact`, `-policy`, `-save`, `-site` and `-machine`, with the same
 meaning as for the network scan,
 plus `-search-path` and `-skip-path` (comma-separated folders) and
@@ -1295,7 +1303,7 @@ reads that service's settings (next section).
 ## The host scan in a CBOM
 
 A saved host goes into the environment CBOM (`clavesight -from
-results.jsonl -format cbom`) as a component of type `operating-system`, next
+results.jsonl -report cbom`) as a component of type `operating-system`, next
 to the servers and clients. Each machine is kept once, by its machine
 ID (and site), so scanning it again replaces the older result. Its
 libraries are components of type `library` (with the package's `purl`,

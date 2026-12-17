@@ -108,15 +108,15 @@ Or build it yourself. You need [Go](https://go.dev/dl/):
 ```sh
 CGO_ENABLED=0 go build -o clavesight ./cmd/clavesight
 
-./clavesight example.com 443                   # scan a server
-./clavesight -format json example.com 443      # the same, as JSON
-./clavesight -format cbom example.com 443      # the same, as a CBOM
+./clavesight example.com 443                   # scan a server: summary, saved to clavesight.jsonl
+./clavesight -report text example.com 443      # the same, with the full report
+./clavesight -report json example.com 443      # the full report as JSON (or html, markdown, cbom)
 ./clavesight host                              # scan this machine
 ./clavesight -listen :8443                     # report what clients offer
 
 # a list of servers, then the readiness report
-./clavesight -targets servers.txt -save results.jsonl
-./clavesight -from results.jsonl
+./clavesight -targets servers.txt
+./clavesight -from clavesight.jsonl
 ```
 
 `CGO_ENABLED=0` makes a fully self-contained program that runs on any Linux
