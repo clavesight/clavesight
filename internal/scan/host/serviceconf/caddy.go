@@ -1,0 +1,103 @@
+package serviceconf
+
+// Caddy's sites, for WebHosts. A Caddyfile starts each site with its
+// addresses, then a block:
+//
+//	example.com, www.example.com {
+//	    ...
+//	}
+//	https://shop.example.com:8443 {
+//	    ...
+//	}
+//
+// Caddy gets its certificates by itself, so no certificate file names the
+// sites: this is the only place their names are written down. A site is TLS
+// unless its address starts with "http://". Its port is the one after the
+// name, or 443 (or the global option https_port).
+//
+// Not read: a Caddyfile of one site written without its braces, a whole site
+// on one line, and JSON configuration.
+
+import (
+	"net"
+	"strconv"
+	"strings"
+)
+
+// defaultHTTPSPort is the port Caddy serves TLS on unless told otherwise.
+const defaultHTTPSPort = 443
+
+// Caddy is where the Caddyfile is.
+var Caddy = Layout{
+	Name: "Caddy", Programs: []string{"caddy"},
+	Files:   []File{{Glob: "/etc/caddy/Caddyfile"}, {Glob: "/usr/local/etc/caddy/Caddyfile"}},
+	Include: []string{"import"}, Blocks: BlocksBraces,
+}
+
+// caddySites gives the TLS sites of a Caddyfile, one for each address.
+func caddySites(config *Config) []site {
+	httpsPort := defaultHTTPSPort
+	topOf := func(b *Block) *Block {
+		for b.Parent != nil {
+			b = b.Parent
+		}
+		return b
+	}
+	blocks, order := map[*Block]bool{}, []*Block{}
+	config.Read(func(_ string, lines []Line) {
+		for _, line := range lines {
+			if line.Block == nil {
+				continue
+			}
+			top := topOf(line.Block)
+			if top.Name == "" && line.Block == top && line.Word == "https_port" && len(line.Values) > 0 {
+				// The global options block, which has no address.
+				if port, err := strconv.Atoi(line.Values[0]); err == nil && port > 0 && port < 65536 {
+					httpsPort = port
+				}
+			}
+			if !blocks[top] {
+				blocks[top] = true
+				order = append(order, top)
+			}
+		}
+	})
+	result := []site{}
+	for _, block := range order {
+		// "(snippet)" is a reusable piece, and an empty name the global options.
+		if block.Name == "" || strings.HasPrefix(block.Name, "(") {
+			continue
+		}
+		for _, address := range strings.Split(block.Name+" "+strings.Join(block.Args, " "), ",") {
+			if name, port, ok := caddyAddress(strings.TrimSpace(address), httpsPort); ok {
+				entry := site{ports: []int{port}}
+				if name != "" {
+					entry.names = []string{name}
+				}
+				result = append(result, entry)
+			}
+		}
+	}
+	return result
+}
+
+// caddyAddress reads one site address: the host name (empty if it has none,
+// as ":8443" or "https://") and the TLS port. ok is false for a plain HTTP
+// site, and for an address that uses a placeholder, which is only known when
+// Caddy runs.
+func caddyAddress(address string, httpsPort int) (name string, port int, ok bool) {
+	if address == "" || strings.ContainsAny(address, "{}") || strings.HasPrefix(address, "http://") {
+		return "", 0, false
+	}
+	address = strings.TrimPrefix(address, "https://")
+	address, _, _ = strings.Cut(address, "/") // a path is for requests, not for TLS
+	port = httpsPort
+	if host, text, err := net.SplitHostPort(address); err == nil {
+		number, err := strconv.Atoi(text)
+		if err != nil || number <= 0 || number > 65535 {
+			return "", 0, false
+		}
+		address, port = host, number
+	}
+	return address, port, true
+}

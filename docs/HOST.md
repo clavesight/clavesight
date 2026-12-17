@@ -1323,10 +1323,11 @@ the library it uses can tell:
 
 **Web servers with several sites.** One port can serve many sites, each with
 its own TLS settings, and the server picks one by the host name the client
-sends. clavesight first connects as the machine's own name. For nginx and
-Apache it then reads the configuration, finds the names each TLS port answers
-to (`server_name` in nginx, `ServerName` and `ServerAlias` in Apache) and
-connects once for each, up to ten a port. A name whose answer is the same as
+sends. clavesight first connects as the machine's own name. For nginx,
+Apache and Caddy it then reads the configuration, finds the names each TLS
+port answers to (`server_name` in nginx, `ServerName` and `ServerAlias` in
+Apache, the site addresses in a Caddyfile) and connects once for each, up to
+ten a port. A name whose answer is the same as
 the first is left out. One that differs gets a row of its own, marked "for
 *name*", and counts towards the machine's TLS answer like any other service.
 The names in the certificates that a running service uses (the host names
@@ -1345,9 +1346,13 @@ refused, clavesight takes the first of the names it knows that is answered as
 the port's answer, and compares the others with it.
 
 Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
-names made from variables and IP addresses. The report lists what was skipped.
-Sites in containers are not read this way. For a server on another machine,
-give the name with `-sni`.
+names made from variables or placeholders and IP addresses. The report lists
+what was skipped.
+
+Not read: sites in containers, a Caddyfile for one site written without
+braces, a whole site on one line, and Caddy's JSON configuration. Caddy
+obtains its certificates by itself, so its Caddyfile is the one place its
+sites are named. For a server on another machine, give the name with `-sni`.
 
 TLS versions and cipher suites are classified by the policy, and those that
 do not comply are listed under the table. Certificates are judged in their

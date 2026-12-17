@@ -125,16 +125,69 @@ func TestWebHostsNothing(t *testing.T) {
 // FuzzWebHosts checks that no configuration file makes reading the names
 // crash or hang.
 func FuzzWebHosts(f *testing.F) {
-	f.Add("http {\nserver {\nlisten 443 ssl;\nserver_name a b ~c;\n}\n}\n", "<VirtualHost *:443>\nServerName a\n</VirtualHost>\n")
-	f.Add("http { server { listen [::]:99999 ssl; listen :; listen unix:; server_name }}}", "<VirtualHost>\n<VirtualHost :>\nServerName [::\n")
-	f.Fuzz(func(t *testing.T, nginx, apache string) {
+	f.Add("http {\nserver {\nlisten 443 ssl;\nserver_name a b ~c;\n}\n}\n", "<VirtualHost *:443>\nServerName a\n</VirtualHost>\n", "{\nhttps_port 8443\n}\na, b {\n}\n")
+	f.Add("http { server { listen [::]:99999 ssl; listen :; listen unix:; server_name }}}", "<VirtualHost>\n<VirtualHost :>\nServerName [::\n", "https://[::]:99999, :0 {\nx\n}}\n{ {\n")
+	f.Fuzz(func(t *testing.T, nginx, apache, caddy string) {
 		root := t.TempDir()
 		write(t, root, "/etc/nginx/nginx.conf", nginx)
 		write(t, root, "/etc/apache2/apache2.conf", apache)
+		write(t, root, "/etc/caddy/Caddyfile", caddy)
 		for _, port := range WebHosts(root) {
 			if len(port.Names) > maxWebNames || port.Port <= 0 || port.Port >= 65536 {
 				t.Fatalf("bad result %+v", port)
 			}
 		}
 	})
+}
+
+func TestWebHostsCaddy(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/caddy/Caddyfile", `
+{
+    email admin@example.com
+}
+
+(logging) {
+    log
+}
+
+example.com, www.example.com {
+    import logging
+    reverse_proxy localhost:3000
+}
+
+https://Shop.Example.com:8443 {
+    respond "shop"
+}
+
+http://plain.example.com {
+    respond "plain"
+}
+
+:9443 {
+    respond "no name"
+}
+
+*.wild.example.com {
+    respond "wild"
+}
+
+{$SITE_ADDRESS} {
+    respond "placeholder"
+}
+`)
+	want := []string{
+		"443: example.com www.example.com | skipped: a wildcard name",
+		"8443: shop.example.com",
+		"9443: ",
+	}
+	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+
+	// The global option https_port moves the default.
+	write(t, root, "/etc/caddy/Caddyfile", "{\n    https_port 4443\n}\nexample.com {\n    respond ok\n}\n")
+	if got, want := describe(WebHosts(root)), []string{"4443: example.com"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("https_port: got %q want %q", got, want)
+	}
 }
