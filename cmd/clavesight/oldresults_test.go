@@ -70,7 +70,7 @@ var scansOfV050 = releaseAnswers{
 	format:   2,
 }
 
-// scansOfV060 is what v0.6.0 gave for the same scans: the same answers as
+// scansOfV060 is what v0.6.0 and v0.6.1 gave for the same scans: the same answers as
 // v0.5.0. Its host record also holds the machine's services.
 var scansOfV060 = scansOfV050
 
@@ -82,6 +82,7 @@ var expectedByRelease = map[string]releaseAnswers{
 	"v0.4.0.jsonl": sameScansAsV010,
 	"v0.5.0.jsonl": scansOfV050,
 	"v0.6.0.jsonl": scansOfV060,
+	"v0.6.1.jsonl": scansOfV060,
 }
 
 func TestOldResultsFiles(t *testing.T) {
