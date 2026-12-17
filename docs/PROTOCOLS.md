@@ -227,6 +227,8 @@ tested direct-TLS case. Scan them with the default settings, or with
 
 ## Caveats
 
+A scan can come back incomplete, and a missing result is not always a "no": see [A scan can be incomplete](README.md#a-scan-can-be-incomplete-and-a-missing-result-is-not-a-no) in the main guide.
+
 - **IKEv1 refusals are not marked.** IKEv1 counts as enabled only if the
   server accepts an offer. One that answers IKEv1 and accepts nothing may
   have it switched off, or may want algorithms clavesight does not offer.

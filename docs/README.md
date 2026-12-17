@@ -174,6 +174,55 @@ passed; read the report's non-compliant findings for that.
 
 ## Things to know before scanning
 
+### A scan can be incomplete, and a missing result is not a "no"
+
+clavesight finds out what a server does by connecting and trying things, so
+what it reports depends on how the server answers. Most servers answer
+straightforwardly. Some do not, and then a result can be missing, or the
+scan can fail, even though the server is perfectly ordinary. This has
+happened often enough in testing that you should know how to read it.
+
+These are the known causes:
+
+- **The server wants to be asked in a particular way.** Some servers answer
+  only when given the right server name (SNI) or ALPN protocol, or only
+  when the first message is the one they expect. A server that waits for
+  the client to speak first, or takes many seconds to greet (some news
+  servers wait up to 16 seconds), may be taken for a different kind of
+  service or for a closed port. Where a name is needed and clavesight has
+  only an address, give it one with `-sni`.
+- **The server wants a login first.** Some VPN servers ignore every client
+  that has not already logged in over another connection, so their UDP
+  port shows no answer.
+- **The server refuses clients that keep connecting.** A scan is many short
+  connections, and several products take that for an attack: MySQL and
+  MariaDB, OpenSSH, strongSwan and VNC servers have all blocked or ignored
+  clavesight after a few scans. The report says so where it can tell, but
+  results from a scan that ran into this may be partial. Wait a few
+  minutes, or scan less often.
+- **The server serves one client at a time.** Some test and example
+  servers (`openssl s_server` is one) cannot cope with a scan's many
+  connections.
+- **The network loses packets.** UDP scans (IKE, DTLS, QUIC, OpenVPN) cope
+  with some loss by repeating questions, but a lossy path can still leave
+  gaps.
+
+What to do about it:
+
+- **Read the `problems` list** in the report. It says where a scan had
+  trouble, and the results beside it may be incomplete.
+- **Treat "not seen" as different from "not there".** If a feature,
+  version or group is missing from a result and the scan listed problems,
+  or the server is of a kind listed above, check with another client (for
+  example `openssl s_client`) before relying on its absence. A missing
+  post-quantum group is the case that matters most.
+- **Scan again before trusting a surprising result,** after a few minutes'
+  wait, and with `-sni` or `-protocol` if you know what the server is.
+
+clavesight has been tried against the products listed in
+[PROTOCOLS.md](PROTOCOLS.md); a server of a kind not listed there may behave
+in a way it has not met. Reports of such servers are welcome.
+
 - **Get permission.** A scan makes 50 to 80 connections to each server,
   many of them deliberately incomplete. That can appear in the server's
   logs, or trigger an intrusion detection system. Scan only servers you
