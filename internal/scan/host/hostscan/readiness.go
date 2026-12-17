@@ -87,8 +87,13 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 		}
 	}
 	complete := report.Running != nil && report.Running.Complete
-	r.TLS = overall(r.Parts, "TLS", complete)
-	r.SSH = overall(r.Parts, "SSH", complete)
+	// The answers judged from the stacks found (TLS and SSH), before those
+	// of the subjects below.
+	for _, answer := range list.All().HarvestNowAnswers() {
+		if answer.SetAsideUnused {
+			r.SetAnswer(answer.Protocol, overall(r.Parts, answer.Protocol, complete))
+		}
+	}
 	for _, s := range list.All().Hosts { // the subjects: disk encryption, VPN settings
 		if s.Present(report) {
 			r.Parts = append(r.Parts, s.Readiness(report)...)
@@ -201,15 +206,12 @@ func counted(parts []hostreport.PQPart, protocol string, complete bool) []hostre
 }
 
 // fixes gathers the kinds of change the parts that are not ready need, of
-// the parts that count towards "harvest now, decrypt later": TLS, SSH and
-// the answers like VPN's. complete is as for overall.
+// the parts that count towards "harvest now, decrypt later" (see
+// subject.Set.HarvestNowAnswers). complete is as for overall.
 func fixes(parts []hostreport.PQPart, complete bool) []string {
-	needed := counted(parts, "TLS", complete)
-	needed = append(needed, counted(parts, "SSH", complete)...)
-	for _, s := range list.All().Hosts {
-		if answer := s.ReadinessAnswer(); answer.HarvestNow {
-			needed = append(needed, counted(parts, answer.Protocol, false)...)
-		}
+	needed := []hostreport.PQPart{}
+	for _, answer := range list.All().HarvestNowAnswers() {
+		needed = append(needed, counted(parts, answer.Protocol, complete && answer.SetAsideUnused)...)
 	}
 	return hostreport.FixKinds(needed)
 }

@@ -72,6 +72,10 @@ type PQReadiness struct {
 // part's Protocol ("VPN").
 func (r *PQReadiness) SetAnswer(protocol, answer string) {
 	switch protocol {
+	case "TLS":
+		r.TLS = answer
+	case "SSH":
+		r.SSH = answer
 	case "VPN":
 		r.VPN = answer
 	case "Disk":
@@ -90,6 +94,10 @@ func (r *PQReadiness) SetAnswer(protocol, answer string) {
 // none.
 func (r *PQReadiness) Answer(protocol string) string {
 	switch protocol {
+	case "TLS":
+		return r.TLS
+	case "SSH":
+		return r.SSH
 	case "VPN":
 		return r.VPN
 	case "Disk":

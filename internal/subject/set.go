@@ -133,6 +133,21 @@ func (set Set) CarrierOnProbePort(port string) Carrier {
 	return nil
 }
 
+// HarvestNowAnswers lists every answer about a machine that is about
+// "harvest now, decrypt later": TLS and SSH, then each that a host subject
+// declares with HarvestNow (VPN). It is the one list the summary line, the
+// overall answer, the fixes and the readiness report count from, so a
+// protocol added by declaring HarvestNow appears in all of them.
+func (set Set) HarvestNowAnswers() []MachineAnswer {
+	answers := slices.Clone(builtinHarvestNow)
+	for _, host := range set.Hosts {
+		if answer := host.ReadinessAnswer(); answer.Protocol != "" && answer.HarvestNow && !answer.Information {
+			answers = append(answers, answer)
+		}
+	}
+	return answers
+}
+
 // MachineAnswers lists the answers of their own that the host subjects give
 // about a machine, in the order the reports show them: those that count in
 // the machine's overall answer first, then the rest, each in the order of

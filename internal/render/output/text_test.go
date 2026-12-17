@@ -430,7 +430,7 @@ func TestHostReportLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS ready, SSH not ready)",
+	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS ready, SSH not ready, VPN none found)",
 		"Post-quantum status:         not yet (certificates are classical)",
 		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
 	last := -1

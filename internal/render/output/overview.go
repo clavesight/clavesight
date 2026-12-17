@@ -103,14 +103,15 @@ func summariseHost(subjects subject.Set, r *hostreport.PQReadiness) overview {
 	// The answers that count: a protocol with nothing found is left out.
 	answers, parts := []string{}, []string{}
 	type named struct{ name, answer string }
-	all := []named{{"TLS", r.TLS}, {"SSH", r.SSH}}
-	for _, own := range subjects.MachineAnswers() {
-		if own.HarvestNow { // VPN, and any like it
-			all = append(all, named{own.Label, r.Answer(own.Protocol)})
-		}
+	all := []named{}
+	for _, own := range subjects.HarvestNowAnswers() { // TLS, SSH, VPN and any like them
+		all = append(all, named{own.Label, r.Answer(own.Protocol)})
 	}
+	// Every protocol is named, so a reader sees that it was looked for: one
+	// with nothing found says so, and does not count.
 	for _, protocol := range all {
 		if protocol.answer == "" || protocol.answer == hostreport.ReadyNone {
+			parts = append(parts, protocol.name+" "+hostreport.AnswerWord(hostreport.ReadyNone))
 			continue
 		}
 		answers = append(answers, protocol.answer)

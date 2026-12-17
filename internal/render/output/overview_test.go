@@ -80,17 +80,17 @@ func TestSummariseHost(t *testing.T) {
 		{"old report", nil, "unknown", "unknown"},
 		{"nothing found", &hostreport.PQReadiness{TLS: none, SSH: none}, "unknown (no TLS, SSH or VPN software found)", "unknown"},
 		{"all ready, classical certificates", &hostreport.PQReadiness{TLS: yes, SSH: yes, Certificates: no},
-			"protected (TLS ready, SSH ready)", "not yet (certificates are classical)"},
+			"protected (TLS ready, SSH ready, VPN none found)", "not yet (certificates are classical)"},
 		{"all ready, no certificates", &hostreport.PQReadiness{TLS: yes, SSH: none, Certificates: none},
-			"protected (TLS ready)", "PQC safe"},
+			"protected (TLS ready, SSH none found, VPN none found)", "PQC safe"},
 		{"some ready", &hostreport.PQReadiness{TLS: partly, SSH: yes, Certificates: partly},
-			"partly protected (TLS partly, SSH ready)", "PQC capable"},
+			"partly protected (TLS partly, SSH ready, VPN none found)", "PQC capable"},
 		{"VPN not ready", &hostreport.PQReadiness{TLS: yes, SSH: yes, VPN: no, Certificates: none},
 			"partly protected (TLS ready, SSH ready, VPN not ready)", "PQC capable"},
 		{"VPN ready", &hostreport.PQReadiness{TLS: yes, SSH: none, VPN: yes, Certificates: none},
-			"protected (TLS ready, VPN ready)", "PQC safe"},
+			"protected (TLS ready, SSH none found, VPN ready)", "PQC safe"},
 		{"none ready", &hostreport.PQReadiness{TLS: no, SSH: no, Certificates: yes},
-			"exposed (TLS not ready, SSH not ready)", "not yet (no post-quantum key exchange)"},
+			"exposed (TLS not ready, SSH not ready, VPN none found)", "not yet (no post-quantum key exchange)"},
 	}
 	for _, c := range cases {
 		got := summariseHost(list.All(), c.readiness)
@@ -166,5 +166,20 @@ func TestSummariseNoAnswer(t *testing.T) {
 	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3"}}}
 	if got := summarise(report); got.harvest != "unknown (no TLS version was accepted)" || got.status != "unknown" {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// Every protocol the summary line counts is named in its reason, so a
+// reader can tell "none found" from "not looked for". They come from one
+// list (Set.HarvestNowAnswers), so a protocol added there appears here.
+func TestSummariseHostNamesEveryProtocol(t *testing.T) {
+	got := summariseHost(list.All(), &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNone})
+	for _, answer := range list.All().HarvestNowAnswers() {
+		if !strings.Contains(got.harvest, answer.Label+" ") {
+			t.Errorf("%q does not name %s", got.harvest, answer.Label)
+		}
+	}
+	if names := list.All().HarvestNowAnswers(); len(names) < 3 || names[0].Protocol != "TLS" || names[1].Protocol != "SSH" {
+		t.Errorf("the list starts %v", names)
 	}
 }

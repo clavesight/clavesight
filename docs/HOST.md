@@ -39,7 +39,8 @@ summary lines are its post-quantum readiness answers (described below).
 **Harvest now, decrypt later** is *protected* when every TLS and SSH
 stack found can use a post-quantum key exchange (and every VPN connection
 requires one), *partly protected* when some can and *exposed* when none
-can, with the TLS, SSH and VPN answers in brackets. **Post-quantum status** also looks at the machine's own
+can. The brackets name every protocol it looked at, TLS, SSH and VPN (IPsec and WireGuard), each with its
+answer, or "none found" where the machine has none: `(TLS partly, SSH ready, VPN none found)`. **Post-quantum status** also looks at the machine's own
 certificates: *PQC safe* (protected, and every certificate post-quantum
 or none found), *PQC capable* (some post-quantum, classical still in
 use) or *not yet*, with the reason in brackets. The answer for encrypted

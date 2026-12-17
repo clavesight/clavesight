@@ -52,6 +52,10 @@ type Report struct {
 	// Answers describes the answers of their own that a machine can have,
 	// in the order the reports show them.
 	Answers []subject.MachineAnswer `json:"-"`
+
+	// HarvestNow are the answers that count towards a machine's overall
+	// answer (subject.Set.HarvestNowAnswers).
+	HarvestNow []subject.MachineAnswer `json:"-"`
 }
 
 // AnswerFor is a machine's own answer for the parts' protocol ("VPN"), "" if
@@ -179,12 +183,13 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 		Images:     []Item{},
 		NotScanned: append([]string{}, failed...),
 		Answers:    subjects.MachineAnswers(),
+		HarvestNow: subjects.HarvestNowAnswers(),
 	}
 
 	// The machines first, so servers can be linked to them.
 	machines := map[string]*Item{} // by results.HostKey
 	for _, record := range hosts {
-		item := machineItem(report.Answers, record)
+		item := machineItem(report.HarvestNow, report.Answers, record)
 		machines[results.HostKey(record)] = &item
 	}
 
@@ -321,7 +326,7 @@ func imageItems(record results.Record) []Item {
 	return items
 }
 
-func machineItem(answers []subject.MachineAnswer, record results.Record) Item {
+func machineItem(harvestNow, answers []subject.MachineAnswer, record results.Record) Item {
 	machine := record.Host.Machine
 	item := Item{
 		Name:    results.HostLabel(record),
@@ -340,13 +345,13 @@ func machineItem(answers []subject.MachineAnswer, record results.Record) Item {
 		return item
 	}
 	item.TLS, item.SSH, item.VPN, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.VPN, readiness.DataAtRest
-	counted := []string{readiness.TLS, readiness.SSH}
+	counted := []string{}
+	for _, own := range harvestNow {
+		counted = append(counted, readiness.Answer(own.Protocol))
+	}
 	beside := map[string]bool{} // answers shown but not counted
 	for _, own := range answers {
-		answer := readiness.Answer(own.Protocol)
-		if own.HarvestNow {
-			counted = append(counted, answer)
-		} else {
+		if !own.HarvestNow {
 			beside[own.Protocol] = true
 		}
 		if other, found := readiness.Other[own.Protocol]; found {
