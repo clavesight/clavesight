@@ -60,6 +60,10 @@ var helloRetryRequestRandom = []byte{
 // the connection. For a probe, this simply means "not supported".
 var errRefused = errors.New("server refused the handshake")
 
+// errNotTLS means the server answered with something that is not TLS, such
+// as a plain-text greeting.
+var errNotTLS = errors.New("the server did not reply with TLS")
+
 // serverHello is what we learn from the server's ServerHello.
 type serverHello struct {
 	// Version is the version the server picked. For TLS 1.3 this comes
@@ -133,7 +137,7 @@ func readServerResponse(conn net.Conn) (*serverResponse, error) {
 		case recordHandshake:
 			pending = append(pending, payload...)
 		default:
-			return nil, fmt.Errorf("unexpected TLS record type %d", recordType)
+			return nil, fmt.Errorf("%w: unexpected record type %d", errNotTLS, recordType)
 		}
 
 		// Take whole handshake messages off the front of "pending".
@@ -204,10 +208,18 @@ func readRecord(conn net.Conn) (byte, []byte, error) {
 	recordType := header[0]
 	length := int(header[3])<<8 | int(header[4])
 
+	// A TLS record starts with a type from 20 to 24 and a version whose
+	// first byte is 3. Text such as "220 mail ESMTP" does not, and is
+	// noticed at once rather than waited on for the "length" it seems to
+	// claim.
+	if recordType < 20 || recordType > 24 || header[1] != 3 {
+		return 0, nil, fmt.Errorf("%w (it starts %q)", errNotTLS, header)
+	}
+
 	// No real TLS record is bigger than this. A larger value means we are
 	// not talking to a TLS server at all.
 	if length > 18432 {
-		return 0, nil, fmt.Errorf("the server did not reply with TLS (record length %d)", length)
+		return 0, nil, fmt.Errorf("%w (record length %d)", errNotTLS, length)
 	}
 
 	payload := make([]byte, length)

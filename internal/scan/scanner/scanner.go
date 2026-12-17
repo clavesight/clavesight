@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -182,6 +183,9 @@ func Scan(options Options) (*netreport.Server, error) {
 		return nil, err
 	}
 	err = runScan(report, options, address)
+	if err == nil {
+		err = retryOnLateGreeting(report, options, address)
+	}
 	if err != nil && guessedByProbePort(options) {
 		err = scanWithoutGuess(report, options, address, err)
 	}
@@ -459,7 +463,17 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 	// wait running out) just means the server said nothing.
 	buffer := make([]byte, 512)
 	n, _ := conn.Read(buffer)
-	greeting := string(buffer[:n])
+	return classifyGreeting(buffer[:n], port)
+}
+
+// silentDetection is how a server that sent nothing is described: it is
+// taken to speak TLS first (see lateGreeting for when that is wrong).
+const silentDetection = "detected automatically (the server waited for the client to speak first)"
+
+// classifyGreeting works out what a server speaks from the first bytes it
+// sent (none, for a silent one), as detectProtocol returns it.
+func classifyGreeting(buffer []byte, port string) (string, string, string, error) {
+	greeting := string(buffer)
 	firstLine := strings.TrimRight(strings.SplitN(greeting, "\n", 2)[0], "\r")
 	upper := strings.ToUpper(firstLine)
 
@@ -475,7 +489,7 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 		if hint, found := portHints[port]; found {
 			return ProtocolTLS, hint, "guessed from the port number; use -protocol to override", nil
 		}
-		return ProtocolTLS, "", "detected automatically (the server waited for the client to speak first)", nil
+		return ProtocolTLS, "", silentDetection, nil
 	case strings.HasPrefix(greeting, sshreport.RefusalGreeting):
 		return "", "", "", fmt.Errorf("the SSH server refused the connection (%q). %s", firstLine, sshreport.RefusalAdvice)
 	case strings.HasPrefix(greeting, "\x15\x03"):
@@ -484,8 +498,8 @@ func detectProtocol(address string, port string, timeout time.Duration) (string,
 		return ProtocolTLS, "", "detected automatically (the server sent a TLS alert as soon as it was connected to)", nil
 	case list.All().ScannableByGreeting(greeting) != nil:
 		return list.All().ScannableByGreeting(greeting).Protocol(), "", fromGreeting, nil
-	case isMySQL(buffer[:n]):
-		return ProtocolTLS, starttls.MySQL, mysqlDetection(buffer[:n]), nil
+	case isMySQL(buffer):
+		return ProtocolTLS, starttls.MySQL, mysqlDetection(buffer), nil
 	case strings.HasPrefix(greeting, "* OK"):
 		return ProtocolTLS, starttls.IMAP, fromGreeting, nil
 	case strings.HasPrefix(greeting, "+OK"):
@@ -552,4 +566,52 @@ func Judge(report *netreport.Server, pol *policy.Policy) {
 	if report.QUICScan != nil {
 		Judge(report.QUICScan, pol)
 	}
+}
+
+// lateGreetingWait is the longest to wait for a greeting that comes late.
+const lateGreetingWait = 30 * time.Second
+
+// retryOnLateGreeting is for a server that was taken to speak TLS because it
+// said nothing for two seconds, and then accepted no TLS handshake. Some
+// servers that speak first are slow to do it: a mail server may look up the
+// client's address before it greets, which takes many seconds. The server is
+// connected to again and given longer. If it greets, the greeting says what
+// it speaks, and it is scanned as that. A server that is still silent is left
+// as it was. A TLS server is never waited on this long, only one that has
+// failed.
+func retryOnLateGreeting(report *netreport.Server, options Options, address string) error {
+	if report.ProtocolDetection != silentDetection || report.Protocol != ProtocolTLS ||
+		report.StartTLS != "" || report.TLS == nil || acceptedAnyVersion(report.TLS) ||
+		slices.Contains(report.TLS.Problems, tlsscan.PlainHTTPProblem) { // a web server does not greet
+		return nil
+	}
+	buffer, waited := waitForGreeting(address, options.Timeout)
+	if len(buffer) == 0 || buffer[0] == 0x15 || buffer[0] == 0x16 { // nothing, or TLS
+		return nil
+	}
+	protocol, startTLS, how, err := classifyGreeting(buffer, options.Port)
+	if err != nil {
+		return fmt.Errorf("the server was silent for two seconds, then sent a greeting after %s that is not recognised: %w", waited.Round(time.Second), err)
+	}
+	report.Protocol, report.StartTLS, report.TLS = protocol, startTLS, nil
+	report.ProtocolDetection = fmt.Sprintf("%s, which came %s after connecting (the server was first taken to speak TLS, as it was silent at first)", how, waited.Round(time.Second))
+	nameService(report, options.Port)
+	return runScan(report, options, address)
+}
+
+// waitForGreeting connects and waits up to lateGreetingWait for the server
+// to speak first, returning what it sent and how long that took.
+func waitForGreeting(address string, timeout time.Duration) ([]byte, time.Duration) {
+	conn, err := net.DialTimeout("tcp", address, timeout)
+	if err != nil {
+		return nil, 0
+	}
+	defer conn.Close()
+	started := time.Now()
+	if conn.SetReadDeadline(started.Add(lateGreetingWait)) != nil {
+		return nil, 0
+	}
+	buffer := make([]byte, 512)
+	n, _ := conn.Read(buffer)
+	return buffer[:n], time.Since(started)
 }

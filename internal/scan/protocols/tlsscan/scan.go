@@ -35,6 +35,13 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 )
 
+// PlainHTTPProblem is the problem listed for a port that speaks plain HTTP.
+const PlainHTTPProblem = "the server did not accept any TLS handshake: this port speaks plain HTTP, without encryption"
+
+// maxSlowTimeout is the longest a reply is waited for when a server has been
+// slow (see scanSlowServer).
+const maxSlowTimeout = 30 * time.Second
+
 // Scanner holds the settings for scanning one TLS server.
 type Scanner struct {
 	// Address is the "ip:port" to connect to. The caller looks the host
@@ -75,6 +82,13 @@ type Scanner struct {
 	// problems collects things that went wrong, for the report.
 	problems []string
 
+	// sawSilence is set when a probe got no reply in time, and plainText
+	// when a server answered with something that is not TLS (a greeting).
+	sawSilence, plainText bool
+
+	// slowNote is a note for the report when a slow server was waited for.
+	slowNote string
+
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
@@ -114,7 +128,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	// Step 1: protocol versions. Each check's answer is kept, because the
 	// cipher suite scan starts with exactly the same offer (see step 2).
 	supported, versionAnswers := s.scanVersions()
-	if len(supported) == 0 && s.blocked == nil && !s.Datagram {
+	if len(supported) == 0 && s.blocked == nil && !s.Datagram && !s.plainText {
 		// Perhaps the server needs an application protocol name.
 		problemsBefore := len(s.problems)
 		s.alpn = commonApplications
@@ -125,6 +139,9 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			s.alpn = nil
 			s.problems = s.problems[:problemsBefore] // do not list them twice
 		}
+	}
+	if s.slowNote != "" {
+		report.Notes = append(report.Notes, s.slowNote)
 	}
 	for _, version := range tlsreport.AllVersions {
 		report.ProtocolVersions = append(report.ProtocolVersions, tlsreport.VersionReport{
@@ -139,7 +156,11 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			s.addProblem("the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
 				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
 		} else if s.speaksPlainHTTP() {
-			s.addProblem("the server did not accept any TLS handshake: this port speaks plain HTTP, without encryption")
+			s.addProblem(PlainHTTPProblem)
+		} else if s.sawSilence {
+			s.addProblem("the server did not accept any TLS handshake, and did not answer in time: it may be slow " +
+				"(a mail server looking up this address, for example), so try a longer -timeout. If it is a service " +
+				"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with -protocol")
 		} else {
 			s.addProblem("the server did not accept any TLS handshake. If it is a service that starts in plain text " +
 				"(mail, LDAP, RDP and so on), choose the protocol with -protocol")
@@ -285,12 +306,55 @@ func (s *Scanner) scanVersions() (map[uint16]bool, map[uint16]*serverResponse) {
 		// goes first (see dtlsscan/conn.go).
 		order = []uint16{tlsreport.VersionTLS12, tlsreport.VersionTLS13, tlsreport.VersionTLS11, tlsreport.VersionTLS10}
 	}
+	slowChecked := false
 	for _, version := range order {
-		if ok, answer := s.supportsVersion(version); ok {
+		ok, answer := s.supportsVersion(version)
+		if !ok && !s.Datagram && s.sawSilence && !slowChecked && s.slowNote == "" {
+			// The first silence: is the server only slow? (See trySlow.)
+			slowChecked = true
+			if s.trySlow() {
+				ok, answer = s.supportsVersion(version)
+			} else if s.plainText {
+				break
+			}
+		}
+		if ok {
 			supported[version], answers[version] = true, answer
 		}
 	}
 	return supported, answers
+}
+
+// trySlow is called when the first probe got no reply in time. Some servers
+// are only slow to answer (a mail server looking this address up before it
+// speaks, say). It makes one probe with a longer timeout. If that is answered
+// after more than the usual timeout, the server is slow: the longer timeout
+// stays for the rest of the scan, with a note in the report, and true is
+// returned so that the probe that failed is made again. A server that
+// answers at once is not slow (it just ignored that offer), and one that
+// stays silent costs only this one wait. A server that answers with plain
+// text is not slow TLS: plainText is set, and the scan stops.
+func (s *Scanner) trySlow() bool {
+	usual := s.Timeout
+	slow := min(6*usual, maxSlowTimeout)
+	if slow <= usual {
+		return false
+	}
+	problemsBefore := len(s.problems)
+	s.Timeout = slow
+	started := time.Now()
+	_, err := s.probe(s.tls13Options())
+	took := time.Since(started)
+	s.problems = s.problems[:problemsBefore]
+	if errors.Is(err, errNotTLS) {
+		s.plainText = true
+	}
+	if isSilence(err) || errors.Is(err, errNotTLS) || took <= usual {
+		s.Timeout = usual
+		return false
+	}
+	s.slowNote = fmt.Sprintf("the server was slow to answer, so the scan waited up to %s for each reply (%s was not enough): use -timeout to set this", slow, usual)
+	return true
 }
 
 // supportsVersion offers the server everything we know, but only the given
@@ -306,6 +370,8 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 
 	response, err := s.probe(options)
 	if err != nil {
+		s.sawSilence = s.sawSilence || isSilence(err)
+		s.plainText = s.plainText || errors.Is(err, errNotTLS)
 		return false, nil
 	}
 	// The server may answer with an older version than we asked for.
