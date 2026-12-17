@@ -125,13 +125,15 @@ func TestWebHostsNothing(t *testing.T) {
 // FuzzWebHosts checks that no configuration file makes reading the names
 // crash or hang.
 func FuzzWebHosts(f *testing.F) {
-	f.Add("http {\nserver {\nlisten 443 ssl;\nserver_name a b ~c;\n}\n}\n", "<VirtualHost *:443>\nServerName a\n</VirtualHost>\n", "{\nhttps_port 8443\n}\na, b {\n}\n")
-	f.Add("http { server { listen [::]:99999 ssl; listen :; listen unix:; server_name }}}", "<VirtualHost>\n<VirtualHost :>\nServerName [::\n", "https://[::]:99999, :0 {\nx\n}}\n{ {\n")
-	f.Fuzz(func(t *testing.T, nginx, apache, caddy string) {
+	f.Add("http {\nserver {\nlisten 443 ssl;\nserver_name a b ~c;\n}\n}\n", "<VirtualHost *:443>\nServerName a\n</VirtualHost>\n", "{\nhttps_port 8443\n}\na, b {\n}\n", "listen l\nbind :443 ssl\nacl x ssl_fc_sni -i a b\n")
+	f.Add("http { server { listen [::]:99999 ssl; listen :; listen unix:; server_name }}}", "<VirtualHost>\n<VirtualHost :>\nServerName [::\n", "https://[::]:99999, :0 {\nx\n}}\n{ {\n", "frontend f\nbind :99999,:0,x:1-2 ssl crt-list /etc/haproxy/crt.list\nacl a ssl_fc_sni -m -f\nuse_backend b if { ssl_fc_sni\n")
+	f.Fuzz(func(t *testing.T, nginx, apache, caddy, haproxy string) {
 		root := t.TempDir()
 		write(t, root, "/etc/nginx/nginx.conf", nginx)
 		write(t, root, "/etc/apache2/apache2.conf", apache)
 		write(t, root, "/etc/caddy/Caddyfile", caddy)
+		write(t, root, "/etc/haproxy/haproxy.cfg", haproxy)
+		write(t, root, "/etc/haproxy/crt.list", haproxy) // the same text, read as a list
 		for _, port := range WebHosts(root) {
 			if len(port.Names) > maxWebNames || port.Port <= 0 || port.Port >= 65536 {
 				t.Fatalf("bad result %+v", port)
@@ -189,5 +191,47 @@ http://plain.example.com {
 	write(t, root, "/etc/caddy/Caddyfile", "{\n    https_port 4443\n}\nexample.com {\n    respond ok\n}\n")
 	if got, want := describe(WebHosts(root)), []string{"4443: example.com"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("https_port: got %q want %q", got, want)
+	}
+}
+
+func TestWebHostsHAProxy(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/haproxy/crt.list", `
+# a comment
+/etc/haproxy/a.pem [alpn h2,http/1.1] list.example.com !not.example.com
+/etc/haproxy/b.pem
+/etc/haproxy/c.pem *.wild.example.com
+`)
+	write(t, root, "/etc/haproxy/haproxy.cfg", `
+global
+    maxconn 100
+
+defaults
+    mode http
+
+frontend web
+    bind :80
+    bind *:443,[::]:8443 ssl crt /etc/haproxy/site.pem alpn h2
+    bind :9000 ssl crt-list /etc/haproxy/crt.list
+    acl is_shop ssl_fc_sni -i Shop.Example.com
+    acl is_end ssl_fc_sni_end -i .tail.example.com
+    acl is_re ssl_fc_sni -m reg ^(a|b)\.example\.com$
+    use_backend shop if is_shop
+    use_backend blog if { ssl_fc_sni -i blog.example.com news.example.com } || is_re
+    default_backend be
+
+backend be
+    acl not_a_site ssl_fc_sni -i ignored.example.com
+    server s 127.0.0.1:1
+
+listen plain
+    bind :8080
+    acl x ssl_fc_sni -i plain.example.com
+`)
+	// The names belong to the frontend, so each of its TLS ports gets them all.
+	names := "list.example.com shop.example.com tail.example.com blog.example.com news.example.com | skipped: a wildcard name; a name that is a regular expression"
+	want := []string{"443: " + names, "8443: " + names, "9000: " + names}
+	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }

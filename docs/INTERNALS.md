@@ -465,7 +465,7 @@ address is reached on the loopback address. Only well-known ports and
 programs are connected to, as probes sent to an unknown program could upset
 it.
 
-A web server may answer differently by host name. For nginx, Apache and Caddy,
+A web server may answer differently by host name. For nginx, Apache, Caddy and HAProxy,
 `serviceconf.WebHosts` reads the names each TLS port answers to, from the
 server blocks and virtual hosts (the configuration reader tells each setting
 which block it is in), and the probe connects once more for each name. The

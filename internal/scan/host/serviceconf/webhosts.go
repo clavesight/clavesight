@@ -1,7 +1,7 @@
 package serviceconf
 
 // The host names a web server answers to on each of its TLS ports, read from
-// nginx's "server" blocks, Apache's <VirtualHost> blocks and Caddy's sites.
+// nginx's "server" blocks, Apache's <VirtualHost> blocks, Caddy's sites and HAProxy's frontends.
 //
 // A web server with several sites on one port picks the site, and so the
 // certificate and often the TLS settings, by the name the client sends
@@ -49,12 +49,15 @@ type WebPort struct {
 // name.
 func WebHosts(root string) []WebPort {
 	found := map[int]*WebPort{}
-	for _, layout := range []Layout{Nginx, Apache, Caddy} {
+	for _, layout := range []Layout{Nginx, Apache, Caddy, HAProxy} {
 		for _, config := range layout.Open(root) {
 			var configured []site
-			if layout.Name == Caddy.Name {
+			switch layout.Name {
+			case Caddy.Name:
 				configured = caddySites(config)
-			} else {
+			case HAProxy.Name:
+				configured = haproxySites(root, config)
+			default:
 				configured = sites(config, layout.Blocks == BlocksBraces)
 			}
 			for _, site := range configured {
