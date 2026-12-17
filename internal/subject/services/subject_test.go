@@ -176,3 +176,22 @@ func TestDatabaseOnOneAddress(t *testing.T) {
 		t.Errorf("IsMySQLServer: got %v and %v, want false and true", targets[0].IsMySQLServer, targets[1].IsMySQLServer)
 	}
 }
+
+// A site that answered differently is a part of its own, named for the site;
+// a port without other sites gives the one part it always did.
+func TestConcludeSites(t *testing.T) {
+	plain := &tlsreport.Report{}
+	service := hostreport.Service{Port: 443, Programs: []string{"nginx"}, TLS: plain}
+	report := &hostreport.Report{ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{service}}}
+	got := Subject{}.Conclude(report, nil)
+	if len(got) != 1 || strings.Contains(got[0].What, " for ") {
+		t.Fatalf("a port with one answer: %+v", got)
+	}
+
+	service.Sites = []hostreport.SiteResult{{Name: "old.example.com", TLS: &tlsreport.Report{}}}
+	report.ServiceCheck.Services = []hostreport.Service{service}
+	got = Subject{}.Conclude(report, nil)
+	if len(got) != 2 || got[1].What != "service on port 443 (nginx) for old.example.com" {
+		t.Fatalf("a port with another site: %+v", got)
+	}
+}

@@ -58,9 +58,31 @@ func (Subject) Collect(*hostreport.Report, string, subject.Workspace) {}
 // Readiness gives no parts: see Conclude.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
-// title names a service in the readiness summary and the findings.
+// title names a service in the readiness summary and the findings. A site
+// other than the port's default says so, so that its findings stay apart.
 func title(s hostreport.Service) string {
-	return titleStart + strconv.Itoa(s.Port) + " (" + strings.Join(s.Programs, ", ") + ")"
+	text := titleStart + strconv.Itoa(s.Port) + " (" + strings.Join(s.Programs, ", ") + ")"
+	if s.Site != "" {
+		text += " for " + s.Site
+	}
+	return text
+}
+
+// entries lists the services with each of their other sites after them, as
+// entries of their own (Site set, TLS the site's), so that the readiness
+// parts, the judging, the table and the CBOM treat a site like a port. A
+// machine whose ports have no other sites gets its services unchanged.
+func entries(check *hostreport.ServiceCheck) []hostreport.Service {
+	all := []hostreport.Service{}
+	for _, s := range check.Services {
+		all = append(all, s)
+		for _, site := range s.Sites {
+			other := s
+			other.Site, other.TLS, other.Sites = site.Name, site.TLS, nil
+			all = append(all, other)
+		}
+	}
+	return all
 }
 
 // Conclude gives a readiness part for each service that answered. parts are
@@ -71,7 +93,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 		return nil
 	}
 	found := []hostreport.PQPart{}
-	for _, s := range report.ServiceCheck.Services {
+	for _, s := range entries(report.ServiceCheck) {
 		if s.TLS == nil {
 			continue
 		}
@@ -182,7 +204,7 @@ func librariesOf(report *hostreport.Report, s hostreport.Service, parts []hostre
 // would bury the rest. Certificates are left to the machine's own
 // certificates, which judge each one once.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
-	for _, s := range report.ServiceCheck.Services {
+	for _, s := range entries(report.ServiceCheck) {
 		if s.TLS == nil {
 			continue
 		}
@@ -220,13 +242,17 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	d.Explain("What each service on this machine accepted when connected to from the machine itself.")
 	rows := [][]string{{"PORT", "PROGRAM", "SERVICE", "TLS VERSIONS", "TLS 1.3 KEY EXCHANGE", "POST-QUANTUM"}}
 	reasons, skipped := []string{}, map[string][]string{}
-	for _, s := range check.Services {
+	for _, s := range entries(check) {
 		program := strings.Join(s.Programs, ", ")
+		port := strconv.Itoa(s.Port)
+		if s.Site != "" {
+			port += " for " + s.Site
+		}
 		if s.TLS == nil {
 			if _, seen := skipped[s.NotChecked]; !seen {
 				reasons = append(reasons, s.NotChecked)
 			}
-			skipped[s.NotChecked] = append(skipped[s.NotChecked], strconv.Itoa(s.Port)+" ("+program+")")
+			skipped[s.NotChecked] = append(skipped[s.NotChecked], port+" ("+program+")")
 			continue
 		}
 		versions, groups := []string{}, []string{}
@@ -238,7 +264,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		for _, g := range s.TLS.KeyExchange.TLS13Groups {
 			groups = append(groups, g.Name)
 		}
-		rows = append(rows, []string{strconv.Itoa(s.Port), program, s.Service, strings.Join(versions, ", "),
+		rows = append(rows, []string{port, program, s.Service, strings.Join(versions, ", "),
 			strings.Join(groups, ", "), tlsanswer.Answer(s.TLS).Answer})
 	}
 	if len(rows) > 1 {
@@ -281,15 +307,19 @@ func listFindings(d subject.Drawing, heading string, lines []string) {
 // checked are properties of the machine, so that a reader does not take
 // them to be missing.
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
-	for _, s := range report.ServiceCheck.Services {
+	for _, s := range entries(report.ServiceCheck) {
 		port := strconv.Itoa(s.Port)
 		program := strings.Join(s.Programs, ", ")
 		if s.TLS == nil {
 			b.AddMachineProperty(subject.Property{Name: "clavesight:listening-port-not-checked", Value: port + " (" + program + "): " + s.NotChecked})
 			continue
 		}
-		label := program + " on port " + port
-		b.AddTLS(s.TLS, subject.TLSMode{RefPart: "service:" + port, Label: label})
+		label, ref := program+" on port "+port, "service:"+port
+		if s.Site != "" {
+			label += " for " + s.Site
+			ref += ":" + s.Site
+		}
+		b.AddTLS(s.TLS, subject.TLSMode{RefPart: ref, Label: label})
 		b.AddNotes(labelled(label, s.TLS.Notes), labelled(label, s.TLS.Problems))
 	}
 }

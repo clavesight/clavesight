@@ -32,6 +32,12 @@ type Service struct {
 	// Reports from before this field read as a port with no other sites.
 	Sites []SiteResult `json:"sites,omitempty"`
 
+	// Site is the host name an entry stands for when a service's other
+	// sites are laid out as entries of their own, for the readiness parts,
+	// the tables and the CBOM. It is empty for the port's default answer and
+	// never in the report.
+	Site string `json:"-"`
+
 	// IsMySQLServer is set when the listener is the MySQL or MariaDB server
 	// itself, on loopback, where it does not count connections. Any other
 	// port that turns out to speak MySQL is not probed. It is only passed
