@@ -46,3 +46,22 @@ func TestManifestClasses(t *testing.T) {
 		t.Error("jarArgument")
 	}
 }
+
+func TestWindowsJavaNames(t *testing.T) {
+	for name, want := range map[string]bool{"tomcat10.exe": true, "Tomcat9w.exe": true, "tomcat.exe": true, "tomcat10": false, "tomcatx.exe": false, "java.exe": false, "tomcat-helper.exe": false} {
+		if isTomcatProgram(name) != want {
+			t.Errorf("%s: want %v", name, want)
+		}
+	}
+	if tomcatService([]string{`C:\t\bin\tomcat10.exe`, "//RS//Tomcat10"}) != "Tomcat10" || tomcatService([]string{"//IS//X"}) != "" {
+		t.Error("tomcatService")
+	}
+	for name, want := range map[string]bool{`C:\app`: true, "c:/app": true, `\\host\share`: true, "/srv": true, "app": false, `C:app`: false, "": false, "1:/x": false} {
+		if absolute(name) != want {
+			t.Errorf("absolute(%q) want %v", name, want)
+		}
+	}
+	if name, home := javaApplication([]string{"java.exe", `-Dcatalina.base=C:\Program Files\Tomcat`, "org.apache.catalina.startup.Bootstrap"}); name != "Tomcat" || home != `C:\Program Files\Tomcat` {
+		t.Errorf("windows home: %q %q", name, home)
+	}
+}

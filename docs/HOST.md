@@ -1374,7 +1374,10 @@ For Tomcat, `conf/server.xml` in its home folder gives the TLS connectors
 and the `hostName` of each `SSLHostConfig`, tried as site names. Other Java
 programs, such as Kafka or JMX, are not connected to. Spring Boot is told
 from a `-jar` file's manifest (its launcher class), looked for as the program
-sees it, so a jar in a container is found. Only Tomcat's configuration is
+sees it, so a jar in a container is found. On Windows the same is done for
+`java.exe` (a jar named by a full path) and for Tomcat's service program
+(`tomcat10.exe` and its relatives), whose home folder is read from the
+service's settings or taken from where the program is. Only Tomcat's configuration is
 read: the others are connected to on their ports, but their own settings are
 not compared yet. A Java server behind a proxy usually listens for plain
 HTTP: that port is reported as not TLS.

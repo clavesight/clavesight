@@ -11,10 +11,13 @@ import (
 	"encoding/binary"
 	"errors"
 	"net"
+	"path/filepath"
 	"slices"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 // Read lists the running programs.
@@ -52,7 +55,11 @@ func Read() (Result, error) {
 			continue
 		}
 		// The first module is the program itself.
-		result.Processes = append(result.Processes, Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]})
+		process := Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
+		if len(process.Ports) > 0 {
+			process.Application, process.Home = javaProgram(pid, files[0])
+		}
+		result.Processes = append(result.Processes, process)
 	}
 	return result, nil
 }
@@ -178,3 +185,88 @@ func tableRows(call *windows.LazyProc, family, class, rowSize int) [][]byte {
 
 // ReadContainer is not supported on this system.
 func ReadContainer(init int) (Result, error) { return Result{}, ErrNotSupported }
+
+// javaProgram says which Java web server or application a listening program
+// is, and its home folder, or "" if it is not one that is recognised. Only a
+// Java program (java.exe) or Tomcat's service wrapper (tomcat10.exe) has its
+// command line read, and only the kind and home folder are kept: the line
+// can hold passwords.
+func javaProgram(pid uint32, program string) (application, home string) {
+	name := strings.ToLower(filepath.Base(program))
+	switch {
+	case isTomcatProgram(name):
+		// The service wrapper: Tomcat's home is the folder above "bin", and
+		// the service's own settings in the registry may move catalina.base.
+		home = filepath.Dir(filepath.Dir(program))
+		if service := tomcatService(commandLine(pid)); service != "" {
+			if base := procrunHome(service); base != "" {
+				home = base
+			}
+		}
+		return "Tomcat", home
+	case name == "java.exe" || name == "javaw.exe":
+		command := commandLine(pid)
+		if application, home = javaApplication(command); application != "" {
+			return application, home
+		}
+		// "java -jar app.jar": the jar's manifest says what it is. A jar
+		// named by a relative path is not followed, as the program's
+		// current folder is not read.
+		if jar := jarArgument(command); filepath.IsAbs(jar) {
+			return applicationOfClasses(readJarClasses(filepath.Clean(jar)))
+		}
+	}
+	return "", ""
+}
+
+// commandLine gives a process's command line as its arguments, or nil if it
+// cannot be read (a program of another user, or a protected one).
+func commandLine(pid uint32) []string {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return nil
+	}
+	defer windows.CloseHandle(handle)
+	// The answer is a UNICODE_STRING followed by the text it points to. If
+	// the buffer is too small the call says how big it should be.
+	size := uint32(4096)
+	for attempt := 0; attempt < 3; attempt++ {
+		buffer := make([]byte, size)
+		var needed uint32
+		err := windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation, unsafe.Pointer(&buffer[0]), size, &needed)
+		if err == nil {
+			text := (*windows.NTUnicodeString)(unsafe.Pointer(&buffer[0])).String()
+			if len(text) > maxCommandLine {
+				text = text[:maxCommandLine]
+			}
+			args, _ := windows.DecomposeCommandLine(text)
+			return args
+		}
+		if needed <= size || needed > maxCommandLine*2+64 {
+			return nil
+		}
+		size = needed
+	}
+	return nil
+}
+
+// procrunHome gives the catalina.base or catalina.home that Tomcat's
+// service wrapper (Apache procrun) was installed with, from the Java options
+// stored in the registry for the service, or "".
+func procrunHome(service string) string {
+	// The wrapper is usually 32-bit or 64-bit to match the Tomcat download.
+	for _, view := range []uint32{registry.WOW64_64KEY, registry.WOW64_32KEY} {
+		key, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Apache Software Foundation\Procrun 2.0\`+service+`\Parameters\Java`, registry.QUERY_VALUE|view)
+		if err != nil {
+			continue
+		}
+		options, _, err := key.GetStringsValue("Options")
+		key.Close()
+		if err == nil {
+			if home := propertyValue(options, []string{"catalina.base", "catalina.home"}); home != "" {
+				return home
+			}
+		}
+	}
+	return ""
+}

@@ -12,7 +12,6 @@ package running
 // /proc/net/udp and udp6 the UDP sockets bound to a port.
 
 import (
-	"archive/zip"
 	"bufio"
 	"encoding/hex"
 	"errors"
@@ -166,9 +165,6 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 	}
 	result.Processes = append(result.Processes, process)
 }
-
-// maxCommandLine is the most of a command line that is read.
-const maxCommandLine = 64 << 10
 
 // readCommand gives a process's command line as its arguments, or nil if it
 // cannot be read.
@@ -358,9 +354,6 @@ func portsOf(folder string, listening, receiving map[string]socket) ([]int, map[
 	return ports, addresses, udp
 }
 
-// maxManifest is the most of a jar's manifest that is read.
-const maxManifest = 64 << 10
-
 // jarClasses reads the classes the jar named after -jar in a command line
 // starts from. The jar is looked for as the process sees it: a relative name
 // from its working folder, inside its own root (so a container's jar is read).
@@ -376,25 +369,5 @@ func jarClasses(folder string, args []string) []string {
 	} else {
 		file = folder + "/cwd" + filepath.Clean("/"+jar)
 	}
-	archive, err := zip.OpenReader(file)
-	if err != nil {
-		return nil
-	}
-	defer archive.Close()
-	for _, entry := range archive.File {
-		if entry.Name != "META-INF/MANIFEST.MF" {
-			continue
-		}
-		handle, err := entry.Open()
-		if err != nil {
-			return nil
-		}
-		defer handle.Close()
-		data, err := io.ReadAll(io.LimitReader(handle, maxManifest))
-		if err != nil {
-			return nil
-		}
-		return manifestClasses(string(data))
-	}
-	return nil
+	return readJarClasses(file)
 }

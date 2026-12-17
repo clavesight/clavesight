@@ -370,7 +370,7 @@ The running programs are listed, with the files each has loaded and the
 TCP ports it listens on and the UDP ports it receives on (a UDP socket
 connected to nothing, outside the range a client sends from). On Linux this comes from `/proc`, on FreeBSD
 from `procstat` and `sockstat`, and on Windows from the system's process
-and connection tables. Command lines are never read. Windows protects some
+and connection tables. Command lines are read only for Java programs (below). Windows protects some
 processes even from an administrator: the files they have loaded are not
 known, but their names and ports are. A scan without root still lists every
 listening port. FreeBSD names the program of each; Linux does not say which
@@ -473,7 +473,7 @@ names in the certificates the running services use are added for those
 services' ports, which covers proxies whose configuration is not read. On
 Windows the host name of each HTTP.sys SNI binding is added too. A Java
 program's command line says whether it is Tomcat, Jetty or WildFly (only the
-name and home folder are kept), and Tomcat's server.xml gives its TLS ports and
+name and home folder are kept), and (on Windows too, through the process's command line, or the service wrapper's settings for Tomcat) Tomcat's server.xml gives its TLS ports and
 site names. A running
 container's services are connected to at its own network address (found from
 its routing table), with its names read from its own files. The

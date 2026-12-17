@@ -5,7 +5,11 @@ package running
 // passwords (-Djavax.net.ssl.keyStorePassword=...), so it is read, looked at
 // and dropped: only the kind of server and its home folder are kept.
 
-import "strings"
+import (
+	"archive/zip"
+	"io"
+	"strings"
+)
 
 // javaApplications say what to look for in a command line, in order. main
 // is the class a server starts from, or a word of its command; home are the
@@ -38,14 +42,7 @@ func javaApplication(args []string) (name, home string) {
 		if !mentions(args, application.main) && !mentions(args, application.other) {
 			continue
 		}
-		for _, property := range application.home {
-			for _, arg := range args {
-				if value, found := strings.CutPrefix(arg, "-D"+property+"="); found && strings.HasPrefix(value, "/") {
-					return application.name, value
-				}
-			}
-		}
-		return application.name, ""
+		return application.name, propertyValue(args, application.home)
 	}
 	return "", ""
 }
@@ -53,6 +50,29 @@ func javaApplication(args []string) (name, home string) {
 // splitCommand splits a /proc/<pid>/cmdline, whose arguments end with a NUL.
 func splitCommand(text string) []string {
 	return strings.Split(strings.TrimRight(text, "\x00"), "\x00")
+}
+
+// propertyValue gives the first of the system properties (-Dname=value) found
+// in the arguments whose value is a full path, "" if none.
+func propertyValue(args, properties []string) string {
+	for _, property := range properties {
+		for _, arg := range args {
+			if value, found := strings.CutPrefix(arg, "-D"+property+"="); found && absolute(value) {
+				return value
+			}
+		}
+	}
+	return ""
+}
+
+// absolute says whether a path is a full one on Linux or Windows ("C:\app",
+// "C:/app", or a network path "\\\\host\\share").
+func absolute(name string) bool {
+	if strings.HasPrefix(name, "/") || strings.HasPrefix(name, `\\`) {
+		return true
+	}
+	return len(name) >= 3 && name[1] == ':' && (name[2] == '\\' || name[2] == '/') &&
+		(name[0] >= 'A' && name[0] <= 'Z' || name[0] >= 'a' && name[0] <= 'z')
 }
 
 // jarArgument gives the file named after -jar, "" if there is none.
@@ -96,4 +116,68 @@ func mentions(args, words []string) bool {
 		}
 	}
 	return false
+}
+
+// maxCommandLine and maxManifest are the most of a command line, and of a
+// jar's manifest, that is read.
+const (
+	maxCommandLine = 64 << 10
+	maxManifest    = 64 << 10
+)
+
+// readJarClasses reads the classes a jar file's manifest starts from; none
+// if it cannot be read as a jar.
+func readJarClasses(file string) []string {
+	archive, err := zip.OpenReader(file)
+	if err != nil {
+		return nil
+	}
+	defer archive.Close()
+	for _, entry := range archive.File {
+		if entry.Name != "META-INF/MANIFEST.MF" {
+			continue
+		}
+		handle, err := entry.Open()
+		if err != nil {
+			return nil
+		}
+		defer handle.Close()
+		data, err := io.ReadAll(io.LimitReader(handle, maxManifest))
+		if err != nil {
+			return nil
+		}
+		return manifestClasses(string(data))
+	}
+	return nil
+}
+
+// tomcatService gives the name of the Windows service a Tomcat program was
+// started for, from its arguments ("//RS//Tomcat10": run the service), and ""
+// if it was not.
+func tomcatService(args []string) string {
+	for _, arg := range args {
+		for _, prefix := range []string{"//RS//", "//TS//"} {
+			if name, found := strings.CutPrefix(arg, prefix); found && name != "" {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
+// isTomcatProgram says whether a program's file name is the one Apache's
+// Windows service wrapper is installed as: tomcat10.exe, tomcat9w.exe...
+func isTomcatProgram(name string) bool {
+	name = strings.ToLower(name)
+	name, found := strings.CutSuffix(name, ".exe")
+	if !found || !strings.HasPrefix(name, "tomcat") {
+		return false
+	}
+	rest := strings.TrimSuffix(strings.TrimPrefix(name, "tomcat"), "w")
+	for _, r := range rest {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
