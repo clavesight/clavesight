@@ -61,12 +61,22 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 // title names a service in the readiness summary and the findings. A site
 // other than the port's default says so, so that its findings stay apart.
 func title(s hostreport.Service) string {
-	text := titleStart + strconv.Itoa(s.Port) + " (" + strings.Join(s.Programs, ", ") + ")"
+	text := titleStart + strconv.Itoa(s.Port) + " (" + programs(s) + ")"
 	if s.Container != "" {
 		text += " in " + s.Container
 	}
 	if s.Site != "" {
 		text += " for " + s.Site
+	}
+	return text
+}
+
+// programs names who listens: the programs, and the kind of Java server one
+// of them is, where told ("java: Tomcat").
+func programs(s hostreport.Service) string {
+	text := strings.Join(s.Programs, ", ")
+	if s.Application != "" {
+		text += ": " + s.Application
 	}
 	return text
 }
@@ -262,7 +272,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	rows := [][]string{{"PORT", "PROGRAM", "SERVICE", "TLS VERSIONS", "TLS 1.3 KEY EXCHANGE", "POST-QUANTUM"}}
 	reasons, skipped := []string{}, map[string][]string{}
 	for _, s := range entries(check) {
-		program := strings.Join(s.Programs, ", ")
+		program := programs(s)
 		port := where(s)
 		if s.TLS == nil {
 			if _, seen := skipped[s.NotChecked]; !seen {
@@ -330,7 +340,7 @@ func listFindings(d subject.Drawing, heading string, lines []string) {
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	for _, s := range entries(report.ServiceCheck) {
 		port := strconv.Itoa(s.Port)
-		program := strings.Join(s.Programs, ", ")
+		program := programs(s)
 		if s.TLS == nil {
 			b.AddMachineProperty(subject.Property{Name: "clavesight:listening-port-not-checked", Value: where(s) + " (" + program + "): " + s.NotChecked})
 			continue

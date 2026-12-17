@@ -209,3 +209,25 @@ func TestConcludeContainer(t *testing.T) {
 		t.Errorf("cause: %q", got[0].Why)
 	}
 }
+
+// A Java program told to be a web server is connected to on any of its
+// ports; any other Java program is left alone.
+func TestTargetsJavaApplication(t *testing.T) {
+	processes := processreport.Result{Processes: []processreport.Process{
+		{Program: "/usr/lib/jvm/java-17/bin/java", Ports: []int{8444}, Addresses: map[int]string{8444: "127.0.0.1"}, Application: "Tomcat", Home: "/srv/tomcat"},
+		{Program: "/usr/lib/jvm/java-17/bin/java", Ports: []int{9092}, Addresses: map[int]string{9092: "127.0.0.1"}},
+	}}
+	got := Subject{}.Targets(processes)
+	if len(got) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	if got[0].Port != 8444 || got[0].NotChecked != "" || got[0].Protocol != protocolAuto || got[0].Application != "Tomcat" || got[0].Home != "/srv/tomcat" {
+		t.Errorf("Tomcat: %+v", got[0])
+	}
+	if got[1].Port != 9092 || got[1].NotChecked == "" {
+		t.Errorf("another Java program: %+v", got[1])
+	}
+	if title(got[0]) != "service on port 8444 (java: Tomcat)" {
+		t.Errorf("title %q", title(got[0]))
+	}
+}

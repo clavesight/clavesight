@@ -65,15 +65,16 @@ var tlsPrograms = map[string]string{
 
 // listener is one port and the programs listening on it.
 type listener struct {
-	address  string
-	programs []string // their file names, as the running programs report them
-	paths    []string
+	application, home string // the kind of Java server, if told
+	address           string
+	programs          []string // their file names, as the running programs report them
+	paths             []string
 }
 
 // Targets lists the listening ports, saying which to connect to and how.
 func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 	ports := map[int]*listener{}
-	add := func(port int, address, program, path string) {
+	add := func(port int, address, program, path, application, home string) {
 		l := ports[port]
 		if l == nil {
 			l = &listener{address: address}
@@ -84,6 +85,9 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 		if better(address, l.address) {
 			l.address = address
 		}
+		if application != "" {
+			l.application, l.home = application, home
+		}
 		if !slices.Contains(l.programs, program) {
 			l.programs = append(l.programs, program)
 			l.paths = append(l.paths, path)
@@ -92,11 +96,11 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 	// A process that could not be read still has a name and ports.
 	for _, process := range slices.Concat(processes.Processes, processes.Unread) {
 		for _, port := range process.Ports {
-			add(port, process.Addresses[port], filepath.Base(process.Program), process.Program)
+			add(port, process.Addresses[port], filepath.Base(process.Program), process.Program, process.Application, process.Home)
 		}
 	}
 	for _, port := range processes.KernelPorts {
-		add(port, processes.KernelAddresses[port], windowsKernel, windowsKernel)
+		add(port, processes.KernelAddresses[port], windowsKernel, windowsKernel, "", "")
 	}
 
 	numbers := []int{}
@@ -115,7 +119,7 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 			address = "127.0.0.1"
 		}
 		sort.Strings(l.programs)
-		target := hostreport.Service{Port: port, Address: address, Programs: l.programs}
+		target := hostreport.Service{Port: port, Address: address, Programs: l.programs, Application: l.application, Home: l.home}
 		// Its own server on loopback is safe to probe (see isMySQL).
 		target.IsMySQLServer = slices.ContainsFunc(l.programs, isMySQL) && net.ParseIP(address).IsLoopback()
 		switch protocol, known := portProtocols[port]; {
@@ -129,6 +133,10 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 			target.NotChecked = wouldBeBanned
 		case known:
 			target.Protocol = protocol
+		case l.application != "":
+			// A Java program known to be a web server, not any Java program:
+			// the others (Kafka's, JMX's) are left alone.
+			target.Protocol = protocolAuto
 		default:
 			if target.Protocol = programProtocol(l.paths); target.Protocol == "" {
 				target.NotChecked = notRecognised

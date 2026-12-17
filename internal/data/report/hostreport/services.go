@@ -19,6 +19,13 @@ type Service struct {
 	// container's own network address.
 	Container string `json:"container,omitempty"`
 
+	// Application is the kind of Java server the program is ("Tomcat"), where
+	// it could be told; Home is the folder its configuration is under. Home
+	// only passes from the choice of ports to the probing, so it is not in
+	// the report.
+	Application string `json:"application,omitempty"`
+	Home        string `json:"-"`
+
 	// Protocol is what the port was taken to speak: "auto" (looked at),
 	// "tls" or a STARTTLS protocol. Service is the scan's name for it.
 	Protocol string `json:"protocol,omitempty"`
