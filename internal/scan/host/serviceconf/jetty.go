@@ -141,7 +141,7 @@ func jettySettings(root, base string) (settings map[string]string, modules map[s
 			}
 			name, value = strings.TrimSpace(name), strings.TrimSpace(value)
 			switch name {
-			case "--module", "--add-modules", "--add-to-start":
+			case "--module", "--modules", "--add-modules", "--add-to-start":
 				for _, module := range strings.Split(value, ",") {
 					modules[strings.TrimSpace(module)] = true
 				}

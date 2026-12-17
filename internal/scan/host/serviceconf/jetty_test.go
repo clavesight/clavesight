@@ -64,7 +64,7 @@ func jettyBase(t *testing.T, ini string) string {
 func TestJettyPortsOpensKeystore(t *testing.T) {
 	for name, ini := range map[string]string{
 		"plain":      "--module=ssl\njetty.ssl.port=7446\njetty.sslContext.keyStorePassword=changeit\n",
-		"obfuscated": "# comment\n--module=ssl,https\njetty.ssl.port = 7446\njetty.sslContext.keyStorePath=etc/keystore.p12\njetty.sslContext.keyStorePassword=" + obfuscate("changeit") + "\n",
+		"obfuscated": "# comment\n--modules=ssl,https\njetty.ssl.port = 7446\njetty.sslContext.keyStorePath=etc/keystore.p12\njetty.sslContext.keyStorePassword=" + obfuscate("changeit") + "\n",
 		"key only":   "--module=ssl\njetty.ssl.port=7446\njetty.sslContext.keyStorePassword=wrong\njetty.sslContext.keyManagerPassword=changeit\n",
 	} {
 		root := jettyBase(t, ini)
@@ -81,7 +81,7 @@ func TestJettyPortsWithoutAWorkingPassword(t *testing.T) {
 		"wrong":        "--module=ssl\njetty.ssl.port=7446\njetty.sslContext.keyStorePassword=nope\n",
 		"none":         "--module=ssl\njetty.ssl.port=7446\n",
 		"unreadable":   "--module=ssl\njetty.ssl.port=7446\njetty.sslContext.keyStorePassword=CRYPT:abc\n",
-		"default port": "--module=ssl\n",
+		"default port": "--modules=ssl\n",
 	} {
 		root := jettyBase(t, ini)
 		got := describe(JettyPorts(root, "/srv/jetty"))
