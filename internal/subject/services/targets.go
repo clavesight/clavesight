@@ -33,6 +33,9 @@ const (
 	notRecognised = "neither the port nor the program is one clavesight knows to speak TLS"
 	plainHTTP     = "port 80 is for plain HTTP"
 	wouldBeBanned = "MySQL and MariaDB block an address after broken-off connections, so one that does not listen on loopback is not connected to"
+	mayBeBanned   = "MySQL and MariaDB block an address after broken-off connections, and this port may lead to one in a container or on another machine"
+
+	mySQLPort = 3306
 )
 
 // portProtocols says what is spoken on well-known ports.
@@ -116,7 +119,9 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 		switch protocol, known := portProtocols[port]; {
 		case port == 80:
 			target.NotChecked = plainHTTP
-		case blocksAddresses(port, l.programs) && !net.ParseIP(address).IsLoopback():
+		case port == mySQLPort && !slices.ContainsFunc(l.programs, isMySQL):
+			target.NotChecked = mayBeBanned
+		case slices.ContainsFunc(l.programs, isMySQL) && !net.ParseIP(address).IsLoopback():
 			// A server open on every address is reached on loopback,
 			// which it does not count.
 			target.NotChecked = wouldBeBanned
@@ -132,15 +137,19 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 	return targets
 }
 
-// blocksAddresses says whether one of the programs shuts out an address
-// after enough connections that stop short, as a probe's do (seen with
-// MariaDB: "Host is blocked because of many connection errors"). An unknown
-// program on MySQL's port is taken to be one of them.
-func blocksAddresses(port int, programs []string) bool {
-	return slices.ContainsFunc(programs, func(p string) bool {
-		name := programName(p)
-		return name == "mysqld" || name == "mariadbd" || port == 3306 && p == processreport.UnknownProgram
-	})
+// isMySQL says whether a program is the MySQL or MariaDB server. They shut
+// out an address after enough connections that stop short, as a probe's do
+// ("Host is blocked because of many connection errors"), but never count
+// connections from loopback.
+//
+// On MySQL's port any other program is left alone, even on loopback: it may
+// pass connections on (docker-proxy does, for a container's published port),
+// and the server then counts them against this machine's address. Two scans
+// blocked a machine from its own database that way (tried with MariaDB
+// 12.3.4 in Docker with its host cache on).
+func isMySQL(program string) bool {
+	name := programName(program)
+	return name == "mysqld" || name == "mariadbd"
 }
 
 // better says whether address is to be used rather than old.

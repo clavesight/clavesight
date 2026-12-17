@@ -81,7 +81,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			reason, kind := cause(report, s, parts)
 			why, fix = why+". "+reason, kind
 			if lines, upgrade := settingLines(report, s); lines != "" {
-				// The library can do it, and a setting stops it.
+				// A setting stops it, whether or not the library can do it.
 				switch {
 				case upgrade:
 					fix = hostreport.FixSoftware
@@ -97,10 +97,10 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 	return found
 }
 
-// cause says what stops a service that is not ready, and the kind of fix
-// where it can be told, as far as the library it uses tells: fixing a setting and upgrading software are very different
-// jobs. The settings that rule it out, where they are read, are named after
-// it (settingLines).
+// cause says what stops a service that is not ready, as far as the library
+// it uses tells, and the kind of fix where that can be told: changing a
+// setting and upgrading software are very different jobs. The settings that
+// rule it out, where they are read, are named after it (settingLines).
 func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) (why, fix string) {
 	used := librariesOf(report, s, parts)
 	names, ready, notReady, settings := []string{}, 0, 0, 0

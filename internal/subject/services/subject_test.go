@@ -63,7 +63,7 @@ func TestTargetsUnreadProcesses(t *testing.T) {
 	}
 }
 
-// MySQL's port is left alone off loopback when the program is not known.
+// MySQL's port is left alone when the program is not known.
 func TestTargetsUnknownProgram(t *testing.T) {
 	processes := processreport.Result{Unread: []processreport.Process{{
 		Program: processreport.UnknownProgram, Ports: []int{443, 3306, 8443, 9999},
@@ -73,9 +73,26 @@ func TestTargetsUnknownProgram(t *testing.T) {
 	for _, s := range (Subject{}).Targets(processes) {
 		got = append(got, s.Protocol+s.NotChecked)
 	}
-	want := []string{"tls", wouldBeBanned, "tls", notRecognised}
+	want := []string{"tls", mayBeBanned, "tls", notRecognised}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// What listens on MySQL's port may pass connections on to a server that
+// blocks this machine for them, so only the server itself is connected to.
+func TestTargetsMySQLPort(t *testing.T) {
+	for program, want := range map[string]string{
+		"/usr/sbin/docker-proxy":     mayBeBanned,
+		"/usr/sbin/haproxy":          mayBeBanned,
+		processreport.UnknownProgram: mayBeBanned,
+		"/usr/sbin/mariadbd":         "",
+		"/usr/sbin/mysqld":           "",
+	} {
+		targets := Subject{}.Targets(processreport.Result{Processes: []processreport.Process{{Program: program, Ports: []int{3306}}}})
+		if len(targets) != 1 || targets[0].NotChecked != want {
+			t.Errorf("%s: got %+v, want %q", program, targets, want)
+		}
 	}
 }
 

@@ -1259,12 +1259,19 @@ own section.
 **What is connected to.** Only ports and programs clavesight knows to speak
 TLS: web, mail, directory, database, file transfer and messaging services,
 and Windows' RDP and HTTPS. Every other listening port is listed as not
-checked. A MySQL or MariaDB server that does not listen on loopback (one bound
-to a single network address) is also left alone, because connecting to it can
-get the machine's own address blocked. SSH is left to the SSH server's
-settings. Services that listen only
-on `127.0.0.1` or `::1`, UDP services, and programs running in containers
-(other than through a published port) are not checked.
+checked.
+
+MySQL and MariaDB block an address after 100 broken-off connections by
+default, and two scans can be enough to reach that. They are therefore connected to only where they
+run on this machine and listen on loopback, which they never block. One bound
+to a single network address is left alone, and so is port 3306 when anything
+else listens there, such as Docker passing it on to a container. A proxy that
+passes a database on from another port is not recognised: if you have one,
+scan without `-probe-services`.
+
+SSH is left to the SSH server's settings. Services that listen only on
+`127.0.0.1` or `::1`, UDP services, and programs running in containers (other
+than through a published port) are not checked.
 
 A setting that rules ML-KEM out is named after the cause, where clavesight
 reads that service's settings (next section).
