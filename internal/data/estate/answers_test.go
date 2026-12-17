@@ -7,6 +7,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/stackanswers"
 )
 
 // madeUp is a host subject with an answer of its own. Only ReadinessAnswer is
@@ -29,7 +30,7 @@ func TestAnswerOfAMadeUpSubject(t *testing.T) {
 		readiness.SetAnswer("Tinc", hostreport.ReadyNo)
 		record := results.Record{Host: &hostreport.Report{PQReadiness: readiness}}
 
-		report := estate.Build(subject.Set{Hosts: []subject.Host{madeUp{answer: own}}}, nil, nil, []results.Record{record}, nil, "test")
+		report := estate.Build(subject.Set{Hosts: []subject.Host{stackanswers.NewTLS(), stackanswers.NewSSH(), madeUp{answer: own}}}, nil, nil, []results.Record{record}, nil, "test")
 		machine := report.Machines[0]
 
 		want := estate.Yes
@@ -39,6 +40,7 @@ func TestAnswerOfAMadeUpSubject(t *testing.T) {
 		if machine.Answer != want || machine.AnswerFor("Tinc") != hostreport.ReadyNo {
 			t.Errorf("harvestNow %v: answer %q, its own %q", harvestNow, machine.Answer, machine.AnswerFor("Tinc"))
 		}
+		// TLS and SSH are shown on their own, so only the made-up one is here.
 		if len(report.Answers) != 1 || report.Answers[0].Label != "Tinc" {
 			t.Errorf("the report lacks the answer's label: %+v", report.Answers)
 		}

@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/tls"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
+	"github.com/clavesight/clavesight/internal/subject/stackanswers"
 	"github.com/clavesight/clavesight/internal/subject/vpn"
 	"github.com/clavesight/clavesight/internal/subject/wincrypto"
 	"github.com/clavesight/clavesight/internal/subject/winhttp"
@@ -84,6 +85,9 @@ var hosts = []subject.Host{
 	cryptopolicy.Subject{},
 	openssh.Server{},
 	openssh.Client{},
+	// The TLS and SSH answers, which the stacks' subjects give their parts to.
+	stackanswers.NewTLS(),
+	stackanswers.NewSSH(),
 	vpn.Subject{},
 	schannel.Subject{},
 	dotnet.Subject{},

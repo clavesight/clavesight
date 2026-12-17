@@ -296,22 +296,14 @@ type MachineAnswer struct {
 	// own and never count (the machine's certificates).
 	Information bool
 
-	// SetAsideUnused is true for an answer whose parts that were not seen
-	// in use are left out when the scan saw every running program, so an
-	// old library nothing runs does not spoil the answer (hostscan's
-	// overall). It is true of TLS and SSH, which are judged from the
-	// libraries found on the disk.
-	SetAsideUnused bool
-}
-
-// The answers about traffic that can be recorded today and read later that
-// no host subject owns: their parts come from the libraries, packages and
-// programs that several subjects find. Set.HarvestNowAnswers puts them
-// before the answers that subjects declare with HarvestNow, and every
-// report, the overall answer and the fixes work from that one list.
-var builtinHarvestNow = []MachineAnswer{
-	{Protocol: "TLS", Label: "TLS", HarvestNow: true, SetAsideUnused: true},
-	{Protocol: "SSH", Label: "SSH", HarvestNow: true, SetAsideUnused: true},
+	// FromStacks is true for an answer whose parts come from the libraries,
+	// programs and packages found (see Stacked), which several subjects
+	// give, not from one subject's Readiness: TLS and SSH. Such an answer is
+	// worked out with the stacks, its parts that were not seen in use are
+	// left out when the scan saw every running program (so an old library
+	// nothing runs does not spoil it), and the reports show it in a place of
+	// their own, not among MachineAnswers.
+	FromStacks bool
 }
 
 // Host is one section of the machine's host report (hostreport.Report),

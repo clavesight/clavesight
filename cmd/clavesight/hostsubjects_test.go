@@ -44,6 +44,11 @@ var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true,
 // notInCBOM are the subjects whose facts are not in the CBOM.
 var notInCBOM = map[string]bool{"winhttp": true}
 
+// answerOnly are the subjects that only declare an answer (subject.MachineAnswer)
+// that other subjects' parts make up: they have no part of their own in the
+// report, so there is nothing for a sample to fill in.
+var answerOnly = map[string]bool{"tls-stacks": true, "ssh-stacks": true}
+
 var hostSamples = []hostSample{
 	{"disk", "/dev/sda3", func(r *hostreport.Report) {
 		algorithm, primitives := diskcrypt.CipherName("aes-xts-plain64", 512)
@@ -179,6 +184,9 @@ func emptyHost() *hostreport.Report {
 // sample fills in its part.
 func TestEverySubjectHasASample(t *testing.T) {
 	for _, s := range list.All().Hosts {
+		if answerOnly[s.Name()] {
+			continue
+		}
 		found := false
 		for _, sample := range hostSamples {
 			report := emptyHost()

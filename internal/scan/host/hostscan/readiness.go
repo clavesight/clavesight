@@ -90,7 +90,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	// The answers judged from the stacks found (TLS and SSH), before those
 	// of the subjects below.
 	for _, answer := range list.All().HarvestNowAnswers() {
-		if answer.SetAsideUnused {
+		if answer.FromStacks {
 			r.SetAnswer(answer.Protocol, overall(r.Parts, answer.Protocol, complete))
 		}
 	}
@@ -211,7 +211,7 @@ func counted(parts []hostreport.PQPart, protocol string, complete bool) []hostre
 func fixes(parts []hostreport.PQPart, complete bool) []string {
 	needed := []hostreport.PQPart{}
 	for _, answer := range list.All().HarvestNowAnswers() {
-		needed = append(needed, counted(parts, answer.Protocol, complete && answer.SetAsideUnused)...)
+		needed = append(needed, counted(parts, answer.Protocol, complete && answer.FromStacks)...)
 	}
 	return hostreport.FixKinds(needed)
 }
