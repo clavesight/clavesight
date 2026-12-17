@@ -114,3 +114,34 @@ func TestReplacedCopyIsRead(t *testing.T) {
 		t.Errorf("unreadable copy: %+v", all[1])
 	}
 }
+
+// A program that receives on a UDP port (an IPsec daemon) accepts packets
+// from other machines, so what it uses is "listening", as for TCP; and the
+// report keeps the UDP ports apart from the TCP ones.
+func TestUDPListeningCounts(t *testing.T) {
+	parts := []readinessPart{
+		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyYes}, usedFile: "/usr/lib/ipsec/charon"},
+		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyNo}, usedFile: "/usr/lib/ipsec/pluto"},
+	}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}}
+	markUse(report, parts, running.Result{Processes: []running.Process{
+		{Program: "/usr/lib/ipsec/charon", UDPPorts: []int{500, 4500}},
+		{Program: "/usr/lib/ipsec/pluto"}, // running, but nothing received on
+	}})
+	if parts[0].Use != hostreport.UseListening || parts[0].UsedBy != "charon; listening on UDP 500, 4500" {
+		t.Errorf("charon: %q, %q", parts[0].Use, parts[0].UsedBy)
+	}
+	if parts[1].Use != hostreport.UseRunning {
+		t.Errorf("pluto: %q", parts[1].Use)
+	}
+	for _, file := range report.ReadinessFacts.Files {
+		if file.Path == "/usr/lib/ipsec/charon" && (len(file.Ports) != 0 || len(file.UDPPorts) != 2) {
+			t.Errorf("recorded %+v", file)
+		}
+	}
+	u := newUsage()
+	u.add("dtls-server", []int{443}, []int{443})
+	if got := u.describe(); got != "dtls-server; listening on 443 and on UDP 443" {
+		t.Errorf("both: %q", got)
+	}
+}

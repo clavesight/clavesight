@@ -1,5 +1,5 @@
 // Package processreport is the list of the programs running on a machine,
-// with the files each has loaded and the ports it listens on. The host
+// with the files each has loaded and the TCP and UDP ports it listens on. The host
 // package running reads it; it is defined here so that looking at the list
 // does not need the code that reads it.
 package processreport
@@ -27,6 +27,12 @@ type Process struct {
 	// connect to it at: the loopback address for a port open on every
 	// address.
 	Addresses map[int]string
+
+	// UDPPorts are the UDP ports it receives on from other machines (not
+	// those on 127.0.0.1 or ::1, and not the system's ephemeral ports,
+	// which a program takes only to send from). There is no connection to
+	// accept, so a socket bound to a port and not connected counts.
+	UDPPorts []int
 }
 
 // UnknownProgram stands for the program of a listening port whose owner

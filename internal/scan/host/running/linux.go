@@ -8,7 +8,8 @@ package running
 //	maps    the memory it has mapped, including each library file
 //	fd/     its open files; a socket reads as "socket:[12345]"
 //
-// and /proc/net/tcp and tcp6 list the sockets that are listening.
+// and /proc/net/tcp and tcp6 list the sockets that are listening, and
+// /proc/net/udp and udp6 the UDP sockets bound to a port.
 
 import (
 	"bufio"
@@ -36,6 +37,7 @@ func Read() (Result, error) {
 		return result, err
 	}
 	listening := listeningSockets("/proc/net/tcp", "/proc/net/tcp6")
+	receiving := receivingSockets("/proc/net/udp", "/proc/net/udp6")
 	ownUsr, ownErr := os.Stat("/usr")
 
 	for _, entry := range entries {
@@ -51,20 +53,24 @@ func Read() (Result, error) {
 			}
 			continue
 		}
-		readProcess(folder, listening, &result)
+		readProcess(folder, listening, receiving, &result)
 	}
-	result.Unread = unclaimed(listening, result.Processes)
+	result.Unread = unclaimed(listening, receiving, result.Processes)
 	return result, nil
 }
 
-// unclaimed gathers the listening ports that no process read has open. Only
-// root can see the open files of other users' processes, and the kernel's
-// own listeners (NFS) belong to no process.
-func unclaimed(listening map[string]socket, processes []Process) []Process {
-	claimed := map[int]bool{}
+// unclaimed gathers the listening TCP ports, and the UDP ports received on,
+// that no process read has open. Only root can see the open files of other
+// users' processes, and the kernel's own listeners (NFS) belong to no
+// process.
+func unclaimed(listening, receiving map[string]socket, processes []Process) []Process {
+	claimed, claimedUDP := map[int]bool{}, map[int]bool{}
 	for _, process := range processes {
 		for _, port := range process.Ports {
 			claimed[port] = true
+		}
+		for _, port := range process.UDPPorts {
+			claimedUDP[port] = true
 		}
 	}
 	unknown := Process{Program: processreport.UnknownProgram}
@@ -77,10 +83,16 @@ func unclaimed(listening map[string]socket, processes []Process) []Process {
 		}
 		unknown.Addresses = noteAddress(unknown.Addresses, found.port, found.address)
 	}
-	if unknown.Ports == nil {
+	for _, found := range receiving {
+		if !claimedUDP[found.port] && !slices.Contains(unknown.UDPPorts, found.port) {
+			unknown.UDPPorts = append(unknown.UDPPorts, found.port)
+		}
+	}
+	if unknown.Ports == nil && unknown.UDPPorts == nil {
 		return nil
 	}
 	slices.Sort(unknown.Ports)
+	slices.Sort(unknown.UDPPorts)
 	return []Process{unknown}
 }
 
@@ -97,14 +109,16 @@ func ReadContainer(init int) (Result, error) {
 	same := func(folder string) bool {
 		return sameNamespace(folder+"/ns/mnt", "/proc/"+strconv.Itoa(init)+"/ns/mnt")
 	}
-	listening := listeningSockets("/proc/"+strconv.Itoa(init)+"/net/tcp", "/proc/"+strconv.Itoa(init)+"/net/tcp6")
+	network := "/proc/" + strconv.Itoa(init) + "/net/"
+	listening := listeningSockets(network+"tcp", network+"tcp6")
+	receiving := receivingSockets(network+"udp", network+"udp6")
 	for _, entry := range entries {
 		pid, err := strconv.Atoi(entry.Name())
 		if err != nil || pid == os.Getpid() {
 			continue
 		}
 		if folder := "/proc/" + entry.Name(); same(folder) {
-			readProcess(folder, listening, &result)
+			readProcess(folder, listening, receiving, &result)
 		}
 	}
 	return result, nil
@@ -120,7 +134,7 @@ func sameNamespace(a, b string) bool {
 
 // readProcess adds the process in a /proc folder to the result, or counts it
 // as hidden if it cannot be read.
-func readProcess(folder string, listening map[string]socket, result *Result) {
+func readProcess(folder string, listening, receiving map[string]socket, result *Result) {
 	program, err := os.Readlink(folder + "/exe")
 	if err != nil {
 		// Kernel threads have no program; others may have just ended.
@@ -138,7 +152,7 @@ func readProcess(folder string, listening map[string]socket, result *Result) {
 	process.Files, process.Replaced, process.ReplacedCopies = loadedFiles(bufio.NewScanner(maps), folder)
 	maps.Close()
 	process.Program = strings.TrimSuffix(program, deleted)
-	process.Ports, process.Addresses = portsOf(folder+"/fd", listening)
+	process.Ports, process.Addresses, process.UDPPorts = portsOf(folder+"/fd", listening, receiving)
 	result.Processes = append(result.Processes, process)
 }
 
@@ -184,9 +198,57 @@ type socket struct {
 	address net.IP
 }
 
-// listeningSockets maps socket numbers (inodes) to the socket, for sockets
-// listening on an address other machines can reach.
+// listeningSockets maps socket numbers (inodes) to the socket, for TCP
+// sockets listening on an address other machines can reach.
 func listeningSockets(tables ...string) map[string]socket {
+	return socketsIn(tables, func(fields []string, _ int) bool { return fields[3] == "0A" }) // 0A: listening
+}
+
+// receivingSockets is the same for UDP sockets that are bound to a port and
+// not connected to anything, which is what a server waiting for packets
+// looks like (UDP has no listening state). A port in the system's ephemeral
+// range is left out: a program that sends to a server takes one only to
+// send from, and such a socket does not wait for anyone.
+func receivingSockets(tables ...string) map[string]socket {
+	low, high := ephemeralPorts()
+	return receivingBetween(low, high, tables)
+}
+
+// receivingBetween is receivingSockets for a given ephemeral range.
+func receivingBetween(low, high int, tables []string) map[string]socket {
+	return socketsIn(tables, func(fields []string, port int) bool {
+		_, remotePort, _ := strings.Cut(fields[2], ":")
+		return fields[3] == "07" && remotePort == "0000" && (port < low || port > high) // 07: not connected
+	})
+}
+
+// ephemeralPorts gives the range the system takes a sending port from. It
+// is Linux's usual one if the system's setting cannot be read.
+func ephemeralPorts() (low, high int) {
+	low, high = 32768, 60999
+	contents, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range")
+	if err != nil {
+		return low, high
+	}
+	var from, to int
+	if parts := strings.Fields(string(contents)); len(parts) == 2 {
+		from, err = strconv.Atoi(parts[0])
+		if err == nil {
+			to, err = strconv.Atoi(parts[1])
+		}
+		if err == nil && from <= to {
+			return from, to
+		}
+	}
+	return low, high
+}
+
+// socketsIn reads /proc/net tables of sockets and keeps those the test
+// accepts, if they are on an address other machines can reach. A line holds:
+// number, local address:port, remote address:port, state, ..., and as its
+// tenth field the socket's inode. The test is given the fields and the
+// local port.
+func socketsIn(tables []string, wanted func(fields []string, port int) bool) map[string]socket {
 	sockets := map[string]socket{}
 	for _, table := range tables {
 		contents, err := os.ReadFile(table)
@@ -194,15 +256,13 @@ func listeningSockets(tables ...string) map[string]socket {
 			continue
 		}
 		for _, line := range strings.Split(string(contents), "\n") {
-			// number, local address:port, remote, state (0A = listening),
-			// ..., the tenth field is the socket's inode.
 			fields := strings.Fields(line)
-			if len(fields) < 10 || fields[3] != "0A" {
+			if len(fields) < 10 {
 				continue
 			}
 			address, portText, _ := strings.Cut(fields[1], ":")
 			port, err := strconv.ParseUint(portText, 16, 16)
-			if err != nil || isLoopback(address) {
+			if err != nil || isLoopback(address) || !wanted(fields, int(port)) {
 				continue
 			}
 			sockets[fields[9]] = socket{int(port), procAddress(address)}
@@ -237,14 +297,15 @@ func procAddress(text string) net.IP {
 	return net.IP(bytes)
 }
 
-// portsOf lists the listening ports among a process's open files, and how
-// to connect to each.
-func portsOf(folder string, listening map[string]socket) ([]int, map[int]string) {
+// portsOf lists the TCP ports listening among a process's open files, and how
+// to connect to each, and the UDP ports it receives on.
+func portsOf(folder string, listening, receiving map[string]socket) ([]int, map[int]string, []int) {
 	ports := []int{}
 	var addresses map[int]string
+	var udp []int
 	entries, err := os.ReadDir(folder)
 	if err != nil {
-		return ports, nil
+		return ports, nil, nil
 	}
 	for _, entry := range entries {
 		link, err := os.Readlink(folder + "/" + entry.Name())
@@ -252,13 +313,18 @@ func portsOf(folder string, listening map[string]socket) ([]int, map[int]string)
 		if err != nil || !isSocket {
 			continue
 		}
-		if found, ok := listening[strings.TrimSuffix(inode, "]")]; ok {
+		inode = strings.TrimSuffix(inode, "]")
+		if found, ok := listening[inode]; ok {
 			if !slices.Contains(ports, found.port) {
 				ports = append(ports, found.port)
 			}
 			addresses = noteAddress(addresses, found.port, found.address)
 		}
+		if found, ok := receiving[inode]; ok && !slices.Contains(udp, found.port) {
+			udp = append(udp, found.port)
+		}
 	}
 	slices.Sort(ports)
-	return ports, addresses
+	slices.Sort(udp)
+	return ports, addresses, udp
 }

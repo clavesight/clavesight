@@ -1,6 +1,6 @@
 // Package running lists the programs running on this machine: the files
-// each has loaded (its program and libraries) and the TCP ports it listens
-// on. The host scan uses it to tell cryptography that is in use from files
+// each has loaded (its program and libraries) and the TCP and UDP ports it
+// listens on. The host scan uses it to tell cryptography that is in use from files
 // that are only on the disk.
 //
 // Only paths, program names and port numbers are read. Command lines are

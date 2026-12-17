@@ -39,6 +39,7 @@ type ReplacedLibrary struct {
 	Path     string   `json:"path"`
 	Programs []string `json:"programs"` // restart these
 	Ports    []int    `json:"ports,omitempty"`
+	UDPPorts []int    `json:"udp_ports,omitempty"`
 
 	// What the running copy holds, where it could still be read from the
 	// programs' memory; Name is "" where it could not.

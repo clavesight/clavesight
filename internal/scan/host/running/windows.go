@@ -4,7 +4,8 @@ package running
 
 // Windows: a "snapshot" lists the processes, and another lists the DLLs
 // each has loaded. GetExtendedTcpTable says which process listens on which
-// port. Nothing is run.
+// port, and GetExtendedUdpTable which receives on which UDP port. Nothing
+// is run.
 
 import (
 	"encoding/binary"
@@ -26,6 +27,7 @@ func Read() (Result, error) {
 	defer windows.CloseHandle(snapshot)
 
 	ports, addresses := listeningPorts()
+	udpPorts := receivingPorts()
 	result.KernelPorts, result.KernelAddresses = ports[4], addresses[4]
 	elevated := windows.GetCurrentProcessToken().IsElevated()
 	entry := windows.ProcessEntry32{}
@@ -44,13 +46,13 @@ func Read() (Result, error) {
 				result.Hidden++
 			}
 			// Its ports are known even so, and so is its name.
-			if len(ports[pid]) > 0 && !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
-				result.Unread = append(result.Unread, Process{Program: windows.UTF16ToString(entry.ExeFile[:]), Ports: ports[pid], Addresses: addresses[pid]})
+			if len(ports[pid])+len(udpPorts[pid]) > 0 && !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+				result.Unread = append(result.Unread, Process{Program: windows.UTF16ToString(entry.ExeFile[:]), Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]})
 			}
 			continue
 		}
 		// The first module is the program itself.
-		result.Processes = append(result.Processes, Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid]})
+		result.Processes = append(result.Processes, Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]})
 	}
 	return result, nil
 }
@@ -80,7 +82,10 @@ func modules(pid uint32) ([]string, error) {
 	return files, nil
 }
 
-var getExtendedTCPTable = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("GetExtendedTcpTable")
+var (
+	getExtendedTCPTable = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("GetExtendedTcpTable")
+	getExtendedUDPTable = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("GetExtendedUdpTable")
+)
 
 // listeningPorts maps each process number to the ports it listens on for
 // other machines.
@@ -100,30 +105,66 @@ func listeningPorts() (map[uint32][]int, map[uint32]map[int]string) {
 	}
 	// An IPv4 row is six 4-byte numbers: state, local address, local port,
 	// remote address, remote port, process.
-	for _, row := range tcpRows(windows.AF_INET, 24) {
+	for _, row := range tableRows(getExtendedTCPTable, windows.AF_INET, listenersWithProcess, 24) {
 		add(row[4:8], row[8:10], binary.LittleEndian.Uint32(row[20:24]))
 	}
 	// An IPv6 row is: local address (16), scope, port, remote address (16),
 	// scope, port, state, process.
-	for _, row := range tcpRows(windows.AF_INET6, 56) {
+	for _, row := range tableRows(getExtendedTCPTable, windows.AF_INET6, listenersWithProcess, 56) {
 		add(row[0:16], row[20:22], binary.LittleEndian.Uint32(row[52:56]))
 	}
 	return ports, addresses
 }
 
-// tcpRows asks Windows for the table of listening TCP sockets of one
-// address family: a count followed by that many rows.
-func tcpRows(family, rowSize int) [][]byte {
-	const listenersWithProcess = 3 // TCP_TABLE_OWNER_PID_LISTENER
+// The kinds of table asked for: TCP_TABLE_OWNER_PID_LISTENER and
+// UDP_TABLE_OWNER_PID.
+const (
+	listenersWithProcess = 3
+	endpointsWithProcess = 1
+)
+
+// windowsEphemeral is where Windows' default settings begin the ports it
+// picks a sending port from (49152 to 65535): a UDP socket there is a
+// client's, not a server's.
+const windowsEphemeral = 49152
+
+// receivingPorts maps each process number to the UDP ports it receives on
+// from other machines. Windows lists every UDP socket, with no sign of
+// whether it waits for packets, so those in the ephemeral range, which
+// clients take to send from, are left out.
+func receivingPorts() map[uint32][]int {
+	ports := map[uint32][]int{}
+	add := func(address []byte, port []byte, pid uint32) {
+		number := int(binary.BigEndian.Uint16(port)) // network byte order
+		if !net.IP(address).IsLoopback() && number < windowsEphemeral && !slices.Contains(ports[pid], number) {
+			ports[pid] = append(ports[pid], number)
+		}
+	}
+	// An IPv4 row is three 4-byte numbers: local address, local port,
+	// process.
+	for _, row := range tableRows(getExtendedUDPTable, windows.AF_INET, endpointsWithProcess, 12) {
+		add(row[0:4], row[4:6], binary.LittleEndian.Uint32(row[8:12]))
+	}
+	// An IPv6 row is: local address (16), scope, port, process.
+	for _, row := range tableRows(getExtendedUDPTable, windows.AF_INET6, endpointsWithProcess, 28) {
+		add(row[0:16], row[20:22], binary.LittleEndian.Uint32(row[24:28]))
+	}
+	return ports
+}
+
+// tableRows asks Windows (with GetExtendedTcpTable or GetExtendedUdpTable)
+// for a table of sockets of one address family: a count followed by that
+// many rows.
+func tableRows(call *windows.LazyProc, family, class, rowSize int) [][]byte {
 	size := uint32(0)
-	getExtendedTCPTable.Call(0, uintptr(unsafe.Pointer(&size)), 0, uintptr(family), listenersWithProcess, 0)
+	call.Call(0, uintptr(unsafe.Pointer(&size)), 0, uintptr(family), uintptr(class), 0)
 	if size == 0 {
 		return nil
 	}
 	size += 4096 // in case sockets are opened in between
 	table := make([]byte, size)
-	status, _, _ := getExtendedTCPTable.Call(uintptr(unsafe.Pointer(&table[0])), uintptr(unsafe.Pointer(&size)),
-		0, uintptr(family), listenersWithProcess, 0)
+	status, _, _ := call.Call(uintptr(unsafe.Pointer(&table[0])), uintptr(unsafe.Pointer(&size)),
+		0, uintptr(family), uintptr(class), 0)
 	if status != 0 {
 		return nil
 	}

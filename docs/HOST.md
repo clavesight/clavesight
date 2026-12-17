@@ -161,10 +161,21 @@ account:
 
 ### What is in use
 
-**What is in use.** The scan also looks at the programs running at the
-time: which of those libraries, Java installations and Go programs they
-have loaded, and which of them listen for connections (TCP). The report
-lists them, and:
+The scan also looks at the programs running at the time: which of those
+libraries, Java installations and Go programs they have loaded, and which of
+them accept connections or packets from other machines, on a TCP port or a
+UDP one (an IPsec or WireGuard daemon, for example, receives on UDP). The
+report lists them, and:
+
+- **Listening.** A file used by a program that listens on a TCP port, or
+  receives on a UDP port, other machines can reach is marked "listening", the
+  strongest sign of use. Ports on `127.0.0.1` and `::1` do not count. UDP
+  has no listening state, so a socket bound to a port and connected to
+  nothing counts, except one in the range the system takes sending ports
+  from (Linux's `ip_local_port_range`, 49152 and up on FreeBSD and Windows
+  by default), which belongs to a client. The IN USE BY column says, for
+  example, "charon; listening on UDP 500, 4500". Windows' own kernel (for
+  HTTP.sys, which serves IIS) is looked at for TCP only.
 
 - **Which programs need each library.** Every program and library says
   in its own file which libraries it needs, and the system's loader finds

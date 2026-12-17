@@ -124,20 +124,20 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 	users := map[string]*usage{}
 	replaced := map[string]*usage{} // old copies still loaded
 	copies := map[string]string{}   // where each old copy can be read, if anywhere
-	record := func(m map[string]*usage, key, program string, ports []int) {
+	record := func(m map[string]*usage, key, program string, process running.Process) {
 		if m[key] == nil {
 			m[key] = newUsage()
 		}
-		m[key].add(program, ports)
+		m[key].add(program, process.Ports, process.UDPPorts)
 	}
 	for _, process := range result.Processes {
 		name := filepath.Base(process.Program)
 		for _, file := range append([]string{process.Program}, process.Files...) {
-			record(users, same(file), name, process.Ports)
+			record(users, same(file), name, process)
 		}
 		for _, file := range process.Replaced {
 			if libfiles.MatchesName(filepath.Base(file)) {
-				record(replaced, file, name, process.Ports)
+				record(replaced, file, name, process)
 				if readFrom, ok := process.ReplacedCopies[file]; ok && copies[file] == "" {
 					copies[file] = readFrom
 				}
@@ -152,7 +152,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 	sort.Strings(paths)
 	for _, path := range paths {
 		u := replaced[path]
-		old := hostreport.ReplacedLibrary{Path: path, Programs: sortedNames(u.programs), Ports: sortedPorts(u.ports)}
+		old := hostreport.ReplacedLibrary{Path: path, Programs: sortedNames(u.programs), Ports: sortedPorts(u.ports), UDPPorts: sortedPorts(u.udp)}
 		// The running copy may be older than the one now on disk, so it
 		// is read where that is still possible.
 		if readFrom := copies[path]; readFrom != "" {
@@ -182,7 +182,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		}
 		if len(total.programs) > 0 {
 			report.ReadinessFacts.Files = append(report.ReadinessFacts.Files,
-				hostreport.FileUse{Path: file.path, Programs: sortedNames(total.programs), Ports: sortedPorts(total.ports)})
+				hostreport.FileUse{Path: file.path, Programs: sortedNames(total.programs), Ports: sortedPorts(total.ports), UDPPorts: sortedPorts(total.udp)})
 		}
 	}
 }
@@ -197,7 +197,7 @@ func applyUse(report *hostreport.Report, parts []readinessPart) []hostreport.PQP
 	users := map[string]*usage{}
 	if report.ReadinessFacts != nil {
 		for _, file := range report.ReadinessFacts.Files {
-			users[file.Path] = usageOf(file.Programs, file.Ports)
+			users[file.Path] = usageOf(file.Programs, file.Ports, file.UDPPorts)
 		}
 	}
 	for i := range parts {
@@ -207,7 +207,7 @@ func applyUse(report *hostreport.Report, parts []readinessPart) []hostreport.PQP
 		}
 		total := users[part.usedFile]
 		switch {
-		case total != nil && len(total.ports) > 0:
+		case total != nil && total.listening():
 			part.Use, part.UsedBy = hostreport.UseListening, total.describe()
 		case total != nil:
 			part.Use, part.UsedBy = hostreport.UseRunning, total.describe()
@@ -237,7 +237,7 @@ func replacedParts(replaced []hostreport.ReplacedLibrary) []hostreport.PQPart {
 			if !known {
 				continue
 			}
-			u := usageOf(was.Programs, was.Ports)
+			u := usageOf(was.Programs, was.Ports, was.UDPPorts)
 			part := hostreport.PQPart{Protocol: protocol, What: "old copy of " + name + " still running", Path: was.Path,
 				PostQuantum: hostreport.ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
 				Use: hostreport.UseRunning, UsedBy: u.describe()}
@@ -250,7 +250,7 @@ func replacedParts(replaced []hostreport.ReplacedLibrary) []hostreport.PQPart {
 					part.PostQuantum, part.Why = hostreport.ReadyNo, "the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk"
 				}
 			}
-			if len(u.ports) > 0 {
+			if u.listening() {
 				part.Use = hostreport.UseListening
 			}
 			old = append(old, part)
@@ -283,14 +283,14 @@ func describeNames(paths []string) string {
 
 // newUsage is a file nobody has been seen using yet.
 func newUsage() *usage {
-	return &usage{programs: map[string]bool{}, ports: map[int]bool{}}
+	return &usage{programs: map[string]bool{}, ports: map[int]bool{}, udp: map[int]bool{}}
 }
 
 // usageOf is the use recorded in a report.
-func usageOf(programs []string, ports []int) *usage {
+func usageOf(programs []string, ports, udp []int) *usage {
 	u := newUsage()
 	for _, program := range programs {
-		u.add(program, ports)
+		u.add(program, ports, udp)
 	}
 	return u
 }
@@ -298,15 +298,23 @@ func usageOf(programs []string, ports []int) *usage {
 // usage collects who uses one file.
 type usage struct {
 	programs map[string]bool
-	ports    map[int]bool
+	ports    map[int]bool // TCP ports listened on
+	udp      map[int]bool // UDP ports received on
 }
 
-func (u *usage) add(program string, ports []int) {
+func (u *usage) add(program string, ports, udp []int) {
 	u.programs[program] = true
 	for _, port := range ports {
 		u.ports[port] = true
 	}
+	for _, port := range udp {
+		u.udp[port] = true
+	}
 }
+
+// listening says whether a program using the file accepts connections or
+// packets from other machines, over TCP or UDP.
+func (u *usage) listening() bool { return len(u.ports) > 0 || len(u.udp) > 0 }
 
 func (u *usage) merge(other *usage) {
 	for program := range other.programs {
@@ -315,26 +323,43 @@ func (u *usage) merge(other *usage) {
 	for port := range other.ports {
 		u.ports[port] = true
 	}
+	for port := range other.udp {
+		u.udp[port] = true
+	}
 }
 
-// describe is, for example, "nginx, postfix; ports 25, 443".
+// describe is, for example, "nginx, postfix; listening on 25, 443", or
+// "charon; listening on UDP 500, 4500" (and "on 443 and on UDP 443" for both).
 func (u *usage) describe() string {
 	names := sortedNames(u.programs)
 	if len(names) > 5 {
 		names = append(names[:5], "and "+strconv.Itoa(len(names)-5)+" more")
 	}
 	text := strings.Join(names, ", ")
-	if ports := sortedPorts(u.ports); len(ports) > 0 {
-		list := []string{}
-		for _, port := range ports {
-			list = append(list, strconv.Itoa(port))
-		}
-		if len(list) > 8 {
-			list = append(list[:8], "...")
-		}
-		text += "; listening on " + strings.Join(list, ", ")
+	where := []string{}
+	if list := portList(u.ports); list != "" {
+		where = append(where, list)
+	}
+	if list := portList(u.udp); list != "" {
+		where = append(where, "UDP "+list)
+	}
+	if len(where) > 0 {
+		text += "; listening on " + strings.Join(where, " and on ")
 	}
 	return text
+}
+
+// portList is the ports in order, "25, 443", the first eight if there are
+// more. It is "" for none.
+func portList(set map[int]bool) string {
+	list := []string{}
+	for _, port := range sortedPorts(set) {
+		list = append(list, strconv.Itoa(port))
+	}
+	if len(list) > 8 {
+		list = append(list[:8], "...")
+	}
+	return strings.Join(list, ", ")
 }
 
 func sortedPorts(set map[int]bool) []int {

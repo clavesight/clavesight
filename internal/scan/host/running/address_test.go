@@ -25,6 +25,6 @@ func FuzzSockets(f *testing.F) {
 	f.Add("root nginx 7 3 tcp4 *:443 *:*")
 	f.Add("root x 7 3 tcp6 [::1]:5432 *:*\nroot x y 3 tcp6 ]:[ *:*\nroot x 7 3 tcp4 :99999999999 *:*")
 	f.Fuzz(func(t *testing.T, sockets string) {
-		parseFreeBSD("7 1 0 /usr/sbin/nginx", "", "", sockets, 0)
+		parseFreeBSD("7 1 0 /usr/sbin/nginx", "", "", sockets, sockets, 0)
 	})
 }
