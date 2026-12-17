@@ -125,15 +125,17 @@ func TestWebHostsNothing(t *testing.T) {
 // FuzzWebHosts checks that no configuration file makes reading the names
 // crash or hang.
 func FuzzWebHosts(f *testing.F) {
-	f.Add("http {\nserver {\nlisten 443 ssl;\nserver_name a b ~c;\n}\n}\n", "<VirtualHost *:443>\nServerName a\n</VirtualHost>\n", "{\nhttps_port 8443\n}\na, b {\n}\n", "listen l\nbind :443 ssl\nacl x ssl_fc_sni -i a b\n")
-	f.Add("http { server { listen [::]:99999 ssl; listen :; listen unix:; server_name }}}", "<VirtualHost>\n<VirtualHost :>\nServerName [::\n", "https://[::]:99999, :0 {\nx\n}}\n{ {\n", "frontend f\nbind :99999,:0,x:1-2 ssl crt-list /etc/haproxy/crt.list\nacl a ssl_fc_sni -m -f\nuse_backend b if { ssl_fc_sni\n")
-	f.Fuzz(func(t *testing.T, nginx, apache, caddy, haproxy string) {
+	f.Add("http {\nserver {\nlisten 443 ssl;\nserver_name a b ~c;\n}\n}\n", "<VirtualHost *:443>\nServerName a\n</VirtualHost>\n", "{\nhttps_port 8443\n}\na, b {\n}\n", "listen l\nbind :443 ssl\nacl x ssl_fc_sni -i a b\n", "address: :8443\nHostSNI(`b.example.com`)\nport_value: 443\nserver_names: [a.example.com]\n")
+	f.Add("http { server { listen [::]:99999 ssl; listen :; listen unix:; server_name }}}", "<VirtualHost>\n<VirtualHost :>\nServerName [::\n", "https://[::]:99999, :0 {\nx\n}}\n{ {\n", "frontend f\nbind :99999,:0,x:1-2 ssl crt-list /etc/haproxy/crt.list\nacl a ssl_fc_sni -m -f\nuse_backend b if { ssl_fc_sni\n", "address: \":443\"\nHost(`a`,\nserver_names:\n  - x\nport_value: 99999\nserver_names: [\n")
+	f.Fuzz(func(t *testing.T, nginx, apache, caddy, haproxy, proxy string) {
 		root := t.TempDir()
 		write(t, root, "/etc/nginx/nginx.conf", nginx)
 		write(t, root, "/etc/apache2/apache2.conf", apache)
 		write(t, root, "/etc/caddy/Caddyfile", caddy)
 		write(t, root, "/etc/haproxy/haproxy.cfg", haproxy)
 		write(t, root, "/etc/haproxy/crt.list", haproxy) // the same text, read as a list
+		write(t, root, "/etc/traefik/traefik.yml", proxy)
+		write(t, root, "/etc/envoy/envoy.yaml", proxy)
 		for _, port := range WebHosts(root) {
 			if len(port.Names) > maxWebNames || port.Port <= 0 || port.Port >= 65536 {
 				t.Fatalf("bad result %+v", port)
@@ -231,6 +233,58 @@ listen plain
 	// The names belong to the frontend, so each of its TLS ports gets them all.
 	names := "list.example.com shop.example.com tail.example.com blog.example.com news.example.com | skipped: a wildcard name; a name that is a regular expression"
 	want := []string{"443: " + names, "8443: " + names, "9000: " + names}
+	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+func TestWebHostsTraefik(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/traefik/traefik.yml", `
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+providers:
+  file:
+    directory: /srv/traefik
+`)
+	write(t, root, "/srv/traefik/sites.yml", "http:\n  routers:\n    shop:\n      rule: \"Host(`shop.example.com`) || Host(`www.example.com`, `example.com`)\"\n      tls: {}\n    wild:\n      rule: HostRegexp(`{sub:.+}.example.com`)\n")
+	write(t, root, "/etc/traefik/dynamic/tcp.toml", "[tcp.routers.mail]\n  rule = \"HostSNI(`mail.example.com`)\"\n[tcp.routers.any]\n  rule = \"HostSNI(`*`)\"\n")
+	want := []string{
+		"80: shop.example.com www.example.com example.com mail.example.com | skipped: a wildcard name",
+		"443: shop.example.com www.example.com example.com mail.example.com | skipped: a wildcard name",
+	}
+	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+func TestWebHostsEnvoy(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/etc/envoy/envoy.yaml", `
+static_resources:
+  listeners:
+  - name: https
+    address:
+      socket_address: { address: 0.0.0.0, port_value: 8443 }
+    filter_chains:
+    - filter_chain_match:
+        server_names: ["shop.example.com", "blog.example.com"]
+    - filter_chain_match:
+        server_names: [api.example.com, *.wild.example.com]
+    - filter_chain_match:
+        server_names:
+          - "list.example.com"
+          - other.example.com
+        transport_protocol: tls
+admin:
+  address:
+    socket_address: { address: 127.0.0.1, port_value: 9901 }
+`)
+	names := "shop.example.com blog.example.com api.example.com list.example.com other.example.com | skipped: a wildcard name"
+	want := []string{"8443: " + names, "9901: " + names}
 	if got := describe(WebHosts(root)); !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}

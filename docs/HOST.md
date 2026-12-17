@@ -1324,17 +1324,21 @@ the library it uses can tell:
 **Web servers with several sites.** One port can serve many sites, each with
 its own TLS settings, and the server picks one by the host name the client
 sends. clavesight first connects as the machine's own name. For nginx,
-Apache, Caddy and HAProxy it then reads the configuration, finds the names
-each TLS port answers to (`server_name` in nginx, `ServerName` and
-`ServerAlias` in Apache, the site addresses in a Caddyfile, and in HAProxy the
-names in `ssl_fc_sni` rules and in a `crt-list` file) and connects once for
-each, up to ten a port. A name whose answer is the same as
+Apache, Caddy, HAProxy, Traefik and Envoy it then reads the configuration,
+finds the names each TLS port answers to (`server_name` in nginx, `ServerName`
+and `ServerAlias` in Apache, the site addresses in a Caddyfile, in HAProxy the
+names in `ssl_fc_sni` rules and in a `crt-list` file, in Traefik the
+`Host()` and `HostSNI()` rules of its routers, and in Envoy the
+`server_names` of its filter chains) and connects once for each, up to ten a
+port. Traefik and Envoy are read from their YAML, TOML or JSON files without
+working out which entry point or listener each name belongs to: every name is
+tried on each of their ports, and one that a port does not serve gets the
+default answer and is left out. A name whose answer is the same as
 the first is left out. One that differs gets a row of its own, marked "for
 *name*", and counts towards the machine's TLS answer like any other service.
 The names in the certificates that a running service uses (the host names
 the certificate lists) are tried on that service's ports too. This covers
-proxies whose configuration clavesight does not read, such as Traefik or
-Envoy, as long as the certificate files are found. On Windows, the host
+proxies whose configuration clavesight does not read, as long as the certificate files are found. On Windows, the host
 names of IIS and other HTTP.sys bindings that use SNI (the "Require Server
 Name Indication" setting) are tried as well, even when the certificate is a
 wildcard one that does not list them. A binding without SNI has one
@@ -1350,7 +1354,10 @@ Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
 names made from variables or placeholders and IP addresses. The report lists
 what was skipped.
 
-Not read: sites in containers, HAProxy rules that use pattern files (`-f`),
+Not read: sites in containers (a container's own files, and its ports are
+reached from the host only if they are published), sites that Traefik gets
+from Docker labels or Kubernetes resources and Envoy from a control plane,
+HAProxy rules that use pattern files (`-f`),
 a Caddyfile for one site written without
 braces, a whole site on one line, and Caddy's JSON configuration. Caddy
 obtains its certificates by itself, so its Caddyfile is the one place its

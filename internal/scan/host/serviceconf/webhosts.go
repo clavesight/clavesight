@@ -1,7 +1,8 @@
 package serviceconf
 
 // The host names a web server answers to on each of its TLS ports, read from
-// nginx's "server" blocks, Apache's <VirtualHost> blocks, Caddy's sites and HAProxy's frontends.
+// nginx's "server" blocks, Apache's <VirtualHost> blocks, Caddy's sites, HAProxy's frontends, and the names in Traefik's and Envoy's
+// files (proxytext.go).
 //
 // A web server with several sites on one port picks the site, and so the
 // certificate and often the TLS settings, by the name the client sends
@@ -69,6 +70,18 @@ func WebHosts(root string) []WebPort {
 					}
 					entry.Add(site.names)
 				}
+			}
+		}
+	}
+	for _, proxy := range [][]site{traefikSites(root), envoySites(root)} {
+		for _, site := range proxy {
+			for _, port := range site.ports {
+				entry := found[port]
+				if entry == nil {
+					entry = &WebPort{Port: port, Names: []string{}, Skipped: []string{}}
+					found[port] = entry
+				}
+				entry.Add(site.names)
 			}
 		}
 	}
