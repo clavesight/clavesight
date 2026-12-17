@@ -355,7 +355,9 @@ Certificates answer, which is about what it presents.
   file, in the keystore, or a key file next to it (`server.key` beside
   `server.crt`, `web-key.pem` beside `web-cert.pem`, `privkey.pem` beside
   `fullchain.pem`). A keystore whose certificates are encrypted with a
-  password is listed as not read: passwords are not guessed. A file's
+  password is listed as not read: clavesight never guesses a password (the
+  one exception, a password a server's own settings hold, is described under
+  Java web servers). A file's
   issuers are not looked for, and an expired certificate is listed and not
   judged.
 - **Left out**, and counted under the table by why: files in test and
@@ -1379,7 +1381,15 @@ sees it, so a jar in a container is found. On Windows the same is done for
 (`tomcat10.exe` and its relatives), whose home folder is read from the
 service's settings or taken from where the program is. FreeBSD does the same through `procstat`, again with a full path for a jar. Only Tomcat's configuration is
 read: the others are connected to on their ports, but their own settings are
-not compared yet. A Java server behind a proxy usually listens for plain
+not compared yet. The exception is Jetty. Its base folder's `start.ini` and
+`start.d/*.ini` give the TLS port, the keystore and the keystore's password
+(plain, or in Jetty's `OBF:` form), and clavesight opens that one keystore
+with that one password to read the names in its certificates, which it then
+tries as site names. This is the only place clavesight uses a password: one
+the administrator put in the server's own settings, for the keystore those
+settings name, and never one it made up. The password is used in memory and
+is not stored in the results, the report or the CBOM. A password in another
+form (`CRYPT:`, `MD5:`) or kept elsewhere leaves the keystore closed. A Java server behind a proxy usually listens for plain
 HTTP: that port is reported as not TLS.
 
 Not read: sites that Traefik gets from Docker labels or Kubernetes

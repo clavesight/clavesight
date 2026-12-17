@@ -162,6 +162,12 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 			// "java -jar app.jar": the jar's manifest says what it is.
 			process.Application, process.Home = applicationOfClasses(jarClasses(folder, command))
 		}
+		if process.Application == "Jetty" && process.Home == "" {
+			// Jetty's base folder is the one it was started in, unless told.
+			if cwd, err := os.Readlink(folder + "/cwd"); err == nil && strings.HasPrefix(cwd, "/") {
+				process.Home = cwd
+			}
+		}
 	}
 	result.Processes = append(result.Processes, process)
 }

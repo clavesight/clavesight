@@ -57,7 +57,12 @@ func splitCommand(text string) []string {
 func propertyValue(args, properties []string) string {
 	for _, property := range properties {
 		for _, arg := range args {
-			if value, found := strings.CutPrefix(arg, "-D"+property+"="); found && absolute(value) {
+			// "-Dname=value", or for Jetty's start.jar a bare "name=value".
+			value, found := strings.CutPrefix(arg, "-D"+property+"=")
+			if !found {
+				value, found = strings.CutPrefix(arg, property+"=")
+			}
+			if found && absolute(value) {
 				return value
 			}
 		}

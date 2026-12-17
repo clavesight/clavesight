@@ -2,6 +2,7 @@ package hostscan
 
 import (
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -318,5 +319,44 @@ func TestProbeServicesTomcat(t *testing.T) {
 	}
 	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
 		t.Errorf("sites: %+v", service.Sites)
+	}
+}
+
+// A Jetty is connected to on the TLS port its settings give, with the names
+// in its keystore, which is opened with the password in the same settings.
+// testdata/jetty.p12 (password "changeit") holds new.example.com and
+// old.example.com.
+func TestProbeServicesJettyKeystore(t *testing.T) {
+	portText, port := startTwoSites(t)
+	root := t.TempDir()
+	store, err := os.ReadFile("testdata/jetty.p12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "srv/jetty/etc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "srv/jetty/start.d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "srv/jetty/etc/keystore.p12"), store, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ini := "--module=ssl\njetty.ssl.port=" + portText + "\njetty.sslContext.keyStorePassword=changeit\n"
+	if err := os.WriteFile(filepath.Join(root, "srv/jetty/start.d/ssl.ini"), []byte(ini), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	processes := &processreport.Result{Processes: []processreport.Process{{
+		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Jetty", Home: "/srv/jetty",
+	}}}
+	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+	probeServices(report, root, processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Errorf("sites: %+v", service.Sites)
+	}
+	// The password is not kept anywhere in the report.
+	if text, _ := json.Marshal(report); strings.Contains(string(text), "changeit") {
+		t.Error("the keystore password is in the report")
 	}
 }
