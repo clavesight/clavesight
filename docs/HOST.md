@@ -1321,6 +1321,19 @@ the library it uses can tell:
 | the library | The TLS library it uses cannot do ML-KEM here. |
 | unknown | The library was not identified, or it has loaded several that differ. |
 
+**Web servers with several sites.** One port can serve many sites, each with
+its own TLS settings, and the server picks one by the host name the client
+sends. clavesight first connects as the machine's own name. For nginx and
+Apache it then reads the configuration, finds the names each TLS port answers
+to (`server_name` in nginx, `ServerName` and `ServerAlias` in Apache) and
+connects once for each, up to ten a port. A name whose answer is the same as
+the first is left out. One that differs gets a row of its own, marked "for
+*name*", and counts towards the machine's TLS answer like any other service.
+Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
+names made from variables and IP addresses. Sites in containers, and HAProxy
+or Caddy, are not read this way. For a server on another machine, give the
+name with `-sni`.
+
 TLS versions and cipher suites are classified by the policy, and those that
 do not comply are listed under the table. Certificates are judged in their
 own section.

@@ -465,6 +465,14 @@ address is reached on the loopback address. Only well-known ports and
 programs are connected to, as probes sent to an unknown program could upset
 it.
 
+A web server may answer differently by host name. For nginx and Apache,
+`serviceconf.WebHosts` reads the names each TLS port answers to, from the
+server blocks and virtual hosts (the configuration reader tells each setting
+which block it is in), and the probe connects once more for each name. The
+first answer stays in the service's `tls`; an answer that differs is added to
+its `sites`, and the readiness parts, table rows and CBOM entries treat each
+site as a service of its own. A results file without `sites` reads as before.
+
 A service without post-quantum key exchange is compared with the TLS
 libraries its programs have loaded, so that a poor setting is not mistaken
 for software that cannot do better. The report stores what each service
