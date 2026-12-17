@@ -284,7 +284,9 @@ These rules catch mistakes:
   thing work too: `secp256r1` and `prime256v1` for `P-256`, `ffdhe2048`,
   `modp2048` and `dh2048` for `FFDH-2048`, `TDES` for `3DES`, `SHA2-256`,
   `curve25519`, `TLSv1.2` and a few more (the list is in
-  `policy/aliases.go`). Reports always show the usual name. If one section
+  `policy/aliases.go`). Reports always show the name the defining standard
+  uses (`P-256` as NIST writes it, `brainpoolP256r1` as RFC 5639 does,
+  `X25519` as RFC 7748 does). If one section
   names the same primitive twice, under any two of its names (`P-256` and
   `p256`, or `P-256` and `prime256v1`), the file is refused, because it is
   not clear which rule is meant. `Kyber768` and `Dilithium3` are not
