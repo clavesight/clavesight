@@ -88,13 +88,12 @@ func TestProbeServicesLeavesMySQLAlone(t *testing.T) {
 	}
 }
 
-// A web server with several sites is connected to once for each name its
-// configuration gives, and only the answers that differ from the default's
-// are kept.
-func TestProbeServicesBySiteName(t *testing.T) {
+// startTwoSites starts a TLS server where old.example.com accepts TLS 1.2
+// only and every other name gets the default, and gives its port.
+func startTwoSites(t *testing.T) (portText string, port int) {
+	t.Helper()
 	server := httptest.NewUnstartedServer(http.NotFoundHandler())
 	server.TLS = &tls.Config{
-		// The old site accepts TLS 1.2 only; every other name gets the default.
 		GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 			if hello.ServerName != "old.example.com" {
 				return nil, nil
@@ -106,34 +105,59 @@ func TestProbeServicesBySiteName(t *testing.T) {
 		},
 	}
 	server.StartTLS()
-	defer server.Close()
-	_, portText, _ := net.SplitHostPort(server.Listener.Addr().String())
-	port, _ := strconv.Atoi(portText)
+	t.Cleanup(server.Close)
+	_, portText, _ = net.SplitHostPort(server.Listener.Addr().String())
+	port, _ = strconv.Atoi(portText)
+	return portText, port
+}
 
+// probeSites runs the service probe with a web server configuration written
+// at file under a temporary root, and gives the one service found.
+func probeWithConfig(t *testing.T, file, config string, port int) hostreport.Service {
+	t.Helper()
 	root := t.TempDir()
-	config := "events { }\nhttp {\n"
-	for _, name := range []string{"new.example.com", "old.example.com"} {
-		config += "server {\n  listen " + portText + " ssl;\n  server_name " + name + ";\n}\n"
-	}
-	config += "}\n"
-	if err := os.MkdirAll(filepath.Join(root, "etc/nginx"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(root, file)), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "etc/nginx/nginx.conf"), []byte(config), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, file), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
-
 	processes := &processreport.Result{Processes: []processreport.Process{
 		{Program: "/usr/sbin/nginx", Ports: []int{port}},
 	}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
 	probeServices(report, root, processes, policy.Default(list.All()))
-
 	if len(report.ServiceCheck.Services) != 1 {
 		t.Fatalf("got %+v", report.ServiceCheck)
 	}
-	service := report.ServiceCheck.Services[0]
+	return report.ServiceCheck.Services[0]
+}
+
+// A web server with several sites is connected to once for each name its
+// configuration gives, and only the answers that differ from the default's
+// are kept. Names that cannot be sent are said to have been skipped.
+func TestProbeServicesBySiteName(t *testing.T) {
+	portText, port := startTwoSites(t)
+	config := "events { }\nhttp {\n"
+	for _, name := range []string{"new.example.com", "old.example.com", "*.wild.example.com"} {
+		config += "server {\n  listen " + portText + " ssl;\n  server_name " + name + ";\n}\n"
+	}
+	config += "}\n"
+	service := probeWithConfig(t, "etc/nginx/nginx.conf", config, port)
 	if service.TLS == nil || len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
-		t.Fatalf("want only old.example.com to differ, got %+v; versions %+v; problems %q", service.Sites, service.TLS.ProtocolVersions, report.Problems)
+		t.Fatalf("want only old.example.com to differ, got %+v", service.Sites)
+	}
+	if len(service.NamesSkipped) != 1 || !strings.Contains(service.NamesSkipped[0], "wildcard") {
+		t.Errorf("skipped: %q", service.NamesSkipped)
+	}
+}
+
+// The same for Apache's virtual hosts.
+func TestProbeServicesBySiteNameApache(t *testing.T) {
+	portText, port := startTwoSites(t)
+	config := "<VirtualHost *:" + portText + ">\n  SSLEngine on\n  ServerName new.example.com\n  ServerAlias old.example.com\n</VirtualHost>\n"
+	service := probeWithConfig(t, "etc/apache2/apache2.conf", config, port)
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Fatalf("want only old.example.com to differ, got %+v", service.Sites)
 	}
 }

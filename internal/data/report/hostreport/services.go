@@ -32,6 +32,10 @@ type Service struct {
 	// Reports from before this field read as a port with no other sites.
 	Sites []SiteResult `json:"sites,omitempty"`
 
+	// NamesSkipped says why some of the web server's names were not tried on
+	// this port ("a wildcard name", "more than 10 names on the port").
+	NamesSkipped []string `json:"names_skipped,omitempty"`
+
 	// Site is the host name an entry stands for when a service's other
 	// sites are laid out as entries of their own, for the readiness parts,
 	// the tables and the CBOM. It is empty for the port's default answer and

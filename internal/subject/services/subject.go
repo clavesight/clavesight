@@ -272,6 +272,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	} else {
 		d.Note("(no service answered with TLS)")
 	}
+	for _, s := range check.Services {
+		if len(s.NamesSkipped) > 0 {
+			d.Note("Not tried as site names on port " + strconv.Itoa(s.Port) + ": " + strings.Join(s.NamesSkipped, "; ") + ".")
+		}
+	}
 	for _, reason := range reasons {
 		d.Note("Not checked: " + strings.Join(skipped[reason], ", ") + ": " + reason + ".")
 	}

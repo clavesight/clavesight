@@ -46,18 +46,20 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	for i := range check.Services {
 		if service := &check.Services[i]; service.NotChecked == "" {
 			probeService(service, report.Machine.HostName, pol)
-			probeSites(service, names[service.Port], pol)
+			web := names[service.Port]
+			service.NamesSkipped = web.Skipped
+			probeSites(service, web.Names, pol)
 		}
 	}
 	report.ServiceCheck = check
 }
 
-// webNames gives the host names the web servers' configuration lists, for
-// each TLS port.
-func webNames(root string) map[int][]string {
-	names := map[int][]string{}
+// webNames gives what the web servers' configuration says about each TLS
+// port: the host names to try, and why others were left out.
+func webNames(root string) map[int]serviceconf.WebPort {
+	names := map[int]serviceconf.WebPort{}
 	for _, port := range serviceconf.WebHosts(root) {
-		names[port.Port] = port.Names
+		names[port.Port] = port
 	}
 	return names
 }
