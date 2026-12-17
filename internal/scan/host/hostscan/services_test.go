@@ -1,6 +1,7 @@
 package hostscan
 
 import (
+	"archive/zip"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -388,6 +389,47 @@ func TestProbeServicesWildFlyKeystore(t *testing.T) {
 	}
 	processes := &processreport.Result{Processes: []processreport.Process{{
 		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "WildFly", Home: "/opt/wildfly/standalone",
+	}}}
+	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+	probeServices(report, root, processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Errorf("sites: %+v", service.Sites)
+	}
+	if text, _ := json.Marshal(report); strings.Contains(string(text), "changeit") {
+		t.Error("the keystore password is in the report")
+	}
+}
+
+// A Spring Boot program is connected to on the port its settings give, with
+// the names in its keystore, which sits in the jar next to its properties.
+func TestProbeServicesSpringBootKeystore(t *testing.T) {
+	portText, port := startTwoSites(t)
+	root := t.TempDir()
+	store, err := os.ReadFile("testdata/jetty.p12") // new.example.com and old.example.com, "changeit"
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "srv/app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Create(filepath.Join(root, "srv/app/app.jar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := zip.NewWriter(file)
+	for name, data := range map[string][]byte{
+		"BOOT-INF/classes/keystore.p12": store,
+		"BOOT-INF/classes/application.properties": []byte("server.port=" + portText +
+			"\nserver.ssl.key-store=classpath:keystore.p12\nserver.ssl.key-store-password=changeit\n"),
+	} {
+		w, _ := archive.Create(name)
+		w.Write(data)
+	}
+	archive.Close()
+	file.Close()
+	processes := &processreport.Result{Processes: []processreport.Process{{
+		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Spring Boot", Home: "/srv/app/app.jar",
 	}}}
 	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
 	probeServices(report, root, processes, policy.Default(list.All()))

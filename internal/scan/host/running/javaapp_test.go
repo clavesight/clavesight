@@ -65,3 +65,21 @@ func TestWindowsJavaNames(t *testing.T) {
 		t.Errorf("windows home: %q %q", name, home)
 	}
 }
+
+func TestJarHome(t *testing.T) {
+	for _, test := range []struct {
+		application string
+		args        []string
+		cwd, want   string
+	}{
+		{"Spring Boot", []string{"java", "-jar", "/srv/app/../app/app.jar"}, "", "/srv/app/app.jar"},
+		{"Spring Boot", []string{"java", "-jar", "app.jar"}, "/srv/app", "/srv/app/app.jar"},
+		{"Spring Boot", []string{"java", "-jar", "app.jar"}, "", ""},
+		{"Spring Boot", []string{"java", "-jar", `C:\app\app.jar`}, "", `C:\app\app.jar`},
+		{"Tomcat", []string{"java", "-jar", "/x.jar"}, "", ""},
+	} {
+		if got := jarHome(test.application, test.args, test.cwd); got != test.want {
+			t.Errorf("%v: got %q, want %q", test.args, got, test.want)
+		}
+	}
+}

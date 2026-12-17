@@ -8,6 +8,7 @@ package running
 import (
 	"archive/zip"
 	"io"
+	"path"
 	"strings"
 )
 
@@ -109,6 +110,27 @@ func manifestClasses(manifest string) []string {
 // applicationOfClasses says which server starts from one of the classes.
 func applicationOfClasses(classes []string) (name, home string) {
 	return javaApplication(classes)
+}
+
+// jarHome gives the jar a Spring Boot program was started from, as a full
+// path in the program's own file system, which is where its settings are
+// looked for. cwd is the program's working folder, "" if not known (a jar
+// named by a relative path is then not followed). "" for another program.
+func jarHome(application string, args []string, cwd string) string {
+	if application != "Spring Boot" {
+		return ""
+	}
+	jar := jarArgument(args)
+	if jar != "" && !absolute(jar) && absolute(cwd) {
+		jar = cwd + "/" + jar
+	}
+	if strings.HasPrefix(jar, "/") {
+		return path.Clean(jar)
+	}
+	if !absolute(jar) {
+		return ""
+	}
+	return jar
 }
 
 // mentions says whether any argument is, or ends with, one of the words.

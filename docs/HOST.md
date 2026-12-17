@@ -1381,7 +1381,7 @@ sees it, so a jar in a container is found. On Windows the same is done for
 (`tomcat10.exe` and its relatives), whose home folder is read from the
 service's settings or taken from where the program is. FreeBSD does the same through `procstat`, again with a full path for a jar. Only Tomcat's configuration is
 read: the others are connected to on their ports, but their own settings are
-not compared yet. The exceptions are Jetty and WildFly. Jetty's base folder's `start.ini` and
+not compared yet. The exceptions are Jetty, WildFly and Spring Boot. Jetty's base folder's `start.ini` and
 `start.d/*.ini`, and WildFly's `standalone.xml`, give the TLS port, the
 keystore and the keystore's password (written plainly, or in Jetty's `OBF:`
 form), and clavesight opens that one keystore with that one password to read

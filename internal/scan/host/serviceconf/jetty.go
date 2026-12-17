@@ -83,6 +83,12 @@ func keystoreNames(root, file string, passwords []string) []string {
 	if err != nil || data == nil {
 		return nil
 	}
+	return namesIn(data, passwords)
+}
+
+// namesIn gives the DNS names in the certificates of a keystore's contents,
+// as keystoreNames does for a file.
+func namesIn(data []byte, passwords []string) []string {
 	for _, password := range append(passwords, "") {
 		keystore, err := certread.ReadKeystoreWithPassword(data, password)
 		if err != nil {

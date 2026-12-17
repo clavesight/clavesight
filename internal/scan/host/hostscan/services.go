@@ -67,9 +67,10 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 		}
 		if names[roots[i]+"|"+service.Container] == nil {
 			names[roots[i]+"|"+service.Container] = webNames(roots[i], report.Certificates, service.Container, map[string][]string{
-				"Tomcat":  javaHomes(check.Services, roots, roots[i], service.Container, "Tomcat"),
-				"Jetty":   javaHomes(check.Services, roots, roots[i], service.Container, "Jetty"),
-				"WildFly": javaHomes(check.Services, roots, roots[i], service.Container, "WildFly"),
+				"Tomcat":      javaHomes(check.Services, roots, roots[i], service.Container, "Tomcat"),
+				"Jetty":       javaHomes(check.Services, roots, roots[i], service.Container, "Jetty"),
+				"WildFly":     javaHomes(check.Services, roots, roots[i], service.Container, "WildFly"),
+				"Spring Boot": javaHomes(check.Services, roots, roots[i], service.Container, "Spring Boot"),
 			})
 		}
 		refused := probeService(service, report.Machine.HostName, pol)
@@ -174,6 +175,11 @@ func webNames(root string, certificates []hostreport.MachineCertificate, contain
 	}
 	for _, home := range homes["WildFly"] { // standalone.xml: the HTTPS listeners and their keystores
 		for _, port := range serviceconf.WildFlyPorts(root, home) {
+			entry(port.Port).Merge(port)
+		}
+	}
+	for _, jar := range homes["Spring Boot"] { // the jar: settings in it and next to it
+		for _, port := range serviceconf.SpringBootPorts(root, jar) {
 			entry(port.Port).Merge(port)
 		}
 	}

@@ -213,7 +213,11 @@ func javaProgram(pid uint32, program string) (application, home string) {
 		// named by a relative path is not followed, as the program's
 		// current folder is not read.
 		if jar := jarArgument(command); filepath.IsAbs(jar) {
-			return applicationOfClasses(readJarClasses(filepath.Clean(jar)))
+			application, home = applicationOfClasses(readJarClasses(filepath.Clean(jar)))
+			if home == "" && application == "Spring Boot" {
+				home = jarHome(application, command, "")
+			}
+			return application, home
 		}
 	}
 	return "", ""

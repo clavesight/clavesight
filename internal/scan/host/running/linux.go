@@ -162,10 +162,18 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 			// "java -jar app.jar": the jar's manifest says what it is.
 			process.Application, process.Home = applicationOfClasses(jarClasses(folder, command))
 		}
-		if process.Application == "Jetty" && process.Home == "" {
-			// Jetty's base folder is the one it was started in, unless told.
-			if cwd, err := os.Readlink(folder + "/cwd"); err == nil && strings.HasPrefix(cwd, "/") {
+		if process.Home == "" {
+			// The folder it was started in: Jetty's base folder unless told,
+			// and where a Spring Boot jar named by a relative path is.
+			cwd, _ := os.Readlink(folder + "/cwd")
+			if !strings.HasPrefix(cwd, "/") {
+				cwd = ""
+			}
+			switch process.Application {
+			case "Jetty":
 				process.Home = cwd
+			case "Spring Boot": // the jar, where its settings are looked for
+				process.Home = jarHome(process.Application, command, cwd)
 			}
 		}
 	}
