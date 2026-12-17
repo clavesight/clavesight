@@ -1329,10 +1329,15 @@ to (`server_name` in nginx, `ServerName` and `ServerAlias` in Apache) and
 connects once for each, up to ten a port. A name whose answer is the same as
 the first is left out. One that differs gets a row of its own, marked "for
 *name*", and counts towards the machine's TLS answer like any other service.
+The names in the certificates that a running service uses (the host names
+the certificate lists) are tried on that service's ports too. This covers
+proxies whose configuration clavesight does not read, such as HAProxy, Traefik
+or Envoy, as long as the certificate files are found.
+
 Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
-names made from variables and IP addresses. Sites in containers, and HAProxy
-or Caddy, are not read this way. For a server on another machine, give the
-name with `-sni`.
+names made from variables and IP addresses. The report lists what was skipped.
+Sites in containers are not read this way. For a server on another machine,
+give the name with `-sni`.
 
 TLS versions and cipher suites are classified by the policy, and those that
 do not comply are listed under the table. Certificates are judged in their

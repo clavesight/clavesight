@@ -42,24 +42,46 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 			check.Services = append(check.Services, probing.Targets(*processes)...)
 		}
 	}
-	names := webNames(root)
+	names := webNames(root, report.Certificates)
 	for i := range check.Services {
 		if service := &check.Services[i]; service.NotChecked == "" {
 			probeService(service, report.Machine.HostName, pol)
-			web := names[service.Port]
-			service.NamesSkipped = web.Skipped
-			probeSites(service, web.Names, pol)
+			if web := names[service.Port]; web != nil {
+				service.NamesSkipped = web.Skipped
+				probeSites(service, web.Names, report.Machine.HostName, pol)
+			}
 		}
 	}
 	report.ServiceCheck = check
 }
 
-// webNames gives what the web servers' configuration says about each TLS
-// port: the host names to try, and why others were left out.
-func webNames(root string) map[int]serviceconf.WebPort {
-	names := map[int]serviceconf.WebPort{}
+// webNames gives what the configuration and the certificates say about each
+// TLS port: the host names to try, and why others were left out. The
+// configuration names come first (nginx and Apache say which port each is
+// for). The names in the certificates the services use are added for the
+// ports those services listen on: whatever the proxy, they are the names
+// clients ask for.
+func webNames(root string, certificates []hostreport.MachineCertificate) map[int]*serviceconf.WebPort {
+	names := map[int]*serviceconf.WebPort{}
+	entry := func(port int) *serviceconf.WebPort {
+		if names[port] == nil {
+			names[port] = &serviceconf.WebPort{Port: port, Names: []string{}, Skipped: []string{}}
+		}
+		return names[port]
+	}
 	for _, port := range serviceconf.WebHosts(root) {
-		names[port.Port] = port
+		port := port
+		names[port.Port] = &port
+	}
+	for _, certificate := range certificates {
+		for _, use := range certificate.UsedBy {
+			if use.Use != hostreport.UseListening {
+				continue
+			}
+			for _, port := range use.Ports {
+				entry(port).Add(certificate.DNSNames)
+			}
+		}
 	}
 	return names
 }
@@ -67,11 +89,15 @@ func webNames(root string) map[int]serviceconf.WebPort {
 // probeSites connects to a port again for each name its web server answers
 // to, and keeps the answers that differ from the default's. A port whose
 // default did not answer is left alone: there is nothing to compare with.
-func probeSites(service *hostreport.Service, names []string, pol *policy.Policy) {
+// already is the name the default was asked with.
+func probeSites(service *hostreport.Service, names []string, already string, pol *policy.Policy) {
 	if service.TLS == nil {
 		return
 	}
 	for _, name := range names {
+		if name == already { // the default's answer was for this name
+			continue
+		}
 		other := *service
 		other.TLS, other.NotChecked = nil, ""
 		probeNamed(&other, name, pol)

@@ -161,3 +161,30 @@ func TestProbeServicesBySiteNameApache(t *testing.T) {
 		t.Fatalf("want only old.example.com to differ, got %+v", service.Sites)
 	}
 }
+
+// The names in the certificates a service uses are tried too, for a proxy
+// whose configuration is not read: here there is no configuration at all.
+func TestProbeServicesBySiteNameFromCertificates(t *testing.T) {
+	_, port := startTwoSites(t)
+	processes := &processreport.Result{Processes: []processreport.Process{
+		{Program: "/usr/sbin/haproxy", Ports: []int{port}},
+	}}
+	report := &hostreport.Report{
+		Machine: hostreport.Machine{HostName: "test-machine"},
+		Certificates: []hostreport.MachineCertificate{{
+			DNSNames: []string{"New.example.com", "old.example.com", "*.example.com", "test-machine"},
+			UsedBy: []hostreport.CertificateService{
+				{Service: "HAProxy", Use: hostreport.UseListening, Ports: []int{port}},
+				{Service: "HAProxy", Use: hostreport.UseNotSeen, Ports: []int{port + 1}},
+			},
+		}},
+	}
+	probeServices(report, t.TempDir(), processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Fatalf("want only old.example.com to differ, got %+v", service.Sites)
+	}
+	if len(service.NamesSkipped) != 1 || !strings.Contains(service.NamesSkipped[0], "wildcard") {
+		t.Errorf("skipped: %q", service.NamesSkipped)
+	}
+}

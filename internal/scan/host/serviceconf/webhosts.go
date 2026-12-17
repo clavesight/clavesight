@@ -58,7 +58,7 @@ func WebHosts(root string) []WebPort {
 						entry = &WebPort{Port: port, Names: []string{}, Skipped: []string{}}
 						found[port] = entry
 					}
-					entry.add(site.names)
+					entry.Add(site.names)
 				}
 			}
 		}
@@ -71,8 +71,8 @@ func WebHosts(root string) []WebPort {
 	return result
 }
 
-// add takes names from one site on the port.
-func (p *WebPort) add(names []string) {
+// Add takes names, from one site or from a certificate, for the port.
+func (p *WebPort) Add(names []string) {
 	for _, name := range names {
 		usable, why := usableName(name)
 		switch {
