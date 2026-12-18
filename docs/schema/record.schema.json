@@ -1,0 +1,5283 @@
+{
+  "$defs": {
+    "certinfo.BasicConstraints": {
+      "properties": {
+        "ca": {
+          "type": "boolean"
+        },
+        "max_path_length": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ca",
+        "max_path_length"
+      ],
+      "type": "object"
+    },
+    "certinfo.CertificateDetails": {
+      "properties": {
+        "basic_constraints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/certinfo.BasicConstraints"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "certificate_policies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "crl_distribution_points": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "der_base64": {
+          "type": "string"
+        },
+        "email_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "extended_key_usage": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "extensions": {
+          "items": {
+            "$ref": "#/$defs/certinfo.ExtensionReport"
+          },
+          "type": "array"
+        },
+        "ip_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "issuing_certificate_urls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key_usage": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ocsp_servers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "signed_certificate_timestamps": {
+          "items": {
+            "$ref": "#/$defs/certinfo.SCTReport"
+          },
+          "type": "array"
+        },
+        "tbs_sha256": {
+          "type": "string"
+        },
+        "uris": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "basic_constraints",
+        "certificate_policies",
+        "crl_distribution_points",
+        "der_base64",
+        "email_addresses",
+        "extended_key_usage",
+        "extensions",
+        "ip_addresses",
+        "issuing_certificate_urls",
+        "key_usage",
+        "ocsp_servers",
+        "signed_certificate_timestamps",
+        "tbs_sha256",
+        "uris",
+        "version"
+      ],
+      "type": "object"
+    },
+    "certinfo.ExtensionReport": {
+      "properties": {
+        "critical": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "oid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "critical",
+        "oid"
+      ],
+      "type": "object"
+    },
+    "certinfo.PublicKeyReport": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "curve": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits"
+      ],
+      "type": "object"
+    },
+    "certinfo.SCTReport": {
+      "properties": {
+        "log_id": {
+          "type": "string"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "log_id",
+        "timestamp"
+      ],
+      "type": "object"
+    },
+    "hostreport.Algorithm": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "primitives"
+      ],
+      "type": "object"
+    },
+    "hostreport.AuthorizedAuthority": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "curve": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits",
+        "file",
+        "key",
+        "line",
+        "user"
+      ],
+      "type": "object"
+    },
+    "hostreport.AuthorizedKeyKind": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "count": {
+          "type": "integer"
+        },
+        "curve": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits",
+        "count",
+        "key"
+      ],
+      "type": "object"
+    },
+    "hostreport.AuthorizedKeys": {
+      "properties": {
+        "authorities": {
+          "items": {
+            "$ref": "#/$defs/hostreport.AuthorizedAuthority"
+          },
+          "type": "array"
+        },
+        "command": {
+          "type": "string"
+        },
+        "files": {
+          "type": "string"
+        },
+        "keys": {
+          "type": "integer"
+        },
+        "kinds": {
+          "items": {
+            "$ref": "#/$defs/hostreport.AuthorizedKeyKind"
+          },
+          "type": "array"
+        },
+        "not_read": {
+          "type": "integer"
+        },
+        "poor": {
+          "items": {
+            "$ref": "#/$defs/hostreport.UserKey"
+          },
+          "type": "array"
+        },
+        "user_keys": {
+          "items": {
+            "$ref": "#/$defs/hostreport.UserKey"
+          },
+          "type": "array"
+        },
+        "users": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "authorities",
+        "files",
+        "keys",
+        "kinds",
+        "not_read",
+        "poor",
+        "user_keys",
+        "users"
+      ],
+      "type": "object"
+    },
+    "hostreport.CNGAlgorithm": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "hostreport.CertificateFile": {
+      "properties": {
+        "ca": {
+          "type": "boolean"
+        },
+        "expired": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string"
+        },
+        "friendly_name": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_read": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "private_key": {
+          "type": "string"
+        },
+        "public_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/certinfo.PublicKeyReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "self_signed": {
+          "type": "boolean"
+        },
+        "serial_number": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "signature_algorithm": {
+          "type": "string"
+        },
+        "store": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ca",
+        "expired",
+        "format",
+        "owner",
+        "path",
+        "public_key",
+        "self_signed"
+      ],
+      "type": "object"
+    },
+    "hostreport.CertificateLink": {
+      "properties": {
+        "authority_key_id": {
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/certinfo.CertificateDetails"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "public_key": {
+          "$ref": "#/$defs/certinfo.PublicKeyReport"
+        },
+        "root": {
+          "type": "boolean"
+        },
+        "serial_number": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "signature_algorithm": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "subject_key_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "details",
+        "issuer",
+        "not_after",
+        "not_before",
+        "public_key",
+        "root",
+        "serial_number",
+        "sha256_fingerprint",
+        "signature_algorithm",
+        "subject"
+      ],
+      "type": "object"
+    },
+    "hostreport.CertificateService": {
+      "properties": {
+        "config": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "ports": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "service": {
+          "type": "string"
+        },
+        "use": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "config",
+        "ports",
+        "service"
+      ],
+      "type": "object"
+    },
+    "hostreport.ContainerFolder": {
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "is": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "folder",
+        "is"
+      ],
+      "type": "object"
+    },
+    "hostreport.ContainerImage": {
+      "properties": {
+        "hidden": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "layers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hidden",
+        "layers",
+        "name"
+      ],
+      "type": "object"
+    },
+    "hostreport.CryptoPolicy": {
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gnutls_groups": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "gnutls_set": {
+          "type": "boolean"
+        },
+        "libssh_key_exchange": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "libssh_set": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nss_groups": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "nss_set": {
+          "type": "boolean"
+        },
+        "ssh_client_key_exchange": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "ssh_client_set": {
+          "type": "boolean"
+        },
+        "ssh_server_host_key_algorithms": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "ssh_server_key_exchange": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "sub_policies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tls_groups": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "tls_groups_note": {
+          "type": "string"
+        },
+        "tls_signature_schemes": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "tls_versions": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "base",
+        "files",
+        "gnutls_groups",
+        "gnutls_set",
+        "libssh_key_exchange",
+        "libssh_set",
+        "name",
+        "nss_groups",
+        "nss_set",
+        "ssh_client_key_exchange",
+        "ssh_client_set",
+        "ssh_server_host_key_algorithms",
+        "ssh_server_key_exchange",
+        "sub_policies",
+        "tls_groups",
+        "tls_signature_schemes",
+        "tls_versions"
+      ],
+      "type": "object"
+    },
+    "hostreport.DiskEncryption": {
+      "properties": {
+        "disks_not_readable": {
+          "type": "integer"
+        },
+        "not_checked": {
+          "type": "string"
+        },
+        "volumes": {
+          "items": {
+            "$ref": "#/$defs/hostreport.EncryptedVolume"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "disks_not_readable",
+        "volumes"
+      ],
+      "type": "object"
+    },
+    "hostreport.DiskSearch": {
+      "properties": {
+        "archives_not_read": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "folders": {
+          "type": "integer"
+        },
+        "folders_not_read": {
+          "type": "integer"
+        },
+        "link_files": {
+          "type": "integer"
+        },
+        "link_seconds": {
+          "type": "number"
+        },
+        "not_read_examples": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "skipped": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "started": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "whole_disk": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "archives_not_read",
+        "files",
+        "folders",
+        "folders_not_read",
+        "link_files",
+        "link_seconds",
+        "not_read_examples",
+        "seconds",
+        "skipped",
+        "started",
+        "whole_disk"
+      ],
+      "type": "object"
+    },
+    "hostreport.DotNetFramework": {
+      "properties": {
+        "has_3_5": {
+          "type": "boolean"
+        },
+        "settings": {
+          "items": {
+            "$ref": "#/$defs/hostreport.DotNetSetting"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "has_3_5",
+        "settings"
+      ],
+      "type": "object"
+    },
+    "hostreport.DotNetProgram": {
+      "properties": {
+        "built_for": {
+          "type": "string"
+        },
+        "config": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "built_for",
+        "path",
+        "primitives",
+        "why"
+      ],
+      "type": "object"
+    },
+    "hostreport.DotNetSetting": {
+      "properties": {
+        "programs": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "sch_use_strong_crypto": {
+          "type": "string"
+        },
+        "system_default_tls_versions": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "programs",
+        "runtime",
+        "sch_use_strong_crypto",
+        "system_default_tls_versions"
+      ],
+      "type": "object"
+    },
+    "hostreport.EncryptedVolume": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "cipher": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "key_bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mapped_as": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unlock": {
+          "items": {
+            "$ref": "#/$defs/hostreport.UnlockMethod"
+          },
+          "type": "array"
+        },
+        "unprotected": {
+          "type": "boolean"
+        },
+        "unread": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "format",
+        "key_bits",
+        "primitives",
+        "unlock",
+        "unprotected"
+      ],
+      "type": "object"
+    },
+    "hostreport.FileUse": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "ports": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "programs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "udp_ports": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "ports",
+        "programs",
+        "udp_ports"
+      ],
+      "type": "object"
+    },
+    "hostreport.FilesLeftOut": {
+      "properties": {
+        "files": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "files",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "hostreport.GoCheck": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "setting": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "primitives",
+        "setting",
+        "status"
+      ],
+      "type": "object"
+    },
+    "hostreport.GoProgram": {
+      "properties": {
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/hostreport.GoCheck"
+          },
+          "type": "array"
+        },
+        "crypto_modules": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "default_godebug": {
+          "type": "string"
+        },
+        "go_version": {
+          "type": "string"
+        },
+        "main_module": {
+          "type": "string"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "uses_crypto_tls": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "capabilities",
+        "checks",
+        "crypto_modules",
+        "go_version",
+        "package",
+        "path",
+        "primitives",
+        "uses_crypto_tls"
+      ],
+      "type": "object"
+    },
+    "hostreport.IPsecConnection": {
+      "properties": {
+        "adds_default_proposals": {
+          "type": "boolean"
+        },
+        "esp_proposals": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "file": {
+          "type": "string"
+        },
+        "ike_version": {
+          "type": "string"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "proposals": {
+          "type": "string"
+        },
+        "proposals_set_in": {
+          "type": "string"
+        },
+        "software": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "adds_default_proposals",
+        "esp_proposals",
+        "file",
+        "ike_version",
+        "key_exchange",
+        "name",
+        "software"
+      ],
+      "type": "object"
+    },
+    "hostreport.Java": {
+      "properties": {
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "capabilities_note": {
+          "type": "string"
+        },
+        "certpath_disabled_algorithms": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/hostreport.JavaCheck"
+          },
+          "type": "array"
+        },
+        "crypto_policy_how": {
+          "type": "string"
+        },
+        "follows_crypto_policy": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "found_by": {
+          "type": "string"
+        },
+        "image_type": {
+          "type": "string"
+        },
+        "not_from_package": {
+          "type": "boolean"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "security_providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "security_providers_note": {
+          "type": "string"
+        },
+        "settings_files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tls_disabled_algorithms": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "trust_store": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "version_from": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "capabilities",
+        "certpath_disabled_algorithms",
+        "checks",
+        "follows_crypto_policy",
+        "found_by",
+        "image_type",
+        "not_from_package",
+        "package",
+        "path",
+        "primitives",
+        "security_providers",
+        "settings_files",
+        "tls_disabled_algorithms",
+        "vendor",
+        "version"
+      ],
+      "type": "object"
+    },
+    "hostreport.JavaCheck": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "setting": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "primitives",
+        "setting",
+        "status"
+      ],
+      "type": "object"
+    },
+    "hostreport.JavaLibrary": {
+      "properties": {
+        "archive": {
+          "type": "string"
+        },
+        "artifact": {
+          "type": "string"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "group": {
+          "type": "string"
+        },
+        "identified_by": {
+          "type": "string"
+        },
+        "inside": {
+          "type": "string"
+        },
+        "maven_artifact": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "purl": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "archive",
+        "capabilities",
+        "identified_by",
+        "name",
+        "package"
+      ],
+      "type": "object"
+    },
+    "hostreport.KernelKey": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "curve": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "keyring": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits",
+        "keyring",
+        "name"
+      ],
+      "type": "object"
+    },
+    "hostreport.KernelKeysReport": {
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "kernel": {
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/hostreport.KernelKey"
+          },
+          "type": "array"
+        },
+        "module_signatures": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "refused": {
+          "type": "integer"
+        },
+        "required_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kernel",
+        "keys",
+        "module_signatures",
+        "refused"
+      ],
+      "type": "object"
+    },
+    "hostreport.KeyFile": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "curve": {
+          "type": "string"
+        },
+        "described_from": {
+          "type": "string"
+        },
+        "encrypted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "format": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "ssh_type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bits",
+        "encrypted",
+        "format",
+        "owner",
+        "path"
+      ],
+      "type": "object"
+    },
+    "hostreport.KeySource": {
+      "properties": {
+        "all_repositories": {
+          "type": "boolean"
+        },
+        "file": {
+          "type": "string"
+        },
+        "repositories": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "all_repositories",
+        "file",
+        "repositories"
+      ],
+      "type": "object"
+    },
+    "hostreport.Library": {
+      "properties": {
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "follows_fips_mode": {
+          "type": "boolean"
+        },
+        "found_by": {
+          "type": "string"
+        },
+        "linked_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "not_from_package": {
+          "type": "boolean"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.Package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider_folder": {
+          "type": "string"
+        },
+        "upstream_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "capabilities",
+        "follows_fips_mode",
+        "found_by",
+        "linked_by",
+        "name",
+        "not_from_package",
+        "package",
+        "primitives"
+      ],
+      "type": "object"
+    },
+    "hostreport.Machine": {
+      "properties": {
+        "addresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "administrator": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "architecture": {
+          "type": "string"
+        },
+        "host_name": {
+          "type": "string"
+        },
+        "internal_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "machine_id": {
+          "type": "string"
+        },
+        "machine_id_source": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "os_id": {
+          "type": "string"
+        },
+        "os_name": {
+          "type": "string"
+        },
+        "os_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "addresses",
+        "administrator",
+        "architecture",
+        "host_name",
+        "internal_addresses",
+        "os",
+        "os_name"
+      ],
+      "type": "object"
+    },
+    "hostreport.MachineCertificate": {
+      "properties": {
+        "authority_key_id": {
+          "type": "string"
+        },
+        "chain": {
+          "items": {
+            "$ref": "#/$defs/hostreport.CertificateLink"
+          },
+          "type": "array"
+        },
+        "chain_complete": {
+          "type": "boolean"
+        },
+        "container": {
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/certinfo.CertificateDetails"
+        },
+        "dns_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "expired": {
+          "type": "boolean"
+        },
+        "friendly_name": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "issuer_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/certinfo.PublicKeyReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key_provider": {
+          "type": "string"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "private_key": {
+          "type": "string"
+        },
+        "public_key": {
+          "$ref": "#/$defs/certinfo.PublicKeyReport"
+        },
+        "self_signed": {
+          "type": "boolean"
+        },
+        "serial_number": {
+          "type": "string"
+        },
+        "sha1_thumbprint": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "signature_algorithm": {
+          "type": "string"
+        },
+        "store": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "subject_key_id": {
+          "type": "string"
+        },
+        "used_by": {
+          "items": {
+            "$ref": "#/$defs/hostreport.CertificateService"
+          },
+          "type": "array"
+        },
+        "uses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chain",
+        "chain_complete",
+        "details",
+        "dns_names",
+        "expired",
+        "issuer",
+        "issuer_key",
+        "not_after",
+        "not_before",
+        "owner",
+        "private_key",
+        "public_key",
+        "self_signed",
+        "serial_number",
+        "sha1_thumbprint",
+        "sha256_fingerprint",
+        "signature_algorithm",
+        "store",
+        "subject",
+        "used_by",
+        "uses"
+      ],
+      "type": "object"
+    },
+    "hostreport.MissingRoot": {
+      "properties": {
+        "added_in": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "added_in",
+        "sha256_fingerprint",
+        "subject"
+      ],
+      "type": "object"
+    },
+    "hostreport.OpenSSLConfig": {
+      "properties": {
+        "automatic_providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "includes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "libraries": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "type": "string"
+        },
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "settings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "uses_crypto_policy": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "automatic_providers",
+        "includes",
+        "libraries",
+        "path",
+        "providers",
+        "settings",
+        "uses_crypto_policy"
+      ],
+      "type": "object"
+    },
+    "hostreport.Package": {
+      "properties": {
+        "manager": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "publisher": {
+          "type": "string"
+        },
+        "purl": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "manager",
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "hostreport.ReadinessFacts": {
+      "properties": {
+        "file_use": {
+          "items": {
+            "$ref": "#/$defs/hostreport.FileUse"
+          },
+          "type": "array"
+        },
+        "images": {
+          "items": {
+            "$ref": "#/$defs/hostreport.ContainerImage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "file_use",
+        "images"
+      ],
+      "type": "object"
+    },
+    "hostreport.RefusedCAs": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "path"
+      ],
+      "type": "object"
+    },
+    "hostreport.ReplacedLibrary": {
+      "properties": {
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "ports": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "programs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "udp_ports": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "capabilities",
+        "path",
+        "ports",
+        "programs",
+        "udp_ports"
+      ],
+      "type": "object"
+    },
+    "hostreport.Report": {
+      "properties": {
+        "certificate_files": {
+          "items": {
+            "$ref": "#/$defs/hostreport.CertificateFile"
+          },
+          "type": "array"
+        },
+        "certificate_files_left_out": {
+          "items": {
+            "$ref": "#/$defs/hostreport.FilesLeftOut"
+          },
+          "type": "array"
+        },
+        "certificates": {
+          "items": {
+            "$ref": "#/$defs/hostreport.MachineCertificate"
+          },
+          "type": "array"
+        },
+        "container_folders": {
+          "items": {
+            "$ref": "#/$defs/hostreport.ContainerFolder"
+          },
+          "type": "array"
+        },
+        "crypto_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.CryptoPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disk_encryption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.DiskEncryption"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disk_search": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.DiskSearch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dotnet_framework": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.DotNetFramework"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dotnet_programs": {
+          "items": {
+            "$ref": "#/$defs/hostreport.DotNetProgram"
+          },
+          "type": "array"
+        },
+        "fips_mode": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "go_programs": {
+          "items": {
+            "$ref": "#/$defs/hostreport.GoProgram"
+          },
+          "type": "array"
+        },
+        "java": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Java"
+          },
+          "type": "array"
+        },
+        "java_libraries": {
+          "items": {
+            "$ref": "#/$defs/hostreport.JavaLibrary"
+          },
+          "type": "array"
+        },
+        "kernel_keys": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.KernelKeysReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key_files": {
+          "items": {
+            "$ref": "#/$defs/hostreport.KeyFile"
+          },
+          "type": "array"
+        },
+        "libraries": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Library"
+          },
+          "type": "array"
+        },
+        "machine": {
+          "$ref": "#/$defs/hostreport.Machine"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "openssl_configs": {
+          "items": {
+            "$ref": "#/$defs/hostreport.OpenSSLConfig"
+          },
+          "type": "array"
+        },
+        "package_manager": {
+          "type": "string"
+        },
+        "packages": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Package"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "readiness_facts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.ReadinessFacts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refused_cas": {
+          "items": {
+            "$ref": "#/$defs/hostreport.RefusedCAs"
+          },
+          "type": "array"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.RunningPrograms"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scan_duration_seconds": {
+          "type": "number"
+        },
+        "scan_started": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "schannel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.SChannel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "secure_boot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.SecureBootReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.ServiceCheck"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service_settings": {
+          "items": {
+            "$ref": "#/$defs/hostreport.ServiceSetting"
+          },
+          "type": "array"
+        },
+        "software_signing_keys": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SigningKey"
+          },
+          "type": "array"
+        },
+        "ssh_clients": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SSHClient"
+          },
+          "type": "array"
+        },
+        "ssh_servers": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SSHServer"
+          },
+          "type": "array"
+        },
+        "store_certificates": {
+          "items": {
+            "$ref": "#/$defs/hostreport.CertificateFile"
+          },
+          "type": "array"
+        },
+        "store_certificates_left_out": {
+          "items": {
+            "$ref": "#/$defs/hostreport.StoreLeftOut"
+          },
+          "type": "array"
+        },
+        "tpm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.TPM"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trust_stores": {
+          "items": {
+            "$ref": "#/$defs/hostreport.TrustStore"
+          },
+          "type": "array"
+        },
+        "unsigned_repositories": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "vpn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.VPNSettings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vpn_software": {
+          "items": {
+            "$ref": "#/$defs/hostreport.VPNProgram"
+          },
+          "type": "array"
+        },
+        "windows_crypto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.WindowsCrypto"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "winhttp": {
+          "items": {
+            "$ref": "#/$defs/hostreport.WinHTTPSetting"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "certificate_files",
+        "certificate_files_left_out",
+        "certificates",
+        "container_folders",
+        "crypto_policy",
+        "disk_encryption",
+        "disk_search",
+        "dotnet_framework",
+        "dotnet_programs",
+        "fips_mode",
+        "go_programs",
+        "java",
+        "java_libraries",
+        "kernel_keys",
+        "key_files",
+        "libraries",
+        "machine",
+        "mode",
+        "notes",
+        "openssl_configs",
+        "package_manager",
+        "packages",
+        "problems",
+        "readiness_facts",
+        "refused_cas",
+        "running",
+        "scan_duration_seconds",
+        "scan_started",
+        "schannel",
+        "secure_boot",
+        "service_check",
+        "service_settings",
+        "software_signing_keys",
+        "ssh_clients",
+        "ssh_servers",
+        "store_certificates",
+        "store_certificates_left_out",
+        "tpm",
+        "trust_stores",
+        "unsigned_repositories",
+        "vpn",
+        "vpn_software",
+        "windows_crypto",
+        "winhttp"
+      ],
+      "type": "object"
+    },
+    "hostreport.RunningPrograms": {
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "containers": {
+          "type": "integer"
+        },
+        "hidden": {
+          "type": "integer"
+        },
+        "protected": {
+          "type": "integer"
+        },
+        "replaced": {
+          "items": {
+            "$ref": "#/$defs/hostreport.ReplacedLibrary"
+          },
+          "type": "array"
+        },
+        "seen": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "complete",
+        "containers",
+        "hidden",
+        "protected",
+        "replaced",
+        "seen"
+      ],
+      "type": "object"
+    },
+    "hostreport.SChannel": {
+      "properties": {
+        "cipher_suites": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SChannelEntry"
+          },
+          "type": "array"
+        },
+        "cipher_suites_from": {
+          "type": "string"
+        },
+        "dll": {
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SChannelEntry"
+          },
+          "type": "array"
+        },
+        "groups_from": {
+          "type": "string"
+        },
+        "key_sizes": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SChannelKeySize"
+          },
+          "type": "array"
+        },
+        "other_settings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocols": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SChannelEntry"
+          },
+          "type": "array"
+        },
+        "registry_keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "signature_schemes": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SChannelEntry"
+          },
+          "type": "array"
+        },
+        "signature_schemes_from": {
+          "type": "string"
+        },
+        "windows_build": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cipher_suites",
+        "cipher_suites_from",
+        "groups",
+        "groups_from",
+        "key_sizes",
+        "other_settings",
+        "protocols",
+        "registry_keys",
+        "signature_schemes",
+        "signature_schemes_from",
+        "windows_build"
+      ],
+      "type": "object"
+    },
+    "hostreport.SChannelEntry": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "setting": {
+          "type": "string"
+        },
+        "side": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "windows_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "primitives",
+        "setting",
+        "status"
+      ],
+      "type": "object"
+    },
+    "hostreport.SChannelKeySize": {
+      "properties": {
+        "bits": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "setting": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bits",
+        "name",
+        "primitives",
+        "setting"
+      ],
+      "type": "object"
+    },
+    "hostreport.SSHAuthorityKey": {
+      "properties": {
+        "algorithm": {
+          "$ref": "#/$defs/hostreport.Algorithm"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "comment": {
+          "type": "string"
+        },
+        "curve": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "hosts": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits",
+        "file"
+      ],
+      "type": "object"
+    },
+    "hostreport.SSHClient": {
+      "properties": {
+        "ciphers": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "ciphers_set_in": {
+          "type": "string"
+        },
+        "ciphers_setting": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host_authorities": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SSHAuthorityKey"
+          },
+          "type": "array"
+        },
+        "kex_algorithms_setting": {
+          "type": "string"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "macs": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "macs_set_in": {
+          "type": "string"
+        },
+        "macs_setting": {
+          "type": "string"
+        },
+        "overrides": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SSHClientOverride"
+          },
+          "type": "array"
+        },
+        "path": {
+          "type": "string"
+        },
+        "program": {
+          "type": "string"
+        },
+        "set_in": {
+          "type": "string"
+        },
+        "unreadable": {
+          "type": "string"
+        },
+        "user_includes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        },
+        "windows_build": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ciphers",
+        "files",
+        "host_authorities",
+        "key_exchange",
+        "macs",
+        "overrides",
+        "path",
+        "user_includes",
+        "windows_build"
+      ],
+      "type": "object"
+    },
+    "hostreport.SSHClientOverride": {
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "post_quantum": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "post_quantum",
+        "value"
+      ],
+      "type": "object"
+    },
+    "hostreport.SSHHostCertificate": {
+      "properties": {
+        "authority": {
+          "$ref": "#/$defs/hostreport.Algorithm"
+        },
+        "authority_bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "authority_curve": {
+          "type": "string"
+        },
+        "authority_kind": {
+          "type": "string"
+        },
+        "authority_sha256_fingerprint": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "curve": {
+          "type": "string"
+        },
+        "expired": {
+          "type": "boolean"
+        },
+        "key": {
+          "$ref": "#/$defs/hostreport.Algorithm"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "key_kind": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "principals": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "serial": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "type": "string"
+        },
+        "valid_after": {
+          "type": "string"
+        },
+        "valid_before": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "authority",
+        "authority_bits",
+        "bits",
+        "expired",
+        "key",
+        "path",
+        "principals",
+        "serial"
+      ],
+      "type": "object"
+    },
+    "hostreport.SSHHostKey": {
+      "properties": {
+        "algorithm": {
+          "$ref": "#/$defs/hostreport.Algorithm"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "curve": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "not_offered": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits",
+        "not_offered",
+        "path"
+      ],
+      "type": "object"
+    },
+    "hostreport.SSHServer": {
+      "properties": {
+        "authorized_keys": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hostreport.AuthorizedKeys"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ciphers": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "ciphers_set_in": {
+          "type": "string"
+        },
+        "ciphers_setting": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host_certificates": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SSHHostCertificate"
+          },
+          "type": "array"
+        },
+        "host_key_algorithms": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "host_key_algorithms_set_in": {
+          "type": "string"
+        },
+        "host_key_algorithms_setting": {
+          "type": "string"
+        },
+        "host_keys": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SSHHostKey"
+          },
+          "type": "array"
+        },
+        "host_keys_unreadable": {
+          "type": "string"
+        },
+        "kex_algorithms_setting": {
+          "type": "string"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "macs": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "macs_set_in": {
+          "type": "string"
+        },
+        "macs_setting": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "program": {
+          "type": "string"
+        },
+        "set_in": {
+          "type": "string"
+        },
+        "unreadable": {
+          "type": "string"
+        },
+        "user_ca_keys": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SSHAuthorityKey"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        },
+        "windows_build": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "authorized_keys",
+        "ciphers",
+        "files",
+        "host_certificates",
+        "host_key_algorithms",
+        "host_keys",
+        "key_exchange",
+        "macs",
+        "path",
+        "user_ca_keys",
+        "windows_build"
+      ],
+      "type": "object"
+    },
+    "hostreport.SecureBootKey": {
+      "properties": {
+        "issuer": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_read": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "past_not_after": {
+          "type": "boolean"
+        },
+        "public_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/certinfo.PublicKeyReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "serial_number": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "signature_algorithm": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "variable": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "past_not_after",
+        "public_key",
+        "variable"
+      ],
+      "type": "object"
+    },
+    "hostreport.SecureBootReport": {
+      "properties": {
+        "allowed_hashes": {
+          "type": "integer"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SecureBootKey"
+          },
+          "type": "array"
+        },
+        "note": {
+          "type": "string"
+        },
+        "refused_certificates": {
+          "type": "integer"
+        },
+        "refused_hashes": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "allowed_hashes",
+        "keys",
+        "refused_certificates",
+        "refused_hashes",
+        "state"
+      ],
+      "type": "object"
+    },
+    "hostreport.Service": {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "application": {
+          "type": "string"
+        },
+        "container": {
+          "type": "string"
+        },
+        "names_skipped": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_checked": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "programs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "sites": {
+          "items": {
+            "$ref": "#/$defs/hostreport.SiteResult"
+          },
+          "type": "array"
+        },
+        "tls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tlsreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "address",
+        "names_skipped",
+        "port",
+        "programs",
+        "sites",
+        "tls"
+      ],
+      "type": "object"
+    },
+    "hostreport.ServiceCheck": {
+      "properties": {
+        "services": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Service"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "services"
+      ],
+      "type": "object"
+    },
+    "hostreport.ServiceSetting": {
+      "properties": {
+        "default": {
+          "type": "boolean"
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "local_only": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "programs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "service": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "default",
+        "file",
+        "line",
+        "local_only",
+        "name",
+        "programs",
+        "service",
+        "value"
+      ],
+      "type": "object"
+    },
+    "hostreport.SigningKey": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "created": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "curve": {
+          "type": "string"
+        },
+        "expired": {
+          "type": "boolean"
+        },
+        "expires": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "manager": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "not_read": {
+          "type": "string"
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "subkey": {
+          "type": "boolean"
+        },
+        "trusted_by": {
+          "items": {
+            "$ref": "#/$defs/hostreport.KeySource"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "bits",
+        "expired",
+        "manager",
+        "revoked",
+        "subkey",
+        "trusted_by"
+      ],
+      "type": "object"
+    },
+    "hostreport.SiteResult": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "tls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tlsreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "tls"
+      ],
+      "type": "object"
+    },
+    "hostreport.StoreLeftOut": {
+      "properties": {
+        "certificates": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "certificates",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "hostreport.TPM": {
+      "properties": {
+        "firmware": {
+          "type": "string"
+        },
+        "manufacturer": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
+    "hostreport.TrustStore": {
+      "properties": {
+        "added_locally": {
+          "type": "integer"
+        },
+        "also_at": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "expired_left_out": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "links": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing_added_locally": {
+          "items": {
+            "$ref": "#/$defs/hostreport.MissingRoot"
+          },
+          "type": "array"
+        },
+        "not_in_system_store": {
+          "type": "integer"
+        },
+        "not_self_signed_left_out": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "roots": {
+          "items": {
+            "$ref": "#/$defs/hostreport.TrustedRoot"
+          },
+          "type": "array"
+        },
+        "used_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "added_locally",
+        "also_at",
+        "expired_left_out",
+        "kind",
+        "links",
+        "missing_added_locally",
+        "not_in_system_store",
+        "not_self_signed_left_out",
+        "path",
+        "roots",
+        "used_by"
+      ],
+      "type": "object"
+    },
+    "hostreport.TrustedRoot": {
+      "properties": {
+        "added_from": {
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/certinfo.CertificateDetails"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "friendly_name": {
+          "type": "string"
+        },
+        "limits": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_a_ca": {
+          "type": "boolean"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_in_system_store": {
+          "type": "boolean"
+        },
+        "public_key": {
+          "$ref": "#/$defs/certinfo.PublicKeyReport"
+        },
+        "serial_number": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "signature_algorithm": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "subject_key_id": {
+          "type": "string"
+        },
+        "trusted_for": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "details",
+        "limits",
+        "not_a_ca",
+        "not_after",
+        "not_before",
+        "not_in_system_store",
+        "public_key",
+        "sha256_fingerprint",
+        "signature_algorithm",
+        "source",
+        "subject",
+        "trusted_for"
+      ],
+      "type": "object"
+    },
+    "hostreport.UnlockMethod": {
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "public_key": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "primitives",
+        "public_key",
+        "type"
+      ],
+      "type": "object"
+    },
+    "hostreport.UserKey": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "curve": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits",
+        "file",
+        "key",
+        "lines",
+        "user"
+      ],
+      "type": "object"
+    },
+    "hostreport.VPNProgram": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "program": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "hostreport.VPNSettings": {
+      "properties": {
+        "ipsec": {
+          "items": {
+            "$ref": "#/$defs/hostreport.IPsecConnection"
+          },
+          "type": "array"
+        },
+        "not_read": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "wireguard": {
+          "items": {
+            "$ref": "#/$defs/hostreport.WireGuardTunnel"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ipsec",
+        "not_read",
+        "wireguard"
+      ],
+      "type": "object"
+    },
+    "hostreport.WinHTTPSetting": {
+      "properties": {
+        "allows_tls_1_3": {
+          "type": "boolean"
+        },
+        "programs": {
+          "type": "string"
+        },
+        "protocols": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "allows_tls_1_3",
+        "programs",
+        "protocols"
+      ],
+      "type": "object"
+    },
+    "hostreport.WindowsCrypto": {
+      "properties": {
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cng_algorithms": {
+          "items": {
+            "$ref": "#/$defs/hostreport.CNGAlgorithm"
+          },
+          "type": "array"
+        },
+        "system_files": {
+          "items": {
+            "$ref": "#/$defs/hostreport.WindowsFile"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "capabilities",
+        "cng_algorithms",
+        "system_files"
+      ],
+      "type": "object"
+    },
+    "hostreport.WindowsFile": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "role",
+        "version"
+      ],
+      "type": "object"
+    },
+    "hostreport.WireGuardTunnel": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/hostreport.Algorithm"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "peers": {
+          "type": "integer"
+        },
+        "peers_preshared_key_elsewhere": {
+          "type": "integer"
+        },
+        "peers_with_preshared_key": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "key_exchange",
+        "name",
+        "peers",
+        "peers_preshared_key_elsewhere",
+        "peers_with_preshared_key",
+        "source"
+      ],
+      "type": "object"
+    },
+    "httpreport.Report": {
+      "properties": {
+        "http3_advertised": {
+          "type": "string"
+        },
+        "http3_note": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "location_source": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "redirect_note": {
+          "type": "string"
+        },
+        "requested": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "requested"
+      ],
+      "type": "object"
+    },
+    "ikereport.AdditionalKeyExchange": {
+      "properties": {
+        "algorithms": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithms",
+        "optional",
+        "round"
+      ],
+      "type": "object"
+    },
+    "ikereport.AlgorithmReport": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "key_bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "key_bits",
+        "name",
+        "primitives"
+      ],
+      "type": "object"
+    },
+    "ikereport.ClientProposal": {
+      "properties": {
+        "additional_key_exchanges": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AdditionalKeyExchange"
+          },
+          "type": "array"
+        },
+        "encryption": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "integrity": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "prf": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "additional_key_exchanges",
+        "encryption",
+        "integrity",
+        "key_exchange",
+        "number",
+        "prf"
+      ],
+      "type": "object"
+    },
+    "ikereport.ClientReport": {
+      "properties": {
+        "features": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ikev1_mode": {
+          "type": "string"
+        },
+        "ikev1_transforms": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key_exchange_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "key_exchange_sent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ikereport.AlgorithmReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "proposals": {
+          "items": {
+            "$ref": "#/$defs/ikereport.ClientProposal"
+          },
+          "type": "array"
+        },
+        "signature_hashes": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "vendor_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "features",
+        "ikev1_transforms",
+        "key_exchange_bytes",
+        "key_exchange_sent",
+        "notes",
+        "problems",
+        "proposals",
+        "signature_hashes",
+        "vendor_ids",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ikereport.Report": {
+      "properties": {
+        "certificate_authorities_requested": {
+          "type": "integer"
+        },
+        "certificate_requested": {
+          "type": "boolean"
+        },
+        "encryption": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "features": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ikev1": {
+          "type": "string"
+        },
+        "ikev1_detected": {
+          "type": "boolean"
+        },
+        "ikev2_refused": {
+          "type": "boolean"
+        },
+        "ikev2_supported": {
+          "type": "boolean"
+        },
+        "integrity": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "post_quantum_key_exchange": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "post_quantum_required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prf": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "server_choice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ikereport.ServerChoiceReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signature_hashes": {
+          "items": {
+            "$ref": "#/$defs/ikereport.AlgorithmReport"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "certificate_authorities_requested",
+        "certificate_requested",
+        "encryption",
+        "features",
+        "ikev1",
+        "ikev1_detected",
+        "ikev2_refused",
+        "ikev2_supported",
+        "integrity",
+        "key_exchange",
+        "notes",
+        "post_quantum_key_exchange",
+        "post_quantum_required",
+        "prf",
+        "problems",
+        "server_choice",
+        "signature_hashes"
+      ],
+      "type": "object"
+    },
+    "ikereport.ServerChoiceReport": {
+      "properties": {
+        "encryption": {
+          "type": "string"
+        },
+        "integrity": {
+          "type": "string"
+        },
+        "key_exchange": {
+          "type": "string"
+        },
+        "prf": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "encryption",
+        "key_exchange",
+        "prf"
+      ],
+      "type": "object"
+    },
+    "netreport.Client": {
+      "properties": {
+        "client": {
+          "$ref": "#/$defs/netreport.ClientAddress"
+        },
+        "connected_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ike": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ikereport.ClientReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "listening_on": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "protocol_detection": {
+          "type": "string"
+        },
+        "ssh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sshreport.ClientReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "starttls": {
+          "type": "string"
+        },
+        "starttls_transcript": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tlsreport.ClientReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "client",
+        "connected_at",
+        "ike",
+        "listening_on",
+        "mode",
+        "problems",
+        "protocol_detection",
+        "ssh",
+        "starttls_transcript",
+        "tls"
+      ],
+      "type": "object"
+    },
+    "netreport.ClientAddress": {
+      "properties": {
+        "ip_address": {
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ip_address",
+        "port"
+      ],
+      "type": "object"
+    },
+    "netreport.Server": {
+      "properties": {
+        "https_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/httpreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "https_check_note": {
+          "type": "string"
+        },
+        "ike": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ikereport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "oracle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/oraclereport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pptp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/pptpreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "protocol_detection": {
+          "type": "string"
+        },
+        "quic_scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/netreport.Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "redirect_scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/netreport.Server"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scan_duration_seconds": {
+          "type": "number"
+        },
+        "scan_started": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "ssh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sshreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "starttls": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/netreport.Target"
+        },
+        "tls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tlsreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tls_strict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tlsreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vnc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vncreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "https_check",
+        "ike",
+        "oracle",
+        "pptp",
+        "protocol",
+        "protocol_detection",
+        "quic_scan",
+        "redirect_scan",
+        "scan_duration_seconds",
+        "scan_started",
+        "service",
+        "ssh",
+        "target",
+        "tls",
+        "tls_strict",
+        "vnc"
+      ],
+      "type": "object"
+    },
+    "netreport.Target": {
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "ip_address": {
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "host",
+        "ip_address",
+        "port"
+      ],
+      "type": "object"
+    },
+    "oraclereport.Report": {
+      "properties": {
+        "encryption": {
+          "type": "string"
+        },
+        "listener_detected": {
+          "type": "boolean"
+        },
+        "listener_reply": {
+          "type": "string"
+        },
+        "listener_version": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "listener_detected",
+        "listener_reply",
+        "notes",
+        "primitives",
+        "problems"
+      ],
+      "type": "object"
+    },
+    "pptpreport.Report": {
+      "properties": {
+        "firmware_revision": {
+          "type": "string"
+        },
+        "host_name": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol_version": {
+          "type": "string"
+        },
+        "security": {
+          "type": "string"
+        },
+        "server_detected": {
+          "type": "boolean"
+        },
+        "server_reply": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "notes",
+        "primitives",
+        "problems",
+        "server_detected",
+        "server_reply"
+      ],
+      "type": "object"
+    },
+    "results.FailedTarget": {
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "host",
+        "port"
+      ],
+      "type": "object"
+    },
+    "sshreport.AlgorithmReport": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "primitives"
+      ],
+      "type": "object"
+    },
+    "sshreport.CertificateReport": {
+      "properties": {
+        "key_id": {
+          "type": "string"
+        },
+        "serial": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "signing_key_algorithm": {
+          "type": "string"
+        },
+        "signing_key_bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "signing_key_curve": {
+          "type": "string"
+        },
+        "signing_key_sha256_fingerprint": {
+          "type": "string"
+        },
+        "signing_key_type": {
+          "type": "string"
+        },
+        "valid_after": {
+          "type": "string"
+        },
+        "valid_before": {
+          "type": "string"
+        },
+        "valid_principals": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key_id",
+        "serial",
+        "signing_key_algorithm",
+        "signing_key_bits",
+        "signing_key_sha256_fingerprint",
+        "signing_key_type",
+        "valid_after",
+        "valid_before",
+        "valid_principals"
+      ],
+      "type": "object"
+    },
+    "sshreport.ClientReport": {
+      "properties": {
+        "client_banner": {
+          "type": "string"
+        },
+        "compression": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "encryption": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "extension_markers": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "host_key_algorithms": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "mac": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "client_banner",
+        "compression",
+        "encryption",
+        "extension_markers",
+        "host_key_algorithms",
+        "key_exchange",
+        "mac",
+        "notes",
+        "problems"
+      ],
+      "type": "object"
+    },
+    "sshreport.HostKeyReport": {
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "certificate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sshreport.CertificateReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "curve": {
+          "type": "string"
+        },
+        "key_type": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "used_for": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "algorithm",
+        "bits",
+        "certificate",
+        "key_type",
+        "sha256_fingerprint",
+        "used_for"
+      ],
+      "type": "object"
+    },
+    "sshreport.Report": {
+      "properties": {
+        "compression": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "encryption": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "extension_markers": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "host_key_algorithms": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "host_keys": {
+          "items": {
+            "$ref": "#/$defs/sshreport.HostKeyReport"
+          },
+          "type": "array"
+        },
+        "key_exchange": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "mac": {
+          "items": {
+            "$ref": "#/$defs/sshreport.AlgorithmReport"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "server_banner": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "compression",
+        "encryption",
+        "extension_markers",
+        "host_key_algorithms",
+        "host_keys",
+        "key_exchange",
+        "mac",
+        "notes",
+        "problems",
+        "server_banner"
+      ],
+      "type": "object"
+    },
+    "tlsreport.CertificateReport": {
+      "properties": {
+        "authority_key_id": {
+          "type": "string"
+        },
+        "chain": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.ChainCertReport"
+          },
+          "type": "array"
+        },
+        "details": {
+          "$ref": "#/$defs/certinfo.CertificateDetails"
+        },
+        "dns_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "issuer_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/certinfo.PublicKeyReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issuer_match": {
+          "type": "string"
+        },
+        "issuer_sha256_fingerprint": {
+          "type": "string"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "public_key": {
+          "$ref": "#/$defs/certinfo.PublicKeyReport"
+        },
+        "seen_during": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "serial_number": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "signature_algorithm": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "subject_key_id": {
+          "type": "string"
+        },
+        "trusted_by_system_roots": {
+          "type": "boolean"
+        },
+        "verification_error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "details",
+        "dns_names",
+        "issuer",
+        "issuer_key",
+        "not_after",
+        "not_before",
+        "public_key",
+        "seen_during",
+        "serial_number",
+        "sha256_fingerprint",
+        "signature_algorithm",
+        "subject",
+        "trusted_by_system_roots"
+      ],
+      "type": "object"
+    },
+    "tlsreport.ChainCertReport": {
+      "properties": {
+        "authority_key_id": {
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/certinfo.CertificateDetails"
+        },
+        "from_trust_store": {
+          "type": "boolean"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "issuer_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/certinfo.PublicKeyReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issuer_match": {
+          "type": "string"
+        },
+        "issuer_sha256_fingerprint": {
+          "type": "string"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "public_key": {
+          "$ref": "#/$defs/certinfo.PublicKeyReport"
+        },
+        "serial_number": {
+          "type": "string"
+        },
+        "sha256_fingerprint": {
+          "type": "string"
+        },
+        "signature_algorithm": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "subject_key_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "details",
+        "from_trust_store",
+        "issuer",
+        "issuer_key",
+        "not_after",
+        "not_before",
+        "public_key",
+        "serial_number",
+        "sha256_fingerprint",
+        "signature_algorithm",
+        "subject"
+      ],
+      "type": "object"
+    },
+    "tlsreport.CipherSuiteListing": {
+      "properties": {
+        "preference": {
+          "type": "string"
+        },
+        "suites": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.CipherSuiteReport"
+          },
+          "type": "array"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "suites",
+        "version"
+      ],
+      "type": "object"
+    },
+    "tlsreport.CipherSuiteReport": {
+      "properties": {
+        "authentication": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "key_exchange": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "authentication",
+        "id",
+        "key_exchange",
+        "name",
+        "primitives"
+      ],
+      "type": "object"
+    },
+    "tlsreport.ClientReport": {
+      "properties": {
+        "alpn_protocols": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "certificate_signature_schemes": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.SchemeReport"
+          },
+          "type": "array"
+        },
+        "cipher_suites": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.CipherSuiteReport"
+          },
+          "type": "array"
+        },
+        "extensions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.GroupReport"
+          },
+          "type": "array"
+        },
+        "key_shares": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.KeyShareReport"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol_versions": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.VersionReport"
+          },
+          "type": "array"
+        },
+        "server_name_requested": {
+          "type": "string"
+        },
+        "session_features": {
+          "$ref": "#/$defs/tlsreport.ClientSessionFeatures"
+        },
+        "signals": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "signature_schemes": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.SchemeReport"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "alpn_protocols",
+        "certificate_signature_schemes",
+        "cipher_suites",
+        "extensions",
+        "groups",
+        "key_shares",
+        "notes",
+        "problems",
+        "protocol_versions",
+        "session_features",
+        "signals",
+        "signature_schemes"
+      ],
+      "type": "object"
+    },
+    "tlsreport.ClientSessionFeatures": {
+      "properties": {
+        "compression": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "encrypt_then_mac": {
+          "type": "boolean"
+        },
+        "extended_master_secret": {
+          "type": "boolean"
+        },
+        "ocsp_stapling": {
+          "type": "boolean"
+        },
+        "secure_renegotiation": {
+          "type": "boolean"
+        },
+        "session_tickets": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "compression",
+        "encrypt_then_mac",
+        "extended_master_secret",
+        "ocsp_stapling",
+        "secure_renegotiation",
+        "session_tickets"
+      ],
+      "type": "object"
+    },
+    "tlsreport.DHEGroupReport": {
+      "properties": {
+        "bits": {
+          "type": "integer"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "bits",
+        "primitives"
+      ],
+      "type": "object"
+    },
+    "tlsreport.GroupReport": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "primitives",
+        "type"
+      ],
+      "type": "object"
+    },
+    "tlsreport.KeyExchangeReport": {
+      "properties": {
+        "legacy_dhe_groups": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.DHEGroupReport"
+          },
+          "type": "array"
+        },
+        "legacy_ecdhe_curves": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.GroupReport"
+          },
+          "type": "array"
+        },
+        "legacy_ecdhe_curves_preference": {
+          "type": "string"
+        },
+        "legacy_rsa_key_transport": {
+          "type": "boolean"
+        },
+        "tls13_groups": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.GroupReport"
+          },
+          "type": "array"
+        },
+        "tls13_groups_preference": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "legacy_dhe_groups",
+        "legacy_ecdhe_curves",
+        "legacy_rsa_key_transport",
+        "tls13_groups"
+      ],
+      "type": "object"
+    },
+    "tlsreport.KeyShareReport": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "key_bytes": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key_bytes",
+        "name"
+      ],
+      "type": "object"
+    },
+    "tlsreport.Report": {
+      "properties": {
+        "certificates": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.CertificateReport"
+          },
+          "type": "array"
+        },
+        "cipher_suites": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.CipherSuiteListing"
+          },
+          "type": "array"
+        },
+        "key_exchange": {
+          "$ref": "#/$defs/tlsreport.KeyExchangeReport"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol_versions": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.VersionReport"
+          },
+          "type": "array"
+        },
+        "server_name_sent": {
+          "type": "string"
+        },
+        "session_features": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tlsreport.SessionFeatures"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signature_schemes": {
+          "$ref": "#/$defs/tlsreport.SignatureReport"
+        }
+      },
+      "required": [
+        "certificates",
+        "cipher_suites",
+        "key_exchange",
+        "notes",
+        "problems",
+        "protocol_versions",
+        "session_features",
+        "signature_schemes"
+      ],
+      "type": "object"
+    },
+    "tlsreport.SchemeReport": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "primitives"
+      ],
+      "type": "object"
+    },
+    "tlsreport.SessionFeatures": {
+      "properties": {
+        "compression": {
+          "type": "string"
+        },
+        "encrypt_then_mac": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extended_master_secret": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ocsp_stapling": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ocsp_tested_with": {
+          "type": "string"
+        },
+        "secure_renegotiation": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session_tickets": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tested_with": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "encrypt_then_mac",
+        "extended_master_secret",
+        "ocsp_stapling",
+        "secure_renegotiation",
+        "session_tickets"
+      ],
+      "type": "object"
+    },
+    "tlsreport.SignatureReport": {
+      "properties": {
+        "tls12": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.SchemeReport"
+          },
+          "type": "array"
+        },
+        "tls13": {
+          "items": {
+            "$ref": "#/$defs/tlsreport.SchemeReport"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tls12",
+        "tls13"
+      ],
+      "type": "object"
+    },
+    "tlsreport.VersionReport": {
+      "properties": {
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "supported": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "primitives",
+        "supported",
+        "version"
+      ],
+      "type": "object"
+    },
+    "vncreport.Report": {
+      "properties": {
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "offered": {
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "protocol_version": {
+          "type": "string"
+        },
+        "security_types": {
+          "items": {
+            "$ref": "#/$defs/vncreport.TypeReport"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "notes",
+        "offered",
+        "problems",
+        "protocol_version",
+        "security_types"
+      ],
+      "type": "object"
+    },
+    "vncreport.TypeReport": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "key_bits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitives": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "vencrypt_subtype": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "key_bits",
+        "name",
+        "primitives",
+        "vencrypt_subtype"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "record": {
+            "const": "server"
+          }
+        },
+        "required": [
+          "record"
+        ]
+      },
+      "then": {
+        "required": [
+          "server_report"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record": {
+            "const": "client"
+          }
+        },
+        "required": [
+          "record"
+        ]
+      },
+      "then": {
+        "required": [
+          "client_report"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record": {
+            "const": "host"
+          }
+        },
+        "required": [
+          "record"
+        ]
+      },
+      "then": {
+        "required": [
+          "host_report"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record": {
+            "const": "error"
+          }
+        },
+        "required": [
+          "record"
+        ]
+      },
+      "then": {
+        "required": [
+          "target"
+        ]
+      }
+    }
+  ],
+  "description": "One line of a clavesight results file. A later version may add fields, so a reader must allow ones not listed here.",
+  "properties": {
+    "clavesight_version": {
+      "type": "string"
+    },
+    "client_report": {
+      "$ref": "#/$defs/netreport.Client"
+    },
+    "error": {
+      "type": "string"
+    },
+    "format": {
+      "const": 3
+    },
+    "host_report": {
+      "$ref": "#/$defs/hostreport.Report"
+    },
+    "machine_id": {
+      "type": "string"
+    },
+    "machine_id_source": {
+      "type": "string"
+    },
+    "record": {
+      "enum": [
+        "server",
+        "client",
+        "host",
+        "error"
+      ]
+    },
+    "record_id": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "saved_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "scanned_from": {
+      "type": "string"
+    },
+    "server_report": {
+      "$ref": "#/$defs/netreport.Server"
+    },
+    "site": {
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/results.FailedTarget"
+    }
+  },
+  "required": [
+    "clavesight_version",
+    "format",
+    "record",
+    "record_id",
+    "run_id",
+    "saved_at"
+  ],
+  "title": "clavesight results record, format 3",
+  "type": "object"
+}

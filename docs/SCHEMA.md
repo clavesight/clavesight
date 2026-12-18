@@ -10,9 +10,9 @@ If you only want to read a report, the [user guide](README.md) and
 used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environment-cbom).
 
 > **Draft.** This page describes format 3, which clavesight writes from
-> v0.7.0. The principles below are settled. The exact list of fields is not
-> yet written out as a formal schema; that will be done before the schema is
-> called stable.
+> v0.7.0. The principles below are settled, and every field is listed in the
+> [formal schema](#the-formal-schema). Fields may still change until the
+> schema is called stable.
 
 ---
 
@@ -21,10 +21,11 @@ used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environme
 1. [The shape of the file](#the-shape-of-the-file)
 2. [The four kinds of record](#the-four-kinds-of-record)
 3. [How values are written](#how-values-are-written)
-4. [The principles](#the-principles)
-5. [Changes over time](#changes-over-time)
-6. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
-7. [Open points](#open-points)
+4. [The formal schema](#the-formal-schema)
+5. [The principles](#the-principles)
+6. [Changes over time](#changes-over-time)
+7. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
+8. [Open points](#open-points)
 
 ---
 
@@ -124,6 +125,30 @@ that the scan looked and FIPS mode is off; `"fips_mode":null` says that it
 could not tell. A program should not treat the two alike.
 
 Every field name is lower case with underscores.
+
+---
+
+## The formal schema
+
+[schema/record.schema.json](schema/record.schema.json) describes one line of a
+format 3 results file as a [JSON Schema](https://json-schema.org/) (draft
+2020-12). It lists every field, its type, and which fields are always there.
+Most JSON Schema libraries can check a record against it, or generate types
+from it.
+
+A few things to know when using it:
+
+- **Check one line at a time,** not the whole file, and only lines whose
+  `format` is 3.
+- **It allows fields it does not list,** because a later clavesight may add
+  some. Do not tighten it to reject them.
+- **It gives shapes, not meanings.** It says that a field is a string, not
+  which words may appear in it.
+- **It does not cover `-report json`,** which is a report with its `verdicts`,
+  not a record.
+
+The schema is made from the program's own types, and clavesight's tests fail
+if the two differ or if a record does not match it.
 
 ---
 
