@@ -1,0 +1,220 @@
+# The results file: what a record holds
+
+This page is for anyone who wants to build something around clavesight: a
+collector that gathers results from many machines, a database that keeps
+them, or a web page that shows them. It says what is in a record, what
+clavesight promises about it, and what a program reading the file can rely on.
+
+If you only want to read a report, the [user guide](README.md) and
+[REPORTS.md](REPORTS.md) are the places to start. How the results file is
+used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environment-cbom).
+
+> **Draft.** The principles below are settled. The exact list of fields is not
+> yet written out as a formal schema, and a few fields do not follow the
+> principles yet; they are listed under [Known exceptions](#known-exceptions).
+> Both will be put right before the schema is called stable.
+
+---
+
+## Contents
+
+1. [The shape of the file](#the-shape-of-the-file)
+2. [The four kinds of record](#the-four-kinds-of-record)
+3. [The principles](#the-principles)
+4. [Changes over time](#changes-over-time)
+5. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
+6. [Known exceptions](#known-exceptions)
+7. [Open points](#open-points)
+
+---
+
+## The shape of the file
+
+The results file is JSON Lines: one complete JSON record on each line, added to
+the end of the file after every scan. Nothing already in the file is ever
+changed. Any tool that reads JSON can read it, with or without clavesight.
+
+Every record starts with the same few fields, followed by the report itself:
+
+```json
+{"record":"server","format":2,"clavesight_version":"v0.6.1",
+ "saved_at":"2026-12-17T10:02:41Z","scanned_from":"scan-box",
+ "machine_id":"5bba1bd9dde58877","machine_id_source":"system",
+ "site":"london","server_report":{ ... }}
+```
+
+(Shown on several lines to be readable; in the file it is one line.)
+
+| Field | Meaning |
+| --- | --- |
+| `record` | the kind of record: `server`, `client`, `host` or `error` |
+| `format` | the version of the record's layout (see [Changes over time](#changes-over-time)); a record with none is format 1 |
+| `clavesight_version` | the version of clavesight that wrote it |
+| `saved_at` | when it was written, in UTC (this is the clock of the machine that scanned) |
+| `scanned_from`, `machine_id`, `machine_id_source` | the machine clavesight ran on, and where its identifier came from (`system`, `mac`, `hostname` or `option`; the first is the most dependable) |
+| `site` | the network the scan was made in, if the person scanning said (`-site`) |
+
+The report is in a field named for the kind: `server_report`, `client_report`
+or `host_report`. Times are RFC 3339 in UTC. Durations are numbers of seconds,
+in fields whose names end in `_seconds`. Every field name is lower case with
+underscores.
+
+---
+
+## The four kinds of record
+
+| Kind | What it is | Holds |
+| --- | --- | --- |
+| `server` | a scan of one server over the network | `server_report`: the same facts as `-report json` for a server, without its `verdicts` |
+| `client` | a client seen in listening mode | `client_report` |
+| `host` | a scan of the machine clavesight ran on (`clavesight host`) | `host_report` |
+| `error` | a target that could not be scanned | `target` (its `host` and `port`) and `error` |
+
+A failed scan is kept as a record of its own, so that a missing server shows up
+as missing instead of simply not being there.
+
+### What identifies a thing
+
+Several records can describe the same thing at different times. clavesight
+treats these as the same thing, and keeps the newest as the current state
+(the older ones stay in the file as history):
+
+- **A server:** its host name or address, its port and the TLS server name
+  asked for, with the site if there was one. For a local target such as
+  `localhost`, the machine that scanned is part of the identity too.
+- **A client:** its address, the port it connected to, the protocol (and for
+  SSH, the client's banner), the machine it connected to, and the site.
+- **A machine:** its machine identifier and the site.
+
+---
+
+## The principles
+
+These are the rules that decide what may be in a record. They are meant to
+stay fixed, because everything that reads the file depends on them.
+
+### 1. A record holds facts, and only facts
+
+A record says what the scan saw: "this server accepts the X25519MLKEM768
+group", "this file is OpenSSL 3.5.9 and the package manager says it belongs to
+`openssl-libs`". It never says what that means. It holds no verdict from a
+policy, no name of the policy, and no readiness answer ("ready", "partly",
+"not ready").
+
+This is on purpose. Results come from many machines, scanned at different
+times by different versions of clavesight. If each record carried its own
+judgement, the judgements would disagree, and an improved rule could not be
+applied to an old scan. Kept as facts, a record can be judged again whenever
+the policy or the rules improve, with no new scan. clavesight itself does this
+every time it reads a results file (`-from`).
+
+### 2. What can be worked out is not saved
+
+If a value follows from other facts in the record, it is not stored beside
+them; it is worked out when the record is read. A certificate's key algorithm
+and signature are facts. Whether that certificate is "ready for post-quantum
+cryptography" is a conclusion drawn from them, so it is not in the record.
+
+A fact that only the scanned machine could supply is recorded as that fact.
+For example, which programs have a given library file open is recorded as
+`readiness_facts`, because it cannot be found out later from anywhere else.
+
+### 3. What the scan saw is kept as it was written
+
+Some things cannot be recreated after the event: a banner a server sent, the
+reason a file could not be read ("permission denied"), a note the scanner made
+about an unusual answer, the comment on an SSH key. These are observations, and
+they are kept in plain English, exactly as the scan wrote them. Where a scan
+says something in a sentence, the sentence is the record.
+
+Two things follow for a program that reads them:
+
+- A sentence is for people to read. Do not match on its wording or count its
+  words: clavesight may improve how it phrases a message in a later version.
+- Anything a program needs to match or count is in a field of its own, as a
+  number, a true or false, or a short fixed word, not inside a sentence.
+
+### 4. A record stands on its own
+
+Each line holds everything needed to understand that scan. It does not point at
+another line, and it does not need the lines around it. A line can be moved,
+copied, sent to a server or stored on its own.
+
+### 5. Records are never edited
+
+A record is written once. A correction is a new scan, which becomes the newest
+record for that thing. History is kept, and can be read.
+
+---
+
+## Changes over time
+
+A file written by one version of clavesight must be readable by all the later
+ones, and, as far as the facts go, the other way round too.
+
+- **Fields are only added.** A field is not removed, renamed or given a new
+  meaning in the same format. A reader ignores a field it does not know.
+- **The format number goes up** only when an older reader would get a record
+  wrong. Format 1 (every release up to v0.4.0) also kept the policy's verdicts
+  among the facts. Format 2 (v0.5.0 onwards) holds facts only. clavesight reads
+  every format.
+- **Reading a newer file** gives a warning, once, and the record is read as
+  well as it can be.
+- **Every release is tested** against a results file written by each earlier
+  release.
+
+---
+
+## If you are building a collector or a database
+
+- **Keep the whole line as it arrived,** and take a few fields out for
+  searching: `record`, `format`, `saved_at`, `machine_id`, `site`, and the
+  name of the server or machine. A newer clavesight adds fields; if you keep
+  the line, you lose nothing when it does.
+- **Do not reject a record because of a field you do not know.** Store it.
+- **Judge on reading,** with the policy you want, as clavesight does. The
+  records hold no verdicts to copy.
+- **Do not trust `saved_at` to be right.** It is the scanning machine's clock.
+  Keep the time your own system received the record as well.
+- **Expect large records.** A host record is commonly 40 to 350 kilobytes, much
+  of it the machine's trusted root certificates and the services it checked.
+  The text compresses well.
+- **Treat the store as sensitive.** Records name servers and machines, their
+  addresses, users, file paths and certificates, and what is weak about each.
+  They never hold passwords or private keys, but an attacker would still find
+  them useful. clavesight creates its own results file readable by its owner
+  only; a central store deserves the same care.
+
+---
+
+## Known exceptions
+
+These fields break the principles above. They are kept for now so that
+existing files stay readable, and they will be removed or corrected before the
+schema is called stable. A program reading the file should not rely on them.
+
+- **Readiness answers saved in a record:** `post_quantum` and `why` on a
+  machine's certificates, on its VPN connections and on the parts in
+  `pq_readiness`. They can be worked out again from the other facts in the
+  record.
+- **Text that could be a number or a true or false:** `administrator`,
+  `fips_mode` and a few similar fields hold "yes" or "no". Ports in
+  `target` and `client` are text.
+- **Missing can mean false or zero:** many true or false and numeric fields are
+  left out when they are false or zero, so "false" and "not looked at" look the
+  same.
+
+---
+
+## Open points
+
+Not yet decided:
+
+- A record has no identifier of its own, so a collector cannot recognise a
+  record it has already received, and nothing ties together the records made
+  by one run over many targets.
+- Whether the cleaned-up layout is a new format number (with older records
+  upgraded as they are read), and exactly how true, false and unknown are
+  written.
+- The judging code is inside the program. How a separate web page applies a
+  policy to the records is to be decided.

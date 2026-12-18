@@ -39,6 +39,7 @@ is scanned, how and why.
 | [Scanning this machine](HOST.md) | `clavesight host`: libraries, settings, certificates, VPNs, disks, services |
 | [Listening mode](LISTENING.md) | reporting on the clients that connect |
 | [Reports and results](REPORTS.md) | output formats, JSON, CBOM, the results file, the readiness report |
+| [The results file's records](SCHEMA.md) | what a record holds and promises, for anyone building a collector or database around clavesight |
 | [Security policies](POLICIES.md) | what is judged recommended, acceptable or non-compliant |
 
 This page has [how to get the program](#getting-the-program),
