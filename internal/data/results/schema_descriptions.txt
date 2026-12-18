@@ -54,26 +54,26 @@ host: The host name or address, as you typed it.
 port: The port.
 
 == netreport.Server: A scan of one server over the network.
-target: What clavesight scanned.
+target: The scanned target.
 protocol: The protocol clavesight scanned. {tls|quic|dtls|ssh|ike|oracle|pptp|vnc|openvpn}
 starttls: For a server that starts in plain text, the protocol clavesight used to ask it for TLS. {smtp|imap|pop3|ftp|ldap|rdp|postgres|mysql|mssql|xmpp|xmpp-server|nntp|managesieve|irc|lmtp|openvpn}
-service: What the port is usually used for.
+service: The port's usual use.
 protocol_detection: A sentence saying how clavesight chose the protocol.
 scan_started: When the scan began.
 scan_duration_seconds: How long the scan took.
-tls: What the server accepts over TLS, QUIC or DTLS.
-vnc: What a VNC server offers.
+tls: TLS, QUIC or DTLS scan results.
+vnc: VNC scan results.
 tls_strict: SQL Server only: what it accepts with "strict" encryption (TDS 8.0).
-ssh: What an SSH server offers.
-ike: What an IKE (IPsec VPN) server accepts.
-oracle: What an Oracle listener showed.
-pptp: What a PPTP server showed.
-https_check: What the server answered to an HTTPS request, which shows redirects and HTTP/3.
+ssh: SSH scan results.
+ike: IKE (IPsec VPN) scan results.
+oracle: Oracle listener scan results.
+pptp: PPTP scan results.
+https_check: The server's answer to an HTTPS request, including redirects and HTTP/3.
 https_check_note: A sentence saying why clavesight did or did not make the HTTPS check.
 redirect_scan: The scan of the server this one redirects to.
 quic_scan: The scan of the server's QUIC (HTTP/3) service.
 
-== netreport.Target: What clavesight scanned.
+== netreport.Target: The scanned target.
 host: The host name or address, as you typed it.
 port: The port.
 ip_address: The address connected to.
@@ -87,15 +87,15 @@ starttls: For a client that started in plain text, the protocol it used to ask f
 protocol_detection: A sentence saying how clavesight recognised the protocol.
 connected_at: When the client connected.
 starttls_transcript: The plain-text lines exchanged before TLS began.
-tls: What the client offered over TLS.
-ssh: What the client offered over SSH.
-ike: What the client offered over IKE.
+tls: The client's TLS offer.
+ssh: The client's SSH offer.
+ike: The client's IKE offer.
 
 == netreport.ClientAddress: A client's address.
 ip_address: The client's IP address.
 port: The port the client connected from.
 
-== tlsreport.Report: What a TLS server accepts.
+== tlsreport.Report: TLS scan results.
 server_name_sent: The server name clavesight asked for (SNI).
 protocol_versions: Each TLS version, and whether the server accepts it.
 key_exchange: The key exchanges the server accepts.
@@ -164,12 +164,12 @@ tested_with: The TLS version clavesight used to test the features of TLS 1.2 and
 extended_master_secret: Whether the connection uses the extended master secret.
 secure_renegotiation: Whether the server supports secure renegotiation.
 encrypt_then_mac: Whether the server uses encrypt-then-MAC; absent where it has no CBC suites.
-compression: What the server picked when offered DEFLATE and none. {none|DEFLATE}
+compression: The server's choice when offered DEFLATE and none. {none|DEFLATE}
 session_tickets: Whether the server issues session tickets.
 ocsp_stapling: Whether the server sent an OCSP response with its certificate.
 ocsp_tested_with: The TLS version of the connection that tested OCSP stapling.
 
-== tlsreport.ClientReport: What a TLS client offered.
+== tlsreport.ClientReport: A TLS client's offer.
 server_name_requested: The server name the client asked for (SNI).
 alpn_protocols: The application protocols the client offered, such as "h2".
 protocol_versions: The TLS versions offered.
@@ -180,14 +180,14 @@ signature_schemes: The schemes accepted for the server's handshake signature.
 certificate_signature_schemes: The schemes accepted in certificates, where the client lists them apart.
 signals: Markers in the ClientHello that are not algorithms.
 extensions: Every extension sent, in order, by name and number.
-session_features: What the client asked for besides algorithms.
+session_features: The client's requests other than algorithms.
 
 == tlsreport.KeyShareReport: A group a client sent a public key for.
 id: The group's number in TLS, in hexadecimal.
 name: The group's name.
 key_bytes: The size of the public key, in bytes.
 
-== tlsreport.ClientSessionFeatures: What a TLS client asked for besides algorithms.
+== tlsreport.ClientSessionFeatures: A TLS client's requests other than algorithms.
 extended_master_secret: Whether the client offered the extended master secret.
 secure_renegotiation: Whether the client offered secure renegotiation.
 encrypt_then_mac: Whether the client offered encrypt-then-MAC.
@@ -200,7 +200,7 @@ algorithm: The key's algorithm, such as "RSA" or "ECDSA".
 
 == certinfo.CertificateDetails: The rest of what a certificate says.
 version: The X.509 version.
-key_usage: What the certificate allows the key to do, by RFC 5280's names.
+key_usage: The key's permitted uses, by RFC 5280's names.
 extended_key_usage: The purposes the certificate allows, such as "serverAuth".
 basic_constraints: Whether it belongs to a certificate authority; null if the certificate does not say.
 ip_addresses: The IP addresses the certificate is for.
@@ -228,7 +228,7 @@ oid: The extension's number (OID).
 name: The extension's name, where known.
 critical: Whether software that does not understand the extension must reject the certificate.
 
-== httpreport.Report: What an HTTPS request answered.
+== httpreport.Report: The answer to an HTTPS request.
 requested: The address clavesight asked for.
 status: The server's answer, such as "200 OK"; empty if there was none.
 location: Where a redirect points; empty if there was no redirect.
@@ -238,7 +238,7 @@ http3_advertised: The "Alt-Svc" header advertising HTTP/3, if one was sent.
 http3_note: A sentence saying whether clavesight scanned the advertised QUIC service.
 problem: A sentence saying why the check failed.
 
-== sshreport.Report: What an SSH server offers.
+== sshreport.Report: SSH scan results.
 server_banner: The line the server introduced itself with.
 key_exchange: The key exchange algorithms offered, in order of preference.
 host_key_algorithms: The host key signature algorithms offered, in order of preference.
@@ -248,7 +248,7 @@ mac: The message authentication codes offered.
 compression: The compression methods offered.
 host_keys: Each distinct host key the server holds.
 
-== sshreport.ClientReport: What an SSH client offered.
+== sshreport.ClientReport: An SSH client's offer.
 client_banner: The line the client introduced itself with.
 key_exchange: The key exchange algorithms offered, in order of preference.
 host_key_algorithms: The host key algorithms accepted, in order of preference.
@@ -260,7 +260,7 @@ compression: The compression methods offered.
 == sshreport.AlgorithmReport: An SSH algorithm.
 name: The algorithm's SSH name.
 type: The kind of algorithm, in words.
-description: What the algorithm is, in words.
+description: A short account of the algorithm.
 direction: Present when offered in one direction only; empty means both. {client to server only|server to client only}
 
 == sshreport.HostKeyReport: A host key an SSH server holds.
@@ -281,7 +281,7 @@ signing_key_bits: The size of the authority's key, in bits.
 signing_key_curve: The curve of the authority's key.
 signing_key_sha256_fingerprint: The fingerprint of the authority's key.
 
-== ikereport.Report: What an IKE (IPsec VPN) server accepts.
+== ikereport.Report: IKE (IPsec VPN) scan results.
 ikev2_supported: Whether the server answered in IKEv2 and did not refuse everything.
 ikev2_refused: Whether it answered in IKEv2 but accepted nothing.
 ikev1: A sentence saying what the server answered in IKEv1.
@@ -295,10 +295,10 @@ post_quantum_required: Whether the server refuses an exchange without ML-KEM; nu
 signature_hashes: The hashes supported for certificate authentication.
 certificate_requested: Whether the server asked for a certificate.
 certificate_authorities_requested: How many certificate authorities the server named.
-server_choice: What the server picked when offered everything.
+server_choice: The server's choice when offered everything.
 features: Protocol features the server announced.
 
-== ikereport.ClientReport: What an IKE client offered.
+== ikereport.ClientReport: An IKE client's offer.
 version: The IKE version. {IKEv2|IKEv1}
 proposals: The client's offers, in order of preference.
 key_exchange_sent: The group the client sent a public key for straight away.
@@ -327,19 +327,19 @@ name: The algorithm's name.
 id: The algorithm's IANA number.
 key_bits: The key size in bits, where the algorithm has a choice.
 
-== ikereport.ServerChoiceReport: What an IKE server picked.
+== ikereport.ServerChoiceReport: An IKE server's choice.
 encryption: The encryption algorithm.
 prf: The pseudo-random function.
 integrity: The integrity algorithm.
 key_exchange: The key exchange.
 
-== oraclereport.Report: What an Oracle listener showed.
+== oraclereport.Report: Oracle listener scan results.
 listener_detected: Whether the server answered like an Oracle listener.
 listener_reply: A sentence saying what the listener said.
 listener_version: The version the listener announced, if it did.
-encryption: What protects connections on the port.
+encryption: The protection on connections to the port.
 
-== pptpreport.Report: What a PPTP server showed.
+== pptpreport.Report: PPTP scan results.
 server_detected: Whether the server answered like a PPTP server.
 server_reply: A sentence saying what the server said.
 protocol_version: The PPTP version the server gave.
@@ -348,7 +348,7 @@ vendor: The vendor the server gave.
 firmware_revision: The firmware revision the server gave.
 security: The cryptography PPTP uses, in words.
 
-== vncreport.Report: What a VNC server offers.
+== vncreport.Report: VNC scan results.
 protocol_version: The RFB protocol version.
 offered: The security types as the server listed them.
 security_types: Each security type.
@@ -365,11 +365,11 @@ machine: The machine clavesight scanned.
 scan_started: When the scan began.
 scan_duration_seconds: How long the scan took.
 readiness_facts: Facts only the machine could give, which clavesight needs to judge the record later.
-running: What clavesight could see of the running programs; null if it did not look.
+running: The visibility of running programs; null if clavesight did not look.
 container_folders: Which folders in this report's paths belong to a container or image.
 tpm: The TPM; null if clavesight saw none.
 disk_encryption: The encrypted volumes; null where clavesight does not look for them.
-vpn: What the IPsec and WireGuard settings say; null where there are none.
+vpn: IPsec and WireGuard settings; null where there are none.
 vpn_software: The IPsec software found, whether or not connections are set up.
 libraries: The cryptography libraries found.
 package_manager: The package manager clavesight asked; empty if it supports none here.
@@ -379,10 +379,10 @@ crypto_policy: Red Hat's system-wide crypto policy; null if there is none.
 ssh_servers: The OpenSSH server settings found.
 ssh_clients: The OpenSSH clients found, with their settings.
 openssl_configs: The configuration file of each OpenSSL found.
-schannel: What Windows' own TLS allows; null on other systems.
+schannel: Windows' own TLS settings; null on other systems.
 dotnet_framework: The .NET Framework and its TLS settings (Windows).
 winhttp: WinHTTP's protocol settings, where set (Windows).
-service_check: What clavesight found by connecting to the machine's own services; null unless you asked.
+service_check: Results from connecting to the machine's own services; null unless you asked.
 service_settings: The TLS settings of installed services.
 windows_crypto: Windows' cryptography files and algorithms; null on other systems.
 trust_stores: The lists of trusted certificate authorities.
@@ -401,7 +401,7 @@ java: The Java installations found.
 go_programs: Go programs found by the disk search.
 dotnet_programs: .NET Framework programs with TLS settings of their own.
 java_libraries: Cryptography libraries found inside Java archives.
-disk_search: What the disk search covered; null if it did not run.
+disk_search: The disk search's coverage; null if it did not run.
 
 == hostreport.Machine: The machine clavesight scanned.
 host_name: The machine's name, or the one you gave with -machine.
@@ -448,7 +448,7 @@ name: The image or container.
 layers: Its layer folders, bottom first.
 hidden: Files in these layers that a container cannot see.
 
-== hostreport.RunningPrograms: What clavesight could see of the running programs.
+== hostreport.RunningPrograms: The visibility of running programs.
 seen: Programs seen.
 hidden: Programs that could not be read.
 protected: Windows protected processes.
@@ -466,7 +466,7 @@ version: The version of the running copy.
 
 == hostreport.ContainerFolder: A folder belonging to a container or image.
 folder: The folder.
-is: What it belongs to, in words.
+is: The folder's container or image.
 
 == hostreport.TPM: The machine's security chip.
 version: The TPM version. {1.2|2.0|unknown}
@@ -520,7 +520,7 @@ key_exchange: The key exchanges the proposals name.
 == hostreport.WireGuardTunnel: A WireGuard tunnel.
 name: The tunnel's name.
 file: The settings file.
-source: What manages it. {wg-quick|systemd-networkd|NetworkManager}
+source: The tunnel's manager. {wg-quick|systemd-networkd|NetworkManager}
 peers: How many peers it has.
 peers_with_preshared_key: Peers with a pre-shared key.
 peers_preshared_key_elsewhere: Peers whose pre-shared key is kept outside the file.
@@ -673,7 +673,7 @@ providers: The providers the file switches on.
 automatic_providers: Providers OpenSSL loads by itself, whatever the file says.
 settings: TLS settings made in the file itself.
 
-== hostreport.SChannel: What Windows' own TLS allows.
+== hostreport.SChannel: Windows' own TLS settings.
 windows_build: The Windows build whose defaults clavesight used.
 dll: SChannel's file.
 protocols: Each TLS version, as a server and as a client.
@@ -692,12 +692,12 @@ name: The name.
 windows_name: The name Windows uses.
 side: For a protocol, which side it applies to. {server|client}
 status: Whether Windows allows it. {enabled|disabled|only if an application asks for it|not supported by this Windows}
-setting: What decided the status.
+setting: The source of the status.
 
 == hostreport.SChannelKeySize: The smallest key SChannel accepts.
 name: Which kind of key, and for which side.
 bits: The smallest size, in bits.
-setting: What decided it.
+setting: The source of the size.
 
 == hostreport.WindowsCrypto: Windows' cryptography files and algorithms.
 system_files: Windows' cryptography files.
@@ -708,7 +708,7 @@ name: The file's name.
 path: Where it is.
 version: Its version.
 description: Its description.
-role: What it does.
+role: The file's purpose.
 
 == hostreport.CNGAlgorithm: An algorithm CNG offers.
 name: The name CNG gives it.
@@ -770,7 +770,7 @@ crypto_modules: Cryptography modules built in.
 
 == hostreport.GoCheck: Whether a Go program allows a weakness.
 name: The weakness.
-setting: What decides it.
+setting: The source of the status.
 status: The result. {allowed|disabled}
 
 == hostreport.JavaLibrary: A cryptography library inside a Java archive.
@@ -784,7 +784,7 @@ archive: The archive file on disk.
 inside: The path within the archive; empty for the file itself.
 identified_by: How clavesight recognised it. {pom.properties|manifest|file name|class files|class files (shaded)}
 
-== hostreport.DiskSearch: What the disk search covered.
+== hostreport.DiskSearch: The disk search's coverage.
 started: The folders it started from.
 skipped: The folders left out.
 folders: Folders read.
@@ -797,7 +797,7 @@ link_files: Programs and libraries read for the libraries they need.
 link_seconds: How long working that out took.
 whole_disk: Whether clavesight searched the whole machine.
 
-== hostreport.ServiceCheck: What clavesight found by connecting to the machine's services.
+== hostreport.ServiceCheck: Results from connecting to the machine's services.
 services: Each listening port clavesight considered.
 
 == hostreport.Service: One listening service.
@@ -806,16 +806,16 @@ address: The address clavesight connected to.
 programs: The programs listening.
 container: The running container it is in; empty for the machine's own.
 application: The kind of Java server, where clavesight could tell.
-protocol: What clavesight took the port to speak; "auto" means it looked.
-service: What the port is used for.
+protocol: The protocol clavesight assumed for the port; "auto" means it looked.
+service: The port's use.
 not_checked: A sentence saying why there is no result.
-tls: What the service accepted over TLS; null if none.
+tls: The service's TLS scan results; null if none.
 sites: Other host names on the port that answer differently.
 names_skipped: Sentences saying why clavesight did not try some host names.
 
 == hostreport.SiteResult: The answer for one host name on a port.
 name: The server name sent.
-tls: What was accepted for that name.
+tls: TLS scan results for that name.
 
 == hostreport.ServiceSetting: A TLS setting of an installed service.
 service: The service, such as "nginx".
@@ -865,7 +865,7 @@ store: Where clavesight found it.
 owner: Whether it belongs to the machine or to a user.
 container: The running container it is in; empty for the machine's own.
 friendly_name: The name Windows gives it.
-uses: What it is for.
+uses: The certificate's intended uses.
 dns_names: The DNS names it is for.
 sha1_thumbprint: The SHA-1 thumbprint that Windows shows.
 issuer_key: The key of the authority that signed it, where known.
@@ -948,7 +948,7 @@ past_not_after: Whether its end date has passed. Firmware ignores dates, so the 
 == hostreport.KernelKeysReport: The kernel's module checks and keys.
 kernel: The kernel version.
 module_signatures: Whether modules must be signed. {required|checked, not required|not checked|not known}
-required_by: What makes signatures required.
+required_by: The reason signatures are required.
 hash: The hash the kernel's own modules were signed with.
 keys: The keys in the kernel's keyrings.
 refused: Entries in the keyring of refused keys.

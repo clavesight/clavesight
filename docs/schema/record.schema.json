@@ -93,7 +93,7 @@
           "type": "array"
         },
         "key_usage": {
-          "description": "What the certificate allows the key to do, by RFC 5280's names.",
+          "description": "The key's permitted uses, by RFC 5280's names.",
           "items": {
             "type": "string"
           },
@@ -616,7 +616,7 @@
           "type": "string"
         },
         "is": {
-          "description": "What it belongs to, in words.",
+          "description": "The folder's container or image.",
           "type": "string"
         }
       },
@@ -811,7 +811,7 @@
       "type": "object"
     },
     "hostreport.DiskSearch": {
-      "description": "What the disk search covered.",
+      "description": "The disk search's coverage.",
       "properties": {
         "archives_not_read": {
           "description": "Archives that could not be read.",
@@ -1108,7 +1108,7 @@
           "type": "array"
         },
         "setting": {
-          "description": "What decides it.",
+          "description": "The source of the status.",
           "type": "string"
         },
         "status": {
@@ -1614,7 +1614,7 @@
           "type": "integer"
         },
         "required_by": {
-          "description": "What makes signatures required.",
+          "description": "The reason signatures are required.",
           "type": "string"
         }
       },
@@ -2008,7 +2008,7 @@
           "type": "array"
         },
         "uses": {
-          "description": "What it is for.",
+          "description": "The certificate's intended uses.",
           "items": {
             "type": "string"
           },
@@ -2313,7 +2313,7 @@
               "type": "null"
             }
           ],
-          "description": "What the disk search covered; null if it did not run."
+          "description": "The disk search's coverage; null if it did not run."
         },
         "dotnet_framework": {
           "anyOf": [
@@ -2456,7 +2456,7 @@
               "type": "null"
             }
           ],
-          "description": "What clavesight could see of the running programs; null if it did not look."
+          "description": "The visibility of running programs; null if clavesight did not look."
         },
         "scan_duration_seconds": {
           "description": "How long the scan took.",
@@ -2476,7 +2476,7 @@
               "type": "null"
             }
           ],
-          "description": "What Windows' own TLS allows; null on other systems."
+          "description": "Windows' own TLS settings; null on other systems."
         },
         "secure_boot": {
           "anyOf": [
@@ -2498,7 +2498,7 @@
               "type": "null"
             }
           ],
-          "description": "What clavesight found by connecting to the machine's own services; null unless you asked."
+          "description": "Results from connecting to the machine's own services; null unless you asked."
         },
         "service_settings": {
           "description": "The TLS settings of installed services.",
@@ -2576,7 +2576,7 @@
               "type": "null"
             }
           ],
-          "description": "What the IPsec and WireGuard settings say; null where there are none."
+          "description": "IPsec and WireGuard settings; null where there are none."
         },
         "vpn_software": {
           "description": "The IPsec software found, whether or not connections are set up.",
@@ -2653,7 +2653,7 @@
       "type": "object"
     },
     "hostreport.RunningPrograms": {
-      "description": "What clavesight could see of the running programs.",
+      "description": "The visibility of running programs.",
       "properties": {
         "complete": {
           "description": "Whether clavesight could see every program, so that \"not seen\" means something.",
@@ -2694,7 +2694,7 @@
       "type": "object"
     },
     "hostreport.SChannel": {
-      "description": "What Windows' own TLS allows.",
+      "description": "Windows' own TLS settings.",
       "properties": {
         "cipher_suites": {
           "description": "The cipher suites, in Windows' order of preference.",
@@ -2796,7 +2796,7 @@
           "type": "array"
         },
         "setting": {
-          "description": "What decided the status.",
+          "description": "The source of the status.",
           "type": "string"
         },
         "side": {
@@ -2849,7 +2849,7 @@
           "type": "array"
         },
         "setting": {
-          "description": "What decided it.",
+          "description": "The source of the size.",
           "type": "string"
         }
       },
@@ -3511,11 +3511,11 @@
           "type": "array"
         },
         "protocol": {
-          "description": "What clavesight took the port to speak; \"auto\" means it looked.",
+          "description": "The protocol clavesight assumed for the port; \"auto\" means it looked.",
           "type": "string"
         },
         "service": {
-          "description": "What the port is used for.",
+          "description": "The port's use.",
           "type": "string"
         },
         "sites": {
@@ -3534,7 +3534,7 @@
               "type": "null"
             }
           ],
-          "description": "What the service accepted over TLS; null if none."
+          "description": "The service's TLS scan results; null if none."
         }
       },
       "required": [
@@ -3548,7 +3548,7 @@
       "type": "object"
     },
     "hostreport.ServiceCheck": {
-      "description": "What clavesight found by connecting to the machine's services.",
+      "description": "Results from connecting to the machine's services.",
       "properties": {
         "services": {
           "description": "Each listening port clavesight considered.",
@@ -3713,7 +3713,7 @@
               "type": "null"
             }
           ],
-          "description": "What was accepted for that name."
+          "description": "TLS scan results for that name."
         }
       },
       "required": [
@@ -4185,7 +4185,7 @@
           "type": "string"
         },
         "role": {
-          "description": "What it does.",
+          "description": "The file's purpose.",
           "type": "string"
         },
         "version": {
@@ -4232,7 +4232,7 @@
           "type": "integer"
         },
         "source": {
-          "description": "What manages it.",
+          "description": "The tunnel's manager.",
           "examples": [
             "wg-quick",
             "systemd-networkd",
@@ -4253,7 +4253,7 @@
       "type": "object"
     },
     "httpreport.Report": {
-      "description": "What an HTTPS request answered.",
+      "description": "The answer to an HTTPS request.",
       "properties": {
         "http3_advertised": {
           "description": "The \"Alt-Svc\" header advertising HTTP/3, if one was sent.",
@@ -4412,7 +4412,7 @@
       "type": "object"
     },
     "ikereport.ClientReport": {
-      "description": "What an IKE client offered.",
+      "description": "An IKE client's offer.",
       "properties": {
         "features": {
           "description": "Protocol features the client announced.",
@@ -4513,7 +4513,7 @@
       "type": "object"
     },
     "ikereport.Report": {
-      "description": "What an IKE (IPsec VPN) server accepts.",
+      "description": "IKE (IPsec VPN) scan results.",
       "properties": {
         "certificate_authorities_requested": {
           "description": "How many certificate authorities the server named.",
@@ -4615,7 +4615,7 @@
               "type": "null"
             }
           ],
-          "description": "What the server picked when offered everything."
+          "description": "The server's choice when offered everything."
         },
         "signature_hashes": {
           "description": "The hashes supported for certificate authentication.",
@@ -4647,7 +4647,7 @@
       "type": "object"
     },
     "ikereport.ServerChoiceReport": {
-      "description": "What an IKE server picked.",
+      "description": "An IKE server's choice.",
       "properties": {
         "encryption": {
           "description": "The encryption algorithm.",
@@ -4694,7 +4694,7 @@
               "type": "null"
             }
           ],
-          "description": "What the client offered over IKE."
+          "description": "The client's IKE offer."
         },
         "listening_on": {
           "description": "The address and port clavesight listened on.",
@@ -4738,7 +4738,7 @@
               "type": "null"
             }
           ],
-          "description": "What the client offered over SSH."
+          "description": "The client's SSH offer."
         },
         "starttls": {
           "description": "For a client that started in plain text, the protocol it used to ask for TLS.",
@@ -4778,7 +4778,7 @@
               "type": "null"
             }
           ],
-          "description": "What the client offered over TLS."
+          "description": "The client's TLS offer."
         }
       },
       "required": [
@@ -4830,7 +4830,7 @@
               "type": "null"
             }
           ],
-          "description": "What the server answered to an HTTPS request, which shows redirects and HTTP/3."
+          "description": "The server's answer to an HTTPS request, including redirects and HTTP/3."
         },
         "https_check_note": {
           "description": "A sentence saying why clavesight did or did not make the HTTPS check.",
@@ -4845,7 +4845,7 @@
               "type": "null"
             }
           ],
-          "description": "What an IKE (IPsec VPN) server accepts."
+          "description": "IKE (IPsec VPN) scan results."
         },
         "oracle": {
           "anyOf": [
@@ -4856,7 +4856,7 @@
               "type": "null"
             }
           ],
-          "description": "What an Oracle listener showed."
+          "description": "Oracle listener scan results."
         },
         "pptp": {
           "anyOf": [
@@ -4867,7 +4867,7 @@
               "type": "null"
             }
           ],
-          "description": "What a PPTP server showed."
+          "description": "PPTP scan results."
         },
         "protocol": {
           "description": "The protocol clavesight scanned.",
@@ -4920,7 +4920,7 @@
           "type": "string"
         },
         "service": {
-          "description": "What the port is usually used for.",
+          "description": "The port's usual use.",
           "type": "string"
         },
         "ssh": {
@@ -4932,7 +4932,7 @@
               "type": "null"
             }
           ],
-          "description": "What an SSH server offers."
+          "description": "SSH scan results."
         },
         "starttls": {
           "description": "For a server that starts in plain text, the protocol clavesight used to ask it for TLS.",
@@ -4958,7 +4958,7 @@
         },
         "target": {
           "$ref": "#/$defs/netreport.Target",
-          "description": "What clavesight scanned."
+          "description": "The scanned target."
         },
         "tls": {
           "anyOf": [
@@ -4969,7 +4969,7 @@
               "type": "null"
             }
           ],
-          "description": "What the server accepts over TLS, QUIC or DTLS."
+          "description": "TLS, QUIC or DTLS scan results."
         },
         "tls_strict": {
           "anyOf": [
@@ -4991,7 +4991,7 @@
               "type": "null"
             }
           ],
-          "description": "What a VNC server offers."
+          "description": "VNC scan results."
         }
       },
       "required": [
@@ -5015,7 +5015,7 @@
       "type": "object"
     },
     "netreport.Target": {
-      "description": "What clavesight scanned.",
+      "description": "The scanned target.",
       "properties": {
         "host": {
           "description": "The host name or address, as you typed it.",
@@ -5043,10 +5043,10 @@
       "type": "object"
     },
     "oraclereport.Report": {
-      "description": "What an Oracle listener showed.",
+      "description": "Oracle listener scan results.",
       "properties": {
         "encryption": {
-          "description": "What protects connections on the port.",
+          "description": "The protection on connections to the port.",
           "type": "string"
         },
         "listener_detected": {
@@ -5093,7 +5093,7 @@
       "type": "object"
     },
     "pptpreport.Report": {
-      "description": "What a PPTP server showed.",
+      "description": "PPTP scan results.",
       "properties": {
         "firmware_revision": {
           "description": "The firmware revision the server gave.",
@@ -5181,7 +5181,7 @@
       "description": "An SSH algorithm.",
       "properties": {
         "description": {
-          "description": "What the algorithm is, in words.",
+          "description": "A short account of the algorithm.",
           "type": "string"
         },
         "direction": {
@@ -5279,7 +5279,7 @@
       "type": "object"
     },
     "sshreport.ClientReport": {
-      "description": "What an SSH client offered.",
+      "description": "An SSH client's offer.",
       "properties": {
         "client_banner": {
           "description": "The line the client introduced itself with.",
@@ -5411,7 +5411,7 @@
       "type": "object"
     },
     "sshreport.Report": {
-      "description": "What an SSH server offers.",
+      "description": "SSH scan results.",
       "properties": {
         "compression": {
           "description": "The compression methods offered.",
@@ -5773,7 +5773,7 @@
       "type": "object"
     },
     "tlsreport.ClientReport": {
-      "description": "What a TLS client offered.",
+      "description": "A TLS client's offer.",
       "properties": {
         "alpn_protocols": {
           "description": "The application protocols the client offered, such as \"h2\".",
@@ -5844,7 +5844,7 @@
         },
         "session_features": {
           "$ref": "#/$defs/tlsreport.ClientSessionFeatures",
-          "description": "What the client asked for besides algorithms."
+          "description": "The client's requests other than algorithms."
         },
         "signals": {
           "description": "Markers in the ClientHello that are not algorithms.",
@@ -5878,7 +5878,7 @@
       "type": "object"
     },
     "tlsreport.ClientSessionFeatures": {
-      "description": "What a TLS client asked for besides algorithms.",
+      "description": "A TLS client's requests other than algorithms.",
       "properties": {
         "compression": {
           "description": "The compression methods offered, in order.",
@@ -6060,7 +6060,7 @@
       "type": "object"
     },
     "tlsreport.Report": {
-      "description": "What a TLS server accepts.",
+      "description": "TLS scan results.",
       "properties": {
         "certificates": {
           "description": "The certificates the server presented.",
@@ -6163,7 +6163,7 @@
       "description": "Features of a TLS connection other than algorithms. Null means not tested or not applicable.",
       "properties": {
         "compression": {
-          "description": "What the server picked when offered DEFLATE and none.",
+          "description": "The server's choice when offered DEFLATE and none.",
           "examples": [
             "none",
             "DEFLATE"
@@ -6294,7 +6294,7 @@
       "type": "object"
     },
     "vncreport.Report": {
-      "description": "What a VNC server offers.",
+      "description": "VNC scan results.",
       "properties": {
         "notes": {
           "description": "Sentences for you to read that help explain the results.",
