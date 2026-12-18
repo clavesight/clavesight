@@ -26,10 +26,10 @@ type Client struct {
 	StartTLS           string                  `json:"starttls,omitempty"`
 	ProtocolDetection  string                  `json:"protocol_detection"`
 	ConnectedAt        time.Time               `json:"connected_at"`
-	StartTLSTranscript []string                `json:"starttls_transcript,omitempty"`
-	TLS                *tlsreport.ClientReport `json:"tls,omitempty"`
-	SSH                *sshreport.ClientReport `json:"ssh,omitempty"`
-	IKE                *ikereport.ClientReport `json:"ike,omitempty"`
+	StartTLSTranscript []string                `json:"starttls_transcript"`
+	TLS                *tlsreport.ClientReport `json:"tls"`
+	SSH                *sshreport.ClientReport `json:"ssh"`
+	IKE                *ikereport.ClientReport `json:"ike"`
 	Problems           []string                `json:"problems"`
 
 	// Verdicts is what the policy says about this report (see

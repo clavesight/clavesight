@@ -561,7 +561,7 @@ func (b *builder) addX509(c x509Certificate) string {
 		ref:       "key:" + c.fingerprint,
 		name:      "public key of certificate " + c.name,
 		algorithm: c.key.Algorithm,
-		bits:      c.key.Bits,
+		bits:      int(c.key.Bits),
 		curve:     c.key.Curve,
 		expires:   c.notAfter,
 	})
@@ -643,7 +643,7 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 func (b *builder) ikeTransforms(encryption, prf, integrity, keyExchange, additional []ikereport.AlgorithmReport) *IKEv2TransformTypes {
 	transforms := &IKEv2TransformTypes{}
 	for i, ref := range b.addIKEAlgorithms("encr", roleEncryption, encryption) {
-		transforms.Encryption = append(transforms.Encryption, IKEv2Encryption{Name: encryption[i].Name, KeyLength: encryption[i].KeyBits, Algorithm: ref})
+		transforms.Encryption = append(transforms.Encryption, IKEv2Encryption{Name: encryption[i].Name, KeyLength: int(encryption[i].KeyBits), Algorithm: ref})
 	}
 	for i, ref := range b.addIKEAlgorithms("prf", roleMAC, prf) {
 		transforms.PRF = append(transforms.PRF, IKEv2Named{Name: prf[i].Name, Algorithm: ref})
@@ -725,7 +725,7 @@ func signatureComponentName(signatureAlgorithm string, issuerKey *certinfo.Publi
 	if issuerKey == nil {
 		return signatureAlgorithm
 	}
-	key := certinfo.KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+	key := certinfo.KeyText(issuerKey.Algorithm, int(issuerKey.Bits), issuerKey.Curve)
 	if key == signatureAlgorithm { // "Ed25519 by Ed25519" says nothing more
 		return signatureAlgorithm
 	}

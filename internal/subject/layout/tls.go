@@ -23,7 +23,7 @@ func formatDate(t time.Time) string {
 // describeKey describes a certificate's public key: "RSA 2048 bits" or
 // "ECDSA P-256".
 func describeKey(key certinfo.PublicKeyReport) string {
-	return certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
+	return certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 }
 
 // isDTLS is true for a report made by the DTLS scanner, whose versions are

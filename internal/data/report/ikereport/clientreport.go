@@ -1,5 +1,7 @@
 package ikereport
 
+import "github.com/clavesight/clavesight/internal/data/report/scalar"
+
 // This file defines the shape of an IKE *client* report: what a VPN client
 // (an IKE "initiator") offered when it connected to clavesight in
 // listening mode (see client.go). The server report is in report.go.
@@ -16,8 +18,8 @@ type ClientReport struct {
 
 	// KeyExchangeSent is the group the client sent a public key for
 	// straight away: its first choice. (IKEv2, and IKEv1 Aggressive Mode.)
-	KeyExchangeSent  *AlgorithmReport `json:"key_exchange_sent,omitempty"`
-	KeyExchangeBytes int              `json:"key_exchange_bytes,omitempty"`
+	KeyExchangeSent  *AlgorithmReport `json:"key_exchange_sent"`
+	KeyExchangeBytes scalar.Bits      `json:"key_exchange_bytes"`
 
 	// SignatureHashes are the hashes the client supports for signature
 	// (certificate) authentication (RFC 7427).
@@ -26,7 +28,7 @@ type ClientReport struct {
 	// IKEv1Transforms lists an IKEv1 client's offers, one line each
 	// ("AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"). IKEv1 as
 	// a whole is classified (IKEv1Class), not each offer.
-	IKEv1Transforms []string `json:"ikev1_transforms,omitempty"`
+	IKEv1Transforms []string `json:"ikev1_transforms"`
 	IKEv1Mode       string   `json:"ikev1_mode,omitempty"`
 
 	// Features lists protocol features the client announced, and

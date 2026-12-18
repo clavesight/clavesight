@@ -42,17 +42,17 @@ type Server struct {
 	ProtocolDetection   string               `json:"protocol_detection"`
 	ScanStarted         time.Time            `json:"scan_started"`
 	ScanDurationSeconds float64              `json:"scan_duration_seconds"`
-	TLS                 *tlsreport.Report    `json:"tls,omitempty"`
-	VNC                 *vncreport.Report    `json:"vnc,omitempty"`
-	TLSStrict           *tlsreport.Report    `json:"tls_strict,omitempty"`
-	SSH                 *sshreport.Report    `json:"ssh,omitempty"`
-	IKE                 *ikereport.Report    `json:"ike,omitempty"`
-	Oracle              *oraclereport.Report `json:"oracle,omitempty"`
-	PPTP                *pptpreport.Report   `json:"pptp,omitempty"`
-	HTTPS               *httpreport.Report   `json:"https_check,omitempty"`
+	TLS                 *tlsreport.Report    `json:"tls"`
+	VNC                 *vncreport.Report    `json:"vnc"`
+	TLSStrict           *tlsreport.Report    `json:"tls_strict"`
+	SSH                 *sshreport.Report    `json:"ssh"`
+	IKE                 *ikereport.Report    `json:"ike"`
+	Oracle              *oraclereport.Report `json:"oracle"`
+	PPTP                *pptpreport.Report   `json:"pptp"`
+	HTTPS               *httpreport.Report   `json:"https_check"`
 	HTTPSNote           string               `json:"https_check_note,omitempty"`
-	RedirectScan        *Server              `json:"redirect_scan,omitempty"`
-	QUICScan            *Server              `json:"quic_scan,omitempty"`
+	RedirectScan        *Server              `json:"redirect_scan"`
+	QUICScan            *Server              `json:"quic_scan"`
 
 	// Verdicts is what the policy says about this report (see
 	// ServerVerdicts). A redirect or QUIC scan has its own.

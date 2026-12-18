@@ -1,5 +1,7 @@
 package ikereport
 
+import "github.com/clavesight/clavesight/internal/data/report/scalar"
+
 // This file defines the shape of the IKE scan results. The structures here
 // are turned straight into JSON: the `json:"..."` tags give each field its
 // JSON name.
@@ -12,7 +14,7 @@ type Report struct {
 
 	// IKEv2Refused is true if the server answered in IKEv2 but accepted
 	// nothing. A server set up for IKEv1 only answers like this.
-	IKEv2Refused bool `json:"ikev2_refused,omitempty"`
+	IKEv2Refused bool `json:"ikev2_refused"`
 
 	// IKEv1 says whether the server also (or only) speaks the deprecated
 	// IKEv1, and IKEv1Detected is true if it does. The security policy
@@ -31,7 +33,7 @@ type Report struct {
 	// without ML-KEM. It is absent when the server accepts no ML-KEM, when
 	// the check got no clear answer, and in results from releases that did
 	// not check.
-	PostQuantumRequired *bool `json:"post_quantum_required,omitempty"`
+	PostQuantumRequired *bool `json:"post_quantum_required"`
 
 	// SignatureHashes are the hashes the server says it supports for
 	// signature (certificate) authentication.
@@ -45,7 +47,7 @@ type Report struct {
 	CertificateAuthoritiesRequested int `json:"certificate_authorities_requested"`
 
 	// ServerChoice is what the server picked when offered everything.
-	ServerChoice *ServerChoiceReport `json:"server_choice,omitempty"`
+	ServerChoice *ServerChoiceReport `json:"server_choice"`
 
 	// Features lists protocol features the server announced.
 	Features []string `json:"features"`
@@ -62,13 +64,13 @@ func (r *Report) RequiresPostQuantum() bool {
 
 // AlgorithmReport describes one accepted algorithm.
 type AlgorithmReport struct {
-	Name    string `json:"name"`
-	ID      int    `json:"id"`
-	KeyBits int    `json:"key_bits,omitempty"`
+	Name    string      `json:"name"`
+	ID      int         `json:"id"`
+	KeyBits scalar.Bits `json:"key_bits"`
 
 	// Primitives are the building blocks this is made of, which the
 	// security policy judges.
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // ServerChoiceReport is the server's own pick from a full offer.

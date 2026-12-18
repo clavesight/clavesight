@@ -165,7 +165,7 @@ func (s Subject) Draw(report *netreport.Server, v *judgement.Report, all subject
 	for _, t := range vnc.SecurityTypes {
 		size := ""
 		if t.KeyBits > 0 {
-			size = itoa(t.KeyBits) + " bits"
+			size = itoa(int(t.KeyBits)) + " bits"
 		}
 		// VeNCrypt and its certificate subtypes (260 to 262) are judged by
 		// the TLS scan; anything else without a verdict is not assessed.
@@ -201,9 +201,9 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 			if t.KeyBits == 0 {
 				continue
 			}
-			name := "RSA-" + itoa(t.KeyBits) + " (VNC " + t.Name + ")"
+			name := "RSA-" + itoa(int(t.KeyBits)) + " (VNC " + t.Name + ")"
 			if t.Name == "Apple Diffie-Hellman" {
-				name = "Diffie-Hellman " + itoa(t.KeyBits) + " bits (VNC)"
+				name = "Diffie-Hellman " + itoa(int(t.KeyBits)) + " bits (VNC)"
 			}
 			assets = append(assets, subject.Algorithm{Ref: "algorithm:vnc:" + name, Name: name, Role: subject.KeyExchange, Primitives: t.Primitives})
 		}

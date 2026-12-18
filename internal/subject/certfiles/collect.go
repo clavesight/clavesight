@@ -314,7 +314,7 @@ func keyFileFrom(path, owner string, key keyfiles.Key) hostreport.KeyFile {
 	}
 	return hostreport.KeyFile{
 		Path: path, Owner: owner, Format: key.Format,
-		Algorithm: key.Algorithm, Bits: key.Bits, Curve: key.Curve,
+		Algorithm: key.Algorithm, Bits: scalar.Bits(key.Bits), Curve: key.Curve,
 		SSHType: key.SSHType, SHA256Fingerprint: key.SHA256Fingerprint,
 		Encrypted: scalar.ParseTri(key.Encrypted), DescribedFrom: from,
 	}

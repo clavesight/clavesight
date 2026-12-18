@@ -115,7 +115,7 @@ func SignedCertificatePrimitives(signatureAlgorithm string, issuerKey *PublicKey
 	if primitives == nil || issuerKey == nil {
 		return primitives
 	}
-	for _, primitive := range KeyPrimitives(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve) {
+	for _, primitive := range KeyPrimitives(issuerKey.Algorithm, int(issuerKey.Bits), issuerKey.Curve) {
 		if !slices.Contains(primitives, primitive) {
 			primitives = append(primitives, primitive)
 		}
@@ -129,10 +129,10 @@ func SignatureText(signatureAlgorithm string, issuerKey *PublicKeyReport) string
 	name := SignatureName(signatureAlgorithm)
 	// Nothing to add when the algorithm already names the key fully
 	// (Ed25519, ML-DSA-65).
-	if issuerKey == nil || KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve) == signatureAlgorithm {
+	if issuerKey == nil || KeyText(issuerKey.Algorithm, int(issuerKey.Bits), issuerKey.Curve) == signatureAlgorithm {
 		return name
 	}
-	return name + " by " + KeyText(issuerKey.Algorithm, issuerKey.Bits, issuerKey.Curve)
+	return name + " by " + KeyText(issuerKey.Algorithm, int(issuerKey.Bits), issuerKey.Curve)
 }
 
 // SignatureName turns Go's name for a certificate signature algorithm into

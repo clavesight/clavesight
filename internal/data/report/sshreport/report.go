@@ -1,5 +1,7 @@
 package sshreport
 
+import "github.com/clavesight/clavesight/internal/data/report/scalar"
+
 // This file defines the shape of the SSH scan results. The structures here
 // are turned straight into JSON: the `json:"..."` tags give each field its
 // JSON name.
@@ -50,16 +52,16 @@ type AlgorithmReport struct {
 	// Primitives are the building blocks this is made of, which the
 	// security policy judges. Extension markers are not algorithms, so they
 	// have none.
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // HostKeyReport describes one of the server's host keys.
 type HostKeyReport struct {
 	// KeyType is the SSH name of the key type, for example "ssh-rsa".
-	KeyType   string `json:"key_type"`
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
+	KeyType   string      `json:"key_type"`
+	Algorithm string      `json:"algorithm"`
+	Bits      scalar.Bits `json:"bits"`
+	Curve     string      `json:"curve,omitempty"`
 
 	// SHA256Fingerprint is in the same form "ssh-keygen -l" shows.
 	SHA256Fingerprint string `json:"sha256_fingerprint"`
@@ -70,19 +72,19 @@ type HostKeyReport struct {
 
 	// Certificate is filled in when the server presented an OpenSSH
 	// certificate rather than a plain key.
-	Certificate *CertificateReport `json:"certificate,omitempty"`
+	Certificate *CertificateReport `json:"certificate"`
 }
 
 // CertificateReport describes an OpenSSH host certificate.
 type CertificateReport struct {
-	KeyID               string   `json:"key_id"`
-	Serial              uint64   `json:"serial"`
-	ValidPrincipals     []string `json:"valid_principals"`
-	ValidAfter          string   `json:"valid_after"`
-	ValidBefore         string   `json:"valid_before"`
-	SigningKeyType      string   `json:"signing_key_type"`
-	SigningKeyAlgorithm string   `json:"signing_key_algorithm"`
-	SigningKeyBits      int      `json:"signing_key_bits,omitempty"`
-	SigningKeyCurve     string   `json:"signing_key_curve,omitempty"`
-	SigningKeySHA256    string   `json:"signing_key_sha256_fingerprint"`
+	KeyID               string      `json:"key_id"`
+	Serial              uint64      `json:"serial"`
+	ValidPrincipals     []string    `json:"valid_principals"`
+	ValidAfter          string      `json:"valid_after"`
+	ValidBefore         string      `json:"valid_before"`
+	SigningKeyType      string      `json:"signing_key_type"`
+	SigningKeyAlgorithm string      `json:"signing_key_algorithm"`
+	SigningKeyBits      scalar.Bits `json:"signing_key_bits"`
+	SigningKeyCurve     string      `json:"signing_key_curve,omitempty"`
+	SigningKeySHA256    string      `json:"signing_key_sha256_fingerprint"`
 }

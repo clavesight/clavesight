@@ -16,15 +16,15 @@ type ReadinessFacts struct {
 
 	// Images are the container images, and containers with files of
 	// their own, each of which gets its own answer.
-	Images []ContainerImage `json:"images,omitempty"`
+	Images []ContainerImage `json:"images"`
 }
 
 // FileUse is who used one file (for a Java installation, any file in it).
 type FileUse struct {
 	Path     string   `json:"path"`
 	Programs []string `json:"programs"`
-	Ports    []int    `json:"ports,omitempty"`     // the TCP ports the programs listen on
-	UDPPorts []int    `json:"udp_ports,omitempty"` // the UDP ports they receive on
+	Ports    []int    `json:"ports"`     // the TCP ports the programs listen on
+	UDPPorts []int    `json:"udp_ports"` // the UDP ports they receive on
 }
 
 // ContainerImage is one image's layer folders, the bottom one first.
@@ -35,5 +35,5 @@ type ContainerImage struct {
 	// Hidden are the report's files in these layers that a container
 	// made from the image would not see: a later layer replaces or
 	// deletes them.
-	Hidden []string `json:"hidden,omitempty"`
+	Hidden []string `json:"hidden"`
 }

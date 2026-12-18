@@ -27,33 +27,33 @@ type CertificateDetails struct {
 	// ("digitalSignature", "keyCertSign" ...); ExtendedKeyUsage the
 	// purposes ("serverAuth", "clientAuth" ..., or a number for one
 	// without a common name).
-	KeyUsage         []string `json:"key_usage,omitempty"`
-	ExtendedKeyUsage []string `json:"extended_key_usage,omitempty"`
+	KeyUsage         []string `json:"key_usage"`
+	ExtendedKeyUsage []string `json:"extended_key_usage"`
 
 	// BasicConstraints says whether the certificate belongs to a
 	// certificate authority, when the certificate says so at all.
-	BasicConstraints *BasicConstraints `json:"basic_constraints,omitempty"`
+	BasicConstraints *BasicConstraints `json:"basic_constraints"`
 
 	// The alternative names other than DNS names (which are listed with
 	// the certificate itself).
-	IPAddresses    []string `json:"ip_addresses,omitempty"`
-	EmailAddresses []string `json:"email_addresses,omitempty"`
-	URIs           []string `json:"uris,omitempty"`
+	IPAddresses    []string `json:"ip_addresses"`
+	EmailAddresses []string `json:"email_addresses"`
+	URIs           []string `json:"uris"`
 
 	// Where to check the certificate: the OCSP responders and the
 	// issuer's certificate (Authority Information Access), and the
 	// revocation lists (CRL distribution points).
-	OCSPServers            []string `json:"ocsp_servers,omitempty"`
-	IssuingCertificateURLs []string `json:"issuing_certificate_urls,omitempty"`
-	CRLDistributionPoints  []string `json:"crl_distribution_points,omitempty"`
+	OCSPServers            []string `json:"ocsp_servers"`
+	IssuingCertificateURLs []string `json:"issuing_certificate_urls"`
+	CRLDistributionPoints  []string `json:"crl_distribution_points"`
 
 	// CertificatePolicies are the policy numbers (OIDs) it was issued
 	// under, such as 2.23.140.1.2.1 for a domain-validated certificate.
-	CertificatePolicies []string `json:"certificate_policies,omitempty"`
+	CertificatePolicies []string `json:"certificate_policies"`
 
 	// SignedCertificateTimestamps are the Certificate Transparency logs'
 	// promises embedded in the certificate.
-	SignedCertificateTimestamps []SCTReport `json:"signed_certificate_timestamps,omitempty"`
+	SignedCertificateTimestamps []SCTReport `json:"signed_certificate_timestamps"`
 
 	// Extensions lists every extension, known or not, in the order the
 	// certificate gives them.
@@ -76,7 +76,7 @@ type BasicConstraints struct {
 	CA bool `json:"ca"`
 	// MaxPathLength is how many more certificate authorities may sit
 	// below this one; left out when there is no limit.
-	MaxPathLength *int `json:"max_path_length,omitempty"`
+	MaxPathLength *int `json:"max_path_length"`
 }
 
 // SCTReport is one signed certificate timestamp: which log, and when.
@@ -91,7 +91,7 @@ type SCTReport struct {
 type ExtensionReport struct {
 	OID      string `json:"oid"`
 	Name     string `json:"name,omitempty"`
-	Critical bool   `json:"critical,omitempty"`
+	Critical bool   `json:"critical"`
 }
 
 // certificateExtensionNames gives the common name of the usual extensions. The names

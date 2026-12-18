@@ -12,14 +12,15 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"math/big"
 )
 
 // PublicKeyReport describes a certificate's public key.
 type PublicKeyReport struct {
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
+	Algorithm string      `json:"algorithm"`
+	Bits      scalar.Bits `json:"bits"`
+	Curve     string      `json:"curve,omitempty"`
 }
 
 // DescribePublicKey says what kind of public key a certificate holds and
@@ -27,10 +28,10 @@ type PublicKeyReport struct {
 func DescribePublicKey(certificate *x509.Certificate) PublicKeyReport {
 	switch key := certificate.PublicKey.(type) {
 	case *rsa.PublicKey:
-		return PublicKeyReport{Algorithm: "RSA", Bits: key.N.BitLen()}
+		return PublicKeyReport{Algorithm: "RSA", Bits: scalar.Bits(key.N.BitLen())}
 	case *ecdsa.PublicKey:
 		params := key.Curve.Params()
-		return PublicKeyReport{Algorithm: "ECDSA", Bits: params.BitSize, Curve: params.Name}
+		return PublicKeyReport{Algorithm: "ECDSA", Bits: scalar.Bits(params.BitSize), Curve: params.Name}
 	case ed25519.PublicKey:
 		return PublicKeyReport{Algorithm: "Ed25519", Bits: 256}
 	case *mldsa.PublicKey:
@@ -42,7 +43,7 @@ func DescribePublicKey(certificate *x509.Certificate) PublicKeyReport {
 	// certificate reader leaves unread (some roots made since 2025 have
 	// one). It is an RSA key like any other, so it is reported as one.
 	if bits, ok := rsaPSSKeyBits(certificate.RawSubjectPublicKeyInfo); ok {
-		return PublicKeyReport{Algorithm: "RSA", Bits: bits}
+		return PublicKeyReport{Algorithm: "RSA", Bits: scalar.Bits(bits)}
 	}
 	if certificate.PublicKeyAlgorithm == x509.UnknownPublicKeyAlgorithm {
 		// Go knows nothing about it: name the type by its number (OID)

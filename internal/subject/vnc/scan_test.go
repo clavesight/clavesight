@@ -79,7 +79,7 @@ func TestScanListsTypes(t *testing.T) {
 		t.Fatalf("types %+v, problems %v", report.SecurityTypes, report.Problems)
 	}
 	for i, w := range want {
-		if got := report.SecurityTypes[i]; got.Name != w.name || got.KeyBits != w.bits {
+		if got := report.SecurityTypes[i]; got.Name != w.name || int(got.KeyBits) != w.bits {
 			t.Errorf("type %d = %+v, want %+v", i, got, w)
 		}
 	}

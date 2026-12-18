@@ -41,7 +41,7 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 	}
 	for _, found := range result.Volumes {
 		volume := hostreport.EncryptedVolume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
-			Cipher: found.Cipher, KeyBits: found.KeyBits, Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []hostreport.UnlockMethod{}}
+			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []hostreport.UnlockMethod{}}
 		volume.Algorithm, volume.Primitives = diskcrypt.CipherName(found.Cipher, found.KeyBits)
 		for _, m := range found.Unlock {
 			method := hostreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: scalar.No}

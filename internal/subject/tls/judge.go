@@ -113,8 +113,8 @@ func JudgeReport(report *tlsreport.Report, c subject.Classifier, f subject.Serve
 		where := "certificate " + certificateName(cert.Subject, cert.DNSNames, cert.SHA256Fingerprint)
 
 		key := &cert.PublicKey
-		verdict := classify(subject.UseEndEntity, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
-			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+		verdict := classify(subject.UseEndEntity, "Certificate key", certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)+" in "+where,
+			certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 		f.Judge(tlsreport.PartEndEntityKey, cert.SHA256Fingerprint, verdict)
 
 		if cert.Subject != cert.Issuer {
@@ -136,8 +136,8 @@ func JudgeReport(report *tlsreport.Report, c subject.Classifier, f subject.Serve
 			}
 
 			key := &link.PublicKey
-			verdict := classify(use, "Certificate key", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)+" in "+where,
-				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+			verdict := classify(use, "Certificate key", certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)+" in "+where,
+				certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 			f.Judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
 
 			if !isRoot {

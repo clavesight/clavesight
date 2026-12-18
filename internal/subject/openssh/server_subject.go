@@ -122,7 +122,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			}
 			name := key.Kind
 			if key.Bits > 0 {
-				name += " " + strconv.Itoa(key.Bits)
+				name += " " + strconv.Itoa(int(key.Bits))
 			}
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, name, key.Algorithm.Primitives)
 			f.Judge(hostreport.PartSSHDHostKey, key.Path, verdict)
@@ -138,12 +138,12 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			if cert.Note != "" {
 				continue
 			}
-			key := certinfo.KeyText(cert.KeyKind, cert.Bits, cert.Curve)
+			key := certinfo.KeyText(cert.KeyKind, int(cert.Bits), cert.Curve)
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, key, cert.Key.Primitives)
 			f.Judge(hostreport.PartHostCertKey, cert.Path, verdict)
 			f.Note("SSH host certificate "+cert.Path+" key", key, verdict)
 
-			authority := certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve)
+			authority := certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), cert.AuthorityCurve)
 			verdict = c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
 			f.Judge(hostreport.PartHostCertAuthority, cert.Path, verdict)
 			f.Note("SSH host certificate "+cert.Path+" authority key", authority, verdict)
@@ -157,7 +157,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			if key.Note != "" {
 				continue
 			}
-			name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
+			name := certinfo.KeyText(key.Kind, int(key.Bits), key.Curve)
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
 			f.Judge(hostreport.PartUserCA, hostreport.AuthorityItem(key.File, name), verdict)
 			f.Note("SSH user certificate authority key in "+key.File, name, verdict)
@@ -221,11 +221,11 @@ func judgeAuthorizedKeys(a *hostreport.AuthorizedKeys, c subject.Classifier, f s
 	}
 	for i := range a.Kinds {
 		kind := &a.Kinds[i]
-		verdict := judge(subject.UseEndEntity, kind.Algorithm, kind.Bits, kind.Curve)
+		verdict := judge(subject.UseEndEntity, kind.Algorithm, int(kind.Bits), kind.Curve)
 		f.Judge(hostreport.PartAuthorizedKind, kind.Key, verdict)
 	}
 	for _, k := range a.ByUser() {
-		verdict := judge(subject.UseEndEntity, k.Algorithm, k.Bits, k.Curve)
+		verdict := judge(subject.UseEndEntity, k.Algorithm, int(k.Bits), k.Curve)
 		if !isPoorKey(verdict) {
 			continue
 		}
@@ -234,7 +234,7 @@ func judgeAuthorizedKeys(a *hostreport.AuthorizedKeys, c subject.Classifier, f s
 	}
 	for i := range a.Authorities {
 		k := &a.Authorities[i]
-		verdict := judge(subject.UseCertificateAuthorityRoot, k.Algorithm, k.Bits, k.Curve)
+		verdict := judge(subject.UseCertificateAuthorityRoot, k.Algorithm, int(k.Bits), k.Curve)
 		f.Judge(hostreport.PartAuthorizedAuthority, k.Key, verdict)
 		f.NoteAbout("SSH authorized keys of "+k.User+" in "+k.File, "certificate authority key "+k.Key, verdict)
 	}
@@ -318,7 +318,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 				rows = append(rows, []string{key.Path, key.Note})
 				continue
 			}
-			description := certinfo.KeyText(key.Kind, key.Bits, "")
+			description := certinfo.KeyText(key.Kind, int(key.Bits), "")
 			verdict := d.VerdictCell(v.Of(hostreport.PartSSHDHostKey, key.Path))
 			if key.NotOffered {
 				verdict += " (not offered: HostKeyAlgorithms leaves it out)"
@@ -348,11 +348,11 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 			}
 			d.Label(4, "Host certificate: "+cert.Path)
 			d.Table(6, [][]string{
-				{"Key:", certinfo.KeyText(cert.KeyKind, cert.Bits, "") + d.VerdictSuffix(v.Of(hostreport.PartHostCertKey, cert.Path))},
+				{"Key:", certinfo.KeyText(cert.KeyKind, int(cert.Bits), "") + d.VerdictSuffix(v.Of(hostreport.PartHostCertKey, cert.Path))},
 				{"Certificate ID:", cert.KeyID},
 				{"Valid for names:", d.NoneIfEmpty(strings.Join(cert.Principals, ", "))},
 				{"Valid:", valid},
-				{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, cert.AuthorityBits, "") + ", " + cert.AuthoritySHA256 +
+				{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), "") + ", " + cert.AuthoritySHA256 +
 					d.VerdictSuffix(v.Of(hostreport.PartHostCertAuthority, cert.Path))},
 			})
 		}
@@ -436,7 +436,7 @@ func (Server) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			}
 			name := key.Kind
 			if key.Bits > 0 {
-				name += " " + strconv.Itoa(key.Bits)
+				name += " " + strconv.Itoa(int(key.Bits))
 			}
 			if key.Curve != "" {
 				name += " " + key.Curve
@@ -449,8 +449,8 @@ func (Server) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 				continue
 			}
 			assets = append(assets,
-				subject.Algorithm{Name: certinfo.KeyAlgorithmName(cert.KeyKind, cert.Bits, cert.Curve), Role: subject.Signature, Primitives: cert.Key.Primitives},
-				subject.Algorithm{Name: certinfo.KeyAlgorithmName(cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve), Role: subject.Signature,
+				subject.Algorithm{Name: certinfo.KeyAlgorithmName(cert.KeyKind, int(cert.Bits), cert.Curve), Role: subject.Signature, Primitives: cert.Key.Primitives},
+				subject.Algorithm{Name: certinfo.KeyAlgorithmName(cert.AuthorityKind, int(cert.AuthorityBits), cert.AuthorityCurve), Role: subject.Signature,
 					Primitives: cert.Authority.Primitives})
 		}
 		if len(assets) == 0 {
@@ -475,7 +475,7 @@ func authorityAssets(keys []hostreport.SSHAuthorityKey) []subject.Asset {
 		if key.Note != "" {
 			continue
 		}
-		assets = append(assets, subject.Algorithm{Name: certinfo.KeyAlgorithmName(key.Kind, key.Bits, key.Curve),
+		assets = append(assets, subject.Algorithm{Name: certinfo.KeyAlgorithmName(key.Kind, int(key.Bits), key.Curve),
 			Role: subject.Signature, Primitives: key.Algorithm.Primitives})
 	}
 	return assets

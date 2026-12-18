@@ -82,7 +82,7 @@ func DotNetItem(d DotNetProgram) string {
 // KeyText names a key as the network scan does: "RSA 2048 bits",
 // "ECDSA P-256", "Ed25519".
 func KeyText(key certinfo.PublicKeyReport) string {
-	return certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
+	return certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 }
 
 // ShortName is a distinguished name's common name if it has one, or the

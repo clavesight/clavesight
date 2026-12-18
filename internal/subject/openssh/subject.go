@@ -100,7 +100,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			if key.Note != "" {
 				continue
 			}
-			name := certinfo.KeyText(key.Kind, key.Bits, key.Curve)
+			name := certinfo.KeyText(key.Kind, int(key.Bits), key.Curve)
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
 			f.Judge(hostreport.PartHostCA, hostreport.AuthorityItem(key.File, name), verdict)
 			f.Note("SSH host certificate authority key in "+key.File, name, verdict)

@@ -10,7 +10,7 @@ type VPNSettings struct {
 	WireGuard []WireGuardTunnel `json:"wireguard"`
 	// NotRead lists settings files or folders that exist but could not be
 	// read (usually because only root may), so some may be missing.
-	NotRead []string `json:"not_read,omitempty"`
+	NotRead []string `json:"not_read"`
 }
 
 // VPNProgram is IPsec software found on the machine: what it is, which
@@ -39,8 +39,8 @@ type IPsecConnection struct {
 	ProposalsSetIn string `json:"proposals_set_in,omitempty"`
 	// AddsDefault: strongSwan's ipsec.conf adds its default proposals to a
 	// list that does not end with "!".
-	AddsDefault  bool     `json:"adds_default_proposals,omitempty"`
-	ESPProposals []string `json:"esp_proposals,omitempty"`
+	AddsDefault  bool     `json:"adds_default_proposals"`
+	ESPProposals []string `json:"esp_proposals"`
 
 	// KeyExchange are the key exchanges the proposals name, classified, as
 	// a network scan of IKE reports them (with their IANA number).
@@ -60,7 +60,7 @@ type WireGuardTunnel struct {
 	// PeersWithPresharedKey counts the peers with a pre-shared key, and
 	// PeersKeyElsewhere those whose key is kept outside the file.
 	PeersWithPresharedKey int `json:"peers_with_preshared_key"`
-	PeersKeyElsewhere     int `json:"peers_preshared_key_elsewhere,omitempty"`
+	PeersKeyElsewhere     int `json:"peers_preshared_key_elsewhere"`
 
 	KeyExchange []Algorithm `json:"key_exchange"` // X25519, always
 	PostQuantum string      `json:"post_quantum"` // "yes", "no", "unknown"; "" with no peers

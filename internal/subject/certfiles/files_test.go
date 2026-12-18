@@ -126,7 +126,7 @@ func TestCertificateFiles(t *testing.T) {
 		t.Errorf("key files: %+v", keys)
 	}
 	if k := keys["app/alone.key"]; k.Algorithm != "ECDSA" || k.Curve != "P-256" || k.Encrypted != scalar.No ||
-		class(report, hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve))) == "" {
+		class(report, hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve))) == "" {
 		t.Errorf("alone.key: %+v", k)
 	}
 	if k := keys["app/.ssh/id_ed25519"]; k.Algorithm != "Ed25519" || !strings.HasSuffix(k.DescribedFrom, "id_ed25519.pub") {

@@ -690,7 +690,7 @@ func fromSSH(report sshreport.HostKeyReport) Key {
 		algorithm = "DSA"
 	}
 	return Key{
-		Algorithm: algorithm, Bits: report.Bits, Curve: report.Curve,
+		Algorithm: algorithm, Bits: int(report.Bits), Curve: report.Curve,
 		SSHType: report.KeyType, SHA256Fingerprint: report.SHA256Fingerprint,
 	}
 }

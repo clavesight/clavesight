@@ -11,9 +11,9 @@ const (
 // RunningPrograms says how much of what is running could be seen.
 type RunningPrograms struct {
 	Seen       int `json:"seen"`
-	Hidden     int `json:"hidden"`               // could not be read
-	Protected  int `json:"protected,omitempty"`  // Windows protected processes
-	Containers int `json:"containers,omitempty"` // in containers, left out
+	Hidden     int `json:"hidden"`     // could not be read
+	Protected  int `json:"protected"`  // Windows protected processes
+	Containers int `json:"containers"` // in containers, left out
 
 	// Complete is true if everything could be seen, so "not seen" means
 	// something.
@@ -38,12 +38,12 @@ func (r *RunningPrograms) Idle() string {
 type ReplacedLibrary struct {
 	Path     string   `json:"path"`
 	Programs []string `json:"programs"` // restart these
-	Ports    []int    `json:"ports,omitempty"`
-	UDPPorts []int    `json:"udp_ports,omitempty"`
+	Ports    []int    `json:"ports"`
+	UDPPorts []int    `json:"udp_ports"`
 
 	// What the running copy holds, where it could still be read from the
 	// programs' memory; Name is "" where it could not.
 	Name         string   `json:"name,omitempty"`
 	Version      string   `json:"version,omitempty"`
-	Capabilities []string `json:"capabilities,omitempty"`
+	Capabilities []string `json:"capabilities"`
 }

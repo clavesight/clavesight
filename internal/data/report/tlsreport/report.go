@@ -20,7 +20,7 @@ type Report struct {
 	// SessionFeatures are the properties of the connection that are not
 	// algorithms: extended master secret, secure renegotiation and so on
 	// (see sessionfeatures.go). JSON and CBOM only; nil if not tested.
-	SessionFeatures *SessionFeatures `json:"session_features,omitempty"`
+	SessionFeatures *SessionFeatures `json:"session_features"`
 
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
@@ -43,7 +43,7 @@ type VersionReport struct {
 	Supported bool   `json:"supported"`
 	// Primitives are the building blocks this is made of, which the
 	// security policy judges.
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // KeyExchangeReport lists how the server can agree a shared secret.
@@ -80,7 +80,7 @@ type KeyExchangeReport struct {
 // server used, by the size of its prime.
 type DHEGroupReport struct {
 	Bits       int      `json:"bits"`
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // GroupReport describes one key exchange group.
@@ -90,7 +90,7 @@ type GroupReport struct {
 	Type string `json:"type"`
 	// Primitives are the building blocks this is made of, which the
 	// security policy judges.
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // IsPostQuantum reports whether the group is a post-quantum one: ML-KEM on
@@ -111,7 +111,7 @@ type SchemeReport struct {
 	Name string `json:"name"`
 	// Primitives are the building blocks this is made of, which the
 	// security policy judges.
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // CipherSuiteListing lists the suites accepted for one TLS version, in the
@@ -152,7 +152,7 @@ type CipherSuiteReport struct {
 	Authentication string `json:"authentication"`
 	// Primitives are the building blocks this is made of, which the
 	// security policy judges.
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }
 
 // CertificateReport describes one server certificate and its chain.
@@ -170,7 +170,7 @@ type CertificateReport struct {
 	// the root from the trust store); see findIssuer. The signature is
 	// only as strong as this key, and a signature algorithm name such as
 	// "ECDSA-SHA256" does not say which curve was used.
-	IssuerKey *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
+	IssuerKey *certinfo.PublicKeyReport `json:"issuer_key"`
 	// IssuerFingerprint is that certificate's SHA-256 fingerprint, and
 	// IssuerMatch how it was found: "signature checked", or "issuer name
 	// and key identifier (signature not checked)" (Go does not check SHA-1
@@ -208,7 +208,7 @@ type ChainCertReport struct {
 	// IssuerKey, IssuerFingerprint, IssuerMatch, SubjectKeyID and
 	// AuthorityKeyID: see CertificateReport. The issuer is empty for a
 	// self-signed root.
-	IssuerKey         *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
+	IssuerKey         *certinfo.PublicKeyReport `json:"issuer_key"`
 	IssuerFingerprint string                    `json:"issuer_sha256_fingerprint,omitempty"`
 	IssuerMatch       string                    `json:"issuer_match,omitempty"`
 	SubjectKeyID      string                    `json:"subject_key_id,omitempty"`
@@ -218,7 +218,7 @@ type ChainCertReport struct {
 	// server did not send it. Servers rarely send their root, so this is
 	// how the root's key is known. Another machine may trust a different
 	// root for the same chain.
-	FromTrustStore    bool   `json:"from_trust_store,omitempty"`
+	FromTrustStore    bool   `json:"from_trust_store"`
 	SHA256Fingerprint string `json:"sha256_fingerprint"`
 
 	// Details: see CertificateReport.

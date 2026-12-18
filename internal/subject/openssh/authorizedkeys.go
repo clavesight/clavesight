@@ -19,6 +19,7 @@ package openssh
 import (
 	"bufio"
 	"errors"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io/fs"
 	"os"
@@ -177,7 +178,7 @@ func readAuthorizedKeysFile(root, user, path string) ([]authorizedKey, error) {
 		if !ok {
 			key.algorithm = "not understood"
 		} else {
-			key.algorithm, key.bits, key.curve = described.Algorithm, described.Bits, described.Curve
+			key.algorithm, key.bits, key.curve = described.Algorithm, int(described.Bits), described.Curve
 			if key.algorithm == "ssh-dss" {
 				key.algorithm = "DSA"
 			}
@@ -218,7 +219,7 @@ func kindsOf(keys []authorizedKey, text func(algorithm string, bits int, curve s
 			continue
 		}
 		at[name] = len(kinds)
-		kinds = append(kinds, hostreport.AuthorizedKeyKind{Key: name, Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve, Count: 1})
+		kinds = append(kinds, hostreport.AuthorizedKeyKind{Key: name, Algorithm: k.algorithm, Bits: scalar.Bits(k.bits), Curve: k.curve, Count: 1})
 	}
 	sort.SliceStable(kinds, func(i, j int) bool { return kinds[i].Count > kinds[j].Count })
 	return kinds
@@ -237,7 +238,7 @@ func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey) {
 			text := certinfo.KeyText(k.algorithm, k.bits, k.curve)
 			if k.authority {
 				a.Authorities = append(a.Authorities, hostreport.AuthorizedAuthority{User: k.user, File: k.file, Line: k.line,
-					Key: text, Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
+					Key: text, Algorithm: k.algorithm, Bits: scalar.Bits(k.bits), Curve: k.curve})
 				continue
 			}
 			ordinary = append(ordinary, k)
@@ -247,7 +248,7 @@ func sortAuthorizedKeys(keysOf map[*hostreport.AuthorizedKeys][]authorizedKey) {
 				i = len(a.UserKeys)
 				at[id] = i
 				a.UserKeys = append(a.UserKeys, hostreport.UserKey{User: k.user, File: k.file, Key: text,
-					Algorithm: k.algorithm, Bits: k.bits, Curve: k.curve})
+					Algorithm: k.algorithm, Bits: scalar.Bits(k.bits), Curve: k.curve})
 			}
 			a.UserKeys[i].Lines = append(a.UserKeys[i].Lines, k.line)
 		}

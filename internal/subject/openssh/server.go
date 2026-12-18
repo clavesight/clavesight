@@ -265,7 +265,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 		}
 		c := report.Certificate
 		cert.Type, cert.KeyKind, cert.Bits, cert.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
-		cert.Key = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
+		cert.Key = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))}
 		cert.KeyID, cert.Serial, cert.ValidAfter, cert.ValidBefore = c.KeyID, c.Serial, c.ValidAfter, c.ValidBefore
 		cert.Principals = c.ValidPrincipals
 		if end, err := time.Parse(time.RFC3339, c.ValidBefore); err == nil && end.Before(now) {
@@ -274,7 +274,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 		cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve, cert.AuthoritySHA256 =
 			c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve, c.SigningKeySHA256
 		cert.Authority = hostreport.Algorithm{Name: c.SigningKeyType,
-			Primitives: orEmpty(certinfo.KeyPrimitives(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve))}
+			Primitives: orEmpty(certinfo.KeyPrimitives(c.SigningKeyAlgorithm, int(c.SigningKeyBits), c.SigningKeyCurve))}
 		found = append(found, cert)
 	}
 	return found
@@ -318,7 +318,7 @@ func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSH
 		keys = append(keys, hostreport.SSHHostKey{
 			Path: path, Type: report.KeyType, Kind: report.Algorithm, Bits: report.Bits, Curve: report.Curve,
 			SHA256Fingerprint: report.SHA256Fingerprint,
-			Algorithm:         hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))},
+			Algorithm:         hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))},
 		})
 	}
 	return keys

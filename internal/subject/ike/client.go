@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"strings"
 )
 
@@ -179,7 +180,7 @@ func parseInitiatorV2(message []byte, report *ikereport.ClientReport) error {
 			if len(body) >= 4 {
 				group := describeTransform(ikereport.FirstExchanges(), transform{ID: binary.BigEndian.Uint16(body[0:2])})
 				report.KeyExchangeSent = &group
-				report.KeyExchangeBytes = len(body) - 4
+				report.KeyExchangeBytes = scalar.Bits(len(body) - 4)
 			}
 		case payloadNotify:
 			if len(body) >= 4 && len(body) >= 4+int(body[1]) {
@@ -275,7 +276,7 @@ func describeTransform(list []ikereport.Algorithm, t transform) ikereport.Algori
 		oldBits, newBits := fmt.Sprint(a.KeyBits), fmt.Sprint(t.KeyBits)
 		result := ikereport.Describe(a)
 		result.Name = strings.Replace(a.Name, oldBits+"-bit", newBits+"-bit", 1)
-		result.KeyBits = int(t.KeyBits)
+		result.KeyBits = scalar.Bits(int(t.KeyBits))
 		result.Primitives = []string{}
 		for _, primitive := range a.Primitives {
 			if strings.HasSuffix(primitive, "-"+oldBits) {
@@ -285,7 +286,7 @@ func describeTransform(list []ikereport.Algorithm, t transform) ikereport.Algori
 		}
 		return result
 	}
-	return ikereport.AlgorithmReport{Name: fmt.Sprintf("unknown (ID %d)", t.ID), ID: int(t.ID), KeyBits: int(t.KeyBits)}
+	return ikereport.AlgorithmReport{Name: fmt.Sprintf("unknown (ID %d)", t.ID), ID: int(t.ID), KeyBits: scalar.Bits(int(t.KeyBits))}
 }
 
 // noteClientNotify records what a notify payload says about the client.
@@ -403,7 +404,7 @@ func parseInitiatorV1(message []byte, report *ikereport.ClientReport) error {
 			}
 			report.IKEv1Transforms = append(report.IKEv1Transforms, ikev1Transforms(body[8:])...) // after DOI and situation
 		case ikev1PayloadKeyExchange:
-			report.KeyExchangeBytes = len(body)
+			report.KeyExchangeBytes = scalar.Bits(len(body))
 		case ikev1PayloadVendorID:
 			report.VendorIDs = append(report.VendorIDs, describeVendorID(body))
 		}

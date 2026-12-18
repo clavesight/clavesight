@@ -11,7 +11,10 @@ package ikereport
 // and "GCM". The security policy classifies those building blocks (see the
 // policy package); nothing here decides what is or is not compliant.
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
+)
 
 // Algorithm describes one algorithm the scanner tests.
 type Algorithm struct {
@@ -247,7 +250,7 @@ func Describe(a Algorithm) AlgorithmReport {
 	return AlgorithmReport{
 		Name:       a.Name,
 		ID:         int(a.ID),
-		KeyBits:    int(a.KeyBits),
+		KeyBits:    scalar.Bits(int(a.KeyBits)),
 		Primitives: a.Primitives,
 	}
 }

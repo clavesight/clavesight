@@ -85,7 +85,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 
 		key := &certificate.PublicKey
 		verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, hostreport.KeyText(*key)+" in "+where,
-			certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+			certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 		f.Judge(hostreport.PartMachineKey, certificate.SHA256Fingerprint, verdict)
 		f.NoteItem("Machine "+where+": key "+hostreport.KeyText(*key), verdict)
 
@@ -105,7 +105,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			role += link.Subject
 			key := &link.PublicKey
 			verdict := c.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role,
-				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+				certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 			f.Judge(link.KeyPart(), link.SHA256Fingerprint, verdict)
 			if !link.Root {
 				f.NoteItem("Machine "+where+": "+role+" key "+hostreport.KeyText(*key), verdict)
@@ -153,7 +153,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 			judged = nil
 		}
 		key := c.PublicKey
-		rows = append(rows, []string{"Key:", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve) + d.VerdictSuffix(judged.Of(hostreport.PartMachineKey, c.SHA256Fingerprint))})
+		rows = append(rows, []string{"Key:", certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve) + d.VerdictSuffix(judged.Of(hostreport.PartMachineKey, c.SHA256Fingerprint))})
 		if c.SelfSigned {
 			rows = append(rows, []string{"Signature:", "self-signed"})
 		} else {
@@ -167,7 +167,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 			// A root's key is judged under TRUST STORES, and its own
 			// signature is not relied on; an intermediate's key and
 			// signature are judged here.
-			keyWords := certinfo.KeyText(link.PublicKey.Algorithm, link.PublicKey.Bits, link.PublicKey.Curve)
+			keyWords := certinfo.KeyText(link.PublicKey.Algorithm, int(link.PublicKey.Bits), link.PublicKey.Curve)
 			signature := certinfo.SignatureName(link.SignatureAlgorithm)
 			if !link.Root {
 				keyWords += d.VerdictSuffix(judged.Of(link.KeyPart(), link.SHA256Fingerprint))

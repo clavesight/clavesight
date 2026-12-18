@@ -113,7 +113,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			// Named as the network scan names a root's key.
 			verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseCertificateAuthorityRoot,
 				hostreport.KeyText(*key)+" in root CA certificate "+hostreport.RootName(*root),
-				certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+				certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 			f.Judge(hostreport.PartTrustedRoot, root.SHA256Fingerprint, verdict)
 			fingerprint := root.SHA256Fingerprint
 			if _, seen := verdicts[fingerprint]; !seen {
@@ -236,7 +236,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 				}
 				key2 := root.PublicKey
 				verdict := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint)
-				cells := []string{name, certinfo.KeyText(key2.Algorithm, key2.Bits, key2.Curve), formatDate(root.NotAfter), d.RootVerdict(verdict)}
+				cells := []string{name, certinfo.KeyText(key2.Algorithm, int(key2.Bits), key2.Curve), formatDate(root.NotAfter), d.RootVerdict(verdict)}
 				if from != "" {
 					cells = append(cells, from)
 				}

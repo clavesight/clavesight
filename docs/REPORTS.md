@@ -51,7 +51,7 @@ scan saw: the algorithms offered, the certificates, the software found.
 
 ```json
 {
-  "target": { "host": "example.com", "port": "443" },
+  "target": { "host": "example.com", "port": 443 },
   "tls": { "key_exchange": { "tls13_groups": [ { "name": "X25519MLKEM768" } ] } },
   "verdicts": {
     "policy": { "name": "clavesight built-in policy", "source": "built-in" },
@@ -66,6 +66,13 @@ scan saw: the algorithms offered, the certificates, the software found.
   }
 }
 ```
+
+In the facts, a port or a key size is a number, and a yes or no is `true` or
+`false`. A value the scan could not find out (or that does not apply) is
+`null`, which is different from `false` and from `0`: `"administrator": null`
+means clavesight could not tell whether it ran with administrator rights, and
+`"bits": null` means a key has no size. A list with nothing in it is `[]`.
+Text that is not there is left out.
 
 Each entry of `items` says what it judges: `part` is the list it is in
 (`protocol_version`, `cipher_suite`, `tls13_group`, ...) and `item` is its

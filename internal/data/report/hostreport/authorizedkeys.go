@@ -1,6 +1,9 @@
 package hostreport
 
-import "github.com/clavesight/clavesight/internal/data/report/judgement"
+import (
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
+)
 
 // AuthorizedKeys sums up the keys that can log in to an SSH server.
 type AuthorizedKeys struct {
@@ -14,40 +17,40 @@ type AuthorizedKeys struct {
 	Users int `json:"users"`
 	Keys  int `json:"keys"`
 	// Kinds counts the keys by kind, users not named.
-	Kinds []AuthorizedKeyKind `json:"kinds,omitempty"`
+	Kinds []AuthorizedKeyKind `json:"kinds"`
 	// UserKeys is every key that can log in, by user, file and kind (not
 	// the certificate authorities). Which of them are poor is the
 	// policy's to say (see PoorKeys).
-	UserKeys []UserKey `json:"user_keys,omitempty"`
+	UserKeys []UserKey `json:"user_keys"`
 	// Poor is in results saved by earlier versions, which kept only the
 	// keys their policy called poor. It is no longer written; read it
 	// through ByUser.
-	Poor []UserKey `json:"poor,omitempty"`
+	Poor []UserKey `json:"poor"`
 	// Authorities are the lines that trust a certificate authority.
-	Authorities []AuthorizedAuthority `json:"authorities,omitempty"`
+	Authorities []AuthorizedAuthority `json:"authorities"`
 	// NotRead counts the users whose files could not be read (most
 	// often: not run as root, as home folders are private).
-	NotRead int `json:"not_read,omitempty"`
+	NotRead int `json:"not_read"`
 }
 
 // AuthorizedKeyKind is how many keys there are of one kind.
 type AuthorizedKeyKind struct {
-	Key       string `json:"key"` // "RSA 3072 bits", "Ed25519"
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
-	Count     int    `json:"count"`
+	Key       string      `json:"key"` // "RSA 3072 bits", "Ed25519"
+	Algorithm string      `json:"algorithm"`
+	Bits      scalar.Bits `json:"bits"`
+	Curve     string      `json:"curve,omitempty"`
+	Count     int         `json:"count"`
 }
 
 // UserKey is one user's keys of one kind in one file.
 type UserKey struct {
-	User      string `json:"user"`
-	File      string `json:"file"`
-	Lines     []int  `json:"lines"`
-	Key       string `json:"key"`
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
+	User      string      `json:"user"`
+	File      string      `json:"file"`
+	Lines     []int       `json:"lines"`
+	Key       string      `json:"key"`
+	Algorithm string      `json:"algorithm"`
+	Bits      scalar.Bits `json:"bits"`
+	Curve     string      `json:"curve,omitempty"`
 }
 
 // ByUser gives the keys by user that the report holds: every one, or in a
@@ -74,11 +77,11 @@ func (a *AuthorizedKeys) PoorKeys(v *judgement.Report) []UserKey {
 // AuthorizedAuthority is a "cert-authority" line: the user lets in
 // anyone with a certificate this authority signed. Classified as a root.
 type AuthorizedAuthority struct {
-	User      string `json:"user"`
-	File      string `json:"file"`
-	Line      int    `json:"line"`
-	Key       string `json:"key"`
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
+	User      string      `json:"user"`
+	File      string      `json:"file"`
+	Line      int         `json:"line"`
+	Key       string      `json:"key"`
+	Algorithm string      `json:"algorithm"`
+	Bits      scalar.Bits `json:"bits"`
+	Curve     string      `json:"curve,omitempty"`
 }

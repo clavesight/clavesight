@@ -132,7 +132,7 @@ func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classi
 	item := hostreport.CertificateFileItem(*c)
 	key := c.PublicKey
 	verdict := classify.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
-		certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve))
+		certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 	f.Judge(hostreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
 	f.NoteAbout(item, "key "+hostreport.KeyText(*key), verdict)
 	if !c.SelfSigned {
@@ -152,9 +152,9 @@ func judgeKeyFile(k *hostreport.KeyFile, classify subject.Classifier, f subject.
 	if k.SSHType != "" {
 		protocol = subject.ProtocolSSH
 	}
-	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
+	text := certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)
 	verdict := classify.ClassifyAs(protocol, subject.UseEndEntity, text+" in key file "+k.Path,
-		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve))
 	f.Judge(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, text), verdict)
 	f.NoteAbout(hostreport.PrivateKeyFileItem(*k), "key "+text, verdict)
 }
@@ -231,7 +231,7 @@ func certificateCells(c hostreport.CertificateFile, v *judgement.Report, d subje
 	}
 	key := ""
 	if c.PublicKey != nil {
-		key = certinfo.KeyText(c.PublicKey.Algorithm, c.PublicKey.Bits, c.PublicKey.Curve)
+		key = certinfo.KeyText(c.PublicKey.Algorithm, int(c.PublicKey.Bits), c.PublicKey.Curve)
 	}
 	signature := "self-signed"
 	if !c.SelfSigned {
@@ -284,7 +284,7 @@ func drawKeyFiles(keys []hostreport.KeyFile, v *judgement.Report, d subject.Draw
 	for _, k := range keys {
 		key := "not known (encrypted)"
 		if k.Algorithm != "" {
-			key = certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
+			key = certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)
 		}
 		format := k.Format
 		if k.DescribedFrom != "" {
@@ -294,7 +294,7 @@ func drawKeyFiles(keys []hostreport.KeyFile, v *judgement.Report, d subject.Draw
 		if k.Encrypted == scalar.Unknown {
 			password = "not known"
 		}
-		judged := v.Of(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
+		judged := v.Of(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
 		rows = append(rows, []string{k.Path, k.Owner, key, format, password, d.ExtraReasonsCell(judged)})
 	}
 	d.NamedTable(2, []string{"PATH", "OWNER", "KEY", "FORMAT", "PASSWORD", d.VerdictColumn()}, rows)
@@ -335,7 +335,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		if k.Algorithm != "" && !strings.HasPrefix(k.Algorithm, "not known") {
 			ref := b.AddPublicKey(subject.KeyComponent{
 				Ref: "private-key:" + k.Path, Name: k.Path, ID: k.SHA256Fingerprint,
-				Algorithm: k.Algorithm, Bits: k.Bits, Curve: k.Curve, Private: true,
+				Algorithm: k.Algorithm, Bits: int(k.Bits), Curve: k.Curve, Private: true,
 			})
 			text = ref + " in " + text
 		} else {

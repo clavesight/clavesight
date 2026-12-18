@@ -82,15 +82,15 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 	JudgeSymmetric(c, f, ssh.Encryption, ssh.MAC)
 	for i := range ssh.HostKeys {
 		k := &ssh.HostKeys[i]
-		verdict := classify(subject.UseEndEntity, "Host key", certinfo.KeyText(k.Algorithm, k.Bits, k.Curve), certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		verdict := classify(subject.UseEndEntity, "Host key", certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve), certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve))
 		f.Judge(sshreport.PartHostKey, k.SHA256Fingerprint, verdict)
 
 		// An OpenSSH host certificate is signed by a certificate
 		// authority's key, which clients trust directly, as a root.
 		if cert := k.Certificate; cert != nil {
 			verdict := classify(subject.UseCertificateAuthorityRoot, "Host certificate authority key",
-				certinfo.KeyText(cert.SigningKeyAlgorithm, cert.SigningKeyBits, cert.SigningKeyCurve)+" "+cert.SigningKeySHA256,
-				certinfo.KeyPrimitives(cert.SigningKeyAlgorithm, cert.SigningKeyBits, cert.SigningKeyCurve))
+				certinfo.KeyText(cert.SigningKeyAlgorithm, int(cert.SigningKeyBits), cert.SigningKeyCurve)+" "+cert.SigningKeySHA256,
+				certinfo.KeyPrimitives(cert.SigningKeyAlgorithm, int(cert.SigningKeyBits), cert.SigningKeyCurve))
 			f.Judge(sshreport.PartHostCAKey, cert.SigningKeySHA256, verdict)
 		}
 	}
@@ -204,7 +204,7 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 		d.Subheading(fmt.Sprintf("Host key %d", i+1))
 		rows := [][]string{
 			{"Type:", key.KeyType},
-			{"Key:", certinfo.KeyText(key.Algorithm, key.Bits, key.Curve) + d.VerdictSuffix(v.Of(sshreport.PartHostKey, key.SHA256Fingerprint))},
+			{"Key:", certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve) + d.VerdictSuffix(v.Of(sshreport.PartHostKey, key.SHA256Fingerprint))},
 			{"Fingerprint:", key.SHA256Fingerprint},
 			{"Used for:", strings.Join(key.UsedFor, ", ")},
 		}
@@ -215,7 +215,7 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 				[]string{"Certificate serial:", fmt.Sprint(c.Serial)},
 				[]string{"Valid for names:", d.NoneIfEmpty(strings.Join(c.ValidPrincipals, ", "))},
 				[]string{"Valid:", c.ValidAfter + " to " + c.ValidBefore},
-				[]string{"Signed by key:", certinfo.KeyText(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve) + ", " + c.SigningKeySHA256 +
+				[]string{"Signed by key:", certinfo.KeyText(c.SigningKeyAlgorithm, int(c.SigningKeyBits), c.SigningKeyCurve) + ", " + c.SigningKeySHA256 +
 					d.VerdictSuffix(v.Of(sshreport.PartHostCAKey, c.SigningKeySHA256))},
 			)
 		}
@@ -243,7 +243,7 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 			Name:      "SSH host key (" + key.KeyType + ")",
 			ID:        key.SHA256Fingerprint,
 			Algorithm: key.Algorithm,
-			Bits:      key.Bits,
+			Bits:      int(key.Bits),
 			Curve:     key.Curve,
 		}
 		if c := key.Certificate; c != nil {
@@ -255,7 +255,7 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 				NotBefore:  c.ValidAfter,
 				NotAfter:   c.ValidBefore,
 				Format:     "OpenSSH",
-				Properties: []subject.Property{{Name: "clavesight:certificate-authority-key", Value: certinfo.KeyAlgorithmName(c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve)}},
+				Properties: []subject.Property{{Name: "clavesight:certificate-authority-key", Value: certinfo.KeyAlgorithmName(c.SigningKeyAlgorithm, int(c.SigningKeyBits), c.SigningKeyCurve)}},
 			}
 		}
 		assets = append(assets, k)

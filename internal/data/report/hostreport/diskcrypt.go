@@ -8,14 +8,14 @@ type EncryptedVolume struct {
 	MappedAs string `json:"mapped_as,omitempty"`
 	Format   string `json:"format"`
 	// Unprotected: the key is stored on the disk (protection off).
-	Unprotected bool   `json:"unprotected,omitempty"`
-	Cipher      string `json:"cipher,omitempty"`
-	KeyBits     int    `json:"key_bits,omitempty"`
+	Unprotected bool        `json:"unprotected"`
+	Cipher      string      `json:"cipher,omitempty"`
+	KeyBits     scalar.Bits `json:"key_bits"`
 
 	// Algorithm names the data cipher by its real strength, for example
 	// "AES-256-XTS" (XTS uses two keys, so its key is twice as long).
 	Algorithm  string         `json:"algorithm,omitempty"`
-	Primitives []string       `json:"primitives,omitempty"`
+	Primitives []string       `json:"primitives"`
 	Unlock     []UnlockMethod `json:"unlock"`
 	Unread     string         `json:"unread,omitempty"`
 }
@@ -26,5 +26,5 @@ type UnlockMethod struct {
 	Detail    string     `json:"detail,omitempty"`
 	PublicKey scalar.Tri `json:"public_key"`
 
-	Primitives []string `json:"primitives,omitempty"`
+	Primitives []string `json:"primitives"`
 }

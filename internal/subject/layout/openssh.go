@@ -62,8 +62,8 @@ func AuthorityKeys(d subject.Drawing, heading string, keys []hostreport.SSHAutho
 		if who == "" {
 			who = "(any user)"
 		}
-		rows = append(rows, []string{who, certinfo.KeyText(key.Kind, key.Bits, "") + ", " + key.SHA256Fingerprint,
-			d.VerdictCell(v.Of(part, hostreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, key.Bits, key.Curve))))})
+		rows = append(rows, []string{who, certinfo.KeyText(key.Kind, int(key.Bits), "") + ", " + key.SHA256Fingerprint,
+			d.VerdictCell(v.Of(part, hostreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve))))})
 	}
 	d.NamedTable(6, []string{"FOR", "KEY", d.VerdictColumn()}, rows)
 }

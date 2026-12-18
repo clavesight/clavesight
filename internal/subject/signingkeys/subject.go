@@ -91,11 +91,11 @@ func judgeKernelKeys(k *hostreport.KernelKeysReport, c subject.Classifier, f sub
 	}
 	for i := range k.Keys {
 		key := &k.Keys[i]
-		primitives := certinfo.KeyPrimitives(key.Algorithm, key.Bits, key.Curve)
+		primitives := certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve)
 		if key.Algorithm == "RSA" && key.Bits == 0 {
 			primitives = []string{"RSA"}
 		}
-		text := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
+		text := certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 		verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" in "+kernelKeyItem(*key), primitives)
 		f.Judge(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text), verdict)
 		f.NoteAbout(kernelKeyItem(*key), "key "+text, verdict)
@@ -115,9 +115,9 @@ func judgeSigningKey(k *hostreport.SigningKey, c subject.Classifier, f subject.H
 	if k.Algorithm == "" || k.Expired || k.Revoked {
 		return
 	}
-	text := certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
+	text := certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)
 	verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" "+signingKeyItem(*k),
-		certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve))
+		certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve))
 	f.Judge(hostreport.PartSigningKey, hostreport.SigningKeyItem(*k, text), verdict)
 	f.NoteAbout(signingKeyItem(*k), "key "+text, verdict)
 }
@@ -132,7 +132,7 @@ func judgeSecureBootKey(k *hostreport.SecureBootKey, c subject.Classifier, f sub
 	}
 	text := hostreport.KeyText(*k.PublicKey)
 	verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" in "+secureBootKeyItem(*k),
-		certinfo.KeyPrimitives(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve))
+		certinfo.KeyPrimitives(k.PublicKey.Algorithm, int(k.PublicKey.Bits), k.PublicKey.Curve))
 	f.Judge(hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint), verdict)
 	f.NoteAbout(secureBootKeyItem(*k), "key "+text, verdict)
 }
@@ -186,7 +186,7 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 	for _, k := range report.SigningKeys {
 		key := "not known: " + k.NotRead
 		if k.Algorithm != "" {
-			key = certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)
+			key = certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)
 			if k.NotRead != "" {
 				key += " (" + k.NotRead + ")"
 			}
@@ -202,7 +202,7 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 		case !k.Expires.IsZero():
 			expires = formatDate(k.Expires)
 		}
-		judged := v.Of(hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
+		judged := v.Of(hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
 		verdict := signingVerdict(d, judged)
 		switch {
 		case k.Revoked:
@@ -243,7 +243,7 @@ func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subje
 				if k.Kind == "RSA-2048" {
 					subjectName = "a bare RSA key, no certificate"
 				}
-				key = certinfo.KeyText(k.PublicKey.Algorithm, k.PublicKey.Bits, k.PublicKey.Curve)
+				key = certinfo.KeyText(k.PublicKey.Algorithm, int(k.PublicKey.Bits), k.PublicKey.Curve)
 				if !k.NotAfter.IsZero() {
 					validTo = formatDate(k.NotAfter)
 					if k.PastNotAfter {
@@ -293,11 +293,11 @@ func drawKernelKeys(k *hostreport.KernelKeysReport, v *judgement.Report, d subje
 	if len(k.Keys) > 0 {
 		rows := [][]string{}
 		for _, key := range k.Keys {
-			algorithm := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
+			algorithm := certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 			if key.Algorithm == "RSA" && key.Bits == 0 {
 				algorithm += " (size not shown by the kernel)"
 			}
-			judged := v.Of(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)))
+			judged := v.Of(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)))
 			rows = append(rows, []string{key.Keyring, key.Name, algorithm, signingVerdict(d, judged)})
 		}
 		d.NamedTable(2, []string{"KEYRING", "NAME", "KEY", d.VerdictColumn()}, rows)
@@ -415,7 +415,7 @@ func addSigningKeys(keys []hostreport.SigningKey, b subject.CBOM) {
 			ref := b.AddPublicKey(subject.KeyComponent{
 				Ref:  "signing-key:" + k.Manager + ":" + id,
 				Name: name, ID: k.Fingerprint,
-				Algorithm: k.Algorithm, Bits: k.Bits, Curve: k.Curve, Expires: k.Expires,
+				Algorithm: k.Algorithm, Bits: int(k.Bits), Curve: k.Curve, Expires: k.Expires,
 			})
 			text = ref + ": " + text
 		} else if k.Fingerprint != "" {
@@ -455,7 +455,7 @@ func addSecureBoot(s *hostreport.SecureBootReport, b subject.CBOM) {
 		case k.Kind == "RSA-2048":
 			bits := 0
 			if k.PublicKey != nil {
-				bits = k.PublicKey.Bits
+				bits = int(k.PublicKey.Bits)
 			}
 			ref := b.AddPublicKey(subject.KeyComponent{
 				Ref: "secure-boot-key:" + k.SHA256Fingerprint, Name: "Secure Boot " + k.Variable + " RSA key",
@@ -506,7 +506,7 @@ func addKernelKeys(k *hostreport.KernelKeysReport, b subject.CBOM) {
 	for _, key := range k.Keys {
 		ref := b.AddPublicKey(subject.KeyComponent{
 			Ref: "kernel-key:" + key.Keyring + ":" + key.KeyID, Name: key.Name, ID: key.KeyID,
-			Algorithm: key.Algorithm, Bits: key.Bits, Curve: key.Curve,
+			Algorithm: key.Algorithm, Bits: int(key.Bits), Curve: key.Curve,
 		})
 		b.AddMachineProperty(subject.Property{Name: "clavesight:kernel-key", Value: ref + " in " + key.Keyring})
 	}

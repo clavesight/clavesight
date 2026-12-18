@@ -31,7 +31,7 @@ type TrustStore struct {
 	// Links are the names in AlsoAt that are symbolic links to this
 	// store's file or folder; the rest of AlsoAt are separate copies of
 	// the same certificates.
-	Links []string `json:"links,omitempty"`
+	Links []string `json:"links"`
 
 	// UsedBy lists the OpenSSL libraries for which this is the default
 	// CA file or folder, and the Java installations whose trust store it
@@ -57,14 +57,14 @@ type TrustStore struct {
 	// the system has since dropped. Only for Java lists and CA bundles,
 	// and not on Windows, whose AuthRoot holds only the roots fetched so
 	// far. Which roots they are is in Roots, marked NotInSystemStore.
-	NotInSystemStore int `json:"not_in_system_store,omitempty"`
+	NotInSystemStore int `json:"not_in_system_store"`
 
 	// MissingAddedLocally lists the CAs added locally that this Java
 	// store does not have (Temurin and other builds ship their own
 	// cacerts), so Java programs using it do not trust them, unless they
 	// are imported with keytool or the program names another trust
 	// store.
-	MissingAddedLocally []MissingRoot `json:"missing_added_locally,omitempty"`
+	MissingAddedLocally []MissingRoot `json:"missing_added_locally"`
 }
 
 // MissingRoot is a CA added locally that a Java trust store lacks.
@@ -94,11 +94,11 @@ type TrustedRoot struct {
 	// certificate, such as a server's own "snakeoil" certificate that
 	// Debian keeps in /etc/ssl/certs (and so in OpenSSL's CA folder). It
 	// is trusted only as itself.
-	NotACA bool `json:"not_a_ca,omitempty"`
+	NotACA bool `json:"not_a_ca"`
 
 	// NotInSystemStore: the system store does not trust this root (set
 	// for Java lists and CA bundles only; see TrustStore.NotInSystemStore).
-	NotInSystemStore bool `json:"not_in_system_store,omitempty"`
+	NotInSystemStore bool `json:"not_in_system_store"`
 
 	// Source is "distribution" (from the system's, or Microsoft's, list
 	// of CAs), "added locally", or on Windows "group policy" or "Active
@@ -112,8 +112,8 @@ type TrustedRoot struct {
 	// limits on trusting it, such as "not trusted for server
 	// authentication in certificates issued after 2021-02-01".
 	FriendlyName string   `json:"friendly_name,omitempty"`
-	TrustedFor   []string `json:"trusted_for,omitempty"`
-	Limits       []string `json:"limits,omitempty"`
+	TrustedFor   []string `json:"trusted_for"`
+	Limits       []string `json:"limits"`
 
 	// SerialNumber (hexadecimal) and Details (everything else the
 	// certificate says, the whole certificate included; see
@@ -125,7 +125,7 @@ type TrustedRoot struct {
 	// exactly, so keeping hundreds of them in every result would add
 	// nothing.
 	SerialNumber string                       `json:"serial_number,omitempty"`
-	Details      *certinfo.CertificateDetails `json:"details,omitempty"`
+	Details      *certinfo.CertificateDetails `json:"details"`
 }
 
 // RefusedCAs is a list of CAs the administrator (or distribution) has

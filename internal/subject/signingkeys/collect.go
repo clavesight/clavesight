@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"errors"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/subject"
 	"math/big"
@@ -104,7 +105,7 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostrepor
 		}
 		if keyring.Manager == "pkg" { // a "pubkey" file: a PEM public key
 			algorithm, bits, curve, err := ReadPEMPublicKey(data)
-			key := hostreport.SigningKey{Manager: "pkg", Algorithm: algorithm, Bits: bits, Curve: curve}
+			key := hostreport.SigningKey{Manager: "pkg", Algorithm: algorithm, Bits: scalar.Bits(bits), Curve: curve}
 			if err != nil {
 				key.NotRead = "not read: " + err.Error()
 			}
@@ -117,7 +118,7 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostrepor
 		}
 		for _, k := range found {
 			add(hostreport.SigningKey{
-				Manager: keyring.Manager, Algorithm: k.Algorithm, Bits: k.Bits, Curve: k.Curve,
+				Manager: keyring.Manager, Algorithm: k.Algorithm, Bits: scalar.Bits(k.Bits), Curve: k.Curve,
 				Fingerprint: k.Fingerprint, Name: k.UserID, Subkey: k.Subkey,
 				Created: k.Created, Expires: k.Expires, Revoked: k.Revoked,
 				Expired: !k.Expires.IsZero() && now.After(k.Expires),
@@ -192,7 +193,7 @@ func missing2023(keys []hostreport.SecureBootKey) bool {
 func secureBootKey(variable string, entry SignatureEntry, now time.Time) hostreport.SecureBootKey {
 	key := hostreport.SecureBootKey{Variable: variable, Owner: entry.Owner, Kind: entry.Kind}
 	if entry.Kind == "RSA-2048" { // the 256-byte modulus alone
-		key.PublicKey = &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: new(big.Int).SetBytes(entry.Data).BitLen()}
+		key.PublicKey = &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: scalar.Bits(new(big.Int).SetBytes(entry.Data).BitLen())}
 		sum := sha256.Sum256(entry.Data)
 		key.SHA256Fingerprint = hex.EncodeToString(sum[:])
 		return key
@@ -253,7 +254,7 @@ func kernelKeysReport(read *KernelKeys) *hostreport.KernelKeysReport {
 	}
 	for _, k := range read.Keys {
 		r.Keys = append(r.Keys, hostreport.KernelKey{Keyring: k.Keyring, Name: k.Name, KeyID: k.KeyID,
-			Algorithm: k.Algorithm, Bits: curveBits(k.Curve), Curve: k.Curve})
+			Algorithm: k.Algorithm, Bits: scalar.Bits(curveBits(k.Curve)), Curve: k.Curve})
 	}
 	return r
 }

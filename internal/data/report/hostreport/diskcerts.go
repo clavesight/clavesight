@@ -26,15 +26,15 @@ type CertificateFile struct {
 	Issuer            string    `json:"issuer,omitempty"`
 	NotBefore         time.Time `json:"not_before,omitzero"`
 	NotAfter          time.Time `json:"not_after,omitzero"`
-	Expired           bool      `json:"expired,omitempty"`
-	SelfSigned        bool      `json:"self_signed,omitempty"`
-	CA                bool      `json:"ca,omitempty"`
+	Expired           bool      `json:"expired"`
+	SelfSigned        bool      `json:"self_signed"`
+	CA                bool      `json:"ca"`
 	SHA256Fingerprint string    `json:"sha256_fingerprint,omitempty"`
 	SerialNumber      string    `json:"serial_number,omitempty"`
 
 	// PublicKey and the signature are classified as for the machine's
 	// certificates; a self-signed certificate's signature is not.
-	PublicKey          *certinfo.PublicKeyReport `json:"public_key,omitempty"`
+	PublicKey          *certinfo.PublicKeyReport `json:"public_key"`
 	SignatureAlgorithm string                    `json:"signature_algorithm,omitempty"`
 
 	// PrivateKey says where its private key is, if known: "in the same
@@ -55,11 +55,11 @@ type KeyFile struct {
 
 	// Algorithm ("RSA", "ECDSA", "Ed25519", "ML-DSA-65"...) with Bits and
 	// Curve; "" when only the secret would tell (encrypted PKCS #8).
-	Algorithm         string `json:"algorithm,omitempty"`
-	Bits              int    `json:"bits,omitempty"`
-	Curve             string `json:"curve,omitempty"`
-	SSHType           string `json:"ssh_type,omitempty"`
-	SHA256Fingerprint string `json:"sha256_fingerprint,omitempty"`
+	Algorithm         string      `json:"algorithm,omitempty"`
+	Bits              scalar.Bits `json:"bits"`
+	Curve             string      `json:"curve,omitempty"`
+	SSHType           string      `json:"ssh_type,omitempty"`
+	SHA256Fingerprint string      `json:"sha256_fingerprint,omitempty"`
 
 	// Encrypted says whether a password protects the key; null when the key
 	// file itself was not opened.

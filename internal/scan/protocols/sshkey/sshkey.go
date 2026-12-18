@@ -7,6 +7,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"math"
 	"time"
 
@@ -87,7 +88,7 @@ func certificateTime(seconds uint64) string {
 }
 
 // describePublicKey says what kind of key this is and how big it is.
-func describePublicKey(key ssh.PublicKey) (algorithm string, bits int, curve string) {
+func describePublicKey(key ssh.PublicKey) (algorithm string, bits scalar.Bits, curve string) {
 	withCryptoKey, ok := key.(ssh.CryptoPublicKey)
 	if !ok {
 		return key.Type(), 0, ""
@@ -95,10 +96,10 @@ func describePublicKey(key ssh.PublicKey) (algorithm string, bits int, curve str
 
 	switch k := withCryptoKey.CryptoPublicKey().(type) {
 	case *rsa.PublicKey:
-		return "RSA", k.N.BitLen(), ""
+		return "RSA", scalar.Bits(k.N.BitLen()), ""
 	case *ecdsa.PublicKey:
 		params := k.Curve.Params()
-		return "ECDSA", params.BitSize, params.Name
+		return "ECDSA", scalar.Bits(params.BitSize), params.Name
 	case ed25519.PublicKey:
 		return "Ed25519", 256, ""
 	}

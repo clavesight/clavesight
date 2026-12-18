@@ -210,7 +210,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAutho
 		}
 		authority.Type, authority.Kind, authority.Bits, authority.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
 		authority.SHA256Fingerprint = report.SHA256Fingerprint
-		authority.Algorithm = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, report.Bits, report.Curve))}
+		authority.Algorithm = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))}
 		keys = append(keys, authority)
 	}
 	return keys

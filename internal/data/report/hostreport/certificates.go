@@ -24,8 +24,8 @@ type MachineCertificate struct {
 	Uses              []string  `json:"uses"`
 	NotBefore         time.Time `json:"not_before"`
 	NotAfter          time.Time `json:"not_after"`
-	Expired           bool      `json:"expired,omitempty"`
-	SelfSigned        bool      `json:"self_signed,omitempty"`
+	Expired           bool      `json:"expired"`
+	SelfSigned        bool      `json:"self_signed"`
 	SHA256Fingerprint string    `json:"sha256_fingerprint"`
 	SHA1Thumbprint    string    `json:"sha1_thumbprint"`
 
@@ -34,7 +34,7 @@ type MachineCertificate struct {
 	// certificate included; see certinfo.CertificateDetails), as for a
 	// server's certificate. JSON and CBOM only.
 	SerialNumber   string                      `json:"serial_number"`
-	DNSNames       []string                    `json:"dns_names,omitempty"`
+	DNSNames       []string                    `json:"dns_names"`
 	SubjectKeyID   string                      `json:"subject_key_id,omitempty"`
 	AuthorityKeyID string                      `json:"authority_key_id,omitempty"`
 	Details        certinfo.CertificateDetails `json:"details"`
@@ -44,7 +44,7 @@ type MachineCertificate struct {
 	// relies on it.
 	PublicKey          certinfo.PublicKeyReport  `json:"public_key"`
 	SignatureAlgorithm string                    `json:"signature_algorithm"`
-	IssuerKey          *certinfo.PublicKeyReport `json:"issuer_key,omitempty"`
+	IssuerKey          *certinfo.PublicKeyReport `json:"issuer_key"`
 
 	// Chain is the issuers above it found in the machine's stores, nearest
 	// first, up to a root. ChainComplete says the last one is a root.
@@ -81,14 +81,14 @@ type CertificateService struct {
 	// listens on for other machines. "" if running programs were not
 	// checked.
 	Use   string `json:"use,omitempty"`
-	Ports []int  `json:"ports,omitempty"`
+	Ports []int  `json:"ports"`
 }
 
 // CertificateLink is one issuer above a machine certificate.
 type CertificateLink struct {
 	Subject            string                   `json:"subject"`
 	SHA256Fingerprint  string                   `json:"sha256_fingerprint"`
-	Root               bool                     `json:"root,omitempty"`
+	Root               bool                     `json:"root"`
 	PublicKey          certinfo.PublicKeyReport `json:"public_key"`
 	SignatureAlgorithm string                   `json:"signature_algorithm"`
 

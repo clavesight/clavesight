@@ -36,17 +36,17 @@ type Service struct {
 	NotChecked string `json:"not_checked,omitempty"`
 
 	// TLS is what the service accepted, if it speaks TLS.
-	TLS *tlsreport.Report `json:"tls,omitempty"`
+	TLS *tlsreport.Report `json:"tls"`
 
 	// Sites are the answers for other host names on this port, where a web
 	// server holds several sites (virtual hosts) and one answers differently
 	// from the default (TLS). A name whose answer is the same is left out.
 	// Reports from before this field read as a port with no other sites.
-	Sites []SiteResult `json:"sites,omitempty"`
+	Sites []SiteResult `json:"sites"`
 
 	// NamesSkipped says why some of the web server's names were not tried on
 	// this port ("a wildcard name", "more than 10 names on the port").
-	NamesSkipped []string `json:"names_skipped,omitempty"`
+	NamesSkipped []string `json:"names_skipped"`
 
 	// Site is the host name an entry stands for when a service's other
 	// sites are laid out as entries of their own, for the readiness parts,
@@ -83,7 +83,7 @@ type ServiceSetting struct {
 	Version string `json:"version,omitempty"`
 	// Default says the setting is not in the file: Value is what the service
 	// then does, and Line is 0.
-	Default bool `json:"default,omitempty"`
+	Default bool `json:"default"`
 	// LocalOnly says the service takes connections from this machine only.
-	LocalOnly bool `json:"local_only,omitempty"`
+	LocalOnly bool `json:"local_only"`
 }

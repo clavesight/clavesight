@@ -34,7 +34,7 @@ func AnswerWord(answer string) string {
 // machine can be ready for one and not the other.
 type PQReadiness struct {
 	// Images judges each container image on its own (containers.go).
-	Images []ImageReadiness `json:"images,omitempty"`
+	Images []ImageReadiness `json:"images"`
 
 	TLS string `json:"tls"`
 	SSH string `json:"ssh"`
@@ -61,7 +61,7 @@ type PQReadiness struct {
 	// Fixes says what it takes to make the TLS, SSH and VPN answers "yes":
 	// the kinds (FixSettings, FixSoftware, FixUnknown) among the parts that
 	// count and are not ready. Empty if none of them is not ready.
-	Fixes []string `json:"fixes,omitempty"`
+	Fixes []string `json:"fixes"`
 
 	// Other holds the answers that have no field above, by the Protocol of
 	// their parts: a check added later keeps its answer here.

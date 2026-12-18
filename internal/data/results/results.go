@@ -54,6 +54,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -152,18 +153,21 @@ type FailedTarget struct {
 func NewServerRecord(report *netreport.Server, from Origin, site string) Record {
 	record := newRecord(KindServer, from, site)
 	record.Server = report.Facts()
+	fillLists(reflect.ValueOf(record.Server))
 	return record
 }
 
 func NewClientRecord(report *netreport.Client, from Origin, site string) Record {
 	record := newRecord(KindClient, from, site)
 	record.Client = report.Facts()
+	fillLists(reflect.ValueOf(record.Client))
 	return record
 }
 
 func NewHostRecord(report *hostreport.Report, from Origin, site string) Record {
 	record := newRecord(KindHost, from, site)
 	record.Host = report.Facts()
+	fillLists(reflect.ValueOf(record.Host))
 	return record
 }
 

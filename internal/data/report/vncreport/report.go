@@ -1,5 +1,7 @@
 package vncreport
 
+import "github.com/clavesight/clavesight/internal/data/report/scalar"
+
 // Report is the result of scanning one VNC server. If it offers TLS, the TLS
 // results are reported separately (see netreport.Server).
 type Report struct {
@@ -16,9 +18,9 @@ type Report struct {
 type TypeReport struct {
 	ID      int    `json:"id"`
 	Name    string `json:"name"`
-	Subtype bool   `json:"vencrypt_subtype,omitempty"`
+	Subtype bool   `json:"vencrypt_subtype"`
 	// KeyBits is the size of the server's RSA key, or of Apple's
 	// Diffie-Hellman group. The scanner adds that size to Primitives.
-	KeyBits    int      `json:"key_bits,omitempty"`
-	Primitives []string `json:"primitives,omitempty"`
+	KeyBits    scalar.Bits `json:"key_bits"`
+	Primitives []string    `json:"primitives"`
 }

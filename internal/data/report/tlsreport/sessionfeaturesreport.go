@@ -12,21 +12,21 @@ type SessionFeatures struct {
 	// tested with ("TLS 1.2"); empty when the server accepts only TLS 1.3.
 	TestedWith string `json:"tested_with,omitempty"`
 
-	ExtendedMasterSecret *bool `json:"extended_master_secret,omitempty"`
-	SecureRenegotiation  *bool `json:"secure_renegotiation,omitempty"`
+	ExtendedMasterSecret *bool `json:"extended_master_secret"`
+	SecureRenegotiation  *bool `json:"secure_renegotiation"`
 
 	// EncryptThenMAC is left out when the server has no CBC suites, as
 	// it does not apply.
-	EncryptThenMAC *bool `json:"encrypt_then_mac,omitempty"`
+	EncryptThenMAC *bool `json:"encrypt_then_mac"`
 
 	// Compression is what the server picked when offered DEFLATE and
 	// none: "none" or "DEFLATE".
 	Compression    string `json:"compression,omitempty"`
-	SessionTickets *bool  `json:"session_tickets,omitempty"`
+	SessionTickets *bool  `json:"session_tickets"`
 
 	// OCSPStapling says whether the server sent an OCSP response with its
 	// certificate; OCSPTestedWith is the version of that connection.
-	OCSPStapling   *bool  `json:"ocsp_stapling,omitempty"`
+	OCSPStapling   *bool  `json:"ocsp_stapling"`
 	OCSPTestedWith string `json:"ocsp_tested_with,omitempty"`
 }
 

@@ -59,7 +59,7 @@ func TestSigningKeys(t *testing.T) {
 		t.Errorf("keys: %+v", report.SigningKeys)
 	}
 	signing := func(k hostreport.SigningKey) string {
-		return class(report, hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
+		return class(report, hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
 	}
 	primary := byID["FE235FDF012D0207"]
 	if primary.Algorithm != "RSA" || primary.Bits != 3072 || len(primary.TrustedBy) != 2 ||
@@ -163,7 +163,7 @@ func TestKernelKeysReport(t *testing.T) {
 	}
 	for i, want := range []string{policy.Acceptable, policy.NonCompliant, policy.Recommended} {
 		key := k.Keys[i]
-		text := certinfo.KeyText(key.Algorithm, key.Bits, key.Curve)
+		text := certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 		got := class(report, hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text))
 		if got != want {
 			t.Errorf("key %d (%s %d): %s, want %s", i, key.Algorithm, key.Bits, got, want)

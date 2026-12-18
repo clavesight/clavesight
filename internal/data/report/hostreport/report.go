@@ -32,30 +32,30 @@ type Report struct {
 
 	// ReadinessFacts are what PQReadiness is worked out from that the
 	// rest of the report does not say (facts.go).
-	ReadinessFacts *ReadinessFacts `json:"readiness_facts,omitempty"`
+	ReadinessFacts *ReadinessFacts `json:"readiness_facts"`
 
 	// Running says what could be seen of the programs running during the
 	// scan (inuse.go). nil if they were not read.
-	Running *RunningPrograms `json:"running,omitempty"`
+	Running *RunningPrograms `json:"running"`
 
 	// ContainerFolders says which folders in the paths above belong to a
 	// container or image (containers.go).
-	ContainerFolders []ContainerFolder `json:"container_folders,omitempty"`
+	ContainerFolders []ContainerFolder `json:"container_folders"`
 
 	// TPM is the machine's security chip (host/tpm). nil if none was seen.
-	TPM *TPM `json:"tpm,omitempty"`
+	TPM *TPM `json:"tpm"`
 
 	// DiskEncryption lists encrypted volumes (diskcrypt.go). nil where
 	// this is not looked for (anything but Linux and Windows).
-	DiskEncryption *DiskEncryption `json:"disk_encryption,omitempty"`
+	DiskEncryption *DiskEncryption `json:"disk_encryption"`
 
 	// VPN is what the machine's VPN settings say (vpn.go): strongSwan,
 	// Libreswan and WireGuard. nil where none were found, and on Windows.
-	VPN *VPNSettings `json:"vpn,omitempty"`
+	VPN *VPNSettings `json:"vpn"`
 
 	// VPNSoftware is the IPsec software found (strongSwan, Libreswan),
 	// whether or not any connection is set up (vpn.go). Empty on Windows.
-	VPNSoftware []VPNProgram `json:"vpn_software,omitempty"`
+	VPNSoftware []VPNProgram `json:"vpn_software"`
 
 	// Libraries lists the cryptographic libraries found, sorted by name.
 	Libraries []Library `json:"libraries"`
@@ -73,7 +73,7 @@ type Report struct {
 
 	// CryptoPolicy is Red Hat's system-wide crypto policy, if the system
 	// has one.
-	CryptoPolicy *CryptoPolicy `json:"crypto_policy,omitempty"`
+	CryptoPolicy *CryptoPolicy `json:"crypto_policy"`
 
 	// SSHServers are the OpenSSH server settings files found.
 	SSHServers []SSHServer `json:"ssh_servers"`
@@ -87,19 +87,19 @@ type Report struct {
 	// SChannel is what Windows' own TLS allows, and WindowsCrypto
 	// describes Windows' cryptography files and the algorithms CNG
 	// offers. Both are absent on other systems.
-	SChannel *SChannel `json:"schannel,omitempty"`
+	SChannel *SChannel `json:"schannel"`
 
 	// DotNet is the .NET Framework and its TLS settings (Windows).
-	DotNet *DotNetFramework `json:"dotnet_framework,omitempty"`
+	DotNet *DotNetFramework `json:"dotnet_framework"`
 	// WinHTTP lists DefaultSecureProtocols where it is set (Windows).
-	WinHTTP []WinHTTPSetting `json:"winhttp,omitempty"`
+	WinHTTP []WinHTTPSetting `json:"winhttp"`
 	// ServiceCheck is what connecting to the machine's own services found;
 	// nil unless that was asked for (-probe-services).
-	ServiceCheck *ServiceCheck `json:"service_check,omitempty"`
+	ServiceCheck *ServiceCheck `json:"service_check"`
 	// ServiceSettings are the TLS settings of the installed services that are
 	// read (Linux and FreeBSD).
-	ServiceSettings []ServiceSetting `json:"service_settings,omitempty"`
-	WindowsCrypto   *WindowsCrypto   `json:"windows_crypto,omitempty"`
+	ServiceSettings []ServiceSetting `json:"service_settings"`
+	WindowsCrypto   *WindowsCrypto   `json:"windows_crypto"`
 
 	// TrustStores lists the lists of trusted certificate authorities
 	// (truststore.go): the system's own, and each OpenSSL's default CA
@@ -112,7 +112,7 @@ type Report struct {
 	// (Windows: the Personal, WebHosting and Remote Desktop stores), with
 	// where their private keys are and whether their chains are
 	// post-quantum (certificates.go).
-	Certificates []MachineCertificate `json:"certificates,omitempty"`
+	Certificates []MachineCertificate `json:"certificates"`
 	RefusedCAs   []RefusedCAs         `json:"refused_cas"`
 
 	// CertificateFiles and KeyFiles are the certificates and private keys
@@ -120,29 +120,29 @@ type Report struct {
 	// machine presents; FilesLeftOut counts the files left out, by why
 	// (diskcerts.go). Private keys are described from their public part
 	// only.
-	CertificateFiles []CertificateFile `json:"certificate_files,omitempty"`
-	KeyFiles         []KeyFile         `json:"key_files,omitempty"`
-	FilesLeftOut     []FilesLeftOut    `json:"certificate_files_left_out,omitempty"`
+	CertificateFiles []CertificateFile `json:"certificate_files"`
+	KeyFiles         []KeyFile         `json:"key_files"`
+	FilesLeftOut     []FilesLeftOut    `json:"certificate_files_left_out"`
 
 	// StoreCertificates are the certificates in the machine's other
 	// Windows certificate stores (Intermediate Certification
 	// Authorities, Trusted Publishers...), the same inventory; those
 	// listed elsewhere in the report are counted in
 	// StoreCertificatesLeftOut (storecerts.go).
-	StoreCertificates        []CertificateFile `json:"store_certificates,omitempty"`
-	StoreCertificatesLeftOut []StoreLeftOut    `json:"store_certificates_left_out,omitempty"`
+	StoreCertificates        []CertificateFile `json:"store_certificates"`
+	StoreCertificatesLeftOut []StoreLeftOut    `json:"store_certificates_left_out"`
 
 	// SigningKeys are the keys the package managers trust to sign
 	// packages (apt, rpm, FreeBSD's pkg), and UnsignedRepositories the
 	// repositories whose packages are not checked at all (pkg only).
 	// SecureBoot is Secure Boot's state and keys. Both are graded as
 	// "software-signing" keys (signingkeys.go).
-	SigningKeys          []SigningKey      `json:"software_signing_keys,omitempty"`
-	UnsignedRepositories []string          `json:"unsigned_repositories,omitempty"`
-	SecureBoot           *SecureBootReport `json:"secure_boot,omitempty"`
+	SigningKeys          []SigningKey      `json:"software_signing_keys"`
+	UnsignedRepositories []string          `json:"unsigned_repositories"`
+	SecureBoot           *SecureBootReport `json:"secure_boot"`
 	// KernelKeys is how Linux checks the modules it loads, and the keys
 	// its keyrings trust (signingkeys.go).
-	KernelKeys *KernelKeysReport `json:"kernel_keys,omitempty"`
+	KernelKeys *KernelKeysReport `json:"kernel_keys"`
 
 	// Java lists the Java installations found, with the security
 	// settings in force for each.
@@ -155,7 +155,7 @@ type Report struct {
 	GoPrograms     []GoProgram     `json:"go_programs"`
 	DotNetPrograms []DotNetProgram `json:"dotnet_programs"`
 	JavaLibraries  []JavaLibrary   `json:"java_libraries"`
-	DiskSearch     *DiskSearch     `json:"disk_search,omitempty"`
+	DiskSearch     *DiskSearch     `json:"disk_search"`
 
 	// Notes explain the results; Problems are things that went wrong
 	// during the scan (files that could not be read, and so on). Neither
@@ -196,7 +196,7 @@ type Machine struct {
 
 	// InternalAddresses are those of Addresses that are on networks inside
 	// the machine, for containers or virtual machines (bridges.go).
-	InternalAddresses []string `json:"internal_addresses,omitempty"`
+	InternalAddresses []string `json:"internal_addresses"`
 
 	// Administrator says whether the scan ran with administrator (root)
 	// rights: true, false or null for not known. Without them some files cannot
@@ -224,11 +224,11 @@ type Library struct {
 	FoundBy string `json:"found_by"`
 
 	// Package is the installed package the file belongs to, if any.
-	Package *Package `json:"package,omitempty"`
+	Package *Package `json:"package"`
 	// NotFromPackage: packages could be listed, and none owns the file,
 	// so it was installed by hand or by other software and is not
 	// updated with the system.
-	NotFromPackage bool `json:"not_from_package,omitempty"`
+	NotFromPackage bool `json:"not_from_package"`
 
 	// Capabilities are notable things the library can do, such as
 	// "TLS 1.3" or "ML-KEM"; Primitives are what the policy classifies.
@@ -247,14 +247,14 @@ type Library struct {
 	// their files say (package linking). Libraries opened while a
 	// program runs (plugins) are not seen this way. Empty if none, or if
 	// the disk search did not run.
-	LinkedBy []string `json:"linked_by,omitempty"`
+	LinkedBy []string `json:"linked_by"`
 
 	// ProviderFolder is where an OpenSSL in a library folder loads its
 	// providers from, and FollowsFIPSMode says that it switches to its
 	// FIPS provider by itself when the system is in FIPS mode (Red Hat's
 	// does).
 	ProviderFolder  string `json:"provider_folder,omitempty"`
-	FollowsFIPSMode bool   `json:"follows_fips_mode,omitempty"`
+	FollowsFIPSMode bool   `json:"follows_fips_mode"`
 }
 
 // Package is an installed package, as the system's package manager names
@@ -287,7 +287,7 @@ type SSHServer struct {
 	Program string `json:"program,omitempty"`
 	Version string `json:"version,omitempty"`
 	// WindowsBuild: it is Microsoft's build of OpenSSH.
-	WindowsBuild bool `json:"windows_build,omitempty"`
+	WindowsBuild bool `json:"windows_build"`
 
 	// KexSetting is KexAlgorithms as written ("" if not set: sshd's
 	// default), and KexSetIn the file it is in.
@@ -324,13 +324,13 @@ type SSHServer struct {
 	// UserCAKeys are the certificate authority keys named by
 	// TrustedUserCAKeys: sshd lets in anyone whose user certificate one of
 	// them signed.
-	UserCAKeys []SSHAuthorityKey `json:"user_ca_keys,omitempty"`
+	UserCAKeys []SSHAuthorityKey `json:"user_ca_keys"`
 	// HostCertificates are the OpenSSH certificates the HostCertificate
 	// lines name: a host key signed by a certificate authority's key.
-	HostCertificates []SSHHostCertificate `json:"host_certificates,omitempty"`
+	HostCertificates []SSHHostCertificate `json:"host_certificates"`
 	// AuthorizedKeys sums up the users' keys that can log in
 	// (authorizedkeys.go): only poor keys are listed by user.
-	AuthorizedKeys *AuthorizedKeys `json:"authorized_keys,omitempty"`
+	AuthorizedKeys *AuthorizedKeys `json:"authorized_keys"`
 	// HostKeysUnreadable names a file that could not be read, so the list
 	// of host keys may be incomplete.
 	HostKeysUnreadable string `json:"host_keys_unreadable,omitempty"`
@@ -351,7 +351,7 @@ type SSHClient struct {
 	Program string `json:"program,omitempty"`
 	Version string `json:"version,omitempty"`
 	// WindowsBuild: it is Microsoft's build of OpenSSH.
-	WindowsBuild bool `json:"windows_build,omitempty"`
+	WindowsBuild bool `json:"windows_build"`
 
 	// KexSetting is KexAlgorithms as written, for every connection ("" if
 	// not set: the client's default), and KexSetIn the file it is in.
@@ -377,7 +377,7 @@ type SSHClient struct {
 	// HostAuthorities are the "@cert-authority" lines of the machine's
 	// known hosts file: keys of authorities whose host certificates the
 	// client accepts, for the hosts each names.
-	HostAuthorities []SSHAuthorityKey `json:"host_authorities,omitempty"`
+	HostAuthorities []SSHAuthorityKey `json:"host_authorities"`
 
 	// Overrides are KexAlgorithms settings in blocks of ssh_config for
 	// particular hosts or conditions ("Host *.example.com"). They do not
@@ -387,7 +387,7 @@ type SSHClient struct {
 
 	// UserIncludes are Include lines that name a user's own files
 	// ("~/.ssh/config.d/*"), which are not read.
-	UserIncludes []string `json:"user_includes,omitempty"`
+	UserIncludes []string `json:"user_includes"`
 
 	// Unreadable names a file that could not be read, so the setting is
 	// not known.
@@ -418,13 +418,13 @@ type SSHAuthorityKey struct {
 	// Note says why a file could not be described.
 	Note string `json:"note,omitempty"`
 
-	Type              string    `json:"type,omitempty"`
-	Kind              string    `json:"kind,omitempty"`
-	Bits              int       `json:"bits,omitempty"`
-	Curve             string    `json:"curve,omitempty"`
-	SHA256Fingerprint string    `json:"sha256_fingerprint,omitempty"`
-	Comment           string    `json:"comment,omitempty"`
-	Algorithm         Algorithm `json:"algorithm"`
+	Type              string      `json:"type,omitempty"`
+	Kind              string      `json:"kind,omitempty"`
+	Bits              scalar.Bits `json:"bits"`
+	Curve             string      `json:"curve,omitempty"`
+	SHA256Fingerprint string      `json:"sha256_fingerprint,omitempty"`
+	Comment           string      `json:"comment,omitempty"`
+	Algorithm         Algorithm   `json:"algorithm"`
 }
 
 // SSHHostCertificate is one OpenSSH host certificate: the host key it is
@@ -443,9 +443,9 @@ type SSHHostCertificate struct {
 	// end-entity key.
 	Key Algorithm `json:"key"`
 	// KeyKind, Bits and Curve describe it.
-	KeyKind string `json:"key_kind,omitempty"`
-	Bits    int    `json:"bits,omitempty"`
-	Curve   string `json:"curve,omitempty"`
+	KeyKind string      `json:"key_kind,omitempty"`
+	Bits    scalar.Bits `json:"bits"`
+	Curve   string      `json:"curve,omitempty"`
 
 	KeyID       string   `json:"key_id,omitempty"`
 	Serial      uint64   `json:"serial,omitempty"`
@@ -453,16 +453,16 @@ type SSHHostCertificate struct {
 	ValidAfter  string   `json:"valid_after,omitempty"`
 	ValidBefore string   `json:"valid_before,omitempty"`
 	// Expired says the certificate's end date has passed.
-	Expired bool `json:"expired,omitempty"`
+	Expired bool `json:"expired"`
 
 	// Authority is the certificate authority's key that signed it.
 	Authority Algorithm `json:"authority"`
 	// AuthorityKind, AuthorityBits, AuthorityCurve and AuthoritySHA256
 	// describe it.
-	AuthorityKind   string `json:"authority_kind,omitempty"`
-	AuthorityBits   int    `json:"authority_bits,omitempty"`
-	AuthorityCurve  string `json:"authority_curve,omitempty"`
-	AuthoritySHA256 string `json:"authority_sha256_fingerprint,omitempty"`
+	AuthorityKind   string      `json:"authority_kind,omitempty"`
+	AuthorityBits   scalar.Bits `json:"authority_bits"`
+	AuthorityCurve  string      `json:"authority_curve,omitempty"`
+	AuthoritySHA256 string      `json:"authority_sha256_fingerprint,omitempty"`
 }
 
 // SSHHostKey is one host key of an OpenSSH server. Its public half is read
@@ -474,10 +474,10 @@ type SSHHostKey struct {
 
 	// Type is the SSH key type ("ssh-ed25519"), Kind its family ("RSA",
 	// "ECDSA", "Ed25519"), with Bits and Curve where they apply.
-	Type  string `json:"type,omitempty"`
-	Kind  string `json:"kind,omitempty"`
-	Bits  int    `json:"bits,omitempty"`
-	Curve string `json:"curve,omitempty"`
+	Type  string      `json:"type,omitempty"`
+	Kind  string      `json:"kind,omitempty"`
+	Bits  scalar.Bits `json:"bits"`
+	Curve string      `json:"curve,omitempty"`
 
 	// SHA256Fingerprint is in the form "ssh-keygen -l" shows.
 	SHA256Fingerprint string `json:"sha256_fingerprint,omitempty"`
@@ -489,7 +489,7 @@ type SSHHostKey struct {
 	// NotOffered: HostKeyAlgorithms lists no algorithm that uses this key,
 	// so sshd does not present it (a FIPS system's sshd leaves out Ed25519,
 	// for example) even though the file is there.
-	NotOffered bool `json:"not_offered,omitempty"`
+	NotOffered bool `json:"not_offered"`
 
 	// Note says why the key could not be described (no .pub file).
 	Note string `json:"note,omitempty"`
@@ -529,10 +529,10 @@ type CryptoPolicy struct {
 
 	// Which of those lists the policy really sets, as the readiness
 	// answer for that library needs to tell "none allowed" from "not set".
-	GnuTLSSet    bool `json:"gnutls_set,omitempty"`
-	NSSSet       bool `json:"nss_set,omitempty"`
-	LibsshSet    bool `json:"libssh_set,omitempty"`
-	SSHClientSet bool `json:"ssh_client_set,omitempty"`
+	GnuTLSSet    bool `json:"gnutls_set"`
+	NSSSet       bool `json:"nss_set"`
+	LibsshSet    bool `json:"libssh_set"`
+	SSHClientSet bool `json:"ssh_client_set"`
 
 	// Files are the policy files these come from.
 	Files []string `json:"files"`
@@ -729,10 +729,10 @@ type Java struct {
 	TrustStore string `json:"trust_store,omitempty"`
 
 	// Package is the package it came from, if a package manager knows.
-	Package *Package `json:"package,omitempty"`
+	Package *Package `json:"package"`
 	// NotFromPackage: packages could be listed, and none owns this Java,
 	// so it is not updated with the system.
-	NotFromPackage bool `json:"not_from_package,omitempty"`
+	NotFromPackage bool `json:"not_from_package"`
 
 	Capabilities []string `json:"capabilities"`
 	// CapabilitiesNote says why some are missing: Red Hat's Java in FIPS
@@ -781,7 +781,7 @@ type GoProgram struct {
 	MainModule string `json:"main_module,omitempty"`
 	Version    string `json:"version,omitempty"`
 
-	Package *Package `json:"package,omitempty"`
+	Package *Package `json:"package"`
 
 	// UsesTLS says whether crypto/tls is built in. The checks and the
 	// classification are only given if it is.
@@ -827,7 +827,7 @@ type JavaLibrary struct {
 
 	// Package is the package the archive came from, if a package manager
 	// knows.
-	Package *Package `json:"package,omitempty"`
+	Package *Package `json:"package"`
 
 	IdentifiedBy string   `json:"identified_by"`
 	Capabilities []string `json:"capabilities"`

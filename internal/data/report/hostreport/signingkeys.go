@@ -1,6 +1,7 @@
 package hostreport
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
@@ -16,10 +17,10 @@ type SigningKey struct {
 	// Algorithm is "RSA", "DSA", "ECDSA" (with Curve), "Ed25519",
 	// "ML-DSA-65+Ed25519" and so on; empty when NotRead says why it is
 	// not known.
-	Algorithm string `json:"algorithm,omitempty"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
-	NotRead   string `json:"not_read,omitempty"`
+	Algorithm string      `json:"algorithm,omitempty"`
+	Bits      scalar.Bits `json:"bits"`
+	Curve     string      `json:"curve,omitempty"`
+	NotRead   string      `json:"not_read,omitempty"`
 
 	// Fingerprint is the OpenPGP fingerprint (or, for pkg, the SHA-256
 	// fingerprint its settings hold). Name is the key's user ID ("Debian
@@ -27,14 +28,14 @@ type SigningKey struct {
 	// A subkey has its primary key's name, and Subkey set.
 	Fingerprint string `json:"fingerprint,omitempty"`
 	Name        string `json:"name,omitempty"`
-	Subkey      bool   `json:"subkey,omitempty"`
+	Subkey      bool   `json:"subkey"`
 
 	Created time.Time `json:"created,omitzero"`
 	Expires time.Time `json:"expires,omitzero"`
 	// An expired or revoked key no longer signs anything the machine
 	// accepts: it is listed but not graded.
-	Expired bool `json:"expired,omitempty"`
-	Revoked bool `json:"revoked,omitempty"`
+	Expired bool `json:"expired"`
+	Revoked bool `json:"revoked"`
 
 	// TrustedBy lists the files (or the rpm database) it was found in,
 	// with the repositories that use each.
@@ -47,8 +48,8 @@ type KeySource struct {
 	// Repositories use the file; for apt's global keyrings
 	// (/etc/apt/trusted.gpg.d) these are the repositories that name no
 	// keyring of their own, and AllRepositories is set.
-	Repositories    []string `json:"repositories,omitempty"`
-	AllRepositories bool     `json:"all_repositories,omitempty"`
+	Repositories    []string `json:"repositories"`
+	AllRepositories bool     `json:"all_repositories"`
 }
 
 // SecureBootReport is Secure Boot's state and the keys it trusts.
@@ -61,13 +62,13 @@ type SecureBootReport struct {
 
 	// Keys are the certificates and bare keys in PK, KEK, db and shim's
 	// MokListRT.
-	Keys []SecureBootKey `json:"keys,omitempty"`
+	Keys []SecureBootKey `json:"keys"`
 	// AllowedHashes counts the boot programs db allows by their hash
 	// rather than a signature. RefusedHashes and RefusedCertificates
 	// count dbx's (and MokListXRT's) entries: what is refused.
-	AllowedHashes       int `json:"allowed_hashes,omitempty"`
-	RefusedHashes       int `json:"refused_hashes,omitempty"`
-	RefusedCertificates int `json:"refused_certificates,omitempty"`
+	AllowedHashes       int `json:"allowed_hashes"`
+	RefusedHashes       int `json:"refused_hashes"`
+	RefusedCertificates int `json:"refused_certificates"`
 }
 
 // SecureBootKey is one certificate or key in a Secure Boot variable.
@@ -90,9 +91,9 @@ type SecureBootKey struct {
 	// Firmware does not check dates (it has no trusted clock), so such a
 	// certificate still works, and is still graded; but its owner signs
 	// nothing new with it.
-	PastNotAfter bool `json:"past_not_after,omitempty"`
+	PastNotAfter bool `json:"past_not_after"`
 
-	PublicKey          *certinfo.PublicKeyReport `json:"public_key,omitempty"`
+	PublicKey          *certinfo.PublicKeyReport `json:"public_key"`
 	SignatureAlgorithm string                    `json:"signature_algorithm,omitempty"`
 }
 
@@ -109,9 +110,9 @@ type KernelKeysReport struct {
 	// ("SHA-512"), classified by the policy.
 	Hash string `json:"hash,omitempty"`
 
-	Keys []KernelKey `json:"keys,omitempty"`
+	Keys []KernelKey `json:"keys"`
 	// Refused counts the entries in the kernel's .blacklist keyring.
-	Refused int    `json:"refused,omitempty"`
+	Refused int    `json:"refused"`
 	Note    string `json:"note,omitempty"`
 }
 
@@ -125,7 +126,7 @@ type KernelKey struct {
 	Name    string `json:"name"`
 	KeyID   string `json:"key_id,omitempty"`
 	// Bits is 0 for RSA: the kernel does not show its size.
-	Algorithm string `json:"algorithm"`
-	Bits      int    `json:"bits,omitempty"`
-	Curve     string `json:"curve,omitempty"`
+	Algorithm string      `json:"algorithm"`
+	Bits      scalar.Bits `json:"bits"`
+	Curve     string      `json:"curve,omitempty"`
 }

@@ -5,6 +5,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -297,4 +298,55 @@ func TestFormatThreeSpellings(t *testing.T) {
 	if records[0].Target.Port != 443 || records[1].Target.Port != 443 || records[2].Target.Port != 0 {
 		t.Errorf("ports: %d, %d, %d", records[0].Target.Port, records[1].Target.Port, records[2].Target.Port)
 	}
+}
+
+// TestEmptyListsAreWrittenAsLists: format 3 writes null only for a value that
+// is not known, so a list with nothing in it is [] and never null.
+func TestEmptyListsAreWrittenAsLists(t *testing.T) {
+	var written strings.Builder
+	if err := WriteLine(&written, NewHostRecord(&hostreport.Report{Mode: "host"}, laptop, "")); err != nil {
+		t.Fatal(err)
+	}
+	line := written.String()
+	for _, want := range []string{`"packages":[]`, `"libraries":[]`, `"notes":[]`} {
+		if !strings.Contains(line, want) {
+			t.Errorf("the record lacks %s: %s", want, line)
+		}
+	}
+	// And no list is left nil anywhere in the record.
+	record := NewHostRecord(&hostreport.Report{Mode: "host", Libraries: []hostreport.Library{{}}}, laptop, "")
+	if path := nilList("record", reflect.ValueOf(record.Host)); path != "" {
+		t.Errorf("a list is nil: %s", path)
+	}
+}
+
+// nilList gives the path of the first nil list found in v, "" if none.
+func nilList(path string, v reflect.Value) string {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if !v.IsNil() {
+			return nilList(path, v.Elem())
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			if v.Type().Field(i).IsExported() {
+				if found := nilList(path+"."+v.Type().Field(i).Name, v.Field(i)); found != "" {
+					return found
+				}
+			}
+		}
+	case reflect.Slice:
+		if v.Type().Elem().Kind() == reflect.Uint8 {
+			return ""
+		}
+		if v.IsNil() {
+			return path
+		}
+		for i := 0; i < v.Len(); i++ {
+			if found := nilList(path+"[]", v.Index(i)); found != "" {
+				return found
+			}
+		}
+	}
+	return ""
 }

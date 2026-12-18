@@ -24,6 +24,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"io"
 	"net"
 	"slices"
@@ -329,7 +330,7 @@ func withKeySize(entry vncreport.TypeReport, bits int, size []string) vncreport.
 	if bits == 0 {
 		return entry
 	}
-	entry.KeyBits = bits
+	entry.KeyBits = scalar.Bits(bits)
 	// A new list: the type's own is shared with the registry's table.
 	entry.Primitives = append(slices.Clone(entry.Primitives), size...)
 	return entry

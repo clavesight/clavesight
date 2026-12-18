@@ -305,7 +305,9 @@ func postQuantumAnswer(c hostreport.MachineCertificate) (answer, why string) {
 			parts = append(parts, what+" not recognised")
 		}
 	}
-	keyOf := func(k certinfo.PublicKeyReport) []string { return certinfo.KeyPrimitives(k.Algorithm, k.Bits, k.Curve) }
+	keyOf := func(k certinfo.PublicKeyReport) []string {
+		return certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve)
+	}
 	add("key "+hostreport.KeyText(c.PublicKey), keyOf(c.PublicKey))
 	if !c.SelfSigned {
 		add("signature "+certinfo.SignatureName(c.SignatureAlgorithm), certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
