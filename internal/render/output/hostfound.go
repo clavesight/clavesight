@@ -38,10 +38,6 @@ import (
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
-// notCounted is the POST-QUANTUM column for a library that is not part of
-// the TLS or SSH answers.
-const notCounted = "not counted"
-
 // answerOrder sorts the rows best first, as every report lists the best
 // first (the user's choice, 2026-12-11).
 var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3}

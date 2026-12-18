@@ -126,15 +126,6 @@ func collectFIPS(report *hostreport.Report, root string) {
 	}
 }
 
-// orEmpty turns nil into an empty list, so the JSON shows [] rather than
-// null.
-func orEmpty(list []string) []string {
-	if list == nil {
-		return []string{}
-	}
-	return list
-}
-
 // ownerLookup gives the finders the package manager (subject.OwnerLookup).
 type ownerLookup struct {
 	manager packages.Manager
@@ -157,15 +148,4 @@ func (l *ownerLookup) BaseSystemNote(path string) string {
 		return base.BaseSystemNote(path)
 	}
 	return ""
-}
-
-// unique removes repeats from a sorted list.
-func unique(sorted []string) []string {
-	result := []string{}
-	for i, item := range sorted {
-		if i == 0 || item != sorted[i-1] {
-			result = append(result, item)
-		}
-	}
-	return result
 }

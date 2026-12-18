@@ -357,21 +357,6 @@ func keyAndCertificatePrimitives() []string {
 	return all
 }
 
-// certificateName names a certificate in a finding. Many certificates now
-// have an empty subject (Let's Encrypt has stopped filling it in), so the
-// first host name, or else the start of the fingerprint, is used instead.
-func certificateName(subject string, dnsNames []string, fingerprint string) string {
-	switch {
-	case subject != "":
-		return subject
-	case len(dnsNames) > 0:
-		return "for " + dnsNames[0]
-	case len(fingerprint) > 16:
-		return "with SHA-256 " + fingerprint[:16] + "..."
-	}
-	return "(no name)"
-}
-
 // JudgeServer judges every protocol report in a server's report, and
 // returns the verdicts. A redirect or QUIC scan inside it is a report of
 // its own, judged on its own.

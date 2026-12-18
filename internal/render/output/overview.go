@@ -27,45 +27,11 @@ func summarise(report *tlsreport.Report) overview {
 	return asOverview(tlsanswer.Summarise(report))
 }
 
-// summariseTLSWith is summarise for a TLS report that is one way into a
-// server among others (see tlsanswer.SummariseWith).
-func summariseTLSWith(report *tlsreport.Report, otherWays bool) overview {
-	return asOverview(tlsanswer.SummariseWith(report, otherWays))
-}
-
-// postQuantumGroupNames lists the post-quantum TLS 1.3 groups, and says
-// whether a classical group is accepted as well.
-func postQuantumGroupNames(groups []tlsreport.GroupReport) ([]string, bool) {
-	return tlsanswer.PostQuantumGroupNames(groups)
-}
-
-// firstWord gives a summary line's verdict without its reason.
-func firstWord(line string) string { return tlsanswer.FirstWord(line) }
-
 func asOverview(s subject.Summary) overview { return overview{harvest: s.Harvest, status: s.Status} }
 
 type overview struct {
 	harvest string // protected, partly protected, exposed or unknown
 	status  string // PQC safe, PQC capable or not yet
-}
-
-// summariseNoPostQuantum works out the two summary lines for a protocol
-// that has no post-quantum key exchange at all (Oracle Net's Native
-// Network Encryption), once the server has been found.
-func summariseNoPostQuantum(found bool, protocol string) overview {
-	if !found {
-		return overview{"unknown (no " + protocol + " server answered)", "unknown"}
-	}
-	return overview{"exposed (" + protocol + " has no post-quantum key exchange)", "not yet (no post-quantum key exchange)"}
-}
-
-// decide turns the facts into the two lines: the post-quantum key exchanges
-// found (at least one), whether classical ones are accepted too, whether
-// post-quantum and classical signatures are offered, and what to say when
-// only the signatures hold it back ("certificate is classical").
-func decide(names []string, classicalAccepted, postSig, classicalSig bool, classicalOnly string) overview {
-	s := subject.Decide(names, classicalAccepted, postSig, classicalSig, classicalOnly)
-	return overview{harvest: s.Harvest, status: s.Status}
 }
 
 // A client report gets the same two lines as a server's, from what the

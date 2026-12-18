@@ -12,21 +12,16 @@ package output
 import (
 	"bytes"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/layout"
 	"io"
 	"strings"
 	"text/tabwriter"
-	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/mdtext"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // WriteText writes the report as plain text.
@@ -176,45 +171,6 @@ func writeSummary(text *document, report *netreport.Server) {
 		{"Policy:", policyText(serverVerdicts(report).Policy)},
 	})
 }
-
-// ---------------------------------------------------------------------------
-// TLS
-// ---------------------------------------------------------------------------
-
-// writeTLS writes every section of a TLS report, with the policy's
-// verdicts on it (v).
-func writeTLS(text *document, report *tlsreport.Report, v *judgement.Report) {
-	writeTLSSummarised(text, report, v, summarise(report))
-}
-
-// writeTLSSummarised is writeTLS with the summary lines given: a web
-// server's lines also cover the QUIC service it advertised.
-func writeTLSSummarised(text *document, report *tlsreport.Report, v *judgement.Report, sum overview) {
-	layout.TLSIdentity(drawing{text}, report, nil)
-
-	// The two summary lines, then the findings that matter most.
-	summaryLines(text, sum)
-	writeVerdictFindings(text, v, report.Problems)
-
-	layout.TLSDetails(drawing{text}, report, v)
-	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, v)))
-	writeList(text, "PROBLEMS", "", report.Problems)
-}
-
-// schemeRows turns a list of signature schemes into table rows.
-// isPostQuantumSignature says whether an algorithm's primitives include a
-// post-quantum signature (ML-DSA or SLH-DSA).
-func isPostQuantumSignature(primitives []string) bool {
-	return subject.IsPostQuantumSignature(primitives)
-}
-
-// ---------------------------------------------------------------------------
-// SSH
-// ---------------------------------------------------------------------------
-
-// algorithmColumns are the column names of a table of algorithms and their
-// verdicts.
-var algorithmColumns = []string{"NAME", verdictColumn}
 
 // ---------------------------------------------------------------------------
 // Security policy
@@ -608,31 +564,12 @@ func writeList(text *document, title, sentence string, items []string) {
 	}
 }
 
-// keyText describes a public key in a few words, the same way as the
-// policy's findings: "RSA 2048 bits", "ECDSA P-256", "Ed25519".
-func keyText(algorithm string, bits int, curve string) string {
-	return certinfo.KeyText(algorithm, bits, curve)
-}
-
 // yesNo turns true/false into "yes"/"no".
 func yesNo(value bool) string {
 	if value {
 		return "yes"
 	}
 	return "no"
-}
-
-// sentence makes a short explanation into a sentence for a note: a capital
-// first letter and a full stop.
-func sentence(words string) string {
-	if words == "" {
-		return ""
-	}
-	words = strings.ToUpper(words[:1]) + words[1:]
-	if !strings.HasSuffix(words, ".") {
-		words += "."
-	}
-	return words
 }
 
 // noneIfEmpty shows "(none)" instead of a blank. The rule for every report:
@@ -645,9 +582,4 @@ func noneIfEmpty(value string) string {
 		return "(none)"
 	}
 	return value
-}
-
-// formatDate shows a date as year-month-day.
-func formatDate(t time.Time) string {
-	return t.UTC().Format("2006-01-02")
 }

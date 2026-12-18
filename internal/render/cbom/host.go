@@ -47,13 +47,11 @@ package cbom
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
-
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // BuildHost makes a CycloneDX CBOM from one host report.
@@ -126,31 +124,11 @@ func hostComponent(subjects subject.Set, report *hostreport.Report) *Component {
 	}
 }
 
-// keyOrNone gives the public key a host report describes, or an empty one
-// if the report has none. A key that could not be read comes with a
-// "not read" reason instead, so a missing one means a damaged or
-// hand-edited results file: the certificate is still listed, with nothing
-// known about its key.
-func keyOrNone(key *certinfo.PublicKeyReport) certinfo.PublicKeyReport {
-	if key == nil {
-		return certinfo.PublicKeyReport{}
-	}
-	return *key
-}
-
 // baseName gives the last part of a path, from Windows (C:\x\y.exe) or
 // anywhere else (/usr/bin/y): a results file made on one system may be
 // turned into a CBOM on another, so filepath.Base is not enough.
 func baseName(path string) string {
 	return path[strings.LastIndexAny(path, `/\`)+1:]
-}
-
-// orNoneText shows "(none)" for an empty value.
-func orNoneText(value string) string {
-	if value == "" {
-		return "(none)"
-	}
-	return value
 }
 
 // The post-quantum key exchanges a component can provide. Only the one

@@ -328,12 +328,6 @@ type tlsMode struct {
 	label   string // added to names and findings, so readers can tell them apart
 }
 
-// The two SQL Server modes.
-var (
-	sqlServerTDS7 = tlsMode{refPart: "mssql-tds7", label: "SQL Server TDS 7.x"}
-	sqlServerTDS8 = tlsMode{refPart: "mssql-tds8-strict", label: "SQL Server strict TDS 8.0"}
-)
-
 // labelled puts "label: " in front of each item.
 func labelled(label string, items []string) []string {
 	result := []string{}

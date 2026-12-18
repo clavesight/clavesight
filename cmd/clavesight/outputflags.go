@@ -45,9 +45,6 @@ func chooseDestination(typed string, given bool) destination {
 	return destination{path: typed}
 }
 
-// saves says whether results are kept anywhere.
-func (d destination) saves() bool { return d.path != "" || d.stdout }
-
 // check finds a results file that cannot be written now, not after a scan
 // that may take minutes. The message offers the two ways out.
 func (d destination) check() error {

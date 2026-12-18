@@ -436,13 +436,7 @@ func printPolicyWarnings(p *policy.Policy) {
 	}
 }
 
-// printJSON prints the report (or CBOM) as JSON, indented unless compact
-// is true.
-func printJSON(report any, compact bool) error {
-	return writeJSON(os.Stdout, report, compact)
-}
-
-// writeJSON is printJSON, writing to w.
+// writeJSON writes a report (or CBOM) as JSON, indented unless compact is true.
 func writeJSON(w io.Writer, report any, compact bool) error {
 	encoder := json.NewEncoder(w)
 	if !compact {

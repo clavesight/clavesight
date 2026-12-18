@@ -191,25 +191,6 @@ func writeDiskSearch(text *document, d *hostreport.DiskSearch) {
 	})
 }
 
-// nonEmpty keeps the values that are not empty.
-func nonEmpty(values ...string) []string {
-	kept := []string{}
-	for _, value := range values {
-		if value != "" {
-			kept = append(kept, value)
-		}
-	}
-	return kept
-}
-
-// withNote adds a note in brackets after a value, if there is one.
-func withNote(value, note string) string {
-	if note == "" {
-		return value
-	}
-	return value + " (" + note + ")"
-}
-
 // placeText is a part's path, with its container or image and any copies.
 func placeText(part hostreport.PartGroup) string {
 	text := part.Path + part.Copies()
@@ -230,12 +211,4 @@ func addressText(m hostreport.Machine) string {
 		list = append(list, address)
 	}
 	return strings.Join(list, ", ")
-}
-
-// upperFirst gives a phrase a capital first letter, to start a sentence.
-func upperFirst(words string) string {
-	if words == "" {
-		return words
-	}
-	return strings.ToUpper(words[:1]) + words[1:]
 }
