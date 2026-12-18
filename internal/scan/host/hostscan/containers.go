@@ -4,9 +4,8 @@ package hostscan
 // (host/containers).
 
 import (
-	"encoding/json"
-	"github.com/clavesight/clavesight/internal/subject"
 	"os"
+	"reflect"
 	"runtime"
 	"slices"
 	"sort"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -39,14 +39,11 @@ func mountContainers(report *hostreport.Report) (starts []string, mounted []cont
 }
 
 // renameMounted replaces the temporary mount folders in the report with the
-// containers' own places. The report is rewritten as text, so that every
-// mention changes.
+// containers' own places. Every string is looked at, so that every mention
+// changes, in the fields that are not saved too: later steps of the scan
+// read some of those.
 func renameMounted(report *hostreport.Report, mounted []containers.Mounted) {
 	if len(mounted) == 0 {
-		return
-	}
-	data, err := json.Marshal(report)
-	if err != nil {
 		return
 	}
 	pairs := []string{}
@@ -54,15 +51,63 @@ func renameMounted(report *hostreport.Report, mounted []containers.Mounted) {
 	for i := len(mounted) - 1; i >= 0; i-- {
 		pairs = append(pairs, mounted[i].Folder+"/", mounted[i].Path()+"/")
 	}
-	renamed := &hostreport.Report{}
-	if json.Unmarshal([]byte(strings.NewReplacer(pairs...).Replace(string(data))), renamed) != nil {
-		return
-	}
+	replaceStrings(reflect.ValueOf(report).Elem(), strings.NewReplacer(pairs...))
 	// The folders searched were "/" and the mounts: say just "/".
-	if renamed.DiskSearch != nil {
-		renamed.DiskSearch.Started = []string{"/"}
+	if report.DiskSearch != nil {
+		report.DiskSearch.Started = []string{"/"}
 	}
-	*report = *renamed
+}
+
+// replaceStrings applies replacer to every string value holds, however
+// deeply, changing them in place. value must be settable. Unexported fields
+// are left alone (the report has none of its own; time.Time's hold no
+// text).
+func replaceStrings(value reflect.Value, replacer *strings.Replacer) {
+	switch value.Kind() {
+	case reflect.String:
+		value.SetString(replacer.Replace(value.String()))
+	case reflect.Pointer:
+		if !value.IsNil() {
+			replaceStrings(value.Elem(), replacer)
+		}
+	case reflect.Interface:
+		if !value.IsNil() {
+			held := settableCopy(value.Elem())
+			replaceStrings(held, replacer)
+			value.Set(held)
+		}
+	case reflect.Struct:
+		for i := range value.NumField() {
+			if field := value.Field(i); field.CanSet() {
+				replaceStrings(field, replacer)
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		for i := range value.Len() {
+			replaceStrings(value.Index(i), replacer)
+		}
+	case reflect.Map:
+		if value.IsNil() {
+			return
+		}
+		// A map's keys and values cannot be changed where they are, and
+		// a key may change too: build the map again.
+		renamed := reflect.MakeMapWithSize(value.Type(), value.Len())
+		for entry := value.MapRange(); entry.Next(); {
+			key, held := settableCopy(entry.Key()), settableCopy(entry.Value())
+			replaceStrings(key, replacer)
+			replaceStrings(held, replacer)
+			renamed.SetMapIndex(key, held)
+		}
+		value.Set(renamed)
+	}
+}
+
+// settableCopy is a copy of value that can be changed.
+func settableCopy(value reflect.Value) reflect.Value {
+	copied := reflect.New(value.Type()).Elem()
+	copied.Set(value)
+	return copied
 }
 
 // findPaths are the files and folders of the report that may be in a
