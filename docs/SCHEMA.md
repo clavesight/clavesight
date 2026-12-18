@@ -9,7 +9,8 @@ If you only want to read a report, the [user guide](README.md) and
 [REPORTS.md](REPORTS.md) are the places to start. How the results file is
 used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environment-cbom).
 
-> **Draft.** The principles below are settled. The exact list of fields is not
+> **Draft.** This page describes format 3, which clavesight writes from
+> v0.7.0. The principles below are settled. The exact list of fields is not
 > yet written out as a formal schema, and a few fields do not follow the
 > principles yet; they are listed under [Known exceptions](#known-exceptions).
 > Both will be put right before the schema is called stable.
@@ -20,11 +21,12 @@ used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environme
 
 1. [The shape of the file](#the-shape-of-the-file)
 2. [The four kinds of record](#the-four-kinds-of-record)
-3. [The principles](#the-principles)
-4. [Changes over time](#changes-over-time)
-5. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
-6. [Known exceptions](#known-exceptions)
-7. [Open points](#open-points)
+3. [How values are written](#how-values-are-written)
+4. [The principles](#the-principles)
+5. [Changes over time](#changes-over-time)
+6. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
+7. [Known exceptions](#known-exceptions)
+8. [Open points](#open-points)
 
 ---
 
@@ -37,7 +39,7 @@ changed. Any tool that reads JSON can read it, with or without clavesight.
 Every record starts with the same few fields, followed by the report itself:
 
 ```json
-{"record":"server","format":2,"clavesight_version":"v0.6.1",
+{"record":"server","format":3,"clavesight_version":"v0.7.0",
  "saved_at":"2026-12-17T10:02:41Z","scanned_from":"scan-box",
  "machine_id":"5bba1bd9dde58877","machine_id_source":"system",
  "site":"london","server_report":{ ... }}
@@ -55,9 +57,7 @@ Every record starts with the same few fields, followed by the report itself:
 | `site` | the network the scan was made in, if the person scanning said (`-site`) |
 
 The report is in a field named for the kind: `server_report`, `client_report`
-or `host_report`. Times are RFC 3339 in UTC. Durations are numbers of seconds,
-in fields whose names end in `_seconds`. Every field name is lower case with
-underscores.
+or `host_report`.
 
 ---
 
@@ -68,7 +68,7 @@ underscores.
 | `server` | a scan of one server over the network | `server_report`: the same facts as `-report json` for a server, without its `verdicts` |
 | `client` | a client seen in listening mode | `client_report` |
 | `host` | a scan of the machine clavesight ran on (`clavesight host`) | `host_report` |
-| `error` | a target that could not be scanned | `target` (its `host` and `port`) and `error` |
+| `error` | a target that could not be scanned | `target` (its `host`, and its `port` as a number) and `error` |
 
 A failed scan is kept as a record of its own, so that a missing server shows up
 as missing instead of simply not being there.
@@ -85,6 +85,30 @@ treats these as the same thing, and keeps the newest as the current state
 - **A client:** its address, the port it connected to, the protocol (and for
   SSH, the client's banner), the machine it connected to, and the site.
 - **A machine:** its machine identifier and the site.
+
+---
+
+## How values are written
+
+These hold everywhere in a record of format 3.
+
+| Kind of value | How it is written | When it is not known |
+| --- | --- | --- |
+| Yes or no | `true` or `false` | `null`, which also means "does not apply" |
+| Port | a number: `443` | `null` |
+| Key size in bits | a number: `3072` | `null` (also for a thing with no key size) |
+| Count | a number | always written |
+| List | `[...]` | an empty list is `[]`, never `null` |
+| A part of a report, such as `tpm` or `ssh` | an object | `null` when there is none |
+| Text | a string | usually left out when empty |
+| Time | RFC 3339, in UTC | |
+| Duration | a number of seconds, in a field ending `_seconds` | |
+
+The difference between `false` and `null` matters. `"fips_mode":false` says
+that the scan looked and FIPS mode is off; `"fips_mode":null` says that it
+could not tell. A program should not treat the two alike.
+
+Every field name is lower case with underscores.
 
 ---
 
@@ -150,16 +174,32 @@ record for that thing. History is kept, and can be read.
 ## Changes over time
 
 A file written by one version of clavesight must be readable by all the later
-ones, and, as far as the facts go, the other way round too.
+ones.
+
+The other way round holds only within a format. An older clavesight can read
+newer records of a format it knows, but it cannot be relied on to read a later
+format. In particular, **v0.6.1 and earlier cannot read format 3**: they skip
+each such record with a warning that it "is not complete JSON", although
+nothing is wrong with the file. Upgrade the machine that reads the results
+before, or along with, the machines that write them.
 
 - **Fields are only added.** A field is not removed, renamed or given a new
   meaning in the same format. A reader ignores a field it does not know.
 - **The format number goes up** only when an older reader would get a record
-  wrong. Format 1 (every release up to v0.4.0) also kept the policy's verdicts
-  among the facts. Format 2 (v0.5.0 onwards) holds facts only. clavesight reads
-  every format.
-- **Reading a newer file** gives a warning, once, and the record is read as
-  well as it can be.
+  wrong:
+
+  | Format | Written by | What changed |
+  | --- | --- | --- |
+  | 1 | releases up to v0.4.0 | the first layout, which also kept the policy's verdicts among the facts |
+  | 2 | v0.5.0 to v0.6.1 | facts only |
+  | 3 | v0.7.0 onwards | ports and sizes are numbers, yes and no are `true` and `false`, and what is not known is `null` |
+
+- **clavesight reads every earlier format.** The older spellings, such as a
+  port written as text or `"yes"` for `true`, are read as they always were.
+  Records already in a file are not rewritten, so one file can hold several
+  formats, and a program reading it should check `format` on each line.
+- **Reading a field it does not know** gives a warning, once, and the rest of
+  the record is read.
 - **Every release is tested** against a results file written by each earlier
   release.
 
@@ -194,15 +234,13 @@ existing files stay readable, and they will be removed or corrected before the
 schema is called stable. A program reading the file should not rely on them.
 
 - **Readiness answers saved in a record:** `post_quantum` and `why` on a
-  machine's certificates, on its VPN connections and on the parts in
-  `pq_readiness`. They can be worked out again from the other facts in the
+  machine's certificates and on its VPN connections, and the whole of
+  `pq_readiness` (each part's answer and the machine's totals). They can be worked out again from the other facts in the
   record.
-- **Text that could be a number or a true or false:** `administrator`,
-  `fips_mode` and a few similar fields hold "yes" or "no". Ports in
-  `target` and `client` are text.
-- **Missing can mean false or zero:** many true or false and numeric fields are
-  left out when they are false or zero, so "false" and "not looked at" look the
-  same.
+  These answers are the words `"yes"`, `"no"` and `"unknown"`, not `true`,
+  `false` and `null`. `post_quantum` is `""` on a VPN connection with no peers.
+- **A number that can be left out:** the `serial` of an SSH certificate is
+  missing when it is zero.
 
 ---
 
@@ -213,8 +251,5 @@ Not yet decided:
 - A record has no identifier of its own, so a collector cannot recognise a
   record it has already received, and nothing ties together the records made
   by one run over many targets.
-- Whether the cleaned-up layout is a new format number (with older records
-  upgraded as they are read), and exactly how true, false and unknown are
-  written.
 - The judging code is inside the program. How a separate web page applies a
   policy to the records is to be decided.
