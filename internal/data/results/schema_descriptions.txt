@@ -427,6 +427,7 @@ upstream_version: The version its authors gave it, read from the file.
 path: Where the library file is.
 description: Extra text from the file.
 found_by: How it was found. {library folder|disk search|package}
+no_tls: Whether this copy of a TLS library has only its cryptography, without TLS.
 linked_by: The programs and modules that use this file, as their own files say.
 provider_folder: Where this OpenSSL loads its providers from.
 follows_fips_mode: Whether it switches to its FIPS provider when the system is in FIPS mode.

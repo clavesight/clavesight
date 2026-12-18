@@ -173,8 +173,9 @@ func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
 }
 
 // withoutTLS says whether a copy of a TLS library has only its cryptography.
+// Records from before the NoTLS field have only the description to go by.
 func withoutTLS(library hostreport.Library) bool {
-	return library.Description == libfiles.InsideNoTLS || library.Description == libfiles.WithoutLibssl
+	return library.NoTLS || library.Description == libfiles.InsideNoTLS || library.Description == libfiles.WithoutLibssl
 }
 
 // builtInName names a TLS library built into a program's file: "BoringSSL

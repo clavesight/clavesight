@@ -1960,6 +1960,10 @@
           "description": "The library's usual name, such as \"OpenSSL\".",
           "type": "string"
         },
+        "no_tls": {
+          "description": "Whether this copy of a TLS library has only its cryptography, without TLS.",
+          "type": "boolean"
+        },
         "not_from_package": {
           "description": "True when Clavesight could list packages and none owns this, so system updates do not reach it.",
           "type": "boolean"
@@ -2001,6 +2005,7 @@
         "found_by",
         "linked_by",
         "name",
+        "no_tls",
         "not_from_package",
         "package",
         "primitives"

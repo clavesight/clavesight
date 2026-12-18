@@ -281,7 +281,7 @@ func mayEmbed(path string) bool {
 // form.
 func diskLibrary(f libfiles.Found) hostreport.Library {
 	return hostreport.Library{
-		Name: f.Name, UpstreamVersion: f.Version, Path: f.Path, Description: f.Description,
+		Name: f.Name, UpstreamVersion: f.Version, Path: f.Path, Description: f.Description, NoTLS: f.NoTLS,
 		FoundBy: "disk search", Capabilities: orEmpty(f.Capabilities), Primitives: orEmpty(f.Primitives),
 	}
 }

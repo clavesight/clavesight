@@ -241,6 +241,11 @@ type Library struct {
 	Capabilities []string `json:"capabilities"`
 	Primitives   []string `json:"primitives"`
 
+	// NoTLS says that this copy of a TLS library has only its
+	// cryptography, so it takes no part in the TLS answer. Reports saved
+	// by 0.6.1 and earlier say it in Description only.
+	NoTLS bool `json:"no_tls"`
+
 	// LinkedBy are the programs, and modules such as Python's _ssl, that
 	// use this library file, directly or through other libraries, as
 	// their files say (package linking). Libraries opened while a

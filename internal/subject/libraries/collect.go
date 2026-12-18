@@ -39,6 +39,7 @@ func (Finder) Collect(report *hostreport.Report, root string, work subject.Works
 			UpstreamVersion: f.Version,
 			Path:            f.Path,
 			Description:     f.Description,
+			NoTLS:           f.NoTLS,
 			FoundBy:         "library folder",
 			Capabilities:    f.Capabilities,
 			Primitives:      f.Primitives,

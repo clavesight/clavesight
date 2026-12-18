@@ -242,7 +242,7 @@ func (m *builtInMarks) found(path string, chromium bool) []Found {
 	if m.openSSLDir && len(m.openSSL) > 0 {
 		library := Found{Name: "OpenSSL", Version: oldest(m.openSSL), Path: path, Description: InsideProgram}
 		if !m.tls {
-			library.Description = InsideNoTLS
+			library.Description, library.NoTLS = InsideNoTLS, true
 		}
 		library.Capabilities, library.Primitives = details(library.Name, library.Version, nil)
 		result = append(result, library)

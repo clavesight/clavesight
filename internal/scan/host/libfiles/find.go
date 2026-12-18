@@ -31,6 +31,10 @@ type Found struct {
 	// Enterprise Linux 9 - OpenSSL FIPS Provider", or "FIPS build".
 	Description string
 
+	// NoTLS: this copy of a TLS library has only its cryptography.
+	// Description says why.
+	NoTLS bool
+
 	// Capabilities and Primitives: see details in registry.go.
 	Capabilities []string
 	Primitives   []string
@@ -239,7 +243,7 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 		result.FollowsFIPSMode = result.ModulesDir != "" && bytes.Contains(contents, []byte(kernelFIPSSwitch))
 	}
 	if lacksLibssl(path) {
-		result.Description = WithoutLibssl
+		result.Description, result.NoTLS = WithoutLibssl, true
 		result.Capabilities = slices.DeleteFunc(result.Capabilities, func(c string) bool { return c == "TLS 1.3" })
 	}
 	return result, true, nil

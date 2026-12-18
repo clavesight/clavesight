@@ -56,7 +56,7 @@ func TestBuiltInOpenSSL(t *testing.T) {
 	data := "\x7fELF OPENSSLDIR: \"/etc/ssl\"\x00OpenSSL 1.0.2k-fips  26 Jan 2017\x00"
 	os.WriteFile(path, []byte(data), 0o755)
 	found, err := IdentifyBuiltIn(path, true)
-	if err != nil || len(found) != 1 || found[0].Version != "1.0.2k" || found[0].Description != InsideNoTLS {
+	if err != nil || len(found) != 1 || found[0].Version != "1.0.2k" || found[0].Description != InsideNoTLS || !found[0].NoTLS {
 		t.Errorf("%v %+v", err, found)
 	}
 	// A version without the build text is only a mention.
