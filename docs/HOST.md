@@ -10,6 +10,7 @@ you ask for them with [`-probe-services`](HOST-SERVICES.md).
 
 ## Contents
 
+- [The host pages](#the-host-pages)
 - [Quick start](#quick-start)
 - [Run it as administrator](#run-it-as-administrator)
 - [Scan many machines](#scan-many-machines)
@@ -20,6 +21,18 @@ you ask for them with [`-probe-services`](HOST-SERVICES.md).
 - [Limits](#limits)
 - [Reference](#reference)
 - [Next](#next)
+
+## The host pages
+
+This page covers running the scan. Five more pages explain what it finds:
+
+| Section of the report | Read |
+| --- | --- |
+| TLS and SSH software, Java, Windows' own TLS | [TLS libraries, Java and Windows](HOST-SOFTWARE.md) |
+| SSH server, client and the keys that can log in | [SSH](HOST-SSH.md) |
+| Services' settings, and listening services | [Services](HOST-SERVICES.md) |
+| Certificates, trusted authorities and signing keys | [Certificates and keys](HOST-CERTIFICATES.md) |
+| VPN, disk encryption and the security chip (TPM) | [VPN and disks](HOST-VPN-DISK.md) |
 
 ## Quick start
 
@@ -170,14 +183,8 @@ who it is:
 Each section starts with a sentence saying what it covers. Verdicts from your
 [security policy](POLICIES.md) appear beside each finding.
 
-| Section | Read more |
-| --- | --- |
-| Disk search: what was searched, ignored or unreadable | [above](#choose-what-is-searched) |
-| TLS and SSH software, Java, Windows' own TLS | [TLS libraries, Java and Windows](HOST-SOFTWARE.md) |
-| SSH server, client and the keys that can log in | [SSH](HOST-SSH.md) |
-| Services' settings, and listening services | [Services](HOST-SERVICES.md) |
-| Certificates, trusted authorities and signing keys | [Certificates and keys](HOST-CERTIFICATES.md) |
-| VPN, disk encryption and the security chip (TPM) | [VPN and disks](HOST-VPN-DISK.md) |
+The report has a section for each kind of finding. [The host pages](#the-host-pages)
+explain each one.
 
 The report starts with the machine's name and ID, operating system,
 addresses, and whether FIPS mode (a US government security setting) is on.
