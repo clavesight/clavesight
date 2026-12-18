@@ -1,8 +1,10 @@
 package results
 
 import (
+	"context"
 	"os/exec"
 	"regexp"
+	"time"
 )
 
 // platformUUID finds the line "IOPlatformUUID" = "…" in ioreg's output.
@@ -12,7 +14,9 @@ var platformUUID = regexp.MustCompile(`"IOPlatformUUID"\s*=\s*"([^"]+)"`)
 // Information as "Hardware UUID"), read with the built-in ioreg tool. It
 // returns "" if it cannot be read.
 func systemMachineID() string {
-	output, err := exec.Command("/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice").Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice").Output()
 	if err != nil {
 		return ""
 	}

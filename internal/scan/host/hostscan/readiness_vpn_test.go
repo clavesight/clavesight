@@ -49,10 +49,7 @@ func TestReadinessVPNSoftwareInUse(t *testing.T) {
 		{Name: "strongSwan", Version: "5.9.13", Program: "/usr/lib/ipsec/charon"},
 		{Name: "Libreswan", Version: "5.4.2", Program: "/usr/libexec/ipsec/pluto"},
 	}}
-	parts := []readinessPart{}
-	for _, part := range stackParts(vpnSubject(t), report) {
-		parts = append(parts, part)
-	}
+	parts := stackParts(vpnSubject(t), report)
 	parts[0].Use, parts[1].Use = hostreport.UseNotSeen, hostreport.UseRunning
 	if got := overall(reportParts(parts), "VPN", true); got != hostreport.ReadyYes {
 		t.Errorf("complete: %s", got)

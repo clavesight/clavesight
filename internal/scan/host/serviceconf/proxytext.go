@@ -48,7 +48,7 @@ var traefikFiles = []string{
 var traefikFolders = []string{"/etc/traefik/dynamic", "/etc/traefik/conf.d", "/etc/traefik/config", "/usr/local/etc/traefik/dynamic"}
 
 var (
-	traefikRule     = regexp.MustCompile("Host(?:SNI)?\\(([^)]*)\\)")
+	traefikRule     = regexp.MustCompile(`Host(?:SNI)?\(([^)]*)\)`)
 	quoted          = regexp.MustCompile("[`\"']([^`\"']+)[`\"']")
 	traefikAddress  = regexp.MustCompile(`(?m)^\s*"?address"?\s*[:=]\s*["']?([^"'\s]*)["']?`)
 	traefikProvider = regexp.MustCompile(`(?m)^\s*"?(?:directory|filename)"?\s*[:=]\s*["']?(/[^"'\s]+)["']?`)

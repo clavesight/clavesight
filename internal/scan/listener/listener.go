@@ -244,7 +244,7 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 }
 
 // newReport starts the report on one client.
-func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Policy) *netreport.Client {
+func newReport(listeningOn string, client net.Addr) *netreport.Client {
 	report := &netreport.Client{
 		Mode:        "client",
 		ListeningOn: listeningOn,
@@ -260,7 +260,7 @@ func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Polic
 // faultReport is the report on a client whose reading hit a fault in the
 // scanner: it says so, and listening goes on.
 func faultReport(listeningOn string, client net.Addr, securityPolicy *policy.Policy, fault error) *netreport.Client {
-	report := newReport(listeningOn, client, securityPolicy)
+	report := newReport(listeningOn, client)
 	report.Problems = append(report.Problems, fault.Error())
 	report.Verdicts = securityPolicy.JudgeClient(report)
 	return report
@@ -268,7 +268,7 @@ func faultReport(listeningOn string, client net.Addr, securityPolicy *policy.Pol
 
 // handleClient reads one client and builds its report.
 func handleClient(conn net.Conn, listeningOn string, listeningPort string, options Options) *netreport.Client {
-	report := newReport(listeningOn, conn.RemoteAddr(), options.Policy)
+	report := newReport(listeningOn, conn.RemoteAddr())
 	// Whichever way this returns, say how much was read.
 	defer func() { report.Coverage = clientCoverage(report, options.Timeout) }()
 
@@ -445,7 +445,7 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 			continue
 		}
 
-		report := newReport(conn.LocalAddr().String(), client, options.Policy)
+		report := newReport(conn.LocalAddr().String(), client)
 		report.Protocol = listener.Name()
 		report.ProtocolDetection = how
 		var reply []byte

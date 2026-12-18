@@ -49,7 +49,7 @@ func submit(command []byte, include uint32) ([]byte, error) {
 	params := struct{ version, flags uint32 }{2, include}
 	var context uintptr
 	if result, _, _ := contextCreate.Call(uintptr(unsafe.Pointer(&params)), uintptr(unsafe.Pointer(&context))); result != 0 {
-		return nil, fmt.Errorf("Windows' TPM service refused (0x%08x)", result)
+		return nil, fmt.Errorf("the TPM service of Windows refused (0x%08x)", result)
 	}
 	defer contextClose.Call(context)
 
@@ -60,7 +60,7 @@ func submit(command []byte, include uint32) ([]byte, error) {
 		uintptr(unsafe.Pointer(&command[0])), uintptr(len(command)),
 		uintptr(unsafe.Pointer(&reply[0])), uintptr(unsafe.Pointer(&size)))
 	if result != 0 || size > uint32(len(reply)) {
-		return nil, fmt.Errorf("Windows' TPM service could not send the command (0x%08x)", result)
+		return nil, fmt.Errorf("the TPM service of Windows could not send the command (0x%08x)", result)
 	}
 	return reply[:size], nil
 }

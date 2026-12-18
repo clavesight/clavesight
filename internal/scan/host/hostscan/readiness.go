@@ -66,7 +66,7 @@ func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	// used, until applyUse has looked.
 	var parts []readinessPart
 	for _, finder := range list.All().Finders { // the finders: the libraries, the Java installations, Bouncy Castle in Java archives, .NET Framework programs, Go programs
-		parts = append(parts, finderParts(finder, report)...)
+		parts = append(parts, stackParts(finder, report)...)
 	}
 
 	// The subjects whose parts count with the stacks (SChannel, the .NET
@@ -228,24 +228,10 @@ func fixes(parts []hostreport.PQPart, complete bool) []string {
 	return hostreport.FixKinds(needed)
 }
 
-// stackParts gives the readiness parts of a host subject that is Stacked
-// (none for one that is not).
-func stackParts(s subject.Host, report *hostreport.Report) []readinessPart {
-	stacked, ok := s.(subject.Stacked)
-	if !ok {
-		return nil
-	}
-	parts := []readinessPart{}
-	for _, part := range stacked.Stacks(report) {
-		parts = append(parts, readinessPart{PQPart: part.PQPart, usedFile: part.File, usedFolder: part.Folder})
-	}
-	return parts
-}
-
-// finderParts gives the readiness parts of a finder that is Stacked (none for
-// one that is not).
-func finderParts(finder subject.Finder, report *hostreport.Report) []readinessPart {
-	stacked, ok := finder.(subject.Stacked)
+// stackParts gives the readiness parts of a host subject or finder that is
+// Stacked (none for one that is not).
+func stackParts(source any, report *hostreport.Report) []readinessPart {
+	stacked, ok := source.(subject.Stacked)
 	if !ok {
 		return nil
 	}

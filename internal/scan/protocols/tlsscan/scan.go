@@ -176,28 +176,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 
 	if !supported[tlsreport.VersionTLS10] && !supported[tlsreport.VersionTLS11] && !supported[tlsreport.VersionTLS12] && !supported[tlsreport.VersionTLS13] && s.blocked == nil {
 		s.incomplete = coverage.Add(s.incomplete, coverage.NoHandshake)
-		if s.Datagram {
-			s.addProblem("the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
-				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
-		} else if s.unrecognizedName {
-			s.addProblem("the server refused every handshake with an \"unrecognized name\" alert: it needs a server name it knows. " +
-				"Scanning by IP address sends none, so give the name with -sni NAME")
-		} else if plain, httpsOnly := s.plainOrHTTPSOnly(); plain {
-			s.addProblem(PlainHTTPProblem)
-		} else if httpsOnly {
-			s.addProblem("the server did not accept any TLS handshake, yet its web server says this port is for HTTPS: " +
-				"it may need a server name (-sni NAME), a client certificate, or settings Clavesight does not offer")
-		} else if s.plainText {
-			s.addProblem(fmt.Sprintf("the server answered with text, not TLS (%q): it starts in plain text, so choose "+
-				"the protocol with -protocol NAME (such as smtp)", s.plainStart))
-		} else if s.sawSilence {
-			s.addProblem("the server did not accept any TLS handshake, and did not answer in time: it may be slow " +
-				"(a mail server looking up this address, for example), so try a longer wait, such as -timeout 30s. If it is a service " +
-				"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with -protocol NAME (such as smtp)")
-		} else {
-			s.addProblem("the server did not accept any TLS handshake. If it is a service that starts in plain text " +
-				"(mail, LDAP, RDP and so on), choose the protocol with -protocol NAME (such as smtp)")
-		}
+		s.addProblem(s.noHandshakeProblem())
 	}
 
 	if s.plainText && !(supported[tlsreport.VersionTLS10] || supported[tlsreport.VersionTLS11] ||
@@ -269,13 +248,83 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		report.SignatureSchemes.TLS12 = s.scanTLS12SignatureSchemes(certificates)
 	}
 
-	// Step 5: certificates. One ordinary connection catches the
-	// certificate of TLS 1.3-only servers.
+	// Step 5: certificates.
+	standard, standardWorked := s.readCertificates(report, certificates, supported)
+
+	// Step 6: session features (JSON and CBOM only).
+	if s.blocked == nil {
+		report.SessionFeatures = s.scanSessionFeatures(newestLegacy, versionAnswers[newestLegacy], report.CipherSuites, standard, standardWorked)
+	}
+
+	// General notes about what this tool can and cannot see.
+	report.Notes = append(report.Notes,
+		"The line under each cipher suite list says whether the order is the server's own preference or only the order Clavesight offered them in.",
+		"Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.",
+		"SSL 2.0 and SSL 3.0 are not tested.")
+
+	if len(s.unanswered) > 0 {
+		// The readiness answer is "unknown" for these, not "no".
+		s.addProblem(tlsreport.UnansweredPostQuantum + " (" + strings.Join(s.unanswered, ", ") +
+			" got no answer, though the server answered other offers; its result may be incomplete)")
+	}
+	// DTLS 1.3 certificates are encrypted.
+	if s.Datagram && len(report.Certificates) == 0 && supported[tlsreport.VersionTLS13] {
+		s.incomplete = coverage.Add(s.incomplete, coverage.CertificateNotRead)
+	}
+	if len(s.unanswered) > 0 {
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
+	}
+	if s.blocked != nil {
+		s.incomplete = coverage.Add(s.incomplete, coverage.Blocked)
+	}
+	report.Incomplete = s.incomplete
+	report.AnsweredWithAlert = s.sawAlert
+	report.Problems = s.problems
+	if report.Problems == nil {
+		report.Problems = []string{}
+	}
+	return report
+}
+
+// noHandshakeProblem says why the server may have accepted no handshake at
+// all.
+func (s *Scanner) noHandshakeProblem() string {
+	plain, httpsOnly := false, false
+	if !s.Datagram && !s.unrecognizedName {
+		plain, httpsOnly = s.plainOrHTTPSOnly()
+	}
+	switch {
+	case s.Datagram:
+		return "the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
+			"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)"
+	case s.unrecognizedName:
+		return "the server refused every handshake with an \"unrecognized name\" alert: it needs a server name it knows. " +
+			"Scanning by IP address sends none, so give the name with -sni NAME"
+	case plain:
+		return PlainHTTPProblem
+	case httpsOnly:
+		return "the server did not accept any TLS handshake, yet its web server says this port is for HTTPS: " +
+			"it may need a server name (-sni NAME), a client certificate, or settings Clavesight does not offer"
+	case s.plainText:
+		return fmt.Sprintf("the server answered with text, not TLS (%q): it starts in plain text, so choose "+
+			"the protocol with -protocol NAME (such as smtp)", s.plainStart)
+	case s.sawSilence:
+		return "the server did not accept any TLS handshake, and did not answer in time: it may be slow " +
+			"(a mail server looking up this address, for example), so try a longer wait, such as -timeout 30s. If it is a service " +
+			"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with -protocol NAME (such as smtp)"
+	}
+	return "the server did not accept any TLS handshake. If it is a service that starts in plain text " +
+		"(mail, LDAP, RDP and so on), choose the protocol with -protocol NAME (such as smtp)"
+}
+
+// readCertificates adds the server's certificates to the report: those the
+// cipher suite scan collected, and those of one ordinary connection, which
+// catches the certificate of a server that has only TLS 1.3. It gives that
+// connection's state, and whether it worked (for the session features).
+func (s *Scanner) readCertificates(report *tlsreport.Report, certificates *certificateCollection, supported map[uint16]bool) (standard tls.ConnectionState, standardWorked bool) {
 	var chain []*x509.Certificate
 	var version uint16
 	var err error
-	var standard tls.ConnectionState // the ordinary connection, also used in step 6
-	standardWorked := false
 	if s.Datagram {
 		// Certificates of DTLS 1.2 and older came with the cipher suite
 		// scan. DTLS 1.3's are encrypted, so they are not read.
@@ -316,40 +365,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		}
 		s.addProblem(message + ": " + err.Error())
 	}
-
-	// Step 6: session features (JSON and CBOM only).
-	if s.blocked == nil {
-		report.SessionFeatures = s.scanSessionFeatures(newestLegacy, versionAnswers[newestLegacy], report.CipherSuites, standard, standardWorked)
-	}
-
-	// General notes about what this tool can and cannot see.
-	report.Notes = append(report.Notes,
-		"The line under each cipher suite list says whether the order is the server's own preference or only the order Clavesight offered them in.",
-		"Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.",
-		"SSL 2.0 and SSL 3.0 are not tested.")
-
-	if len(s.unanswered) > 0 {
-		// The readiness answer is "unknown" for these, not "no".
-		s.addProblem(tlsreport.UnansweredPostQuantum + " (" + strings.Join(s.unanswered, ", ") +
-			" got no answer, though the server answered other offers; its result may be incomplete)")
-	}
-	// DTLS 1.3 certificates are encrypted.
-	if s.Datagram && len(report.Certificates) == 0 && supported[tlsreport.VersionTLS13] {
-		s.incomplete = coverage.Add(s.incomplete, coverage.CertificateNotRead)
-	}
-	if len(s.unanswered) > 0 {
-		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
-	}
-	if s.blocked != nil {
-		s.incomplete = coverage.Add(s.incomplete, coverage.Blocked)
-	}
-	report.Incomplete = s.incomplete
-	report.AnsweredWithAlert = s.sawAlert
-	report.Problems = s.problems
-	if report.Problems == nil {
-		report.Problems = []string{}
-	}
-	return report
+	return standard, standardWorked
 }
 
 // ---------------------------------------------------------------------------
