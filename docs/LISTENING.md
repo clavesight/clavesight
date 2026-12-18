@@ -143,7 +143,12 @@ These are worth knowing before you rely on an answer.
 - **One connection is one sample.** A client may offer something else to
   another server, or retry with older settings after a failure.
 - **Certificate checking is not tested.** Clavesight sends no certificate.
-- **Clients are handled one at a time.** Others wait their turn.
+- **Clients are handled one at a time.** Others wait their turn, and a silent
+  one can hold them up for a few seconds longer than `-timeout`.
+- **Anyone who can reach the port adds results.** Each connection, or UDP
+  packet, becomes a record. With `-count 0` the results file grows for as long
+  as they keep coming, and with a set `-count` strangers use it up. Listen only
+  where you trust the network.
 - **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
   ManageSieve, IRC, LMTP and XMPP server-to-server.
 - **Some detail is hidden or skipped.** With Encrypted Client Hello you see
