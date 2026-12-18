@@ -16,6 +16,13 @@ package serviceconf
 // The folder is the one Tomcat was started with (catalina.base), found from
 // its command line. Not read: values set from system properties
 // (port="${https.port}"), and Tomcat's embedded form in Spring Boot.
+//
+// A keystore a Certificate names (certificateKeystoreFile, or the older
+// keystoreFile on the Connector) gives its certificates' names too. The
+// password written beside it (certificateKeystorePassword,
+// certificateKeyPassword or keystorePass) opens that keystore, as in
+// jetty.go; it is not kept. A password given as ${property} is not known, so
+// that keystore stays closed.
 
 import (
 	"bytes"
@@ -42,11 +49,12 @@ func TomcatPorts(root, home string) []WebPort {
 	if err != nil || data == nil {
 		return nil
 	}
-	return tomcatPorts(data)
+	return tomcatPorts(root, home, data)
 }
 
-// tomcatPorts reads the text of a server.xml.
-func tomcatPorts(data []byte) []WebPort {
+// tomcatPorts reads the text of a server.xml; the keystores it names are
+// opened from root, a relative name being under home.
+func tomcatPorts(root, home string, data []byte) []WebPort {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = false // server.xml may use entities of its own
 	decoder.Entity = xml.HTMLEntity
@@ -69,6 +77,14 @@ func tomcatPorts(data []byte) []WebPort {
 				if err == nil && port > 0 && port < 65536 && strings.EqualFold(attribute(element, "SSLEnabled"), "true") {
 					result = append(result, WebPort{Port: port, Names: []string{}, Skipped: []string{}})
 					current = &result[len(result)-1]
+					// The older way: the keystore is set on the Connector.
+					current.Add(tomcatKeystore(root, home, attribute(element, "keystoreFile"),
+						attribute(element, "keystorePass"), attribute(element, "keyPass")))
+				}
+			case "Certificate":
+				if current != nil {
+					current.Add(tomcatKeystore(root, home, attribute(element, "certificateKeystoreFile"),
+						attribute(element, "certificateKeystorePassword"), attribute(element, "certificateKeyPassword")))
 				}
 			case "SSLHostConfig":
 				if current != nil {
@@ -93,4 +109,24 @@ func attribute(element xml.StartElement, name string) string {
 		}
 	}
 	return ""
+}
+
+// tomcatKeystore gives the names in the keystore a Certificate or Connector
+// names, nil if it names none. The two passwords are the ones written for
+// it; one given as ${property} is left out.
+func tomcatKeystore(root, home, file, storePassword, keyPassword string) []string {
+	file = strings.TrimPrefix(strings.TrimSpace(file), "file:")
+	if file == "" || strings.Contains(file, "${") {
+		return nil
+	}
+	if !path.IsAbs(file) {
+		file = path.Join(home, file)
+	}
+	var passwords []string
+	for _, password := range []string{storePassword, keyPassword} {
+		if password != "" && !strings.Contains(password, "${") && !contains(passwords, password) {
+			passwords = append(passwords, password)
+		}
+	}
+	return keystoreNames(root, file, passwords)
 }
