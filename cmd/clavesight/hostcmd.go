@@ -53,7 +53,7 @@ func hostCommand(args []string) int {
 		fmt.Fprintln(os.Stderr, "packages, FIPS mode, crypto policy, OpenSSL settings and Java; on Windows also")
 		fmt.Fprintln(os.Stderr, "SChannel's settings, Windows' cryptography and installed programs. It")
 		fmt.Fprintln(os.Stderr, "also searches all local disks for bundled copies and programs, which can take")
-		fmt.Fprintln(os.Stderr, "minutes: leave large data folders out with -skip-path.")
+		fmt.Fprintln(os.Stderr, "minutes: leave large data folders out with -skip-path FOLDER.")
 		fmt.Fprintln(os.Stderr)
 		fmt.Fprintln(os.Stderr, "Flags:")
 		flags.PrintDefaults()

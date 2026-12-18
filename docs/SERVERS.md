@@ -151,7 +151,7 @@ summary to read first: what is already good, then what needs to change.
 
 Most protocols are detected automatically. Where detection relies only
 on the port number, or the server uses an unusual port, give
-`-protocol`.
+`-protocol` and a name from the table, such as `-protocol smtp`.
 
 | What | `-protocol` | Detected automatically |
 | --- | --- | --- |
@@ -426,7 +426,7 @@ post-quantum status). On the web page each target links to its full report
 further down. A target that could not be scanned has a row saying why, and
 no report. While the scans run, a line on standard error says which have
 finished. For the readiness of a whole environment over time, save the
-results (they are saved to `clavesight.jsonl` anyway) and use `-from` instead (see the
+results (they are saved to `clavesight.jsonl` anyway) and use `-from clavesight.jsonl` instead (see the
 [post-quantum readiness report](REPORTS.md#post-quantum-readiness-report)).
 
 ### From nmap

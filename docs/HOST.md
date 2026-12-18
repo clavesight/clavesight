@@ -1405,7 +1405,7 @@ resources, and that Envoy gets from a control plane; HAProxy rules that use
 pattern files (`-f`); a Caddyfile for one site written without braces, a whole
 site on one line, and Caddy's JSON configuration. Caddy obtains its
 certificates by itself, so its Caddyfile is the one place its sites are
-named. For a server on another machine, give the name with `-sni`.
+named. For a server on another machine, give the name with `-sni NAME`.
 
 TLS versions and cipher suites are classified by the policy, and those that
 do not comply are listed under the table. Certificates are judged in their

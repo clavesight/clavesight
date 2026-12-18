@@ -220,12 +220,12 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 		// A protocol that cannot be told from others by connecting
 		// (OpenVPN) is tried first on its usual port.
 		report.Protocol = list.All().CarrierOnProbePort(options.Port).Protocol()
-		report.ProtocolDetection = "guessed from the port number; use -protocol to override"
+		report.ProtocolDetection = "guessed from the port number; use -protocol NAME to override"
 	case (options.Protocol == ProtocolAuto || options.Protocol == "") && list.All().ScannableOnUDPPort(options.Port) != nil:
 		// A protocol that runs over UDP (IKE) cannot be detected by
 		// connecting, so go by the port number.
 		report.Protocol = list.All().ScannableOnUDPPort(options.Port).Protocol()
-		report.ProtocolDetection = "guessed from the port number (" + strings.ToUpper(report.Protocol) + " uses UDP); use -protocol to override"
+		report.ProtocolDetection = "guessed from the port number (" + strings.ToUpper(report.Protocol) + " uses UDP); use -protocol NAME to override"
 	case options.Protocol == ProtocolAuto || options.Protocol == "":
 		protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
 		switch {
@@ -233,7 +233,7 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 			// Nothing answers over TCP, and this is a port that a
 			// protocol over UDP (DTLS) usually uses.
 			protocol, startTLS = list.All().CarrierOnFallbackPort(options.Port).Protocol(), ""
-			how = "guessed from the port number (nothing answers over TCP, and this is a usual " + strings.ToUpper(protocol) + " port); use -protocol to override"
+			how = "guessed from the port number (nothing answers over TCP, and this is a usual " + strings.ToUpper(protocol) + " port); use -protocol NAME to override"
 		case err != nil:
 			return err
 		}
@@ -270,7 +270,7 @@ func guessedByProbePort(options Options) bool {
 // failure.
 func scanWithoutGuess(report *netreport.Server, options Options, address string, first error) error {
 	tried := list.All().CarrierOnProbePort(options.Port).Protocol()
-	const hint = "an OpenVPN server that uses tls-auth or tls-crypt answers only when given its key (-openvpn-key)"
+	const hint = "an OpenVPN server that uses tls-auth or tls-crypt answers only when given its key (-openvpn-key FILE)"
 
 	protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
 	if err != nil {
@@ -489,10 +489,10 @@ func classifyGreeting(buffer []byte, port string) (string, string, string, error
 		// Some VNC servers (x11vnc) wait before greeting, in case the client
 		// is a web browser.
 		if scannable := list.All().ScannableOnPort(port); scannable != nil {
-			return scannable.Protocol(), "", "guessed from the port number; use -protocol to override", nil
+			return scannable.Protocol(), "", "guessed from the port number; use -protocol NAME to override", nil
 		}
 		if hint, found := portHints[port]; found {
-			return ProtocolTLS, hint, "guessed from the port number; use -protocol to override", nil
+			return ProtocolTLS, hint, "guessed from the port number; use -protocol NAME to override", nil
 		}
 		return ProtocolTLS, "", silentDetection, nil
 	case strings.HasPrefix(greeting, sshreport.RefusalGreeting):
@@ -524,7 +524,7 @@ func classifyGreeting(buffer []byte, port string) (string, string, string, error
 	case strings.HasPrefix(upper, "NOTICE ") || (strings.HasPrefix(greeting, ":") && strings.Contains(upper, " NOTICE ")):
 		return ProtocolTLS, starttls.IRC, fromGreeting, nil
 	}
-	return "", "", "", fmt.Errorf("the server sent an unrecognised plain-text greeting %q: choose the protocol with -protocol", firstLine)
+	return "", "", "", fmt.Errorf("the server sent an unrecognised plain-text greeting %q: choose the protocol with -protocol NAME (such as smtp)", firstLine)
 }
 
 // isMySQL says whether a greeting is from MySQL or MariaDB.

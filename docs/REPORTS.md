@@ -17,7 +17,7 @@ Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.
 ```
 
 With `-targets` or `-listen` there is one line for each server or client. To
-print the full report as well, add `-report` (see below); the result is
+print the full report as well, add `-report FORMAT` (see below); the result is
 saved all the same. `-save none` saves nothing, and `-save -` writes the
 results to standard output as JSON Lines, for another program to read, with
 the summary on standard error.
@@ -267,7 +267,7 @@ private, link-local and shared (100.64.0.0/10) addresses, names with no dot,
 and `.local` names. A report then names the machine, as in
 `10.0.0.5:443 on laptop1`.
 
-Name the network with `-site` (or `site=` on a line of a targets file), and
+Name the network with `-site NAME` (or `site=` on a line of a targets file), and
 scans from every machine at that site are put together:
 
 ```sh
@@ -306,7 +306,7 @@ M1.c2 is its second certificate), so that people can talk about one entry.
 The references stay with their rows when you sort or filter the table.
 
 To see the full report of one server, client or machine in the file, as a
-scan of it would have printed it, add `-target` and its name (not to be
+scan of it would have printed it, add `-target NAME` (not to be
 confused with `-targets`, the list of servers to scan):
 
 ```sh

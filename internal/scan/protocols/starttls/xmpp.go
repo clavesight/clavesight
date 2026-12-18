@@ -26,7 +26,7 @@ import (
 // With serverToServer we speak as another server rather than a client.
 func negotiateXMPP(conn net.Conn, reader *bufio.Reader, domain string, serverToServer bool) error {
 	if domain == "" {
-		return errors.New("XMPP needs a domain name: scan by host name, or give one with -sni")
+		return errors.New("XMPP needs a domain name: scan by host name, or give one with -sni DOMAIN")
 	}
 	if strings.ContainsAny(domain, "'<>&\"") {
 		return fmt.Errorf("%q is not a valid domain name", domain)

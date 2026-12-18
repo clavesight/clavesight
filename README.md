@@ -86,11 +86,11 @@ READY       127.0.0.1:14443 at demo on dev  [TLS]
   Materials), for one scan or for a whole environment.
 - **Scale:** scan a list of targets, or turn the output of `nmap` into one (ports that
   can misbehave when probed, such as printers, are left out for you to review). Keep the
-  results in one history file, label networks with `-site`, and produce the
+  results in one history file, label networks with `-site NAME`, and produce the
   readiness report as text, Markdown, HTML or CSV.
 - **Your own policy:** the built-in policy fails classical public-key
   cryptography (RSA, ECDSA, elliptic curves) and passes hybrids with ML-KEM.
-  Print it with `-write-policy`, edit it, and classify with `-policy`.
+  Print it with `-write-policy`, edit it, and classify with `-policy FILE`.
 - **One file, nothing to install:** a single program of about 19 MB with no
   database and no runtime files. It runs from a USB stick or a file share, on
   Linux, Windows and FreeBSD.

@@ -62,7 +62,7 @@ clavesight usually works out what a client speaks. Some clients need a hint:
 | TLS, such as a browser | nothing |
 | SSH | nothing |
 | LDAP, RDP, PostgreSQL, SQL Server, XMPP | nothing |
-| SMTP, IMAP, POP3, FTP, MySQL | listen on the usual port (25 or 587, 143, 110, 21, 3306), or add `-protocol` |
+| SMTP, IMAP, POP3, FTP, MySQL | listen on the usual port (25 or 587, 143, 110, 21, 3306), or add `-protocol` and its name, such as `-protocol smtp` |
 | IKE (IPsec VPN), over UDP | listen on port 500 or 4500, or add `-protocol ike` |
 
 ```sh
@@ -138,7 +138,7 @@ upgrade that client.
 - **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
   ManageSieve, IRC, LMTP and XMPP server-to-server.
 - **A silent client on an unusual port is taken to be SSH.** If it is not,
-  add `-protocol`.
+  give its protocol, such as `-protocol smtp`.
 
 ## Reference
 

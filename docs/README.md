@@ -87,7 +87,7 @@ C library (glibc). It may then refuse to start on an older distribution,
 or on one using a different C library, such as Alpine. The only
 difference in use is that host names are looked up with ordinary DNS
 and the hosts file. Names known only through LDAP/SSSD or mDNS (`.local`)
-are not found; scan those by IP address, with `-sni` for the name.
+are not found; scan those by IP address, with `-sni NAME` for the name.
 
 On Windows, in PowerShell, set it first: `$env:CGO_ENABLED=0`, then
 `go build -o clavesight.exe ./cmd/clavesight`.
@@ -190,10 +190,10 @@ These are the known causes:
   only when given the right server name (SNI) or ALPN protocol, or only
   when the first message is the one they expect. When every handshake is
   refused with an "unrecognized name" alert, the report says so: give the
-  name with `-sni`. A server that is slow to answer is waited for, up to
+  name with `-sni NAME`. A server that is slow to answer is waited for, up to
   30 seconds a reply, and the report says it was slow; a mail server that
   greets late is found out and scanned as mail, though such a scan can
-  take a minute. A server slower than that needs a longer `-timeout`.
+  take a minute. A server slower than that needs a longer wait, such as `-timeout 30s`.
 - **The server wants a login first.** Some VPN servers ignore every client
   that has not already logged in over another connection, so their UDP
   port shows no answer.
@@ -227,7 +227,7 @@ What to do about it:
   example `openssl s_client`) before relying on its absence. A missing
   post-quantum group is the case that matters most.
 - **Scan again before trusting a surprising result,** after a few minutes'
-  wait, and with `-sni` or `-protocol` if you know what the server is.
+  wait, and with `-sni NAME` or `-protocol NAME` if you know what the server is.
 
 clavesight has been tried against the products listed in
 [PROTOCOLS.md](PROTOCOLS.md); a server of a kind not listed there may behave

@@ -181,22 +181,22 @@ func (s *Scanner) Scan() *tlsreport.Report {
 				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
 		} else if s.unrecognizedName {
 			s.addProblem("the server refused every handshake with an \"unrecognized name\" alert: it needs a server name it knows. " +
-				"Scanning by IP address sends none, so give the name with -sni")
+				"Scanning by IP address sends none, so give the name with -sni NAME")
 		} else if plain, httpsOnly := s.plainOrHTTPSOnly(); plain {
 			s.addProblem(PlainHTTPProblem)
 		} else if httpsOnly {
 			s.addProblem("the server did not accept any TLS handshake, yet its web server says this port is for HTTPS: " +
-				"it may need a server name (-sni), a client certificate, or settings clavesight does not offer")
+				"it may need a server name (-sni NAME), a client certificate, or settings clavesight does not offer")
 		} else if s.plainText {
 			s.addProblem(fmt.Sprintf("the server answered with text, not TLS (%q): it starts in plain text, so choose "+
-				"the protocol with -protocol", s.plainStart))
+				"the protocol with -protocol NAME (such as smtp)", s.plainStart))
 		} else if s.sawSilence {
 			s.addProblem("the server did not accept any TLS handshake, and did not answer in time: it may be slow " +
-				"(a mail server looking up this address, for example), so try a longer -timeout. If it is a service " +
-				"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with -protocol")
+				"(a mail server looking up this address, for example), so try a longer wait, such as -timeout 30s. If it is a service " +
+				"that starts in plain text (mail, LDAP, RDP and so on), choose the protocol with -protocol NAME (such as smtp)")
 		} else {
 			s.addProblem("the server did not accept any TLS handshake. If it is a service that starts in plain text " +
-				"(mail, LDAP, RDP and so on), choose the protocol with -protocol")
+				"(mail, LDAP, RDP and so on), choose the protocol with -protocol NAME (such as smtp)")
 		}
 	}
 
@@ -433,7 +433,7 @@ func (s *Scanner) trySlow() bool {
 		s.Timeout = usual
 		return false
 	}
-	s.slowNote = fmt.Sprintf("the server was slow to answer, so the scan waited up to %s for each reply (%s was not enough): use -timeout to set this", slow, usual)
+	s.slowNote = fmt.Sprintf("the server was slow to answer, so the scan waited up to %s for each reply (%s was not enough): use -timeout TIME (such as 30s) to set this", slow, usual)
 	return true
 }
 

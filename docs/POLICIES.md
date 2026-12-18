@@ -330,7 +330,7 @@ These rules catch mistakes:
 
 To find rules in your policy that do nothing, such as a misspelt name that
 the warnings above let through, check it against a results file (one written
-with `-save`):
+with `-save FILE`):
 
 ```sh
 clavesight -policy my-policy.json -check-policy results.jsonl
