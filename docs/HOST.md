@@ -220,6 +220,10 @@ listed with the programs to **restart**.
 - **Stopped containers and virtual machines are only partly covered.** See
   [containers](#containers).
 - **macOS libraries and packages are not read.**
+- **A large machine may scan more slowly.** A scan asks Go, the language
+  Clavesight is written in, to keep its memory under 256 MiB. It can use more
+  when it needs to, but then spends more time freeing memory. To raise the
+  figure, set `GOMEMLIMIT`, for example `GOMEMLIMIT=1GiB clavesight host`.
 
 ## Reference
 

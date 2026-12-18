@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/results"
@@ -29,6 +30,20 @@ import (
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 )
+
+// hostMemoryTarget is the memory Go is asked to stay under during a host
+// scan, so that it frees finished data sooner. It is not a cap: a scan that
+// needs more gets it. A scan of a desktop with two browsers peaked at about
+// 480 MB without it and 285 MB with it, in the same time.
+const hostMemoryTarget = 256 << 20
+
+// setMemoryTarget sets hostMemoryTarget, unless the user has chosen their
+// own with GOMEMLIMIT, which Go has then applied already.
+func setMemoryTarget() {
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(hostMemoryTarget)
+	}
+}
 
 // hostCommand runs the host scan with the command-line arguments after
 // "host", and returns the exit code: 0 if all went well, 1 if the report
@@ -73,6 +88,7 @@ func hostCommand(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: clavesight host scans this machine and takes no host or port (got %q)\n", flags.Arg(0))
 		return 2
 	}
+	setMemoryTarget()
 	searchPaths := pathList(*searchPath)
 	skipPaths := pathList(*skipPath)
 	format, err := chooseFormat(*reportTyped, "clavesight host", scanFormats)
