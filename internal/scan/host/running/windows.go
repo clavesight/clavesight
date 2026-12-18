@@ -43,7 +43,11 @@ func Read() (Result, error) {
 		}
 		files, err := modules(pid)
 		if err != nil || len(files) == 0 {
-			if elevated && errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+			// Windows refuses even an administrator the files of its
+			// protected programs: with "access denied", or, for those it
+			// isolates from the rest of the system (LsaIso.exe, of
+			// Credential Guard), with "invalid access to memory location".
+			if elevated && (errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_NOACCESS)) {
 				result.Protected++
 			} else if !errors.Is(err, windows.ERROR_INVALID_PARAMETER) { // it has ended
 				result.Hidden++
