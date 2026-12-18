@@ -11,9 +11,8 @@ used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environme
 
 > **Draft.** This page describes format 3, which clavesight writes from
 > v0.7.0. The principles below are settled. The exact list of fields is not
-> yet written out as a formal schema, and a few fields do not follow the
-> principles yet; they are listed under [Known exceptions](#known-exceptions).
-> Both will be put right before the schema is called stable.
+> yet written out as a formal schema; that will be done before the schema is
+> called stable.
 
 ---
 
@@ -25,8 +24,7 @@ used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environme
 4. [The principles](#the-principles)
 5. [Changes over time](#changes-over-time)
 6. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
-7. [Known exceptions](#known-exceptions)
-8. [Open points](#open-points)
+7. [Open points](#open-points)
 
 ---
 
@@ -224,16 +222,6 @@ before, or along with, the machines that write them.
   They never hold passwords or private keys, but an attacker would still find
   them useful. clavesight creates its own results file readable by its owner
   only; a central store deserves the same care.
-
----
-
-## Known exceptions
-
-This breaks the rules above. It will be corrected before the schema is called
-stable.
-
-- **A number that can be left out:** the `serial` of an SSH certificate is
-  missing when it is zero.
 
 ---
 

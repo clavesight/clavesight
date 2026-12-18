@@ -449,7 +449,7 @@ type SSHHostCertificate struct {
 	Curve   string      `json:"curve,omitempty"`
 
 	KeyID       string   `json:"key_id,omitempty"`
-	Serial      uint64   `json:"serial,omitempty"`
+	Serial      uint64   `json:"serial"`
 	Principals  []string `json:"principals"`
 	ValidAfter  string   `json:"valid_after,omitempty"`
 	ValidBefore string   `json:"valid_before,omitempty"`

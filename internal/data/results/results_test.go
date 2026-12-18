@@ -350,3 +350,36 @@ func nilList(path string, v reflect.Value) string {
 	}
 	return ""
 }
+
+// TestNumbersAreAlwaysWritten: format 3 writes every number and yes or no,
+// so that a missing one never has to be read as 0 or false (docs/SCHEMA.md).
+func TestNumbersAreAlwaysWritten(t *testing.T) {
+	seen := map[reflect.Type]bool{}
+	var walk func(reflect.Type)
+	walk = func(kind reflect.Type) {
+		switch kind.Kind() {
+		case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
+			walk(kind.Elem())
+		case reflect.Struct:
+			if seen[kind] {
+				return
+			}
+			seen[kind] = true
+			for i := 0; i < kind.NumField(); i++ {
+				field := kind.Field(i)
+				name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+				if !field.IsExported() || name == "-" {
+					continue
+				}
+				value := field.Type.Kind()
+				number := value >= reflect.Bool && value <= reflect.Float64
+				// format is left out only by releases that had no formats.
+				if number && strings.Contains(options, "omitempty") && !(kind == reflect.TypeOf(Record{}) && name == "format") {
+					t.Errorf("%s.%s can be left out of a record", kind.Name(), field.Name)
+				}
+				walk(field.Type)
+			}
+		}
+	}
+	walk(reflect.TypeOf(Record{}))
+}
