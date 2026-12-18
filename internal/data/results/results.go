@@ -58,6 +58,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -110,6 +111,15 @@ type Record struct {
 	// ("v0.5.0", or "dev ..." for a development build). Empty in records
 	// written before it was added.
 	ClavesightVersion string `json:"clavesight_version,omitempty"`
+
+	// RecordID tells this record from every other, so that one received
+	// twice can be recognised. RunID is shared by the records of one run of
+	// clavesight: a list of targets, a host scan or a listening session.
+	// Both are UUIDs, made here by the clavesight that writes the record,
+	// and empty in records written before they were added. They identify;
+	// they prove nothing about who sent a record.
+	RecordID string `json:"record_id,omitempty"`
+	RunID    string `json:"run_id,omitempty"`
 
 	// SavedAt is when the record was written.
 	SavedAt time.Time `json:"saved_at"`
@@ -178,16 +188,23 @@ func NewErrorRecord(host, port string, err error, from Origin, site string) Reco
 	return record
 }
 
+// runID is this run's RunID: one for as long as the program runs.
+var runID = uuid.NewV7().String()
+
 func newRecord(kind string, from Origin, site string) Record {
 	return Record{
 		Kind:              kind,
 		Format:            CurrentFormat,
 		ClavesightVersion: version.String(),
-		SavedAt:           time.Now().UTC().Truncate(time.Second),
-		ScannedFrom:       from.Name,
-		MachineID:         from.ID,
-		MachineIDSource:   from.IDSource,
-		Site:              strings.TrimSpace(site),
+		// Version 7 sorts roughly by time, which suits a database's
+		// index. Nothing here relies on that order.
+		RecordID:        uuid.NewV7().String(),
+		RunID:           runID,
+		SavedAt:         time.Now().UTC().Truncate(time.Second),
+		ScannedFrom:     from.Name,
+		MachineID:       from.ID,
+		MachineIDSource: from.IDSource,
+		Site:            strings.TrimSpace(site),
 	}
 }
 

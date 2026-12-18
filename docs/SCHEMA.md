@@ -40,7 +40,9 @@ Every record starts with the same few fields, followed by the report itself:
 {"record":"server","format":3,"clavesight_version":"v0.7.0",
  "saved_at":"2026-12-17T10:02:41Z","scanned_from":"scan-box",
  "machine_id":"5bba1bd9dde58877","machine_id_source":"system",
- "site":"london","server_report":{ ... }}
+ "site":"london",
+ "record_id":"019a2f6e-8c1d-7b42-9a3e-5d0c2f7b1e64",
+ "run_id":"019a2f6e-8a90-7c15-b7d2-4e91a6c03f28","server_report":{ ... }}
 ```
 
 (Shown on several lines to be readable; in the file it is one line.)
@@ -50,6 +52,8 @@ Every record starts with the same few fields, followed by the report itself:
 | `record` | the kind of record: `server`, `client`, `host` or `error` |
 | `format` | the version of the record's layout (see [Changes over time](#changes-over-time)); a record with none is format 1 |
 | `clavesight_version` | the version of clavesight that wrote it |
+| `record_id` | a UUID that tells this record from every other |
+| `run_id` | a UUID shared by the records of one run of clavesight: a list of targets, one host scan or one listening session |
 | `saved_at` | when it was written, in UTC (this is the clock of the machine that scanned) |
 | `scanned_from`, `machine_id`, `machine_id_source` | the machine clavesight ran on, and where its identifier came from (`system`, `mac`, `hostname` or `option`; the first is the most dependable) |
 | `site` | the network the scan was made in, if the person scanning said (`-site`) |
@@ -83,6 +87,16 @@ treats these as the same thing, and keeps the newest as the current state
 - **A client:** its address, the port it connected to, the protocol (and for
   SSH, the client's banner), the machine it connected to, and the site.
 - **A machine:** its machine identifier and the site.
+
+### Who says what
+
+clavesight makes `record_id` and `run_id` itself, when it writes the record,
+so it needs no server to ask. They are never renumbered. They tell records
+apart but prove nothing, as anyone who can write a record can choose them.
+
+`saved_at` is the scanning machine's claim about the time, and that machine's
+clock may be wrong. A central store should record for itself when a record
+arrived and who sent it.
 
 ---
 
@@ -209,6 +223,9 @@ before, or along with, the machines that write them.
   searching: `record`, `format`, `saved_at`, `machine_id`, `site`, and the
   name of the server or machine. A newer clavesight adds fields; if you keep
   the line, you lose nothing when it does.
+- **Recognise a record you already have** by its `record_id`. Keep the first
+  copy, and report it if a later one differs. Records written before the IDs
+  were added have none.
 - **Do not reject a record because of a field you do not know.** Store it.
 - **Judge on reading,** with the policy you want, as clavesight does. The
   records hold no verdicts to copy.
@@ -229,8 +246,7 @@ before, or along with, the machines that write them.
 
 Not yet decided:
 
-- A record has no identifier of its own, so a collector cannot recognise a
-  record it has already received, and nothing ties together the records made
-  by one run over many targets.
+- `run_id` ties a run's records together, but a record does not say how many
+  targets the run had, so a missing one cannot be detected.
 - The judging code is inside the program. How a separate web page applies a
   policy to the records is to be decided.

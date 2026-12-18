@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -382,4 +383,34 @@ func TestNumbersAreAlwaysWritten(t *testing.T) {
 		}
 	}
 	walk(reflect.TypeOf(Record{}))
+}
+
+// TestRecordAndRunIDs: each record has its own ID, the records of one run
+// share a run ID, and both come back from the file.
+func TestRecordAndRunIDs(t *testing.T) {
+	first := NewHostRecord(&hostreport.Report{Mode: "host"}, laptop, "")
+	second := NewHostRecord(&hostreport.Report{Mode: "host"}, laptop, "")
+	for _, id := range []string{first.RecordID, first.RunID} {
+		if _, err := uuid.Parse(id); err != nil {
+			t.Errorf("%q is not a UUID: %v", id, err)
+		}
+	}
+	if first.RecordID == second.RecordID {
+		t.Error("two records have one record ID")
+	}
+	if first.RunID != second.RunID {
+		t.Error("two records of one run have different run IDs")
+	}
+
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	if err := Append(path, first); err != nil {
+		t.Fatal(err)
+	}
+	read, warnings, err := Read(path)
+	if err != nil || len(warnings) != 0 || len(read) != 1 {
+		t.Fatalf("read %d records, warnings %v, error %v", len(read), warnings, err)
+	}
+	if read[0].RecordID != first.RecordID || read[0].RunID != first.RunID {
+		t.Errorf("read back %q and %q", read[0].RecordID, read[0].RunID)
+	}
 }
