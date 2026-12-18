@@ -93,6 +93,10 @@ certificate. Each shows:
 | Linux, FreeBSD | the usual certificate folders, Let's Encrypt, and files named in services' settings |
 | Windows | the Personal, Web Hosting and Remote Desktop stores, for the machine and users whose profile is loaded |
 
+Certificates of authorities are not listed here, as the trust stores cover
+them. One is listed if its private key is kept next to it, because many
+self-signed server certificates are marked as authorities.
+
 A service that is set up but stopped shows as "not running". A settings file
 that names a certificate or key file that does not exist is reported as a
 problem.
