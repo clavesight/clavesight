@@ -165,7 +165,6 @@ func DescribeIn(read *certificates.Result, now time.Time, container string) (des
 			issuer := entry.Chain[0].PublicKey
 			entry.IssuerKey = &issuer
 		}
-		entry.PostQuantum, entry.Why = postQuantumAnswer(entry)
 		described = append(described, entry)
 		signs = append(signs, entrySigns)
 	}

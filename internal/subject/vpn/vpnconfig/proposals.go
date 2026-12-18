@@ -93,6 +93,16 @@ func IsMLKEM(id int) bool { return id >= 35 && id <= 37 }
 // additionalRound matches strongSwan's "keN_name".
 var additionalRound = regexp.MustCompile(`^ke([1-7])_(.+)$`)
 
+// ParseProposals parses an IKE proposals value the way the named software
+// reads it ("strongSwan" or "Libreswan"). ipsec.conf's final "!", which
+// means "no default proposals", is not part of a proposal.
+func ParseProposals(software, value string) []Proposal {
+	if software == "Libreswan" {
+		return ParseLibreswan(value)
+	}
+	return ParseStrongSwan(strings.TrimSuffix(value, "!"))
+}
+
 // ParseStrongSwan reads a strongSwan proposals value ("aes256-sha256-
 // ecp256-ke1_mlkem768, default"). A trailing "!" (ipsec.conf's "use only
 // these") is removed by the caller.

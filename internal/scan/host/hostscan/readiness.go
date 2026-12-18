@@ -56,6 +56,12 @@ func AssessSaved(report *hostreport.Report) {
 // Assess works out the readiness summary from a report.
 func Assess(report *hostreport.Report) *hostreport.PQReadiness {
 	r := &hostreport.PQReadiness{}
+	// The entries' own answers first, as the parts below repeat them.
+	for _, s := range list.All().Hosts {
+		if answering, ok := s.(subject.Answering); ok {
+			answering.AnswerEntries(report)
+		}
+	}
 	// The parts are gathered with the files that tell whether they are
 	// used, until applyUse has looked.
 	var parts []readinessPart

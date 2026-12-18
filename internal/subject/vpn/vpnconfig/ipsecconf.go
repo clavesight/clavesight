@@ -83,12 +83,9 @@ func ReadIPsecConf(root, path, software string) *IPsecConfResult {
 		if esp, _ := get("esp"); esp != "" {
 			connection.ESPProposals = []string{esp}
 		}
+		connection.Parsed = ParseProposals(software, connection.Proposals)
 		if software == "strongSwan" {
-			strict := strings.HasSuffix(connection.Proposals, "!")
-			connection.Parsed = ParseStrongSwan(strings.TrimSuffix(connection.Proposals, "!"))
-			connection.AddsDefault = connection.Proposals != "" && !strict
-		} else {
-			connection.Parsed = ParseLibreswan(connection.Proposals)
+			connection.AddsDefault = connection.Proposals != "" && !strings.HasSuffix(connection.Proposals, "!")
 		}
 		result.Connections = append(result.Connections, connection)
 	}

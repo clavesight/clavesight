@@ -229,16 +229,9 @@ before, or along with, the machines that write them.
 
 ## Known exceptions
 
-These fields break the principles above. They are kept for now so that
-existing files stay readable, and they will be removed or corrected before the
-schema is called stable. A program reading the file should not rely on them.
+This breaks the rules above. It will be corrected before the schema is called
+stable.
 
-- **Readiness answers saved in a record:** `post_quantum` and `why` on a
-  machine's certificates and on its VPN connections, and the whole of
-  `pq_readiness` (each part's answer and the machine's totals). They can be worked out again from the other facts in the
-  record.
-  These answers are the words `"yes"`, `"no"` and `"unknown"`, not `true`,
-  `false` and `null`. `post_quantum` is `""` on a VPN connection with no peers.
 - **A number that can be left out:** the `serial` of an SSH certificate is
   missing when it is zero.
 

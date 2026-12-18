@@ -74,6 +74,7 @@ conn old
 	}
 	report := &hostreport.Report{FIPSMode: scalar.No}
 	collectVPN(report, root)
+	Subject{}.AnswerEntries(report)
 	if report.VPN == nil {
 		t.Fatal("no VPN settings found")
 	}
@@ -98,6 +99,7 @@ conn old
 	// In FIPS mode, Libreswan refuses ML-KEM; strongSwan does not.
 	report = &hostreport.Report{FIPSMode: scalar.Yes}
 	collectVPN(report, root)
+	Subject{}.AnswerEntries(report)
 	for _, part := range vpnParts(report.VPN) {
 		switch part.What {
 		case "Libreswan connection pq":
@@ -116,6 +118,7 @@ conn old
 	for version, answer := range map[string]string{"5.4.2-1.el10_3": hostreport.ReadyYes, "5.4.1-1.fc43": hostreport.ReadyNo, "4.12_4": hostreport.ReadyNo, "1:5.5.0-1": hostreport.ReadyYes} {
 		report = &hostreport.Report{FIPSMode: scalar.No, Packages: []hostreport.Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
 		collectVPN(report, root)
+		Subject{}.AnswerEntries(report)
 		for _, part := range vpnParts(report.VPN) {
 			if part.What == "Libreswan connection pq" && part.PostQuantum != answer {
 				t.Errorf("Libreswan %s: %s (%s), want %s", version, part.PostQuantum, part.Why, answer)

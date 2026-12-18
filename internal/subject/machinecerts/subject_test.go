@@ -69,7 +69,7 @@ func TestMachineCertificateAnswers(t *testing.T) {
 		Certificates: []certificates.Own{own(pqLeaf), own(mixedLeaf), own(classicLeaf), own(selfSigned)},
 	}
 	got := map[string]hostreport.MachineCertificate{}
-	for _, c := range describe(read, time.Now()) {
+	for _, c := range answered(describe(read, time.Now())) {
 		got[hostreport.ShortName(c.Subject)] = c
 	}
 	for name, want := range map[string]string{
@@ -89,15 +89,15 @@ func TestMachineCertificateAnswers(t *testing.T) {
 	// An issuer missing from the machine's stores: the chain is
 	// incomplete, so even an all-post-quantum certificate is not "yes".
 	read = &certificates.Result{Certificates: []certificates.Own{own(orphan)}}
-	c := describe(read, time.Now())[0]
+	c := answered(describe(read, time.Now()))[0]
 	if c.ChainComplete || c.PostQuantum != hostreport.ReadyPartly {
 		t.Errorf("orphan: complete %v answer %q (%s)", c.ChainComplete, c.PostQuantum, c.Why)
 	}
 
 	// Classification: expired ones are not judged, and the findings
 	// name the certificate.
-	report := &hostreport.Report{Certificates: describe(&certificates.Result{
-		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now())}
+	report := &hostreport.Report{Certificates: answered(describe(&certificates.Result{
+		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now()))}
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	leaf := report.Certificates[0].SHA256Fingerprint
 	if class(report, hostreport.PartMachineKey, leaf) == "" || class(report, hostreport.PartMachineSignature, leaf) == "" {
@@ -126,4 +126,11 @@ func describe(read *certificates.Result, now time.Time) []hostreport.MachineCert
 // class is the classification a report's verdicts give an item.
 func class(report *hostreport.Report, part, item string) string {
 	return report.Verdicts.Of(part, item).Classification
+}
+
+// answered gives described certificates their answers, as the readiness
+// assessment does.
+func answered(certificates []hostreport.MachineCertificate) []hostreport.MachineCertificate {
+	machinecerts.Subject{}.AnswerEntries(&hostreport.Report{Certificates: certificates})
+	return certificates
 }

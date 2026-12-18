@@ -118,6 +118,15 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	}
 }
 
+// AnswerEntries gives each certificate its post-quantum answer
+// (subject.Answering).
+func (Subject) AnswerEntries(report *hostreport.Report) {
+	for i := range report.Certificates {
+		c := &report.Certificates[i]
+		c.PostQuantum, c.Why = postQuantumAnswer(*c)
+	}
+}
+
 // Readiness gives the certificates' entries in the readiness summary.
 // Expired ones are not counted.
 func (Subject) Readiness(report *hostreport.Report) []hostreport.PQPart {

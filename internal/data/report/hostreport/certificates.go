@@ -62,9 +62,10 @@ type MachineCertificate struct {
 
 	// PostQuantum is ReadyYes, ReadyPartly, ReadyNo or ReadyUnknown for
 	// the key, the signature and the chain together; Why says what it is
-	// made of.
-	PostQuantum string `json:"post_quantum"`
-	Why         string `json:"why"`
+	// made of. Both are worked out from the fields above, and records
+	// leave them out (Report.Facts).
+	PostQuantum string `json:"post_quantum,omitempty"`
+	Why         string `json:"why,omitempty"`
 }
 
 // CertificateService is a service configured to use a certificate.

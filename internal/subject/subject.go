@@ -512,6 +512,14 @@ type Stacked interface {
 	Stacks(report *hostreport.Report) []StackPart
 }
 
+// Answering is a host subject whose report entries carry a post-quantum
+// answer of their own (a certificate, a VPN connection). Records hold the
+// entries' facts without the answers, so the readiness assessment has the
+// subject work them out, after a scan and again when a record is read.
+type Answering interface {
+	AnswerEntries(report *hostreport.Report)
+}
+
 // StackPart is a readiness part, and the file whose use means the part is in
 // use (see the machine's "IN USE BY" column). A part with no File is a
 // setting, which always counts.

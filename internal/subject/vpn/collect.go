@@ -48,8 +48,6 @@ func collectVPN(report *hostreport.Report, root string) {
 		return
 	}
 	vpn := &hostreport.VPNSettings{IPsec: []hostreport.IPsecConnection{}, WireGuard: []hostreport.WireGuardTunnel{}}
-	fips := report.FIPSMode.IsYes()
-	libreswan, _ := packageVersion(report, libreswanSoftware.pkg)
 
 	connections := []vpnconfig.IKEConnection{}
 	for _, path := range []string{"/etc/swanctl/swanctl.conf", "/etc/strongswan/swanctl/swanctl.conf", "/usr/local/etc/swanctl/swanctl.conf"} {
@@ -74,7 +72,7 @@ func collectVPN(report *hostreport.Report, root string) {
 		}
 	}
 	for _, c := range connections {
-		vpn.IPsec = append(vpn.IPsec, describeIPsec(c, fips, libreswan))
+		vpn.IPsec = append(vpn.IPsec, describeIPsec(c))
 	}
 
 	wireGuard := vpnconfig.ReadWireGuard(root)
@@ -91,8 +89,9 @@ func collectVPN(report *hostreport.Report, root string) {
 	}
 }
 
-// describeIPsec turns a connection into its report entry and answer.
-func describeIPsec(c vpnconfig.IKEConnection, fips bool, libreswan string) hostreport.IPsecConnection {
+// describeIPsec turns a connection into its report entry (its answer comes
+// from answerIPsec).
+func describeIPsec(c vpnconfig.IKEConnection) hostreport.IPsecConnection {
 	entry := hostreport.IPsecConnection{Software: c.Software, Name: c.Name, File: c.File, IKEVersion: c.IKEVersion,
 		Proposals: c.Proposals, AddsDefault: c.AddsDefault, ESPProposals: c.ESPProposals, KeyExchange: []ikereport.AlgorithmReport{}}
 	if c.Proposals != "" {
@@ -102,11 +101,20 @@ func describeIPsec(c vpnconfig.IKEConnection, fips bool, libreswan string) hostr
 		id, _ := vpnconfig.KeyExchangeID(name)
 		entry.KeyExchange = append(entry.KeyExchange, ikereport.DescribeKeyExchange(id))
 	}
+	return entry
+}
+
+// answerIPsec fills in an entry's answer and fix, from what the entry
+// records: its proposals are parsed again as they were when it was read.
+func answerIPsec(entry *hostreport.IPsecConnection, fips bool, libreswan string) {
+	c := vpnconfig.IKEConnection{Software: entry.Software, IKEVersion: entry.IKEVersion,
+		Proposals: entry.Proposals, AddsDefault: entry.AddsDefault,
+		Parsed: vpnconfig.ParseProposals(entry.Software, entry.Proposals)}
 	entry.PostQuantum, entry.Why = ipsecAnswer(c, fips, libreswan)
+	entry.Fix = ""
 	if entry.PostQuantum == hostreport.ReadyNo {
 		entry.Fix = ipsecFix(c, fips, libreswan)
 	}
-	return entry
 }
 
 // ipsecAnswer works out whether a connection's key exchange always
@@ -184,25 +192,31 @@ func wireGuardFix(answer string) string {
 	return ""
 }
 
-// describeWireGuard turns a tunnel into its report entry and answer.
+// describeWireGuard turns a tunnel into its report entry (its answer comes
+// from answerWireGuard).
 func describeWireGuard(t vpnconfig.WireGuardTunnel) hostreport.WireGuardTunnel {
-	entry := hostreport.WireGuardTunnel{Name: t.Name, File: t.File, Source: t.Source, Peers: t.Peers,
+	return hostreport.WireGuardTunnel{Name: t.Name, File: t.File, Source: t.Source, Peers: t.Peers,
 		PeersWithPresharedKey: t.WithPresharedKey, PeersKeyElsewhere: t.PresharedKeyUnknown,
 		KeyExchange: []hostreport.Algorithm{{Name: "X25519", Primitives: []string{"X25519"}}}}
-	without := t.Peers - t.WithPresharedKey - t.PresharedKeyUnknown
+}
+
+// answerWireGuard fills in a tunnel's answer, from its peer counts. A
+// tunnel with no peers carries no traffic, and has no answer.
+func answerWireGuard(entry *hostreport.WireGuardTunnel) {
+	without := entry.Peers - entry.PeersWithPresharedKey - entry.PeersKeyElsewhere
+	entry.PostQuantum = ""
 	switch {
-	case t.Peers == 0:
+	case entry.Peers == 0:
 		entry.Why = "no peers"
-	case without == 0 && t.PresharedKeyUnknown == 0:
+	case without == 0 && entry.PeersKeyElsewhere == 0:
 		entry.PostQuantum, entry.Why = hostreport.ReadyYes, "every peer has a pre-shared key, which is mixed into X25519's keys"
 	case without == 0:
-		entry.PostQuantum, entry.Why = hostreport.ReadyUnknown, "the pre-shared key of "+wording.Count(t.PresharedKeyUnknown, "peer")+" is kept outside the file"
-	case without == t.Peers:
+		entry.PostQuantum, entry.Why = hostreport.ReadyUnknown, "the pre-shared key of "+wording.Count(entry.PeersKeyElsewhere, "peer")+" is kept outside the file"
+	case without == entry.Peers:
 		entry.PostQuantum, entry.Why = hostreport.ReadyNo, "no pre-shared key, so X25519 alone protects the traffic"
 	default:
-		entry.PostQuantum, entry.Why = hostreport.ReadyNo, "no pre-shared key on "+strconv.Itoa(without)+" of "+wording.Count(t.Peers, "peer")+": X25519 alone protects their traffic"
+		entry.PostQuantum, entry.Why = hostreport.ReadyNo, "no pre-shared key on "+strconv.Itoa(without)+" of "+wording.Count(entry.Peers, "peer")+": X25519 alone protects their traffic"
 	}
-	return entry
 }
 
 // versionBelow says whether a version ("5.4.1") is older than the one

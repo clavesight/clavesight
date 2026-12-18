@@ -2,6 +2,7 @@ package hostreport
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"slices"
 	"strings"
 	"time"
 
@@ -895,9 +896,30 @@ func (i TPM) String() string {
 func (r *Report) Facts() *Report {
 	facts := *r
 	facts.Verdicts = nil
-	// The readiness answer is worked out again from the facts.
+	// The readiness answers, the machine's and each entry's, are worked
+	// out again from the facts. Lists are copied before they are blanked,
+	// so that the report itself keeps its answers.
 	if facts.ReadinessFacts != nil {
 		facts.PQReadiness = nil
+		facts.Certificates = slices.Clone(r.Certificates)
+		for i := range facts.Certificates {
+			c := &facts.Certificates[i]
+			c.PostQuantum, c.Why = "", ""
+		}
+		if r.VPN != nil {
+			vpn := *r.VPN
+			vpn.IPsec = slices.Clone(vpn.IPsec)
+			for i := range vpn.IPsec {
+				c := &vpn.IPsec[i]
+				c.PostQuantum, c.Why, c.Fix = "", "", ""
+			}
+			vpn.WireGuard = slices.Clone(vpn.WireGuard)
+			for i := range vpn.WireGuard {
+				t := &vpn.WireGuard[i]
+				t.PostQuantum, t.Why = "", ""
+			}
+			facts.VPN = &vpn
+		}
 	}
 	return &facts
 }

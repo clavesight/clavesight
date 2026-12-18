@@ -80,6 +80,21 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
+// AnswerEntries gives each connection and tunnel its post-quantum answer
+// (subject.Answering).
+func (Subject) AnswerEntries(report *hostreport.Report) {
+	if report.VPN == nil {
+		return
+	}
+	libreswan, _ := packageVersion(report, libreswanSoftware.pkg)
+	for i := range report.VPN.IPsec {
+		answerIPsec(&report.VPN.IPsec[i], report.FIPSMode.IsYes(), libreswan)
+	}
+	for i := range report.VPN.WireGuard {
+		answerWireGuard(&report.VPN.WireGuard[i])
+	}
+}
+
 // Stacks gives the software found, each with whether it can do ML-KEM, and
 // a part for each connection and tunnel, and each file that could not be
 // read. The software is asked for whether or not any settings were found.

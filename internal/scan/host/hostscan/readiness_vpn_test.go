@@ -15,7 +15,8 @@ import (
 func TestReadinessVPNSoftware(t *testing.T) {
 	old := hostreport.VPNProgram{Name: "strongSwan", Version: "5.9.13", Program: "/usr/lib/ipsec/charon"}
 	current := hostreport.VPNProgram{Name: "Libreswan", Version: "5.4.2", Program: "/usr/libexec/ipsec/pluto"}
-	ready := hostreport.IPsecConnection{Software: "Libreswan", Name: "pq", File: "/etc/ipsec.conf", PostQuantum: hostreport.ReadyYes, Why: "requires ML-KEM-768"}
+	ready := hostreport.IPsecConnection{Software: "Libreswan", Name: "pq", File: "/etc/ipsec.conf",
+		IKEVersion: "IKEv2", Proposals: "aes_gcm256-sha2_256-dh19;addke1=ml_kem_768"}
 
 	tests := []struct {
 		name     string
