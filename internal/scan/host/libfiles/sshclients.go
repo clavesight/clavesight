@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // InsideSSHClient is the description of these.
@@ -114,11 +116,11 @@ func IdentifySSHClient(path string) (result Found, found bool, err error) {
 			return Found{}, false, nil
 		}
 		microsoft := bytes.Contains(contents, []byte("OpenSSH_for_Windows_"))
-		if !microsoft || AtLeast(result.Version, 10, 0, 0) {
-			if AtLeast(result.Version, 9, 9, 0) {
+		if !microsoft || vercmp.AtLeast(result.Version, 10, 0, 0) {
+			if vercmp.AtLeast(result.Version, 9, 9, 0) {
 				result.Capabilities = append(result.Capabilities, "ML-KEM")
 			}
-			if AtLeast(result.Version, 9, 0, 0) {
+			if vercmp.AtLeast(result.Version, 9, 0, 0) {
 				result.Capabilities = append(result.Capabilities, "sntrup761")
 			}
 		}

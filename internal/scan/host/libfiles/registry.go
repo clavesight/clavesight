@@ -18,8 +18,8 @@ package libfiles
 import (
 	"bytes"
 	"regexp"
-	"strconv"
-	"strings"
+
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // libraryInfo describes one library: how to recognise its file and how to
@@ -244,13 +244,10 @@ func details(name, version string, contents []byte) (capabilities, primitives []
 	if capabilities, primitives, ok := detailsFromFile(name, contents); ok {
 		return capabilities, primitives
 	}
-	major, minor, patch, ok := versionNumbers(version)
-	if !ok {
+	if !vercmp.Readable(version) {
 		return []string{}, []string{}
 	}
-	atLeast := func(a, b, c int) bool {
-		return major > a || (major == a && (minor > b || (minor == b && patch >= c)))
-	}
+	atLeast := func(a, b, c int) bool { return vercmp.AtLeast(version, a, b, c) }
 
 	capabilities = []string{}
 	switch name {
@@ -261,7 +258,7 @@ func details(name, version string, contents []byte) (capabilities, primitives []
 		switch {
 		case !atLeast(1, 1, 0):
 			primitives = []string{primitiveOpenSSL10}
-		case major == 1:
+		case vercmp.Before(version, 2):
 			primitives = []string{primitiveOpenSSL11}
 		case !atLeast(3, 5, 0):
 			capabilities = append(capabilities, "providers")
@@ -329,39 +326,6 @@ func details(name, version string, contents []byte) (capabilities, primitives []
 		primitives = []string{}
 	}
 	return capabilities, primitives
-}
-
-// AtLeast says whether a version ("3.5.9", "3.110") is at least
-// major.minor.patch. An unreadable version is not.
-func AtLeast(version string, major, minor, patch int) bool {
-	a, b, c, ok := versionNumbers(version)
-	if !ok {
-		return false
-	}
-	return a > major || (a == major && (b > minor || (b == minor && c >= patch)))
-}
-
-// versionNumbers reads "3.5.9" (or "1.1.1k": the letter is ignored) as
-// three numbers. A version with two parts, such as NSS's "3.110", has
-// patch 0.
-func versionNumbers(version string) (major, minor, patch int, ok bool) {
-	parts := strings.SplitN(version, ".", 3)
-	if len(parts) == 2 {
-		parts = append(parts, "0")
-	}
-	if len(parts) != 3 {
-		return 0, 0, 0, false
-	}
-	numbers := [3]int{}
-	for i, part := range parts {
-		digits := strings.TrimRight(part, "abcdefghijklmnopqrstuvwxyz")
-		n, err := strconv.Atoi(digits)
-		if err != nil {
-			return 0, 0, 0, false
-		}
-		numbers[i] = n
-	}
-	return numbers[0], numbers[1], numbers[2], true
 }
 
 // Text that shows what a library was built with, for the libraries whose

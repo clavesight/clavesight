@@ -5,7 +5,6 @@ package servicesettings
 import (
 	"debug/elf"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -190,16 +189,6 @@ func localOnly(addresses string) bool {
 		}
 	}
 	return true
-}
-
-// majorVersion is the number a version starts with, 0 if it starts with none.
-func majorVersion(version string) int {
-	first, _, _ := strings.Cut(version, ".")
-	n, err := strconv.Atoi(first)
-	if err != nil || n < 0 {
-		return 0
-	}
-	return n
 }
 
 func isOn(value string) bool {

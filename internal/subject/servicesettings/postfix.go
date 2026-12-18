@@ -16,12 +16,12 @@ package servicesettings
 import (
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 var postfix = service{
@@ -75,18 +75,14 @@ func postfixVersion(root string) string {
 // versionNumbers gives the minor and patch numbers of a 3.x version. A
 // snapshot has patch 0.
 func versionNumbers(version string) (minor, patch int, known bool) {
-	rest, found := strings.CutPrefix(version, "3.")
-	if !found {
+	numbers, ok := vercmp.Parse(version)
+	if !ok || len(numbers) < 2 || numbers[0] != 3 {
 		return 0, 0, false
 	}
-	rest, _, _ = strings.Cut(rest, "-")
-	first, second, _ := strings.Cut(rest, ".")
-	minor, err := strconv.Atoi(first)
-	if err != nil {
-		return 0, 0, false
+	if len(numbers) > 2 {
+		patch = numbers[2]
 	}
-	patch, _ = strconv.Atoi(second)
-	return minor, patch, true
+	return numbers[1], patch, true
 }
 
 // emptyListsWork says whether setting both lists empty leaves the choice to

@@ -12,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 var mySQL = service{
@@ -99,7 +100,7 @@ func readMySQL(root string) []hostreport.ServiceSetting {
 		}
 	}
 	// MySQL 8 chooses its key exchange groups itself, with no setting.
-	if !mariaDB && majorVersion(version) == 8 {
+	if !mariaDB && vercmp.Major(version) == 8 {
 		add(hostreport.ServiceSetting{File: main, Name: builtInGroups, Value: "P-256, P-384, P-521", Default: true})
 	}
 	return found

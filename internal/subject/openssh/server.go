@@ -4,8 +4,6 @@ package openssh
 // works out whether its key exchange list includes a post-quantum one.
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
-	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	"os"
 	"path"
 	"path/filepath"
@@ -20,6 +18,9 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
+	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // sshdPlace is where one OpenSSH server keeps its settings, and where its
@@ -194,7 +195,7 @@ func hostKeyOffered(keyType, setting, version string, hasCertificate bool) bool 
 			if removing {
 				// In the default list unless it is ssh-rsa on a release
 				// that no longer offers it.
-				inDefault := name != "ssh-rsa" || version == "" || !libfiles.AtLeast(version, 8, 8, 0)
+				inDefault := name != "ssh-rsa" || !vercmp.AtLeast(version, 8, 8)
 				if inDefault && !matchesAny(patterns, form) {
 					return true
 				}
@@ -392,7 +393,9 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 			}
 			version := upstreamOf(p.Version)
 			part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server " + version + " (package " + p.Name + ")"}
-			if libfiles.AtLeast(version, 9, 0, 0) {
+			if !vercmp.Readable(version) {
+				part.PostQuantum, part.Why = hostreport.ReadyUnknown, "sshd_config not read, and the package's version is not known"
+			} else if vercmp.AtLeast(version, 9, 0) {
 				part.PostQuantum, part.Why = hostreport.ReadyYes, "post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)"
 			} else {
 				part.PostQuantum, part.Why = hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"

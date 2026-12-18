@@ -6,7 +6,6 @@ package goprog
 // of the TLS AND SSH SOFTWARE table and CBOM component.
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"io/fs"
 	"path/filepath"
 	"runtime"
@@ -17,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // Name is the finder's name.
@@ -276,7 +276,11 @@ func (Finder) Crowd() (prefix string, limit int, plural string) {
 // tlsmlkem=0), which the environment can switch back on; an older one has
 // to be built again.
 func fixFor(goVersion string) string {
-	if libfiles.AtLeast(strings.TrimPrefix(goVersion, "go"), 1, 24, 0) {
+	version := strings.TrimPrefix(goVersion, "go")
+	if !vercmp.Readable(version) {
+		return ""
+	}
+	if vercmp.AtLeast(version, 1, 24) {
 		return hostreport.FixSettings
 	}
 	return hostreport.FixSoftware

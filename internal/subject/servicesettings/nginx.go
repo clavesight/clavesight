@@ -9,12 +9,12 @@ package servicesettings
 import (
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 var nginx = service{
@@ -64,7 +64,7 @@ func readNginx(root string) []hostreport.ServiceSetting {
 	found := server.read(root)
 	written := slices.ContainsFunc(found, func(s hostreport.ServiceSetting) bool { return s.Name == "ssl_protocols" })
 	version := nginxVersion(root)
-	if written || !olderThan(version, 1, 23, 4) || redHatFamily(root) || !installed(root, server.layout.Programs) {
+	if written || !vercmp.Before(version, 1, 23, 4) || redHatFamily(root) || !installed(root, server.layout.Programs) {
 		return found
 	}
 	for _, config := range server.layout.Open(root) {
@@ -89,24 +89,6 @@ func nginxVersion(root string) string {
 		}
 	}
 	return ""
-}
-
-// olderThan says whether a version is known and comes before the one given.
-func olderThan(version string, want ...int) bool {
-	parts := strings.Split(version, ".")
-	if len(parts) != len(want) {
-		return false
-	}
-	for i, part := range parts {
-		n, err := strconv.Atoi(part)
-		if err != nil {
-			return false
-		}
-		if n != want[i] {
-			return n < want[i]
-		}
-	}
-	return false
 }
 
 // redHatFamily says whether the system is Red Hat or built from it.

@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 var postgreSQL = service{
@@ -24,7 +25,7 @@ var postgreSQL = service{
 		const only35 = " (OpenSSL before 3.5 does not know ML-KEM, and PostgreSQL will not start)"
 		switch s.Name {
 		case "ssl_ecdh_curve":
-			major := majorVersion(s.Version)
+			major := vercmp.Major(s.Version)
 			if major >= 18 && !allowsMLKEM(s.Value) {
 				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35
 			}
@@ -43,7 +44,7 @@ var postgreSQL = service{
 		return "", ""
 	},
 	needsUpgrade: func(s hostreport.ServiceSetting) bool {
-		major := majorVersion(s.Version)
+		major := vercmp.Major(s.Version)
 		return s.Name == "ssl_ecdh_curve" && major > 0 && major < 18
 	},
 	versions: func(s hostreport.ServiceSetting) []string {
@@ -79,7 +80,7 @@ func readPostgreSQL(root string) []hostreport.ServiceSetting {
 			continue // no TLS, the default
 		}
 		version := postgresVersion(root, config.Main, data)
-		if majorVersion(version) >= 18 {
+		if vercmp.Major(version) >= 18 {
 			// The old name is still taken for the new: read again, so that
 			// whichever is last counts.
 			values = effective{}
@@ -100,7 +101,7 @@ func readPostgreSQL(root string) []hostreport.ServiceSetting {
 			found = append(found, s)
 		}
 		// Before version 18 the setting takes one curve; from 18, a list.
-		switch major := majorVersion(version); {
+		switch major := vercmp.Major(version); {
 		case major == 0:
 			// Unknown: only what is written is shown.
 			add("ssl_groups", "")
@@ -129,12 +130,12 @@ func postgres18Name(word string) string {
 // of its data folder, or else from Debian's configuration folder
 // (/etc/postgresql/17/main). "" if neither says.
 func postgresVersion(root, config, data string) string {
-	if text, err := rootfs.ReadFile(root, data+"/PG_VERSION", maxVersionFile); err == nil && majorVersion(strings.TrimSpace(string(text))) > 0 {
+	if text, err := rootfs.ReadFile(root, data+"/PG_VERSION", maxVersionFile); err == nil && vercmp.Major(strings.TrimSpace(string(text))) > 0 {
 		return strings.TrimSpace(string(text))
 	}
 	if rest, found := strings.CutPrefix(config, "/etc/postgresql/"); found {
 		version, _, _ := strings.Cut(rest, "/")
-		if majorVersion(version) > 0 {
+		if vercmp.Major(version) > 0 {
 			return version
 		}
 	}

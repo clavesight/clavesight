@@ -5,7 +5,6 @@ package openssh
 // authority keys.
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"os"
 	"path"
 	"path/filepath"
@@ -16,8 +15,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
-	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // orEmpty turns nil into an empty list, so the JSON shows [] rather than
@@ -124,19 +124,19 @@ func kexAnswer(setting, version string) (string, string) {
 		}
 	}
 
-	if version == "" {
+	if !vercmp.Readable(version) {
 		return hostreport.ReadyUnknown, "sshd's default key exchanges apply, and its version is not known"
 	}
 	left := []string{}
 	for _, kex := range defaultPQKex {
-		if libfiles.AtLeast(version, kex.major, kex.minor, 0) && !(operator == "-" && matches(kex.name)) {
+		if vercmp.AtLeast(version, kex.major, kex.minor) && !(operator == "-" && matches(kex.name)) {
 			left = append(left, kex.name)
 		}
 	}
 	switch {
 	case len(left) > 0:
 		return hostreport.ReadyYes, "sshd's default key exchanges include " + strings.Join(left, ", ")
-	case operator == "-" && libfiles.AtLeast(version, 9, 0, 0):
+	case operator == "-" && vercmp.AtLeast(version, 9, 0):
 		return hostreport.ReadyNo, "KexAlgorithms removes every post-quantum key exchange"
 	}
 	return hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
@@ -152,9 +152,9 @@ func kexFix(version string, windowsBuild bool) string {
 		major, minor = 10, 0
 	}
 	switch {
-	case version == "":
+	case !vercmp.Readable(version):
 		return ""
-	case libfiles.AtLeast(version, major, minor, 0):
+	case vercmp.AtLeast(version, major, minor):
 		return hostreport.FixSettings
 	}
 	return hostreport.FixSoftware
@@ -168,7 +168,7 @@ func kexFix(version string, windowsBuild bool) string {
 // 10.0: both its 10.0 and 10.4 previews offer them by default (checked
 // with network scans).
 func windowsKexAnswer(setting, version string) (string, string) {
-	if version != "" && !libfiles.AtLeast(version, 10, 0, 0) {
+	if vercmp.Before(version, 10) {
 		return hostreport.ReadyNo, "Microsoft's OpenSSH has post-quantum key exchange only from 10.0"
 	}
 	return kexAnswer(setting, version)

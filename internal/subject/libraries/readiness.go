@@ -29,6 +29,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 var (
@@ -56,7 +57,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		// FIPS mode.
 		inLibraryFolder := library.FoundBy == "library folder"
 		switch {
-		case library.UpstreamVersion == "" && !hostreport.JudgedByFile[library.Name]:
+		case !vercmp.Readable(library.UpstreamVersion) && !hostreport.JudgedByFile[library.Name]:
 			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "version not known"
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
 			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, noMLKEMWhy(library), hostreport.FixSoftware
@@ -79,7 +80,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 				part.PostQuantum, part.Why = hostreport.ReadyUnknown,
 					"has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read"
 			}
-		case library.Name == "Botan" && library.UpstreamVersion != "" && !libfiles.AtLeast(library.UpstreamVersion, 3, 7, 0):
+		case library.Name == "Botan" && vercmp.Before(library.UpstreamVersion, 3, 7):
 			// Botan 3.6 has the ML-KEM groups, but its default policy
 			// leaves them out until 3.7.0 (source of 3.6.0 and 3.7.0;
 			// a real handshake with 3.6.1 against a server that
@@ -318,7 +319,10 @@ func fipsProviderAnswer(report *hostreport.Report, openssl hostreport.Library) (
 		if library.Name != "OpenSSL FIPS provider" || openssl.ProviderFolder == "" || filepath.Dir(library.Path) != filepath.Clean(openssl.ProviderFolder) {
 			continue
 		}
-		if libfiles.AtLeast(library.UpstreamVersion, 3, 5, 0) {
+		if !vercmp.Readable(library.UpstreamVersion) {
+			return hostreport.ReadyUnknown, "in FIPS mode it uses its FIPS provider, whose version is not known"
+		}
+		if vercmp.AtLeast(library.UpstreamVersion, 3, 5) {
 			return hostreport.ReadyYes, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has ML-KEM"
 		}
 		return hostreport.ReadyNo, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has no ML-KEM (added in 3.5)"
