@@ -41,8 +41,11 @@ Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.
 The full report is in the results file. A web page is the easiest to read:
 
 ```sh
-clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+sudo clavesight -from clavesight.jsonl -target web01 -report html > web01.html
 ```
+
+After a scan with `sudo`, the results file belongs to root and only root can
+read it, so use `sudo` to read it too. The web page itself belongs to you.
 
 ## Run it as administrator
 
@@ -73,7 +76,7 @@ time can damage lines in it. Join the files afterwards, then ask for the
 readiness report, which covers them all:
 
 ```sh
-cat *.jsonl > ../all.jsonl
+sudo cat *.jsonl > ../all.jsonl
 clavesight -from ../all.jsonl -report html > readiness.html
 ```
 

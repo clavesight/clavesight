@@ -165,6 +165,11 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string) {
 		return
 	}
 	read := "clavesight -from " + d.path
+	// A results file made under sudo belongs to root, so reading it needs
+	// sudo too.
+	if os.Geteuid() == 0 && os.Getenv("SUDO_USER") != "" {
+		read = "sudo " + read
+	}
 	if site != "" {
 		read += " -site " + site
 	}

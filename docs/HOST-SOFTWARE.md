@@ -21,11 +21,12 @@ SSH has [its own page](HOST-SSH.md).
 
 ## Quick start
 
-Run the scan, then make a web page of the report, using your machine's name:
+Run the scan, then make a web page of the report, using your machine's name.
+The results file belongs to root, so both need `sudo`:
 
 ```sh
 sudo clavesight host
-clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+sudo clavesight -from clavesight.jsonl -target web01 -report html > web01.html
 ```
 
 Look for the **TLS and SSH software** table. It lists each library and program

@@ -114,7 +114,8 @@ Then ask which of them are ready, and what needs doing:
 
 To add machines, carry the program and the results file to each one and run
 `sudo ./clavesight host`, which adds to `clavesight.jsonl` in the folder you
-are in. Every scan adds to the file.
+are in. Every scan adds to the file. If `sudo` creates a new one, you need
+`sudo` to read it.
 
 ## Where to go next
 

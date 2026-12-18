@@ -74,7 +74,8 @@ clavesight -listen :2525 -protocol smtp     # a mail client on an unusual port
 sudo clavesight -listen :500                # an IPsec VPN client
 ```
 
-Ports below 1024 need administrator (root) rights.
+Ports below 1024 need administrator (root) rights. A results file that `sudo`
+creates can be read only with `sudo`.
 
 Mail, database and similar clients often start in plain text and then switch
 to TLS (called STARTTLS). Clavesight plays the server's part until that

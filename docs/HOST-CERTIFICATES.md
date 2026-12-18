@@ -20,11 +20,11 @@ look at.
 ## Quick start
 
 Run the scan as administrator, then make a web page of the report, using your
-machine's name:
+machine's name. The results file belongs to root, so both need `sudo`:
 
 ```sh
 sudo clavesight host
-clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+sudo clavesight -from clavesight.jsonl -target web01 -report html > web01.html
 ```
 
 The summary at the top tells you where certificates stand:
