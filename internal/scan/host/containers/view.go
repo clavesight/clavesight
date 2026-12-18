@@ -106,10 +106,13 @@ func (v *View) Locate(path string) string {
 			if links++; err != nil || links > 40 {
 				return missing
 			}
+			// Windows gives a target back with its own separators, so
+			// they are turned round before looking at how it starts.
+			target = filepath.ToSlash(target)
 			if strings.HasPrefix(target, "/") {
 				done = done[:0]
 			}
-			todo = append(strings.Split(filepath.ToSlash(target), "/"), todo...)
+			todo = append(strings.Split(target, "/"), todo...)
 			continue
 		}
 		done, found = append(done, name), layer
