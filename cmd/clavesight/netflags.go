@@ -144,6 +144,6 @@ func (o *netOptions) checkChoices() {
 // usageError reports a mistake on the command line and stops the program
 // with exit code 2.
 func usageError(message any) {
-	fmt.Fprintln(os.Stderr, "error:", message)
+	fmt.Fprintln(stderr, "error:", message)
 	os.Exit(2)
 }

@@ -62,19 +62,19 @@ func hostCommand(args []string) int {
 	probeServices := flags.Bool("probe-services", false, "also connect to the services listening on this machine, to see whether they accept post-quantum key exchange (the connections show in their logs)")
 	machine := flags.String("machine", "", "the name to give this machine, instead of its host name and detected machine ID (for cloned virtual machines, which can share an ID)")
 	flags.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: clavesight host [flags]")
-		fmt.Fprintln(os.Stderr)
-		fmt.Fprintln(os.Stderr, "Reports on the machine Clavesight runs on: its cryptographic libraries,")
-		fmt.Fprintln(os.Stderr, "packages, FIPS mode, crypto policy, OpenSSL settings and Java; on Windows also")
-		fmt.Fprintln(os.Stderr, "SChannel's settings, Windows' cryptography and installed programs. It")
-		fmt.Fprintln(os.Stderr, "also searches all local disks for bundled copies and programs, which can take")
-		fmt.Fprintln(os.Stderr, "minutes: leave large data folders out with -skip-path FOLDER.")
-		fmt.Fprintln(os.Stderr)
-		fmt.Fprintln(os.Stderr, "Flags:")
+		fmt.Fprintln(stderr, "Usage: clavesight host [flags]")
+		fmt.Fprintln(stderr)
+		fmt.Fprintln(stderr, "Reports on the machine Clavesight runs on: its cryptographic libraries,")
+		fmt.Fprintln(stderr, "packages, FIPS mode, crypto policy, OpenSSL settings and Java; on Windows also")
+		fmt.Fprintln(stderr, "SChannel's settings, Windows' cryptography and installed programs. It")
+		fmt.Fprintln(stderr, "also searches all local disks for bundled copies and programs, which can take")
+		fmt.Fprintln(stderr, "minutes: leave large data folders out with -skip-path FOLDER.")
+		fmt.Fprintln(stderr)
+		fmt.Fprintln(stderr, "Flags:")
 		flags.PrintDefaults()
 	}
 	if err := checkRetiredFlags(args); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 2
 	}
 	if err := flags.Parse(args); err != nil {
@@ -85,7 +85,7 @@ func hostCommand(args []string) int {
 	}
 
 	if flags.NArg() > 0 {
-		fmt.Fprintf(os.Stderr, "error: clavesight host scans this machine and takes no host or port (got %q)\n", flags.Arg(0))
+		fmt.Fprintf(stderr, "error: clavesight host scans this machine and takes no host or port (got %q)\n", flags.Arg(0))
 		return 2
 	}
 	setMemoryTarget()
@@ -93,23 +93,23 @@ func hostCommand(args []string) int {
 	skipPaths := pathList(*skipPath)
 	format, err := chooseFormat(*reportTyped, "clavesight host", scanFormats)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 2
 	}
 	wantReport := *reportTyped != ""
 	if err := checkFlagUse(flagUse{given: flagsGiven(flags), format: format, report: wantReport}); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 2
 	}
 	dest := chooseDestination(*saveTyped, flagsGiven(flags)["save"])
 	if err := checkReportAndSave(wantReport, dest); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 2
 	}
 	// Find a results file that cannot be written now, not after the
 	// minutes a disk search can take.
 	if err := dest.check(); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 2
 	}
 	securityPolicy := policy.Default(list.All())
@@ -117,7 +117,7 @@ func hostCommand(args []string) int {
 		var err error
 		securityPolicy, err = policy.Load(*policyFile, list.All())
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(stderr, "error:", err)
 			return 2
 		}
 		printPolicyWarnings(securityPolicy)
@@ -142,10 +142,10 @@ func hostCommand(args []string) int {
 	if wantReport {
 		err = writeHost(os.Stdout, report, format, *compact)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(stderr, "error:", err)
 			exitCode = 1
 		}
-		notes = os.Stderr // standard output holds the report
+		notes = stderr // standard output holds the report
 	} else {
 		writeBrief(notes, report.Machine.HostName, output.BriefHost(subjectsForBrief, report))
 	}

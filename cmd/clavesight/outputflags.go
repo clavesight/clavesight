@@ -69,7 +69,7 @@ func (d destination) save(record results.Record) error {
 		err = results.Append(d.path, record)
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: could not save to %s: %v\n", d.name(), err)
+		fmt.Fprintf(stderr, "error: could not save to %s: %v\n", d.name(), err)
 	}
 	return err
 }
@@ -86,9 +86,9 @@ func (d destination) name() string {
 // output, except when the results themselves use it.
 func (d destination) messages() io.Writer {
 	if d.stdout {
-		return os.Stderr
+		return stderr
 	}
-	return os.Stdout
+	return stdout
 }
 
 // checkReportAndSave stops a command line that asks for both a report and

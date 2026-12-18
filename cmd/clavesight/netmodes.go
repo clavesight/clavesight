@@ -24,7 +24,7 @@ import (
 // failed reports a problem that is not a mistake on the command line and
 // stops the program with exit code 1.
 func failed(err error) {
-	fmt.Fprintln(os.Stderr, "error:", err)
+	fmt.Fprintln(stderr, "error:", err)
 	os.Exit(1)
 }
 
@@ -99,7 +99,7 @@ func sharedScanOptions(o *netOptions, securityPolicy *policy.Policy) scanner.Opt
 	if o.openVPNKeyFile != "" {
 		key, err := openvpn.LoadKey(o.openVPNKeyFile)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error: -openvpn-key:", err)
+			fmt.Fprintln(stderr, "error: -openvpn-key:", err)
 			os.Exit(2)
 		}
 		openVPNKey = key
@@ -126,7 +126,7 @@ func chooseTargets(o *netOptions) ([]target, int) {
 	if o.targetsFile == "" {
 		host, port, err := hostAndPort(o.args)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(stderr, "error:", err)
 			printUsage()
 			os.Exit(2)
 		}
@@ -142,7 +142,7 @@ func chooseTargets(o *netOptions) ([]target, int) {
 	if err != nil {
 		usageError(err)
 	}
-	fmt.Fprintf(os.Stderr, "Scanning %s, %d at a time...\n", wording.Count(len(targets), "target"), o.parallel)
+	fmt.Fprintf(stderr, "Scanning %s, %d at a time...\n", wording.Count(len(targets), "target"), o.parallel)
 	return targets, o.parallel
 }
 
@@ -181,7 +181,7 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 		}
 		if scanErr != nil {
 			failures++
-			fmt.Fprintf(os.Stderr, "error: %s: %v\n", targetName(t), scanErr)
+			fmt.Fprintf(stderr, "error: %s: %v\n", targetName(t), scanErr)
 			parts[place] = output.Part{Name: targetName(t), Failure: scanErr.Error()}
 			if err := save(results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
 				failures++
@@ -204,27 +204,27 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 		}
 		if combine {
 			parts[place] = output.Part{Server: report}
-			fmt.Fprintf(os.Stderr, "Scanned %s (%d of %d).\n", targetName(t), finished, len(targets))
+			fmt.Fprintf(stderr, "Scanned %s (%d of %d).\n", targetName(t), finished, len(targets))
 			return
 		}
 		if printed > 1 && format != formatJSON && format != formatCBOM {
 			fmt.Println() // a blank line between text reports
 		}
 		if err := printServerReport(report, format, o.compact); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(stderr, "error:", err)
 			failures++
 		}
 	})
 
 	if combine {
 		if err := printCombined(parts, format); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(stderr, "error:", err)
 			failures++
 		}
 	}
 
 	if len(targets) > 1 {
-		fmt.Fprintf(os.Stderr, "Finished: %d scanned, %d failed.\n", printed, len(targets)-printed)
+		fmt.Fprintf(stderr, "Finished: %d scanned, %d failed.\n", printed, len(targets)-printed)
 	}
 	// Where the results are, and how to read them in full.
 	one := ""
@@ -232,7 +232,7 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 		one = lastName
 	}
 	if o.wantReport {
-		messages = os.Stderr // stdout holds the report
+		messages = stderr // stdout holds the report
 	}
 	o.save.afterScan(messages, len(targets), one, o.site)
 	if failures > 0 {

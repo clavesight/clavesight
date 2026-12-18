@@ -145,7 +145,7 @@ func printServerReport(report *netreport.Server, format string, compact bool) er
 func printFromResults(path, site, one, format string, compact bool, securityPolicy *policy.Policy) error {
 	records, warnings, err := results.Read(path)
 	for _, warning := range warnings {
-		fmt.Fprintln(os.Stderr, "warning:", warning)
+		fmt.Fprintln(stderr, "warning:", warning)
 	}
 	if err != nil {
 		return err
@@ -161,13 +161,13 @@ func printFromResults(path, site, one, format string, compact bool, securityPoli
 		}
 		return fmt.Errorf("%s has no results in it", path)
 	}
-	fmt.Fprintf(os.Stderr, "%s: %s; newest results for %s, %s and %s",
+	fmt.Fprintf(stderr, "%s: %s; newest results for %s, %s and %s",
 		path, wording.Count(len(records), "record"), wording.Count(len(servers), "server"),
 		wording.Count(len(clients), "client"), wording.Count(len(hosts), "host"))
 	if len(failed) > 0 {
-		fmt.Fprintf(os.Stderr, "; %s whose latest scan failed", wording.Count(len(failed), "target"))
+		fmt.Fprintf(stderr, "; %s whose latest scan failed", wording.Count(len(failed), "target"))
 	}
-	fmt.Fprintln(os.Stderr, ".")
+	fmt.Fprintln(stderr, ".")
 	if one != "" {
 		return printNamedResults(os.Stdout, servers, clients, hosts, one, format, compact, securityPolicy)
 	}
@@ -355,7 +355,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 		}
 		if combine {
 			parts = append(parts, output.Part{Client: report})
-			fmt.Fprintf(os.Stderr, "Client %d: %s port %s.\n", printed, report.Client.IPAddress, report.Client.Port.String())
+			fmt.Fprintf(stderr, "Client %d: %s port %s.\n", printed, report.Client.IPAddress, report.Client.Port.String())
 			return nil
 		}
 		if printed > 1 && format != formatJSON && format != formatCBOM {
@@ -375,7 +375,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 		}
 		socket = udp
 		serve = func() error { return listener.ServeUDP(udp, options, printReport) }
-		fmt.Fprintf(os.Stderr, "Listening for %s clients on UDP %s %s...\n", listener.ClientsName(options.Protocol, port), udp.LocalAddr(), waitingFor)
+		fmt.Fprintf(stderr, "Listening for %s clients on UDP %s %s...\n", listener.ClientsName(options.Protocol, port), udp.LocalAddr(), waitingFor)
 	} else {
 		tcp, err := net.Listen("tcp", address)
 		if err != nil {
@@ -383,14 +383,14 @@ func listen(address string, options listener.Options, format string, compact, wa
 		}
 		socket = tcp
 		serve = func() error { return listener.Serve(tcp, options, printReport) }
-		fmt.Fprintf(os.Stderr, "Listening on %s %s...\n", tcp.Addr(), waitingFor)
+		fmt.Fprintf(stderr, "Listening on %s %s...\n", tcp.Addr(), waitingFor)
 	}
 	defer socket.Close()
 
 	// Say where the results are once listening ends.
 	notes := dest.messages()
 	if wantReport {
-		notes = os.Stderr
+		notes = stderr
 	}
 	if !combine {
 		err := serve()
@@ -413,11 +413,11 @@ func listen(address string, options listener.Options, format string, compact, wa
 	err := serve()
 	if stopped.Load() {
 		err = nil
-		fmt.Fprintln(os.Stderr, "Stopped.")
+		fmt.Fprintln(stderr, "Stopped.")
 	}
 	defer dest.afterListen(notes, printed)
 	if len(parts) == 0 {
-		fmt.Fprintln(os.Stderr, "No client connected, so there is nothing to report.")
+		fmt.Fprintln(stderr, "No client connected, so there is nothing to report.")
 		return err
 	}
 	if printErr := printCombined(parts, format); printErr != nil && err == nil {
@@ -431,7 +431,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 // out of the report. The scan goes ahead.
 func printPolicyWarnings(p *policy.Policy) {
 	for _, warning := range p.Warnings {
-		fmt.Fprintln(os.Stderr, "warning:", warning)
+		fmt.Fprintln(stderr, "warning:", warning)
 	}
 }
 
@@ -463,15 +463,15 @@ func hostAndPort(args []string) (string, string, error) {
 // printUsage explains how to run the network scan (and points to the
 // host scan).
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: clavesight [net] [flags] host port")
-	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] host:port")
-	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -targets file        (many servers)")
-	fmt.Fprintln(os.Stderr, "       clavesight [net] [flags] -listen [address]:port   (report on clients instead)")
-	fmt.Fprintln(os.Stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -report cbom for one CBOM)")
-	fmt.Fprintln(os.Stderr, "       clavesight host [flags]                       (scan this machine; clavesight host -h for its flags)")
-	fmt.Fprintln(os.Stderr, "       clavesight nmap-to-list file.xml > targets.txt   (nmap's output into a list for -targets; scans nothing)")
-	fmt.Fprintln(os.Stderr, "       clavesight -version                           (which version this is)")
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "Flags for the network scan (\"net\" may be left out):")
+	fmt.Fprintln(stderr, "Usage: clavesight [net] [flags] host port")
+	fmt.Fprintln(stderr, "       clavesight [net] [flags] host:port")
+	fmt.Fprintln(stderr, "       clavesight [net] [flags] -targets file        (many servers)")
+	fmt.Fprintln(stderr, "       clavesight [net] [flags] -listen [address]:port   (report on clients instead)")
+	fmt.Fprintln(stderr, "       clavesight [net] -from results.jsonl          (post-quantum readiness of everything saved; -report cbom for one CBOM)")
+	fmt.Fprintln(stderr, "       clavesight host [flags]                       (scan this machine; clavesight host -h for its flags)")
+	fmt.Fprintln(stderr, "       clavesight nmap-to-list file.xml > targets.txt   (nmap's output into a list for -targets; scans nothing)")
+	fmt.Fprintln(stderr, "       clavesight -version                           (which version this is)")
+	fmt.Fprintln(stderr)
+	fmt.Fprintln(stderr, "Flags for the network scan (\"net\" may be left out):")
 	flag.PrintDefaults()
 }

@@ -40,15 +40,15 @@ import (
 func nmapToListCommand(args []string) int {
 	flags := flag.NewFlagSet("clavesight nmap-to-list", flag.ContinueOnError)
 	flags.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: clavesight nmap-to-list file.xml > targets.txt")
-		fmt.Fprintln(os.Stderr, "       nmap -oX - ... | clavesight nmap-to-list - > targets.txt")
-		fmt.Fprintln(os.Stderr)
-		fmt.Fprintln(os.Stderr, "Turns nmap's XML output (nmap -oX) into a list of targets for")
-		fmt.Fprintln(os.Stderr, "\"clavesight -targets\". Nothing is scanned. Read the list first, and edit it.")
-		fmt.Fprintln(os.Stderr)
-		fmt.Fprintln(os.Stderr, "Open ports that can misbehave when probed (printers, industrial and medical")
-		fmt.Fprintln(os.Stderr, "equipment) are written as comments, marked LEFT OUT. To scan one, delete the")
-		fmt.Fprintln(os.Stderr, "\"# \" at the start of its line.")
+		fmt.Fprintln(stderr, "Usage: clavesight nmap-to-list file.xml > targets.txt")
+		fmt.Fprintln(stderr, "       nmap -oX - ... | clavesight nmap-to-list - > targets.txt")
+		fmt.Fprintln(stderr)
+		fmt.Fprintln(stderr, "Turns nmap's XML output (nmap -oX) into a list of targets for")
+		fmt.Fprintln(stderr, "\"clavesight -targets\". Nothing is scanned. Read the list first, and edit it.")
+		fmt.Fprintln(stderr)
+		fmt.Fprintln(stderr, "Open ports that can misbehave when probed (printers, industrial and medical")
+		fmt.Fprintln(stderr, "equipment) are written as comments, marked LEFT OUT. To scan one, delete the")
+		fmt.Fprintln(stderr, "\"# \" at the start of its line.")
 	}
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -57,7 +57,7 @@ func nmapToListCommand(args []string) int {
 		return 2 // the flag package has already said what was wrong
 	}
 	if flags.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "error: give the nmap XML file to convert, or - for standard input")
+		fmt.Fprintln(stderr, "error: give the nmap XML file to convert, or - for standard input")
 		flags.Usage()
 		return 2
 	}
@@ -67,7 +67,7 @@ func nmapToListCommand(args []string) int {
 	if path := flags.Arg(0); path != "-" {
 		file, err := os.Open(path)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(stderr, "error:", err)
 			return 1
 		}
 		defer file.Close()
@@ -76,15 +76,15 @@ func nmapToListCommand(args []string) int {
 
 	entries, err := parseNmapXML(input, name)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
 	list := convertNmap(entries, name, time.Now())
 	if _, err := io.WriteString(os.Stdout, list.Text); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
-	fmt.Fprint(os.Stderr, list.Summary(name))
+	fmt.Fprint(stderr, list.Summary(name))
 	return 0
 }
 

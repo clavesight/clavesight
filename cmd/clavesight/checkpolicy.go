@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -19,7 +18,7 @@ import (
 func checkPolicyUse(path, site string, pol *policy.Policy) error {
 	records, warnings, err := results.Read(path)
 	for _, warning := range warnings {
-		fmt.Fprintln(os.Stderr, "warning:", warning)
+		fmt.Fprintln(stderr, "warning:", warning)
 	}
 	if err != nil {
 		return err
@@ -38,18 +37,18 @@ func checkPolicyUse(path, site string, pol *policy.Policy) error {
 	pol.TrackUse()
 	judgeRecords(servers, clients, hosts, pol)
 
-	fmt.Printf("Policy %s, checked against the newest results in %s (%s, %s, %s).\n",
+	fmt.Fprintf(stdout, "Policy %s, checked against the newest results in %s (%s, %s, %s).\n",
 		pol.Source, path, wording.Count(len(servers), "server"), wording.Count(len(clients), "client"), wording.Count(len(hosts), "host"))
 	unused := pol.UnusedRules()
 	if len(unused) == 0 {
-		fmt.Println("Every rule in the policy file decided something.")
+		fmt.Fprintln(stdout, "Every rule in the policy file decided something.")
 		return nil
 	}
-	fmt.Printf("%s in the policy file decided nothing:\n", wording.Count(len(unused), "rule"))
+	fmt.Fprintf(stdout, "%s in the policy file decided nothing:\n", wording.Count(len(unused), "rule"))
 	for _, rule := range unused {
-		fmt.Println("  " + rule)
+		fmt.Fprintln(stdout, "  "+rule)
 	}
-	fmt.Println("A rule decides nothing when no result uses that name (a misspelling, or something not in use in these\n" +
+	fmt.Fprintln(stdout, "A rule decides nothing when no result uses that name (a misspelling, or something not in use in these\n"+
 		"results), or when a more specific rule always takes its place.")
 	return nil
 }
