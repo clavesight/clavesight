@@ -79,15 +79,14 @@ switch.
 ## Read the full report
 
 Every client is added to the results file, `clavesight.jsonl`, in the folder
-you run Clavesight from. To see one client's full report, give its address:
+you run Clavesight from. To see a client's full report, give its address:
 
 ```sh
 clavesight -from clavesight.jsonl -target 192.0.2.10
 ```
 
-`-target` takes an address only. If one address connected with two kinds of
-client, such as a browser and an SSH client, add `-report text` while
-listening to see each in full.
+If several clients came from that address, such as a browser and an SSH
+client, you get each one's report.
 
 Leave out `-target` for a readiness report: a table of every server, machine
 and client in the file.

@@ -32,9 +32,9 @@ func TestFindByEachName(t *testing.T) {
 		"host Web01":          KindHost,
 		"3f2a9c0d41b7e865":    KindHost,
 	} {
-		record, err := Find(servers, clients, hosts, name)
-		if err != nil || record.Kind != wantKind {
-			t.Errorf("Find %q = kind %q, error %v; want kind %q", name, record.Kind, err, wantKind)
+		records, err := FindAll(servers, clients, hosts, name)
+		if err != nil || len(records) != 1 || records[0].Kind != wantKind {
+			t.Errorf("FindAll %q = %d records, error %v; want one of kind %q", name, len(records), err, wantKind)
 		}
 	}
 }
@@ -42,18 +42,27 @@ func TestFindByEachName(t *testing.T) {
 func TestFindErrors(t *testing.T) {
 	servers, clients, hosts := findFixtures()
 	for name, want := range map[string]string{
-		"":                "needs the name",
-		"nosuch":          "no result is named",
-		"www.example.com": "names 2 results", // two ports on one host
+		"":       "needs the name",
+		"nosuch": "no result is named",
 	} {
-		_, err := Find(servers, clients, hosts, name)
+		_, err := FindAll(servers, clients, hosts, name)
 		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("Find %q: error %v, want one containing %q", name, err, want)
+			t.Errorf("FindAll %q: error %v, want one containing %q", name, err, want)
 		}
 	}
-	// The error lists the choices, so the person can pick one.
-	_, err := Find(servers, clients, hosts, "nosuch")
+	// The error lists what the file holds, so the person can pick.
+	_, err := FindAll(servers, clients, hosts, "nosuch")
 	if !strings.Contains(err.Error(), "www.example.com:443") || !strings.Contains(err.Error(), "host Web01") {
 		t.Errorf("the error should list the choices: %v", err)
+	}
+}
+
+// TestFindAllMatches checks that a name that fits several results gives all
+// of them: here one host on two ports.
+func TestFindAllMatches(t *testing.T) {
+	servers, clients, hosts := findFixtures()
+	records, err := FindAll(servers, clients, hosts, "WWW.example.com")
+	if err != nil || len(records) != 2 {
+		t.Errorf("FindAll = %d records, error %v; want both ports", len(records), err)
 	}
 }

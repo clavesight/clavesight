@@ -305,7 +305,7 @@ certificate listed under a row has its own (M1.r3 is the third reason for M1;
 M1.c2 is its second certificate), so that people can talk about one entry.
 The references stay with their rows when you sort or filter the table.
 
-To see the full report of one server, client or machine in the file, as a
+To see the full report of a server, client or machine in the file, as a
 scan of it would have printed it, add `-target NAME` (not to be
 confused with `-targets`, the list of servers to scan):
 
@@ -317,10 +317,16 @@ clavesight -from results.jsonl -target 192.0.2.9 -report cbom            # a cli
 
 The name is a server's host (or `host:port`), a client's IP address, or a
 machine's name or machine ID; case does not matter. Any `-report` but `csv`
-works. If the name fits none of the newest results, or more than one (the
-same host on two ports), the error lists what the file holds, so you can
-pick one. The report is judged afresh with `-policy`, or the built-in
-policy, like every `-from` report.
+works.
+
+If the name fits more than one result, such as one host on two ports, you get
+each report. With `-report markdown` or `html` they make one page with an
+overview, and with `cbom` one CBOM. A web page or Markdown page cannot hold a
+machine beside other results: use `-report text` for those, or narrow the
+choice with `-site`. If nothing fits, the error lists what the file holds.
+
+The report is judged afresh with `-policy FILE`, or the built-in policy, like
+every `-from` report.
 
 (`-report json` also works.) The report uses the newest result for each server,
 machine and client, and lists them as **not ready**, **partly**,

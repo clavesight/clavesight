@@ -142,7 +142,7 @@ func printServerReport(report *netreport.Server, format string, compact bool) er
 // post-quantum readiness report (format text, html, csv, markdown or json), or one
 // environment-wide CBOM (format cbom). site, if given, keeps only the
 // results of that site. one, if given, is the name of a single server,
-// client or machine to give in full instead (see printOneResult).
+// client or machine to give in full instead (see printNamedResults).
 func printFromResults(path, site, one, format string, compact bool, securityPolicy *policy.Policy) error {
 	records, warnings, err := results.Read(path)
 	for _, warning := range warnings {
@@ -170,33 +170,74 @@ func printFromResults(path, site, one, format string, compact bool, securityPoli
 	}
 	fmt.Fprintln(os.Stderr, ".")
 	if one != "" {
-		return printOneResult(os.Stdout, servers, clients, hosts, one, format, compact, securityPolicy)
+		return printNamedResults(os.Stdout, servers, clients, hosts, one, format, compact, securityPolicy)
 	}
 	return writeFromResults(os.Stdout, servers, clients, hosts, failed, path, format, compact, securityPolicy)
 }
 
-// printOneResult writes the full report of the one server, client or
-// machine called name, from the newest records, in the format a scan of it
-// would use (text, json, markdown, html or cbom). The record is judged
-// first, like every record read, so the report is the one a scan with
-// this policy would have printed.
-func printOneResult(w io.Writer, servers, clients, hosts []results.Record, name, format string, compact bool, securityPolicy *policy.Policy) error {
-	record, err := results.Find(servers, clients, hosts, name)
+// printNamedResults writes the full report of each server, client or machine
+// called name, from the newest records, in the format a scan of it would use
+// (text, json, markdown, html or cbom). Each record is judged first, like
+// every record read, so a report is the one a scan with this policy would
+// have printed.
+//
+// Several matches are printed one after another (json: one document each).
+// Markdown and HTML make them one page with an overview, and cbom one CBOM of
+// them all, as two pages or CBOMs end to end would not be a valid file.
+func printNamedResults(w io.Writer, servers, clients, hosts []results.Record, name, format string, compact bool, securityPolicy *policy.Policy) error {
+	matches, err := results.FindAll(servers, clients, hosts, name)
 	if err != nil {
 		return err
 	}
-	// Judge just this record, with the same function as the whole file.
-	one := []results.Record{record}
-	switch record.Kind {
-	case results.KindServer:
-		judgeRecords(one, nil, nil, securityPolicy)
-		return writeServer(w, record.Server, format, compact)
-	case results.KindClient:
-		judgeRecords(nil, one, nil, securityPolicy)
-		return writeClient(w, record.Client, format, compact)
+	servers, clients, hosts = nil, nil, nil
+	for _, record := range matches {
+		switch record.Kind {
+		case results.KindServer:
+			servers = append(servers, record)
+		case results.KindClient:
+			clients = append(clients, record)
+		default:
+			hosts = append(hosts, record)
+		}
 	}
-	judgeRecords(nil, nil, one, securityPolicy)
-	return writeHost(w, record.Host, format, compact)
+	// Judge just these records, with the same function as the whole file.
+	judgeRecords(servers, clients, hosts, securityPolicy)
+
+	if len(matches) > 1 {
+		switch format {
+		case formatCBOM:
+			return writeJSON(w, cbom.BuildEnvironment(list.All(), servers, clients, hosts, nil, name), compact)
+		case formatHTML, formatMarkdown:
+			if len(hosts) > 0 {
+				return fmt.Errorf("%q names %d results, including a machine, which cannot share a page: use -report text, or narrow the choice with -site or a fuller name", name, len(matches))
+			}
+			var parts []output.Part
+			for _, record := range matches {
+				parts = append(parts, output.Part{Server: record.Server, Client: record.Client})
+			}
+			if format == formatHTML {
+				return output.WriteCombinedHTML(list.All(), w, parts)
+			}
+			return output.WriteCombinedMarkdown(list.All(), w, parts)
+		}
+	}
+	for i, record := range matches {
+		if i > 0 && format != formatJSON {
+			fmt.Fprintln(w) // a blank line between text reports
+		}
+		switch record.Kind {
+		case results.KindServer:
+			err = writeServer(w, record.Server, format, compact)
+		case results.KindClient:
+			err = writeClient(w, record.Client, format, compact)
+		default:
+			err = writeHost(w, record.Host, format, compact)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // writeServer, writeClient and writeHost write one report in the chosen
@@ -303,10 +344,8 @@ func listen(address string, options listener.Options, format string, compact, wa
 
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
-	var seen clientsSeen // for the hint at the end
 	printReport := func(report *netreport.Client) error {
 		printed++
-		seen.add(report.Client.IPAddress, report.Protocol)
 		if err := dest.save(results.NewClientRecord(report, origin, site)); err != nil {
 			return err
 		}
@@ -356,7 +395,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 	}
 	if !combine {
 		err := serve()
-		dest.afterListen(notes, printed, seen, site)
+		dest.afterListen(notes, printed)
 		return err
 	}
 
@@ -377,7 +416,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 		err = nil
 		fmt.Fprintln(os.Stderr, "Stopped.")
 	}
-	defer dest.afterListen(notes, printed, seen, site)
+	defer dest.afterListen(notes, printed)
 	if len(parts) == 0 {
 		fmt.Fprintln(os.Stderr, "No client connected, so there is nothing to report.")
 		return err

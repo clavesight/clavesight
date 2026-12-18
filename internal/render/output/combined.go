@@ -52,14 +52,23 @@ func WriteCombinedMarkdown(subjects subject.Set, w io.Writer, parts []Part) erro
 func writeCombined(text *document, parts []Part) {
 	clients := false
 	failed := 0
+	servers := false
 	for _, part := range parts {
 		clients = clients || part.Client != nil
+		servers = servers || part.Server != nil
 		if part.Server == nil && part.Client == nil {
 			failed++
 		}
 	}
 
-	if clients {
+	// Servers and clients together (-target naming both) are headed as
+	// servers are, counting results rather than targets scanned.
+	mixed := clients && servers
+	clients = clients && !servers
+	if mixed {
+		title(text, "CLAVESIGHT REPORT")
+		table(text, 0, [][]string{{"Results:", fmt.Sprint(len(parts))}})
+	} else if clients {
 		title(text, "CLAVESIGHT CLIENT REPORT")
 		table(text, 0, [][]string{{"Clients:", fmt.Sprint(len(parts))}})
 	} else {

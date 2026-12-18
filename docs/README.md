@@ -145,7 +145,7 @@ These are the options of the network scan (`clavesight net`, or just
 | `-parallel 4` | With `-targets`: how many servers to scan at once. |
 | `-save file` | The results file every scan is added to (default `clavesight.jsonl` in the current folder). `none` saves nothing; `-` writes the results to standard output as JSON Lines, which cannot be combined with `-report`. |
 | `-from file` | Instead of scanning, report on a results file: the post-quantum readiness report (as text unless `-report` says otherwise), or with `-report cbom` one CBOM of everything. |
-| `-target name` | With `-from`: the full report of this one server, client or machine, in any `-report` but csv, instead of the readiness report. |
+| `-target name` | With `-from`: the full report of every server, client or machine of this name, in any `-report` but csv, instead of the readiness report. |
 | `-openvpn-key file` | OpenVPN only: the server's `tls-auth` or `tls-crypt` key file, without which such a server does not answer. In a list of targets, `openvpn-key=file` on a line gives that server its own. |
 | `-site name` | With a scan: the network being scanned (or that listening-mode clients are in). With `-from`: report on this site only. |
 | `-machine name` | Save this name as the machine, instead of the detected one. |

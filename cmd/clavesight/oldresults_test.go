@@ -259,7 +259,7 @@ func TestFromOneResult(t *testing.T) {
 			name := results.Names(record)[0]
 			for _, format := range scanFormats {
 				var out bytes.Buffer
-				if err := printOneResult(&out, servers, clients, hosts, name, format, false, policy.Default(list.All())); err != nil {
+				if err := printNamedResults(&out, servers, clients, hosts, name, format, false, policy.Default(list.All())); err != nil {
 					t.Errorf("%s: -target %q as %s: %v", filepath.Base(path), name, format, err)
 					continue
 				}
@@ -268,7 +268,7 @@ func TestFromOneResult(t *testing.T) {
 		}
 	}
 	// An unknown name is an error that lists what there is.
-	err := printOneResult(&bytes.Buffer{}, nil, nil, nil, "nosuch", formatText, false, policy.Default(list.All()))
+	err := printNamedResults(&bytes.Buffer{}, nil, nil, nil, "nosuch", formatText, false, policy.Default(list.All()))
 	if err == nil {
 		t.Error("an unknown name should be an error")
 	}

@@ -6,18 +6,17 @@ import (
 	"strings"
 )
 
-// Find picks the one server, client or machine a person means by name from
-// the newest records (as Latest returns them), for "-from file -target
+// FindAll picks every server, client or machine a person may mean by name
+// from the newest records (as Latest returns them), for "-from file -target
 // name". The name is matched without regard to case, against every way of
-// naming the record (see Names). It is an error if nothing matches, and
-// also if more than one does (for example one host scanned at two sites,
-// or a name two machines share): the error lists the choices, so the
-// person can say which, using a name that is unique, such as the one with
-// " at <site>" on the end.
-func Find(servers, clients, hosts []Record, name string) (Record, error) {
+// naming the record (see Names). Several can match: one host on two ports or
+// at two sites, or two kinds of client at one address, which no name could
+// tell apart. It is an error if nothing matches, and the error lists what the
+// file holds.
+func FindAll(servers, clients, hosts []Record, name string) ([]Record, error) {
 	wanted := strings.ToLower(strings.TrimSpace(name))
 	if wanted == "" {
-		return Record{}, fmt.Errorf("-target needs the name of a server, client or machine")
+		return nil, fmt.Errorf("-target needs the name of a server, client or machine")
 	}
 	var matches []Record
 	var all []string
@@ -32,17 +31,10 @@ func Find(servers, clients, hosts []Record, name string) (Record, error) {
 			}
 		}
 	}
-	switch len(matches) {
-	case 1:
-		return matches[0], nil
-	case 0:
-		return Record{}, fmt.Errorf("no result is named %q; the newest results are for: %s", name, joinSorted(all))
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("no result is named %q; the newest results are for: %s", name, joinSorted(all))
 	}
-	var labels []string
-	for _, record := range matches {
-		labels = append(labels, Label(record))
-	}
-	return Record{}, fmt.Errorf("%q names %d results (%s); give a name that is only one of them", name, len(matches), joinSorted(labels))
+	return matches, nil
 }
 
 // Label names a record of any kind for people to read: ServerLabel,

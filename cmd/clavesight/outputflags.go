@@ -174,48 +174,14 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string) {
 	fmt.Fprintf(w, "\nSaved to %s. To read the full report: %s -report text\n", d.path, read)
 }
 
-// clientsSeen is what listening mode remembers of its clients, to say at the
-// end how to read them again.
-type clientsSeen struct {
-	address  string            // the first client's
-	protocol map[string]string // each address's first protocol
-	several  bool              // there was more than one address
-	mixed    bool              // one address had clients of two protocols
-}
-
-func (c *clientsSeen) add(address, protocol string) {
-	if c.protocol == nil {
-		c.address, c.protocol = address, map[string]string{}
-	}
-	if first, found := c.protocol[address]; !found {
-		c.protocol[address] = protocol
-	} else if first != protocol {
-		c.mixed = true
-	}
-	c.several = c.several || address != c.address
-}
-
-// afterListen is afterScan for listening mode. Without -target, -from gives
-// the readiness report, not a client's own, so the hint names one. -target
-// takes only an address, so it cannot tell apart two protocols from one.
-func (d destination) afterListen(w io.Writer, saved int, seen clientsSeen, site string) {
-	if saved == 0 || d.stdout || d.path == "" {
-		d.afterScan(w, saved, "", site)
-		return
-	}
-	read := "clavesight -from " + d.path
-	if site != "" {
-		read += " -site " + site
-	}
-	what, target := "one client's full report", seen.address
+// afterListen is afterScan for listening mode: it says where the clients'
+// reports were saved, and suggests no command.
+func (d destination) afterListen(w io.Writer, saved int) {
 	switch {
-	case seen.mixed:
-		what, target = "the readiness of each client", ""
-	case seen.several:
-		target = "ADDRESS"
+	case saved == 0 || d.stdout:
+	case d.path == "":
+		d.afterScan(w, saved, "", "")
+	default:
+		fmt.Fprintf(w, "\nSaved to %s.\n", d.path)
 	}
-	if target != "" {
-		read += " -target " + target
-	}
-	fmt.Fprintf(w, "\nSaved to %s. To read %s: %s -report text\n", d.path, what, read)
 }
