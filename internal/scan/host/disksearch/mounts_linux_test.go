@@ -15,3 +15,15 @@ func TestParseMountInfo(t *testing.T) {
 		t.Errorf("%v", mounts)
 	}
 }
+
+func TestParseMountInfoEscapes(t *testing.T) {
+	mounts := parseMountInfo(`9 1 0:1 / /a\011b\012c\134040 rw - ext4 /dev/x rw`)
+	if mounts["/a\tb\nc\\040"] != "ext4" {
+		t.Errorf("%q", mounts)
+	}
+}
+
+func FuzzParseMountInfo(f *testing.F) {
+	f.Add(`36 25 0:32 / /proc rw,nosuid shared:13 - proc proc rw`)
+	f.Fuzz(func(t *testing.T, text string) { parseMountInfo(text) })
+}

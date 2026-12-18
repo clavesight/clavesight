@@ -27,6 +27,15 @@ var skippedTypes = map[string]string{
 	"afs": "network file system", "ceph": "network file system", "glusterfs": "network file system",
 	"fuse.glusterfs": "network file system", "fuse.sshfs": "network file system", "lustre": "network file system",
 	"gpfs": "network file system", "fuse.rclone": "network file system", "fuse.s3fs": "network file system",
+	"beegfs": "network file system", "fuse.beegfs": "network file system", "davfs": "network file system",
+	"fuse.davfs2": "network file system", "fuse.ceph": "network file system", "fuse.ceph-fuse": "network file system",
+	"fuse.curlftpfs": "network file system", "fuse.smbnetfs": "network file system", "fuse.gvfsd-fuse": "network file system",
+	"fuse.gcsfuse": "network file system", "fuse.goofys": "network file system", "fuse.blobfuse": "network file system",
+	"fuse.juicefs": "network file system", "fuse.moosefs": "network file system", "fuse.seaweedfs": "network file system",
+	"ocfs2": "shared cluster file system", "gfs2": "shared cluster file system",
+	// The files of the machine that runs this virtual machine.
+	"virtiofs": "virtual machine share", "vboxsf": "virtual machine share", "vmhgfs": "virtual machine share",
+	"fuse.vmhgfs-fuse": "virtual machine share", "drvfs": "virtual machine share",
 	// A running container's view of its image (Docker, Podman, containerd,
 	// CRI-O). The image's layers are ordinary folders on the disk (under
 	// /var/lib/docker, /var/lib/containers or /var/lib/containerd) and are
@@ -60,13 +69,17 @@ func skipFolders(root string) map[string]string {
 	return skips
 }
 
+// mountEscapes undoes the escapes of the mount table.
+var mountEscapes = strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`)
+
 // parseMountInfo reads /proc/self/mountinfo: one mount per line, the
 // fifth field is where it is mounted, and the file system type is the
 // first field after " - ". For example:
 //
 //	36 25 0:32 / /proc rw,nosuid shared:13 - proc proc rw
 //
-// Spaces in folder names are written as \040.
+// Spaces, tabs, line breaks and backslashes in folder names are written as
+// \040, \011, \012 and \134.
 func parseMountInfo(text string) map[string]string {
 	mounts := map[string]string{}
 	for _, line := range strings.Split(text, "\n") {
@@ -75,7 +88,7 @@ func parseMountInfo(text string) map[string]string {
 		if !found || len(fields) < 5 || len(tail) < 1 {
 			continue
 		}
-		folder := strings.ReplaceAll(fields[4], `\040`, " ")
+		folder := mountEscapes.Replace(fields[4])
 		mounts[folder] = tail[0]
 	}
 	return mounts
