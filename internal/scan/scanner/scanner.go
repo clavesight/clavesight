@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/tlsport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
@@ -387,37 +388,6 @@ var startTLSLabels = map[string]string{
 	starttls.LMTP:       "LMTP (STARTTLS)",
 }
 
-// implicitTLSPorts names the services usually found on well-known ports
-// that use TLS from the very first byte. Nothing in TLS itself says what
-// service is behind it, so these are only guesses from the port number.
-var implicitTLSPorts = map[string]string{
-	"443":   "HTTPS (TLS)",
-	"465":   "SMTPS (TLS)",
-	"636":   "LDAPS (TLS)",
-	"853":   "DNS over TLS",
-	"989":   "FTPS data (TLS)",
-	"990":   "FTPS (TLS)",
-	"993":   "IMAPS (TLS)",
-	"995":   "POP3S (TLS)",
-	"2484":  "Oracle Database TCPS (TLS)",
-	"3269":  "LDAPS (TLS, Global Catalog)",
-	"5061":  "SIP over TLS",
-	"4460":  "NTS key exchange (secure time)",
-	"5223":  "XMPP over TLS",
-	"563":   "NNTPS (TLS)",
-	"6697":  "IRC over TLS",
-	"5671":  "AMQPS (TLS)",
-	"6379":  "Redis (TLS)",
-	"6380":  "Redis (TLS)",
-	"6514":  "Syslog over TLS",
-	"8883":  "MQTT over TLS",
-	"27017": "MongoDB (TLS)",
-	"10161": "SNMP over TLS",
-	"10162": "SNMP traps over TLS",
-	"5986":  "WinRM over HTTPS (TLS)",
-	"8443":  "HTTPS (TLS)",
-}
-
 // serviceLabel gives a readable name for what was scanned. The second
 // result is true if the name is only a guess from the port number.
 func serviceLabel(protocol string, startTLS string, port string) (string, bool) {
@@ -433,7 +403,7 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 		}
 		return strings.ToUpper(startTLS) + " (STARTTLS)", false
 	}
-	if label, found := implicitTLSPorts[port]; found {
+	if label := tlsport.Lookup(port).Service; label != "" {
 		return label, true
 	}
 	return "TLS", false

@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/tlsport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -41,19 +42,19 @@ const (
 )
 
 // portProtocols says what is spoken on well-known ports.
-var portProtocols = map[int]string{
-	// TLS from the first byte.
-	443: protocolTLS, 465: protocolTLS, 563: protocolTLS, 636: protocolTLS, 853: protocolTLS,
-	989: protocolTLS, 990: protocolTLS, 993: protocolTLS, 995: protocolTLS, 2484: protocolTLS,
-	3269: protocolTLS, 4460: protocolTLS, 5061: protocolTLS, 5223: protocolTLS, 5671: protocolTLS,
-	5986: protocolTLS, 6380: protocolTLS, 6514: protocolTLS, 6697: protocolTLS, 8443: protocolTLS,
-	8883: protocolTLS,
+var portProtocols = func() map[int]string {
 	// Plain text first, then TLS.
-	21: starttls.FTP, 25: starttls.SMTP, 110: starttls.POP3, 119: starttls.NNTP,
-	143: starttls.IMAP, 389: starttls.LDAP, 587: starttls.SMTP, 1433: starttls.MSSQL,
-	3268: starttls.LDAP, 3306: starttls.MySQL, 3389: starttls.RDP, 4190: starttls.Sieve,
-	5222: starttls.XMPP, 5269: starttls.XMPPServer, 5432: starttls.Postgres,
-}
+	ports := map[int]string{
+		21: starttls.FTP, 25: starttls.SMTP, 110: starttls.POP3, 119: starttls.NNTP,
+		143: starttls.IMAP, 389: starttls.LDAP, 587: starttls.SMTP, 1433: starttls.MSSQL,
+		3268: starttls.LDAP, 3306: starttls.MySQL, 3389: starttls.RDP, 4190: starttls.Sieve,
+		5222: starttls.XMPP, 5269: starttls.XMPPServer, 5432: starttls.Postgres,
+	}
+	for _, port := range tlsport.Connected() { // TLS from the first byte
+		ports[port] = protocolTLS
+	}
+	return ports
+}()
 
 // tlsPrograms are programs whose other ports are worth looking at, with
 // what each is taken to speak there.

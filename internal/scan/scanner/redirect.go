@@ -1,7 +1,7 @@
 package scanner
 
 // This file handles HTTP redirects. After scanning a plain TLS server on a
-// port that usually carries HTTPS (see webPorts), or on any port if asked
+// port that usually carries HTTPS (see package tlsport), or on any port if asked
 // (Options.RedirectCheck), the scanner makes one ordinary HTTPS request
 // (see protocols/httpcheck).
 // If the server sends visitors to another server, the report says where,
@@ -20,6 +20,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/tlsport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/httpcheck"
 )
 
@@ -29,7 +30,7 @@ const maxRedirects = 3
 
 // The values of Options.RedirectCheck.
 const (
-	// RedirectAuto makes the request only on the ports in webPorts. It is
+	// RedirectAuto makes the request only on the usual web ports. It is
 	// the default (the empty string means the same).
 	RedirectAuto = "auto"
 	// RedirectOn makes the request on every port.
@@ -37,30 +38,6 @@ const (
 	// RedirectOff never makes it.
 	RedirectOff = "off"
 )
-
-// webPorts are the TLS ports where web servers and VPN portals usually
-// listen. Only here is the request made unless the user asks for it on
-// every port: the request is harmless to a web server, but a service of
-// another kind on an unusual port (syslog, a message broker, a printer)
-// may log it, print it or complain. Leaving it out has a cost too, a
-// redirect that is not seen, so the report says when it was skipped.
-var webPorts = map[string]bool{
-	"443": true, "444": true, "4433": true, "4443": true,
-	"8443": true, "9443": true, "10443": true,
-}
-
-// notHTTPPorts are well-known TLS ports that never carry HTTPS, so there
-// is no point asking them for a web page. They are skipped without a
-// word in the report; any other port outside webPorts is skipped with a
-// note saying how to check it.
-var notHTTPPorts = map[string]bool{
-	"465": true, "636": true, "853": true, "989": true, "990": true, "993": true,
-	"995": true, "2484": true, "3269": true, "5061": true, "5223": true,
-	// Not web servers either, and some would record or complain about the
-	// request: AMQPS, Redis, syslog, MQTT and MongoDB.
-	"5671": true, "6379": true, "6380": true, "6514": true, "8883": true,
-	"4460": true, "27017": true, "10161": true, "10162": true, // and SNMP over TLS
-}
 
 // checkHTTPS makes the HTTPS request and, if the answer is a redirect,
 // decides what to do about it: report it, or scan the server it points to.
@@ -71,9 +48,9 @@ func checkHTTPS(report *netreport.Server, options Options, address string) {
 		return // the user asked for no request, so there is nothing to say
 	case options.RedirectCheck == RedirectOn:
 		// Every port, even one that is known not to be a web port.
-	case webPorts[options.Port]:
+	case tlsport.Lookup(options.Port).Web:
 		// A usual web port.
-	case notHTTPPorts[options.Port]:
+	case tlsport.Lookup(options.Port).NeverHTTP:
 		return // mail, LDAP, syslog and the like: not worth a remark
 	default:
 		report.HTTPSNote = fmt.Sprintf("no web request made on port %s, which is not a usual web port, so a redirect would not be seen: use -redirect-check on to make it", options.Port)
