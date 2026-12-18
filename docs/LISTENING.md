@@ -1,68 +1,159 @@
-# Listening mode: reporting on clients
+# Listening mode: check which clients are ready
 
-Listening mode turns the scan round. clavesight waits for clients to
-connect and reports what each one offers in its first message: TLS
-versions, groups, signature schemes and cipher suites, SSH algorithms
-(key exchange, host keys, ciphers, MACs and compression) or IKE
-algorithms. The connection is then refused, so the client sees a failed
-connection. No data is exchanged and no login is ever accepted.
+A server can only use post-quantum cryptography (encryption that a quantum
+computer cannot break) if the client connecting to it offers it too. Listening
+mode shows you what your browsers, SSH clients, mail programs and VPN clients
+offer.
 
-Point the client (a browser, an SSH client, a mail program, a VPN
-client) at the machine running clavesight:
+## Contents
+
+- [Quick start](#quick-start)
+- [Check several clients](#check-several-clients)
+- [Check a mail, database or VPN client](#check-a-mail-database-or-vpn-client)
+- [Read the full report](#read-the-full-report)
+- [Reading the results](#reading-the-results)
+- [Limits](#limits)
+- [Reference](#reference)
+- [Next](#next)
+
+## Quick start
+
+Start clavesight on a free port:
 
 ```sh
-clavesight -listen :8443                       # one client on port 8443, then stop
-clavesight -listen :8443 -count 0              # every client, until Ctrl-C
-clavesight -listen 127.0.0.1:2222 -count 3     # three clients, on this machine only
-clavesight -listen :2525 -protocol smtp        # a mail client using STARTTLS on an unusual port
-sudo clavesight -listen :500                   # an IKE (IPsec VPN) client, over UDP
+clavesight -listen :8443
 ```
 
-Detection of the client's protocol:
+Then connect your client to that machine and port, for example by browsing to
+`https://scan-box:8443/`, with your machine's name in place of `scan-box`.
+clavesight prints its answer and stops:
 
-- **Clients that speak first** are detected automatically: TLS, SSH,
-  LDAP, RDP, PostgreSQL, SQL Server, XMPP.
-- **Clients that wait for a greeting** (SMTP, IMAP, POP3, FTP, MySQL)
-  are recognised by the usual port (25 or 587, 143, 110, 21, 3306). On
-  any other port, give `-protocol`.
-- **IKE clients** are detected on ports 500 and 4500. Elsewhere, use
-  `-protocol ike`.
+```text
+Listening on [::]:8443 for 1 client...
+192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; post-quantum status PQC capable
+```
 
-Ports below 1024, such as 443, 22 and 500, need administrator (root)
-rights.
+**Expect the client to report a failed connection.** clavesight reads what the
+client offers, then refuses it. No data is exchanged, no login is accepted and
+no password is recorded.
 
-Without `-report`, each client gets one summary line. Full reports can be printed as text, Markdown (`-report markdown`), a web page (`-report html`),
-JSON (`-report json`, with `-compact` for one line per client) or a CBOM (`-report cbom`).
-With `-report html` or `-report markdown` and more than one client, the clients go into one
-page or document, with an overview table first (as for a
-[list of targets](SERVERS.md#from-a-list)). It is printed after the last client
-(`-count 3`), or when Ctrl-C is pressed (any `-count`), with the clients seen
-so far:
+## Check several clients
+
+Use `-count` to say how many clients to wait for. `0` means carry on until you
+press Ctrl-C.
+
+```sh
+clavesight -listen :8443 -count 3       # three clients, then stop
+clavesight -listen :8443 -count 0       # every client, until Ctrl-C
+```
+
+To make one web page with an overview table and then each client's report:
 
 ```sh
 clavesight -listen :8443 -count 0 -report html > clients.html   # press Ctrl-C when done
-``` Every client is added to the results file
-(`clavesight.jsonl` unless `-save` says otherwise), which can label it with a site:
-
-```sh
-clavesight -listen :8443 -count 0 -site london
 ```
 
-Clients saved this way appear in the environment CBOM alongside the
-servers.
+## Check a mail, database or VPN client
 
-A client report is laid out like a server's, with the same two lines at
-the top, worked out from what the client offers (the server then picks
-from that offer):
+clavesight usually works out what a client speaks. Some clients need a hint:
 
-- **Harvest now, decrypt later** is *protected* when the client offers only
-  post-quantum key exchange, *partly protected* when it offers classical
-  key exchange (or TLS 1.2) as well, so that a server without post-quantum
-  support still gets a classical connection, and *exposed* when it offers
-  none. An IKE client counts as protected only if its post-quantum
-  (additional) key exchange is required in every proposal, not optional.
-- **Post-quantum status** asks whether the client also accepts post-quantum
-  certificates (TLS) or host keys (SSH). For IKE it says *not assessed*.
+| Client | What to do |
+| --- | --- |
+| TLS, such as a browser | nothing |
+| SSH | nothing |
+| LDAP, RDP, PostgreSQL, SQL Server, XMPP | nothing |
+| SMTP, IMAP, POP3, FTP, MySQL | listen on the usual port (25 or 587, 143, 110, 21, 3306), or add `-protocol` |
+| IKE (IPsec VPN), over UDP | listen on port 500 or 4500, or add `-protocol ike` |
 
-Lists are in the client's order of preference, which a note under each
-heading says.
+```sh
+clavesight -listen :2525 -protocol smtp     # a mail client on an unusual port
+sudo clavesight -listen :500                # an IPsec VPN client
+```
+
+Ports below 1024 need administrator (root) rights.
+
+Mail, database and similar clients often start in plain text and then switch
+to TLS (called STARTTLS). clavesight plays the server's part until that
+switch.
+
+## Read the full report
+
+Every client is added to the results file, `clavesight.jsonl`, in the folder
+you run clavesight from. Read it back in full at any time:
+
+```sh
+clavesight -from clavesight.jsonl -report text
+```
+
+To label the clients with the network they are on, add `-site london`. They
+then appear beside your servers in the environment CBOM (a Cryptography Bill
+of Materials: a standard list of the cryptography you use).
+
+## Reading the results
+
+Each client gets the same two answers as a server. The server picks from what
+the client offers, so these describe the best and worst the client will accept.
+
+**Harvest now, decrypt later:** could someone record the traffic today and
+decrypt it with a future quantum computer? The key exchange, which is how the
+two sides agree their encryption keys, decides this.
+
+| Answer | The client offers | What to do |
+| --- | --- | --- |
+| protected | only post-quantum key exchange | nothing |
+| partly protected | post-quantum and classical | check that your servers choose post-quantum |
+| exposed | only classical | upgrade the client, or change its settings |
+| unknown | nothing clavesight could read | look under "Problems" in the full report |
+
+A client offering TLS 1.2 is at best "partly protected", as TLS 1.2 has no
+post-quantum key exchange.
+
+**Post-quantum status:** does the client also accept post-quantum
+certificates (TLS) or host keys (SSH), which prove who the server is?
+
+| Answer | Meaning |
+| --- | --- |
+| PQC safe | it accepts only post-quantum key exchange and signatures |
+| PQC capable | it accepts post-quantum, and classical too |
+| not yet | something needed is missing; the report says what |
+| not assessed | VPN (IKE) clients: the authentication key is not checked |
+| unknown | nothing clavesight could read |
+
+An IKE client is "protected" only if every one of its proposals requires
+post-quantum key exchange. If it is optional, the answer is "partly protected".
+
+A key exchange marked "(pre-standard number)" comes from early ML-KEM
+software. A server that knows only the standard numbers will not choose it, so
+upgrade that client.
+
+## Limits
+
+- **One connection is one sample.** A client may offer something else to
+  another server, or retry with older settings after a failure.
+- **Certificate checking is not tested.** clavesight sends no certificate.
+- **Clients are handled one at a time.** Others wait their turn.
+- **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
+  ManageSieve, IRC, LMTP and XMPP server-to-server.
+- **A silent client on an unusual port is taken to be SSH.** If it is not,
+  add `-protocol`.
+
+## Reference
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `-listen ADDRESS:PORT` | where to wait; `127.0.0.1:8443` accepts only this machine | |
+| `-count N` | stop after N clients; `0` for no limit | `1` |
+| `-protocol NAME` | `tls`, `ssh`, `ike`, `smtp`, `imap`, `pop3`, `ftp`, `ldap`, `rdp`, `postgres`, `mysql`, `mssql` or `xmpp` | `auto` |
+| `-timeout TIME` | how long to wait for a client's messages | `5s` |
+| `-report FORMAT` | print full reports: `text`, `markdown`, `html`, `json` or `cbom` | summary only |
+| `-compact` | with `json` or `cbom`: no indentation | |
+| `-save FILE` | the results file; `none` saves nothing | `clavesight.jsonl` |
+| `-site NAME` | label the network the clients are on | |
+| `-policy FILE` | judge with your own policy | built-in |
+
+## Next
+
+- [Reports and results](REPORTS.md): formats, the results file and the CBOM.
+- [Security policies](POLICIES.md): change what counts as acceptable.
+- [Protocol support](PROTOCOLS.md#clients-listening-mode): what listening mode
+  has been tried with.
