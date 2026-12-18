@@ -1,6 +1,6 @@
 {
   "name": "clavesight built-in policy",
-  "version": "2026-12-16",
+  "version": "2026-12-18",
   "description": "A general-purpose starting point, based on RFC 8996 (TLS 1.0/1.1 deprecation), RFC 8247 and RFC 9395 (IKE), and common guidance: anything deprecated is non-compliant. Review it against your organisation's own standard.",
   "primitives": {
     "SSL-2.0":   { "classification": "non-compliant", "reason": "broken; prohibited by RFC 6176" },
@@ -188,8 +188,8 @@
     "CCM":    { "classification": "acceptable" },
     "CCM-12": { "classification": "acceptable", "reason": "shorter integrity check than standard CCM" },
     "CCM-8":  { "classification": "acceptable", "reason": "short integrity check" },
-    "CBC":    { "classification": "acceptable", "reason": "needs a separate integrity check; AEAD modes are preferred" },
-    "CTR":    { "classification": "acceptable", "reason": "needs a separate integrity check; AEAD modes are preferred" }
+    "CBC":    { "classification": "acceptable", "reason": "integrity comes from a separate MAC, not from the mode; AEAD modes are preferred" },
+    "CTR":    { "classification": "acceptable", "reason": "integrity comes from a separate MAC, not from the mode; AEAD modes are preferred" }
   },
   "uses": {
     "certificate-authority-root": {

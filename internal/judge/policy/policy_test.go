@@ -1057,7 +1057,7 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 		"Encryption: AES-CCM-16 (256-bit key) (acceptable)",
 		"Encryption: AES-CCM-12 (256-bit key) (acceptable; CCM-12: shorter integrity check than standard CCM)",
 		"Encryption: AES-CCM-8 (256-bit key) (acceptable; CCM-8: short integrity check)",
-		"Encryption: AES-CBC (256-bit key) (acceptable; CBC: needs a separate integrity check; AEAD modes are preferred)",
+		"Encryption: AES-CBC (256-bit key) (acceptable; CBC: integrity comes from a separate MAC, not from the mode; AEAD modes are preferred)",
 		"PRF: AES128-XCBC (acceptable)",
 	}
 	if !slices.Equal(verdicts.Compliant, want) {
