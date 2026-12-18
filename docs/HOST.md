@@ -130,9 +130,6 @@ These are left out without being asked:
   `-search-path C:\Windows.old` to search it.
 - **Symbolic links**, which are not followed.
 
-On 64-bit Windows, use the 64-bit `clavesight.exe`. The 32-bit one cannot see
-all of the system's folders.
-
 ## Containers
 
 Docker, Podman, containerd (used by Kubernetes) and Incus files are searched
