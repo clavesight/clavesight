@@ -1,4 +1,4 @@
-package hostscan
+package readiness
 
 import (
 	"testing"
@@ -35,7 +35,7 @@ func TestReadinessVPNSoftware(t *testing.T) {
 	}
 	for _, test := range tests {
 		report := &hostreport.Report{FIPSMode: scalar.No, VPNSoftware: test.software, VPN: test.vpn}
-		if got := Assess(report).VPN; got != test.want {
+		if got := Assess(list.All(), report).VPN; got != test.want {
 			t.Errorf("%s: VPN %q, want %q", test.name, got, test.want)
 		}
 	}
@@ -49,12 +49,12 @@ func TestReadinessVPNSoftwareInUse(t *testing.T) {
 		{Name: "strongSwan", Version: "5.9.13", Program: "/usr/lib/ipsec/charon"},
 		{Name: "Libreswan", Version: "5.4.2", Program: "/usr/libexec/ipsec/pluto"},
 	}}
-	parts := stackParts(vpnSubject(t), report)
+	parts := stacks(vpnSubject(t), report)
 	parts[0].Use, parts[1].Use = hostreport.UseNotSeen, hostreport.UseRunning
-	if got := overall(reportParts(parts), "VPN", true); got != hostreport.ReadyYes {
+	if got := Overall(reportParts(parts), "VPN", true); got != hostreport.ReadyYes {
 		t.Errorf("complete: %s", got)
 	}
-	if got := overall(reportParts(parts), "VPN", false); got != hostreport.ReadyPartly {
+	if got := Overall(reportParts(parts), "VPN", false); got != hostreport.ReadyPartly {
 		t.Errorf("incomplete: %s", got)
 	}
 }

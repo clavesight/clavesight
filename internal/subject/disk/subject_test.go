@@ -11,7 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -60,7 +60,7 @@ func TestJudge(t *testing.T) {
 // public-key cryptography can unlock is not ready.
 func TestReadiness(t *testing.T) {
 	report := &hostreport.Report{DiskEncryption: &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{volume()}}}
-	if got := hostscan.Assess(report).DataAtRest; got != hostreport.ReadyNo {
+	if got := readiness.Assess(list.All(), report).DataAtRest; got != hostreport.ReadyNo {
 		t.Errorf("data at rest = %q, want %q", got, hostreport.ReadyNo)
 	}
 }

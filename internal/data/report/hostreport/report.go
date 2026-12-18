@@ -28,7 +28,7 @@ type Report struct {
 	ScanDurationSeconds float64   `json:"scan_duration_seconds"`
 
 	// PQReadiness sums up whether this machine's TLS and SSH can use
-	// post-quantum key exchange, and why (readiness.go). nil in reports
+	// post-quantum key exchange, and why (package judge/readiness). nil in reports
 	// saved before it existed.
 	PQReadiness *PQReadiness `json:"pq_readiness,omitempty"`
 

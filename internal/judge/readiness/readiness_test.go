@@ -1,4 +1,4 @@
-package hostscan
+package readiness
 
 import (
 	"strings"
@@ -7,6 +7,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // answers lists each part as "what=answer", for comparing.
@@ -56,7 +57,7 @@ var (
 // stops every library that follows the policy, however new.
 func TestReadinessPolicyBlocks(t *testing.T) {
 	report := redHat(classicalGroups, classicalKex, "3.0.7")
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	r := report.PQReadiness
 	if r.TLS != hostreport.ReadyNo || r.SSH != hostreport.ReadyNo {
 		t.Errorf("TLS %s, SSH %s", r.TLS, r.SSH)
@@ -73,7 +74,7 @@ func TestReadinessPolicyBlocks(t *testing.T) {
 	// settings are not counted (a container image without sshd).
 	report = redHat(classicalGroups, classicalKex, "3.0.7")
 	report.PackageManager = "rpm"
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	if got := answers(report.PQReadiness); strings.Contains(got, "OpenSSH") {
 		t.Errorf("OpenSSH counted without its package: %s", got)
 	}
@@ -94,7 +95,7 @@ func TestReadinessFIPS(t *testing.T) {
 		report.FIPSMode = scalar.Yes
 		report.Libraries = append(report.Libraries, hostreport.Library{Name: "OpenSSL", UpstreamVersion: "4.1.1", Path: "/usr/local/lib64/libcrypto.so.4",
 			FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "providers", "ML-KEM"}, ProviderFolder: "/usr/local/lib64/ossl-modules"})
-		report.PQReadiness = Assess(report)
+		report.PQReadiness = Assess(list.All(), report)
 		r := report.PQReadiness
 		want := "OpenSSL 3.5.9=" + test.openssl + "; GnuTLS 3.8.10=yes; NSS 3.124.0=yes; OpenSSL 4.1.1=yes; Java 25.0.5.1=no; " +
 			"OpenSSH server (crypto policy DEFAULT)=yes; libssh 0.12.2=yes"
@@ -126,7 +127,7 @@ func TestReadinessDebian(t *testing.T) {
 			{Path: "/usr/bin/notls", GoVersion: "go1.25.3"},
 		},
 	}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	r := report.PQReadiness
 	want := "GnuTLS 3.8.9=no; OpenSSL 1.1.1n (bundled copy)=no; OpenSSL 3.0.16 in node=no; LibreSSL 3.9.2=no; Go program new (go1.25.3)=yes; Go program old (go1.23.1)=no; " +
 		"OpenSSH server 10.0 (package openssh-server)=yes"
@@ -147,7 +148,7 @@ func TestReadinessWindows(t *testing.T) {
 	}
 	for status, want := range map[string]string{hostreport.StatusEnabled: hostreport.ReadyYes, hostreport.StatusDisabled: hostreport.ReadyNo} {
 		report := &hostreport.Report{SChannel: group(status)}
-		report.PQReadiness = Assess(report)
+		report.PQReadiness = Assess(list.All(), report)
 		if r := report.PQReadiness; r.TLS != want || r.SSH != hostreport.ReadyNone {
 			t.Errorf("%s: TLS %s, SSH %s (%s)", status, r.TLS, r.SSH, answers(r))
 		}
@@ -156,15 +157,15 @@ func TestReadinessWindows(t *testing.T) {
 
 func TestOverallAndUpstream(t *testing.T) {
 	parts := []hostreport.PQPart{{Protocol: "TLS", PostQuantum: hostreport.ReadyUnknown}}
-	if overall(parts, "TLS", false) != hostreport.ReadyUnknown || overall(parts, "SSH", false) != hostreport.ReadyNone {
+	if Overall(parts, "TLS", false) != hostreport.ReadyUnknown || Overall(parts, "SSH", false) != hostreport.ReadyNone {
 		t.Error("overall")
 	}
 	parts = append(parts, hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo})
-	if overall(parts, "TLS", false) != hostreport.ReadyNo {
+	if Overall(parts, "TLS", false) != hostreport.ReadyNo {
 		t.Error("none ready and one certainly not should be no")
 	}
 	parts = append(parts, hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes})
-	if overall(parts, "TLS", false) != hostreport.ReadyPartly {
+	if Overall(parts, "TLS", false) != hostreport.ReadyPartly {
 		t.Error("one ready should be partly")
 	}
 }
@@ -172,7 +173,7 @@ func TestOverallAndUpstream(t *testing.T) {
 // A library of unknown version is "unknown".
 func TestPackageVersionIsLibrarys(t *testing.T) {
 	report := &hostreport.Report{Libraries: []hostreport.Library{{Name: "NSS", FoundBy: "disk search"}}}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	if got := answers(report.PQReadiness); got != "NSS (bundled copy)=unknown" || report.PQReadiness.TLS != hostreport.ReadyUnknown {
 		t.Errorf("%s %s", got, report.PQReadiness.TLS)
 	}
@@ -188,7 +189,7 @@ func TestReadinessOtherBackEnds(t *testing.T) {
 	report.CryptoPolicy.GnuTLSSet, report.CryptoPolicy.GnuTLSGroups = true, classicalGroups // GnuTLS: none
 	report.CryptoPolicy.NSSSet, report.CryptoPolicy.NSSGroups = true, mlkemGroup            // NSS: yes
 	report.CryptoPolicy.LibsshSet, report.CryptoPolicy.LibsshKeyExchange = true, hybridKex  // libssh: yes
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	want := "OpenSSL 3.5.9=no; GnuTLS 3.8.10=no; NSS 3.124.0=yes; Java 25.0.5.1=no; OpenSSH server (crypto policy DEFAULT)=no; libssh 0.12.2=yes"
 	if got := answers(report.PQReadiness); got != want {
 		t.Errorf("parts:\n got %s\nwant %s", got, want)
@@ -212,7 +213,7 @@ func TestBuiltInNames(t *testing.T) {
 		{Name: "OpenSSL", UpstreamVersion: "3.0.16", Path: "/opt/app/server", FoundBy: "disk search", Description: libfiles.InsideNode},
 		{Name: "OpenSSL", UpstreamVersion: "3.1.4", Path: "/usr/share/code/bin/code-tunnel", FoundBy: "disk search", Description: libfiles.InsideProgram},
 	}}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	got := []string{}
 	for _, part := range report.PQReadiness.Parts {
 		got = append(got, part.What+" | "+part.Why)
@@ -237,7 +238,7 @@ func TestReadinessGnuTLSWithoutPolicy(t *testing.T) {
 		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/usr/lib/libgnutls.so.30", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
 		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/opt/app/libgnutls.so.30", FoundBy: "disk search", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
 	}}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	r := report.PQReadiness
 	want := "GnuTLS 3.8.14=no; GnuTLS 3.8.14 (bundled copy)=unknown"
 	if got := answers(r); got != want || r.Parts[0].Fix != hostreport.FixSettings {
@@ -256,7 +257,7 @@ func TestReadinessBotanNotByDefault(t *testing.T) {
 		{Name: "wolfSSL", UpstreamVersion: "5.8.4", Path: "/usr/lib/libwolfssl.so.44", FoundBy: "library folder", Capabilities: []string{"ML-KEM"}},
 		{Name: "wolfSSL", UpstreamVersion: "5.7.6", Path: "/opt/old/libwolfssl.so.42", FoundBy: "library folder", Capabilities: []string{}},
 	}}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = Assess(list.All(), report)
 	want := "Botan 3.6.1=unknown; Botan 3.7.0=unknown; wolfSSL 5.8.4=unknown; wolfSSL 5.7.6=no"
 	if got := answers(report.PQReadiness); got != want {
 		t.Errorf("got %s, want %s", got, want)

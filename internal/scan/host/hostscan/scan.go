@@ -10,6 +10,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/tpm"
@@ -149,9 +150,9 @@ func Scan(options Options) *hostreport.Report {
 	renameMounted(report, mounted) // containers.go: before naming
 	release()
 	release = func() {}
-	nameContainers(report, options.root)            // containers.go
-	report.Coverage = hostCoverage(report, options) // coverage.go
-	report.PQReadiness = Assess(report)             // readiness.go: after all the facts
+	nameContainers(report, options.root)                      // containers.go
+	report.Coverage = hostCoverage(report, options)           // coverage.go
+	report.PQReadiness = readiness.Assess(list.All(), report) // after all the facts
 	report.Verdicts = options.Policy.JudgeHost(report)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()

@@ -3,7 +3,7 @@ package output
 // This file lays the readiness report out as CSV, one line per server,
 // machine, client or failed target, for a spreadsheet. It is read by people, so the
 // answers are in the words of the readable reports ("ready", "not ready":
-// hostscan.AnswerWord), not the JSON's short values.
+// hostreport.AnswerWord), not the JSON's short values.
 
 import (
 	"encoding/csv"

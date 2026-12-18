@@ -10,6 +10,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // A record holds no post-quantum answers, and reading it back works out the
@@ -28,7 +30,7 @@ func TestSavedAnswersAreWorkedOutAgain(t *testing.T) {
 			WireGuard: []hostreport.WireGuardTunnel{{Name: "wg0", KeyExchange: []hostreport.Algorithm{}, Peers: 2, PeersWithPresharedKey: 1}, {Name: "wg1", KeyExchange: []hostreport.Algorithm{}}},
 		},
 	}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	for _, answer := range []string{report.Certificates[0].PostQuantum, report.VPN.IPsec[0].Why, report.VPN.IPsec[1].Fix, report.VPN.WireGuard[0].Why} {
 		if answer == "" {
 			t.Fatal("the assessment left an answer empty")
@@ -53,7 +55,7 @@ func TestSavedAnswersAreWorkedOutAgain(t *testing.T) {
 	if err := json.Unmarshal(data, &read); err != nil {
 		t.Fatal(err)
 	}
-	AssessSaved(read.Host)
+	readiness.AssessSaved(list.All(), read.Host)
 	for _, pair := range [][2]any{
 		{read.Host.Certificates[0].PostQuantum, report.Certificates[0].PostQuantum},
 		{read.Host.Certificates[0].Why, report.Certificates[0].Why},

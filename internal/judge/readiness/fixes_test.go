@@ -1,10 +1,11 @@
-package hostscan
+package readiness
 
 import (
 	"slices"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // Only the parts that count towards the answers say what is to be fixed: not
@@ -18,11 +19,11 @@ func TestFixesOfCountedParts(t *testing.T) {
 		part("TLS", hostreport.FixSoftware, hostreport.UseNotSeen),
 		part("Disk", "", ""),
 	}
-	if got := fixes(parts, true); !slices.Equal(got, []string{hostreport.FixSettings}) {
+	if got := fixes(list.All(), parts, true); !slices.Equal(got, []string{hostreport.FixSettings}) {
 		t.Errorf("all programs seen: %v", got)
 	}
 	// Where not every program could be seen, everything counts.
-	if got := fixes(parts, false); !slices.Equal(got, []string{hostreport.FixSettings, hostreport.FixSoftware}) {
+	if got := fixes(list.All(), parts, false); !slices.Equal(got, []string{hostreport.FixSettings, hostreport.FixSoftware}) {
 		t.Errorf("not all seen: %v", got)
 	}
 }

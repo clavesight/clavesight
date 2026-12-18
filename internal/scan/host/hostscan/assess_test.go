@@ -6,22 +6,34 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // A saved result holds no readiness answer. Worked out again from the
 // record alone, it must be the one the scan gave.
 func TestSavedReportGivesTheSameReadiness(t *testing.T) {
-	report := redHat(hybridGroups, classicalKex, "3.5.9")
+	groups := []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}}
+	report := &hostreport.Report{
+		FIPSMode: scalar.No,
+		Libraries: []hostreport.Library{
+			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
+				Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+			{Name: "GnuTLS", UpstreamVersion: "3.8.10", Path: "/usr/lib64/libgnutls.so.30", FoundBy: "library folder",
+				Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+		},
+		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", GnuTLSSet: true, GnuTLSGroups: groups},
+		Java:         []hostreport.Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1", Capabilities: []string{"TLS 1.3", "ML-KEM"}}},
+	}
 	report.Machine.Administrator = scalar.Yes
-	report.CryptoPolicy.GnuTLSSet, report.CryptoPolicy.GnuTLSGroups = true, classicalGroups
 	report.ContainerFolders = []hostreport.ContainerFolder{{Folder: "/usr/lib/jvm", Is: "an image"}}
 	recordUse(report, watchedFiles(report), running.Result{
 		Processes: []running.Process{{Program: "/usr/sbin/nginx", Files: []string{"/usr/lib64/libcrypto.so.3.5.9"}, Ports: []int{443},
 			Replaced: []string{"/usr/lib64/libssl.so.3", "/usr/lib64/libgnutls.so.30"}}},
 	})
 	report.ReadinessFacts.Images = []hostreport.ContainerImage{{Name: "image", Layers: []string{"/usr/lib/jvm"}}}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = readiness.Assess(list.All(), report)
 
 	line, err := json.Marshal(report.Facts())
 	if err != nil {
@@ -34,7 +46,7 @@ func TestSavedReportGivesTheSameReadiness(t *testing.T) {
 	if saved.PQReadiness != nil {
 		t.Fatal("the record holds the answer")
 	}
-	AssessSaved(saved)
+	readiness.AssessSaved(list.All(), saved)
 	want, _ := json.Marshal(report.PQReadiness)
 	got, _ := json.Marshal(saved.PQReadiness)
 	if string(got) != string(want) {
@@ -51,7 +63,7 @@ func TestEarlierReportKeepsItsReadiness(t *testing.T) {
 	if report.Facts().PQReadiness == nil {
 		t.Error("the answer would be lost when saved again")
 	}
-	AssessSaved(report)
+	readiness.AssessSaved(list.All(), report)
 	if report.PQReadiness.TLS != hostreport.ReadyYes {
 		t.Errorf("%+v", report.PQReadiness)
 	}

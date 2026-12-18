@@ -45,7 +45,7 @@ type overview struct {
 //     certificates or host keys from the server.
 
 // summariseHost works out the two summary lines for a host report, from the
-// machine's post-quantum readiness answers (hostscan/readiness.go). A machine
+// machine's post-quantum readiness answers (package judge/readiness). A machine
 // is many programs rather than one connection, so the words mean:
 //
 //   - "Harvest now, decrypt later" combines the TLS, SSH and VPN answers

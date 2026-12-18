@@ -560,20 +560,6 @@ func lookUpHost(host string) (string, error) {
 	return addresses[0], nil
 }
 
-// Judge judges a server's report with a policy, and keeps the verdicts
-// with it (report.Verdicts), and those of a redirect or QUIC scan with
-// theirs. A scan judges its report when it is done; this is for reports
-// read back from a results file (clavesight -check-policy).
-func Judge(report *netreport.Server, pol *policy.Policy) {
-	report.Verdicts = pol.JudgeServer(report)
-	if report.RedirectScan != nil {
-		Judge(report.RedirectScan, pol)
-	}
-	if report.QUICScan != nil {
-		Judge(report.QUICScan, pol)
-	}
-}
-
 // lateGreetingWait is the longest to wait for a greeting that comes late.
 const lateGreetingWait = 30 * time.Second
 

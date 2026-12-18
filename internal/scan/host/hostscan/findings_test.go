@@ -7,6 +7,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -84,7 +85,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 		{Name: "Bouncy Castle", Artifact: "bctls-fips", Version: "2.1.25", Archive: "/d.jar", Capabilities: []string{java.CapabilityBCTLS}},
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", Capabilities: []string{"ML-KEM"}},
 	}}
-	report.PQReadiness = Assess(report)
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	got := []string{}

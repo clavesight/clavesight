@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 )
 
@@ -21,7 +22,7 @@ func TestImageAnswers(t *testing.T) {
 		{Path: "/l/base/usr/lib/libcrypto.so.3"}, {Path: "/l/top/usr/lib/libcrypto.so.3"},
 	}}
 	recordImages(report, names, root)
-	got := imageAnswers([]hostreport.PQPart{
+	got := readiness.ImageAnswers([]hostreport.PQPart{
 		{Protocol: "TLS", PostQuantum: hostreport.ReadyNo, Path: "/l/base/usr/lib/libcrypto.so.3"},
 		{Protocol: "TLS", PostQuantum: hostreport.ReadyYes, Path: "/l/top/usr/lib/libcrypto.so.3"},
 	}, report.ReadinessFacts.Images)

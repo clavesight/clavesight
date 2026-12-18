@@ -472,13 +472,6 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 	return nil
 }
 
-// Judge judges a client report with a policy, and keeps the verdicts with
-// it (report.Verdicts). It is used on reports read back from a results
-// file (clavesight -check-policy).
-func Judge(report *netreport.Client, pol *policy.Policy) {
-	report.Verdicts = pol.JudgeClient(report)
-}
-
 // clientCoverage says whether a client's offer was read in full: it was not
 // if anything went wrong while reading it.
 func clientCoverage(report *netreport.Client, timeout time.Duration) *coverage.Client {

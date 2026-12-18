@@ -10,16 +10,18 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 func TestMarkUse(t *testing.T) {
-	parts := []readinessPart{
-		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, usedFile: "/lib/new.so"},
-		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/opt/old/libcrypto.so.1.1"},
-		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/var/lib/docker/overlay2/x/libssl.so"},
-		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, usedFile: "/opt/java", usedFolder: true},
-		{PQPart: hostreport.PQPart{Protocol: "SSH", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libssh.so.4"},
+	parts := []subject.StackPart{
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, File: "/lib/new.so"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, File: "/opt/old/libcrypto.so.1.1"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, File: "/var/lib/docker/overlay2/x/libssl.so"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, File: "/opt/java", Folder: true},
+		{PQPart: hostreport.PQPart{Protocol: "SSH", PostQuantum: hostreport.ReadyNo}, File: "/lib/libssh.so.4"},
 	}
 	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}}
 	all := markUse(report, parts, running.Result{Processes: []running.Process{
@@ -39,18 +41,18 @@ func TestMarkUse(t *testing.T) {
 		t.Errorf("old copy: %+v", all)
 	}
 	// The container's copy still counts; the unused old one does not.
-	if got := overall(reportParts(parts), "TLS", true); got != hostreport.ReadyPartly {
+	if got := readiness.Overall(plain(parts), "TLS", true); got != hostreport.ReadyPartly {
 		t.Errorf("TLS: %s", got)
 	}
-	if got := overall(reportParts(append(parts[:2:2], parts[3])), "TLS", true); got != hostreport.ReadyYes {
+	if got := readiness.Overall(plain(append(parts[:2:2], parts[3])), "TLS", true); got != hostreport.ReadyYes {
 		t.Errorf("TLS without the container: %s", got)
 	}
 	// Not everything seen: every find counts.
-	if got := overall(reportParts(parts[:2]), "TLS", false); got != hostreport.ReadyPartly {
+	if got := readiness.Overall(plain(parts[:2]), "TLS", false); got != hostreport.ReadyPartly {
 		t.Errorf("incomplete: %s", got)
 	}
 	// Nothing of this protocol in use: every find counts.
-	if got := overall(reportParts(parts), "SSH", true); got != hostreport.ReadyNo {
+	if got := readiness.Overall(plain(parts), "SSH", true); got != hostreport.ReadyNo {
 		t.Errorf("SSH: %s", got)
 	}
 }
@@ -58,10 +60,10 @@ func TestMarkUse(t *testing.T) {
 // A library nothing runs but a program on the disk needs is "linked", and
 // still counts; one nothing needs does not.
 func TestLinkedCounts(t *testing.T) {
-	parts := []readinessPart{
-		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, usedFile: "/lib/libcrypto.so.3"},
-		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libcrypto.so.1.1"},
-		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libcrypto.so.1.0.2"},
+	parts := []subject.StackPart{
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, File: "/lib/libcrypto.so.3"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, File: "/lib/libcrypto.so.1.1"},
+		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, File: "/lib/libcrypto.so.1.0.2"},
 	}
 	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}, Libraries: []hostreport.Library{
 		{Path: "/lib/libcrypto.so.3"},
@@ -80,10 +82,10 @@ func TestLinkedCounts(t *testing.T) {
 		t.Errorf("linked by: %q", parts[1].UsedBy)
 	}
 	// 1.1 is needed, so it counts; 1.0.2 is not.
-	if got := overall(reportParts(parts), "TLS", true); got != hostreport.ReadyPartly {
+	if got := readiness.Overall(plain(parts), "TLS", true); got != hostreport.ReadyPartly {
 		t.Errorf("TLS: %s", got)
 	}
-	if got := overall([]hostreport.PQPart{parts[0].PQPart, parts[2].PQPart}, "TLS", true); got != hostreport.ReadyYes {
+	if got := readiness.Overall([]hostreport.PQPart{parts[0].PQPart, parts[2].PQPart}, "TLS", true); got != hostreport.ReadyYes {
 		t.Errorf("TLS without the linked one: %s", got)
 	}
 }
@@ -120,9 +122,9 @@ func TestReplacedCopyIsRead(t *testing.T) {
 // from other machines, so what it uses is "listening", as for TCP; and the
 // report keeps the UDP ports apart from the TCP ones.
 func TestUDPListeningCounts(t *testing.T) {
-	parts := []readinessPart{
-		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyYes}, usedFile: "/usr/lib/ipsec/charon"},
-		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyNo}, usedFile: "/usr/lib/ipsec/pluto"},
+	parts := []subject.StackPart{
+		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyYes}, File: "/usr/lib/ipsec/charon"},
+		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyNo}, File: "/usr/lib/ipsec/pluto"},
 	}
 	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}}
 	markUse(report, parts, running.Result{Processes: []running.Process{
@@ -139,10 +141,5 @@ func TestUDPListeningCounts(t *testing.T) {
 		if file.Path == "/usr/lib/ipsec/charon" && (len(file.Ports) != 0 || len(file.UDPPorts) != 2) {
 			t.Errorf("recorded %+v", file)
 		}
-	}
-	u := newUsage()
-	u.add("dtls-server", []int{443}, []int{443})
-	if got := u.describe(); got != "dtls-server; listening on 443 and on UDP 443" {
-		t.Errorf("both: %q", got)
 	}
 }

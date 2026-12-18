@@ -31,8 +31,6 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
-	"github.com/clavesight/clavesight/internal/scan/listener"
-	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -152,9 +150,9 @@ func TestServerProtocolsReachEveryReport(t *testing.T) {
 			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.Build(list.All(), emptyServer())), asJSON(t, cbom.Build(list.All(), report)))
 
 			// Judging it (as -check-policy does) gives it a verdict.
-			scanner.Judge(report, policy.Default(list.All()))
+			policy.Default(list.All()).JudgeSavedServer(report)
 			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
-				t.Error("scanner.Judge: nothing was judged")
+				t.Error("JudgeSavedServer: nothing was judged")
 			}
 
 			// Readiness report.
@@ -225,9 +223,9 @@ func TestClientProtocolsReachEveryReport(t *testing.T) {
 				t.Errorf("CBOM: the client is not described as a client of kind %s", sample.field)
 			}
 
-			listener.Judge(report, policy.Default(list.All()))
+			report.Verdicts = policy.Default(list.All()).JudgeClient(report)
 			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
-				t.Error("listener.Judge: nothing was judged")
+				t.Error("JudgeClient: nothing was judged")
 			}
 
 			record := results.NewClientRecord(report, results.Origin{}, "")

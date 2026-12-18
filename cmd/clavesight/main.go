@@ -41,11 +41,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
-	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 	"github.com/clavesight/clavesight/internal/scan/listener"
-	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/version"
 	"github.com/clavesight/clavesight/internal/util/wording"
@@ -291,13 +290,13 @@ func writeHost(w io.Writer, report *hostreport.Report, format string, compact bo
 // -check-policy both read records through it, so they cannot disagree.
 func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) {
 	for _, record := range servers {
-		scanner.Judge(record.Server, pol)
+		pol.JudgeSavedServer(record.Server)
 	}
 	for _, record := range clients {
-		listener.Judge(record.Client, pol)
+		record.Client.Verdicts = pol.JudgeClient(record.Client)
 	}
 	for _, record := range hosts {
-		hostscan.AssessSaved(record.Host)
+		readiness.AssessSaved(list.All(), record.Host)
 		record.Host.Verdicts = pol.JudgeHost(record.Host)
 	}
 }

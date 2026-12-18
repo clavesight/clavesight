@@ -19,9 +19,9 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
-	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -217,10 +217,10 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 			report := emptyHost()
 			sample.fill(report)
 			// Judge and assess first, as a scan and -from do.
-			report.PQReadiness = hostscan.Assess(report)
+			report.PQReadiness = readiness.Assess(list.All(), report)
 			report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 			bare := emptyHost()
-			bare.PQReadiness = hostscan.Assess(bare)
+			bare.PQReadiness = readiness.Assess(list.All(), bare)
 			bare.Verdicts = policy.Default(list.All()).JudgeHost(bare)
 
 			for name, write := range map[string]func(*bytes.Buffer, *hostreport.Report) error{
@@ -280,7 +280,7 @@ func TestFindingsAreNotListedTwice(t *testing.T) {
 		t.Run(sample.subject, func(t *testing.T) {
 			report := emptyHost()
 			sample.fill(report)
-			report.PQReadiness = hostscan.Assess(report)
+			report.PQReadiness = readiness.Assess(list.All(), report)
 			report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 			var text bytes.Buffer
 			if err := output.WriteHostText(list.All(), &text, report); err != nil {

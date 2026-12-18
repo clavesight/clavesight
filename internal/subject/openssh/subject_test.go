@@ -11,7 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -37,7 +37,7 @@ func sample() *hostreport.Report {
 // stop matching.)
 func TestJudge(t *testing.T) {
 	report := sample()
-	report.PQReadiness = hostscan.Assess(report)
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	verdicts := policy.Default(list.All()).JudgeHost(report)
 
 	if verdicts.Of(hostreport.PartSSHClientKex, "ecdh-sha2-nistp256").Classification == "" {
@@ -63,7 +63,7 @@ func TestJudge(t *testing.T) {
 // TestCountsTowardsSSH checks the client's part is in the machine's SSH
 // answer, which is worked out with the libraries'.
 func TestCountsTowardsSSH(t *testing.T) {
-	if got := hostscan.Assess(sample()).SSH; got != hostreport.ReadyNo {
+	if got := readiness.Assess(list.All(), sample()).SSH; got != hostreport.ReadyNo {
 		t.Errorf("SSH answer = %q, want %q", got, hostreport.ReadyNo)
 	}
 }
@@ -75,12 +75,12 @@ func TestServerParts(t *testing.T) {
 	report := &hostreport.Report{PackageManager: "dpkg",
 		Packages:   []hostreport.Package{{Name: "openssh-server", Version: "1:10.0p1-7"}},
 		SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config"}}}
-	report.PQReadiness = hostscan.Assess(report)
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	if r := report.PQReadiness; r.SSH != hostreport.ReadyNo {
 		t.Errorf("SSH %s: %+v", r.SSH, r.Parts)
 	}
 	report.Packages = nil
-	report.PQReadiness = hostscan.Assess(report)
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	if r := report.PQReadiness; r.SSH != hostreport.ReadyNone {
 		t.Errorf("without the package: %s", r.SSH)
 	}
@@ -99,7 +99,7 @@ func TestServerJudge(t *testing.T) {
 		HostKeys: []hostreport.SSHHostKey{{Path: "/etc/ssh/ssh_host_rsa_key", Type: "ssh-rsa", Kind: "RSA", Bits: 2048,
 			Algorithm: hostreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
 	}}}
-	report.PQReadiness = hostscan.Assess(report)
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	verdicts := policy.Default(list.All()).JudgeHost(report)
 
 	for part, item := range map[string]string{
