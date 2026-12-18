@@ -22,7 +22,9 @@ import (
 	"bytes"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -134,14 +136,10 @@ func (r *Result) AddChromiumLists(root string, paths []string) {
 		"in some versions together with the system's list; it also holds some intermediate CA certificates")
 }
 
-// addEmbeddedLists reads the DER certificates from each program file.
+// addEmbeddedLists searches each program file for DER certificates.
 func (r *Result) addEmbeddedLists(root string, paths []string, note string) {
 	for _, path := range paths {
-		data, err := regularfile.ReadLimit(filepath.Join(root, path), regularfile.MaxProgram)
-		if err != nil {
-			continue
-		}
-		certificates := unique(parseEmbeddedDER(data))
+		certificates := unique(searchProgram(filepath.Join(root, path)))
 		if len(certificates) < minBundle {
 			continue
 		}
@@ -149,57 +147,148 @@ func (r *Result) addEmbeddedLists(root string, paths []string, note string) {
 	}
 }
 
-// maxPadding is the most bytes between two certificates of a list built into
-// a program: the compiler pads each array to its own boundary.
-const maxPadding = 16
+// searchProgram gives the certificates in the lists built into a program
+// file, or none if it cannot be read or is over regularfile.MaxProgram.
+func searchProgram(path string) []*x509.Certificate {
+	file, err := regularfile.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	if info, err := file.Stat(); err != nil || info.Size() > regularfile.MaxProgram {
+		return nil
+	}
+	certificates, err := searchDER(file, searchBlock)
+	if err != nil {
+		return nil // half a list is not taken for the whole
+	}
+	return certificates
+}
 
-// parseEmbeddedDER finds runs of DER certificates that follow each other
-// with at most maxPadding bytes between, such as the lists in Go and Chromium
-// programs. A certificate is a DER SEQUENCE: the bytes 0x30 0x82 and a
-// two-byte length (certificates over 255 bytes, which every root is). At
-// each such place the next certificate is tried; a run of at least minBundle
-// is kept, and a lone one (an example, or a copy kept for another reason) is
-// not.
-func parseEmbeddedDER(data []byte) []*x509.Certificate {
+const (
+	// searchBlock is how much of a program is read at a time: a browser is
+	// hundreds of megabytes, too much to hold in memory.
+	searchBlock = 4 << 20
+
+	// maxPadding is the most bytes between two certificates of a list built
+	// into a program: the compiler pads each array to its own boundary.
+	maxPadding = 16
+
+	// lookAhead holds the minBundle certificates that make a list, each of
+	// the largest size, with the padding before each.
+	lookAhead = minBundle * (maxPadding + 4 + 0xffff)
+)
+
+// derStart is how a certificate starts: a DER SEQUENCE with a two-byte
+// length (certificates over 255 bytes, which every root is).
+var derStart = []byte{0x30, 0x82}
+
+// searchDER finds runs of DER certificates that follow each other with at
+// most maxPadding bytes between, such as the lists in Go and Chromium
+// programs. A run of at least minBundle is kept, and a lone certificate (an
+// example, or a copy kept for another reason) is not.
+func searchDER(r io.Reader, block int) ([]*x509.Certificate, error) {
+	in := &window{reader: r, buffer: make([]byte, lookAhead+block)}
 	found := []*x509.Certificate{}
-	start := []byte{0x30, 0x82}
 	for {
-		at := bytes.Index(data, start)
-		if at < 0 {
-			return found
+		data := in.peek()
+		at := bytes.Index(data, derStart)
+		switch {
+		case at < 0 && in.err != nil:
+			return found, in.readError()
+		case at < 0:
+			// The last byte may be the first half of a start.
+			in.skip(len(data) - 1)
+			continue
 		}
-		data = data[at:]
-		run := []*x509.Certificate{}
-		length := 0
-		for length < len(data) {
-			rest := data[length:]
-			// Skip padding to the next certificate, if one starts soon.
-			skip := 0
-			for skip <= maxPadding && skip+4 < len(rest) && !(rest[skip] == 0x30 && rest[skip+1] == 0x82) {
-				skip++
-			}
-			if skip > maxPadding || skip+4 >= len(rest) || (len(run) == 0 && skip != 0) {
-				break
-			}
-			rest = rest[skip:]
-			size := 4 + int(rest[2])<<8 + int(rest[3])
-			if size > len(rest) {
-				break
-			}
-			certificate, err := x509.ParseCertificate(rest[:size])
-			if err != nil {
+		in.skip(at)
+
+		// Is this the start of a list? Nothing is passed over until it is
+		// known, so that the search can go on from the next byte.
+		data = in.peek()
+		run, length := []*x509.Certificate{}, 0
+		for len(run) < minBundle {
+			certificate, n := nextCertificate(data[length:])
+			if certificate == nil {
 				break
 			}
 			run = append(run, certificate)
-			length += skip + size
+			length += n
 		}
-		if len(run) >= minBundle {
-			found = append(found, run...)
-			data = data[length:]
-		} else {
-			data = data[1:] // not a run here: look further on
+		if len(run) < minBundle {
+			in.skip(1) // not a run here: look further on
+			continue
+		}
+		found = append(found, run...)
+		in.skip(length)
+
+		// The rest of the list, however long.
+		for {
+			certificate, n := nextCertificate(in.peek())
+			if certificate == nil {
+				break
+			}
+			found = append(found, certificate)
+			in.skip(n)
 		}
 	}
+}
+
+// nextCertificate reads the certificate at the start of data, or after at
+// most maxPadding bytes, and says how many bytes that took. It gives nil if
+// there is none. The certificate is a copy: x509 keeps the bytes it is given.
+func nextCertificate(data []byte) (*x509.Certificate, int) {
+	skip := 0
+	for skip <= maxPadding && skip+4 < len(data) && !bytes.HasPrefix(data[skip:], derStart) {
+		skip++
+	}
+	if skip > maxPadding || skip+4 >= len(data) {
+		return nil, 0
+	}
+	size := 4 + int(data[skip+2])<<8 + int(data[skip+3])
+	if size > len(data)-skip {
+		return nil, 0
+	}
+	certificate, err := x509.ParseCertificate(bytes.Clone(data[skip : skip+size]))
+	if err != nil {
+		return nil, 0
+	}
+	return certificate, skip + size
+}
+
+// window is the part of a file held in memory while it is searched.
+type window struct {
+	reader io.Reader
+	buffer []byte
+	data   []byte // read and not yet passed over: a part of buffer
+	err    error  // why reading stopped; io.EOF at the end
+}
+
+// peek gives the bytes from the present place: at least lookAhead of them,
+// unless the file ends first.
+func (w *window) peek() []byte {
+	if len(w.data) < lookAhead && w.err == nil {
+		kept := copy(w.buffer, w.data)
+		n, err := io.ReadFull(w.reader, w.buffer[kept:])
+		w.data, w.err = w.buffer[:kept+n], err
+	}
+	return w.data
+}
+
+// skip passes over n bytes of what peek gave.
+func (w *window) skip(n int) {
+	if n > 0 {
+		w.data = w.data[n:]
+	}
+}
+
+// readError is the error that stopped the reading, if it was not the end of
+// the file.
+func (w *window) readError() error {
+	if errors.Is(w.err, io.EOF) || errors.Is(w.err, io.ErrUnexpectedEOF) {
+		return nil
+	}
+	return w.err
 }
 
 // IsRubyGemsCertificate says whether a path is a certificate of RubyGems'

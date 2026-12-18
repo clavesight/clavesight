@@ -14,6 +14,7 @@ package truststore
 //	go test ./host/truststore -run '^$' -fuzz '^FuzzKeystore$' -fuzztime 5m
 
 import (
+	"bytes"
 	"encoding/base64"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
@@ -51,7 +52,7 @@ func FuzzCertificateBundle(f *testing.F) {
 	f.Add([]byte(asPEM("CERTIFICATE", root) + "\x00" + asPEM("CERTIFICATE", root)))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		certread.ParseCertificates(data)
-		parseEmbeddedDER(data)
+		searchDER(bytes.NewReader(data), 1)
 		parseEmbeddedCertificates(data)
 	})
 }

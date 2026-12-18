@@ -1,6 +1,7 @@
 package truststore
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -220,5 +222,32 @@ func TestMarkLinks(t *testing.T) {
 	r.MarkLinks(root)
 	if got := r.Stores[0].Links; len(got) != 1 || got[0] != "/etc/link.pem" {
 		t.Errorf("links: %v", got)
+	}
+}
+
+// TestSearchAcrossBlocks: a list is found whole wherever it lies against the
+// joins of the pieces the file is read in, and when it is longer than them.
+func TestSearchAcrossBlocks(t *testing.T) {
+	var list []byte
+	for _, name := range []string{"a", "b", "c", "d"} {
+		list = append(list, newRoot(t, name)...)
+		list = append(list, 0, 0, 0)
+	}
+	check := func(before, copies, block int) {
+		t.Helper()
+		program := append(make([]byte, before), bytes.Repeat(list, copies)...)
+		found, err := searchDER(iotest.HalfReader(bytes.NewReader(program)), block)
+		if err != nil || len(found) != 4*copies {
+			t.Fatalf("list after %d bytes, block %d: found %d of %d, %v", before, block, len(found), 4*copies, err)
+		}
+	}
+	join := lookAhead + 1 // the buffer's size with a block of one byte
+	for before := join - len(list) - 2; before <= join+2; before += 3 {
+		check(before, 1, 1)
+	}
+	check(100, 2*lookAhead/len(list), 1)
+
+	if _, err := searchDER(iotest.ErrReader(os.ErrPermission), searchBlock); err == nil {
+		t.Error("a file that cannot be read gave no error")
 	}
 }
