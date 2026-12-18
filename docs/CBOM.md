@@ -56,6 +56,23 @@ library can do; whether FIPS mode or the crypto policy stops it is in the
 machine's properties (`clavesight:fips-mode`, `clavesight:crypto-policy`)
 and in the crypto policy's protocol components.
 
+## Certificates and keys
+
+| What | In the CBOM | Property of the machine |
+| --- | --- | --- |
+| Machine certificate | certificate, with its issuers | `clavesight:machine-certificate` |
+| Certificate file | certificate | `clavesight:certificate-file` |
+| Private key file | `private-key` (kind and size) | `clavesight:key-file` |
+| Windows store | certificate | `clavesight:store-certificate` |
+| Trusted root | certificate the machine depends on | `clavesight:trust-store`, `clavesight:trusted-root` |
+| Package-signing and kernel keys | `public-key` | `clavesight:software-signing-key`, `clavesight:kernel-key` |
+| Secure Boot | certificate | `clavesight:secure-boot-key` |
+
+Other properties are `clavesight:secure-boot` and
+`clavesight:kernel-module-signing`. Every trusted root is included, so that you
+can find the machines that still trust an authority. This adds a few hundred KB
+to a machine's CBOM; an environment CBOM lists each root once.
+
 ## Next
 
 - [Scan this machine](HOST.md): run the scan and read the summary.

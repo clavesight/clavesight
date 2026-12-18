@@ -322,6 +322,20 @@ Settings often say more than versions do.
   file, the TPM, a smart card). Private keys are never opened: a key file
   is only checked to exist.
 
+### Private key files
+
+For the list of key files, Clavesight reads a key file a byte at a time and
+stops before the secret. It takes the kind of key from what comes first: the
+PEM label, the public modulus of an RSA or DSA key, the algorithm of a PKCS #8
+key, or the public key that OpenSSH and PuTTY files keep in clear. For an EC
+key in OpenSSL's own form, the curve follows from the key's length. An SSH key
+with its `.pub` file beside it is not opened. The operating system still reads
+whole disk blocks into its cache. In a file that holds certificates too, the
+key's lines are passed over, neither decoded nor kept.
+
+OpenPGP package-signing keys are read by Clavesight itself. A composite key is
+judged by its ML-DSA half, and encryption subkeys are left out.
+
 ### Containers
 
 Container images and stopped containers are searched as files, and named
