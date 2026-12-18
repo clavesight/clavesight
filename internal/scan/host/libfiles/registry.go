@@ -359,6 +359,31 @@ var (
 	// standard algorithms' names, which a release that has them would hold.
 )
 
+// wolfSSLDetails and mbedTLSDetails say what a wolfSSL or Mbed TLS can do,
+// from what was found of the post-quantum algorithms. A library file and a
+// copy linked into a program (builtin.go) are marked differently, and
+// described alike.
+func wolfSSLDetails(mlkem bool) (capabilities, primitives []string) {
+	if mlkem {
+		return []string{"ML-KEM"}, []string{primitiveWolfSSLPQ}
+	}
+	return []string{}, []string{primitiveWolfSSLNoPQ}
+}
+
+func mbedTLSDetails(mlkem, mldsa bool) (capabilities, primitives []string) {
+	capabilities = []string{}
+	if mlkem {
+		capabilities = append(capabilities, "ML-KEM")
+	}
+	if mldsa {
+		capabilities = append(capabilities, "ML-DSA")
+	}
+	if len(capabilities) == 0 {
+		return capabilities, []string{primitiveMbedTLSNoPQ}
+	}
+	return capabilities, []string{primitiveMbedTLSPQ}
+}
+
 // detailsFromFile judges Mbed TLS, wolfSSL and Botan from the file's contents.
 // ok is false for any other library, and when there are no contents (the
 // version alone cannot say).
@@ -368,22 +393,13 @@ func detailsFromFile(name string, contents []byte) (capabilities, primitives []s
 	}
 	switch name {
 	case "Mbed TLS":
-		capabilities = []string{}
-		if bytes.Contains(contents, []byte("ML-KEM")) || bytes.Contains(contents, []byte("MLKEM")) {
-			capabilities = append(capabilities, "ML-KEM")
-		}
-		if bytes.Contains(contents, []byte("ML-DSA")) || bytes.Contains(contents, []byte("MLDSA")) {
-			capabilities = append(capabilities, "ML-DSA")
-		}
-		if len(capabilities) == 0 {
-			return capabilities, []string{primitiveMbedTLSNoPQ}, true
-		}
-		return capabilities, []string{primitiveMbedTLSPQ}, true
+		capabilities, primitives = mbedTLSDetails(
+			bytes.Contains(contents, []byte("ML-KEM")) || bytes.Contains(contents, []byte("MLKEM")),
+			bytes.Contains(contents, []byte("ML-DSA")) || bytes.Contains(contents, []byte("MLDSA")))
+		return capabilities, primitives, true
 	case "wolfSSL":
-		if bytes.Contains(contents, wolfSSLMLKEMText) {
-			return []string{"ML-KEM"}, []string{primitiveWolfSSLPQ}, true
-		}
-		return []string{}, []string{primitiveWolfSSLNoPQ}, true
+		capabilities, primitives = wolfSSLDetails(bytes.Contains(contents, wolfSSLMLKEMText))
+		return capabilities, primitives, true
 	case "Botan":
 		if bytes.Contains(contents, botanMLKEMText) {
 			return []string{"TLS 1.3", "ML-KEM"}, []string{primitiveBotanPQ}, true

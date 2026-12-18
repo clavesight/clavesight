@@ -248,17 +248,13 @@ func (m *builtInMarks) found(path string, chromium bool) []Found {
 		result = append(result, library)
 	}
 	if m.wolfSSLTLS {
-		library := Found{Name: "wolfSSL", Path: path, Description: InsideProgram, Capabilities: []string{}, Primitives: []string{primitiveWolfSSLNoPQ}}
-		if m.wolfSSLPQ {
-			library.Capabilities, library.Primitives = []string{"ML-KEM"}, []string{primitiveWolfSSLPQ}
-		}
+		library := Found{Name: "wolfSSL", Path: path, Description: InsideProgram}
+		library.Capabilities, library.Primitives = wolfSSLDetails(m.wolfSSLPQ)
 		result = append(result, library)
 	}
 	if m.mbedTLS {
-		library := Found{Name: "Mbed TLS", Path: path, Description: InsideProgram, Capabilities: []string{}, Primitives: []string{primitiveMbedTLSNoPQ}}
-		if m.mbedPQ {
-			library.Capabilities, library.Primitives = []string{"ML-KEM"}, []string{primitiveMbedTLSPQ}
-		}
+		library := Found{Name: "Mbed TLS", Path: path, Description: InsideProgram}
+		library.Capabilities, library.Primitives = mbedTLSDetails(m.mbedPQ, false) // ML-DSA's name is not looked for
 		result = append(result, library)
 	}
 	if versions := m.crates["rustls"]; len(versions) > 0 {
