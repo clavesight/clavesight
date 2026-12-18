@@ -124,6 +124,13 @@ type Record struct {
 	RecordID string `json:"record_id,omitempty"`
 	RunID    string `json:"run_id,omitempty"`
 
+	// RunTargets is how many targets the run set out to scan, each of which
+	// makes one record, so that a missing one can be noticed. nil (null)
+	// where it is not known: a listening session, whose clients nobody can
+	// count in advance, and records written before it was added. The
+	// command that scans sets it, except for a host scan, which is always 1.
+	RunTargets *int `json:"run_targets"`
+
 	// SavedAt is when the record was written.
 	SavedAt time.Time `json:"saved_at"`
 
@@ -180,6 +187,8 @@ func NewClientRecord(report *netreport.Client, from Origin, site string) Record 
 func NewHostRecord(report *hostreport.Report, from Origin, site string) Record {
 	record := newRecord(KindHost, from, site)
 	record.Host = report.Facts()
+	one := 1
+	record.RunTargets = &one
 	fillLists(reflect.ValueOf(record.Host))
 	return record
 }

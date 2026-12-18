@@ -159,6 +159,13 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 	combine := o.wantReport && len(targets) > 1 && (format == formatHTML || format == formatMarkdown)
 	parts := make([]output.Part, len(targets))
 
+	// Every record says how many targets there were (results.Record.RunTargets).
+	save := func(record results.Record) error {
+		count := len(targets)
+		record.RunTargets = &count
+		return o.save.save(record)
+	}
+
 	// Run the scans. Each report is saved (and printed, with -report) as
 	// soon as it is ready; a target that fails does not stop the others.
 	printed, failures, finished := 0, 0, 0
@@ -173,14 +180,14 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 			failures++
 			fmt.Fprintf(os.Stderr, "error: %s: %v\n", targetName(t), scanErr)
 			parts[place] = output.Part{Name: targetName(t), Failure: scanErr.Error()}
-			if err := o.save.save(results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
+			if err := save(results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
 				failures++
 			}
 			return
 		}
 		printed++
 		lastName = report.Target.Host + ":" + report.Target.Port.String()
-		if err := o.save.save(results.NewServerRecord(report, origin, targetSite)); err != nil {
+		if err := save(results.NewServerRecord(report, origin, targetSite)); err != nil {
 			failures++
 		}
 		if !o.wantReport {

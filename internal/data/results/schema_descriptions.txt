@@ -38,6 +38,7 @@ format: The version of the record's layout.
 clavesight_version: The version of clavesight that wrote the record.
 record_id: A UUID that tells this record from every other.
 run_id: A UUID shared by the records of one run of clavesight.
+run_targets: The number of targets in the run, one record each; null for a listening session.
 saved_at: When clavesight wrote the record, by the scanning machine's clock.
 scanned_from: The name of the machine clavesight ran on.
 machine_id: Identifies the machine clavesight ran on.

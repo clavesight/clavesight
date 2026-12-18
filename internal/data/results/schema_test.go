@@ -316,7 +316,7 @@ func recordSchema() node {
 	properties["format"] = node{"const": CurrentFormat}
 	// Every record of this format has these, though releases that wrote
 	// earlier ones did not, which is why the Go type may leave them out.
-	s["required"] = []string{"clavesight_version", "format", "record", "record_id", "run_id", "saved_at"}
+	s["required"] = []string{"clavesight_version", "format", "record", "record_id", "run_id", "run_targets", "saved_at"}
 
 	// Each kind of record has its own body.
 	allOf := []any{}

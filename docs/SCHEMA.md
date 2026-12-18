@@ -44,7 +44,8 @@ Every record starts with the same few fields, followed by the report itself:
  "machine_id":"5bba1bd9dde58877","machine_id_source":"system",
  "site":"london",
  "record_id":"019a2f6e-8c1d-7b42-9a3e-5d0c2f7b1e64",
- "run_id":"019a2f6e-8a90-7c15-b7d2-4e91a6c03f28","server_report":{ ... }}
+ "run_id":"019a2f6e-8a90-7c15-b7d2-4e91a6c03f28",
+ "run_targets":1,"server_report":{ ... }}
 ```
 
 (Shown on several lines to be readable; in the file it is one line.)
@@ -56,6 +57,7 @@ Every record starts with the same few fields, followed by the report itself:
 | `clavesight_version` | the version of clavesight that wrote it |
 | `record_id` | a UUID that tells this record from every other |
 | `run_id` | a UUID shared by the records of one run of clavesight: a list of targets, one host scan or one listening session |
+| `run_targets` | how many targets the run had, each making one record; `null` for a listening session, which has no number known in advance |
 | `saved_at` | when it was written, in UTC (this is the clock of the machine that scanned) |
 | `scanned_from`, `machine_id`, `machine_id_source` | the machine clavesight ran on, and where its identifier came from (`system`, `mac`, `hostname` or `option`; the first is the most dependable) |
 | `site` | the network the scan was made in, if the person scanning said (`-site`) |
@@ -287,6 +289,9 @@ before, or along with, the machines that write them.
 - **Recognise a record you already have** by its `record_id`. Keep the first
   copy, and report it if a later one differs. Records written before the IDs
   were added have none.
+- **Look for missing records** by counting those with one `run_id` against
+  their `run_targets`. Fewer means that some have not arrived, or that the run
+  was stopped before it finished.
 - **Do not reject a record because of a field you do not know.** Store it.
 - **Judge on reading,** with the policy you want, as clavesight does. The
   records hold no verdicts to copy.
@@ -307,7 +312,5 @@ before, or along with, the machines that write them.
 
 Not yet decided:
 
-- `run_id` ties a run's records together, but a record does not say how many
-  targets the run had, so a missing one cannot be detected.
 - The judging code is inside the program. How a separate web page applies a
   policy to the records is to be decided.

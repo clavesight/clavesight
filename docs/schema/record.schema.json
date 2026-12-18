@@ -6736,6 +6736,17 @@
       "description": "A UUID shared by the records of one run of clavesight.",
       "type": "string"
     },
+    "run_targets": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The number of targets in the run, one record each; null for a listening session."
+    },
     "saved_at": {
       "description": "When clavesight wrote the record, by the scanning machine's clock.",
       "format": "date-time",
@@ -6764,6 +6775,7 @@
     "record",
     "record_id",
     "run_id",
+    "run_targets",
     "saved_at"
   ],
   "title": "clavesight results record, format 3",

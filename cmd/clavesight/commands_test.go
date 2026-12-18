@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"flag"
+	"github.com/clavesight/clavesight/internal/data/results"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -75,6 +76,15 @@ func TestScanSaveAndReport(t *testing.T) {
 
 	page := runNet(t, "-targets", targets, "-save", saved, "-report", "markdown")
 	wantAll(t, "a list of targets", page, host, port)
+	records, _, err := results.Read(saved)
+	if err != nil || len(records) != 2 {
+		t.Fatalf("%d records, error %v", len(records), err)
+	}
+	for _, record := range records {
+		if record.RunTargets == nil || *record.RunTargets != 2 {
+			t.Errorf("run_targets = %v, want 2", record.RunTargets)
+		}
+	}
 	wantAll(t, "one target", runNet(t, "-protocol", "tls", "-redirect-check", "off", "-save", "none", "-report", "json", host, port), `"TLS 1.3"`)
 
 	for format, piece := range map[string]string{
