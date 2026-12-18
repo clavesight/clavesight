@@ -27,6 +27,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
+
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 )
 

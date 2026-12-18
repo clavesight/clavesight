@@ -6,7 +6,6 @@ package main
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )

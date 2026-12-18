@@ -11,12 +11,11 @@ package cbom
 // so a reader can tell this inventory from a server's.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject"
-
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // BuildClient makes a CycloneDX CBOM from one client report.

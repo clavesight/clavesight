@@ -37,9 +37,10 @@ package tlsscan
 
 import (
 	"crypto/tls"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // yesNo makes a *bool for SessionFeatures.

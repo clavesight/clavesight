@@ -17,9 +17,10 @@ package httpcheck
 // away.
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"regexp"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 )
 
 // maxPageBytes is how much of a page is read. Redirecting pages are tiny;

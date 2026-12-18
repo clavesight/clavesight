@@ -11,8 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"golang.org/x/crypto/ssh"
+
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 )
 
 // loopbackPair returns the two ends of a real local TCP connection. (A

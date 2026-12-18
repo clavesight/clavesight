@@ -34,7 +34,6 @@ import (
 	"encoding/asn1"
 	"encoding/base64"
 	"errors"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io"
 	"os"
 	"path/filepath"
@@ -44,6 +43,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 )
 
 // Key describes one private key file.

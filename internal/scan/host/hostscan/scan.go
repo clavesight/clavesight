@@ -1,8 +1,6 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"net"
 	"os"
 	"runtime"
@@ -15,6 +13,8 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/tpm"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // Options are the settings for one scan of this machine.

@@ -1,12 +1,12 @@
 package cbom
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // TestSuiteAlgorithms checks which algorithm components each kind of

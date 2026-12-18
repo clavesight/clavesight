@@ -12,13 +12,13 @@ package output
 //     connection is being made. So certificates come later in a migration.
 
 import (
-	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
-	"github.com/clavesight/clavesight/internal/subject"
 	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // overview holds the words for the two summary lines.

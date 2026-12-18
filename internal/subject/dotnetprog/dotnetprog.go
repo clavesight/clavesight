@@ -22,10 +22,11 @@ import (
 	"debug/pe"
 	"encoding/binary"
 	"encoding/xml"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // Primitives for the policy.

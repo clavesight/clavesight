@@ -1,10 +1,11 @@
 package httpcheck
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 )
 
 func TestFindPageRedirect(t *testing.T) {

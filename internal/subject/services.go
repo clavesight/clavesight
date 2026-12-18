@@ -1,9 +1,9 @@
 package subject
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"

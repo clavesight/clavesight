@@ -6,11 +6,11 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"io"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // WriteClientText writes one client report as plain text.

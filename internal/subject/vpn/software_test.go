@@ -1,11 +1,11 @@
 package vpn
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"runtime"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 

@@ -23,12 +23,13 @@ package certificates
 import (
 	"bytes"
 	"crypto/x509"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
-	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
 // More Key... words, for certificate files.

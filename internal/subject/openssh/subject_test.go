@@ -5,7 +5,6 @@ package openssh_test
 // holds this subject.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // sample is a client set to use only a classical key exchange, trusting one

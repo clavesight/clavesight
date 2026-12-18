@@ -16,12 +16,13 @@ package containers
 // service with RootDirectory) is found too, as "container (process N)".
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // Running is one running container.

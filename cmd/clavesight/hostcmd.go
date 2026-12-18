@@ -19,7 +19,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -29,6 +28,7 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // hostMemoryTarget is the memory Go is asked to stay under during a host

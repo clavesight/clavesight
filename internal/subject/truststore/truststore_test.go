@@ -8,8 +8,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -17,6 +15,9 @@ import (
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // newRoot makes a self-signed P-256 root certificate (DER).

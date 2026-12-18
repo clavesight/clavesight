@@ -6,7 +6,6 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -14,11 +13,13 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
-	"golang.org/x/crypto/ssh"
 )
 
 // authorizedLine writes a key as an authorized_keys line.

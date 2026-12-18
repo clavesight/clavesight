@@ -13,13 +13,13 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"io"
 	"strings"
 	"unicode"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/render/mdtext"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // WriteMarkdown writes the report as Markdown.

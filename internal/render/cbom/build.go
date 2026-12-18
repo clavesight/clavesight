@@ -3,7 +3,6 @@ package cbom
 import (
 	"crypto/rand"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/version"
 )
 

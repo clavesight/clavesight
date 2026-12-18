@@ -19,9 +19,10 @@ package scanner
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"net"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 )
 
 // The values of Options.QUICCheck.

@@ -4,17 +4,17 @@ package output
 
 import (
 	"bytes"
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // baseClientReport is the part of a client report every test shares.

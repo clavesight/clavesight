@@ -1,9 +1,9 @@
 package hostreport
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 

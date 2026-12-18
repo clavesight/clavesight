@@ -25,9 +25,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
+
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"strings"
 )
 
 // nonESPMarker is the 4 zero bytes in front of IKE messages on port 4500

@@ -23,7 +23,6 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"io"
 	"io/fs"
 	"os"
@@ -33,10 +32,10 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/util/wording"
-
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
 // Kinds of store.

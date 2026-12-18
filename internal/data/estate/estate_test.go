@@ -1,7 +1,6 @@
 package estate
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // tlsReport is a TLS scan accepting the given version and TLS 1.3 group.

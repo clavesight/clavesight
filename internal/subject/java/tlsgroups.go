@@ -25,10 +25,11 @@ package java
 
 import (
 	"bytes"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"path/filepath"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // What the search of a Java's files found.

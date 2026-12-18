@@ -12,8 +12,9 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"math/big"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // PublicKeyReport describes a certificate's public key.

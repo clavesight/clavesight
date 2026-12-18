@@ -40,12 +40,13 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"net"
 	"strings"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/judge/pqc"
 )
 
 // Scanner holds the settings for scanning one IKE server.

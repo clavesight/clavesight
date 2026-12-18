@@ -11,13 +11,14 @@
 package java
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // Installation is one Java installation, as found.

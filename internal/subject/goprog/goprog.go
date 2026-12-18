@@ -24,11 +24,12 @@ package goprog
 import (
 	"bytes"
 	"debug/buildinfo"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // Program is one Go program.

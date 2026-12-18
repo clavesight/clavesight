@@ -26,13 +26,13 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"net"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 )

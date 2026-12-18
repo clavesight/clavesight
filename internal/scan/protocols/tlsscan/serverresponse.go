@@ -27,11 +27,12 @@ package tlsscan
 import (
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"io"
 	"net"
 	"slices"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // TLS record types (the first byte of every record).

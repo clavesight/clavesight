@@ -1,13 +1,13 @@
 package hostreport
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // Report is the result of scanning one machine. Its JSON form is what

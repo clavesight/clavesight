@@ -10,14 +10,14 @@ package main
 
 import (
 	"bytes"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"

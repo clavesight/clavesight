@@ -30,7 +30,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"net"
 	"os"
@@ -47,6 +46,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/version"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )

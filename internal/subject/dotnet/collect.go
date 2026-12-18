@@ -1,11 +1,11 @@
 package dotnet
 
 import (
-	"github.com/clavesight/clavesight/internal/subject"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Collect reads the .NET Framework's settings. On other systems than

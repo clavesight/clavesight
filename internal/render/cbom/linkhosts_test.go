@@ -1,14 +1,14 @@
 package cbom
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 func TestLinkHosts(t *testing.T) {

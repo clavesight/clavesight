@@ -15,11 +15,12 @@ package signingkeys
 // longer uses (debian-archive-removed-keys.gpg).
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // Keyring is a place a package manager takes trusted signing keys from.

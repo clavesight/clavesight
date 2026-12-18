@@ -1,8 +1,9 @@
 package tlsscan
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // The key exchange of the pre-shared key suites starts with an identity

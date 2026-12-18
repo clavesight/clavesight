@@ -17,7 +17,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -25,6 +24,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/estate"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // releaseAnswers is what reading one release's file must give: each

@@ -16,13 +16,13 @@ package hostscan
 // installations', and works out the answers.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // readinessPart is one part of the readiness answer while

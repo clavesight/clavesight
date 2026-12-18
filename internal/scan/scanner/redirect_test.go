@@ -1,7 +1,6 @@
 package scanner
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 )
 
 func TestSameDomain(t *testing.T) {

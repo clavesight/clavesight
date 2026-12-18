@@ -12,9 +12,6 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"errors"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"github.com/clavesight/clavesight/internal/subject"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -23,8 +20,11 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Collect reads the package managers' signing keys, the kernel's and Secure

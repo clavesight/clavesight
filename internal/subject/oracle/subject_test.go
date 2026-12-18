@@ -5,13 +5,13 @@ package oracle_test
 // Oracle Net.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // TestJudge checks that a detected Oracle listener is classified through its

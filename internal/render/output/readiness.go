@@ -14,13 +14,13 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"io"
 	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/estate"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // WriteReadinessText writes the readiness report as plain text.

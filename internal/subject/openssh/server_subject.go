@@ -6,13 +6,13 @@ package openssh
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"

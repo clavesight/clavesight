@@ -20,13 +20,13 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"html"
 	"io"
 	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // WriteHTML writes the report as a web page.

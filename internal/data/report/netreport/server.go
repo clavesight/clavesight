@@ -2,6 +2,7 @@ package netreport
 
 import (
 	"strings"
+	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
@@ -12,7 +13,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
-	"time"
 )
 
 // Server is the complete result of scanning one server. Normally exactly

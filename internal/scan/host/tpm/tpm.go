@@ -14,10 +14,11 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"io/fs"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
 // Info describes the TPM. It is the host report's type, so what is read

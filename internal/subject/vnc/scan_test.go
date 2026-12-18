@@ -2,12 +2,13 @@ package vnc
 
 import (
 	"encoding/binary"
-	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"io"
 	"net"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 )
 
 // startServer starts a stand-in VNC server offering the given security

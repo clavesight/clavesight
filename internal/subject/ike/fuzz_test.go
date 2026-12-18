@@ -12,8 +12,9 @@ package ike
 //	go test ./internal/subject/ike -run '^$' -fuzz '^FuzzServerReply$' -fuzztime 5m
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 )
 
 // FuzzServerReply checks the reading of a server's answer to an IKEv2

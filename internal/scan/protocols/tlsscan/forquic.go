@@ -7,6 +7,7 @@ package tlsscan
 import (
 	"crypto/tls"
 	"crypto/x509"
+
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 

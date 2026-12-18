@@ -10,7 +10,6 @@ package vnc
 // (see subject.Embedding).
 
 import (
-	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 	"github.com/clavesight/clavesight/internal/subject/tls"

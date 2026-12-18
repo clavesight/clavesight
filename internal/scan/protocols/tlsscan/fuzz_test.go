@@ -15,10 +15,11 @@ package tlsscan
 import (
 	"bytes"
 	"crypto/tls"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"net"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // FuzzServerReply checks the reading of a server's reply to our ClientHello:

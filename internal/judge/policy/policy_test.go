@@ -1,10 +1,6 @@
 package policy
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/schannel"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
@@ -24,6 +22,8 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/dotnetprog"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/java"
+	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/subject/schannel"
 )
 
 // TestDefaultPolicyCoversEverything checks that every building block any

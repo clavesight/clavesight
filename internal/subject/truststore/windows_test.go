@@ -6,10 +6,11 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"strings"
 	"testing"
 	"unicode/utf16"
+
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 )
 
 // fakeRegistry holds registry values for tests: key -> value name -> data.

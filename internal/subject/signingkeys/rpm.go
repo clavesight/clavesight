@@ -9,11 +9,12 @@ package signingkeys
 // be imported when needed.
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // RPMKeyrings lists the key files the enabled rpm repositories name

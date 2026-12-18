@@ -1,7 +1,6 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +8,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/java"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // TestClassifyOpenSSH checks that the OpenSSH server and client are judged

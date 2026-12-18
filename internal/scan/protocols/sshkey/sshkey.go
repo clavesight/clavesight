@@ -7,12 +7,13 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"math"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"golang.org/x/crypto/ssh"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 )
 
 // ParseFile describes the key in an OpenSSH public key file, such as

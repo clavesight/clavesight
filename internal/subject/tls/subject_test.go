@@ -1,9 +1,9 @@
 package tls
 
 import (
-	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 

@@ -26,12 +26,13 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
-	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"io"
 	"net"
 	"strings"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 )
 
 // Scanner holds the settings for checking one PPTP server.

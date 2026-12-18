@@ -3,13 +3,13 @@ package output
 // These tests check the readiness report (-from) in text and Markdown.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/estate"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // readinessReport is a small readiness report, worst first as estate.Build

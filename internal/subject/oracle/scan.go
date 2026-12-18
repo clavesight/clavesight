@@ -26,13 +26,14 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
-	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"io"
 	"net"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 )
 
 // Scanner holds the settings for checking one Oracle listener.

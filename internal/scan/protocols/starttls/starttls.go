@@ -40,8 +40,9 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"net"
+
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 )
 
 // Protocol names, as used on the command line and in the report.

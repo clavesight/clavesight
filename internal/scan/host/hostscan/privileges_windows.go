@@ -1,8 +1,9 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"golang.org/x/sys/windows"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // administrator says whether clavesight is running "as administrator"

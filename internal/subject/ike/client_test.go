@@ -5,9 +5,10 @@ package ike
 // builders, which make genuine initiator messages.
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 )
 
 // mlkemRound is an optional ML-KEM-768 additional key exchange (round 1),

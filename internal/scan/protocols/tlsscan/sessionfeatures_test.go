@@ -2,9 +2,10 @@ package tlsscan
 
 import (
 	"crypto/tls"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // TestSessionFeaturesTLS12 scans Go's TLS server limited to TLS 1.2, with

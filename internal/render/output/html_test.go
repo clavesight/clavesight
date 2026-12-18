@@ -7,7 +7,6 @@ package output
 // they check what a browser would see, not just the text of the file.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"regexp"
 	"strings"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // The only elements, attributes and classes clavesight writes. A page with

@@ -14,9 +14,10 @@ package certificates
 
 import (
 	"crypto/x509"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 )
 
 // StoreCertificate is one certificate in one of the machine's other

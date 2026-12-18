@@ -5,13 +5,13 @@ package pptp_test
 // holds PPTP.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // TestJudge checks that a detected PPTP server is classified through its

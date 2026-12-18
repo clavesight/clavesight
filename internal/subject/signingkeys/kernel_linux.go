@@ -3,13 +3,14 @@ package signingkeys
 import (
 	"compress/gzip"
 	"encoding/binary"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // ReadKernelKeys reads the running kernel's module-signing settings and

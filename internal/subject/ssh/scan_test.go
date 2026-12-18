@@ -18,8 +18,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"golang.org/x/crypto/ssh"
+
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 )
 
 // startTestServer starts an SSH server on a free local port and returns its

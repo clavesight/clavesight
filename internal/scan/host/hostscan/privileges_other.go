@@ -3,8 +3,9 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // administrator says whether clavesight is running as root, which can

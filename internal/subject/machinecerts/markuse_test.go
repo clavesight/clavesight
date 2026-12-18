@@ -1,12 +1,12 @@
 package machinecerts
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"slices"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // keptOnly is a subject.Workspace that holds what Collect keeps for MarkUse.

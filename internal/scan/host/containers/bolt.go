@@ -28,8 +28,9 @@ package containers
 import (
 	"encoding/binary"
 	"errors"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"os"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 const (

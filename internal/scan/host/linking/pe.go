@@ -11,10 +11,11 @@ import (
 	"bytes"
 	"debug/pe"
 	"encoding/binary"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // The positions of the two tables in the file's list of tables ("data

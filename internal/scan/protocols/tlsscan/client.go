@@ -18,9 +18,10 @@ package tlsscan
 import (
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"io"
 	"slices"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // TLS extension numbers that only matter when reading a client's

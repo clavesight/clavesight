@@ -10,10 +10,11 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"math/big"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // newTestKey makes an ECDSA key on the given curve.

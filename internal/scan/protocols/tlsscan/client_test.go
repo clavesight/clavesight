@@ -8,13 +8,14 @@ package tlsscan
 import (
 	"bytes"
 	"crypto/tls"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"io"
 	"net"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // findGroup returns the group with the given name, or nil.

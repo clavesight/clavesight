@@ -19,7 +19,6 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/util/crash"
 	"io"
 	"os"
 	"slices"
@@ -30,6 +29,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
+	"github.com/clavesight/clavesight/internal/util/crash"
 )
 
 // target is one line of a targets file.

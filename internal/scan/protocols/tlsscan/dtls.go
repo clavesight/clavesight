@@ -10,8 +10,9 @@ package tlsscan
 //	There is no DTLS 1.1, and no DTLS version matches TLS 1.0.
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // dtlsNames gives the DTLS name of the TLS version with each name.

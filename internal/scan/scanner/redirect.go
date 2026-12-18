@@ -17,9 +17,10 @@ import (
 	"net/url"
 	"strings"
 
+	"golang.org/x/net/publicsuffix"
+
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/httpcheck"
-	"golang.org/x/net/publicsuffix"
 )
 
 // maxRedirects is how many redirects one scan follows, one after another,

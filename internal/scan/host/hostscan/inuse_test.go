@@ -3,13 +3,13 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 )
 

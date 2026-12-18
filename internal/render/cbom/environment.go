@@ -36,7 +36,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/subject"
-
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 

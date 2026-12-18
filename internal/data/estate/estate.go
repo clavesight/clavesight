@@ -15,7 +15,6 @@
 package estate
 
 import (
-	"github.com/clavesight/clavesight/internal/subject"
 	"slices"
 	"sort"
 	"strings"
@@ -24,6 +23,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // The answers. They are the host scan's, so the words match everywhere.

@@ -38,7 +38,6 @@ package libfiles
 import (
 	"bytes"
 	"errors"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -46,6 +45,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // Descriptions of what was found.

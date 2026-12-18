@@ -8,11 +8,11 @@ package disk
 
 import (
 	"errors"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"runtime"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )

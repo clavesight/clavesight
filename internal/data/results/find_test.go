@@ -4,10 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
-
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // findFixtures is a small set of newest records: two servers on one host,

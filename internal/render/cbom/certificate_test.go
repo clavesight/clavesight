@@ -1,12 +1,12 @@
 package cbom
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // TestCertificateExtensionValues checks how each of the extensions

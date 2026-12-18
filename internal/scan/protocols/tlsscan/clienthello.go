@@ -25,8 +25,9 @@ package tlsscan
 
 import (
 	"crypto/rand"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"net"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // TLS extension numbers we use (IANA "ExtensionType Values").

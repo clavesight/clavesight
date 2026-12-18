@@ -2,15 +2,15 @@ package certfiles_test
 
 import (
 	"crypto/x509"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"testing"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/subject/certfiles"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 

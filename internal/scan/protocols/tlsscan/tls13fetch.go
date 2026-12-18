@@ -45,8 +45,9 @@ import (
 	"hash"
 	"net"
 
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"golang.org/x/crypto/chacha20poly1305"
+
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
 // The TLS 1.3 cipher suites and groups used here.

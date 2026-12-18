@@ -31,14 +31,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
-	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/util/crash"
 	"net"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -46,6 +44,8 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/util/crash"
 )
 
 // Protocol names accepted in Options.Protocol.

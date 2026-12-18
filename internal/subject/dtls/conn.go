@@ -40,11 +40,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/scan/protocols/udppace"
 	"net"
 	"os"
 	"sync/atomic"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/scan/protocols/udppace"
 )
 
 // TLS and DTLS numbers used here.

@@ -5,15 +5,15 @@ package disk_test
 // holds this subject.
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // volume is a LUKS volume unlocked by a TPM-sealed key and a passphrase.

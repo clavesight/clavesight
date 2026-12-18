@@ -21,9 +21,10 @@ package certificates
 import (
 	"crypto/x509"
 	"encoding/binary"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 )
 
 // Registry reads one registry root: the machine's, or one user's.

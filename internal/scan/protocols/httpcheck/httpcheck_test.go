@@ -2,13 +2,14 @@ package httpcheck
 
 import (
 	"crypto/tls"
-	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 )
 
 // checkerFor returns a Checker for a local test server.

@@ -1,11 +1,12 @@
 package policy
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // TestUnusedRules: rules of the file that decided nothing are listed; rules

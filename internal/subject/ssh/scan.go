@@ -12,13 +12,14 @@ package ssh
 import (
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io"
 	"net"
 	"strings"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 )
 
 // Scanner holds the settings for scanning one SSH server.

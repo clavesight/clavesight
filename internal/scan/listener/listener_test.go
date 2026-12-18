@@ -10,18 +10,19 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"errors"
-	"github.com/clavesight/clavesight/internal/subject"
 	"net"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
-	"golang.org/x/crypto/ssh"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // kexInitPacket builds a minimal unencrypted SSH packet holding a KEXINIT

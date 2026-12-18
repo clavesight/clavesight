@@ -1,11 +1,12 @@
 package truststore
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 )
 
 // The keystores in testdata were made with keytool from Java 21

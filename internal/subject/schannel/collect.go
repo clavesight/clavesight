@@ -1,7 +1,6 @@
 package schannel
 
 import (
-	"github.com/clavesight/clavesight/internal/subject"
 	"os"
 	"strconv"
 	"strings"
@@ -9,6 +8,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Collect reads SChannel's settings from the registry, for this Windows

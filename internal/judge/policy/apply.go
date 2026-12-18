@@ -10,13 +10,13 @@ package policy
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"sort"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // findings collects the summary lists while a report is being classified.

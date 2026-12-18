@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"flag"
-	"github.com/clavesight/clavesight/internal/data/results"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/results"
 )
 
 // These tests run the commands from start to finish, as a user would, against

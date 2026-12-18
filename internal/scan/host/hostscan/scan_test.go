@@ -4,9 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,7 +11,10 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 func TestParseOSRelease(t *testing.T) {

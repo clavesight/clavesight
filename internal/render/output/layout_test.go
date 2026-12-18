@@ -6,7 +6,6 @@ package output
 // change to one, that breaks the rules is caught.
 
 import (
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // headings lists the section headings of a plain text report, in order: a

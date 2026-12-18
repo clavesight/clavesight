@@ -2,10 +2,10 @@ package hostscan
 
 import (
 	"encoding/json"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 )
 

@@ -28,7 +28,6 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"net"
 	"slices"
 	"strings"
@@ -36,6 +35,7 @@ import (
 
 	"golang.org/x/net/quic"
 
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 )

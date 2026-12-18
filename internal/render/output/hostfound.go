@@ -27,7 +27,6 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -35,6 +34,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 

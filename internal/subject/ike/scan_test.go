@@ -9,13 +9,14 @@ package ike
 import (
 	"bytes"
 	"encoding/binary"
-	"github.com/clavesight/clavesight/internal/data/report/ikereport"
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"net"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 )
 
 // serverPolicy says what the stand-in server supports.

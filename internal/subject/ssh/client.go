@@ -13,9 +13,10 @@ package ssh
 
 import (
 	"bufio"
-	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"io"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 )
 
 // serverBanner is the banner we send to clients. Clients wait for it

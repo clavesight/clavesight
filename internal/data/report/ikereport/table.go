@@ -13,6 +13,7 @@ package ikereport
 
 import (
 	"fmt"
+
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 

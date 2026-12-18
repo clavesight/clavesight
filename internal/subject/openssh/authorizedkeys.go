@@ -19,8 +19,6 @@ package openssh
 import (
 	"bufio"
 	"errors"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -28,10 +26,13 @@ import (
 	"sort"
 	"strings"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
-	"golang.org/x/crypto/ssh"
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 )
 
 // authorizedKey is one key line as read.

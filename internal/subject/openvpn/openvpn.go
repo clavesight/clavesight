@@ -26,11 +26,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/scan/protocols/udppace"
 	"io"
 	"net"
 	"os"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/scan/protocols/udppace"
 )
 
 // The opcodes used (the top five bits of the first byte).

@@ -31,11 +31,11 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 )
 
 // Registry reads HKEY_LOCAL_MACHINE.

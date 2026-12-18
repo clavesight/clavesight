@@ -15,7 +15,6 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"io"
 	"os"
 	"path/filepath"
@@ -26,6 +25,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // fromFormats are the formats -from writes.

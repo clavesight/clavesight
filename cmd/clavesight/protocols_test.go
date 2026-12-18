@@ -14,7 +14,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"strings"
 	"testing"
@@ -34,6 +33,7 @@ import (
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // serverSample is a small server report holding one protocol only. marker

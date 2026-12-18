@@ -1,13 +1,13 @@
 package vpn
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // writeFile makes a file under root, with its folders.

@@ -8,7 +8,6 @@ package java
 // reading is in find.go and the other files of the package.
 
 import (
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )

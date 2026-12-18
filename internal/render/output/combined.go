@@ -15,11 +15,11 @@ package output
 
 import (
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
 	"html"
 	"io"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Part is one server or client in a combined report. Server or Client

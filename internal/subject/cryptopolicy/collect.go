@@ -1,12 +1,12 @@
 package cryptopolicy
 
 import (
-	"github.com/clavesight/clavesight/internal/subject"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Collect reads the crypto policy and puts it in the report. A system

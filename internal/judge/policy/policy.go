@@ -25,16 +25,14 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/subject"
-
 	"os"
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
-
-	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // Classifications (see package judgement, whose verdicts hold them).

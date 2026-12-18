@@ -20,7 +20,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io"
 	"net"
 	"strings"
@@ -28,6 +27,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 )
 
 // FuzzServerHello checks the reading of a server's banner and KEXINIT, the

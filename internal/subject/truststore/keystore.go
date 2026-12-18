@@ -19,11 +19,11 @@ package truststore
 
 import (
 	"errors"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 

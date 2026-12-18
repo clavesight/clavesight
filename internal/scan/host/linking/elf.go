@@ -7,11 +7,12 @@ package linking
 import (
 	"bytes"
 	"debug/elf"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // readELF reads one ELF program or library. It gives nil if the file is

@@ -1,12 +1,13 @@
 package netreport
 
 import (
+	"time"
+
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"time"
 )
 
 // Client is the result of one client connection. Normally exactly one of

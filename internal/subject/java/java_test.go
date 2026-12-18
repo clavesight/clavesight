@@ -2,13 +2,14 @@ package java
 
 import (
 	"archive/zip"
-	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // write writes a sample file under root.

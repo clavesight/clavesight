@@ -16,9 +16,10 @@ package truststore
 import (
 	"bytes"
 	"encoding/base64"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
 )
 
 // FuzzKeystore checks the reading of Java keystores (JKS, JCEKS) and

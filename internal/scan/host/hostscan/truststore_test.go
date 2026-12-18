@@ -9,9 +9,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"github.com/clavesight/clavesight/internal/scan/host/certread"
-	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
 	"path/filepath"
 	"runtime"
@@ -21,6 +18,9 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/scan/host/certread"
+	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
+	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
