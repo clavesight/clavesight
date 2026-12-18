@@ -14,6 +14,7 @@ you ask for them with [`-probe-services`](HOST-SERVICES.md).
 - [Run it as administrator](#run-it-as-administrator)
 - [Scan many machines](#scan-many-machines)
 - [Choose what is searched](#choose-what-is-searched)
+- [Containers](#containers)
 - [Reading the results](#reading-the-results)
 - [What is in use](#what-is-in-use)
 - [Limits](#limits)
@@ -119,6 +120,26 @@ These are left out without being asked:
 On 64-bit Windows, use the 64-bit `clavesight.exe`. The 32-bit one cannot see
 all of the system's folders.
 
+## Containers
+
+Docker, Podman, containerd (used by Kubernetes) and Incus files are searched
+and labelled with their image or container. Each image also gets its own
+answer. "None found" means that no TLS or SSH software was recognised.
+
+As administrator, Clavesight also reads running containers'
+[certificates](HOST-CERTIFICATES.md), and with `-probe-services` connects to
+their [services](HOST-SERVICES.md).
+
+| Incus | What happens |
+| --- | --- |
+| running, or stopped on `dir` or `btrfs` storage | searched where it is |
+| stopped, on ZFS storage | mounted read-only, searched, unmounted (whole-machine scans as root) |
+| stopped on LVM storage, and virtual machines | not seen |
+| files the machine cannot reach (some installs) | listed under problems |
+
+To judge a virtual machine or container as a whole system, run Clavesight
+inside it.
+
 ## Reading the results
 
 ### The two answers
@@ -195,26 +216,6 @@ listed with the programs to **restart**.
 - **Stopped containers and virtual machines are only partly covered.** See
   [containers](#containers).
 - **macOS libraries and packages are not read.**
-
-### Containers
-
-Docker, Podman, containerd (used by Kubernetes) and Incus files are searched
-and labelled with their image or container. Each image also gets its own
-answer. "None found" means that no TLS or SSH software was recognised.
-
-As administrator, Clavesight also reads running containers'
-[certificates](HOST-CERTIFICATES.md), and with `-probe-services` connects to
-their [services](HOST-SERVICES.md).
-
-| Incus | What happens |
-| --- | --- |
-| running, or stopped on `dir` or `btrfs` storage | searched where it is |
-| stopped, on ZFS storage | mounted read-only, searched, unmounted (whole-machine scans as root) |
-| stopped on LVM storage, and virtual machines | not seen |
-| files the machine cannot reach (some installs) | listed under problems |
-
-To judge a virtual machine or container as a whole system, run Clavesight
-inside it.
 
 ## Reference
 

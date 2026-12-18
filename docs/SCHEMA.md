@@ -7,7 +7,7 @@ Clavesight promises about it, and what a program reading the file can rely on.
 
 If you only want to read a report, the [user guide](README.md) and
 [REPORTS.md](REPORTS.md) are the places to start. How the results file is
-used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environment-cbom).
+used day to day is in [REPORTS.md](REPORTS.md#the-results-file).
 
 > **Draft.** This page describes format 3, which Clavesight writes from
 > v0.7.0. The principles below are settled, and every field is listed in the
@@ -306,7 +306,7 @@ before, or along with, the machines that write them.
   addresses, users, file paths and certificates, and what is weak about each.
   They never hold passwords or private keys, but an attacker would still find
   them useful. Clavesight keeps a new results file
-  [private](REPORTS.md#the-results-file-and-the-environment-cbom); a central
+  [private](REPORTS.md#the-results-file); a central
   store deserves the same care.
 
 ---
