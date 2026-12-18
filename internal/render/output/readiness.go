@@ -18,8 +18,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/estate"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 

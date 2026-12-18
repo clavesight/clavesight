@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/data/sshkey"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"github.com/clavesight/clavesight/internal/subject/cryptopolicy"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )

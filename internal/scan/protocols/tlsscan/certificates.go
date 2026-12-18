@@ -23,8 +23,8 @@ import (
 	"encoding/hex"
 	"sort"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 
 // certificateCollection remembers each distinct certificate chain we see.

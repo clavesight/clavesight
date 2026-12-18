@@ -3,12 +3,12 @@ package subject
 import (
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 
 // Classifier is the policy, as a subject sees it: it asks how one thing is

@@ -1,7 +1,5 @@
-package results
-
-// This file works out which machine clavesight is running on, so that each
-// record in the results file says where it was made.
+// Package machineid works out which machine clavesight is running on, so
+// that each record in the results file says where it was made.
 //
 // Why it matters: "localhost:443" scanned on server 1 and "localhost:443"
 // scanned on server 2 are two different servers, and so are clients seen
@@ -28,6 +26,8 @@ package results
 //
 // The -machine option replaces all of this with a name you choose.
 
+package machineid
+
 import (
 	"bytes"
 	"crypto/sha256"
@@ -36,39 +36,26 @@ import (
 	"os"
 	"sort"
 	"strings"
-)
 
-// Where a machine ID came from (Origin.IDSource).
-const (
-	IDFromSystem   = "system"   // the operating system's machine ID
-	IDFromMAC      = "mac"      // a network card's hardware address
-	IDFromHostName = "hostname" // the host name, when nothing better was found
-	IDFromOption   = "option"   // given with -machine
+	"github.com/clavesight/clavesight/internal/data/results"
 )
-
-// Origin says which machine made a record.
-type Origin struct {
-	Name     string // the host name (or the -machine name), for people to read
-	ID       string // a short identity that does not clash, for telling machines apart
-	IDSource string // where ID came from: system, mac, hostname or option
-}
 
 // ThisMachine works out the identity of the machine clavesight is running
 // on. If chosen is not empty (the -machine option), it is used as both the
 // name and the ID instead.
-func ThisMachine(chosen string) Origin {
+func ThisMachine(chosen string) results.Origin {
 	if chosen = strings.TrimSpace(chosen); chosen != "" {
-		return Origin{Name: chosen, ID: chosen, IDSource: IDFromOption}
+		return results.Origin{Name: chosen, ID: chosen, IDSource: results.IDFromOption}
 	}
 
 	name, _ := os.Hostname()
-	origin := Origin{Name: name}
+	origin := results.Origin{Name: name}
 	if id := systemMachineID(); id != "" {
-		origin.ID, origin.IDSource = hashID(id), IDFromSystem
+		origin.ID, origin.IDSource = hashID(id), results.IDFromSystem
 	} else if mac := lowestMAC(); mac != "" {
-		origin.ID, origin.IDSource = hashID(mac), IDFromMAC
+		origin.ID, origin.IDSource = hashID(mac), results.IDFromMAC
 	} else if name != "" {
-		origin.ID, origin.IDSource = hashID(strings.ToLower(name)), IDFromHostName
+		origin.ID, origin.IDSource = hashID(strings.ToLower(name)), results.IDFromHostName
 	}
 	return origin
 }

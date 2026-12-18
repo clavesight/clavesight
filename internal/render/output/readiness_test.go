@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/estate"
+	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 

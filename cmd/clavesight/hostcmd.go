@@ -28,6 +28,7 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
+	"github.com/clavesight/clavesight/internal/scan/machineid"
 )
 
 // hostMemoryTarget is the memory Go is asked to stay under during a host
@@ -124,7 +125,7 @@ func hostCommand(args []string) int {
 
 	// The same machine identity as the results file uses, so the report
 	// and the saved record agree.
-	origin := results.ThisMachine(*machine)
+	origin := machineid.ThisMachine(*machine)
 	report := hostscan.Scan(hostscan.Options{
 		Policy:          securityPolicy,
 		MachineName:     *machine,

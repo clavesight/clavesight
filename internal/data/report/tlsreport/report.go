@@ -1,6 +1,6 @@
 package tlsreport
 
-import "github.com/clavesight/clavesight/internal/judge/certinfo"
+import "github.com/clavesight/clavesight/internal/data/certinfo"
 
 // This file defines the shape of the scan results. The structures here are
 // turned straight into JSON: the `json:"..."` tags give each field its JSON

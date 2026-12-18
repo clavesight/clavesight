@@ -3,8 +3,8 @@ package hostreport
 import (
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 
 // CertificateFile is one certificate found in a file, or a file whose

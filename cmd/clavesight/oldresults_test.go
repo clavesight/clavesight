@@ -21,8 +21,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/internal/data/estate"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )

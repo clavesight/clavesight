@@ -19,7 +19,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
+	"github.com/clavesight/clavesight/internal/data/sshkey"
 )
 
 // Scanner holds the settings for scanning one SSH server.

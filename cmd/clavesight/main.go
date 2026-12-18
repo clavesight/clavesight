@@ -36,15 +36,16 @@ import (
 	"os/signal"
 	"sync/atomic"
 
-	"github.com/clavesight/clavesight/internal/data/estate"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
+	"github.com/clavesight/clavesight/internal/scan/machineid"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/version"
 	"github.com/clavesight/clavesight/internal/util/wording"
@@ -113,7 +114,7 @@ func netCommand(args []string) {
 	}
 
 	// Which machine is doing the scan, for the results file.
-	origin := results.ThisMachine(o.machine)
+	origin := machineid.ThisMachine(o.machine)
 
 	// Listening mode: report on clients instead of scanning a server.
 	if o.listenAddress != "" {

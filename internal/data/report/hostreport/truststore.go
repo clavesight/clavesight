@@ -3,7 +3,7 @@ package hostreport
 import (
 	"time"
 
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 )
 
 // TrustStoreSystem is the Kind of the system's own trust store, for the

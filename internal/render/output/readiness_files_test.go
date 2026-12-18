@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clavesight/clavesight/internal/data/estate"
+	"github.com/clavesight/clavesight/internal/judge/estate"
 )
 
 // filesReport is a readiness report whose names are hostile, as names from

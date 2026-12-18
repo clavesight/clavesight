@@ -39,7 +39,7 @@ package cbom
 import (
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 )
 
 // cipherOIDs are the ciphers with a mode, keyed "cipher mode".

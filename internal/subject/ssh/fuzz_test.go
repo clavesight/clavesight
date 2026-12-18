@@ -28,7 +28,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
+	"github.com/clavesight/clavesight/internal/data/sshkey"
 )
 
 // FuzzServerHello checks the reading of a server's banner and KEXINIT, the

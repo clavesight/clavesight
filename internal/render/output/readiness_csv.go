@@ -10,8 +10,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/estate"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/judge/estate"
 )
 
 // WriteReadinessCSV writes the readiness report as CSV.

@@ -35,7 +35,8 @@
 //   - The machine. "localhost", 127.0.0.1 and ::1 mean "this machine", so
 //     localhost:443 scanned on two machines is two servers. Each record
 //     says which machine made it (Origin: the host name, and a machine ID
-//     that does not clash; see machine.go), and for these local targets,
+//     that does not clash; see package
+//     scan/machineid), and for these local targets,
 //     and for every client seen in listening mode, the machine is part of
 //     the key.
 //   - The site. Private addresses and internal names are reused: 10.0.0.5
@@ -99,6 +100,21 @@ const (
 //	   in package scalar also read the old spellings (a port as text, "yes"
 //	   and "no"), and writing is always format 3.
 const CurrentFormat = 3
+
+// Where a machine ID came from (Origin.IDSource).
+const (
+	IDFromSystem   = "system"   // the operating system's machine ID
+	IDFromMAC      = "mac"      // a network card's hardware address
+	IDFromHostName = "hostname" // the host name, when nothing better was found
+	IDFromOption   = "option"   // given with -machine
+)
+
+// Origin says which machine made a record.
+type Origin struct {
+	Name     string // the host name (or the -machine name), for people to read
+	ID       string // a short identity that does not clash, for telling machines apart
+	IDSource string // where ID came from: system, mac, hostname or option
+}
 
 // Record is one line of the results file.
 type Record struct {
@@ -168,7 +184,7 @@ type FailedTarget struct {
 }
 
 // NewServerRecord, NewClientRecord, NewHostRecord and NewErrorRecord make a
-// record of each kind, holding the report without its verdicts, stamped with the time, the machine (from ThisMachine) and the site
+// record of each kind, holding the report without its verdicts, stamped with the time, the machine (see Origin) and the site
 // ("" if none was given).
 func NewServerRecord(report *netreport.Server, from Origin, site string) Record {
 	record := newRecord(KindServer, from, site)

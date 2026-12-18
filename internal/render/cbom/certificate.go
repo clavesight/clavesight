@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 )
 
 // CertificateExtension is one extension of a certificate. Exactly one of

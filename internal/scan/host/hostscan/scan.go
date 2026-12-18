@@ -30,7 +30,7 @@ type Options struct {
 
 	// MachineName, if not empty, replaces the machine's host name (the
 	// -machine option). MachineID and MachineIDSource are the machine's
-	// identity as worked out by results.ThisMachine, so the report and
+	// identity as worked out by machineid.ThisMachine, so the report and
 	// the results file agree.
 	MachineName     string
 	MachineID       string

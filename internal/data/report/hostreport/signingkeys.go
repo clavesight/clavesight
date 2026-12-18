@@ -3,8 +3,8 @@ package hostreport
 import (
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/judge/certinfo"
 )
 
 // SigningKey is one key a package manager trusts: an OpenPGP key (apt,
