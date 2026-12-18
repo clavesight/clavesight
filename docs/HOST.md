@@ -124,8 +124,8 @@ These are left out without being asked:
 
 - **Caches**, such as `.cache` folders, Go's module cache and temporary
   folders. They are copies, not installed software.
-- **Folders that are not on a local disk**, such as `/proc`, network shares
-  and removable drives.
+- **Folders that are not on a local disk**, such as `/proc`, network shares,
+  folders shared into a virtual machine, and removable drives.
 - **`C:\Windows.old`**, the previous Windows after an upgrade. Name it with
   `-search-path C:\Windows.old` to search it.
 - **Symbolic links**, which are not followed.
@@ -143,7 +143,7 @@ their [services](HOST-SERVICES.md).
 | Incus, by state and storage | What happens |
 | --- | --- |
 | running, or stopped on `dir` or `btrfs` storage | searched where it is |
-| stopped, on ZFS storage | mounted read-only, searched, unmounted (whole-machine scans as root) |
+| stopped, on ZFS storage | mounted read-only, searched, unmounted (whole-machine scans as root; the next scan removes mounts left by one that was killed) |
 | stopped on LVM storage, and virtual machines | not seen |
 | files the machine cannot reach (some installs) | listed under problems |
 
