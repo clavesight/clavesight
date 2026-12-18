@@ -482,3 +482,33 @@ func TestTransport(t *testing.T) {
 		t.Errorf("IKE key %q, want %q", key, web)
 	}
 }
+
+// One decode finds an unknown field and what follows a record, as two did.
+func TestDecodeRecord(t *testing.T) {
+	for _, c := range []struct {
+		line, unknown string
+		fails         bool
+	}{
+		{`{"record":"error","format":3}`, "", false},
+		{`{"record":"error","format":3,"new_thing":1,"site":"a"}`, "new_thing", false},
+		{`{"record":"error"} {"record":"error"}`, "", true},
+		{`{"record":"error"}x`, "", true},
+		{`{"record":`, "", true},
+	} {
+		for _, look := range []bool{true, false} {
+			record, unknown, err := decodeRecord([]byte(c.line+"\n"), look)
+			if (err != nil) != c.fails {
+				t.Errorf("%s: %v", c.line, err)
+			}
+			if want := map[bool]string{true: c.unknown}[look]; unknown != want {
+				t.Errorf("%s: unknown %q, want %q", c.line, unknown, want)
+			}
+			if !c.fails && record.Kind != KindError {
+				t.Errorf("%s: kind %q", c.line, record.Kind)
+			}
+			if c.unknown != "" && record.Site != "a" {
+				t.Errorf("%s: a field after the unknown one was lost", c.line)
+			}
+		}
+	}
+}

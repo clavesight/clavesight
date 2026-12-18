@@ -296,8 +296,8 @@ func Read(path string) ([]Record, []string, error) {
 	for lineNumber := 1; ; lineNumber++ {
 		line, err := reader.ReadBytes('\n')
 		if len(bytes.TrimSpace(line)) > 0 {
-			var record Record
-			switch decodeErr := json.Unmarshal(line, &record); {
+			record, field, decodeErr := decodeRecord(line, unknown == "")
+			switch {
 			case decodeErr != nil:
 				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not complete JSON (%v)", path, lineNumber, shorten(decodeErr)))
 			case !record.valid() && record.FormatOf() > 1 && !record.knownKind():
@@ -309,8 +309,8 @@ func Read(path string) ([]Record, []string, error) {
 				newest = max(newest, record.FormatOf())
 				// Releases that wrote format 1 are all older than this
 				// one, and saved fields since removed.
-				if unknown == "" && record.FormatOf() > 1 {
-					unknown, unknownFrom = unknownField(line), record.ClavesightVersion
+				if field != "" && record.FormatOf() > 1 {
+					unknown, unknownFrom = field, record.ClavesightVersion
 				}
 			}
 		}
@@ -344,24 +344,31 @@ func (r Record) FormatOf() int {
 	return r.Format
 }
 
-// unknownField gives the name of a field in the line that this version has
-// no place for, or "" if it knows them all. A newer version adds fields
-// without changing the format (see CurrentFormat), so this is the only
-// sign of them.
-func unknownField(line []byte) string {
-	decoder := json.NewDecoder(bytes.NewReader(line))
-	decoder.DisallowUnknownFields()
-	var record Record
-	err := decoder.Decode(&record)
-	if err == nil {
-		return ""
+// decodeRecord reads one line of a results file. With lookForUnknown it also
+// gives the name of a field this version has no place for, "" if it knows
+// them all. A newer version adds fields without changing the format (see
+// CurrentFormat), so this is the only sign of them.
+//
+// Looking costs nothing for a line with no such field: it is decoded once,
+// strictly. Any other line is decoded again in the ordinary way.
+func decodeRecord(line []byte, lookForUnknown bool) (record Record, unknown string, err error) {
+	if lookForUnknown {
+		decoder := json.NewDecoder(bytes.NewReader(line))
+		decoder.DisallowUnknownFields()
+		strictErr := decoder.Decode(&record)
+		if strictErr == nil && len(bytes.TrimSpace(line[decoder.InputOffset():])) == 0 {
+			return record, "", nil
+		}
+		record = Record{}
+		if strictErr != nil {
+			// encoding/json has no error type for this, only the text.
+			if name, found := strings.CutPrefix(strictErr.Error(), "json: unknown field "); found {
+				unknown = strings.Trim(name, `"`)
+			}
+		}
 	}
-	// encoding/json has no error type for this, only the text.
-	name, found := strings.CutPrefix(err.Error(), "json: unknown field ")
-	if !found {
-		return ""
-	}
-	return strings.Trim(name, `"`)
+	err = json.Unmarshal(line, &record)
+	return record, unknown, err
 }
 
 // knownKind says whether this version knows the record's kind.
