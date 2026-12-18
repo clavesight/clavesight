@@ -80,7 +80,7 @@ func collectClients(report *hostreport.Report, root string) {
 			config = &sysconfig.SSHClientConfig{Path: place.config, Files: []string{}}
 		}
 		client := hostreport.SSHClient{
-			Path: config.Path, Files: config.Files, Program: place.program, Version: version, WindowsBuild: windowsBuild,
+			Software: "OpenSSH", Path: config.Path, Files: config.Files, Program: place.program, Version: version, WindowsBuild: windowsBuild,
 			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile, Unreadable: config.Unreadable,
 			KeyExchange: []hostreport.Algorithm{}, Overrides: []hostreport.SSHClientOverride{}, UserIncludes: config.UserIncludes,
 		}
@@ -94,7 +94,6 @@ func collectClients(report *hostreport.Report, root string) {
 		for _, other := range config.HostSettings {
 			client.Overrides = append(client.Overrides, hostreport.SSHClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,
-				PostQuantum: namesPostQuantum(other.Value),
 			})
 		}
 		// The authorities the machine's known hosts file trusts to sign host

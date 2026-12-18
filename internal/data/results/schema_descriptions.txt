@@ -79,6 +79,7 @@ coverage: How much the scan covered; null in results from older releases.
 host: The host name or address, as you typed it.
 port: The port.
 ip_address: The address connected to.
+transport: What the protocol was carried over; absent in results from older releases. {tcp|udp}
 
 == netreport.Client: A client seen in listening mode.
 mode: Always "client". {client}
@@ -553,7 +554,8 @@ files: The policy files these come from.
 == hostreport.Algorithm: An algorithm named in a setting.
 name: The name as the setting uses it.
 
-== hostreport.SSHServer: An OpenSSH server's settings.
+== hostreport.SSHServer: An SSH server's settings.
+software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}
 path: Its sshd_config.
 files: Every settings file read.
 program: The sshd program, if found.
@@ -578,7 +580,8 @@ authorized_keys: A summary of users' keys that can log in; null if not looked at
 host_keys_unreadable: A file that could not be read, so host_keys may be incomplete.
 unreadable: A file that could not be read, so the setting is not known.
 
-== hostreport.SSHClient: An OpenSSH client's settings.
+== hostreport.SSHClient: An SSH client's settings.
+software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}
 path: Its ssh_config.
 files: Every settings file read.
 program: The ssh program.
@@ -602,7 +605,6 @@ unreadable: A file that could not be read, so the setting is not known.
 file: The file it is in.
 condition: The Host or Match line it is under.
 value: The setting's value.
-post_quantum: Whether the value names a post-quantum key exchange.
 
 == hostreport.SSHAuthorityKey: A certificate authority key SSH trusts.
 file: The file it is in.
@@ -806,6 +808,7 @@ services: Each listening port clavesight considered.
 
 == hostreport.Service: One listening service.
 port: The port.
+transport: What the port uses; absent in results from older releases, which looked at TCP only. {tcp}
 address: The address clavesight connected to.
 programs: The programs listening.
 container: The running container it is in; empty for the machine's own.

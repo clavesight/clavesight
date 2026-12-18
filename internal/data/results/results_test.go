@@ -375,7 +375,9 @@ func TestNumbersAreAlwaysWritten(t *testing.T) {
 				value := field.Type.Kind()
 				number := value >= reflect.Bool && value <= reflect.Float64
 				// format is left out only by releases that had no formats.
-				if number && strings.Contains(options, "omitempty") && !(kind == reflect.TypeOf(Record{}) && name == "format") {
+				// An override's post_quantum is read from older files and never written.
+				never := notInRecords[typeName(kind)+"."+field.Name]
+				if number && !never && strings.Contains(options, "omitempty") && !(kind == reflect.TypeOf(Record{}) && name == "format") {
 					t.Errorf("%s.%s can be left out of a record", kind.Name(), field.Name)
 				}
 				walk(field.Type)
@@ -443,5 +445,40 @@ func TestLocalNamesAndPrivateAddresses(t *testing.T) {
 	// The machine itself stays the machine itself, whatever the site.
 	if key("localhost", "a", "london") == key("localhost", "b", "london") {
 		t.Error("localhost on two machines is one server")
+	}
+}
+
+// TestTransport: a server over UDP is not filed with one over TCP on the
+// same port, in new records and in ones that did not record the transport.
+func TestTransport(t *testing.T) {
+	server := func(protocol, service, transport string) Record {
+		return NewServerRecord(&netreport.Server{
+			Target:   netreport.Target{Host: "vpn.example.com", Port: scalar.ParsePort("443"), Transport: transport},
+			Protocol: protocol, Service: service,
+		}, laptop, "")
+	}
+	web := ServerKey(server("tls", "HTTPS", "tcp"))
+	for _, udp := range []Record{
+		server("tls", "OpenVPN over UDP (TLS control channel)", "udp"),
+		server("tls", "OpenVPN over UDP (TLS control channel)", ""),
+	} {
+		if key := ServerKey(udp); key != web+"/udp" {
+			t.Errorf("key %q, want %q", key, web+"/udp")
+		}
+		if label := ServerLabel(udp); label != "vpn.example.com:443 over UDP" {
+			t.Errorf("label %q", label)
+		}
+	}
+	for _, tcp := range []Record{
+		server("tls", "HTTPS", ""),
+		server("tls", "OpenVPN over TCP (TLS control channel)", "tcp"),
+	} {
+		if key := ServerKey(tcp); key != web {
+			t.Errorf("key %q, want %q", key, web)
+		}
+	}
+	// IKE is always UDP, so its key is what it was.
+	if key := ServerKey(server("ike", "IKE", "udp")); key != web {
+		t.Errorf("IKE key %q, want %q", key, web)
 	}
 }

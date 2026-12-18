@@ -10,9 +10,13 @@ type ServiceCheck struct {
 
 // Service is one listening TCP port and what connecting to it showed.
 type Service struct {
-	Port     int      `json:"port"`
-	Address  string   `json:"address"`  // the address connected to
-	Programs []string `json:"programs"` // who listens ("System" is Windows' own)
+	Port int `json:"port"`
+	// Transport is "tcp": only TCP ports are connected to. It is recorded
+	// so that UDP services can be added without a port's meaning changing.
+	// Empty in records written before it was added, which are TCP too.
+	Transport string   `json:"transport,omitempty"`
+	Address   string   `json:"address"`  // the address connected to
+	Programs  []string `json:"programs"` // who listens ("System" is Windows' own)
 
 	// Container names the running container the service is in ("Docker
 	// container web"), "" for one of the machine's own. Address is then the

@@ -1,6 +1,8 @@
 package netreport
 
 import (
+	"strings"
+
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
@@ -69,6 +71,31 @@ type Target struct {
 	Host      string      `json:"host"`
 	Port      scalar.Port `json:"port"`
 	IPAddress string      `json:"ip_address"`
+	// Transport is what the protocol was carried over, TransportTCP or
+	// TransportUDP. Records written before it was added have none, so read
+	// it with Server.Transport.
+	Transport string `json:"transport,omitempty"`
+}
+
+// The values of Target.Transport.
+const (
+	TransportTCP = "tcp"
+	TransportUDP = "udp"
+)
+
+// Transport says whether the server was scanned over TCP or UDP: as
+// recorded, or for a record written before it was, as the protocol tells.
+// TLS inside OpenVPN is the one protocol that can be either, and those
+// records named UDP only in the service's name.
+func (s *Server) Transport() string {
+	switch {
+	case s.Target.Transport != "":
+		return s.Target.Transport
+	case s.Protocol == ProtocolQUIC, s.Protocol == ProtocolDTLS, s.Protocol == "ike",
+		strings.HasPrefix(s.Service, "OpenVPN over UDP"):
+		return TransportUDP
+	}
+	return TransportTCP
 }
 
 // Values of Server.Protocol that the reports treat specially. The scanner

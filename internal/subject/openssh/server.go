@@ -98,7 +98,7 @@ func collectServers(report *hostreport.Report, root string) {
 			config = &sysconfig.SSHDConfig{Path: configPath, Files: []string{}}
 		}
 		server := hostreport.SSHServer{
-			Path: config.Path, Files: config.Files,
+			Software: "OpenSSH", Path: config.Path, Files: config.Files,
 			Program: program, Version: version, WindowsBuild: windowsBuild,
 			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile,
 			Unreadable: config.Unreadable, KeyExchange: []hostreport.Algorithm{}, HostKeyAlgorithms: []hostreport.Algorithm{},

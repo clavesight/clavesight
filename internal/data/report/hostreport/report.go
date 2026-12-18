@@ -285,8 +285,11 @@ type Package struct {
 
 // SSHServer is one OpenSSH server's key exchange setting.
 type SSHServer struct {
-	Path  string   `json:"path"` // its sshd_config
-	Files []string `json:"files"`
+	// Software is whose settings these are ("OpenSSH"). Empty in records
+	// written before it was added, which are all OpenSSH.
+	Software string   `json:"software,omitempty"`
+	Path     string   `json:"path"` // its sshd_config
+	Files    []string `json:"files"`
 
 	// Program is the sshd program, if found, and Version the OpenSSH
 	// version written in it.
@@ -349,8 +352,10 @@ type SSHServer struct {
 // SSHClient is one OpenSSH client (the ssh program) and its key exchange
 // setting.
 type SSHClient struct {
-	Path  string   `json:"path"` // its ssh_config
-	Files []string `json:"files"`
+	// Software is as SSHServer.Software.
+	Software string   `json:"software,omitempty"`
+	Path     string   `json:"path"` // its ssh_config
+	Files    []string `json:"files"`
 
 	// Program is the ssh program, and Version the OpenSSH version written
 	// in it.
@@ -407,9 +412,10 @@ type SSHClientOverride struct {
 	// Condition is the Host or Match line it is under.
 	Condition string `json:"condition,omitempty"`
 	Value     string `json:"value"`
-	// PostQuantum says whether the value gives a post-quantum key exchange
-	// (a list that names one).
-	PostQuantum bool `json:"post_quantum"`
+	// PostQuantum is what releases up to v0.6.1 saved. It is worked out
+	// from Value when a report is shown, so it is never written now; the
+	// field stays so that their files still read.
+	PostQuantum bool `json:"post_quantum,omitempty"`
 }
 
 // SSHAuthorityKey is a certificate authority's key that a server or client
@@ -901,6 +907,16 @@ func (i TPM) String() string {
 func (r *Report) Facts() *Report {
 	facts := *r
 	facts.Verdicts = nil
+	// An older release's answer on an SSH client's override (see
+	// SSHClientOverride): its setting says it again.
+	facts.SSHClients = slices.Clone(r.SSHClients)
+	for i := range facts.SSHClients {
+		client := &facts.SSHClients[i]
+		client.Overrides = slices.Clone(client.Overrides)
+		for j := range client.Overrides {
+			client.Overrides[j].PostQuantum = false
+		}
+	}
 	// The readiness answers, the machine's and each entry's, are worked
 	// out again from the facts. Lists are copied before they are blanked,
 	// so that the report itself keeps its answers.

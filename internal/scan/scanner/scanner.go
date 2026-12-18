@@ -193,6 +193,8 @@ func Scan(options Options) (*netreport.Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A protocol that can use either (OpenVPN) has said which already.
+	report.Target.Transport = report.Transport()
 	report.Coverage = serverCoverage(report, options) // coverage.go
 	// The redirect and QUIC scans, if any, were judged by their own Scan.
 	report.Verdicts = options.Policy.JudgeServer(report)

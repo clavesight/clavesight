@@ -171,7 +171,7 @@ func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 			rows = [][]string{}
 			for _, o := range client.Overrides {
 				ready := "no post-quantum key exchange named"
-				if o.PostQuantum {
+				if namesPostQuantum(o.Value) {
 					ready = "names a post-quantum key exchange"
 				}
 				rows = append(rows, []string{o.File, o.Condition, o.Value, ready})

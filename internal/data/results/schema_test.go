@@ -54,6 +54,7 @@ var notInRecords = map[string]bool{
 	"hostreport.IPsecConnection.Fix":            true,
 	"hostreport.WireGuardTunnel.PostQuantum":    true,
 	"hostreport.WireGuardTunnel.Why":            true,
+	"hostreport.SSHClientOverride.PostQuantum":  true,
 }
 
 // typeName names a type as the schema's definitions do, for example

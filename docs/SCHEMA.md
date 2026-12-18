@@ -90,7 +90,9 @@ treats these as the same thing, and keeps the newest as the current state
   of the identity too for `localhost`, and, when there is no site, for a name
   or address that means something only on its own network: a name with no dot
   (`web01`), a `.local` name, or a private, link-local or shared
-  (100.64.0.0/10) address. Two networks can each have their own.
+  (100.64.0.0/10) address. Two networks can each have their own. TCP and UDP
+  on one port are two servers: a server report's `target.transport` says which
+  it was.
 - **A client:** its address, the port it connected to, the protocol (and for
   SSH, the client's banner), the machine it connected to, and the site.
 - **A machine:** its machine identifier and the site.

@@ -239,6 +239,8 @@ not used.
 ### How servers are told apart: machines and sites
 
 A server is normally identified by its name (or address) and port.
+TCP and UDP on one port count as two servers, so an OpenVPN server on UDP 443
+stays apart from a web server on TCP 443.
 Scanning `www.example.com 443` from two machines therefore gives one
 server, and the newer result wins. Two situations need more than that.
 

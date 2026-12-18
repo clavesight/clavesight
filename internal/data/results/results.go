@@ -517,6 +517,11 @@ func ServerKey(record Record) string {
 	if report.Protocol == netreport.ProtocolDTLS {
 		key += "/dtls"
 	}
+	// So are OpenVPN over UDP and a TLS server on the same TCP port. (IKE
+	// runs over UDP only, so its key needs nothing added.)
+	if report.Protocol == netreport.ProtocolTLS && report.Transport() == netreport.TransportUDP {
+		key += "/udp"
+	}
 	return key + placeKey(needsMachine(report.Target.Host, record), record)
 }
 
@@ -607,6 +612,9 @@ func ServerLabel(record Record) string {
 	}
 	if report.Protocol == netreport.ProtocolDTLS {
 		label += " over DTLS"
+	}
+	if report.Protocol == netreport.ProtocolTLS && report.Transport() == netreport.TransportUDP {
+		label += " over UDP"
 	}
 	return label + where(report.Target.Host, record)
 }

@@ -92,6 +92,7 @@ search:
 
 	// What follows is an ordinary TLS report.
 	report.Protocol = netreport.ProtocolTLS
+	report.Target.Transport = network // "udp" or "tcp"
 	report.Service = "OpenVPN over " + strings.ToUpper(network)
 	if protect != nil {
 		report.Service += " with " + protect.Name
