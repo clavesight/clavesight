@@ -218,13 +218,15 @@ Two settings can remove ML-KEM. In Red Hat's FIPS mode, Java cannot use it.
 
 ### Other weaknesses
 
-Java's settings do not say what it allows. They hold a list of what is
-**switched off**, and anything not on that list can be used.
+Java has no list of what it allows. Its settings file, `java.security`, lists
+what is **switched off**: `jdk.tls.disabledAlgorithms` for connections and
+`jdk.certpath.disabledAlgorithms` for certificates. Anything not listed there
+can be used.
 
-Clavesight therefore looks in the list for twelve known weaknesses, such as
-TLS 1.0, SHA-1 signatures and small keys. A weakness that is missing from the
-list is still allowed. The JSON report shows each as disabled, partly disabled
-or allowed, and the policy judges any that are not fully disabled.
+Clavesight checks those two lists for twelve known weaknesses, such as TLS
+1.0, SHA-1 signatures and small keys. It reports each as disabled, partly
+disabled or allowed in the JSON report, and the policy judges any that are not
+fully disabled.
 
 ### Bouncy Castle
 
