@@ -40,7 +40,7 @@
           "description": "Whether it belongs to a certificate authority; null if the certificate does not say."
         },
         "certificate_policies": {
-          "description": "The policy numbers (OIDs) it was issued under.",
+          "description": "The policy numbers (OIDs) the authority issued it under.",
           "items": {
             "type": "string"
           },
@@ -65,7 +65,7 @@
           "type": "array"
         },
         "extended_key_usage": {
-          "description": "The purposes it may be used for, such as \"serverAuth\".",
+          "description": "The purposes the certificate allows, such as \"serverAuth\".",
           "items": {
             "type": "string"
           },
@@ -86,28 +86,28 @@
           "type": "array"
         },
         "issuing_certificate_urls": {
-          "description": "Where the issuer's certificate can be fetched.",
+          "description": "Where you can fetch the issuer's certificate.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "key_usage": {
-          "description": "What the key may be used for, by RFC 5280's names.",
+          "description": "What the certificate allows the key to do, by RFC 5280's names.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "ocsp_servers": {
-          "description": "Where to ask whether it has been revoked (OCSP).",
+          "description": "Where you can ask whether the certificate is revoked (OCSP).",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "signed_certificate_timestamps": {
-          "description": "The Certificate Transparency promises inside the certificate.",
+          "description": "The Certificate Transparency timestamps inside the certificate.",
           "items": {
             "$ref": "#/$defs/certinfo.SCTReport"
           },
@@ -152,7 +152,7 @@
       "description": "A certificate extension.",
       "properties": {
         "critical": {
-          "description": "Whether software that does not know it must reject the certificate.",
+          "description": "Whether software that does not understand the extension must reject the certificate.",
           "type": "boolean"
         },
         "name": {
@@ -222,7 +222,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -326,7 +326,7 @@
           "type": "array"
         },
         "command": {
-          "description": "An AuthorizedKeysCommand, which is not run, so its keys are not known.",
+          "description": "An AuthorizedKeysCommand, which clavesight never runs, so it cannot list its keys.",
           "type": "string"
         },
         "files": {
@@ -349,7 +349,7 @@
           "type": "integer"
         },
         "poor": {
-          "description": "Written by older releases only, which listed just the keys their policy called poor.",
+          "description": "Only older releases wrote this: the keys their policy called poor.",
           "items": {
             "$ref": "#/$defs/hostreport.UserKey"
           },
@@ -405,7 +405,7 @@
           "type": "boolean"
         },
         "expired": {
-          "description": "Whether its end date had passed when scanned.",
+          "description": "Whether its end date had passed at the time of the scan.",
           "type": "boolean"
         },
         "format": {
@@ -439,7 +439,7 @@
           "type": "string"
         },
         "not_read": {
-          "description": "Why it could not be read, as a sentence.",
+          "description": "A sentence saying why clavesight could not read the file.",
           "type": "string"
         },
         "owner": {
@@ -466,7 +466,7 @@
           "description": "The certificate's public key."
         },
         "self_signed": {
-          "description": "Whether it is signed by its own key.",
+          "description": "Whether the certificate signs itself, with no authority above it.",
           "type": "boolean"
         },
         "serial_number": {
@@ -478,7 +478,7 @@
           "type": "string"
         },
         "signature_algorithm": {
-          "description": "The algorithm the certificate was signed with.",
+          "description": "The algorithm the issuer used to sign the certificate.",
           "type": "string"
         },
         "store": {
@@ -505,7 +505,7 @@
       "description": "A certificate authority in a machine certificate's chain.",
       "properties": {
         "authority_key_id": {
-          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
+          "description": "The identifier of the issuer's key, which signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "details": {
@@ -543,7 +543,7 @@
           "type": "string"
         },
         "signature_algorithm": {
-          "description": "The algorithm the certificate was signed with.",
+          "description": "The algorithm the issuer used to sign the certificate.",
           "type": "string"
         },
         "subject": {
@@ -630,7 +630,7 @@
       "description": "A container image's files.",
       "properties": {
         "hidden": {
-          "description": "Files in these layers that a container would not see.",
+          "description": "Files in these layers that a container cannot see.",
           "items": {
             "type": "string"
           },
@@ -789,11 +789,11 @@
       "description": "The encrypted volumes.",
       "properties": {
         "disks_not_readable": {
-          "description": "Disks that could not be looked at.",
+          "description": "Disks clavesight could not look at.",
           "type": "integer"
         },
         "not_checked": {
-          "description": "Why volumes could not be listed, as a sentence.",
+          "description": "A sentence saying why clavesight could not list the volumes.",
           "type": "string"
         },
         "volumes": {
@@ -863,7 +863,7 @@
           "type": "array"
         },
         "whole_disk": {
-          "description": "Whether the whole machine was searched.",
+          "description": "Whether clavesight searched the whole machine.",
           "type": "boolean"
         }
       },
@@ -923,14 +923,14 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "why": {
-          "description": "What the program's files say that matters, as a sentence.",
+          "description": "A sentence saying what in the program's files matters.",
           "type": "string"
         }
       },
@@ -1002,29 +1002,29 @@
           ]
         },
         "mapped_as": {
-          "description": "The name the unlocked volume is mounted as.",
+          "description": "The name the system gives the unlocked volume.",
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "unlock": {
-          "description": "The ways the volume can be unlocked.",
+          "description": "The ways you can unlock the volume.",
           "items": {
             "$ref": "#/$defs/hostreport.UnlockMethod"
           },
           "type": "array"
         },
         "unprotected": {
-          "description": "Whether the key is stored on the disk, with protection off.",
+          "description": "Whether protection is off, leaving the key on the disk.",
           "type": "boolean"
         },
         "unread": {
-          "description": "Why details could not be read, as a sentence.",
+          "description": "A sentence saying why clavesight could not read the details.",
           "type": "string"
         }
       },
@@ -1101,7 +1101,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -1153,7 +1153,7 @@
           "type": "array"
         },
         "default_godebug": {
-          "description": "The GODEBUG default built in, which can bring back older behaviour.",
+          "description": "The default GODEBUG settings built in, which can bring back older behaviour.",
           "type": "string"
         },
         "go_version": {
@@ -1180,7 +1180,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -1211,7 +1211,7 @@
       "description": "An IPsec connection.",
       "properties": {
         "adds_default_proposals": {
-          "description": "Whether the software's default proposals are added to the list.",
+          "description": "Whether the software adds its default proposals to the list.",
           "type": "boolean"
         },
         "esp_proposals": {
@@ -1284,7 +1284,7 @@
           "type": "array"
         },
         "capabilities_note": {
-          "description": "Why some capabilities are missing, as a sentence.",
+          "description": "A sentence saying why some capabilities are missing.",
           "type": "string"
         },
         "certpath_disabled_algorithms": {
@@ -1331,7 +1331,7 @@
           "type": "string"
         },
         "not_from_package": {
-          "description": "Whether packages could be listed and none owns it, so it is not updated with the system.",
+          "description": "True when clavesight could list packages and none owns this, so system updates do not reach it.",
           "type": "boolean"
         },
         "package": {
@@ -1346,11 +1346,11 @@
           "description": "The installed package it came from, where a package manager knows."
         },
         "path": {
-          "description": "Where it is installed.",
+          "description": "The installation folder.",
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -1364,7 +1364,7 @@
           "type": "array"
         },
         "security_providers_note": {
-          "description": "A note about the providers, as a sentence.",
+          "description": "A sentence about the providers.",
           "type": "string"
         },
         "settings_files": {
@@ -1429,14 +1429,14 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "setting": {
-          "description": "The setting that was checked.",
+          "description": "The setting clavesight checked.",
           "type": "string"
         },
         "status": {
@@ -1480,7 +1480,7 @@
           "type": "string"
         },
         "identified_by": {
-          "description": "How it was recognised.",
+          "description": "How clavesight recognised it.",
           "examples": [
             "pom.properties",
             "manifest",
@@ -1606,7 +1606,7 @@
           "type": "string"
         },
         "note": {
-          "description": "A note, as a sentence.",
+          "description": "A sentence with more about the keys.",
           "type": "string"
         },
         "refused": {
@@ -1760,7 +1760,7 @@
           "type": "string"
         },
         "not_from_package": {
-          "description": "Whether packages could be listed and none owns it, so it is not updated with the system.",
+          "description": "True when clavesight could list packages and none owns this, so system updates do not reach it.",
           "type": "boolean"
         },
         "package": {
@@ -1779,7 +1779,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -1807,7 +1807,7 @@
       "type": "object"
     },
     "hostreport.Machine": {
-      "description": "The machine that was scanned.",
+      "description": "The machine clavesight scanned.",
       "properties": {
         "addresses": {
           "description": "The machine's own IP addresses, loopback and link-local ones left out.",
@@ -1828,11 +1828,11 @@
           "type": "string"
         },
         "host_name": {
-          "description": "The machine's name, or the one given with -machine.",
+          "description": "The machine's name, or the one you gave with -machine.",
           "type": "string"
         },
         "internal_addresses": {
-          "description": "Those on networks inside the machine, for containers or virtual machines.",
+          "description": "The addresses on networks inside the machine, for containers or virtual machines.",
           "items": {
             "type": "string"
           },
@@ -1890,7 +1890,7 @@
       "description": "A certificate the machine holds for its own use.",
       "properties": {
         "authority_key_id": {
-          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
+          "description": "The identifier of the issuer's key, which signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "chain": {
@@ -1920,7 +1920,7 @@
           "type": "array"
         },
         "expired": {
-          "description": "Whether its end date had passed when scanned.",
+          "description": "Whether its end date had passed at the time of the scan.",
           "type": "boolean"
         },
         "friendly_name": {
@@ -1957,7 +1957,7 @@
           "type": "string"
         },
         "owner": {
-          "description": "Whose it is: the machine's or a user's.",
+          "description": "Whether it belongs to the machine or to a user.",
           "type": "string"
         },
         "private_key": {
@@ -1969,7 +1969,7 @@
           "description": "The certificate's public key."
         },
         "self_signed": {
-          "description": "Whether it is signed by its own key.",
+          "description": "Whether the certificate signs itself, with no authority above it.",
           "type": "boolean"
         },
         "serial_number": {
@@ -1985,11 +1985,11 @@
           "type": "string"
         },
         "signature_algorithm": {
-          "description": "The algorithm the certificate was signed with.",
+          "description": "The algorithm the issuer used to sign the certificate.",
           "type": "string"
         },
         "store": {
-          "description": "Where it was found.",
+          "description": "Where clavesight found it.",
           "type": "string"
         },
         "subject": {
@@ -2092,7 +2092,7 @@
           "type": "string"
         },
         "providers": {
-          "description": "The providers it switches on.",
+          "description": "The providers the file switches on.",
           "items": {
             "type": "string"
           },
@@ -2153,7 +2153,7 @@
       "type": "object"
     },
     "hostreport.ReadinessFacts": {
-      "description": "What only the machine could tell.",
+      "description": "Facts only the machine could give.",
       "properties": {
         "file_use": {
           "description": "Which running programs used each library, program and Java installation.",
@@ -2184,7 +2184,7 @@
           "type": "integer"
         },
         "note": {
-          "description": "A note, as a sentence.",
+          "description": "A sentence with more about the list.",
           "type": "string"
         },
         "path": {
@@ -2213,7 +2213,7 @@
           "type": "string"
         },
         "path": {
-          "description": "The file that was replaced.",
+          "description": "The file that an update or change replaced.",
           "type": "string"
         },
         "ports": {
@@ -2302,7 +2302,7 @@
               "type": "null"
             }
           ],
-          "description": "The encrypted volumes; null where this is not looked for."
+          "description": "The encrypted volumes; null where clavesight does not look for them."
         },
         "disk_search": {
           "anyOf": [
@@ -2388,7 +2388,7 @@
         },
         "machine": {
           "$ref": "#/$defs/hostreport.Machine",
-          "description": "The machine that was scanned."
+          "description": "The machine clavesight scanned."
         },
         "mode": {
           "description": "Always \"host\".",
@@ -2398,7 +2398,7 @@
           "type": "string"
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
@@ -2412,7 +2412,7 @@
           "type": "array"
         },
         "package_manager": {
-          "description": "The package manager that was asked; empty if none is supported.",
+          "description": "The package manager clavesight asked; empty if it supports none here.",
           "type": "string"
         },
         "packages": {
@@ -2423,7 +2423,7 @@
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -2438,10 +2438,10 @@
               "type": "null"
             }
           ],
-          "description": "What only the machine could tell, needed to judge it later."
+          "description": "Facts only the machine could give, which clavesight needs to judge the record later."
         },
         "refused_cas": {
-          "description": "Certificate authorities that the system has been told to refuse.",
+          "description": "Certificate authorities that the administrator or distribution refuses on purpose.",
           "items": {
             "$ref": "#/$defs/hostreport.RefusedCAs"
           },
@@ -2456,7 +2456,7 @@
               "type": "null"
             }
           ],
-          "description": "What could be seen of the running programs; null if not read."
+          "description": "What clavesight could see of the running programs; null if it did not look."
         },
         "scan_duration_seconds": {
           "description": "How long the scan took.",
@@ -2487,7 +2487,7 @@
               "type": "null"
             }
           ],
-          "description": "Secure Boot's state and keys; null if not looked for."
+          "description": "Secure Boot's state and keys; null where clavesight does not look."
         },
         "service_check": {
           "anyOf": [
@@ -2498,7 +2498,7 @@
               "type": "null"
             }
           ],
-          "description": "What connecting to the machine's own services found; null unless asked for."
+          "description": "What clavesight found by connecting to the machine's own services; null unless you asked."
         },
         "service_settings": {
           "description": "The TLS settings of installed services.",
@@ -2551,7 +2551,7 @@
               "type": "null"
             }
           ],
-          "description": "The security chip (TPM); null if none was seen."
+          "description": "The TPM; null if clavesight saw none."
         },
         "trust_stores": {
           "description": "The lists of trusted certificate authorities.",
@@ -2653,14 +2653,14 @@
       "type": "object"
     },
     "hostreport.RunningPrograms": {
-      "description": "What could be seen of the running programs.",
+      "description": "What clavesight could see of the running programs.",
       "properties": {
         "complete": {
-          "description": "Whether everything could be seen, so that \"not seen\" means something.",
+          "description": "Whether clavesight could see every program, so that \"not seen\" means something.",
           "type": "boolean"
         },
         "containers": {
-          "description": "Programs in containers, left out.",
+          "description": "Programs in containers, which clavesight leaves out.",
           "type": "integer"
         },
         "hidden": {
@@ -2730,7 +2730,7 @@
           "type": "array"
         },
         "other_settings": {
-          "description": "Registry values shown but not applied to the lists.",
+          "description": "Registry values clavesight shows but does not apply to the lists.",
           "items": {
             "type": "string"
           },
@@ -2762,7 +2762,7 @@
           "type": "string"
         },
         "windows_build": {
-          "description": "The Windows build whose defaults were used.",
+          "description": "The Windows build whose defaults clavesight used.",
           "type": "integer"
         }
       },
@@ -2789,7 +2789,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -2808,7 +2808,7 @@
           "type": "string"
         },
         "status": {
-          "description": "Whether it is allowed.",
+          "description": "Whether Windows allows it.",
           "examples": [
             "enabled",
             "disabled",
@@ -2842,7 +2842,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -2896,7 +2896,7 @@
           "type": "string"
         },
         "note": {
-          "description": "Why the key could not be described, as a sentence.",
+          "description": "A sentence saying why clavesight could not describe the key.",
           "type": "string"
         },
         "sha256_fingerprint": {
@@ -3090,7 +3090,7 @@
           "type": "string"
         },
         "expired": {
-          "description": "Whether its end date had passed when scanned.",
+          "description": "Whether its end date had passed at the time of the scan.",
           "type": "boolean"
         },
         "key": {
@@ -3106,7 +3106,7 @@
           "type": "string"
         },
         "note": {
-          "description": "Why the file could not be described, as a sentence.",
+          "description": "A sentence saying why clavesight could not describe the file.",
           "type": "string"
         },
         "path": {
@@ -3177,7 +3177,7 @@
           "type": "boolean"
         },
         "note": {
-          "description": "Why the key could not be described, as a sentence.",
+          "description": "A sentence saying why clavesight could not describe the key.",
           "type": "string"
         },
         "path": {
@@ -3369,7 +3369,7 @@
           "type": "string"
         },
         "not_read": {
-          "description": "Why it could not be read, as a sentence.",
+          "description": "A sentence saying why clavesight could not read it.",
           "type": "string"
         },
         "owner": {
@@ -3377,7 +3377,7 @@
           "type": "string"
         },
         "past_not_after": {
-          "description": "Whether its end date has passed; firmware does not check dates.",
+          "description": "Whether its end date has passed. Firmware ignores dates, so the key still works.",
           "type": "boolean"
         },
         "public_key": {
@@ -3400,7 +3400,7 @@
           "type": "string"
         },
         "signature_algorithm": {
-          "description": "The algorithm the certificate was signed with.",
+          "description": "The algorithm the issuer used to sign the certificate.",
           "type": "string"
         },
         "subject": {
@@ -3441,7 +3441,7 @@
           "type": "array"
         },
         "note": {
-          "description": "A note, as a sentence.",
+          "description": "A sentence with more about the state.",
           "type": "string"
         },
         "refused_certificates": {
@@ -3477,11 +3477,11 @@
       "description": "One listening service.",
       "properties": {
         "address": {
-          "description": "The address connected to.",
+          "description": "The address clavesight connected to.",
           "type": "string"
         },
         "application": {
-          "description": "The kind of Java server, where it could be told.",
+          "description": "The kind of Java server, where clavesight could tell.",
           "type": "string"
         },
         "container": {
@@ -3489,14 +3489,14 @@
           "type": "string"
         },
         "names_skipped": {
-          "description": "Why some host names were not tried, as sentences.",
+          "description": "Sentences saying why clavesight did not try some host names.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "not_checked": {
-          "description": "Why there is no result, as a sentence.",
+          "description": "A sentence saying why there is no result.",
           "type": "string"
         },
         "port": {
@@ -3511,7 +3511,7 @@
           "type": "array"
         },
         "protocol": {
-          "description": "What the port was taken to speak, \"auto\" meaning it was looked at.",
+          "description": "What clavesight took the port to speak; \"auto\" means it looked.",
           "type": "string"
         },
         "service": {
@@ -3548,10 +3548,10 @@
       "type": "object"
     },
     "hostreport.ServiceCheck": {
-      "description": "What connecting to the machine's services found.",
+      "description": "What clavesight found by connecting to the machine's services.",
       "properties": {
         "services": {
-          "description": "Each listening port that was considered.",
+          "description": "Each listening port clavesight considered.",
           "items": {
             "$ref": "#/$defs/hostreport.Service"
           },
@@ -3642,7 +3642,7 @@
           "type": "string"
         },
         "expired": {
-          "description": "Whether it has expired, so it signs nothing the machine accepts.",
+          "description": "Whether it has expired, which means the machine accepts nothing it signs.",
           "type": "boolean"
         },
         "expires": {
@@ -3668,7 +3668,7 @@
           "type": "string"
         },
         "not_read": {
-          "description": "Why the key could not be read, as a sentence.",
+          "description": "A sentence saying why clavesight could not read the key.",
           "type": "string"
         },
         "revoked": {
@@ -3756,7 +3756,7 @@
           "type": "string"
         },
         "note": {
-          "description": "Why details are missing, as a sentence.",
+          "description": "A sentence saying why details are missing.",
           "type": "string"
         },
         "version": {
@@ -3805,7 +3805,7 @@
           "type": "string"
         },
         "links": {
-          "description": "Those of also_at that are symbolic links.",
+          "description": "The entries in also_at that are symbolic links.",
           "items": {
             "type": "string"
           },
@@ -3827,7 +3827,7 @@
           "type": "integer"
         },
         "note": {
-          "description": "A note about the list, as a sentence.",
+          "description": "A sentence about the list.",
           "type": "string"
         },
         "path": {
@@ -3977,7 +3977,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -4260,7 +4260,7 @@
           "type": "string"
         },
         "http3_note": {
-          "description": "Whether the advertised QUIC service was scanned, as a sentence.",
+          "description": "A sentence saying whether clavesight scanned the advertised QUIC service.",
           "type": "string"
         },
         "location": {
@@ -4268,7 +4268,7 @@
           "type": "string"
         },
         "location_source": {
-          "description": "How the redirect was given.",
+          "description": "How the server gave the redirect.",
           "examples": [
             "http",
             "meta-refresh",
@@ -4277,15 +4277,15 @@
           "type": "string"
         },
         "problem": {
-          "description": "Why the check failed, as a sentence.",
+          "description": "A sentence saying why the check failed.",
           "type": "string"
         },
         "redirect_note": {
-          "description": "What was done about the redirect, as a sentence.",
+          "description": "A sentence saying what clavesight did about the redirect.",
           "type": "string"
         },
         "requested": {
-          "description": "The address asked for.",
+          "description": "The address clavesight asked for.",
           "type": "string"
         },
         "status": {
@@ -4343,7 +4343,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -4362,7 +4362,7 @@
       "description": "One proposal from an IKE client.",
       "properties": {
         "additional_key_exchanges": {
-          "description": "Extra key exchange rounds (RFC 9370), which carry ML-KEM.",
+          "description": "Extra key exchange rounds (RFC 9370), which add ML-KEM.",
           "items": {
             "$ref": "#/$defs/ikereport.AdditionalKeyExchange"
           },
@@ -4455,14 +4455,14 @@
           "description": "The group the client sent a public key for straight away."
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -4538,7 +4538,7 @@
           "type": "array"
         },
         "ikev1": {
-          "description": "What the server answered in IKEv1, as a sentence.",
+          "description": "A sentence saying what the server answered in IKEv1.",
           "type": "string"
         },
         "ikev1_detected": {
@@ -4568,7 +4568,7 @@
           "type": "array"
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
@@ -4590,7 +4590,7 @@
               "type": "null"
             }
           ],
-          "description": "Whether an exchange without ML-KEM is refused; null if not tested."
+          "description": "Whether the server refuses an exchange without ML-KEM; null if not tested."
         },
         "prf": {
           "description": "The pseudo-random functions accepted.",
@@ -4600,7 +4600,7 @@
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -4708,7 +4708,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -4726,7 +4726,7 @@
           "type": "string"
         },
         "protocol_detection": {
-          "description": "How the protocol was recognised, as a sentence.",
+          "description": "A sentence saying how clavesight recognised the protocol.",
           "type": "string"
         },
         "ssh": {
@@ -4741,7 +4741,7 @@
           "description": "What the client offered over SSH."
         },
         "starttls": {
-          "description": "The protocol in which the client asked for TLS, where it began in plain text.",
+          "description": "For a client that started in plain text, the protocol it used to ask for TLS.",
           "examples": [
             "smtp",
             "imap",
@@ -4830,10 +4830,10 @@
               "type": "null"
             }
           ],
-          "description": "What an HTTPS request to the server answered, to find redirects and HTTP/3."
+          "description": "What the server answered to an HTTPS request, which shows redirects and HTTP/3."
         },
         "https_check_note": {
-          "description": "Why the HTTPS check was or was not made.",
+          "description": "A sentence saying why clavesight did or did not make the HTTPS check.",
           "type": "string"
         },
         "ike": {
@@ -4870,7 +4870,7 @@
           "description": "What a PPTP server showed."
         },
         "protocol": {
-          "description": "The protocol scanned.",
+          "description": "The protocol clavesight scanned.",
           "examples": [
             "tls",
             "quic",
@@ -4885,7 +4885,7 @@
           "type": "string"
         },
         "protocol_detection": {
-          "description": "How the protocol was chosen, as a sentence.",
+          "description": "A sentence saying how clavesight chose the protocol.",
           "type": "string"
         },
         "quic_scan": {
@@ -4935,7 +4935,7 @@
           "description": "What an SSH server offers."
         },
         "starttls": {
-          "description": "The protocol in which TLS was asked for, for a server that starts in plain text.",
+          "description": "For a server that starts in plain text, the protocol clavesight used to ask it for TLS.",
           "examples": [
             "smtp",
             "imap",
@@ -4958,7 +4958,7 @@
         },
         "target": {
           "$ref": "#/$defs/netreport.Target",
-          "description": "What was scanned."
+          "description": "What clavesight scanned."
         },
         "tls": {
           "anyOf": [
@@ -4980,7 +4980,7 @@
               "type": "null"
             }
           ],
-          "description": "The TLS scan of a server that also accepts strict TLS, where that differs."
+          "description": "SQL Server only: what it accepts with \"strict\" encryption (TDS 8.0)."
         },
         "vnc": {
           "anyOf": [
@@ -5015,10 +5015,10 @@
       "type": "object"
     },
     "netreport.Target": {
-      "description": "What was scanned.",
+      "description": "What clavesight scanned.",
       "properties": {
         "host": {
-          "description": "The host name or address, as typed.",
+          "description": "The host name or address, as you typed it.",
           "type": "string"
         },
         "ip_address": {
@@ -5054,7 +5054,7 @@
           "type": "boolean"
         },
         "listener_reply": {
-          "description": "What the listener said, as a sentence.",
+          "description": "A sentence saying what the listener said.",
           "type": "string"
         },
         "listener_version": {
@@ -5062,21 +5062,21 @@
           "type": "string"
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -5104,21 +5104,21 @@
           "type": "string"
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -5137,7 +5137,7 @@
           "type": "boolean"
         },
         "server_reply": {
-          "description": "What the server said, as a sentence.",
+          "description": "A sentence saying what the server said.",
           "type": "string"
         },
         "vendor": {
@@ -5155,10 +5155,10 @@
       "type": "object"
     },
     "results.FailedTarget": {
-      "description": "A target that could not be scanned.",
+      "description": "A target clavesight could not scan.",
       "properties": {
         "host": {
-          "description": "The host name or address, as typed.",
+          "description": "The host name or address, as you typed it.",
           "type": "string"
         },
         "port": {
@@ -5185,7 +5185,7 @@
           "type": "string"
         },
         "direction": {
-          "description": "Set where it is offered in one direction only; empty means both.",
+          "description": "Present when offered in one direction only; empty means both.",
           "examples": [
             "client to server only",
             "server to client only"
@@ -5197,7 +5197,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -5328,14 +5328,14 @@
           "type": "array"
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -5378,7 +5378,7 @@
               "type": "null"
             }
           ],
-          "description": "The OpenSSH certificate, where one was presented."
+          "description": "The OpenSSH certificate, if the server presented one."
         },
         "curve": {
           "description": "The elliptic curve, for an elliptic-curve key.",
@@ -5463,14 +5463,14 @@
           "type": "array"
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -5499,7 +5499,7 @@
       "description": "A certificate a server presented.",
       "properties": {
         "authority_key_id": {
-          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
+          "description": "The identifier of the issuer's key, which signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "chain": {
@@ -5533,10 +5533,10 @@
               "type": "null"
             }
           ],
-          "description": "The key of the authority that signed it, where its certificate is known."
+          "description": "The key of the authority that signed it, where clavesight has that certificate."
         },
         "issuer_match": {
-          "description": "How the issuer's certificate was matched.",
+          "description": "How clavesight matched the issuer's certificate.",
           "examples": [
             "signature checked",
             "issuer name and key identifier (signature not checked)"
@@ -5562,7 +5562,7 @@
           "description": "The certificate's public key."
         },
         "seen_during": {
-          "description": "Which of the scan's connections were given this certificate.",
+          "description": "Which of the scan's connections received this certificate.",
           "items": {
             "type": "string"
           },
@@ -5577,7 +5577,7 @@
           "type": "string"
         },
         "signature_algorithm": {
-          "description": "The algorithm the certificate was signed with.",
+          "description": "The algorithm the issuer used to sign the certificate.",
           "type": "string"
         },
         "subject": {
@@ -5593,7 +5593,7 @@
           "type": "boolean"
         },
         "verification_error": {
-          "description": "Why it could not be verified, as a sentence.",
+          "description": "A sentence saying why the certificate did not verify.",
           "type": "string"
         }
       },
@@ -5619,7 +5619,7 @@
       "description": "A certificate in a server certificate's chain.",
       "properties": {
         "authority_key_id": {
-          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
+          "description": "The identifier of the issuer's key, which signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "details": {
@@ -5643,10 +5643,10 @@
               "type": "null"
             }
           ],
-          "description": "The key of the authority that signed it, where its certificate is known."
+          "description": "The key of the authority that signed it, where clavesight has that certificate."
         },
         "issuer_match": {
-          "description": "How the issuer's certificate was matched.",
+          "description": "How clavesight matched the issuer's certificate.",
           "examples": [
             "signature checked",
             "issuer name and key identifier (signature not checked)"
@@ -5680,7 +5680,7 @@
           "type": "string"
         },
         "signature_algorithm": {
-          "description": "The algorithm the certificate was signed with.",
+          "description": "The algorithm the issuer used to sign the certificate.",
           "type": "string"
         },
         "subject": {
@@ -5756,7 +5756,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -5776,7 +5776,7 @@
       "description": "What a TLS client offered.",
       "properties": {
         "alpn_protocols": {
-          "description": "The application protocols offered, such as \"h2\".",
+          "description": "The application protocols the client offered, such as \"h2\".",
           "items": {
             "type": "string"
           },
@@ -5818,14 +5818,14 @@
           "type": "array"
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -5892,23 +5892,23 @@
           "type": "array"
         },
         "encrypt_then_mac": {
-          "description": "Whether encrypt-then-MAC was offered.",
+          "description": "Whether the client offered encrypt-then-MAC.",
           "type": "boolean"
         },
         "extended_master_secret": {
-          "description": "Whether the extended master secret was offered.",
+          "description": "Whether the client offered the extended master secret.",
           "type": "boolean"
         },
         "ocsp_stapling": {
-          "description": "Whether an OCSP response was asked for.",
+          "description": "Whether the client asked for an OCSP response.",
           "type": "boolean"
         },
         "secure_renegotiation": {
-          "description": "Whether secure renegotiation was offered.",
+          "description": "Whether the client offered secure renegotiation.",
           "type": "boolean"
         },
         "session_tickets": {
-          "description": "Whether session tickets were asked for.",
+          "description": "Whether the client asked for session tickets.",
           "type": "boolean"
         }
       },
@@ -5930,7 +5930,7 @@
           "type": "integer"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -5955,7 +5955,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -6009,7 +6009,7 @@
           "type": "string"
         },
         "legacy_rsa_key_transport": {
-          "description": "Whether suites using RSA key transport, which have no forward secrecy, are accepted.",
+          "description": "Whether the server accepts RSA key transport suites, which have no forward secrecy.",
           "type": "boolean"
         },
         "tls13_groups": {
@@ -6081,14 +6081,14 @@
           "description": "The key exchanges the server accepts."
         },
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -6102,7 +6102,7 @@
           "type": "array"
         },
         "server_name_sent": {
-          "description": "The server name asked for (SNI).",
+          "description": "The server name clavesight asked for (SNI).",
           "type": "string"
         },
         "session_features": {
@@ -6114,7 +6114,7 @@
               "type": "null"
             }
           ],
-          "description": "Properties of the connection that are not algorithms; null if not tested."
+          "description": "Features of the connection other than algorithms; null if not tested."
         },
         "signature_schemes": {
           "$ref": "#/$defs/tlsreport.SignatureReport",
@@ -6145,7 +6145,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -6160,7 +6160,7 @@
       "type": "object"
     },
     "tlsreport.SessionFeatures": {
-      "description": "Properties of a TLS connection that are not algorithms. Null means not tested or not applicable.",
+      "description": "Features of a TLS connection other than algorithms. Null means not tested or not applicable.",
       "properties": {
         "compression": {
           "description": "What the server picked when offered DEFLATE and none.",
@@ -6179,7 +6179,7 @@
               "type": "null"
             }
           ],
-          "description": "Whether encrypt-then-MAC is used; absent where there are no CBC suites."
+          "description": "Whether the server uses encrypt-then-MAC; absent where it has no CBC suites."
         },
         "extended_master_secret": {
           "anyOf": [
@@ -6190,7 +6190,7 @@
               "type": "null"
             }
           ],
-          "description": "Whether the extended master secret is used."
+          "description": "Whether the connection uses the extended master secret."
         },
         "ocsp_stapling": {
           "anyOf": [
@@ -6201,7 +6201,7 @@
               "type": "null"
             }
           ],
-          "description": "Whether an OCSP response was sent with the certificate."
+          "description": "Whether the server sent an OCSP response with its certificate."
         },
         "ocsp_tested_with": {
           "description": "The TLS version of the connection that tested OCSP stapling.",
@@ -6216,7 +6216,7 @@
               "type": "null"
             }
           ],
-          "description": "Whether secure renegotiation is supported."
+          "description": "Whether the server supports secure renegotiation."
         },
         "session_tickets": {
           "anyOf": [
@@ -6227,10 +6227,10 @@
               "type": "null"
             }
           ],
-          "description": "Whether session tickets are issued."
+          "description": "Whether the server issues session tickets."
         },
         "tested_with": {
-          "description": "The version the features of TLS 1.2 and older were tested with.",
+          "description": "The TLS version clavesight used to test the features of TLS 1.2 and older.",
           "type": "string"
         }
       },
@@ -6247,14 +6247,14 @@
       "description": "The signature schemes a server uses.",
       "properties": {
         "tls12": {
-          "description": "Those used with TLS 1.2 or older.",
+          "description": "The schemes used with TLS 1.2 or older.",
           "items": {
             "$ref": "#/$defs/tlsreport.SchemeReport"
           },
           "type": "array"
         },
         "tls13": {
-          "description": "Those used with TLS 1.3.",
+          "description": "The schemes used with TLS 1.3.",
           "items": {
             "$ref": "#/$defs/tlsreport.SchemeReport"
           },
@@ -6271,14 +6271,14 @@
       "description": "A TLS version.",
       "properties": {
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "supported": {
-          "description": "Whether it is accepted or offered.",
+          "description": "Whether the server accepts it, or the client offers it.",
           "type": "boolean"
         },
         "version": {
@@ -6297,7 +6297,7 @@
       "description": "What a VNC server offers.",
       "properties": {
         "notes": {
-          "description": "Sentences that help explain the results, for people to read.",
+          "description": "Sentences for you to read that help explain the results.",
           "items": {
             "type": "string"
           },
@@ -6308,7 +6308,7 @@
           "type": "string"
         },
         "problems": {
-          "description": "Sentences about things that went wrong during the scan, for people to read.",
+          "description": "Sentences for you to read about anything that went wrong during the scan.",
           "items": {
             "type": "string"
           },
@@ -6354,7 +6354,7 @@
           "type": "string"
         },
         "primitives": {
-          "description": "The building blocks this is made of, by the names a policy judges.",
+          "description": "The building blocks this uses, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -6457,7 +6457,7 @@
       "description": "The report on a client seen in listening mode (record \"client\")."
     },
     "error": {
-      "description": "Why the target could not be scanned, as a sentence.",
+      "description": "A sentence saying why clavesight could not scan the target.",
       "type": "string"
     },
     "format": {
@@ -6483,7 +6483,7 @@
       "type": "string"
     },
     "record": {
-      "description": "The kind of record, which says which report it holds.",
+      "description": "The kind of record, which tells you which report it holds.",
       "enum": [
         "server",
         "client",
@@ -6500,7 +6500,7 @@
       "type": "string"
     },
     "saved_at": {
-      "description": "When the record was written, by the scanning machine's clock.",
+      "description": "When clavesight wrote the record, by the scanning machine's clock.",
       "format": "date-time",
       "type": "string"
     },
@@ -6513,12 +6513,12 @@
       "description": "The report of a server scan (record \"server\")."
     },
     "site": {
-      "description": "The network the scan was made in, as given with -site.",
+      "description": "The network you scanned from, as you named it with -site.",
       "type": "string"
     },
     "target": {
       "$ref": "#/$defs/results.FailedTarget",
-      "description": "The target that could not be scanned (record \"error\")."
+      "description": "The target clavesight could not scan (record \"error\")."
     }
   },
   "required": [
