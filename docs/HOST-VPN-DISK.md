@@ -40,8 +40,7 @@ VPN checks work on Linux and FreeBSD. The answer covers two things: the
 | strongSwan | 6.0 |
 | Libreswan | 5.4 (use 5.4.2, which fixes CVE-2026-115846); never in FIPS mode |
 
-An older one is **not ready** even before a connection is set up. A copy that
-nothing runs does not count when another is in use.
+An older one is **not ready** even before a connection is set up. Copies that nothing runs are ignored when a running copy exists.
 
 ### IPsec connections (strongSwan, Libreswan)
 
@@ -80,7 +79,7 @@ policy file does not change the VPN answer.
 | WireGuard | `wg-quick`, systemd-networkd and NetworkManager files |
 
 These are usually readable by root only. Without root, the VPN answer is
-"unknown". So is a tunnel whose key NetworkManager keeps outside the file.
+"unknown". A tunnel whose key NetworkManager keeps outside the file is also unknown.
 
 ## Disk encryption
 
@@ -101,8 +100,7 @@ could someone with a copy of the disk open it one day with a quantum computer?
 | BitLocker Active Directory account or group | unknown |
 
 **One "yes" method exposes a volume**, even if it also has a passphrase. A
-method that must be combined with another does not count. A BitLocker volume
-with protection suspended is "no" (not ready): its key is on the disk.
+method that must be combined with another does not count. A BitLocker volume with protection suspended is not ready: its key is on the disk.
 
 A TPM 1.2 never stores its public key on the disk, so it is less exposed than
 network unlock. It still relies on RSA.
@@ -126,7 +124,7 @@ It is for information only and changes no answer.
 - **VPN on Windows** is not looked at.
 - **OpenVPN and mesh VPNs** (such as Tailscale) are not looked for on the
   machine.
-- **Without root on Linux**, only open disks are listed, as "unknown".
+- **Without root on Linux**, only unlocked disks are listed, as "unknown".
 - **BitLocker is read with PowerShell.** Where PowerShell is restricted, the
   answer is "unknown".
 

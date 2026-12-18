@@ -2,7 +2,8 @@
 
 Clavesight reports the cryptography of servers, clients and machines, to find
 what will not be ready for post-quantum cryptography (encryption that a quantum
-computer cannot break). This page helps you get it, and points you to the rest.
+computer cannot break). Welcome. This page helps you get Clavesight running, and
+points you to the rest of the guide.
 
 ## Contents
 
@@ -53,7 +54,8 @@ Get the file for your system from the
 | Linux | `sha256sum -c --ignore-missing SHA256SUMS` |
 | macOS | `shasum -a 256 clavesight-darwin-arm64`, and compare with its line |
 
-On Linux, macOS and FreeBSD, then run `chmod +x` on the file.
+On Linux, macOS and FreeBSD, make the file runnable first, for example with
+`chmod +x clavesight-linux-amd64`.
 
 ### Windows and macOS warnings
 
@@ -186,9 +188,9 @@ These are the options of the network scan (`clavesight net`, or just
 | `-version` | print the version (must be the only option) |
 
 An option that would do nothing is a mistake: `-compact` without `json` or
-`cbom`, `-count` without `-listen`, or `-parallel` without `-targets`. So is a
-results file that cannot be written. `-format`, the old name of `-report`, says
-so.
+`cbom`, `-count` without `-listen`, or `-parallel` without `-targets`. A results
+file that cannot be written is also a mistake. `-format`, the old name of
+`-report`, says so.
 
 ### Exit codes
 

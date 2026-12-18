@@ -65,7 +65,7 @@ directly), are judged too.
 
 | Answer | Meaning |
 | --- | --- |
-| yes | the key, signature and every issuer's are post-quantum (ML-DSA or SLH-DSA) |
+| yes | the key, signature and every issuer's are post-quantum (ML-DSA or SLH-DSA, two standard post-quantum signature methods) |
 | partly | some are |
 | no | none are |
 | unknown | a method is not recognised |

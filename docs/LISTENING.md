@@ -146,7 +146,6 @@ upgrade that client.
 - **Clients are handled one at a time.** Others wait their turn.
 - **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
   ManageSieve, IRC, LMTP and XMPP server-to-server.
-
 - **Some detail is hidden or skipped.** With Encrypted Client Hello you see
   the outer server name and extensions, not the hidden ones. Very old SSL 2.0
   hellos are recognised, not decoded.

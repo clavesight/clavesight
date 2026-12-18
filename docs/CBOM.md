@@ -153,7 +153,7 @@ points at X25519 and says how many of its peers have a preshared key.
 Each library, Java and Go program with a post-quantum key exchange has
 CycloneDX's `provides` link to that algorithm, such as X25519MLKEM768. For
 libssh the algorithms are `mlkem768x25519-sha256` and
-`sntrup761x25519-sha512`.
+`sntrup761x25519-sha512`, where sntrup761 is a post-quantum key exchange that SSH uses.
 
 `provides` says what the software *can* do. To see whether a setting stops it,
 read the machine's `clavesight:fips-mode` and `clavesight:crypto-policy`

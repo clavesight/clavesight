@@ -114,7 +114,7 @@ The best come first: ready, then unknown, then not ready.
 not count towards the answers: building blocks, copies not used for TLS and
 libraries inside Java archives. They are still judged by the policy.
 
-**Other non-compliant findings** appears only for a finding that no section
+**Other non-compliant findings** appear only for a finding that no section
 shows.
 
 ## Libraries

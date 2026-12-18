@@ -1,6 +1,6 @@
 # Supported protocols
 
-What Clavesight can scan, and how confident we are in each. To see exactly which
+What Clavesight can scan, and how far you can rely on each. To see exactly which
 products were tried, and what each test showed, read
 [What has been tested](TESTED.md).
 

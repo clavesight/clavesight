@@ -104,7 +104,7 @@ server is:
 | PQC capable | post-quantum key exchange and certificate are offered; classical ones are still accepted |
 | not yet | something is missing; the brackets say what |
 
-Post-quantum certificates (ML-DSA) are still rare, so most servers show *not
+Post-quantum certificates (ML-DSA signatures) are still rare, so most servers show *not
 yet*. SSH uses a host key instead of a certificate, and no SSH server has a
 post-quantum host key yet.
 
@@ -147,7 +147,7 @@ saved by v0.4.0 and earlier did not check whether ML-KEM was required, so
 
 ## Protocols
 
-Most protocols are detected automatically. Where detection goes by the port
+Most protocols are detected automatically. Some switch from plain text to TLS partway through (STARTTLS). Where detection goes by the port
 number, and your server uses another port, add `-protocol NAME`:
 
 ```sh
@@ -176,7 +176,7 @@ clavesight -protocol quic example.com 443
 | Oracle Net (detection only) | `oracle` | port 1521 |
 | PPTP VPN (detection only) | `pptp` | port 1723 |
 
-STARTTLS is how a plain connection switches to TLS. Listening mode
+Listening mode
 (`-listen`) does not understand clients of `xmpp-server`, `nntp`,
 `managesieve`, `irc` or `lmtp`. For NNTP, scan the reader service (`nnrpd`),
 not INN's feed port.
@@ -291,8 +291,7 @@ are not scanned. An address that JavaScript builds from pieces is missed.
 server. Each destination's report appears below the first.
 
 "Same domain" follows the [Public Suffix List](https://publicsuffix.org), so
-`one.herokuapp.com` to `two.herokuapp.com` is not followed. For a shared
-hosting provider missing from that list, it would be.
+`one.herokuapp.com` to `two.herokuapp.com` is not followed. For a shared hosting provider missing from that list, those redirects would be followed too.
 
 ### When the request is made
 
@@ -318,7 +317,7 @@ so Clavesight scans it too.
 | Where | What you see |
 | --- | --- |
 | Full report | a QUIC report after the HTTPS one |
-| The two answers | they cover both; if they differ, the weaker, naming both: `partly protected (TLS protected, QUIC exposed)` |
+| The two answers | they cover both. If they differ, the report shows the weaker and names both: `partly protected (TLS protected, QUIC exposed)` |
 | [Readiness report](REPORTS.md#post-quantum-readiness-report) | its own line: `www.example.com:443, QUIC on UDP port 443` |
 | [CBOM](CBOM.md) | both, with QUIC named `TLS 1.3 (QUIC on www.example.com UDP port 443)` |
 
@@ -405,8 +404,7 @@ clavesight -targets targets.txt                    # after you have read the lis
 ```
 
 Clavesight does not scan nmap's output directly, because probing every open
-port can disturb printers and industrial or medical equipment. The list also
-records what you scanned, for a change request.
+port can disturb printers and industrial or medical equipment. The list also keeps a record of what you chose to scan.
 
 | In the list | Details |
 | --- | --- |

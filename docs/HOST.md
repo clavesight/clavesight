@@ -5,7 +5,7 @@ machine: the software that makes encrypted connections, its settings, its
 certificates and its disks. It tells you what is ready for post-quantum
 cryptography (encryption that a quantum computer cannot break) and what is not.
 
-It runs on Linux, Windows and FreeBSD. It makes no network connections unless
+It runs on Linux, Windows, FreeBSD and macOS. On macOS it does not read libraries or packages. It makes no network connections unless
 you ask for them with [`-probe-services`](HOST-SERVICES.md).
 
 ## Contents
@@ -140,7 +140,7 @@ As administrator, Clavesight also reads running containers'
 [certificates](HOST-CERTIFICATES.md), and with `-probe-services` connects to
 their [services](HOST-SERVICES.md).
 
-| Incus | What happens |
+| Incus, by state and storage | What happens |
 | --- | --- |
 | running, or stopped on `dir` or `btrfs` storage | searched where it is |
 | stopped, on ZFS storage | mounted read-only, searched, unmounted (whole-machine scans as root) |

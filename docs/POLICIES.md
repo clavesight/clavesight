@@ -49,7 +49,7 @@ The reasons behind these:
 - **Quantum-vulnerable** means a quantum computer could break it (Shor's
   algorithm), and a bigger key does not help. Replace key exchange with ML-KEM,
   and signatures with ML-DSA or SLH-DSA.
-- **A hybrid** pairs a classical exchange with ML-KEM (or sntrup761), and stays
+- **A hybrid** pairs a classical exchange with ML-KEM (or sntrup761, a post-quantum key exchange that SSH uses), and stays
   safe if either half holds. A weak classical half (such as P-224) still fails.
   For IKE, accepting a post-quantum exchange counts as hybrid.
 - **Root keys** are excused because there are no public post-quantum roots yet,
@@ -198,7 +198,7 @@ more and elliptic curves, as only the publisher can replace those keys.
 Capitals, hyphens, underscores, dots and spaces do not matter in primitive
 names: `p256`, `P_256` and `P 256` all mean `P-256`. Common other names work
 too, such as `secp256r1`, `prime256v1`, `ffdhe2048`, `TDES` and `TLSv1.2` (the
-list is in `policy/aliases.go`). Reports use the standard's own name.
+list is in `internal/judge/policy/aliases.go`). Reports use the standard's own name.
 
 | Mistake | What happens |
 | --- | --- |
@@ -228,7 +228,7 @@ server's own as `end-entity`, the others as intermediate or root.
 | A weak signing key | reported once, on its own certificate |
 | Servers rarely send the root | Clavesight adds it from this machine's trust store, and says so. Another machine may trust a different root |
 
-So an intermediate that a root signed with SHA-1 is flagged, but the root's own
+An intermediate that a root signed with SHA-1 is flagged, but the root's own
 SHA-1 signature is not.
 
 Each certificate shows **Issuer found**: which certificate issued it, and how

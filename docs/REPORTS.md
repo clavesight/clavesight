@@ -69,7 +69,7 @@ Both mark each verdict, and keep the word beside the mark:
 | **non-compliant** or **exposed** | red | ❌ |
 | **unclassified** or **unknown** | red | ❓ |
 
-The **web page** is a single file with no scripts and no links elsewhere, so it
+The **report page** (`-report html`) is a single file with no scripts and no links elsewhere, so it
 opens without a server or an internet connection. It also helps you talk about
 and print results:
 
@@ -388,7 +388,7 @@ the machine they run on.
 The text and Markdown reports list only a machine's first five certificates and
 three Go programs.
 
-On the web page every row has a reference: S1 for the first server, M1 for a
+The readiness page (`-from` with no target) also works without a server. It is the one page with a script, which sorts and filters its rows. Every row has a reference: S1 for the first server, M1 for a
 machine, I1 for an image and C1 for a client. Lines under a row have their own,
 such as M1.r3 (third reason) and M1.c2 (second certificate). They stay with
 their rows when you sort.

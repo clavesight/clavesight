@@ -234,8 +234,7 @@ GnuTLS, NSS, Libgcrypt, Nettle, libssh and liboqs. **The version is read
 from the file without loading it:** from the version text inside it, from
 a Windows file's version resource, or (for libraries with neither) from
 the package named after the library. A version does not always settle
-the question: GnuTLS 3.8.8 and later has ML-KEM only when built with an
-extra library, so the file is also searched for the ML-KEM group names.
+the question: GnuTLS 3.8.8 and later has ML-KEM only when built with an extra library, and offers it only when a setting asks for it (see [GnuTLS, NSS and libssh](HOST-SOFTWARE.md#gnutls-nss-and-libssh)). The file is therefore also searched for the ML-KEM group names.
 
 ### The disk search
 
@@ -484,16 +483,19 @@ it.
 A web server may answer differently by host name. For nginx, Apache, Caddy, HAProxy, Traefik and Envoy,
 `serviceconf.WebHosts` reads the names each TLS port answers to, from the
 server blocks and virtual hosts (the configuration reader tells each setting
-which block it is in), and the probe connects once more for each name. The
-names in the certificates the running services use are added for those
+which block it is in), and the probe connects once more for each name. 
+
+The names in the certificates the running services use are added for those
 services' ports, which covers proxies whose configuration is not read. On
-Windows the host name of each HTTP.sys SNI binding is added too. A Java
-program's command line says whether it is Tomcat, Jetty or WildFly (only the
+Windows the host name of each HTTP.sys SNI binding is added too. 
+
+A Java program's command line says whether it is Tomcat, Jetty or WildFly (only the
 name and home folder are kept), and (on Windows too, through the process's command line, or the service wrapper's settings for Tomcat) Tomcat's server.xml gives its TLS ports and
 site names. The settings of Jetty (`start.d`), Tomcat (`server.xml`), WildFly (`standalone.xml`), Spring Boot and Quarkus (`application.properties`; for Keycloak, which runs on Quarkus, also `keycloak.conf`) give the keystore and the password for
 it, which opens that keystore for the names in it (the one place a password is
-used, and never kept). A running
-container's services are connected to at its own network address (found from
+used, and never kept). 
+
+A running container's services are connected to at its own network address (found from
 its routing table), with its names read from its own files. The
 first answer stays in the service's `tls`; an answer that differs is added to
 its `sites`, and the readiness parts, table rows and CBOM entries treat each
