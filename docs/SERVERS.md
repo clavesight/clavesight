@@ -1,8 +1,7 @@
 # Scanning servers
 
 This page helps you find out what cryptography your servers accept, one at a
-time or from a list. It is for anyone who looks after servers, VPN gateways or
-other network services.
+time or from a list. If you look after servers, VPN gateways or other network services, it is for you.
 
 ## Contents
 
@@ -32,7 +31,7 @@ example.com port 443 (TLS)
 Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.jsonl -target example.com:443 -report text
 ```
 
-Only scan servers you are allowed to scan.
+Please only scan servers you are allowed to scan.
 
 ## Scan one server
 
@@ -76,7 +75,7 @@ NON-COMPLIANT FINDINGS
   * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA, P-256: quantum-vulnerable)
 ```
 
-Read those two lists first: what is already good, then what needs to change.
+Start with those two lists: what is already good, then what needs to change.
 The verdicts come from your [security policy](POLICIES.md). The report then
 lists versions, key exchange, cipher suites, signature schemes, certificates
 and anything that went wrong.
@@ -104,8 +103,7 @@ server is:
 | PQC capable | post-quantum key exchange and certificate are offered; classical ones are still accepted |
 | not yet | something is missing; the brackets say what |
 
-Post-quantum certificates (ML-DSA signatures) are still rare, so most servers show *not
-yet*. SSH uses a host key instead of a certificate, and no SSH server has a
+Post-quantum certificates (ML-DSA signatures) are still rare, so most servers show *not yet*, as expected. SSH uses a host key instead of a certificate, and no SSH server has a
 post-quantum host key yet.
 
 ### Signatures

@@ -1,7 +1,6 @@
 # Host scan: SSH
 
-SSH is how most servers are managed. This page explains what `clavesight host`
-reads about the SSH server, the SSH client and the keys that can log in.
+SSH is how most servers are managed. This page explains what `clavesight host` reads about the SSH server, the SSH client and the keys that can log in. The good news first: with a recent OpenSSH and its default settings, SSH is usually ready already.
 
 ## Contents
 
@@ -40,8 +39,7 @@ their encryption keys. It decides whether SSH is ready.
 With OpenSSH 9.0 or later the default list is post-quantum. Microsoft's build
 for Windows has it only from 10.0, so the 9.5 in Windows Server 2025 does not.
 
-**Keys do not change the answer.** No OpenSSH release has post-quantum host or
-login keys yet, so every key in use today is classical.
+**Keys do not change the answer.** No OpenSSH release has post-quantum host or login keys yet, so every key in use today is classical, and there is nothing to replace them with yet.
 
 ## The SSH server
 

@@ -1,8 +1,7 @@
 # Host scan: VPN and disks
 
 A VPN that only connects out cannot be found by scanning the network, and an
-encrypted disk cannot be seen at all. This page explains what `clavesight host`
-says about both.
+encrypted disk cannot be seen at all. Both are easy to overlook, and this page helps you check them with `clavesight host`.
 
 ## Contents
 

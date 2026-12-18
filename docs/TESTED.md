@@ -1,8 +1,7 @@
 # What has been tested
 
 The real products Clavesight has been tried against, and what each test showed.
-Read it when you want to know how far to trust a result for a particular
-product. For the short list of what is supported, see
+Read it when you want to know how far to trust a result for a particular product. If you try one that is not here, a report of the result is always welcome. For the short list of what is supported, see
 [Supported protocols](PROTOCOLS.md).
 
 "Same comparison" means that every cipher suite and TLS 1.3 group in the report

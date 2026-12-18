@@ -1,8 +1,6 @@
 # Host scan: certificates and keys
 
-Certificates and keys prove who a machine, person or publisher is. This page
-explains what `clavesight host` finds, how it judges it, and what it does not
-look at.
+Certificates and keys prove who a machine, person or publisher is. This page explains what `clavesight host` finds, how it judges it, and what it does not look at, so you know which findings need your attention.
 
 ## Contents
 
@@ -183,6 +181,10 @@ attention:
 The JSON report lists every root.
 
 ### What to look for
+
+These findings are the ones most worth a few minutes of your time:
+
+
 
 - **Not in system store.** A Java or application list with roots the system
   lacks may be an old copy. It will not receive post-quantum roots when the

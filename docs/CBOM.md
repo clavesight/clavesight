@@ -2,7 +2,7 @@
 
 A CBOM (Cryptography Bill of Materials) is a list of the cryptography you use,
 in a standard format called CycloneDX. Inventory and compliance tools can read
-it. This page says what Clavesight puts in one.
+it. This page shows what Clavesight puts in one, so you know what your inventory tool will receive.
 
 ## Contents
 

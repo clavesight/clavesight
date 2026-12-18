@@ -1,8 +1,6 @@
 # Host scan: TLS libraries, Java and Windows
 
-Encrypted connections are only as ready as the software that makes them. This
-page explains how `clavesight host` judges that software, for anyone reading a
-host report and deciding what to upgrade or change.
+Encrypted connections are only as ready as the software that makes them. This page explains how `clavesight host` judges that software, and helps you decide what to upgrade or change.
 
 SSH has [its own page](HOST-SSH.md).
 
@@ -158,8 +156,7 @@ choose the groups itself.
 
 ### Botan and wolfSSL
 
-These read **unknown** even when they have ML-KEM. The reason matters for any
-software, so here it is.
+These read **unknown** even when they have ML-KEM. The reason matters for any software, and it takes only a moment to explain.
 
 A connection starts with the client listing the **groups** (methods of key
 exchange) it can use. It also guesses which one the server will choose, and

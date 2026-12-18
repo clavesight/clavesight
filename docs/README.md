@@ -101,6 +101,8 @@ results file is always UTF-8.
 
 ## Before you scan
 
+Two things are worth knowing first, so that a scan causes no surprises.
+
 - **Get permission.** A scan makes 50 to 80 connections to each server, many of
   them deliberately incomplete. They can appear in logs or set off an intrusion
   detection system. Scan only servers you are allowed to scan.
@@ -109,8 +111,7 @@ results file is always UTF-8.
 
 ## A missing result is not a "no"
 
-Clavesight finds out what a server does by trying things. Most servers answer
-plainly. Some do not, and a result can then be missing.
+Clavesight finds out what a server does by trying things. Most servers answer plainly, and you can trust what they say. Some do not, and a result can then be missing.
 
 | Cause | What to do |
 | --- | --- |

@@ -33,7 +33,7 @@ example.com port 443 (TLS)
 Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.jsonl -target example.com:443 -report text
 ```
 
-The results file is the main output: you can make every report from it later.
+The results file is the main output: you can make every report from it later, so you never need to scan again just to get another format.
 With `-targets` or `-listen`, you get one line for each server or client.
 
 ## Choosing the output

@@ -41,8 +41,7 @@ computer?" as well as "is this still considered sound?".
 | AES-128 | acceptable; AES-256 is preferred |
 | Deprecated or weak: SHA-1, 3DES, TLS 1.0, RSA key transport, RSA 1024 bits | **non-compliant** |
 
-Almost every server today has non-compliant findings. That is the point: they
-are the places that will need to change.
+Almost every server today has non-compliant findings, so do not be alarmed by a long list. They are the places that will need to change, and the report gives the reason for each.
 
 The reasons behind these:
 

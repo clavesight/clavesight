@@ -5,7 +5,7 @@ machine: the software that makes encrypted connections, its settings, its
 certificates and its disks. It tells you what is ready for post-quantum
 cryptography (encryption that a quantum computer cannot break) and what is not.
 
-It runs on Linux, Windows, FreeBSD and macOS. On macOS it does not read libraries or packages. It makes no network connections unless
+It runs on Linux, Windows, FreeBSD and macOS. On macOS it does not read libraries or packages. It only reads: apart from writing its results file, it changes nothing on the machine, so you can run it on a live server. It makes no network connections unless
 you ask for them with [`-probe-services`](HOST-SERVICES.md).
 
 ## Contents
@@ -63,7 +63,7 @@ This works as an ordinary user. For a more thorough scan,
 
 ## Run it as administrator
 
-Run as root or administrator if you can. On Linux and FreeBSD, put `sudo` in
+If you can, run it as root or administrator: the answers are more complete. On Linux and FreeBSD, put `sudo` in
 front; on Windows, use an administrator prompt. Without those rights the scan
 still works, but it sees less:
 
@@ -153,6 +153,8 @@ inside it.
 ## Reading the results
 
 ### The two answers
+
+The report starts with two short answers, then explains each one.
 
 **Harvest now, decrypt later:** could someone record this machine's traffic
 today and decrypt it with a future quantum computer?

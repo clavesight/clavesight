@@ -1,9 +1,7 @@
 # Listening mode: check which clients are ready
 
 A server can only use post-quantum cryptography (encryption that a quantum
-computer cannot break) if the client connecting to it offers it too. Listening
-mode shows you what your browsers, SSH clients, mail programs and VPN clients
-offer.
+computer cannot break) if the client connecting to it offers it too. Listening mode shows you what your browsers, SSH clients, mail programs and VPN clients offer. It takes only a few minutes to try, and it never accepts a login.
 
 ## Contents
 
@@ -33,7 +31,7 @@ Listening on [::]:8443 for 1 client...
 192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; post-quantum status PQC capable
 ```
 
-**Expect the client to report a failed connection.** Clavesight reads what the
+**Expect the client to report a failed connection.** That is normal: Clavesight reads what the
 client offers, then refuses it. No data is exchanged, no login is accepted and
 no password is recorded.
 
@@ -139,6 +137,8 @@ software. A server that knows only the standard numbers will not choose it, so
 upgrade that client.
 
 ## Limits
+
+These are worth knowing before you rely on an answer.
 
 - **One connection is one sample.** A client may offer something else to
   another server, or retry with older settings after a failure.

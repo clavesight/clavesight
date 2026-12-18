@@ -1,8 +1,7 @@
 # Host scan: services
 
 A machine's libraries show what its services **can** do. A service's own
-settings can still switch post-quantum key exchange off. This page explains how
-`clavesight host` finds that out.
+settings can still switch post-quantum key exchange off. This page explains how `clavesight host` finds that out, and helps you find the line in a settings file that holds a service back.
 
 ## Contents
 
@@ -48,6 +47,10 @@ machine, from the machine itself. Run it as administrator: otherwise Linux does
 not name other users' programs, and those are tried only on well-known ports.
 
 ### Before you use it
+
+It is worth a moment's thought first:
+
+
 
 - **It makes many short connections** to each service. They appear in logs, and
   a tool such as fail2ban could block the machine for them.
