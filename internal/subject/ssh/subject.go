@@ -98,19 +98,26 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 
 // JudgeSymmetric classifies the ciphers and MACs of an SSH server or
 // client, as "Encryption" and "Integrity" findings (the names IKE uses for
-// the same things). Compression is not cryptography and is not classified.
+// the same things). A cipher's verdict depends on the MACs offered with it
+// (see subject.CipherUse). Compression is not cryptography and is not
+// classified.
 func JudgeSymmetric(c subject.Classifier, f subject.Findings, encryption, macs []sshreport.AlgorithmReport) {
+	offered := []judgement.Verdict{}
+	for _, a := range macs {
+		offered = append(offered, c.ClassifyAs(Name, "", a.Name, a.Primitives))
+	}
 	for _, list := range []struct {
+		use        string
 		category   string
 		part       string
 		algorithms []sshreport.AlgorithmReport
 	}{
-		{"Encryption", sshreport.PartEncryption, encryption},
-		{"Integrity", sshreport.PartMAC, macs},
+		{subject.CipherUse(offered), "Encryption", sshreport.PartEncryption, encryption},
+		{"", "Integrity", sshreport.PartMAC, macs},
 	} {
 		for i := range list.algorithms {
 			a := &list.algorithms[i]
-			verdict := c.ClassifyAs(Name, "", a.Name, a.Primitives)
+			verdict := c.ClassifyAs(Name, list.use, a.Name, a.Primitives)
 			f.Judge(list.part, a.Name, verdict)
 			f.Note(list.category, a.Name, verdict)
 		}

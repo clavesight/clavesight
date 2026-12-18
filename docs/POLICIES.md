@@ -48,6 +48,14 @@ a quantum computer?" as well as "is this still considered sound?". So:
   (UMAC-64 and UMAC-128 are acceptable, HMAC-SHA-1, HMAC-MD5 and HMAC-RIPEMD-160
   non-compliant). SSH compression is listed but not rated: it is not
   cryptography.
+- **CBC and CTR depend on the MAC.** Neither mode checks integrity itself,
+  and SSH and IKE choose the MAC separately from the cipher. If every MAC on
+  offer is sound, the mode does not count against the cipher; if a weak one
+  (such as `hmac-sha1`) could be chosen, the cipher is non-compliant. For an
+  OpenSSH settings file in the host scan, a `MACs` line that is absent, or
+  starts with `+` or `^`, leaves `hmac-sha1` in OpenSSH's default list, so it
+  counts. Where the MACs are not known, and for disk encryption, the mode is
+  *acceptable*.
 - Everything deprecated or weak (SHA-1, 3DES, TLS 1.0, RSA key transport,
   RSA of 1024 bits...) is non-compliant, as before.
 
@@ -168,6 +176,8 @@ these uses:
 | `certificate-authority-root` | the key in a root certificate (self-signed, whether the server sent it or it came from the trust store), and OpenSSH certificate authority keys |
 | `certificate-authority-intermediate` | the key in an intermediate certificate and the signature on it (a cross-signed root that a server sends in its chain counts as an intermediate there) |
 | `hybrid-classical` | the classical half (X25519, P-256 and so on) of a hybrid key exchange such as X25519MLKEM768, which the built-in policy accepts (see above). Used only when the key exchange also contains ML-KEM or sntrup761 |
+| `strong-mac` | SSH and IKE ciphers, when every MAC (IKE: integrity algorithm) that could be chosen with them passes. The built-in policy rates CBC and CTR recommended here. A mode the general rules make non-compliant stays so |
+| `weak-mac` | SSH and IKE ciphers, when a non-compliant MAC could be chosen with them. The built-in policy rates CBC and CTR non-compliant here |
 | `software-signing` | the keys a machine trusts to sign the software it installs or starts: package-signing keys (apt, rpm, FreeBSD's pkg) and Secure Boot's keys (host scan). Like a root's key, only its publisher can replace it, so the built-in policy accepts RSA of 2048 bits or more and elliptic curves here |
 
 The most specific rule wins: a rule under `certificate-authority-root`

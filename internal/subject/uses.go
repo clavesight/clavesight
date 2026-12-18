@@ -11,6 +11,10 @@ const (
 	UseCertificateAuthorityIntermediate = "certificate-authority-intermediate"
 	UseHybridClassical                  = "hybrid-classical"
 	UseSoftwareSigning                  = "software-signing"
+	// UseStrongMAC and UseWeakMAC: an SSH or IKE cipher whose MAC is
+	// chosen separately (see CipherUse).
+	UseStrongMAC = "strong-mac"
+	UseWeakMAC   = "weak-mac"
 )
 
 // KeyExchangeUse gives the use for the classical key exchange of an IKE

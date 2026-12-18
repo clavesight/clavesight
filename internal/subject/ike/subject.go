@@ -79,7 +79,7 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 	}{
 		{subject.KeyExchangeUse(ike.RequiresPostQuantum()), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
 		{subject.UseKeyExchange, "Post-quantum key exchange", ikereport.PartPostQuantumKeyExchange, ike.PostQuantumKeyExchange},
-		{"", "Encryption", ikereport.PartEncryption, ike.Encryption},
+		{cipherUse(c, ike.Integrity), "Encryption", ikereport.PartEncryption, ike.Encryption},
 		{"", "PRF", ikereport.PartPRF, ike.PRF},
 		{"", "Integrity", ikereport.PartIntegrity, ike.Integrity},
 		{subject.UseEndEntity, "Signature hash", ikereport.PartSignatureHash, ike.SignatureHashes},
@@ -91,6 +91,16 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 			f.Note(list.category, a.Name, verdict)
 		}
 	}
+}
+
+// cipherUse gives the use to judge encryption algorithms under, from the
+// integrity algorithms that can be chosen with them (subject.CipherUse).
+func cipherUse(c subject.Classifier, integrity []ikereport.AlgorithmReport) string {
+	verdicts := []judgement.Verdict{}
+	for _, a := range integrity {
+		verdicts = append(verdicts, c.ClassifyAs(Name, "", a.Name, a.Primitives))
+	}
+	return subject.CipherUse(verdicts)
 }
 
 // Summary works out the two summary lines. A server is "protected" only if

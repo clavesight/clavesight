@@ -6,6 +6,8 @@ package openssh
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/sshreport"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -112,7 +114,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			f.Judge(hostreport.PartSSHDHostAlgo, algorithm.Name, verdict)
 			f.Note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm", algorithm.Name, verdict)
 		}
-		judgeSymmetric(c, f, "SSH server", server.CiphersSetIn, hostreport.PartSSHDCipher, server.Ciphers, server.MACsSetIn, hostreport.PartSSHDMAC, server.MACs)
+		judgeSymmetric(c, f, "SSH server", cipherUse(c, server.MACsSetting, server.Unreadable, server.MACs), server.CiphersSetIn, hostreport.PartSSHDCipher, server.Ciphers, server.MACsSetIn, hostreport.PartSSHDMAC, server.MACs)
 		for i := range server.HostKeys {
 			key := &server.HostKeys[i]
 			if key.Type == "" {
@@ -168,22 +170,46 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 
 // judgeSymmetric classifies the ciphers and MACs a setting allows. who is
 // "SSH server" or "SSH client", for the summary line.
-func judgeSymmetric(c subject.Classifier, f subject.Findings, who, ciphersSetIn, cipherPart string, ciphers []hostreport.Algorithm, macsSetIn, macPart string, macs []hostreport.Algorithm) {
+func judgeSymmetric(c subject.Classifier, f subject.Findings, who, use, ciphersSetIn, cipherPart string, ciphers []hostreport.Algorithm, macsSetIn, macPart string, macs []hostreport.Algorithm) {
 	for _, list := range []struct {
-		setIn, what, part string
-		algorithms        []hostreport.Algorithm
+		use, setIn, what, part string
+		algorithms             []hostreport.Algorithm
 	}{
-		{ciphersSetIn, "cipher", cipherPart, ciphers},
-		{macsSetIn, "MAC", macPart, macs},
+		{use, ciphersSetIn, "cipher", cipherPart, ciphers},
+		{"", macsSetIn, "MAC", macPart, macs},
 	} {
 		for i := range list.algorithms {
 			algorithm := &list.algorithms[i]
-			verdict := c.ClassifyAs(subject.ProtocolSSH, "", algorithm.Name, algorithm.Primitives)
+			verdict := c.ClassifyAs(subject.ProtocolSSH, list.use, algorithm.Name, algorithm.Primitives)
 			f.Judge(list.part, algorithm.Name, verdict)
 			f.Note(list.setIn+" allows "+who+" "+list.what, algorithm.Name, verdict)
 		}
 	}
 }
+
+// cipherUse gives the use to judge the Ciphers under (subject.CipherUse),
+// from the MACs setting. When the setting is absent, or only adds to the
+// default list or reorders it, the default's hmac-sha1 can be chosen too.
+// A "-" setting removes names from the default, and what is left is not
+// worked out here.
+func cipherUse(c subject.Classifier, setting, unreadable string, macs []hostreport.Algorithm) string {
+	if unreadable != "" || strings.HasPrefix(setting, "-") {
+		return ""
+	}
+	if setting == "" || strings.HasPrefix(setting, "+") || strings.HasPrefix(setting, "^") {
+		macs = append(slices.Clip(macs), hostreport.Algorithm{Name: weakestDefaultMAC,
+			Primitives: sshreport.MACPrimitives(weakestDefaultMAC)})
+	}
+	verdicts := []judgement.Verdict{}
+	for _, mac := range macs {
+		verdicts = append(verdicts, c.ClassifyAs(subject.ProtocolSSH, "", mac.Name, mac.Primitives))
+	}
+	return subject.CipherUse(verdicts)
+}
+
+// weakestDefaultMAC is the weakest MAC in OpenSSH's default list, for
+// servers and clients alike.
+const weakestDefaultMAC = "hmac-sha1"
 
 // judgeAuthorizedKeys classifies the keys that can log in: each kind, each
 // certificate authority, and of the keys listed by user those that are poor

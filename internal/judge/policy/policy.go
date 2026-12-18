@@ -99,6 +99,12 @@ const (
 	// distribution, Microsoft, the firmware maker) can replace it with a
 	// post-quantum one.
 	UseSoftwareSigning = "software-signing"
+	// UseStrongMAC and UseWeakMAC: an SSH or IKE cipher, whose MAC (IKE's
+	// integrity algorithm) is chosen separately: either every MAC that
+	// could be chosen passes, or one is non-compliant (subject.CipherUse).
+	// A strong MAC never lifts a general non-compliant rule (ruleFor).
+	UseStrongMAC = subject.UseStrongMAC
+	UseWeakMAC   = subject.UseWeakMAC
 )
 
 // Each certificate is classified by the role it plays in the chain, and
@@ -112,7 +118,8 @@ const (
 // policyUses lists the use names allowed in the "uses" part of a policy
 // file.
 var policyUses = []string{UseKeyExchange, UseEndEntity, UseCertificateAuthority,
-	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate, UseHybridClassical, UseSoftwareSigning}
+	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate, UseHybridClassical, UseSoftwareSigning,
+	UseStrongMAC, UseWeakMAC}
 
 // useParent gives the more general use whose rules apply when a specific
 // use has no rule for a primitive.
@@ -534,6 +541,11 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 // ruleFor finds the rule for a primitive used in the given way: the most
 // specific use first, then its more general use, then the general rule.
 func (p *Policy) ruleFor(use string, primitive string) (Rule, bool) {
+	// A mode the policy bans outright stays banned whatever the MAC, so
+	// that a user's ban is not undone by the built-in strong-mac rules.
+	if use == UseStrongMAC && p.Primitives[primitive].Classification == NonCompliant {
+		use = ""
+	}
 	for use != "" {
 		if rule, found := p.Uses[use][primitive]; found {
 			p.noteUse("uses", use, primitive)

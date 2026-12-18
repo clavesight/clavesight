@@ -76,7 +76,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 			part       string
 			algorithms []ikereport.AlgorithmReport
 		}{
-			{"", "Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
+			{cipherUse(c, proposal.Integrity), "Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
 			{"", "PRF", ikereport.PartProposalPRF, proposal.PRF},
 			{"", "Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
 			{subject.KeyExchangeUse(requiresPostQuantum(proposal)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},

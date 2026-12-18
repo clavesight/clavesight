@@ -92,7 +92,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			f.Judge(hostreport.PartSSHClientKex, algorithm.Name, verdict)
 			f.Note(client.KexSetIn+" allows SSH client key exchange", algorithm.Name, verdict)
 		}
-		judgeSymmetric(c, f, "SSH client", client.CiphersSetIn, hostreport.PartSSHCipher, client.Ciphers, client.MACsSetIn, hostreport.PartSSHMAC, client.MACs)
+		judgeSymmetric(c, f, "SSH client", cipherUse(c, client.MACsSetting, client.Unreadable, client.MACs), client.CiphersSetIn, hostreport.PartSSHCipher, client.Ciphers, client.MACsSetIn, hostreport.PartSSHMAC, client.MACs)
 	}
 	for _, client := range report.SSHClients {
 		for i := range client.HostAuthorities {

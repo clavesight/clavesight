@@ -188,10 +188,18 @@
     "CCM":    { "classification": "acceptable" },
     "CCM-12": { "classification": "acceptable", "reason": "shorter integrity check than standard CCM" },
     "CCM-8":  { "classification": "acceptable", "reason": "short integrity check" },
-    "CBC":    { "classification": "acceptable", "reason": "integrity comes from a separate MAC, not from the mode; AEAD modes are preferred" },
-    "CTR":    { "classification": "acceptable", "reason": "integrity comes from a separate MAC, not from the mode; AEAD modes are preferred" }
+    "CBC":    { "classification": "acceptable", "reason": "the mode does not check integrity itself; AEAD modes are preferred" },
+    "CTR":    { "classification": "acceptable", "reason": "the mode does not check integrity itself; AEAD modes are preferred" }
   },
   "uses": {
+    "strong-mac": {
+      "CBC":             { "classification": "recommended" },
+      "CTR":             { "classification": "recommended" }
+    },
+    "weak-mac": {
+      "CBC":             { "classification": "non-compliant", "reason": "a weak MAC can be chosen with it" },
+      "CTR":             { "classification": "non-compliant", "reason": "a weak MAC can be chosen with it" }
+    },
     "certificate-authority-root": {
       "RSA":             { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
       "RSA-2048":        { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
