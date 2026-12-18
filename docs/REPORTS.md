@@ -145,10 +145,20 @@ Every scan adds its report to the end of the results file (`-save`; by default
 found, without the policy's verdicts (`-from` and `-check-policy` judge
 every record afresh, with the policy given with `-policy` or the built-in one;
 verdicts found in a file written by an older version are ignored). Clavesight checks
-the file can be written before it starts scanning, and creates it readable
-by its owner only (permissions 0600), because it lists every server, its
-weaknesses and the software on each machine. To let others read it, change
-the permissions yourself; an existing file's are left alone.
+the file can be written before it starts scanning.
+
+The file lists every server, its weaknesses and the software on each machine,
+so Clavesight keeps a **new** one private:
+
+| System | Who can read a new results file |
+| --- | --- |
+| Linux, FreeBSD, macOS | its owner only (0600); after `sudo`, that is root |
+| Windows | you, administrators and Windows itself |
+
+The permissions of a file that already exists are left alone. A drive
+formatted FAT or exFAT, such as many USB sticks, has no permissions at all.
+Reports you redirect, and `-save -`, are created by your shell, not by
+Clavesight, so others may be able to read them.
 
 ```sh
 clavesight -targets servers.txt                       # adds to clavesight.jsonl

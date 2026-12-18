@@ -305,8 +305,9 @@ before, or along with, the machines that write them.
 - **Treat the store as sensitive.** Records name servers and machines, their
   addresses, users, file paths and certificates, and what is weak about each.
   They never hold passwords or private keys, but an attacker would still find
-  them useful. Clavesight creates its own results file readable by its owner
-  only; a central store deserves the same care.
+  them useful. Clavesight keeps a new results file
+  [private](REPORTS.md#the-results-file-and-the-environment-cbom); a central
+  store deserves the same care.
 
 ---
 
