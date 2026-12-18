@@ -143,3 +143,12 @@ func TestUDPListeningCounts(t *testing.T) {
 		}
 	}
 }
+
+// plain gives the report's parts of stack parts.
+func plain(parts []subject.StackPart) []hostreport.PQPart {
+	result := []hostreport.PQPart{}
+	for _, part := range parts {
+		result = append(result, part.PQPart)
+	}
+	return result
+}
