@@ -1368,7 +1368,7 @@ are the machine's own. A container that cannot be reached from the machine
 
 **Java web servers.** A Java program is only "java" to the system, so
 clavesight reads the command line of those that listen, to tell Tomcat, Jetty,
-WildFly, Spring Boot, Quarkus (which Keycloak is built on), Elasticsearch and
+WildFly, Spring Boot, Quarkus, Elasticsearch and
 OpenSearch, and keeps only the kind of server and its home folder (the
 command line can hold passwords, and is not kept). A recognised server is
 connected to on each of its ports, and shows as "java: Tomcat" in the table.
@@ -1384,7 +1384,7 @@ Spring Boot and Quarkus are read: the others are connected to on their ports,
 but their own settings are not compared yet. Jetty's base folder's
 `start.ini` and `start.d/*.ini`, Tomcat's `server.xml`, WildFly's
 `standalone.xml`, the `application.properties` or `application.yml` of a
-Spring Boot or Quarkus program (and Keycloak's `conf/keycloak.conf`) give the
+Spring Boot or Quarkus program give the
 TLS port, the keystore and the keystore's password (written plainly, or in
 Jetty's `OBF:` form), and clavesight opens that one keystore with that one password to read
 the names in its certificates, which it then tries as site names. A WildFly
@@ -1393,7 +1393,8 @@ read, and its keystore stays closed unless it is a JKS file, whose
 certificates need no password. This is the only place clavesight uses a password: one
 the administrator put in the server's own settings, for the keystore those
 settings name, and never one it made up. The password is used in memory and
-is not stored in the results, the report or the CBOM. A password in another
+is not stored in the results, the report or the CBOM. Keycloak runs on Quarkus, so it is shown as Quarkus, and its
+`conf/keycloak.conf` is read as well. A password in another
 form (`CRYPT:`, `MD5:`), given as `${VARIABLE}` or kept elsewhere leaves the keystore closed. A Java server behind a proxy usually listens for plain
 HTTP: that port is reported as not TLS. When a Java server is not ready for post-quantum cryptography, the
 reason given is the Java installation's own (a version without ML-KEM in its

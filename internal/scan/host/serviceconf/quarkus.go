@@ -10,8 +10,8 @@ package serviceconf
 // or, with the TLS registry (Quarkus 3.13 and later), where the default
 // configuration is "quarkus.tls.key-store.p12.path" and a named one
 // "quarkus.tls.<name>.key-store.p12.path", chosen by
-// quarkus.http.tls-configuration-name. Keycloak is a Quarkus program whose
-// settings are in conf/keycloak.conf:
+// quarkus.http.tls-configuration-name. Keycloak, which runs on Quarkus and so
+// is recognised as Quarkus, keeps its settings in conf/keycloak.conf:
 //
 //	https-port=8443
 //	https-key-store-file=/etc/keycloak/server.p12
@@ -19,8 +19,8 @@ package serviceconf
 //
 // The settings are looked for in the jar the program started from
 // (quarkus-run.jar), in the jars of the application beside it (app/), and in
-// the config folder next to it or the one above, and Keycloak's conf folder
-// above it; a later one wins. A setting of the "prod" profile replaces the
+// the config folder next to it or the one above, and (for Keycloak) the conf
+// folder above it; a later one wins. A setting of the "prod" profile replaces the
 // plain one, and other profiles are not read. A relative keystore name is
 // looked for under the jar's folder and the one above. A value taken from
 // the environment or another property (${VAR}) is not known, apart from a

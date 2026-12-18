@@ -184,7 +184,7 @@ func webNames(root string, certificates []hostreport.MachineCertificate, contain
 			entry(port.Port).Merge(port)
 		}
 	}
-	for _, jar := range homes["Quarkus"] { // quarkus-run.jar: settings in it, beside it; Keycloak's too
+	for _, jar := range homes["Quarkus"] { // quarkus-run.jar: settings in it, beside it, and Keycloak's keycloak.conf
 		for _, port := range serviceconf.QuarkusPorts(root, jar) {
 			entry(port.Port).Merge(port)
 		}

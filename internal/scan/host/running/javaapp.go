@@ -24,7 +24,7 @@ var javaApplications = []struct {
 }{
 	{name: "Tomcat", main: []string{"org.apache.catalina.startup.Bootstrap"}, home: []string{"catalina.base", "catalina.home"}},
 	{name: "Jetty", main: []string{"org.eclipse.jetty.start.Main", "org.eclipse.jetty.xml.XmlConfiguration"}, home: []string{"jetty.base", "jetty.home"}},
-	// Spring Boot and Quarkus (which Keycloak is built on) start from a
+	// Spring Boot and Quarkus (Keycloak runs on Quarkus) start from a
 	// launcher class, named on the command line or in the jar's manifest.
 	{name: "Spring Boot", main: []string{
 		"org.springframework.boot.loader.JarLauncher", "org.springframework.boot.loader.launch.JarLauncher",
