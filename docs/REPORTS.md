@@ -284,6 +284,12 @@ clavesight -from results.jsonl -report markdown > readiness.md  # for a ticket, 
 clavesight -from results.jsonl -site london                     # one site only
 ```
 
+In the web page, every row has a reference (S1 for the first server, M1 for the
+first machine, I1 for an image, C1 for a client), and every reason or
+certificate listed under a row has its own (M1.3 is the third reason for M1;
+M1.c2 is its second certificate), so that people can talk about one entry.
+The references stay with their rows when you sort or filter the table.
+
 To see the full report of one server, client or machine in the file, as a
 scan of it would have printed it, add `-target` and its name (not to be
 confused with `-targets`, the list of servers to scan):

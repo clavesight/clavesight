@@ -13,6 +13,7 @@ import (
 	"html/template"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/estate"
@@ -47,11 +48,28 @@ func midSentence(label string) string {
 	return label
 }
 
-// readinessSection is one table of the page.
+// readinessSection is one table of the page. Prefix is the letter its row
+// references start with (S1, M1, I1, C1).
 type readinessSection struct {
 	Title, NameHeading, ServiceHeading, Empty string
 	Items                                     []estate.Item
 	Count                                     estate.Count
+	Prefix                                    string
+}
+
+// refLine is one entry of a list in a row, with the reference people can
+// use to talk about it: the row's own reference, a dot and its number
+// ("M1.7"; a certificate has a "c": "M1.c2").
+type refLine struct{ Ref, Text string }
+
+// refLines numbers the entries of one row's list. The reference of an
+// entry does not change when the table is sorted or filtered.
+func refLines(row, kind string, texts []string) []refLine {
+	lines := make([]refLine, len(texts))
+	for i, text := range texts {
+		lines[i] = refLine{row + "." + kind + strconv.Itoa(i+1), text}
+	}
+	return lines
 }
 
 // WriteReadinessHTML writes the readiness report as a web page.
@@ -60,6 +78,8 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 		"word":  hostreport.AnswerWord,
 		"fix":   hostreport.FixText,
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
+		"ref":   func(prefix string, i int) string { return prefix + strconv.Itoa(i+1) },
+		"lines": refLines,
 		"own":   func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
 	}).Parse(readinessPage)
 	if err != nil {
@@ -86,10 +106,10 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 		"Made":         report.Made.Format("2006-01-02 15:04 UTC"),
 		"Sites":        sites,
 		"Sections": []readinessSection{
-			{"Servers", "Server", "Service", "No server scans in the results file.", report.Servers, estate.CountItems(report.Servers)},
-			{"Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not ready.", report.Machines, estate.CountItems(report.Machines)},
-			{"Container images", "Image", "Machine", "No container images found by the host scans.", report.Images, estate.CountItems(report.Images)},
-			{"Clients", "Client", "Protocol", "No clients in the results file (listening mode, -listen, records them).", report.Clients, estate.CountItems(report.Clients)},
+			{"Servers", "Server", "Service", "No server scans in the results file.", report.Servers, estate.CountItems(report.Servers), "S"},
+			{"Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not ready.", report.Machines, estate.CountItems(report.Machines), "M"},
+			{"Container images", "Image", "Machine", "No container images found by the host scans.", report.Images, estate.CountItems(report.Images), "I"},
+			{"Clients", "Client", "Protocol", "No clients in the results file (listening mode, -listen, records them).", report.Clients, estate.CountItems(report.Clients), "C"},
 		},
 	})
 	if err != nil {
