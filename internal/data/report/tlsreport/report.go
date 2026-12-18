@@ -35,6 +35,10 @@ type Report struct {
 	// alert: it speaks TLS, even if it refused everything. Not part of the
 	// report's output.
 	AnsweredWithAlert bool `json:"-"`
+
+	// Incomplete says why this scan did not finish (package coverage); it is
+	// gathered into the server report's Coverage.
+	Incomplete []string `json:"-"`
 }
 
 // VersionReport says whether one TLS version is supported.

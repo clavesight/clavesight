@@ -88,6 +88,7 @@ var notProtocols = map[string]bool{
 	"QUICScan":     true, // a whole report of its own
 	"Policy":       true,
 	"Verdicts":     true, // the policy's judgement of the others
+	"Coverage":     true, // how much the scan covered
 }
 
 func oldTLS() *tlsreport.Report {
@@ -202,7 +203,7 @@ func TestEveryClientProtocolHasASample(t *testing.T) {
 	for _, sample := range clientSamples {
 		sampled[sample.field] = true
 	}
-	checkFieldsCovered(t, reflect.TypeOf(netreport.Client{}), sampled, map[string]bool{"Policy": true, "Verdicts": true})
+	checkFieldsCovered(t, reflect.TypeOf(netreport.Client{}), sampled, map[string]bool{"Policy": true, "Verdicts": true, "Coverage": true})
 }
 
 func TestClientProtocolsReachEveryReport(t *testing.T) {

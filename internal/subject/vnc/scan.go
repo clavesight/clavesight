@@ -24,6 +24,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"io"
 	"net"
@@ -160,7 +161,10 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 		s.Timeout = 5 * time.Second
 	}
 	report := &vncreport.Report{SecurityTypes: []vncreport.TypeReport{}, Notes: []string{}, Problems: []string{}}
-	problem := func(text string) { report.Problems = append(report.Problems, text) }
+	problem := func(text string) {
+		report.Incomplete = coverage.Add(report.Incomplete, coverage.NotTested)
+		report.Problems = append(report.Problems, text)
+	}
 
 	conn, err := net.DialTimeout("tcp", s.Address, s.Timeout)
 	if err != nil {

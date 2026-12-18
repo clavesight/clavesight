@@ -1,6 +1,7 @@
 package netreport
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
@@ -57,6 +58,10 @@ type Server struct {
 	// Verdicts is what the policy says about this report (see
 	// ServerVerdicts). A redirect or QUIC scan has its own.
 	Verdicts *ServerVerdicts `json:"verdicts,omitempty"`
+
+	// Coverage says how much the scan covered. nil in results saved by
+	// earlier versions.
+	Coverage *coverage.Server `json:"coverage"`
 }
 
 // Target says what was scanned.

@@ -26,6 +26,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"io"
 	"net"
@@ -58,6 +59,7 @@ func (s *Scanner) Scan() *oraclereport.Report {
 
 	reply, err := s.exchange()
 	if err != nil {
+		report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
 		report.Problems = append(report.Problems, "the server did not answer like an Oracle listener: "+err.Error())
 		return report
 	}

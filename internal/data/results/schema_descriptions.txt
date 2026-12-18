@@ -72,6 +72,7 @@ https_check: The server's answer to an HTTPS request, including redirects and HT
 https_check_note: A sentence saying why clavesight did or did not make the HTTPS check.
 redirect_scan: The scan of the server this one redirects to.
 quic_scan: The scan of the server's QUIC (HTTP/3) service.
+coverage: How much the scan covered; null in results from older releases.
 
 == netreport.Target: The scanned target.
 host: The host name or address, as you typed it.
@@ -90,6 +91,7 @@ starttls_transcript: The plain-text lines exchanged before TLS began.
 tls: The client's TLS offer.
 ssh: The client's SSH offer.
 ike: The client's IKE offer.
+coverage: How much the scan covered; null in results from older releases.
 
 == netreport.ClientAddress: A client's address.
 ip_address: The client's IP address.
@@ -402,6 +404,7 @@ go_programs: Go programs found by the disk search.
 dotnet_programs: .NET Framework programs with TLS settings of their own.
 java_libraries: Cryptography libraries found inside Java archives.
 disk_search: The disk search's coverage; null if it did not run.
+coverage: How much the scan covered; null in results from older releases.
 
 == hostreport.Machine: The machine clavesight scanned.
 host_name: The machine's name, or the one you gave with -machine.
@@ -959,3 +962,33 @@ keyring: The keyring it is in. {.builtin_trusted_keys|.secondary_trusted_keys|.m
 name: The key's name.
 key_id: The key's identifier.
 algorithm: The key's algorithm.
+
+== coverage.Server: A server scan's coverage.
+complete: Whether the scan finished every check it set out to make.
+incomplete: The reasons the scan did not finish; empty when complete. {blocked|connection failed|no answer|no handshake|not tested|host key not fetched|certificate not read}
+not_looked_at: Parts the scan left out, by choice or by its nature. {https_check|quic_scan|cipher_suites|signature_schemes}
+options: The options that change what the scan looks at.
+
+== coverage.ServerOptions: A server scan's options.
+timeout_seconds: The wait for each connection and reply.
+follow_redirects: Whether -follow-redirects was given.
+redirect_check: The -redirect-check setting. {auto|on|off}
+quic_check: The -quic-check setting. {on|off}
+
+== coverage.Client: A listening client's coverage.
+complete: Whether clavesight read the client's offer in full.
+incomplete: The reasons it did not; empty when complete. {not read in full}
+options: The options that change what clavesight reads.
+
+== coverage.ClientOptions: Listening options.
+timeout_seconds: The wait for each client's messages.
+
+== coverage.Host: A host scan's coverage.
+complete: Whether the scan could read and check everything it tried to.
+incomplete: The reasons it could not; empty when complete. {not administrator|folders not read|programs not seen|settings not read|disks not read|service check failed|service check incomplete|problems}
+not_looked_at: Parts of the report that the scan did not look at. {service_check|running|containers|libraries|vpn|service_settings|disk_encryption|secure_boot|kernel_keys}
+options: The options that change what the scan looks at. See disk_search for the folders.
+
+== coverage.HostOptions: A host scan's options.
+probe_services: Whether -probe-services was given.
+include_caches: Whether -include-caches was given.

@@ -193,6 +193,7 @@ func Scan(options Options) (*netreport.Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	report.Coverage = serverCoverage(report, options) // coverage.go
 	// The redirect and QUIC scans, if any, were judged by their own Scan.
 	report.Verdicts = options.Policy.JudgeServer(report)
 

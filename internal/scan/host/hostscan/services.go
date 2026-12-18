@@ -130,6 +130,8 @@ func containerTargets(root string, report *hostreport.Report) []containerService
 	for _, container := range containers.FindRunning() {
 		processes, err := running.ReadContainer(container.Pid)
 		if err != nil {
+			report.Problems = append(report.Problems, "the services of container "+container.Name+
+				" were not checked: its programs could not be read: "+err.Error())
 			continue
 		}
 		address, shared := running.ContainerAddress(container.Pid)

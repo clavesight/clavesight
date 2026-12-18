@@ -40,6 +40,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"net"
@@ -62,6 +63,9 @@ type Scanner struct {
 
 	// problems collects things that went wrong, for the report.
 	problems []string
+
+	// incomplete says why the scan did not finish (package coverage).
+	incomplete []string
 }
 
 // errNoAnswer means the server did not answer at all.
@@ -95,6 +99,7 @@ func (s *Scanner) Scan() *ikereport.Report {
 		report.IKEv1Detected = enabled
 	}
 
+	report.Incomplete = s.incomplete
 	report.Problems = s.problems
 	if report.Problems == nil {
 		report.Problems = []string{}
@@ -107,6 +112,7 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	// Step 1: is anyone answering in IKEv2? Offer everything we know.
 	response, err := s.send(allProposals(allGroupIDs(), nil), groupForKey(nil))
 	if err != nil {
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 		s.addProblem("no IKEv2 answer: the port may be closed or filtered, or the server may ignore unknown peers (" + err.Error() + ")")
 		return
 	}
@@ -133,6 +139,7 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 			s.addProblem("the server answered in IKEv2 but accepted nothing offered, so no IKEv2 algorithms are listed")
 			return
 		}
+		s.incomplete = coverage.Add(s.incomplete, coverage.NotTested)
 		s.addProblem("the server accepted none of the key exchange groups tested, so its other algorithms could not be tested")
 		return
 	}
@@ -247,6 +254,7 @@ func (s *Scanner) requiresMLKEM(supportedGroups []uint16) *bool {
 			return &yes
 		}
 	}
+	s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 	s.addProblem("could not check whether ML-KEM is required: the offer without it got no clear answer")
 	return nil
 }
@@ -291,6 +299,7 @@ func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) 
 			answer, err = s.send(withPostQuantum(proposals), key)
 		}
 		if err != nil {
+			s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 			s.addProblem("the full offer got no answer: " + err.Error())
 			return
 		}
@@ -302,10 +311,12 @@ func (s *Scanner) realOffer(report *ikereport.Report, supportedGroups []uint16) 
 	}
 
 	if tried == 0 {
+		s.incomplete = coverage.Add(s.incomplete, coverage.NotTested)
 		s.addProblem("could not make a key for any accepted group, so the server's own choice and announced features were not checked")
 		return
 	}
 	if response == nil {
+		s.incomplete = coverage.Add(s.incomplete, coverage.NotTested)
 		s.addProblem("the server did not accept the full offer, so its own choice and announced features were not checked")
 		return
 	}
@@ -572,6 +583,7 @@ func withPostQuantum(proposals []proposal) []proposal {
 func (s *Scanner) acceptsAsGiven(proposals []proposal, offeredGroups []uint16) bool {
 	response, err := s.send(proposals, groupForKey(offeredGroups))
 	if err != nil {
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
 		s.addProblem("some IKEv2 offers got no answer, so results may be incomplete")
 		return false
 	}

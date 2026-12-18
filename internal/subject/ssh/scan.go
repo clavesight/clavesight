@@ -12,6 +12,7 @@ package ssh
 import (
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/sshkey"
 	"io"
@@ -30,6 +31,9 @@ type Scanner struct {
 
 	// problems collects things that went wrong, for the report.
 	problems []string
+
+	// incomplete says why the scan did not finish (package coverage).
+	incomplete []string
 }
 
 // Scan scans the server and returns the report. Problems along the way are
@@ -61,7 +65,9 @@ func (s *Scanner) Scan() *sshreport.Report {
 			// Not certain: something that is not SSH can hang up too.
 			problem += ". The server may be refusing this address. " + sshreport.RefusalAdvice
 		}
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoHandshake)
 		s.addProblem(problem)
+		report.Incomplete = s.incomplete
 		report.Problems = s.problems
 		return report
 	}
@@ -80,6 +86,7 @@ func (s *Scanner) Scan() *sshreport.Report {
 	// Step 2: the host keys themselves.
 	report.HostKeys = s.collectHostKeys(kex.HostKeyAlgorithms)
 
+	report.Incomplete = s.incomplete
 	report.Problems = s.problems
 	if report.Problems == nil {
 		report.Problems = []string{}
@@ -125,6 +132,7 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 
 	for _, algorithm := range algorithms {
 		if !contains(usable, algorithm) {
+			s.incomplete = coverage.Add(s.incomplete, coverage.HostKeyNotFetched)
 			s.addProblem(fmt.Sprintf("host key for algorithm %q not fetched: the SSH library clavesight uses does not support it", algorithm))
 			continue
 		}
@@ -135,6 +143,7 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 			continue
 		}
 		if err != nil {
+			s.incomplete = coverage.Add(s.incomplete, coverage.HostKeyNotFetched)
 			s.addProblem(fmt.Sprintf("could not fetch host key for algorithm %q: %v", algorithm, err))
 			continue
 		}
@@ -155,6 +164,7 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 		}
 	}
 	if len(cutOff) > 0 {
+		s.incomplete = coverage.Add(s.incomplete, coverage.HostKeyNotFetched)
 		s.addProblem("the server dropped the connections made to fetch the host key for " + strings.Join(cutOff, ", ") +
 			", so host keys may be missing from this report (the algorithm lists, from the first connection, are complete). " + sshreport.RefusalAdvice)
 	}

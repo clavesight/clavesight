@@ -26,6 +26,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"net"
 	"slices"
 	"sort"
@@ -108,6 +109,9 @@ type Scanner struct {
 	// try, though the server had answered others (see probeConfirmed).
 	unanswered []string
 
+	// incomplete says why the scan did not finish (package coverage).
+	incomplete []string
+
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
@@ -171,6 +175,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	}
 
 	if !supported[tlsreport.VersionTLS10] && !supported[tlsreport.VersionTLS11] && !supported[tlsreport.VersionTLS12] && !supported[tlsreport.VersionTLS13] && s.blocked == nil {
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoHandshake)
 		if s.Datagram {
 			s.addProblem("the server did not accept any DTLS handshake: nothing may be listening on this UDP port, " +
 				"or it is not a DTLS server, or a firewall is dropping the packets, or it is a VPN server that answers only clients that have already logged in (ocserv does)")
@@ -199,6 +204,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		supported[tlsreport.VersionTLS12] || supported[tlsreport.VersionTLS13]) {
 		// Nothing more to learn: every later step would fail the same way,
 		// each after a wait. The caller may go on from what the server said.
+		report.Incomplete = coverage.Add(s.incomplete, coverage.NoHandshake)
 		report.PlainTextStart = s.plainStart
 		report.AnsweredWithAlert = s.sawAlert
 		report.Problems = s.problems
@@ -251,6 +257,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	if supported[tlsreport.VersionTLS13] {
 		report.SignatureSchemes.TLS13 = s.scanTLS13SignatureSchemes()
 		if len(report.SignatureSchemes.TLS13) == 0 && s.blocked == nil {
+			s.incomplete = coverage.Add(s.incomplete, coverage.NotTested)
 			s.addProblem("TLS 1.3 signature schemes could not be determined: the server would not complete a ServerHello " +
 				"using x25519, P-256, P-384 or P-521 key exchange")
 		}
@@ -305,6 +312,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		message := "standard TLS connection failed"
 		if len(report.Certificates) == 0 {
 			message += ", so no certificate is included"
+			s.incomplete = coverage.Add(s.incomplete, coverage.CertificateNotRead)
 		}
 		s.addProblem(message + ": " + err.Error())
 	}
@@ -325,6 +333,17 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		s.addProblem(tlsreport.UnansweredPostQuantum + " (" + strings.Join(s.unanswered, ", ") +
 			" got no answer, though the server answered other offers; its result may be incomplete)")
 	}
+	// DTLS 1.3 certificates are encrypted.
+	if s.Datagram && len(report.Certificates) == 0 && supported[tlsreport.VersionTLS13] {
+		s.incomplete = coverage.Add(s.incomplete, coverage.CertificateNotRead)
+	}
+	if len(s.unanswered) > 0 {
+		s.incomplete = coverage.Add(s.incomplete, coverage.NoAnswer)
+	}
+	if s.blocked != nil {
+		s.incomplete = coverage.Add(s.incomplete, coverage.Blocked)
+	}
+	report.Incomplete = s.incomplete
 	report.AnsweredWithAlert = s.sawAlert
 	report.Problems = s.problems
 	if report.Problems == nil {
@@ -1105,6 +1124,7 @@ func (s *Scanner) probeOnce(options clientHelloOptions) (*serverResponse, error)
 	conn, err := s.connect()
 	if err != nil {
 		if s.blocked == nil { // a block has already been reported
+			s.incomplete = coverage.Add(s.incomplete, coverage.ConnectionFailed)
 			s.addProblem("connection failed during scan (results may be incomplete): " + err.Error())
 		}
 		return nil, &transportError{err}
@@ -1121,6 +1141,7 @@ func (s *Scanner) probeOnce(options clientHelloOptions) (*serverResponse, error)
 		}
 		// The offer was not even sent: that says nothing about whether the
 		// server would have accepted it.
+		s.incomplete = coverage.Add(s.incomplete, coverage.ConnectionFailed)
 		s.addProblem("connection failed during scan (results may be incomplete): " + err.Error())
 		return nil, &transportError{err}
 	}

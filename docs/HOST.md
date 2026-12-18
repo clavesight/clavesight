@@ -1431,8 +1431,8 @@ dozens. A TLS service says nothing first, so clavesight waits up to two
 seconds for each such port.
 
 SSH is left to the SSH server's settings. Services that listen only on
-`127.0.0.1` or `::1`, UDP services, and programs running in containers (other
-than through a published port) are not checked.
+`127.0.0.1` or `::1`, and UDP services, are not checked. Nor, in a running
+container, is a port open to the container alone.
 
 A setting that rules ML-KEM out is named after the cause, where clavesight
 reads that service's settings (next section).

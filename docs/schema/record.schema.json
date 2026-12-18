@@ -214,6 +214,207 @@
       ],
       "type": "object"
     },
+    "coverage.Client": {
+      "description": "A listening client's coverage.",
+      "properties": {
+        "complete": {
+          "description": "Whether clavesight read the client's offer in full.",
+          "type": "boolean"
+        },
+        "incomplete": {
+          "description": "The reasons it did not; empty when complete.",
+          "items": {
+            "examples": [
+              "not read in full"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/coverage.ClientOptions",
+          "description": "The options that change what clavesight reads."
+        }
+      },
+      "required": [
+        "complete",
+        "incomplete",
+        "options"
+      ],
+      "type": "object"
+    },
+    "coverage.ClientOptions": {
+      "description": "Listening options.",
+      "properties": {
+        "timeout_seconds": {
+          "description": "The wait for each client's messages.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "timeout_seconds"
+      ],
+      "type": "object"
+    },
+    "coverage.Host": {
+      "description": "A host scan's coverage.",
+      "properties": {
+        "complete": {
+          "description": "Whether the scan could read and check everything it tried to.",
+          "type": "boolean"
+        },
+        "incomplete": {
+          "description": "The reasons it could not; empty when complete.",
+          "items": {
+            "examples": [
+              "not administrator",
+              "folders not read",
+              "programs not seen",
+              "settings not read",
+              "disks not read",
+              "service check failed",
+              "service check incomplete",
+              "problems"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_looked_at": {
+          "description": "Parts of the report that the scan did not look at.",
+          "items": {
+            "examples": [
+              "service_check",
+              "running",
+              "containers",
+              "libraries",
+              "vpn",
+              "service_settings",
+              "disk_encryption",
+              "secure_boot",
+              "kernel_keys"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/coverage.HostOptions",
+          "description": "The options that change what the scan looks at. See disk_search for the folders."
+        }
+      },
+      "required": [
+        "complete",
+        "incomplete",
+        "not_looked_at",
+        "options"
+      ],
+      "type": "object"
+    },
+    "coverage.HostOptions": {
+      "description": "A host scan's options.",
+      "properties": {
+        "include_caches": {
+          "description": "Whether -include-caches was given.",
+          "type": "boolean"
+        },
+        "probe_services": {
+          "description": "Whether -probe-services was given.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "include_caches",
+        "probe_services"
+      ],
+      "type": "object"
+    },
+    "coverage.Server": {
+      "description": "A server scan's coverage.",
+      "properties": {
+        "complete": {
+          "description": "Whether the scan finished every check it set out to make.",
+          "type": "boolean"
+        },
+        "incomplete": {
+          "description": "The reasons the scan did not finish; empty when complete.",
+          "items": {
+            "examples": [
+              "blocked",
+              "connection failed",
+              "no answer",
+              "no handshake",
+              "not tested",
+              "host key not fetched",
+              "certificate not read"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_looked_at": {
+          "description": "Parts the scan left out, by choice or by its nature.",
+          "items": {
+            "examples": [
+              "https_check",
+              "quic_scan",
+              "cipher_suites",
+              "signature_schemes"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/coverage.ServerOptions",
+          "description": "The options that change what the scan looks at."
+        }
+      },
+      "required": [
+        "complete",
+        "incomplete",
+        "not_looked_at",
+        "options"
+      ],
+      "type": "object"
+    },
+    "coverage.ServerOptions": {
+      "description": "A server scan's options.",
+      "properties": {
+        "follow_redirects": {
+          "description": "Whether -follow-redirects was given.",
+          "type": "boolean"
+        },
+        "quic_check": {
+          "description": "The -quic-check setting.",
+          "examples": [
+            "on",
+            "off"
+          ],
+          "type": "string"
+        },
+        "redirect_check": {
+          "description": "The -redirect-check setting.",
+          "examples": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "description": "The wait for each connection and reply.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "follow_redirects",
+        "quic_check",
+        "redirect_check",
+        "timeout_seconds"
+      ],
+      "type": "object"
+    },
     "hostreport.Algorithm": {
       "description": "An algorithm named in a setting.",
       "properties": {
@@ -2282,6 +2483,17 @@
           },
           "type": "array"
         },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/coverage.Host"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How much the scan covered; null in results from older releases."
+        },
         "crypto_policy": {
           "anyOf": [
             {
@@ -2609,6 +2821,7 @@
         "certificate_files_left_out",
         "certificates",
         "container_folders",
+        "coverage",
         "crypto_policy",
         "disk_encryption",
         "disk_search",
@@ -4685,6 +4898,17 @@
           "format": "date-time",
           "type": "string"
         },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/coverage.Client"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How much the scan covered; null in results from older releases."
+        },
         "ike": {
           "anyOf": [
             {
@@ -4784,6 +5008,7 @@
       "required": [
         "client",
         "connected_at",
+        "coverage",
         "ike",
         "listening_on",
         "mode",
@@ -4821,6 +5046,17 @@
     "netreport.Server": {
       "description": "A scan of one server over the network.",
       "properties": {
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/coverage.Server"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How much the scan covered; null in results from older releases."
+        },
         "https_check": {
           "anyOf": [
             {
@@ -4995,6 +5231,7 @@
         }
       },
       "required": [
+        "coverage",
         "https_check",
         "ike",
         "oracle",

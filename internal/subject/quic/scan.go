@@ -28,6 +28,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"net"
 	"slices"
 	"strings"
@@ -90,6 +91,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 	endpoint, err := quic.Listen("udp", ":0", nil)
 	if err != nil {
 		report := tlsscan.NewTLS13Report(s.ServerName, false)
+		report.Incomplete = coverage.Add(report.Incomplete, coverage.ConnectionFailed)
 		report.Problems = append(report.Problems, "could not open a UDP port: "+err.Error())
 		return report
 	}
@@ -110,8 +112,10 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		report := tlsscan.NewTLS13Report(s.ServerName, false)
 		if errors.Is(err, context.DeadlineExceeded) {
 			s.NoAnswer = true
+			report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
 			report.Problems = append(report.Problems, "no QUIC answer: the server may not offer QUIC on this port, or UDP may be blocked on the way")
 		} else {
+			report.Incomplete = coverage.Add(report.Incomplete, coverage.NoHandshake)
 			problem := "the server answered but the QUIC handshake failed: " + err.Error()
 			if s.ServerName == "" {
 				problem += ". Many servers need a host name: give it with -sni"
@@ -165,10 +169,12 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		}
 	}
 	if len(unansweredPostQuantum) > 0 {
+		report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
 		report.Problems = append(report.Problems, tlsreport.UnansweredPostQuantum+" ("+strings.Join(unansweredPostQuantum, ", ")+
 			"), so they may or may not be supported. These offers need two packets: a server or firewall may be mishandling them, which real clients would meet too")
 	}
 	if len(unanswered) > 0 {
+		report.Incomplete = coverage.Add(report.Incomplete, coverage.NoAnswer)
 		report.Problems = append(report.Problems, "no answer to the offers of "+strings.Join(unanswered, ", ")+", so they may or may not be supported")
 	}
 

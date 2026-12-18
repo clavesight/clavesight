@@ -1,6 +1,7 @@
 package hostreport
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"slices"
 	"strings"
@@ -163,6 +164,10 @@ type Report struct {
 	// stops the scan.
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
+
+	// Coverage says how much the scan covered. nil in results saved by
+	// earlier versions.
+	Coverage *coverage.Host `json:"coverage"`
 }
 
 // Machine describes the scanned machine.

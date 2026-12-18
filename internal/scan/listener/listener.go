@@ -31,6 +31,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/util/crash"
 	"net"
@@ -232,6 +233,7 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 		})
 		if fault != nil {
 			report = faultReport(listener.Addr().String(), conn.RemoteAddr(), options.Policy, fault)
+			report.Coverage = clientCoverage(report, options.Timeout)
 		}
 		conn.Close()
 		if err := handle(report); err != nil {
@@ -267,6 +269,8 @@ func faultReport(listeningOn string, client net.Addr, securityPolicy *policy.Pol
 // handleClient reads one client and builds its report.
 func handleClient(conn net.Conn, listeningOn string, listeningPort string, options Options) *netreport.Client {
 	report := newReport(listeningOn, conn.RemoteAddr(), options.Policy)
+	// Whichever way this returns, say how much was read.
+	defer func() { report.Coverage = clientCoverage(report, options.Timeout) }()
 
 	// One buffered reader for everything, so the bytes looked at to
 	// detect the protocol are still there for the protocol package.
@@ -447,6 +451,7 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		var reply []byte
 		if fault := crash.Catch(func() { reply = listener.ReadDatagram(report, datagram) }); fault != nil {
 			report = faultReport(conn.LocalAddr().String(), client, options.Policy, fault)
+			report.Coverage = clientCoverage(report, options.Timeout)
 			report.Protocol, report.ProtocolDetection = listener.Name(), how
 		}
 		if reply != nil {
@@ -457,6 +462,7 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		}
 		answered[conversation] = reply
 
+		report.Coverage = clientCoverage(report, options.Timeout)
 		report.Verdicts = options.Policy.JudgeClient(report)
 		handled++
 		if err := handle(report); err != nil {
@@ -471,4 +477,25 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 // file (clavesight -check-policy).
 func Judge(report *netreport.Client, pol *policy.Policy) {
 	report.Verdicts = pol.JudgeClient(report)
+}
+
+// clientCoverage says whether a client's offer was read in full: it was not
+// if anything went wrong while reading it.
+func clientCoverage(report *netreport.Client, timeout time.Duration) *coverage.Client {
+	problems := len(report.Problems)
+	if report.TLS != nil {
+		problems += len(report.TLS.Problems)
+	}
+	if report.SSH != nil {
+		problems += len(report.SSH.Problems)
+	}
+	if report.IKE != nil {
+		problems += len(report.IKE.Problems)
+	}
+	c := &coverage.Client{Complete: problems == 0, Incomplete: []string{},
+		Options: coverage.ClientOptions{TimeoutSeconds: timeout.Seconds()}}
+	if problems > 0 {
+		c.Incomplete = append(c.Incomplete, coverage.NotReadInFull)
+	}
+	return c
 }

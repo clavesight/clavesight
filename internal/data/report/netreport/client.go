@@ -1,6 +1,7 @@
 package netreport
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
@@ -35,6 +36,10 @@ type Client struct {
 	// Verdicts is what the policy says about this report (see
 	// ClientVerdicts).
 	Verdicts *ClientVerdicts `json:"verdicts,omitempty"`
+
+	// Coverage says how much the scan covered. nil in results saved by
+	// earlier versions.
+	Coverage *coverage.Client `json:"coverage"`
 }
 
 // ClientAddress says where a connection came from.

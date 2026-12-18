@@ -21,11 +21,12 @@ used day to day is in [REPORTS.md](REPORTS.md#the-results-file-and-the-environme
 1. [The shape of the file](#the-shape-of-the-file)
 2. [The four kinds of record](#the-four-kinds-of-record)
 3. [How values are written](#how-values-are-written)
-4. [The formal schema](#the-formal-schema)
-5. [The principles](#the-principles)
-6. [Changes over time](#changes-over-time)
-7. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
-8. [Open points](#open-points)
+4. [How much a scan covered](#how-much-a-scan-covered)
+5. [The formal schema](#the-formal-schema)
+6. [The principles](#the-principles)
+7. [Changes over time](#changes-over-time)
+8. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
+9. [Open points](#open-points)
 
 ---
 
@@ -125,6 +126,33 @@ that the scan looked and FIPS mode is off; `"fips_mode":null` says that it
 could not tell. A program should not treat the two alike.
 
 Every field name is lower case with underscores.
+
+---
+
+## How much a scan covered
+
+An empty list can mean that a scan found nothing, or that it never looked. To
+tell the two apart, each server, client and host report has a `coverage`
+object:
+
+| Field | What it holds |
+| --- | --- |
+| `complete` | `true` if nothing stopped the scan from checking what it set out to check |
+| `incomplete` | why not, in fixed words such as `"no answer"`, `"blocked"` or `"not administrator"` |
+| `not_looked_at` | parts left out, such as `"service_check"` when you did not use `-probe-services` (not for clients) |
+| `options` | the options that change what a scan looks at, such as the timeout |
+
+The report's `problems` and `notes` still explain, in sentences, what
+happened. A `complete` scan can have problems of its own to report.
+
+A few things to keep in mind:
+
+- **A host scan run without administrator (root) rights is never complete.**
+- **`complete` is about this scan's own checks.** Some things are never
+  checked, such as SSL 2.0 and SSL 3.0.
+- **A redirect or QUIC scan** inside a server report has its own `coverage`.
+- **An `error` record** has none: the scan did not happen.
+- **Records from older releases** have `"coverage": null`, or no such field.
 
 ---
 

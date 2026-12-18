@@ -54,6 +54,10 @@ type Report struct {
 
 	Notes    []string `json:"notes"`
 	Problems []string `json:"problems"`
+
+	// Incomplete says why this scan did not finish (package coverage); it is
+	// gathered into the server report's Coverage.
+	Incomplete []string `json:"-"`
 }
 
 // RequiresPostQuantum is true only if the scan showed that the server
