@@ -34,7 +34,7 @@ CLAVESIGHT REPORT
 Target:     example.com port 443 (IP address 192.0.2.10)
 Service:    HTTPS (TLS)
 Scanned:    2026-12-06 16:24:19 UTC, took 2.2 seconds
-Policy:     clavesight built-in policy, version 2026-12-16 (built-in)
+Policy:     clavesight built-in policy, version 2026-12-18 (built-in)
 
 COMPLIANT FINDINGS
 ------------------
