@@ -42,7 +42,9 @@
 //     in London and 10.0.0.5 in Leeds are different servers, even when the
 //     same laptop scans both. Only the person scanning knows which network
 //     they are on, so they can say with -site (or site= in a targets
-//     file). When a record has a site, it is part of the key.
+//     file). When a record has a site, it is part of the key. Without one,
+//     a name or address of one network only (ownNetworkOnly: "web01",
+//     10.0.0.5) is told apart by the machine that scanned instead.
 package results
 
 import (
@@ -53,6 +55,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"reflect"
 	"sort"
@@ -505,7 +508,7 @@ func ServerKey(record Record) string {
 	if report.Protocol == netreport.ProtocolDTLS {
 		key += "/dtls"
 	}
-	return key + placeKey(IsLocal(report.Target.Host), record)
+	return key + placeKey(needsMachine(report.Target.Host, record), record)
 }
 
 // ClientKey identifies a client: its IP address, the address it connected
@@ -547,13 +550,14 @@ func HostLabel(record Record) string {
 
 // targetKey identifies a target for matching failures with successes. It
 // uses the host as given, so a server scanned and a failure of the same
-// host and port (at the same site and, if local, machine) match.
+// host and port (at the same site and machine, see needsMachine) match.
 func targetKey(host, port string, record Record) string {
-	return strings.ToLower(host) + " " + port + placeKey(IsLocal(host), record)
+	return strings.ToLower(host) + " " + port + placeKey(needsMachine(host, record), record)
 }
 
 // placeKey is the part of a key that says where: the site, if one was
-// given, and the machine, if withMachine (local targets and clients).
+// given, and the machine, if withMachine (see needsMachine; and always for
+// clients and hosts).
 func placeKey(withMachine bool, record Record) string {
 	key := ""
 	if record.Site != "" {
@@ -609,13 +613,13 @@ func ClientLabel(record Record) string {
 }
 
 // where is the readable form of placeKey for a server: " at <site>" and,
-// for a local target, " on <machine>".
+// where the machine is part of the key, " on <machine>".
 func where(host string, record Record) string {
 	text := ""
 	if record.Site != "" {
 		text += " at " + record.Site
 	}
-	if IsLocal(host) {
+	if needsMachine(host, record) {
 		text += " on " + machineName(record)
 	}
 	return text
@@ -630,6 +634,33 @@ func machineName(record Record) string {
 		return "machine " + record.MachineID
 	}
 	return "an unknown machine"
+}
+
+// needsMachine says whether a server is only known by the machine that
+// scanned it as well as by its host: always for the machine itself
+// (IsLocal), and for a name or address of one network unless the site says
+// which network that was.
+func needsMachine(host string, record Record) bool {
+	return IsLocal(host) || record.Site == "" && ownNetworkOnly(host)
+}
+
+// sharedAddresses are the addresses that providers, and VPNs such as
+// Tailscale, reuse behind their own gateways (RFC 6598).
+var sharedAddresses = netip.MustParsePrefix("100.64.0.0/10")
+
+// ownNetworkOnly says whether a host means something only on the network it
+// is used on, so that two networks can each have their own: a name with no
+// dot ("web01"), a ".local" name, or a private, link-local or shared
+// address. It goes by the host as typed: a full name that leads to a
+// private address is still one name everywhere.
+func ownNetworkOnly(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	// An IPv6 address may name its interface ("fe80::1%eth0").
+	if address, err := netip.ParseAddr(host); err == nil {
+		address = address.Unmap()
+		return address.IsPrivate() || address.IsLinkLocalUnicast() || sharedAddresses.Contains(address.WithZone(""))
+	}
+	return !strings.Contains(host, ".") || strings.HasSuffix(host, ".local")
 }
 
 // IsLocal says whether a host always means the machine doing the scan:

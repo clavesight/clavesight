@@ -41,11 +41,12 @@ type releaseAnswers struct {
 // made on the AlmaLinux test machine with the same scans: its own SSH
 // server, the Windows test machine's HTTPS server, a port with nothing
 // listening, a TLS client (curl) in listening mode, and a host scan
-// limited to /etc.
+// limited to /etc. The addresses are private and no site was given, so each
+// server is named with the machine that scanned it.
 var sameScansAsV010 = releaseAnswers{
 	servers: map[string]string{
-		"172.28.135.60:443": estate.Yes,
-		"172.28.135.80:22":  estate.Yes,
+		"172.28.135.60:443 on localhost.localdomain": estate.Yes,
+		"172.28.135.80:22 on localhost.localdomain":  estate.Yes,
 	},
 	machines: map[string]string{"localhost.localdomain": estate.Yes},
 	clients:  map[string]string{"client 127.0.0.1 of localhost.localdomain": estate.Yes},
@@ -60,9 +61,9 @@ var sameScansAsV010 = releaseAnswers{
 // name. The machine also has VPN settings by now, only some of them ready.
 var scansOfV050 = releaseAnswers{
 	servers: map[string]string{
-		"172.28.135.60:443":                       estate.Yes,
-		"172.28.135.60:443, QUIC on UDP port 443": estate.Unknown,
-		"172.28.135.80:22":                        estate.Yes,
+		"172.28.135.60:443 on localhost.localdomain":                       estate.Yes,
+		"172.28.135.60:443 on localhost.localdomain, QUIC on UDP port 443": estate.Unknown,
+		"172.28.135.80:22 on localhost.localdomain":                        estate.Yes,
 	},
 	machines: map[string]string{"localhost.localdomain": estate.Partly},
 	clients:  sameScansAsV010.clients,

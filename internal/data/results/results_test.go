@@ -414,3 +414,34 @@ func TestRecordAndRunIDs(t *testing.T) {
 		t.Errorf("read back %q and %q", read[0].RecordID, read[0].RunID)
 	}
 }
+
+// TestLocalNamesAndPrivateAddresses: a host that means something only on its
+// own network is told apart by the scanning machine, or by the site if one
+// was given; a public one is the same server from anywhere.
+func TestLocalNamesAndPrivateAddresses(t *testing.T) {
+	key := func(host, machine, site string) string {
+		return ServerKey(Record{MachineID: machine, Site: site,
+			Server: &netreport.Server{Target: netreport.Target{Host: host, Port: scalar.ParsePort("443")}}})
+	}
+	for _, host := range []string{"web01", "WEB01.", "web01.local", "10.0.0.5", "172.16.1.1", "192.168.1.1",
+		"169.254.1.1", "100.64.0.10", "fd00::1", "fe80::1%eth0", "::ffff:10.0.0.5"} {
+		if key(host, "a", "") == key(host, "b", "") {
+			t.Errorf("%s: two machines' scans are one server", host)
+		}
+		if key(host, "a", "london") != key(host, "b", "london") {
+			t.Errorf("%s: two machines' scans at one site are two servers", host)
+		}
+		if key(host, "a", "london") == key(host, "a", "leeds") {
+			t.Errorf("%s: two sites are one server", host)
+		}
+	}
+	for _, host := range []string{"www.example.com", "example.com.", "8.8.8.8", "100.128.0.1", "2001:db8::1"} {
+		if key(host, "a", "") != key(host, "b", "") {
+			t.Errorf("%s: two machines' scans are two servers", host)
+		}
+	}
+	// The machine itself stays the machine itself, whatever the site.
+	if key("localhost", "a", "london") == key("localhost", "b", "london") {
+		t.Error("localhost on two machines is one server")
+	}
+}

@@ -257,10 +257,16 @@ hash of it is saved, so a CBOM never reveals the real value. Cloned
 virtual machines can share an ID; give each one a name with
 `-machine lab-vm-3`.
 
-**Private addresses are reused between sites.** `10.0.0.5` in London and
-`10.0.0.5` in Leeds are different servers, even if the same laptop scans
-both. clavesight cannot tell which network it is on, so you name it with
-`-site` (or `site=` on a line of a targets file):
+**Private addresses and short names are reused between sites.** `10.0.0.5`
+in London and `10.0.0.5` in Leeds are different servers, and so are two
+machines each called `web01`. clavesight cannot tell which network it is on,
+so without a site it keeps the results of each scanning machine apart: for
+private, link-local and shared (100.64.0.0/10) addresses, names with no dot,
+and `.local` names. A report then names the machine, as in
+`10.0.0.5:443 on laptop1`.
+
+Name the network with `-site` (or `site=` on a line of a targets file), and
+scans from every machine at that site are put together:
 
 ```sh
 clavesight -site london -targets london.txt -save results.jsonl
