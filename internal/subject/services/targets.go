@@ -18,6 +18,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 const (
@@ -73,7 +74,7 @@ type listener struct {
 }
 
 // Targets lists the listening ports, saying which to connect to and how.
-func (Subject) Targets(processes processreport.Result) []hostreport.Service {
+func (Subject) Targets(processes processreport.Result) []subject.ProbeTarget {
 	ports := map[int]*listener{}
 	add := func(port int, address, program, path, application, home string) {
 		l := ports[port]
@@ -109,7 +110,7 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 		numbers = append(numbers, port)
 	}
 	sort.Ints(numbers)
-	targets := []hostreport.Service{}
+	targets := []subject.ProbeTarget{}
 	for _, port := range numbers {
 		l := ports[port]
 		if port == 22 || slices.ContainsFunc(l.programs, isSSHServer) {
@@ -120,7 +121,8 @@ func (Subject) Targets(processes processreport.Result) []hostreport.Service {
 			address = "127.0.0.1"
 		}
 		sort.Strings(l.programs)
-		target := hostreport.Service{Port: port, Transport: netreport.TransportTCP, Address: address, Programs: l.programs, Application: l.application, Home: l.home}
+		target := subject.ProbeTarget{Home: l.home, ReportService: hostreport.Service{
+			Port: port, Transport: netreport.TransportTCP, Address: address, Programs: l.programs, Application: l.application}}
 		// Its own server on loopback is safe to probe (see isMySQL).
 		target.IsMySQLServer = slices.ContainsFunc(l.programs, isMySQL) && net.ParseIP(address).IsLoopback()
 		switch protocol, known := portProtocols[port]; {

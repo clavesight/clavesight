@@ -41,15 +41,16 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	}
 	check := &hostreport.ServiceCheck{Services: []hostreport.Service{}}
 	roots := []string{}
-	add := func(found []hostreport.Service, container, folder string) {
+	targets := []subject.ProbeTarget{}
+	add := func(found []subject.ProbeTarget, container, folder string) {
 		for _, service := range found {
-			if container != "" && slices.ContainsFunc(check.Services, func(other hostreport.Service) bool {
+			if container != "" && slices.ContainsFunc(targets, func(other subject.ProbeTarget) bool {
 				return other.Address == service.Address && other.Port == service.Port
 			}) {
 				continue // a container on this machine's network: already there
 			}
 			service.Container = container
-			check.Services = append(check.Services, service)
+			targets = append(targets, service)
 			roots = append(roots, folder)
 		}
 	}
@@ -59,18 +60,18 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	}
 	// Each folder's names are read once.
 	names := map[string]map[int]*serviceconf.WebPort{}
-	for i := range check.Services {
-		service := &check.Services[i]
+	for i := range targets {
+		service := &targets[i]
 		if service.NotChecked != "" {
 			continue
 		}
 		if names[roots[i]+"|"+service.Container] == nil {
 			names[roots[i]+"|"+service.Container] = webNames(roots[i], report.Certificates, service.Container, map[string][]string{
-				"Tomcat":      javaHomes(check.Services, roots, roots[i], service.Container, "Tomcat"),
-				"Jetty":       javaHomes(check.Services, roots, roots[i], service.Container, "Jetty"),
-				"WildFly":     javaHomes(check.Services, roots, roots[i], service.Container, "WildFly"),
-				"Spring Boot": javaHomes(check.Services, roots, roots[i], service.Container, "Spring Boot"),
-				"Quarkus":     javaHomes(check.Services, roots, roots[i], service.Container, "Quarkus"),
+				"Tomcat":      javaHomes(targets, roots, roots[i], service.Container, "Tomcat"),
+				"Jetty":       javaHomes(targets, roots, roots[i], service.Container, "Jetty"),
+				"WildFly":     javaHomes(targets, roots, roots[i], service.Container, "WildFly"),
+				"Spring Boot": javaHomes(targets, roots, roots[i], service.Container, "Spring Boot"),
+				"Quarkus":     javaHomes(targets, roots, roots[i], service.Container, "Quarkus"),
 			})
 		}
 		refused := probeService(service, report.Machine.HostName, pol)
@@ -79,12 +80,15 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 			probeSites(service, web.Names, report.Machine.HostName, refused, pol)
 		}
 	}
+	for _, target := range targets {
+		check.Services = append(check.Services, target.ReportService)
+	}
 	report.ServiceCheck = check
 }
 
 // javaHomes lists the folders the servers of one kind ("Tomcat", "Jetty")
 // among the services were started with, for one root and container.
-func javaHomes(services []hostreport.Service, roots []string, root, container, application string) []string {
+func javaHomes(services []subject.ProbeTarget, roots []string, root, container, application string) []string {
 	homes := []string{}
 	for i, service := range services {
 		if service.Application == application && service.Home != "" && roots[i] == root && service.Container == container &&
@@ -96,8 +100,8 @@ func javaHomes(services []hostreport.Service, roots []string, root, container, a
 }
 
 // targetsOf asks the subjects which of the programs' ports to connect to.
-func targetsOf(processes processreport.Result) []hostreport.Service {
-	found := []hostreport.Service{}
+func targetsOf(processes processreport.Result) []subject.ProbeTarget {
+	found := []subject.ProbeTarget{}
 	for _, s := range subjects.Hosts {
 		if probing, ok := s.(subject.Probing); ok {
 			found = append(found, probing.Targets(processes)...)
@@ -111,7 +115,7 @@ func targetsOf(processes processreport.Result) []hostreport.Service {
 type containerServices struct {
 	name     string
 	root     string
-	services []hostreport.Service
+	services []subject.ProbeTarget
 }
 
 // containerTargets finds the services in the running containers (the
@@ -223,7 +227,7 @@ func webNames(root string, certificates []hostreport.MachineCertificate, contain
 // refused is set: the first name that is answered takes the default's place,
 // and the others are compared with it. A port that did not answer for any
 // other reason, such as one that does not speak TLS, is left alone.
-func probeSites(service *hostreport.Service, names []string, already string, refused bool, pol *policy.Policy) {
+func probeSites(service *subject.ProbeTarget, names []string, already string, refused bool, pol *policy.Policy) {
 	if service.TLS == nil && !refused {
 		return
 	}
@@ -272,7 +276,7 @@ func sameAnswer(a, b *tlsreport.Report) bool {
 // name first, as some servers answer only to a name, and if that gets
 // nowhere the scan is made again without one. refused says the port did not
 // answer either way (as opposed to answering, or not being TLS).
-func probeService(service *hostreport.Service, hostName string, pol *policy.Policy) (refused bool) {
+func probeService(service *subject.ProbeTarget, hostName string, pol *policy.Policy) (refused bool) {
 	// failure is why the first attempt got nowhere: the second, without a
 	// name, can fail only because it has none.
 	var failure string
@@ -291,7 +295,7 @@ func probeService(service *hostreport.Service, hostName string, pol *policy.Poli
 
 // probeNamed scans one port with one server name, and records what it
 // accepted or why not.
-func probeNamed(service *hostreport.Service, name string, pol *policy.Policy) {
+func probeNamed(service *subject.ProbeTarget, name string, pol *policy.Policy) {
 	if done, why := attempt(service, name, pol); !done {
 		service.NotChecked = why
 	}
@@ -300,7 +304,7 @@ func probeNamed(service *hostreport.Service, name string, pol *policy.Policy) {
 // attempt scans the port once with the given server name. It says whether
 // that settled the matter (the service's result, or NotChecked, is set), and
 // if not, why the attempt failed.
-func attempt(service *hostreport.Service, name string, pol *policy.Policy) (done bool, failure string) {
+func attempt(service *subject.ProbeTarget, name string, pol *policy.Policy) (done bool, failure string) {
 	result, err := scanner.Scan(scanner.Options{
 		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: service.Protocol, ServerName: name,
 		Timeout: probeTimeout, Policy: pol,

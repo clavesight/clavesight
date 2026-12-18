@@ -25,7 +25,7 @@ func ReadsFolders() bool {
 // Collect finds the libraries in the system's library folders, then reads the
 // openssl.cnf of each OpenSSL among them. The machine's FIPS mode must be in
 // the report already.
-func (Finder) Collect(report *hostreport.Report, root string) {
+func (Finder) Collect(report *hostreport.Report, root string, work subject.Workspace) {
 	if !ReadsFolders() {
 		report.Notes = append(report.Notes, fmt.Sprintf(
 			"The system's library folders are only searched on Linux, FreeBSD and Windows so far, not on %s (the disk search covers every system).", runtime.GOOS))
@@ -44,42 +44,59 @@ func (Finder) Collect(report *hostreport.Report, root string) {
 			Primitives:      f.Primitives,
 			ProviderFolder:  f.ModulesDir,
 			FollowsFIPSMode: f.FollowsFIPSMode,
-			OpenSSLDir:      f.OpenSSLDir,
 		})
 	}
-	readOpenSSLConfigs(report, root)
+	openSSL := groupByFolder(found)
+	work.Keep(openSSLKey, openSSL)
+	readOpenSSLConfigs(report, root, openSSL)
 }
 
-// OpenSSLFolders lists the OPENSSLDIR folders of the OpenSSL and LibreSSL
-// found in the library folders, and the libraries that use each, in the order
-// found.
-func OpenSSLFolders(report *hostreport.Report) (folders []string, users map[string][]string) {
-	folders, users = []string{}, map[string][]string{}
-	for _, library := range report.Libraries {
-		if library.OpenSSLDir == "" { // OpenSSL and LibreSSL
+// openSSLKey is where Collect leaves the OpenSSL folders in the scan's
+// workspace.
+const openSSLKey = "openssl-folders"
+
+// openSSLFolders are the OPENSSLDIR folders of the OpenSSL and LibreSSL in
+// the library folders: where each keeps its openssl.cnf and trusted
+// certificates.
+type openSSLFolders struct {
+	folders []string            // in the order found
+	users   map[string][]string // the libraries that use each
+
+	// followsFIPS marks the folders used by an OpenSSL that loads the FIPS
+	// provider itself in FIPS mode.
+	followsFIPS map[string]bool
+}
+
+// groupByFolder groups the libraries that have such a folder by it. Several
+// versions often share one.
+func groupByFolder(found []libfiles.Found) openSSLFolders {
+	o := openSSLFolders{folders: []string{}, users: map[string][]string{}, followsFIPS: map[string]bool{}}
+	for _, library := range found {
+		dir := library.OpenSSLDir
+		if dir == "" { // not OpenSSL or LibreSSL
 			continue
 		}
-		if users[library.OpenSSLDir] == nil {
-			folders = append(folders, library.OpenSSLDir)
+		if o.users[dir] == nil {
+			o.folders = append(o.folders, dir)
 		}
-		users[library.OpenSSLDir] = append(users[library.OpenSSLDir], library.Path)
+		o.users[dir] = append(o.users[dir], library.Path)
+		if library.FollowsFIPSMode {
+			o.followsFIPS[dir] = true
+		}
 	}
-	return folders, users
+	return o
 }
 
-// readOpenSSLConfigs reads the openssl.cnf in each OpenSSL folder. Each
-// OpenSSL names the folder of its openssl.cnf; several versions often share
-// one.
-func readOpenSSLConfigs(report *hostreport.Report, root string) {
-	folders, users := OpenSSLFolders(report)
-	// followsFIPS notes the folders used by an OpenSSL that loads the FIPS
-	// provider itself in FIPS mode.
-	followsFIPS := map[string]bool{}
-	for _, library := range report.Libraries {
-		if library.OpenSSLDir != "" && library.FollowsFIPSMode {
-			followsFIPS[library.OpenSSLDir] = true
-		}
-	}
+// OpenSSLFolders gives what Collect found: the OPENSSLDIR folders, and the
+// libraries that use each. Both are empty if no library folder was searched.
+func OpenSSLFolders(work subject.Workspace) (folders []string, users map[string][]string) {
+	kept, _ := work.Kept(openSSLKey).(openSSLFolders)
+	return kept.folders, kept.users
+}
+
+// readOpenSSLConfigs reads the openssl.cnf in each OpenSSL folder.
+func readOpenSSLConfigs(report *hostreport.Report, root string, openSSL openSSLFolders) {
+	folders, users, followsFIPS := openSSL.folders, openSSL.users, openSSL.followsFIPS
 	for _, folder := range folders {
 		config, err := sysconfig.ReadOpenSSLConfig(root, folder)
 		if err != nil {
@@ -98,7 +115,7 @@ func readOpenSSLConfigs(report *hostreport.Report, root string) {
 		// openssl.cnf switches the fips provider on.
 		if !followsFIPS[folder] && report.FIPSMode.IsYes() && !slices.Contains(config.Providers, "fips") {
 			for _, library := range report.Libraries {
-				if library.OpenSSLDir == folder && library.ProviderFolder != "" {
+				if slices.Contains(users[folder], library.Path) && library.ProviderFolder != "" {
 					report.Notes = append(report.Notes, "OpenSSL at "+library.Path+" does not follow the system's FIPS mode, and its "+
 						config.Path+" does not switch on a fips provider, so programs using it are not limited to FIPS-approved algorithms.")
 				}

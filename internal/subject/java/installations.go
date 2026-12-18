@@ -79,7 +79,7 @@ func (InstallationFinder) Folders(report *hostreport.Report) []string {
 
 // Collect finds the installations in the usual places and reads their
 // settings. The machine's FIPS mode is known by now.
-func (InstallationFinder) Collect(report *hostreport.Report, root string) {
+func (InstallationFinder) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
 	found, problems := Find(root, report.FIPSMode.IsYes())
 	report.Problems = append(report.Problems, problems...)
 	for _, f := range found {

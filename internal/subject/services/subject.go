@@ -60,13 +60,13 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
 // title names a service in the readiness summary and the findings. A site
 // other than the port's default says so, so that its findings stay apart.
-func title(s hostreport.Service) string {
-	text := titleStart + strconv.Itoa(s.Port) + " (" + programs(s) + ")"
+func title(s entry) string {
+	text := titleStart + strconv.Itoa(s.Port) + " (" + programs(s.service) + ")"
 	if s.Container != "" {
 		text += " in " + s.Container
 	}
-	if s.Site != "" {
-		text += " for " + s.Site
+	if s.site != "" {
+		text += " for " + s.site
 	}
 	return text
 }
@@ -83,28 +83,40 @@ func programs(s hostreport.Service) string {
 
 // where says which port a service is, for a table or a label: the port, and
 // the container and site when it is not the machine's own default.
-func where(s hostreport.Service) string {
+func where(s entry) string {
 	text := strconv.Itoa(s.Port)
 	if s.Container != "" {
 		text += " in " + s.Container
 	}
-	if s.Site != "" {
-		text += " for " + s.Site
+	if s.site != "" {
+		text += " for " + s.site
 	}
 	return text
 }
 
+// service is the report's entry, under a name that lets it be embedded (see
+// subject.ReportService).
+type service = hostreport.Service
+
+// entry is a service as the readiness parts, the judging, the table and the
+// CBOM treat it: the port's default answer, or what one of its other sites
+// accepted.
+type entry struct {
+	service
+	site string // the host name sent; empty for the port's default answer
+}
+
 // entries lists the services with each of their other sites after them, as
-// entries of their own (Site set, TLS the site's), so that the readiness
-// parts, the judging, the table and the CBOM treat a site like a port. A
-// machine whose ports have no other sites gets its services unchanged.
-func entries(check *hostreport.ServiceCheck) []hostreport.Service {
-	all := []hostreport.Service{}
+// entries of their own (site set, TLS the site's), so that a site is treated
+// like a port. A machine whose ports have no other sites gets one entry for
+// each service.
+func entries(check *hostreport.ServiceCheck) []entry {
+	all := []entry{}
 	for _, s := range check.Services {
-		all = append(all, s)
+		all = append(all, entry{service: s})
 		for _, site := range s.Sites {
-			other := s
-			other.Site, other.TLS, other.Sites = site.Name, site.TLS, nil
+			other := entry{service: s, site: site.Name}
+			other.TLS, other.Sites = site.TLS, nil
 			all = append(all, other)
 		}
 	}
@@ -129,9 +141,9 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			// The libraries and settings compared are the machine's own.
 			why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared"
 		} else if answer.Answer == hostreport.ReadyNo {
-			reason, kind := cause(report, s, parts)
+			reason, kind := cause(report, s.service, parts)
 			why, fix = why+". "+reason, kind
-			if lines, upgrade := settingLines(report, s); lines != "" {
+			if lines, upgrade := settingLines(report, s.service); lines != "" {
 				// A setting stops it, whether or not the library can do it.
 				switch {
 				case upgrade:
@@ -294,7 +306,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	rows := [][]string{{"PORT", "PROGRAM", "SERVICE", "TLS VERSIONS", "TLS 1.3 KEY EXCHANGE", "POST-QUANTUM"}}
 	reasons, skipped := []string{}, map[string][]string{}
 	for _, s := range entries(check) {
-		program := programs(s)
+		program := programs(s.service)
 		port := where(s)
 		if s.TLS == nil {
 			if _, seen := skipped[s.NotChecked]; !seen {
@@ -362,7 +374,7 @@ func listFindings(d subject.Drawing, heading string, lines []string) {
 func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	for _, s := range entries(report.ServiceCheck) {
 		port := strconv.Itoa(s.Port)
-		program := programs(s)
+		program := programs(s.service)
 		if s.TLS == nil {
 			b.AddMachineProperty(subject.Property{Name: "clavesight:listening-port-not-checked", Value: where(s) + " (" + program + "): " + s.NotChecked})
 			continue
@@ -372,9 +384,9 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			label += " in " + s.Container
 			ref += ":" + s.Container
 		}
-		if s.Site != "" {
-			label += " for " + s.Site
-			ref += ":" + s.Site
+		if s.site != "" {
+			label += " for " + s.site
+			ref += ":" + s.site
 		}
 		b.AddTLS(s.TLS, subject.TLSMode{RefPart: ref, Label: label})
 		b.AddNotes(labelled(label, s.TLS.Notes), labelled(label, s.TLS.Problems))

@@ -104,7 +104,7 @@ func Scan(options Options) *hostreport.Report {
 	// OpenSSL configuration).
 	for _, finder := range subjects.Finders {
 		if collecting, ok := finder.(subject.Collecting); ok {
-			collecting.Collect(report, options.root)
+			collecting.Collect(report, options.root, found)
 		}
 	}
 	// The subjects whose settings the disk search reads (subject.BeforeSearch).

@@ -254,7 +254,7 @@ func TestTargetsJavaApplication(t *testing.T) {
 	if got[1].Port != 9092 || got[1].NotChecked == "" {
 		t.Errorf("another Java program: %+v", got[1])
 	}
-	if title(got[0]) != "service on port 8444 (java: Tomcat)" {
-		t.Errorf("title %q", title(got[0]))
+	if title(entry{service: got[0].ReportService}) != "service on port 8444 (java: Tomcat)" {
+		t.Errorf("title %q", title(entry{service: got[0].ReportService}))
 	}
 }

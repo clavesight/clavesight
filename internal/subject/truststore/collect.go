@@ -64,7 +64,7 @@ func (Subject) Collect(report *hostreport.Report, root string, work subject.Work
 		read = ReadSystemWindows()
 		report.Notes = append(report.Notes, "Only the machine's certificate stores are read, not each user's own (a user can add roots that only their programs trust).")
 	} else {
-		folders, users = libraries.OpenSSLFolders(report)
+		folders, users = libraries.OpenSSLFolders(work)
 		read = Read(root, folders)
 	}
 

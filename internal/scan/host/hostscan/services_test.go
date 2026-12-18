@@ -18,6 +18,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -82,7 +83,9 @@ func TestProbeServicesLeavesMySQLAlone(t *testing.T) {
 	}()
 	service := hostreport.Service{Address: "127.0.0.1", Protocol: "tls", Programs: []string{"haproxy"}}
 	service.Port = listener.Addr().(*net.TCPAddr).Port
-	probeService(&service, "test-machine", policy.Default(list.All()))
+	target := &subject.ProbeTarget{ReportService: service}
+	probeService(target, "test-machine", policy.Default(list.All()))
+	service = target.ReportService
 	if service.TLS != nil || !strings.Contains(service.NotChecked, "MySQL") {
 		t.Errorf("got %+v, want it left alone", service)
 	}

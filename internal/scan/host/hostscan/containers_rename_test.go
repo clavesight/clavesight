@@ -19,10 +19,9 @@ func TestRenameMounted(t *testing.T) {
 	}
 	web, db := mounted[0].Path(), mounted[1].Path()
 	report := &hostreport.Report{
-		Libraries:    []hostreport.Library{{Path: "/run/clavesight-mount-x/1/lib/libssl.so.3", OpenSSLDir: "/run/clavesight-mount-x/10/etc/ssl"}},
-		DiskSearch:   &hostreport.DiskSearch{Started: []string{"/", "/run/clavesight-mount-x/1"}},
-		Problems:     []string{"could not read /run/clavesight-mount-x/10/etc/shadow"},
-		ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{{Home: "/run/clavesight-mount-x/1/opt/tomcat"}}},
+		Libraries:  []hostreport.Library{{Path: "/run/clavesight-mount-x/1/lib/libssl.so.3"}},
+		DiskSearch: &hostreport.DiskSearch{Started: []string{"/", "/run/clavesight-mount-x/1"}},
+		Problems:   []string{"could not read /run/clavesight-mount-x/10/etc/shadow"},
 		PQReadiness: &hostreport.PQReadiness{
 			Other: map[string]string{"/run/clavesight-mount-x/1/a": "/run/clavesight-mount-x/10/b"},
 		},
@@ -32,10 +31,8 @@ func TestRenameMounted(t *testing.T) {
 
 	for _, c := range []struct{ got, want string }{
 		{report.Libraries[0].Path, web + "/lib/libssl.so.3"},
-		{report.Libraries[0].OpenSSLDir, db + "/etc/ssl"},
 		{report.DiskSearch.Started[0], "/"},
 		{report.Problems[0], "could not read " + db + "/etc/shadow"},
-		{report.ServiceCheck.Services[0].Home, web + "/opt/tomcat"},
 		{report.PQReadiness.Other[web+"/a"], db + "/b"},
 	} {
 		if c.got != c.want {

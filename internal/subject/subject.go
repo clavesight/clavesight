@@ -455,7 +455,28 @@ type AfterRunning interface {
 type Probing interface {
 	// Targets lists the listening ports, from the running programs. One
 	// with NotChecked set is not to be connected to.
-	Targets(processes processreport.Result) []hostreport.Service
+	Targets(processes processreport.Result) []ProbeTarget
+}
+
+// ReportService is the report's entry for a listening port. It has this name
+// so that it can be embedded: a Service has a field called Service, which an
+// embedded field of that name would hide.
+type ReportService = hostreport.Service
+
+// ProbeTarget is a listening port that a Probing subject wants connected to:
+// the report's entry for it, and what the connecting needs to know that the
+// report does not keep.
+type ProbeTarget struct {
+	ReportService
+
+	// Home is the folder the configuration of a Java application server is
+	// under, where it could be told (see Service.Application).
+	Home string
+
+	// IsMySQLServer is set when the listener is the MySQL or MariaDB server
+	// itself, on loopback, where it does not count connections. Any other
+	// port that turns out to speak MySQL is not probed.
+	IsMySQLServer bool
 }
 
 // Concluding is a host subject whose readiness parts depend on other parts:
@@ -612,7 +633,7 @@ type Finder interface {
 // the configuration they use). It is called once, after the machine's FIPS
 // mode is known.
 type Collecting interface {
-	Collect(report *hostreport.Report, root string)
+	Collect(report *hostreport.Report, root string, work Workspace)
 }
 
 // Searcher is implemented by a finder that does more in the disk search than

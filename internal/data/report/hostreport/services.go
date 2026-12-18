@@ -24,11 +24,8 @@ type Service struct {
 	Container string `json:"container,omitempty"`
 
 	// Application is the kind of Java server the program is ("Tomcat"), where
-	// it could be told; Home is the folder its configuration is under. Home
-	// only passes from the choice of ports to the probing, so it is not in
-	// the report.
+	// it could be told.
 	Application string `json:"application,omitempty"`
-	Home        string `json:"-"`
 
 	// Protocol is what the port was taken to speak: "auto" (looked at),
 	// "tls" or a STARTTLS protocol. Service is the scan's name for it.
@@ -51,18 +48,6 @@ type Service struct {
 	// NamesSkipped says why some of the web server's names were not tried on
 	// this port ("a wildcard name", "more than 10 names on the port").
 	NamesSkipped []string `json:"names_skipped"`
-
-	// Site is the host name an entry stands for when a service's other
-	// sites are laid out as entries of their own, for the readiness parts,
-	// the tables and the CBOM. It is empty for the port's default answer and
-	// never in the report.
-	Site string `json:"-"`
-
-	// IsMySQLServer is set when the listener is the MySQL or MariaDB server
-	// itself, on loopback, where it does not count connections. Any other
-	// port that turns out to speak MySQL is not probed. It is only passed
-	// from the choice of ports to the probing, so it is not in the report.
-	IsMySQLServer bool `json:"-"`
 }
 
 // SiteResult is what a service accepted when a host name was sent that
