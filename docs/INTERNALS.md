@@ -4,7 +4,7 @@ This document explains what Clavesight looks at, how it finds it, and why
 it does it that way. It is for readers who want to trust (or question) a
 report, not only read it. How to run the program is in the
 [user guide](README.md); which products it has been tried against is in
-[PROTOCOLS.md](PROTOCOLS.md).
+[TESTED.md](TESTED.md).
 
 ---
 
@@ -563,7 +563,7 @@ and covers a service that is stopped.
   address, and the host-scan tests build sample machines in temporary
   folders, so no network, test machine or other outside service is
   needed. Real products are tried by hand; the results are in
-  [PROTOCOLS.md](PROTOCOLS.md).
+  [TESTED.md](TESTED.md).
 - **Fuzz tests:** everything Clavesight reads comes from somewhere it does
   not control: a server's or a client's messages, files on a scanned
   machine (where any user may have written them), and results files that

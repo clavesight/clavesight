@@ -335,7 +335,7 @@ func TestECDSAOnlyServer(t *testing.T) {
 
 	t.Logf("the scan made %d connections", connections)
 	if connections > 60 {
-		t.Errorf("the scan made %d connections; keep it well under 100 (see docs/PROTOCOLS.md, MySQL)", connections)
+		t.Errorf("the scan made %d connections; keep it well under 100 (see docs/SERVERS.md, MySQL)", connections)
 	}
 }
 

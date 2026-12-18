@@ -238,9 +238,38 @@ network that loses many packets, it can miss results.
 - **IKEv1** is non-compliant only if the server accepts an IKEv1 offer. Its
   algorithms are not listed.
 - **SQL Server** is scanned in both TLS modes (the usual one and TDS 8.0), each
-  in its own section.
+  in its own section, so it takes about twice the connections. See
+  [SQL Server and TLS 1.3](#sql-server-and-tls-13).
 - **Oracle Net and PPTP** have no modern public-key cryptography to list, so
   each is non-compliant as a whole.
+
+### SQL Server and TLS 1.3
+
+Expect "TLS 1.3: no" in the usual mode on most servers. Microsoft documents TLS
+1.3 as needing TDS 8.0, though SQL Server 2022 on Linux offers it in both.
+SQL Server's Linux images have no ML-KEM. On Linux, its own setting may allow
+TLS 1.0 and 1.1 while the system refuses them; the scan shows what is accepted.
+
+A server that refuses strict mode logs error 17821 about five times.
+`-protocol tls` scans strict mode only.
+
+### Busy and cautious servers
+
+| Server | What happens |
+| --- | --- |
+| Mail, FTP and MySQL saying they are busy | Clavesight waits 1, 2, then 4 seconds and retries |
+| Mail servers that greet late | detection waits 2 seconds; add `-protocol smtp` |
+| Silent servers (SQL Server, RDP, LDAP and others) | detection takes 2 seconds longer; `-protocol NAME` skips the wait |
+| Servers that need ALPN (the application's protocol name) | if every handshake is refused, the scan retries with common names, and says so |
+| OpenSSH 9.8 and later | may refuse a repeat scan for a few minutes, and host keys may be missing |
+| strongSwan | ignores an address for about 30 seconds after several quick IKE scans |
+
+**MySQL and MariaDB can block the scanning machine.** After 100 unfinished
+connections (`max_connect_errors`) they refuse the address, and anything else
+behind it, until an administrator runs `FLUSH HOSTS` or
+`mariadb-admin flush-hosts`. A scan makes about 50 to 80, and the count carries
+over, so **a second scan can be blocked**. Before scanning again, raise the
+limit (to 1000, say). Servers with `skip-name-resolve` never block.
 
 ## HTTPS redirects
 
@@ -255,7 +284,9 @@ To scan the destination too:
 clavesight -follow-redirects vpn.example.com 443
 ```
 
-Only redirects within the same domain are followed, at most three in a row.
+Only redirects within the same domain are followed, at most three in a row, and
+a circle is scanned once. Redirects to plain HTTP, or that happen after a login,
+are not scanned. An address that JavaScript builds from pieces is missed.
 `vpn.example.com` may lead to `gw2.example.com`, but not to another company's
 server. Each destination's report appears below the first.
 

@@ -74,7 +74,8 @@ clavesight -listen :2525 -protocol smtp     # a mail client on an unusual port
 sudo clavesight -listen :500                # an IPsec VPN client
 ```
 
-Ports below 1024 need administrator (root) rights. A results file that `sudo`
+Ports below 1024 need administrator (root) rights, or the
+`CAP_NET_BIND_SERVICE` capability. A results file that `sudo`
 creates can be read only with `sudo`.
 
 Mail, database and similar clients often start in plain text and then switch
@@ -146,6 +147,14 @@ upgrade that client.
 - **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
   ManageSieve, IRC, LMTP and XMPP server-to-server.
 
+- **Some detail is hidden or skipped.** With Encrypted Client Hello you see
+  the outer server name and extensions, not the hidden ones. Very old SSL 2.0
+  hellos are recognised, not decoded.
+- **Clients that want to log in first** are refused; the report shows the
+  conversation.
+- **Direct TLS** from PostgreSQL or SQL Server (strict mode) is reported as
+  plain TLS.
+
 ## Reference
 
 | Option | What it does | Default |
@@ -164,5 +173,5 @@ upgrade that client.
 
 - [Reports and results](REPORTS.md): formats, the results file and the CBOM.
 - [Security policies](POLICIES.md): change what counts as acceptable.
-- [Protocol support](PROTOCOLS.md#clients-listening-mode): what listening mode
-  has been tried with.
+- [Supported protocols](PROTOCOLS.md#listening-mode): what listening mode has
+  been tried with.

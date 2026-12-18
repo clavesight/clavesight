@@ -20,7 +20,7 @@ package starttls
 // WARNING: MySQL and MariaDB count failed connections from each client
 // address and, after max_connect_errors of them in a row, block that
 // address (error 1129) until an administrator runs FLUSH HOSTS. A TLS scan
-// makes many connections that stop part-way through, so see docs/PROTOCOLS.md.
+// makes many connections that stop part-way through, so see docs/SERVERS.md.
 
 import (
 	"bufio"

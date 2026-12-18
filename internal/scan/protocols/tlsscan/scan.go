@@ -495,7 +495,7 @@ func newestLegacyVersion(supported map[uint16]bool) uint16 {
 // The first offer (every suite) is the one the version check already made,
 // so its answer (firstAnswer) is used instead of asking again. This saves a
 // connection, which matters for servers that block clients making many
-// (see the MySQL notes in docs/PROTOCOLS.md).
+// (see the MySQL notes in docs/SERVERS.md).
 //
 // Along the way it collects the certificates the server sends and the size
 // of any DHE primes it uses.
