@@ -223,3 +223,11 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// Incomplete is what the VNC scan could not cover.
+func (Subject) Incomplete(report *netreport.Server) []string {
+	if report.VNC == nil {
+		return nil
+	}
+	return report.VNC.Incomplete
+}

@@ -37,7 +37,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
-	"github.com/clavesight/clavesight/internal/subject/openvpn"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -133,7 +132,9 @@ type Options struct {
 
 	// OpenVPNKey is the shared key of an OpenVPN server that uses tls-auth
 	// or tls-crypt (the -openvpn-key option). Other targets ignore it.
-	OpenVPNKey *openvpn.Key
+	// Only the OpenVPN subject knows its type. Leave it nil, not a nil
+	// pointer, where there is none.
+	OpenVPNKey any
 
 	// StopAtMySQL makes the scan stop, with ErrMySQLLeftAlone, if the server
 	// greets as MySQL or MariaDB (see mysqlstop.go). The host scan sets it

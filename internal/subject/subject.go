@@ -51,6 +51,11 @@ type Server interface {
 
 	// AddToCBOM adds the subject's components to the CBOM.
 	AddToCBOM(report *netreport.Server, b CBOM)
+
+	// Incomplete gives the words (package coverage) for what the scan of
+	// the subject's part could not cover: none if it was covered, or the
+	// report has no such part.
+	Incomplete(report *netreport.Server) []string
 }
 
 // Verdicts gives the judgement of each subject of a server's report.
@@ -228,6 +233,10 @@ type Client interface {
 	// AddToCBOM adds the subject's components to the CBOM, and describes
 	// the client (see CBOM.DescribeClient).
 	AddToCBOM(report *netreport.Client, b CBOM)
+
+	// Problems gives what went wrong while reading the subject's part of the
+	// client's offer: none if the report has no such part.
+	Problems(report *netreport.Client) []string
 }
 
 // StreamListener is a client subject that listening mode reads over TCP

@@ -210,3 +210,11 @@ func (ClientSubject) AddToCBOM(report *netreport.Client, b subject.CBOM) {
 	b.AddTLSClient(report)
 	b.AddNotes(report.TLS.Notes, report.TLS.Problems)
 }
+
+// Problems is what went wrong reading the client's offer.
+func (ClientSubject) Problems(report *netreport.Client) []string {
+	if report.TLS == nil {
+		return nil
+	}
+	return report.TLS.Problems
+}

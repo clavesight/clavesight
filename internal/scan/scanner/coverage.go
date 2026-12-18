@@ -3,6 +3,7 @@ package scanner
 import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // serverCoverage gathers how much a server scan covered. A redirect or QUIC
@@ -22,26 +23,9 @@ func serverCoverage(report *netreport.Server, options Options) *coverage.Server 
 		c.Options.QUICCheck = QUICCheckOn
 	}
 
-	if report.TLS != nil {
-		c.Incomplete = coverage.Add(c.Incomplete, report.TLS.Incomplete...)
-	}
-	if report.TLSStrict != nil {
-		c.Incomplete = coverage.Add(c.Incomplete, report.TLSStrict.Incomplete...)
-	}
-	if report.SSH != nil {
-		c.Incomplete = coverage.Add(c.Incomplete, report.SSH.Incomplete...)
-	}
-	if report.IKE != nil {
-		c.Incomplete = coverage.Add(c.Incomplete, report.IKE.Incomplete...)
-	}
-	if report.VNC != nil {
-		c.Incomplete = coverage.Add(c.Incomplete, report.VNC.Incomplete...)
-	}
-	if report.Oracle != nil {
-		c.Incomplete = coverage.Add(c.Incomplete, report.Oracle.Incomplete...)
-	}
-	if report.PPTP != nil {
-		c.Incomplete = coverage.Add(c.Incomplete, report.PPTP.Incomplete...)
+	// Each subject says what its part could not cover.
+	for _, s := range list.All().Servers {
+		c.Incomplete = coverage.Add(c.Incomplete, s.Incomplete(report)...)
 	}
 	c.Complete = len(c.Incomplete) == 0
 

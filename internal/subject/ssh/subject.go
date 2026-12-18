@@ -327,3 +327,11 @@ func Version(banner string) string {
 	}
 	return "2.0"
 }
+
+// Incomplete is what the SSH scan could not cover.
+func (Subject) Incomplete(report *netreport.Server) []string {
+	if report.SSH == nil {
+		return nil
+	}
+	return report.SSH.Incomplete
+}

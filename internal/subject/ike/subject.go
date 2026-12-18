@@ -289,3 +289,11 @@ func Assets(kind string, role subject.Role, algorithms []ikereport.AlgorithmRepo
 	}
 	return assets
 }
+
+// Incomplete is what the IKE scan could not cover.
+func (Subject) Incomplete(report *netreport.Server) []string {
+	if report.IKE == nil {
+		return nil
+	}
+	return report.IKE.Incomplete
+}

@@ -129,3 +129,11 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 	}
 	b.AddNotes(oracle.Notes, oracle.Problems)
 }
+
+// Incomplete is what the Oracle Net scan could not cover.
+func (Subject) Incomplete(report *netreport.Server) []string {
+	if report.Oracle == nil {
+		return nil
+	}
+	return report.Oracle.Incomplete
+}

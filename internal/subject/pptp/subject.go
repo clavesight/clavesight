@@ -128,3 +128,11 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 	}
 	b.AddNotes(pptp.Notes, pptp.Problems)
 }
+
+// Incomplete is what the PPTP scan could not cover.
+func (Subject) Incomplete(report *netreport.Server) []string {
+	if report.PPTP == nil {
+		return nil
+	}
+	return report.PPTP.Incomplete
+}

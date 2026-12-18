@@ -483,14 +483,8 @@ func Judge(report *netreport.Client, pol *policy.Policy) {
 // if anything went wrong while reading it.
 func clientCoverage(report *netreport.Client, timeout time.Duration) *coverage.Client {
 	problems := len(report.Problems)
-	if report.TLS != nil {
-		problems += len(report.TLS.Problems)
-	}
-	if report.SSH != nil {
-		problems += len(report.SSH.Problems)
-	}
-	if report.IKE != nil {
-		problems += len(report.IKE.Problems)
+	for _, s := range list.All().Clients {
+		problems += len(s.Problems(report))
 	}
 	c := &coverage.Client{Complete: problems == 0, Incomplete: []string{},
 		Options: coverage.ClientOptions{TimeoutSeconds: timeout.Seconds()}}

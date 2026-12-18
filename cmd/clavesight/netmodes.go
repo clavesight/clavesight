@@ -104,7 +104,7 @@ func sharedScanOptions(o *netOptions, securityPolicy *policy.Policy) scanner.Opt
 		}
 		openVPNKey = key
 	}
-	return scanner.Options{
+	options := scanner.Options{
 		Protocol:   o.protocol,
 		ServerName: o.serverName,
 		Timeout:    o.timeout,
@@ -113,8 +113,11 @@ func sharedScanOptions(o *netOptions, securityPolicy *policy.Policy) scanner.Opt
 		FollowRedirects: o.followRedirects,
 		RedirectCheck:   o.redirectCheck,
 		QUICCheck:       o.quicCheck,
-		OpenVPNKey:      openVPNKey,
 	}
+	if openVPNKey != nil { // a nil pointer would look like a key
+		options.OpenVPNKey = openVPNKey
+	}
+	return options
 }
 
 // chooseTargets gives the servers to scan, a list from a file or the one on
