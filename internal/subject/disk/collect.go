@@ -8,6 +8,7 @@ package disk
 
 import (
 	"errors"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"runtime"
 	"strings"
 
@@ -43,12 +44,12 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 			Cipher: found.Cipher, KeyBits: found.KeyBits, Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []hostreport.UnlockMethod{}}
 		volume.Algorithm, volume.Primitives = diskcrypt.CipherName(found.Cipher, found.KeyBits)
 		for _, m := range found.Unlock {
-			method := hostreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: hostreport.ReadyNo}
+			method := hostreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: scalar.No}
 			switch {
 			case m.Unknown:
-				method.PublicKey = hostreport.ReadyUnknown
+				method.PublicKey = scalar.Unknown
 			case m.PublicKey:
-				method.PublicKey = hostreport.ReadyYes
+				method.PublicKey = scalar.Yes
 			}
 			// Only names the policy knows; a volume's header is not trusted.
 			switch m.Primitive {
@@ -72,9 +73,9 @@ func diskParts(d *hostreport.DiskEncryption) []hostreport.PQPart {
 		exposed, unknown := []string{}, []string{}
 		for _, method := range v.Unlock {
 			switch method.PublicKey {
-			case hostreport.ReadyYes:
+			case scalar.Yes:
 				exposed = append(exposed, method.Type)
-			case hostreport.ReadyUnknown:
+			case scalar.Unknown:
 				unknown = append(unknown, method.Detail)
 			}
 		}

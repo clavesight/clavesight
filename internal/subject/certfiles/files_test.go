@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"math/big"
@@ -124,7 +125,7 @@ func TestCertificateFiles(t *testing.T) {
 	if len(keys) != 2 {
 		t.Errorf("key files: %+v", keys)
 	}
-	if k := keys["app/alone.key"]; k.Algorithm != "ECDSA" || k.Curve != "P-256" || k.Encrypted != "no" ||
+	if k := keys["app/alone.key"]; k.Algorithm != "ECDSA" || k.Curve != "P-256" || k.Encrypted != scalar.No ||
 		class(report, hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve))) == "" {
 		t.Errorf("alone.key: %+v", k)
 	}

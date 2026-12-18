@@ -11,6 +11,7 @@
 package java
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -32,11 +33,11 @@ type Installation struct {
 	CapabilitiesNote string // why some are missing, if they are
 	Primitives       []string
 
-	SecurityFile        string   // its java.security
-	SettingsFiles       []string // every settings file read, in order
-	FollowsCryptoPolicy string   // "yes", "no" or "not applicable"
-	CryptoPolicyHow     string   // how java.config is brought in, if it is
-	Providers           []string // security providers in force, in order
+	SecurityFile        string     // its java.security
+	SettingsFiles       []string   // every settings file read, in order
+	FollowsCryptoPolicy scalar.Tri // unknown: there is no crypto policy to follow
+	CryptoPolicyHow     string     // how java.config is brought in, if it is
+	Providers           []string   // security providers in force, in order
 	ProvidersNote       string
 
 	TLSDisabledAlgorithms      []string
@@ -193,7 +194,7 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 		return installation, "could not read the Java settings in " + home + ": " + err.Error()
 	}
 	installation.SettingsFiles = s.files
-	installation.FollowsCryptoPolicy, installation.CryptoPolicyHow = s.followsPolicy, s.policyHow
+	installation.FollowsCryptoPolicy, installation.CryptoPolicyHow = scalar.ParseTri(s.followsPolicy), s.policyHow
 	installation.Providers, installation.ProvidersNote = s.providers, s.providersNote
 	installation.TLSDisabledAlgorithms = splitList(s.values[tlsSetting])
 	installation.CertPathDisabledAlgorithms = splitList(s.values[certPathSetting])

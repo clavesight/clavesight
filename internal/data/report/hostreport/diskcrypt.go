@@ -1,5 +1,7 @@
 package hostreport
 
+import "github.com/clavesight/clavesight/internal/data/report/scalar"
+
 // EncryptedVolume is one encrypted volume.
 type EncryptedVolume struct {
 	Device   string `json:"device"`
@@ -20,9 +22,9 @@ type EncryptedVolume struct {
 
 // UnlockMethod is one way to open a volume.
 type UnlockMethod struct {
-	Type      string `json:"type"`
-	Detail    string `json:"detail,omitempty"`
-	PublicKey string `json:"public_key"` // "yes", "no" or "unknown"
+	Type      string     `json:"type"`
+	Detail    string     `json:"detail,omitempty"`
+	PublicKey scalar.Tri `json:"public_key"`
 
 	Primitives []string `json:"primitives,omitempty"`
 }

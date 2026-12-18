@@ -9,6 +9,7 @@ package certfiles
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -289,8 +290,8 @@ func drawKeyFiles(keys []hostreport.KeyFile, v *judgement.Report, d subject.Draw
 		if k.DescribedFrom != "" {
 			format += " (described from " + filepath.Base(k.DescribedFrom) + "; the key file was not opened)"
 		}
-		password := k.Encrypted
-		if password == "" {
+		password := k.Encrypted.YesNo()
+		if k.Encrypted == scalar.Unknown {
 			password = "not known"
 		}
 		judged := v.Of(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, k.Bits, k.Curve)))
@@ -327,8 +328,8 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	addCertificateFiles(report.StoreCertificates, b)
 	for _, k := range report.KeyFiles {
 		text := k.Path + " (" + k.Owner + ", " + k.Format
-		if k.Encrypted != "" {
-			text += ", password: " + k.Encrypted
+		if k.Encrypted != scalar.Unknown {
+			text += ", password: " + k.Encrypted.YesNo()
 		}
 		text += ")"
 		if k.Algorithm != "" && !strings.HasPrefix(k.Algorithm, "not known") {

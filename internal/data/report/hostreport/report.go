@@ -1,6 +1,7 @@
 package hostreport
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"strings"
 	"time"
 
@@ -66,9 +67,9 @@ type Report struct {
 	PackageManager string    `json:"package_manager"`
 	Packages       []Package `json:"packages"`
 
-	// FIPSMode says whether the system runs in FIPS mode: "on", "off" or
-	// "unknown" (from the Linux kernel; in a container, the host's).
-	FIPSMode string `json:"fips_mode"`
+	// FIPSMode says whether the system runs in FIPS mode: true, false or
+	// null for not known (from the Linux kernel; in a container, the host's).
+	FIPSMode scalar.Tri `json:"fips_mode"`
 
 	// CryptoPolicy is Red Hat's system-wide crypto policy, if the system
 	// has one.
@@ -198,9 +199,9 @@ type Machine struct {
 	InternalAddresses []string `json:"internal_addresses,omitempty"`
 
 	// Administrator says whether the scan ran with administrator (root)
-	// rights: "yes", "no", or "unknown". Without them some files cannot
+	// rights: true, false or null for not known. Without them some files cannot
 	// be read, and the results may be incomplete.
-	Administrator string `json:"administrator"`
+	Administrator scalar.Tri `json:"administrator"`
 }
 
 // Library is one cryptographic library found on the machine.
@@ -739,11 +740,11 @@ type Java struct {
 	CapabilitiesNote string   `json:"capabilities_note,omitempty"`
 	Primitives       []string `json:"primitives"`
 
-	// FollowsCryptoPolicy is "yes", "no" or "not applicable" (no crypto
-	// policy on this machine); CryptoPolicyHow says how java.config is
+	// FollowsCryptoPolicy is true or false, or null when there is no crypto
+	// policy on this machine to follow; CryptoPolicyHow says how java.config is
 	// brought in.
-	FollowsCryptoPolicy string `json:"follows_crypto_policy"`
-	CryptoPolicyHow     string `json:"crypto_policy_how,omitempty"`
+	FollowsCryptoPolicy scalar.Tri `json:"follows_crypto_policy"`
+	CryptoPolicyHow     string     `json:"crypto_policy_how,omitempty"`
 
 	// SettingsFiles lists every settings file read, in order: java.security
 	// first, then the files it brings in. Later files win.

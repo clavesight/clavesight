@@ -2,6 +2,7 @@ package hostscan
 
 import (
 	"encoding/json"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -12,7 +13,7 @@ import (
 // record alone, it must be the one the scan gave.
 func TestSavedReportGivesTheSameReadiness(t *testing.T) {
 	report := redHat(hybridGroups, classicalKex, "3.5.9")
-	report.Machine.Administrator = "yes"
+	report.Machine.Administrator = scalar.Yes
 	report.CryptoPolicy.GnuTLSSet, report.CryptoPolicy.GnuTLSGroups = true, classicalGroups
 	report.ContainerFolders = []hostreport.ContainerFolder{{Folder: "/usr/lib/jvm", Is: "an image"}}
 	recordUse(report, watchedFiles(report), running.Result{

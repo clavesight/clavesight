@@ -85,7 +85,7 @@ func Scan(options Options) *hostreport.Report {
 	}
 
 	report.Machine = describeMachine(options, report)
-	if report.Machine.Administrator == "no" {
+	if report.Machine.Administrator.IsNo() {
 		report.Notes = append(report.Notes,
 			"Not run as administrator (root): some files may not be readable, so the results may be incomplete.")
 	}

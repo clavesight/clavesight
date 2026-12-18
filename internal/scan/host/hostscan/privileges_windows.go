@@ -1,12 +1,15 @@
 package hostscan
 
-import "golang.org/x/sys/windows"
+import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"golang.org/x/sys/windows"
+)
 
 // administrator says whether clavesight is running "as administrator"
 // (an elevated process), which some registry keys and folders need.
-func administrator() string {
+func administrator() scalar.Tri {
 	if windows.GetCurrentProcessToken().IsElevated() {
-		return "yes"
+		return scalar.Yes
 	}
-	return "no"
+	return scalar.No
 }

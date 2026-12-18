@@ -79,8 +79,8 @@ func hostComponent(subjects subject.Set, report *hostreport.Report) *Component {
 		{"clavesight:role", "host"},
 		{"clavesight:os", m.OS},
 		{"clavesight:architecture", m.Architecture},
-		{"clavesight:administrator", m.Administrator},
-		{"clavesight:fips-mode", report.FIPSMode},
+		{"clavesight:administrator", m.Administrator.YesNo()},
+		{"clavesight:fips-mode", report.FIPSMode.OnOff()},
 	}
 	if m.OSID != "" {
 		properties = append(properties, Property{"clavesight:os-id", m.OSID})

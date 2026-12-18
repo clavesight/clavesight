@@ -353,7 +353,7 @@ func (Subject) MarkUse(report *hostreport.Report, work subject.Workspace, hostPr
 		return
 	}
 	signs, containerRuns := kept.signs, kept.containerRuns
-	hostComplete := hostProcesses != nil && report.Machine.Administrator == "yes" && hostProcesses.Hidden == 0
+	hostComplete := hostProcesses != nil && report.Machine.Administrator.IsYes() && hostProcesses.Hidden == 0
 	for i := range report.Certificates {
 		// A certificate in a container is judged by what runs in that
 		// container.

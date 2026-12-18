@@ -60,8 +60,8 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 		[]string{"System:", operatingSystem},
 		[]string{"Architecture:", m.Architecture},
 		[]string{"Addresses:", noneIfEmpty(addressText(m))},
-		[]string{"Administrator:", m.Administrator},
-		[]string{"FIPS mode:", report.FIPSMode},
+		[]string{"Administrator:", m.Administrator.YesNo()},
+		[]string{"FIPS mode:", report.FIPSMode.OnOff()},
 		[]string{"Packages from:", packageManager},
 	)
 	if chip := report.TPM; chip != nil {

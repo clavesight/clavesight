@@ -8,6 +8,7 @@ package java
 // reading is in find.go and the other files of the package.
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -18,7 +19,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -80,7 +80,7 @@ func (InstallationFinder) Folders(report *hostreport.Report) []string {
 // Collect finds the installations in the usual places and reads their
 // settings. The machine's FIPS mode is known by now.
 func (InstallationFinder) Collect(report *hostreport.Report, root string) {
-	found, problems := Find(root, report.FIPSMode == sysconfig.FIPSOn)
+	found, problems := Find(root, report.FIPSMode.IsYes())
 	report.Problems = append(report.Problems, problems...)
 	for _, f := range found {
 		if f.Version == "" {
@@ -110,7 +110,7 @@ func ToReport(f Installation) hostreport.Java {
 // Search reads each Java installation the disk search passes (a folder whose
 // "bin" holds a "java"), unless it is listed already.
 func (InstallationFinder) Search(report *hostreport.Report, root string, _ subject.Found) subject.Search {
-	s := &search{report: report, root: root, fipsOn: report.FIPSMode == sysconfig.FIPSOn,
+	s := &search{report: report, root: root, fipsOn: report.FIPSMode.IsYes(),
 		seen: map[string]bool{}, names: containers.Read(root)}
 	for _, j := range report.Java {
 		s.seen[j.Path] = true
@@ -344,7 +344,7 @@ func (InstallationFinder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			{Name: "clavesight:path", Value: j.Path},
 			{Name: "clavesight:found-by", Value: j.FoundBy},
 			{Name: "clavesight:image-type", Value: j.ImageType},
-			{Name: "clavesight:follows-crypto-policy", Value: j.FollowsCryptoPolicy},
+			{Name: "clavesight:follows-crypto-policy", Value: policyWord(j.FollowsCryptoPolicy)},
 		}
 		purl := ""
 		if j.Package != nil {
@@ -451,7 +451,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 	// clavesight's: shown only where there is one, as elsewhere every
 	// row would say "not applicable".
 	systemPolicy := slices.ContainsFunc(installations, func(j hostreport.Java) bool {
-		return j.FollowsCryptoPolicy != "" && j.FollowsCryptoPolicy != "not applicable"
+		return j.FollowsCryptoPolicy != scalar.Unknown
 	})
 
 	header := []string{"JAVA", "POST-QUANTUM", d.VerdictColumn(), "PATH", "PACKAGE"}
@@ -468,7 +468,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 		if j.Package != nil {
 			packageText = j.Package.Name + " " + j.Package.Version
 		}
-		policyText := j.FollowsCryptoPolicy
+		policyText := policyWord(j.FollowsCryptoPolicy)
 		if j.CryptoPolicyHow != "" {
 			policyText += ", through " + j.CryptoPolicyHow
 		}
@@ -546,4 +546,17 @@ func newerVersion(a, b string) bool {
 		}
 	}
 	return len(na) > len(nb)
+}
+
+// policyWord is what a report says of whether a Java installation follows the
+// machine's crypto policy. Unknown here means there is no such policy on the
+// machine, so there is nothing to follow.
+func policyWord(follows scalar.Tri) string {
+	switch follows {
+	case scalar.Yes:
+		return "yes"
+	case scalar.No:
+		return "no"
+	}
+	return "not applicable"
 }

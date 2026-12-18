@@ -1,12 +1,12 @@
 package hostscan
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // TestReadinessVPNSoftware: the VPN answer is made of the software found
@@ -33,7 +33,7 @@ func TestReadinessVPNSoftware(t *testing.T) {
 			&hostreport.VPNSettings{IPsec: []hostreport.IPsecConnection{ready}}, hostreport.ReadyYes},
 	}
 	for _, test := range tests {
-		report := &hostreport.Report{FIPSMode: sysconfig.FIPSOff, VPNSoftware: test.software, VPN: test.vpn}
+		report := &hostreport.Report{FIPSMode: scalar.No, VPNSoftware: test.software, VPN: test.vpn}
 		if got := Assess(report).VPN; got != test.want {
 			t.Errorf("%s: VPN %q, want %q", test.name, got, test.want)
 		}
@@ -44,7 +44,7 @@ func TestReadinessVPNSoftware(t *testing.T) {
 // old copy that nothing runs does not spoil a machine whose running VPN
 // software is ready, as for a library.
 func TestReadinessVPNSoftwareInUse(t *testing.T) {
-	report := &hostreport.Report{FIPSMode: sysconfig.FIPSOff, VPNSoftware: []hostreport.VPNProgram{
+	report := &hostreport.Report{FIPSMode: scalar.No, VPNSoftware: []hostreport.VPNProgram{
 		{Name: "strongSwan", Version: "5.9.13", Program: "/usr/lib/ipsec/charon"},
 		{Name: "Libreswan", Version: "5.4.2", Program: "/usr/libexec/ipsec/pluto"},
 	}}

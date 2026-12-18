@@ -150,7 +150,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 			if judged := v.Of(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(volume.Device, m.Type)); judged.Classification != "" {
 				verdict = d.VerdictCell(judged)
 			}
-			unlock = append(unlock, []string{m.Type, m.PublicKey, verdict, m.Detail})
+			unlock = append(unlock, []string{m.Type, m.PublicKey.YesNo(), verdict, m.Detail})
 		}
 		d.HeadedTable(6, unlock)
 	}
@@ -162,7 +162,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	for _, v := range report.DiskEncryption.Volumes {
 		properties := []subject.Property{}
 		for _, m := range v.Unlock {
-			text := m.Type + ": public-key " + m.PublicKey
+			text := m.Type + ": public-key " + m.PublicKey.YesNo()
 			if m.Detail != "" {
 				text += " (" + m.Detail + ")"
 			}

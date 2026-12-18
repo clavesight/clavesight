@@ -3,6 +3,7 @@ package cbom
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"slices"
@@ -801,7 +802,7 @@ func TestEnvironment(t *testing.T) {
 func TestBuildHost(t *testing.T) {
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
-			OSID: "rhel", OSVersion: "9.9", Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: "yes"},
+			OSID: "rhel", OSVersion: "9.9", Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: scalar.Yes},
 		Libraries: []hostreport.Library{}, Notes: []string{"machine only"}, Problems: []string{}}
 	bom := BuildHost(list.All(), report)
 	subject := bom.Metadata.Component
@@ -827,7 +828,7 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 			FoundBy: "Java folder", Package: &hostreport.Package{Manager: "rpm", Name: "java-21-openjdk-headless", Version: "1:21.0.13.1.2-1.2.el9",
 				PURL: "pkg:rpm/redhat/java-21-openjdk-headless@21.0.13.1.2-1.2.el9?arch=x86_64&epoch=1"},
 			Capabilities: []string{"TLS 1.3"}, Primitives: []string{"Java-9-to-23"},
-			FollowsCryptoPolicy: "yes", SettingsFiles: []string{"/etc/crypto-policies/back-ends/java.config"}, Providers: []string{"SUN"},
+			FollowsCryptoPolicy: scalar.Yes, SettingsFiles: []string{"/etc/crypto-policies/back-ends/java.config"}, Providers: []string{"SUN"},
 			TLSDisabledAlgorithms: []string{"SSLv3"}, CertPathDisabledAlgorithms: []string{"SHA1"},
 			Checks: []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "allowed"}}}},
 		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/docker", GoVersion: "go1.24.4", MainModule: "github.com/docker/cli", UsesTLS: true,
@@ -838,7 +839,7 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 			IdentifiedBy: "pom.properties", Capabilities: []string{"ML-KEM"}}},
 		DiskSearch: &hostreport.DiskSearch{Started: []string{"/"}, Folders: 10, Files: 100},
 		Packages:   []hostreport.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.el9", PURL: "pkg:rpm/redhat/crypto-policies@20260714-1.el9?arch=noarch"}},
-		FIPSMode:   "off", PackageManager: "rpm",
+		FIPSMode:   scalar.No, PackageManager: "rpm",
 		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
 			TLSVersions:          []hostreport.Algorithm{{Name: "TLS 1.2", Primitives: []string{"TLS-1.2"}}, {Name: "TLS 1.3", Primitives: []string{"TLS-1.3"}}},
 			TLSGroups:            []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}},
@@ -937,7 +938,7 @@ func TestBuildHostWindows(t *testing.T) {
 	enabled := "enabled"
 	report := &hostreport.Report{Mode: "host", ScanStarted: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Machine:  hostreport.Machine{HostName: "winserver1", OS: "windows", OSName: "Windows Server 2025 Standard 24H2 (build 26100.33650)", OSID: "windows", OSVersion: "26100.33650"},
-		FIPSMode: "off", PackageManager: "Windows installed programs",
+		FIPSMode: scalar.No, PackageManager: "Windows installed programs",
 		Packages: []hostreport.Package{{Manager: "windows", Name: "Microsoft Edge", Version: "158.0.4370.61", Publisher: "Microsoft Corporation"}},
 		SChannel: &hostreport.SChannel{WindowsBuild: 26100,
 			Protocols: []hostreport.SChannelEntry{
@@ -1343,7 +1344,7 @@ func TestBuildHostCertificateAndKeyFiles(t *testing.T) {
 		KeyFiles: []hostreport.KeyFile{
 			{Path: "/home/alice/.ssh/id_ed25519", Owner: "user alice", Format: "SSH", Algorithm: "Ed25519", SSHType: "ssh-ed25519",
 				SHA256Fingerprint: "SHA256:abc", DescribedFrom: "/home/alice/.ssh/id_ed25519.pub"},
-			{Path: "/srv/secret.p8", Owner: "machine", Format: "PKCS #8", Encrypted: "yes"},
+			{Path: "/srv/secret.p8", Owner: "machine", Format: "PKCS #8", Encrypted: scalar.Yes},
 		}}
 	bom := BuildHost(list.All(), report)
 	checkStructure(t, bom)

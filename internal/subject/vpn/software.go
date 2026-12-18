@@ -24,7 +24,6 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -99,7 +98,7 @@ func packageVersion(report *hostreport.Report, name string) (string, bool) {
 
 // softwareParts are the "VPN" parts of the software found: can it do ML-KEM?
 func softwareParts(report *hostreport.Report) []subject.StackPart {
-	fips := report.FIPSMode == sysconfig.FIPSOn
+	fips := report.FIPSMode.IsYes()
 	parts := []subject.StackPart{}
 	for _, program := range report.VPNSoftware {
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: readinessProtocol, Path: program.Program,

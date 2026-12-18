@@ -1,6 +1,7 @@
 package machinecerts
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"slices"
 	"testing"
 
@@ -46,7 +47,7 @@ func TestMarkUse(t *testing.T) {
 		{"running programs not read", "yes", nil, []string{"", "", ""}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			report := &hostreport.Report{Machine: hostreport.Machine{Administrator: test.administrator}}
+			report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.ParseTri(test.administrator)}}
 			var kept *state
 			report.Certificates, kept = services("nginx", "slapd", "postgres")
 			Subject{}.MarkUse(report, keptOnly{kept}, test.processes)

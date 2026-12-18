@@ -3,6 +3,7 @@
 package hostscan
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,7 @@ func TestMarkUse(t *testing.T) {
 		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, usedFile: "/opt/java", usedFolder: true},
 		{PQPart: hostreport.PQPart{Protocol: "SSH", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libssh.so.4"},
 	}
-	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}}
 	all := markUse(report, parts, running.Result{Processes: []running.Process{
 		{Program: "/usr/sbin/web", Files: []string{"/lib/new.so"}, Ports: []int{443}},
 		{Program: "/opt/java/bin/java", Replaced: []string{"/usr/lib/libcrypto.so.3"}},
@@ -62,7 +63,7 @@ func TestLinkedCounts(t *testing.T) {
 		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libcrypto.so.1.1"},
 		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, usedFile: "/lib/libcrypto.so.1.0.2"},
 	}
-	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}, Libraries: []hostreport.Library{
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}, Libraries: []hostreport.Library{
 		{Path: "/lib/libcrypto.so.3"},
 		{Path: "/lib/libcrypto.so.1.1", LinkedBy: []string{"/usr/bin/backup", "/usr/lib/python2.7/_ssl.so"}},
 		{Path: "/lib/libcrypto.so.1.0.2"},
@@ -96,7 +97,7 @@ func TestReplacedCopyIsRead(t *testing.T) {
 	if err := os.WriteFile(readable, []byte(contents), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}}
 	all := markUse(report, nil, running.Result{Processes: []running.Process{
 		{Program: "/usr/sbin/web", Replaced: []string{"/usr/lib/libcrypto.so.3"},
 			ReplacedCopies: map[string]string{"/usr/lib/libcrypto.so.3": readable}},
@@ -123,7 +124,7 @@ func TestUDPListeningCounts(t *testing.T) {
 		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyYes}, usedFile: "/usr/lib/ipsec/charon"},
 		{PQPart: hostreport.PQPart{Protocol: "VPN", PostQuantum: hostreport.ReadyNo}, usedFile: "/usr/lib/ipsec/pluto"},
 	}
-	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: "yes"}}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}}
 	markUse(report, parts, running.Result{Processes: []running.Process{
 		{Program: "/usr/lib/ipsec/charon", UDPPorts: []int{500, 4500}},
 		{Program: "/usr/lib/ipsec/pluto"}, // running, but nothing received on

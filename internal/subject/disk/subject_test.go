@@ -5,6 +5,7 @@ package disk_test
 // holds this subject.
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"strings"
 	"testing"
@@ -22,8 +23,8 @@ func volume() hostreport.EncryptedVolume {
 		Device: "/dev/sda3", Format: "LUKS2", Cipher: "aes-xts-plain64", KeyBits: 512,
 		Algorithm: algorithm, Primitives: primitives,
 		Unlock: []hostreport.UnlockMethod{
-			{Type: "tpm2", PublicKey: hostreport.ReadyYes, Primitives: []string{"P-256"}},
-			{Type: "passphrase", PublicKey: hostreport.ReadyNo},
+			{Type: "tpm2", PublicKey: scalar.Yes, Primitives: []string{"P-256"}},
+			{Type: "passphrase", PublicKey: scalar.No},
 		},
 	}
 }

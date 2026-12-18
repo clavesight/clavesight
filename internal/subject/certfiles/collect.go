@@ -30,6 +30,7 @@ package certfiles
 import (
 	"crypto/x509"
 	"errors"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"os"
 	"path/filepath"
@@ -315,7 +316,7 @@ func keyFileFrom(path, owner string, key keyfiles.Key) hostreport.KeyFile {
 		Path: path, Owner: owner, Format: key.Format,
 		Algorithm: key.Algorithm, Bits: key.Bits, Curve: key.Curve,
 		SSHType: key.SSHType, SHA256Fingerprint: key.SHA256Fingerprint,
-		Encrypted: key.Encrypted, DescribedFrom: from,
+		Encrypted: scalar.ParseTri(key.Encrypted), DescribedFrom: from,
 	}
 }
 

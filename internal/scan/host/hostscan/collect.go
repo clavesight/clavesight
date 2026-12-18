@@ -7,6 +7,7 @@ package hostscan
 
 import (
 	"fmt"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"runtime"
 	"sort"
 
@@ -111,14 +112,14 @@ func toPackage(p packages.Package) *hostreport.Package {
 // collectFIPS reads whether the system is in FIPS mode. The libraries'
 // configuration (OpenSSL's) depends on it, so it is read first.
 func collectFIPS(report *hostreport.Report, root string) {
-	report.FIPSMode = sysconfig.FIPSUnknown
+	report.FIPSMode = scalar.Unknown
 	switch runtime.GOOS {
 	case "linux":
-		report.FIPSMode = sysconfig.ReadFIPS(root)
+		report.FIPSMode = scalar.ParseTri(sysconfig.ReadFIPS(root))
 	case "windows":
 		// The "System cryptography: Use FIPS compliant algorithms" switch.
-		report.FIPSMode = sysconfig.ReadSystemWindowsFIPS()
-		if report.FIPSMode == sysconfig.FIPSOn {
+		report.FIPSMode = scalar.ParseTri(sysconfig.ReadSystemWindowsFIPS())
+		if report.FIPSMode.IsYes() {
 			report.Notes = append(report.Notes,
 				"Windows' FIPS mode switch is on: SChannel then leaves out curve25519 (x25519), which is not FIPS approved, even where its list names it; on Windows Server 2025 and the Server 2028 preview nothing else changed (the TLS versions, every cipher suite and the ML-KEM groups stayed). (Microsoft no longer recommends this switch.)")
 		}

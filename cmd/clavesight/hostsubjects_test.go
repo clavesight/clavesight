@@ -10,6 +10,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
 	"strings"
 	"testing"
@@ -55,7 +56,7 @@ var hostSamples = []hostSample{
 		r.DiskEncryption = &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{{
 			Device: "/dev/sda3", MappedAs: "root", Format: "LUKS2", Cipher: "aes-xts-plain64", KeyBits: 512,
 			Algorithm: algorithm, Primitives: primitives,
-			Unlock: []hostreport.UnlockMethod{{Type: "tpm2", Detail: "bound to PCR 7", PublicKey: hostreport.ReadyYes, Primitives: []string{"P-256"}}},
+			Unlock: []hostreport.UnlockMethod{{Type: "tpm2", Detail: "bound to PCR 7", PublicKey: scalar.Yes, Primitives: []string{"P-256"}}},
 		}}}
 	}},
 	{"openssh-server", "/etc/ssh/sample_sshd_config", func(r *hostreport.Report) {

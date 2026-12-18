@@ -107,7 +107,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		Hidden:     result.Hidden,
 		Protected:  result.Protected,
 		Containers: result.Containers,
-		Complete:   report.Machine.Administrator == "yes" && result.Hidden == 0,
+		Complete:   report.Machine.Administrator.IsYes() && result.Hidden == 0,
 		Replaced:   []hostreport.ReplacedLibrary{},
 	}
 	report.Running = info

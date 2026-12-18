@@ -328,7 +328,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	for _, reason := range reasons {
 		d.Note("Not checked: " + strings.Join(skipped[reason], ", ") + ": " + reason + ".")
 	}
-	if report.Machine.Administrator != "yes" && slices.ContainsFunc(check.Services, unnamed) {
+	if !report.Machine.Administrator.IsYes() && slices.ContainsFunc(check.Services, unnamed) {
 		d.Note("Run as root to name the unknown programs: without a name, only well-known port numbers are connected to.")
 	}
 	listFindings(d, "Non-compliant:", v.NonCompliant)

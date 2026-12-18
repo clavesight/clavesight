@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"os"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 func TestParseOSRelease(t *testing.T) {
@@ -52,8 +52,8 @@ func TestScanThisMachine(t *testing.T) {
 		m.OS != runtime.GOOS || m.Architecture != runtime.GOARCH || m.OSName == "" {
 		t.Errorf("machine: %+v", m)
 	}
-	if m.Administrator != "yes" && m.Administrator != "no" && m.Administrator != "unknown" {
-		t.Errorf("administrator: %q", m.Administrator)
+	if m.Administrator != scalar.Yes && m.Administrator != scalar.No && m.Administrator != scalar.Unknown {
+		t.Errorf("administrator: %q", m.Administrator.YesNo())
 	}
 	for _, address := range m.Addresses {
 		if strings.HasPrefix(address, "127.") || address == "::1" || strings.HasPrefix(address, "fe80:") {
@@ -175,7 +175,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 		t.Fatalf("Java: %+v", report.Java)
 	}
 	j := report.Java[0]
-	if j.Version != "17.0.21.1" || class(report, hostreport.PartJava, j.Path) != "non-compliant" || j.FollowsCryptoPolicy != "yes" {
+	if j.Version != "17.0.21.1" || class(report, hostreport.PartJava, j.Path) != "non-compliant" || j.FollowsCryptoPolicy != scalar.Yes {
 		t.Errorf("Java: %+v", j)
 	}
 	// java.config replaces the TLS list, which no longer refuses TLS_RSA_*.
@@ -212,8 +212,8 @@ func TestScanSampleRHELFIPS(t *testing.T) {
 	write(t, filepath.Join(root, "proc/sys/crypto/fips_enabled"), "1\n")
 
 	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
-	if report.FIPSMode != sysconfig.FIPSOn || len(report.OpenSSLConfigs) != 2 {
-		t.Fatalf("FIPS %s, configs %+v", report.FIPSMode, report.OpenSSLConfigs)
+	if !report.FIPSMode.IsYes() || len(report.OpenSSLConfigs) != 2 {
+		t.Fatalf("FIPS %s, configs %+v", report.FIPSMode.OnOff(), report.OpenSSLConfigs)
 	}
 	for _, config := range report.OpenSSLConfigs {
 		got := strings.Join(config.Providers, ",") + " + " + strings.Join(config.AutomaticProviders, ",")

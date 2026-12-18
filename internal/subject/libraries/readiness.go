@@ -27,7 +27,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 )
@@ -41,7 +40,7 @@ var (
 // their own cryptography, and the TLS built into programs.
 func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 	policyTLS, policyTLSWhy := policyAllowsTLSOrSSH(report.CryptoPolicy, "TLS")
-	fipsOn := report.FIPSMode == sysconfig.FIPSOn
+	fipsOn := report.FIPSMode.IsYes()
 	parts := []subject.StackPart{}
 
 	for _, library := range report.Libraries {

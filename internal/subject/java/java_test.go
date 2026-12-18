@@ -2,6 +2,7 @@ package java
 
 import (
 	"archive/zip"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -154,7 +155,7 @@ func TestFindTemurin(t *testing.T) {
 	}
 	j := found[0]
 	if j.Path != home || j.Version != "25.0.5.1" || j.Vendor != "Eclipse Adoptium" || j.ImageType != "JRE" ||
-		j.FollowsCryptoPolicy != "not applicable" || strings.Join(j.Providers, ",") != "SUN,SunRsaSign,SunEC" {
+		j.FollowsCryptoPolicy != scalar.Unknown || strings.Join(j.Providers, ",") != "SUN,SunRsaSign,SunEC" {
 		t.Errorf("%+v", j)
 	}
 	if len(j.TLSDisabledAlgorithms) != 17 || j.TLSDisabledAlgorithms[5] != "DES" {
@@ -182,7 +183,7 @@ func TestFindRHEL9(t *testing.T) {
 		t.Fatalf("found %+v, problems %v", found, problems)
 	}
 	j := found[0]
-	if j.FollowsCryptoPolicy != "yes" || !strings.Contains(j.CryptoPolicyHow, "useSystemPropertiesFile") ||
+	if j.FollowsCryptoPolicy != scalar.Yes || !strings.Contains(j.CryptoPolicyHow, "useSystemPropertiesFile") ||
 		strings.Join(j.SettingsFiles, ",") != home+"/conf/security/java.security,"+cryptoPolicyFile {
 		t.Errorf("policy: %+v", j)
 	}
@@ -233,7 +234,7 @@ func TestFindRHEL10(t *testing.T) {
 	j := found[0]
 	wantFiles := []string{security + "/java.security", security + "/redhat/crypto-policies.properties",
 		security + "/redhat/true/crypto-policies.properties", cryptoPolicyFile, security + "/redhat/false/fips.properties"}
-	if j.FollowsCryptoPolicy != "yes" || strings.Join(j.SettingsFiles, ",") != strings.Join(wantFiles, ",") {
+	if j.FollowsCryptoPolicy != scalar.Yes || strings.Join(j.SettingsFiles, ",") != strings.Join(wantFiles, ",") {
 		t.Errorf("files: %v", j.SettingsFiles)
 	}
 	if strings.Join(j.Providers, ",") != "SUN,SunRsaSign,SunEC" {
@@ -261,8 +262,8 @@ func TestFindRHEL10(t *testing.T) {
 	// follows the policy.
 	write(t, root, security+"/redhat/crypto-policies.properties", "include false/crypto-policies.properties\n")
 	found, _ = Find(root, false)
-	if found[0].FollowsCryptoPolicy != "no" {
-		t.Errorf("switched off: %s", found[0].FollowsCryptoPolicy)
+	if found[0].FollowsCryptoPolicy != scalar.No {
+		t.Errorf("switched off: %q", found[0].FollowsCryptoPolicy.YesNo())
 	}
 }
 

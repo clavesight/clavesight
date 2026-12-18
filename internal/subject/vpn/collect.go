@@ -37,7 +37,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject/vpn/vpnconfig"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -49,7 +48,7 @@ func collectVPN(report *hostreport.Report, root string) {
 		return
 	}
 	vpn := &hostreport.VPNSettings{IPsec: []hostreport.IPsecConnection{}, WireGuard: []hostreport.WireGuardTunnel{}}
-	fips := report.FIPSMode == sysconfig.FIPSOn
+	fips := report.FIPSMode.IsYes()
 	libreswan, _ := packageVersion(report, libreswanSoftware.pkg)
 
 	connections := []vpnconfig.IKEConnection{}

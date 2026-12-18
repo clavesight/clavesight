@@ -151,16 +151,22 @@ func (t *Tri) UnmarshalJSON(data []byte) error {
 		if err := json.Unmarshal(data, &word); err != nil {
 			return fmt.Errorf("a yes or no is true, false, null or a word, not %s", text)
 		}
-		switch strings.ToLower(strings.TrimSpace(word)) {
-		case "yes", "on", "true":
-			*t = Yes
-		case "no", "off", "false":
-			*t = No
-		default:
-			*t = Unknown
-		}
+		*t = ParseTri(word)
 	}
 	return nil
+}
+
+// ParseTri reads a yes or no written as a word, as the scanners and formats 1
+// and 2 wrote it: "yes", "on" and "true" are Yes; "no", "off" and "false" are
+// No; anything else ("unknown", "not applicable", nothing) is Unknown.
+func ParseTri(word string) Tri {
+	switch strings.ToLower(strings.TrimSpace(word)) {
+	case "yes", "on", "true":
+		return Yes
+	case "no", "off", "false":
+		return No
+	}
+	return Unknown
 }
 
 // Bits is the size of a key or other quantity measured in bits (or, for one

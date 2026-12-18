@@ -1,6 +1,7 @@
 package vpn
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"runtime"
 	"testing"
 
@@ -31,7 +32,7 @@ func TestSoftwareParts(t *testing.T) {
 		if test.fips {
 			mode = sysconfig.FIPSOn
 		}
-		report := &hostreport.Report{FIPSMode: mode, VPNSoftware: []hostreport.VPNProgram{{Name: test.name, Version: test.version, Program: "/usr/lib/ipsec/x"}}}
+		report := &hostreport.Report{FIPSMode: scalar.ParseTri(mode), VPNSoftware: []hostreport.VPNProgram{{Name: test.name, Version: test.version, Program: "/usr/lib/ipsec/x"}}}
 		parts := softwareParts(report)
 		if len(parts) != 1 {
 			t.Fatalf("%s %s: %d parts", test.name, test.version, len(parts))

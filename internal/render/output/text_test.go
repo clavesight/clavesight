@@ -6,6 +6,7 @@ package output
 import (
 	"bytes"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
 	"strings"
@@ -362,7 +363,7 @@ func TestWriteHostText(t *testing.T) {
 	report := &hostreport.Report{Mode: "host",
 		Machine: hostreport.Machine{HostName: "web01", OS: "linux", Architecture: "amd64", OSName: "Red Hat Enterprise Linux 9.9 (Plow)",
 			OSID: "rhel", OSVersion: "9.9", MachineID: "0123456789abcdef", MachineIDSource: "system",
-			Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: "no"},
+			Addresses: []string{"10.0.0.5", "2001:db8::5"}, Administrator: scalar.No},
 		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
 			Package: &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
 		}},
@@ -373,7 +374,7 @@ func TestWriteHostText(t *testing.T) {
 			[4]string{hostreport.PartTrustedRoot, "fine", "recommended"},
 			[4]string{hostreport.PartTrustedRoot, "p256", "non-compliant", "P-256 CA"}),
 		Notes: []string{"a note"}, Problems: []string{},
-		FIPSMode: "off", PackageManager: "rpm",
+		FIPSMode: scalar.No, PackageManager: "rpm",
 		Packages: []hostreport.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.git65b74f7.el9"}},
 		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
 			TLSVersions:         []hostreport.Algorithm{{Name: "TLS 1.2"}},
@@ -713,9 +714,9 @@ func TestHostJavaTables(t *testing.T) {
 	}
 	report := &hostreport.Report{Mode: "host", Problems: []string{}, Java: []hostreport.Java{
 		{Path: "/usr/lib/jvm/java-11", Version: "11.0.20", Providers: []string{"SUN", "SunEC"}, Checks: checks("allowed"),
-			FollowsCryptoPolicy: "not applicable"},
+			FollowsCryptoPolicy: scalar.Unknown},
 		{Path: "/usr/lib/jvm/java-27", Version: "27.0.1", Checks: checks("disabled"),
-			FollowsCryptoPolicy: "not applicable"}},
+			FollowsCryptoPolicy: scalar.Unknown}},
 		Verdicts: judged(
 			[4]string{hostreport.PartJava, "/usr/lib/jvm/java-11", "non-compliant", "Java-9-to-23: no post-quantum key exchange"},
 			[4]string{hostreport.PartJavaCheck, hostreport.CheckItem("/usr/lib/jvm/java-11", "RSA key exchange"), "non-compliant"},
@@ -747,7 +748,7 @@ func TestHostJavaTables(t *testing.T) {
 		t.Errorf("no system crypto policy here, but:\n%s", text)
 	}
 
-	report.Java[0].FollowsCryptoPolicy, report.Java[0].CryptoPolicyHow = "yes", "java.security"
+	report.Java[0].FollowsCryptoPolicy, report.Java[0].CryptoPolicyHow = scalar.Yes, "java.security"
 	out.Reset()
 	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
@@ -899,7 +900,7 @@ func TestHostCertificateAndKeyFiles(t *testing.T) {
 				NotAfter: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC), PrivateKey: "key file next to it: server.key"},
 		},
 		KeyFiles: []hostreport.KeyFile{{Path: "/home/alice/.ssh/id_rsa", Owner: "user alice", Format: "OpenSSH", Algorithm: "RSA",
-			Bits: 3072, Encrypted: "yes"}},
+			Bits: 3072, Encrypted: scalar.Yes}},
 		FilesLeftOut: []hostreport.FilesLeftOut{{Reason: "in test and example folders", Files: 12}},
 		Verdicts: judgedWith([]string{"Certificate file /etc/app/server.crt (app.example): key RSA 2048 bits, signature RSA with SHA-256 (quantum-vulnerable)"},
 			[4]string{hostreport.PartCertificateFileKey, "cert", "non-compliant", "RSA, RSA-2048: quantum-vulnerable"},

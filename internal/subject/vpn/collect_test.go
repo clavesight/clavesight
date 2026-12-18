@@ -1,13 +1,13 @@
 package vpn
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // writeFile makes a file under root, with its folders.
@@ -72,7 +72,7 @@ conn old
 		"WireGuard tunnel wg0 (wg-quick)": hostreport.ReadyYes,
 		"WireGuard tunnel wg1 (wg-quick)": hostreport.ReadyNo,
 	}
-	report := &hostreport.Report{FIPSMode: sysconfig.FIPSOff}
+	report := &hostreport.Report{FIPSMode: scalar.No}
 	collectVPN(report, root)
 	if report.VPN == nil {
 		t.Fatal("no VPN settings found")
@@ -96,7 +96,7 @@ conn old
 	}
 
 	// In FIPS mode, Libreswan refuses ML-KEM; strongSwan does not.
-	report = &hostreport.Report{FIPSMode: sysconfig.FIPSOn}
+	report = &hostreport.Report{FIPSMode: scalar.Yes}
 	collectVPN(report, root)
 	for _, part := range vpnParts(report.VPN) {
 		switch part.What {
@@ -114,7 +114,7 @@ conn old
 	// The installed Libreswan's version: ML-KEM only from 5.4, and an
 	// additional round enforced only from 5.4.2.
 	for version, answer := range map[string]string{"5.4.2-1.el10_3": hostreport.ReadyYes, "5.4.1-1.fc43": hostreport.ReadyNo, "4.12_4": hostreport.ReadyNo, "1:5.5.0-1": hostreport.ReadyYes} {
-		report = &hostreport.Report{FIPSMode: sysconfig.FIPSOff, Packages: []hostreport.Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
+		report = &hostreport.Report{FIPSMode: scalar.No, Packages: []hostreport.Package{{Manager: "rpm", Name: "libreswan", Version: version}}}
 		collectVPN(report, root)
 		for _, part := range vpnParts(report.VPN) {
 			if part.What == "Libreswan connection pq" && part.PostQuantum != answer {

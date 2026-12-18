@@ -1,6 +1,7 @@
 package hostreport
 
 import (
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/judge/certinfo"
@@ -60,10 +61,10 @@ type KeyFile struct {
 	SSHType           string `json:"ssh_type,omitempty"`
 	SHA256Fingerprint string `json:"sha256_fingerprint,omitempty"`
 
-	// Encrypted is "yes" or "no" (a password protects the key), or ""
-	// when the key file itself was not opened.
-	Encrypted     string `json:"encrypted,omitempty"`
-	DescribedFrom string `json:"described_from,omitempty"`
+	// Encrypted says whether a password protects the key; null when the key
+	// file itself was not opened.
+	Encrypted     scalar.Tri `json:"encrypted"`
+	DescribedFrom string     `json:"described_from,omitempty"`
 }
 
 // FilesLeftOut counts the certificate and key files left out for one

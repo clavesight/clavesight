@@ -6,6 +6,7 @@ package output
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"reflect"
 	"regexp"
@@ -281,7 +282,7 @@ func TestMarkdownLineStarts(t *testing.T) {
 func TestWriteHostMarkdown(t *testing.T) {
 	report := &hostreport.Report{Mode: "host",
 		Machine: hostreport.Machine{HostName: "web01", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSID: "rhel",
-			Addresses: []string{"10.0.0.5"}, Administrator: "no"},
+			Addresses: []string{"10.0.0.5"}, Administrator: scalar.No},
 		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
 			Package: &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
 		}},
@@ -289,7 +290,7 @@ func TestWriteHostMarkdown(t *testing.T) {
 			[4]string{hostreport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
 			[4]string{hostreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"}),
 		Notes:    []string{"a note"},
-		FIPSMode: "off", PackageManager: "rpm",
+		FIPSMode: scalar.No, PackageManager: "rpm",
 		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
 			TLSVersions:   []hostreport.Algorithm{{Name: "TLS 1.2"}},
 			TLSGroupsNote: "not set by the policy"},

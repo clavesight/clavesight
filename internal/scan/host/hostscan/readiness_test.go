@@ -1,7 +1,7 @@
 package hostscan
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"strings"
 	"testing"
 
@@ -23,7 +23,7 @@ func answers(r *hostreport.PQReadiness) string {
 func redHat(policyGroups []hostreport.Algorithm, sshKex []hostreport.Algorithm, fipsProvider string) *hostreport.Report {
 	packaged := &hostreport.Package{Manager: "rpm", Name: "x", Version: "1"}
 	report := &hostreport.Report{
-		FIPSMode: sysconfig.FIPSOff,
+		FIPSMode: scalar.No,
 		Libraries: []hostreport.Library{
 			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
 				Capabilities: []string{"TLS 1.3", "providers", "ML-KEM"}, Package: packaged,
@@ -91,7 +91,7 @@ func TestReadinessFIPS(t *testing.T) {
 		{"3.0.7", "no", hostreport.ReadyPartly},
 	} {
 		report := redHat(hybridGroups, hybridKex, test.provider)
-		report.FIPSMode = sysconfig.FIPSOn
+		report.FIPSMode = scalar.Yes
 		report.Libraries = append(report.Libraries, hostreport.Library{Name: "OpenSSL", UpstreamVersion: "4.1.1", Path: "/usr/local/lib64/libcrypto.so.4",
 			FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "providers", "ML-KEM"}, ProviderFolder: "/usr/local/lib64/ossl-modules"})
 		report.PQReadiness = Assess(report)

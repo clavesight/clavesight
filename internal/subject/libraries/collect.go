@@ -90,13 +90,13 @@ func readOpenSSLConfigs(report *hostreport.Report, root string) {
 			continue
 		}
 		automatic := []string{}
-		if followsFIPS[folder] && report.FIPSMode == sysconfig.FIPSOn {
+		if followsFIPS[folder] && report.FIPSMode.IsYes() {
 			automatic = []string{"base", "fips"} // seen with "openssl list -providers" on AlmaLinux 10
 		}
 		// An OpenSSL 3 without Red Hat's patch (one built by hand, or
 		// brought by other software) ignores FIPS mode unless its own
 		// openssl.cnf switches the fips provider on.
-		if !followsFIPS[folder] && report.FIPSMode == sysconfig.FIPSOn && !slices.Contains(config.Providers, "fips") {
+		if !followsFIPS[folder] && report.FIPSMode.IsYes() && !slices.Contains(config.Providers, "fips") {
 			for _, library := range report.Libraries {
 				if library.OpenSSLDir == folder && library.ProviderFolder != "" {
 					report.Notes = append(report.Notes, "OpenSSL at "+library.Path+" does not follow the system's FIPS mode, and its "+
