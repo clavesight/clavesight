@@ -29,7 +29,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // collectRunning reads the running programs. It returns nil if they could
@@ -73,7 +72,7 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 			files = append(files, watchedFile{path, folder})
 		}
 	}
-	for _, finder := range list.All().Finders {
+	for _, finder := range subjects.Finders {
 		for _, path := range finder.Files(report) {
 			add(path, false)
 		}
@@ -83,7 +82,7 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 			}
 		}
 	}
-	for _, s := range list.All().Hosts { // the subjects' files that programs use (SChannel's DLL)
+	for _, s := range subjects.Hosts { // the subjects' files that programs use (SChannel's DLL)
 		if stacked, ok := s.(subject.Stacked); ok {
 			for _, part := range stacked.Stacks(report) {
 				add(part.File, part.Folder)

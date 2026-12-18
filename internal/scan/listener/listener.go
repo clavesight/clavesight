@@ -54,14 +54,14 @@ const (
 	ProtocolTLS  = scanner.ProtocolTLS
 )
 
-// clientSubjects are the protocols that say themselves how to listen for
-// them. (A variable so that a test can add a made-up one.)
-var clientSubjects = list.All().Clients
+// subjects are the checks there are; their clients say themselves how to
+// listen for them. (A variable so that a test can add a made-up one.)
+var subjects = list.All()
 
 // streamListeners are those read over TCP.
 func streamListeners() []subject.StreamListener {
 	found := []subject.StreamListener{}
-	for _, client := range clientSubjects {
+	for _, client := range subjects.Clients {
 		if listener, ok := client.(subject.StreamListener); ok {
 			found = append(found, listener)
 		}
@@ -72,7 +72,7 @@ func streamListeners() []subject.StreamListener {
 // datagramListeners are those read over UDP.
 func datagramListeners() []subject.DatagramListener {
 	found := []subject.DatagramListener{}
-	for _, client := range clientSubjects {
+	for _, client := range subjects.Clients {
 		if listener, ok := client.(subject.DatagramListener); ok {
 			found = append(found, listener)
 		}
@@ -85,7 +85,7 @@ func datagramListeners() []subject.DatagramListener {
 // and the STARTTLS protocols (smtp, imap and so on).
 func AllProtocols() []string {
 	all := []string{ProtocolAuto, ProtocolTLS}
-	for _, client := range clientSubjects {
+	for _, client := range subjects.Clients {
 		_, stream := client.(subject.StreamListener)
 		_, datagram := client.(subject.DatagramListener)
 		if stream || datagram {
@@ -194,7 +194,7 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 		options.Timeout = 5 * time.Second
 	}
 	if options.Policy == nil {
-		options.Policy = policy.Default(list.All())
+		options.Policy = policy.Default(subjects)
 	}
 	if options.Protocol == "" {
 		options.Protocol = ProtocolAuto
@@ -409,7 +409,7 @@ func isPostgresRequest(code uint32) bool {
 // reported again.
 func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Client) error) error {
 	if options.Policy == nil {
-		options.Policy = policy.Default(list.All())
+		options.Policy = policy.Default(subjects)
 	}
 	_, port, _ := net.SplitHostPort(conn.LocalAddr().String())
 	listener, found := udpListener(options.Protocol, port)
@@ -476,7 +476,7 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 // if anything went wrong while reading it.
 func clientCoverage(report *netreport.Client, timeout time.Duration) *coverage.Client {
 	problems := len(report.Problems)
-	for _, s := range list.All().Clients {
+	for _, s := range subjects.Clients {
 		problems += len(s.Problems(report))
 	}
 	c := &coverage.Client{Complete: problems == 0, Incomplete: []string{},

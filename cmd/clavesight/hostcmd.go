@@ -28,7 +28,6 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // hostMemoryTarget is the memory Go is asked to stay under during a host
@@ -112,10 +111,10 @@ func hostCommand(args []string) int {
 		fmt.Fprintln(stderr, "error:", err)
 		return 2
 	}
-	securityPolicy := policy.Default(list.All())
+	securityPolicy := policy.Default(subjects)
 	if *policyFile != "" {
 		var err error
-		securityPolicy, err = policy.Load(*policyFile, list.All())
+		securityPolicy, err = policy.Load(*policyFile, subjects)
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return 2
@@ -147,7 +146,7 @@ func hostCommand(args []string) int {
 		}
 		notes = stderr // standard output holds the report
 	} else {
-		writeBrief(notes, report.Machine.HostName, output.BriefHost(subjectsForBrief, report))
+		writeBrief(notes, report.Machine.HostName, output.BriefHost(subjects, report))
 	}
 	if err := dest.save(results.NewHostRecord(report, origin, *site)); err != nil {
 		exitCode = 1

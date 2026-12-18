@@ -14,7 +14,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // mountContainers mounts the stopped containers and gives the folders the
@@ -119,7 +118,7 @@ func findPaths(report *hostreport.Report) []string {
 			paths = append(paths, path)
 		}
 	}
-	for _, finder := range list.All().Finders {
+	for _, finder := range subjects.Finders {
 		for _, path := range finder.Files(report) {
 			add(path)
 		}
@@ -129,7 +128,7 @@ func findPaths(report *hostreport.Report) []string {
 			}
 		}
 	}
-	for _, s := range list.All().Hosts { // the subjects' files (the SSH server and client, the VPN settings...)
+	for _, s := range subjects.Hosts { // the subjects' files (the SSH server and client, the VPN settings...)
 		if pathed, ok := s.(subject.Pathed); ok {
 			for _, path := range pathed.Paths(report) {
 				add(path)
@@ -202,7 +201,7 @@ func nameContainers(report *hostreport.Report, root string) {
 	}
 	// An item that is a folder (a Java installation) can be a whole layer
 	// folder.
-	for _, finder := range list.All().Finders {
+	for _, finder := range subjects.Finders {
 		if items, ok := finder.(subject.Folders); ok {
 			for _, path := range items.Folders(report) {
 				if folder, is := names.Of(path + "/"); is != "" {

@@ -16,7 +16,6 @@ import (
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
-	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -32,9 +31,9 @@ func failed(err error) {
 // or the built-in one if none was.
 func loadPolicy(path string) *policy.Policy {
 	if path == "" {
-		return policy.Default(list.All())
+		return policy.Default(subjects)
 	}
-	loaded, err := policy.Load(path, list.All())
+	loaded, err := policy.Load(path, subjects)
 	if err != nil {
 		usageError(err)
 	}
@@ -194,7 +193,7 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 			failures++
 		}
 		if !o.wantReport {
-			brief := output.BriefServer(subjectsForBrief, report)
+			brief := output.BriefServer(subjects, report)
 			if len(targets) == 1 {
 				writeBrief(messages, report.Target.Host+" port "+report.Target.Port.String(), brief)
 			} else {

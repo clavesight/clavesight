@@ -50,6 +50,9 @@ import (
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
+// subjects are the checks there are, handed to what judges and draws.
+var subjects = list.All()
+
 // main picks the kind of scan from the first word on the command line,
 // and hands the rest to it.
 func main() {
@@ -126,9 +129,9 @@ func netCommand(args []string) {
 // with an overview table.
 func printCombined(parts []output.Part, format string) error {
 	if format == formatHTML {
-		return output.WriteCombinedHTML(list.All(), os.Stdout, parts)
+		return output.WriteCombinedHTML(subjects, os.Stdout, parts)
 	}
-	return output.WriteCombinedMarkdown(list.All(), os.Stdout, parts)
+	return output.WriteCombinedMarkdown(subjects, os.Stdout, parts)
 }
 
 // printServerReport prints one server report in the chosen format: text,
@@ -205,7 +208,7 @@ func printNamedResults(w io.Writer, servers, clients, hosts []results.Record, na
 	if len(matches) > 1 {
 		switch format {
 		case formatCBOM:
-			return writeJSON(w, cbom.BuildEnvironment(list.All(), servers, clients, hosts, nil, name), compact)
+			return writeJSON(w, cbom.BuildEnvironment(subjects, servers, clients, hosts, nil, name), compact)
 		case formatHTML, formatMarkdown:
 			if len(hosts) > 0 {
 				return fmt.Errorf("%q names %d results, including a machine, which cannot share a page: use -report text, or narrow the choice with -site or a fuller name", name, len(matches))
@@ -215,9 +218,9 @@ func printNamedResults(w io.Writer, servers, clients, hosts []results.Record, na
 				parts = append(parts, output.Part{Server: record.Server, Client: record.Client})
 			}
 			if format == formatHTML {
-				return output.WriteCombinedHTML(list.All(), w, parts)
+				return output.WriteCombinedHTML(subjects, w, parts)
 			}
-			return output.WriteCombinedMarkdown(list.All(), w, parts)
+			return output.WriteCombinedMarkdown(subjects, w, parts)
 		}
 	}
 	for i, record := range matches {
@@ -246,13 +249,13 @@ func writeServer(w io.Writer, report *netreport.Server, format string, compact b
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	case formatCBOM:
-		return writeJSON(w, cbom.Build(list.All(), report), compact)
+		return writeJSON(w, cbom.Build(subjects, report), compact)
 	case formatMarkdown:
-		return output.WriteMarkdown(list.All(), w, report)
+		return output.WriteMarkdown(subjects, w, report)
 	case formatHTML:
-		return output.WriteHTML(list.All(), w, report)
+		return output.WriteHTML(subjects, w, report)
 	}
-	return output.WriteText(list.All(), w, report)
+	return output.WriteText(subjects, w, report)
 }
 
 func writeClient(w io.Writer, report *netreport.Client, format string, compact bool) error {
@@ -260,13 +263,13 @@ func writeClient(w io.Writer, report *netreport.Client, format string, compact b
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	case formatCBOM:
-		return writeJSON(w, cbom.BuildClient(list.All(), report), compact)
+		return writeJSON(w, cbom.BuildClient(subjects, report), compact)
 	case formatMarkdown:
-		return output.WriteClientMarkdown(list.All(), w, report)
+		return output.WriteClientMarkdown(subjects, w, report)
 	case formatHTML:
-		return output.WriteClientHTML(list.All(), w, report)
+		return output.WriteClientHTML(subjects, w, report)
 	}
-	return output.WriteClientText(list.All(), w, report)
+	return output.WriteClientText(subjects, w, report)
 }
 
 func writeHost(w io.Writer, report *hostreport.Report, format string, compact bool) error {
@@ -274,13 +277,13 @@ func writeHost(w io.Writer, report *hostreport.Report, format string, compact bo
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	case formatCBOM:
-		return writeJSON(w, cbom.BuildHost(list.All(), report), compact)
+		return writeJSON(w, cbom.BuildHost(subjects, report), compact)
 	case formatMarkdown:
-		return output.WriteHostMarkdown(list.All(), w, report)
+		return output.WriteHostMarkdown(subjects, w, report)
 	case formatHTML:
-		return output.WriteHostHTML(list.All(), w, report)
+		return output.WriteHostHTML(subjects, w, report)
 	}
-	return output.WriteHostText(list.All(), w, report)
+	return output.WriteHostText(subjects, w, report)
 }
 
 // judgeRecords judges every record read from a results file with the
@@ -296,7 +299,7 @@ func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) 
 		record.Client.Verdicts = pol.JudgeClient(record.Client)
 	}
 	for _, record := range hosts {
-		readiness.AssessSaved(list.All(), record.Host)
+		readiness.AssessSaved(subjects, record.Host)
 		record.Host.Verdicts = pol.JudgeHost(record.Host)
 	}
 }
@@ -307,20 +310,20 @@ func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) 
 func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool, securityPolicy *policy.Policy) error {
 	judgeRecords(servers, clients, hosts, securityPolicy)
 	if format == formatCBOM {
-		return writeJSON(w, cbom.BuildEnvironment(list.All(), servers, clients, hosts, failed, source), compact)
+		return writeJSON(w, cbom.BuildEnvironment(subjects, servers, clients, hosts, failed, source), compact)
 	}
-	report := estate.Build(list.All(), servers, clients, hosts, failed, source)
+	report := estate.Build(subjects, servers, clients, hosts, failed, source)
 	switch format {
 	case formatHTML:
 		return output.WriteReadinessHTML(w, report)
 	case formatCSV:
 		return output.WriteReadinessCSV(w, report)
 	case formatMarkdown:
-		return output.WriteReadinessMarkdown(list.All(), w, report)
+		return output.WriteReadinessMarkdown(subjects, w, report)
 	case formatJSON:
 		return writeJSON(w, report, compact)
 	}
-	return output.WriteReadinessText(list.All(), w, report)
+	return output.WriteReadinessText(subjects, w, report)
 }
 
 // listen runs listening mode: it waits for clients on address and prints
@@ -350,7 +353,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 		}
 		if !wantReport {
 			name := report.Client.IPAddress + " port " + report.Client.Port.String()
-			fmt.Fprintln(dest.messages(), briefLine(name, output.BriefClient(subjectsForBrief, report)))
+			fmt.Fprintln(dest.messages(), briefLine(name, output.BriefClient(subjects, report)))
 			return nil
 		}
 		if combine {

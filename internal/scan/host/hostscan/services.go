@@ -23,7 +23,6 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // probeTimeout is how long each connection and reply may take. The services
@@ -99,7 +98,7 @@ func javaHomes(services []hostreport.Service, roots []string, root, container, a
 // targetsOf asks the subjects which of the programs' ports to connect to.
 func targetsOf(processes processreport.Result) []hostreport.Service {
 	found := []hostreport.Service{}
-	for _, s := range list.All().Hosts {
+	for _, s := range subjects.Hosts {
 		if probing, ok := s.(subject.Probing); ok {
 			found = append(found, probing.Targets(processes)...)
 		}

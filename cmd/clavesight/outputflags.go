@@ -13,7 +13,6 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/render/output"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // The values of -save that are not file names, and the file used when -save
@@ -143,9 +142,6 @@ func writeBrief(w io.Writer, name string, b output.Brief) {
 	fmt.Fprintln(w, "  Harvest now, decrypt later:", b.Harvest)
 	fmt.Fprintln(w, "  Post-quantum status:       ", b.Status)
 }
-
-// subjectsForBrief is the set of protocols the summaries are worked out with.
-var subjectsForBrief = list.All()
 
 // afterScan tells the reader where the results are and how to read them.
 // one is the name that -target takes for the single result of the scan, or

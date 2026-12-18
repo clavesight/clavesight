@@ -17,9 +17,9 @@ func (madeUpUDP) ClientsName() string { return "tinc" }
 // TestAddedProtocolIsOffered: a protocol in the list is offered by -protocol
 // and chosen by its port without a change to this package.
 func TestAddedProtocolIsOffered(t *testing.T) {
-	old := clientSubjects
-	defer func() { clientSubjects = old }()
-	clientSubjects = append(slices.Clone(old), subject.Client(madeUpUDP{}))
+	old := subjects
+	defer func() { subjects = old }()
+	subjects.Clients = append(slices.Clone(old.Clients), subject.Client(madeUpUDP{}))
 
 	if !slices.Contains(AllProtocols(), "tinc") {
 		t.Errorf("-protocol does not offer it: %v", AllProtocols())

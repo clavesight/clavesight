@@ -52,12 +52,16 @@ type Options struct {
 	ProbeServices bool
 }
 
+// subjects are the checks a scan makes: all there are. Only a test changes
+// it, to scan with fewer or with one of its own.
+var subjects = list.All()
+
 // Scan scans the machine it runs on. It always returns a report: anything
 // that cannot be read is listed in the report's problems.
 func Scan(options Options) *hostreport.Report {
 	started := time.Now()
 	if options.Policy == nil {
-		options.Policy = policy.Default(list.All())
+		options.Policy = policy.Default(subjects)
 	}
 
 	// On Windows the root stays empty: file paths there start with a
@@ -98,13 +102,13 @@ func Scan(options Options) *hostreport.Report {
 	collectFIPS(report, options.root)
 	// The finders that look in the usual places (the libraries, with their
 	// OpenSSL configuration).
-	for _, finder := range list.All().Finders {
+	for _, finder := range subjects.Finders {
 		if collecting, ok := finder.(subject.Collecting); ok {
 			collecting.Collect(report, options.root)
 		}
 	}
 	// The subjects whose settings the disk search reads (subject.BeforeSearch).
-	for _, s := range list.All().Hosts {
+	for _, s := range subjects.Hosts {
 		if _, before := s.(subject.BeforeSearch); before {
 			s.Collect(report, options.root, found)
 		}
@@ -121,7 +125,7 @@ func Scan(options Options) *hostreport.Report {
 	collectPackages(report)
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
-	for _, s := range list.All().Hosts {
+	for _, s := range subjects.Hosts {
 		if _, before := s.(subject.BeforeSearch); !before {
 			s.Collect(report, options.root, found)
 		}
@@ -135,7 +139,7 @@ func Scan(options Options) *hostreport.Report {
 	if options.root == "/" || options.root == "" {
 		processes = collectRunning(report)
 	}
-	for _, s := range list.All().Hosts { // whether what each found is in use (a certificate's service)
+	for _, s := range subjects.Hosts { // whether what each found is in use (a certificate's service)
 		if marking, ok := s.(subject.AfterRunning); ok {
 			marking.MarkUse(report, found, processes)
 		}
@@ -150,9 +154,9 @@ func Scan(options Options) *hostreport.Report {
 	renameMounted(report, mounted) // containers.go: before naming
 	release()
 	release = func() {}
-	nameContainers(report, options.root)                      // containers.go
-	report.Coverage = hostCoverage(report, options)           // coverage.go
-	report.PQReadiness = readiness.Assess(list.All(), report) // after all the facts
+	nameContainers(report, options.root)                    // containers.go
+	report.Coverage = hostCoverage(report, options)         // coverage.go
+	report.PQReadiness = readiness.Assess(subjects, report) // after all the facts
 	report.Verdicts = options.Policy.JudgeHost(report)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()

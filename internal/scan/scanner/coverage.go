@@ -3,7 +3,6 @@ package scanner
 import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // serverCoverage gathers how much a server scan covered. A redirect or QUIC
@@ -24,7 +23,7 @@ func serverCoverage(report *netreport.Server, options Options) *coverage.Server 
 	}
 
 	// Each subject says what its part could not cover.
-	for _, s := range list.All().Servers {
+	for _, s := range subjects.Servers {
 		c.Incomplete = coverage.Add(c.Incomplete, s.Incomplete(report)...)
 	}
 	c.Complete = len(c.Incomplete) == 0
