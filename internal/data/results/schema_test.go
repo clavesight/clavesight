@@ -472,11 +472,10 @@ func checkRecord(t *testing.T, name string, record Record, words bool) {
 	}
 }
 
-// fill gives every field a value that is not empty, down to depth levels.
-func fill(v reflect.Value, depth int) {
-	if depth == 0 {
-		return
-	}
+// fill gives every field a value that is not empty. Some reports hold a report
+// of their own kind, such as the one for the server a redirect points to, so a
+// type is filled inside itself once and no further.
+func fill(v reflect.Value, open map[reflect.Type]int) {
 	switch v.Kind() {
 	case reflect.Bool:
 		v.SetBool(true)
@@ -489,17 +488,17 @@ func fill(v reflect.Value, depth int) {
 	case reflect.String:
 		v.SetString("x")
 	case reflect.Pointer:
-		if depth > 1 {
+		if open[v.Type().Elem()] < 2 {
 			v.Set(reflect.New(v.Type().Elem()))
-			fill(v.Elem(), depth-1)
+			fill(v.Elem(), open)
 		}
 	case reflect.Slice:
 		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
-		fill(v.Index(0), depth-1)
+		fill(v.Index(0), open)
 	case reflect.Map:
 		key, item := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
-		fill(key, depth-1)
-		fill(item, depth-1)
+		fill(key, open)
+		fill(item, open)
 		v.Set(reflect.MakeMap(v.Type()))
 		v.SetMapIndex(key, item)
 	case reflect.Struct:
@@ -507,9 +506,11 @@ func fill(v reflect.Value, depth int) {
 			v.Set(reflect.ValueOf(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)))
 			return
 		}
+		open[v.Type()]++
+		defer func() { open[v.Type()]-- }()
 		for i := range v.NumField() {
 			if v.Type().Field(i).IsExported() {
-				fill(v.Field(i), depth-1)
+				fill(v.Field(i), open)
 			}
 		}
 	}
@@ -518,12 +519,14 @@ func fill(v reflect.Value, depth int) {
 // TestSchemaMatchesRecords checks records of every kind with nothing filled in
 // and with everything filled in, so that every field is seen both ways.
 func TestSchemaMatchesRecords(t *testing.T) {
-	for _, depth := range []int{0, 30} {
+	for _, filled := range []bool{false, true} {
 		var server netreport.Server
 		var client netreport.Client
 		var host hostreport.Report
 		for _, report := range []any{&server, &client, &host} {
-			fill(reflect.ValueOf(report).Elem(), depth)
+			if filled {
+				fill(reflect.ValueOf(report).Elem(), map[reflect.Type]int{})
+			}
 		}
 		from := Origin{Name: "laptop", ID: "3f2a9c0d41b7e865", IDSource: "system"}
 		for _, record := range []Record{
@@ -532,7 +535,7 @@ func TestSchemaMatchesRecords(t *testing.T) {
 			NewHostRecord(&host, from, ""),
 			NewErrorRecord("web01", "443", os.ErrDeadlineExceeded, from, ""),
 		} {
-			checkRecord(t, fmt.Sprintf("%s record, depth %d", record.Kind, depth), record, false)
+			checkRecord(t, fmt.Sprintf("%s record, filled %t", record.Kind, filled), record, false)
 		}
 	}
 }
