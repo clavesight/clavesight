@@ -1,0 +1,200 @@
+# How a host scan works
+
+A network scan sees only what a service shows on the network.
+`clavesight host` runs **on** the machine and looks at the software
+itself: which cryptographic libraries and runtimes are installed, what each
+can do, which programs use them, and how the system is set up. It works on
+Linux, FreeBSD and Windows, and partly on macOS. It never logs in to
+another machine; to cover many machines, run it on each with the same
+results file.
+
+This page explains how it reads each part. It is part of
+[How Clavesight works](INTERNALS.md), which covers the ideas behind every scan.
+
+---
+
+## Contents
+
+1. [Library files](#library-files)
+2. [The disk search](#the-disk-search)
+3. [Packages](#packages)
+4. [System settings](#system-settings)
+5. [Certificates and trust stores](#certificates-and-trust-stores)
+6. [Private key files](#private-key-files)
+7. [Containers](#containers)
+8. [Disk encryption and the TPM](#disk-encryption-and-the-tpm)
+9. [Running without root](#running-without-root)
+10. [Next](#next)
+
+---
+
+## Library files
+
+The folders the system's loader uses are searched first:
+
+| System | Folders |
+| --- | --- |
+| Linux | those in `/etc/ld.so.conf`, plus `/lib`, `/lib64`, `/usr/lib`, `/usr/lib64` and the multi-architecture folders |
+| FreeBSD | `/lib`, `/usr/lib`, `/usr/local/lib` |
+| Windows | `System32`, `SysWOW64` and the folders on `PATH` |
+
+The libraries recognised include OpenSSL (and its providers), LibreSSL,
+GnuTLS, NSS, Libgcrypt, Nettle, libssh and liboqs. **The version is read
+from the file without loading it:** from the version text inside it, from
+a Windows file's version resource, or (for libraries with neither) from
+the package named after the library. A version does not always settle
+the question: GnuTLS 3.8.8 and later has ML-KEM only when built with an extra library, and offers it only when a setting asks for it (see [GnuTLS, NSS and libssh](HOST-SOFTWARE.md#gnutls-nss-and-libssh)). The file is therefore also searched for the ML-KEM group names.
+
+---
+
+## The disk search
+
+Software often brings its own cryptography, and a machine whose system
+libraries are ready can still run a bundled copy that is not. That is why all local
+disks are searched, always. Caches are left out unless
+`-include-caches` is given, as they hold downloads rather than installed
+software. Pseudo, network and removable file systems are left out, and so
+is anything `-skip-path` names. Symbolic links are not followed. The search
+finds:
+
+- **bundled copies** of the libraries above, under any system's file names;
+- **OpenSSL built into programs**, such as Node.js and Python's
+  `cryptography` package, found by the build text OpenSSL leaves inside;
+- **BoringSSL** in Chromium, Chrome and Electron apps, **rustls** in Rust
+  programs, and **wolfSSL** and **Mbed TLS**, found by text their code
+  leaves in the program (source paths, cipher suite names). For rustls,
+  ML-KEM depends on which crypto provider it was built with;
+- **Go programs**, from the build information every Go program carries: the
+  Go version, whether it uses TLS, and any settings that undo Go's
+  post-quantum defaults;
+- **Java installations** and **cryptography libraries inside Java archives**
+  (Bouncy Castle and others, including archives inside archives). Bouncy
+  Castle's TLS part counts as a TLS stack: two of its class files say
+  whether it offers `X25519MLKEM768`, and whether first;
+- **SSH clients** with their own cryptography, such as PuTTY and WinSCP;
+- **.NET programs** whose target framework or settings keep them below
+  TLS 1.3.
+
+Every program and library found is also read for the libraries it links
+(see [What is in use](INTERNALS-SERVICES.md#what-is-in-use-and-why-two-checks-are-made)).
+
+---
+
+## Packages
+
+The machine's own package manager (`rpm`, `dpkg-query`, `apk` or `pkg`) is
+asked which package owns each file found, and which cryptography packages
+are installed. On Windows, the registry's list of installed programs is
+used. No package database is read directly. Both versions are kept: the
+**upstream version** in the file says what the library can do, and the
+**package version** identifies the build. Distributions such as Red Hat
+backport fixes without changing the upstream version, and security
+advisories and FIPS validations refer to package builds.
+
+---
+
+## System settings
+
+Settings often say more than versions do.
+
+- **FIPS mode**, and **Red Hat's crypto policy**: its name, and the groups,
+  signature schemes and SSH algorithms it gives each library.
+- **`openssl.cnf`**: which providers are switched on, and whether the crypto
+  policy is brought in.
+- **The OpenSSH server and client:** the version from the program file, and
+  `sshd_config` / `ssh_config` read the way OpenSSH reads them (first value
+  wins, `Include` followed, `Match` ends the global settings). Host keys,
+  host certificates and trusted certificate authorities are read too.
+  Microsoft's OpenSSH build is judged by its own rules, as its version
+  numbers do not match upstream's.
+- **Windows SChannel and CNG:** protocols, cipher suites, groups, signature
+  schemes and minimum key sizes, with Windows' defaults where nothing is
+  set; and the .NET Framework settings that decide its TLS versions.
+- **Java:** each `java.security` file, read the way Java reads it, and Java's
+  own TLS code searched for the ML-KEM group (vendors backport it to
+  versions that would otherwise lack it).
+- **VPN software and settings** for strongSwan, Libreswan and WireGuard on
+  Linux and FreeBSD. A VPN that only connects out is invisible to a network
+  scan. The software is judged by its version (ML-KEM from strongSwan 6.0 and
+  Libreswan 5.4). For IPsec, "ready" means every proposal *requires* ML-KEM. WireGuard
+  always uses X25519, so it is ready only when every peer has a preshared
+  key.
+
+---
+
+## Certificates and trust stores
+
+- **Trust stores:** the system's list of trusted root certificates, each
+  OpenSSL's, each Java's, and lists bundled in applications (Python's
+  `certifi`, Node.js, Chromium, some Go programs). Roots added locally or
+  refused are marked. The text report lists only the roots that need
+  attention or were not supplied with the system; the JSON report and the
+  CBOM have every root, so when a certificate authority is distrusted they
+  show which machines still trust it. A private certificate authority is
+  known only to the machines that trust it, and its roots let the
+  environment CBOM complete server chains.
+- **The machine's own certificates:** those in the usual certificate folders
+  and those named in the settings of common services (nginx, Apache,
+  Postfix, PostgreSQL and others), and on Windows the machine's certificate
+  stores, Remote Desktop's and IIS's. For each certificate the report gives
+  the key, the signature, the chain and **where the private key is** (a
+  file, the TPM, a smart card). Private keys are never opened: a key file
+  is only checked to exist.
+
+---
+
+## Private key files
+
+For the list of key files, Clavesight reads a key file a byte at a time and
+stops before the secret. It takes the kind of key from what comes first: the
+PEM label, the public modulus of an RSA or DSA key, the algorithm of a PKCS #8
+key, or the public key that OpenSSH and PuTTY files keep in clear. For an EC
+key in OpenSSL's own form, the curve follows from the key's length. An SSH key
+with its `.pub` file beside it is not opened. The operating system still reads
+whole disk blocks into its cache. In a file that holds certificates too, the
+key's lines are passed over, neither decoded nor kept.
+
+OpenPGP package-signing keys are read by Clavesight itself. A composite key is
+judged by its ML-DSA half, and encryption subkeys are left out.
+
+---
+
+## Containers
+
+Container images and stopped containers are searched as files, and named
+by reading the container tools' own records (Docker, Podman, Incus,
+containerd and so on). A path inside a container is followed the way the
+container would see it, never out to the host. For running containers, the
+services' certificates are read through the container's own view of its
+files. Nothing in a container is run.
+
+---
+
+## Disk encryption and the TPM
+
+- **Disk encryption** (LUKS on Linux, BitLocker on Windows): the question is
+  whether a volume can be unlocked with public-key cryptography, which a
+  quantum computer could break. Tang servers, PKCS #11 tokens, certificates
+  and a TPM 1.2 do use it. Passphrases, recovery keys, FIDO2 and TPM 2.0
+  sealing do not. The data itself is encrypted with a symmetric cipher.
+- **The TPM** (security chip) is named, with its version and maker, by one
+  fixed read-only question to the chip. No current chip has post-quantum
+  algorithms, so this is for information only.
+
+---
+
+## Running without root
+
+Missing rights are a finding, not a failure. What could not be read is
+listed, and the report says when it was run without root or
+administrator rights. Some answers are less complete without them; for
+example, other users' programs cannot be seen as running.
+
+---
+
+## Next
+
+- [How a host scan finds what is in use](INTERNALS-SERVICES.md): which of
+  what is found matters.
+- [Scan this machine](HOST.md): run the scan and read its report.
+- [How Clavesight works](INTERNALS.md): the ideas behind every scan.

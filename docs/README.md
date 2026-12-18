@@ -28,7 +28,7 @@ New here? Start with [Getting started](GETTING-STARTED.md).
 | change what counts as acceptable | [Security policies](POLICIES.md) |
 | see what is supported and tried | [Supported protocols](PROTOCOLS.md), [What has been tested](TESTED.md) |
 | build on the results file | [The results file's records](SCHEMA.md) |
-| understand how it works | [Internals](INTERNALS.md) |
+| understand how it works | [How Clavesight works](INTERNALS.md), which lists its own three pages |
 
 ## Getting the program
 

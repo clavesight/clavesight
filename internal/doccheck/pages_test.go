@@ -29,7 +29,7 @@ var sectionOrder = []string{"Quick start", "Reading the results", "Limits", "Ref
 
 // longPages may be longer than maxWords: they are records to look things up
 // in, not pages to read through.
-var longPages = map[string]bool{"INTERNALS.md": true, "TESTED.md": true}
+var longPages = map[string]bool{"TESTED.md": true}
 
 var (
 	headingLine = regexp.MustCompile(`^(#{1,6}) +(.*)$`)
