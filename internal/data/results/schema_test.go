@@ -3,7 +3,9 @@ package results
 // docs/schema/record.schema.json is the formal description of a record of the
 // current format, for programs that read the results file. This file makes it
 // from the Go types, so that it cannot drift from them, and checks records
-// against it. After changing what a record holds, write it again with
+// against it. The descriptions, and the words a text field may hold, come from
+// schema_descriptions.txt; every field needs a line there. After changing what
+// a record holds, write it again with
 //
 //	go test ./internal/data/results -run TestSchema -update
 //
@@ -14,6 +16,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path"
@@ -178,7 +181,133 @@ func (g *generator) fields(t reflect.Type, properties node, required *[]string) 
 	}
 }
 
-// recordSchema is the whole schema of one line of the results file.
+// about is what schema_descriptions.txt says of a field or a type.
+type about struct {
+	text  string
+	words []any
+}
+
+// readDescriptions reads schema_descriptions.txt, keyed by "type.field", or
+// by the type's name alone for the type itself.
+func readDescriptions() map[string]about {
+	data, err := os.ReadFile("schema_descriptions.txt")
+	if err != nil {
+		panic(err)
+	}
+	all, current := map[string]about{}, ""
+	for number, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		var key, text string
+		if rest, ok := strings.CutPrefix(line, "== "); ok {
+			current, text, _ = strings.Cut(rest, ": ")
+			key = current
+			if current == "*" {
+				continue
+			}
+		} else {
+			var name string
+			name, text, ok = strings.Cut(line, ": ")
+			if !ok || current == "" {
+				panic(fmt.Sprintf("schema_descriptions.txt line %d is not understood", number+1))
+			}
+			key = current + "." + name
+		}
+		entry := about{text: text}
+		if start := strings.LastIndex(text, " {"); start >= 0 && strings.HasSuffix(text, "}") {
+			entry.text = text[:start]
+			for _, word := range strings.Split(text[start+2:len(text)-1], "|") {
+				entry.words = append(entry.words, word)
+			}
+		}
+		if _, twice := all[key]; twice {
+			panic("schema_descriptions.txt describes " + key + " twice")
+		}
+		all[key] = entry
+	}
+	return all
+}
+
+// describe adds the descriptions and words to the object of one type, and
+// gives the fields with none. It notes in used the lines it needed.
+//
+// The words go under "examples", not "enum": a later clavesight may add one,
+// and a collector must not reject the record for it.
+func describe(name string, object node, all map[string]about, used map[string]bool) (missing []string) {
+	if entry, ok := all[name]; ok {
+		object["description"] = entry.text
+		used[name] = true
+	}
+	for field, property := range object["properties"].(node) {
+		key := name + "." + field
+		entry, ok := all[key]
+		if !ok {
+			key = "*." + field
+			entry, ok = all[key]
+		}
+		if !ok {
+			missing = append(missing, name+"."+field)
+			continue
+		}
+		used[key] = true
+		// A copy, as two fields can share one node.
+		described := maps.Clone(property.(node))
+		if _, has := described["description"]; !has {
+			described["description"] = entry.text
+		}
+		if entry.words != nil {
+			if items, list := described["items"].(node); list {
+				items = maps.Clone(items)
+				items["examples"] = entry.words
+				described["items"] = items
+			} else {
+				described["examples"] = entry.words
+			}
+		}
+		object["properties"].(node)[field] = described
+	}
+	return missing
+}
+
+// describeAll describes every type of the schema, and gives what is wrong
+// with schema_descriptions.txt: fields it lacks and lines no field uses.
+func describeAll(s node) (problems []string) {
+	all, used := readDescriptions(), map[string]bool{}
+	problems = describe("results.Record", s, all, used)
+	for name, object := range s["$defs"].(node) {
+		problems = append(problems, describe(name, object.(node), all, used)...)
+	}
+	for i := range problems {
+		problems[i] += " has no description"
+	}
+	for key := range all {
+		if !used[key] {
+			problems = append(problems, key+" is described but is not in a record")
+		}
+	}
+	slices.Sort(problems)
+	return problems
+}
+
+// TestSchemaDescriptions: every field is described, and nothing else is.
+func TestSchemaDescriptions(t *testing.T) {
+	for _, problem := range describeAll(recordSchema()) {
+		t.Errorf("schema_descriptions.txt: %s", problem)
+	}
+}
+
+// publishedSchema is recordSchema with the descriptions and words added.
+func publishedSchema() node {
+	s := recordSchema()
+	description := s["description"]
+	describeAll(s)
+	s["description"] = description
+	return s
+}
+
+// recordSchema is the schema of one line of the results file.
 func recordSchema() node {
 	g := &generator{definitions: node{}}
 	s := g.object(reflect.TypeFor[Record]())
@@ -208,7 +337,7 @@ func recordSchema() node {
 
 // TestSchemaFile fails when the published schema no longer matches the types.
 func TestSchemaFile(t *testing.T) {
-	want, err := json.MarshalIndent(recordSchema(), "", "  ")
+	want, err := json.MarshalIndent(publishedSchema(), "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,9 +359,11 @@ func TestSchemaFile(t *testing.T) {
 
 // checker checks a decoded JSON value against the schema. It knows only the
 // parts of JSON Schema that recordSchema uses. It is stricter than the schema
-// in one way: a field the schema does not list is an error.
+// in two ways: a field the schema does not list is an error, and so, with
+// words set, is a word that is not among a field's examples.
 type checker struct {
 	definitions node
+	words       bool
 }
 
 func (c checker) check(s node, value any, where string) []string {
@@ -284,6 +415,10 @@ func (c checker) check(s node, value any, where string) []string {
 		return wrong("is %s, not %v", got, types)
 	}
 
+	if words, ok := s["examples"].([]any); ok && c.words && value != "" && !slices.Contains(words, value) {
+		return wrong("%q is not one of the words listed", value)
+	}
+
 	problems := []string{}
 	switch v := value.(type) {
 	case []any:
@@ -314,7 +449,8 @@ func (c checker) check(s node, value any, where string) []string {
 }
 
 // checkRecord writes a record as the results file would and checks the line.
-func checkRecord(t *testing.T, name string, record Record) {
+// words says that the record is from a real scan, whose words must be listed.
+func checkRecord(t *testing.T, name string, record Record, words bool) {
 	t.Helper()
 	line, err := encodeLine(record)
 	if err != nil {
@@ -324,8 +460,8 @@ func checkRecord(t *testing.T, name string, record Record) {
 	if err := json.Unmarshal(line, &value); err != nil {
 		t.Fatal(err)
 	}
-	s := recordSchema()
-	problems := checker{s["$defs"].(node)}.check(s, value, "record")
+	s := publishedSchema()
+	problems := checker{s["$defs"].(node), words}.check(s, value, "record")
 	slices.Sort(problems)
 	if len(problems) > 10 {
 		problems = append(problems[:10], fmt.Sprintf("and %d more", len(problems)-10))
@@ -395,17 +531,36 @@ func TestSchemaMatchesRecords(t *testing.T) {
 			NewHostRecord(&host, from, ""),
 			NewErrorRecord("web01", "443", os.ErrDeadlineExceeded, from, ""),
 		} {
-			checkRecord(t, fmt.Sprintf("%s record, depth %d", record.Kind, depth), record)
+			checkRecord(t, fmt.Sprintf("%s record, depth %d", record.Kind, depth), record, false)
 		}
 	}
 }
 
-// TestSchemaMatchesOldScans checks real reports: those in the releases' files,
-// read and recorded again in the current format.
+var records = flag.String("records", "", "results files (a pattern) for TestSchemaMatchesFiles to check")
+
+// TestSchemaMatchesFiles checks the records of other results files, for trying
+// the schema, and above all its lists of words, against more real scans:
+//
+//	go test ./internal/data/results -run TestSchemaMatchesFiles -records '/path/*.jsonl'
+func TestSchemaMatchesFiles(t *testing.T) {
+	if *records == "" {
+		t.Skip("no -records files given")
+	}
+	checkFiles(t, *records)
+}
+
+// TestSchemaMatchesOldScans checks real reports: those in the releases' files.
 func TestSchemaMatchesOldScans(t *testing.T) {
-	files, err := filepath.Glob("testdata/*.jsonl")
+	checkFiles(t, "testdata/*.jsonl")
+}
+
+// checkFiles reads results files of any format, records each report again in
+// the current one, and checks it.
+func checkFiles(t *testing.T, pattern string) {
+	t.Helper()
+	files, err := filepath.Glob(pattern)
 	if err != nil || len(files) == 0 {
-		t.Fatalf("no release files: %v", err)
+		t.Fatalf("no files match %s: %v", pattern, err)
 	}
 	for _, file := range files {
 		records, _, err := Read(file)
@@ -431,7 +586,7 @@ func TestSchemaMatchesOldScans(t *testing.T) {
 			case KindError:
 				record = NewErrorRecord(old.Target.Host, old.Target.Port.String(), fmt.Errorf("%s", old.Error), from, old.Site)
 			}
-			checkRecord(t, fmt.Sprintf("%s record %d", file, i+1), record)
+			checkRecord(t, fmt.Sprintf("%s record %d", file, i+1), record, true)
 		}
 	}
 }

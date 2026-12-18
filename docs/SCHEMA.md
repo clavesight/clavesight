@@ -132,8 +132,8 @@ Every field name is lower case with underscores.
 
 [schema/record.schema.json](schema/record.schema.json) describes one line of a
 format 3 results file as a [JSON Schema](https://json-schema.org/) (draft
-2020-12). It lists every field, its type, and which fields are always there.
-Most JSON Schema libraries can check a record against it, or generate types
+2020-12). It lists every field, its type, what it holds, and which fields are
+always there. Most JSON Schema libraries can check a record against it, or generate types
 from it.
 
 A few things to know when using it:
@@ -142,13 +142,18 @@ A few things to know when using it:
   `format` is 3.
 - **It allows fields it does not list,** because a later clavesight may add
   some. Do not tighten it to reject them.
-- **It gives shapes, not meanings.** It says that a field is a string, not
-  which words may appear in it.
+- **Fixed words are listed under `examples`.** Where a text field holds one of
+  a set of words, such as `"listening"`, `"running"` or `"not seen"`, the list
+  is every word this version of clavesight writes. It is not an `enum`, because
+  a later version may add a word, and such a record should not be rejected.
+  An empty string can also appear, meaning not set or not known.
+- **Text without a list is for people to read,** or comes from the thing
+  scanned, such as a name or a version. Do not rely on its wording.
 - **It does not cover `-report json`,** which is a report with its `verdicts`,
   not a record.
 
-The schema is made from the program's own types, and clavesight's tests fail
-if the two differ or if a record does not match it.
+The schema is made from the program's own types. clavesight's tests fail if
+the two differ, if a field has no description, or if a record does not match.
 
 ---
 

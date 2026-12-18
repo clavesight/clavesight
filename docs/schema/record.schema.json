@@ -1,8 +1,10 @@
 {
   "$defs": {
     "certinfo.BasicConstraints": {
+      "description": "Whether a certificate belongs to an authority.",
       "properties": {
         "ca": {
+          "description": "Whether it is a certificate authority's certificate.",
           "type": "boolean"
         },
         "max_path_length": {
@@ -13,7 +15,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "How many authorities may follow below it; null if not limited."
         }
       },
       "required": [
@@ -23,6 +26,7 @@
       "type": "object"
     },
     "certinfo.CertificateDetails": {
+      "description": "The rest of what a certificate says.",
       "properties": {
         "basic_constraints": {
           "anyOf": [
@@ -32,81 +36,96 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Whether it belongs to a certificate authority; null if the certificate does not say."
         },
         "certificate_policies": {
+          "description": "The policy numbers (OIDs) it was issued under.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "crl_distribution_points": {
+          "description": "Where the revocation lists are.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "der_base64": {
+          "description": "The whole certificate in DER form, base64 encoded.",
           "type": "string"
         },
         "email_addresses": {
+          "description": "The email addresses the certificate is for.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "extended_key_usage": {
+          "description": "The purposes it may be used for, such as \"serverAuth\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "extensions": {
+          "description": "Every extension, in the certificate's order.",
           "items": {
             "$ref": "#/$defs/certinfo.ExtensionReport"
           },
           "type": "array"
         },
         "ip_addresses": {
+          "description": "The IP addresses the certificate is for.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "issuing_certificate_urls": {
+          "description": "Where the issuer's certificate can be fetched.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "key_usage": {
+          "description": "What the key may be used for, by RFC 5280's names.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "ocsp_servers": {
+          "description": "Where to ask whether it has been revoked (OCSP).",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "signed_certificate_timestamps": {
+          "description": "The Certificate Transparency promises inside the certificate.",
           "items": {
             "$ref": "#/$defs/certinfo.SCTReport"
           },
           "type": "array"
         },
         "tbs_sha256": {
+          "description": "The SHA-256 hash of the certificate without its signature.",
           "type": "string"
         },
         "uris": {
+          "description": "The URIs the certificate is for.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "version": {
+          "description": "The X.509 version.",
           "type": "integer"
         }
       },
@@ -130,14 +149,18 @@
       "type": "object"
     },
     "certinfo.ExtensionReport": {
+      "description": "A certificate extension.",
       "properties": {
         "critical": {
+          "description": "Whether software that does not know it must reject the certificate.",
           "type": "boolean"
         },
         "name": {
+          "description": "The extension's name, where known.",
           "type": "string"
         },
         "oid": {
+          "description": "The extension's number (OID).",
           "type": "string"
         }
       },
@@ -148,17 +171,21 @@
       "type": "object"
     },
     "certinfo.PublicKeyReport": {
+      "description": "A public key.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm, such as \"RSA\" or \"ECDSA\".",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         }
       },
@@ -169,11 +196,14 @@
       "type": "object"
     },
     "certinfo.SCTReport": {
+      "description": "A Certificate Transparency log's promise.",
       "properties": {
         "log_id": {
+          "description": "The log's identifier.",
           "type": "string"
         },
         "timestamp": {
+          "description": "When the log made the promise.",
           "format": "date-time",
           "type": "string"
         }
@@ -185,11 +215,14 @@
       "type": "object"
     },
     "hostreport.Algorithm": {
+      "description": "An algorithm named in a setting.",
       "properties": {
         "name": {
+          "description": "The name as the setting uses it.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -203,29 +236,37 @@
       "type": "object"
     },
     "hostreport.AuthorizedAuthority": {
+      "description": "A line in a user's file that trusts an authority.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "file": {
+          "description": "The file it is in.",
           "type": "string"
         },
         "key": {
+          "description": "The kind of key.",
           "type": "string"
         },
         "line": {
+          "description": "The line number.",
           "type": "integer"
         },
         "user": {
+          "description": "The user.",
           "type": "string"
         }
       },
@@ -240,23 +281,29 @@
       "type": "object"
     },
     "hostreport.AuthorizedKeyKind": {
+      "description": "A count of keys of one kind.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "count": {
+          "description": "How many there are.",
           "type": "integer"
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "key": {
+          "description": "The kind, such as \"RSA 3072 bits\".",
           "type": "string"
         }
       },
@@ -269,44 +316,54 @@
       "type": "object"
     },
     "hostreport.AuthorizedKeys": {
+      "description": "A summary of users' SSH keys that can log in.",
       "properties": {
         "authorities": {
+          "description": "Lines that trust a certificate authority.",
           "items": {
             "$ref": "#/$defs/hostreport.AuthorizedAuthority"
           },
           "type": "array"
         },
         "command": {
+          "description": "An AuthorizedKeysCommand, which is not run, so its keys are not known.",
           "type": "string"
         },
         "files": {
+          "description": "The AuthorizedKeysFile setting in force.",
           "type": "string"
         },
         "keys": {
+          "description": "The number of keys.",
           "type": "integer"
         },
         "kinds": {
+          "description": "The keys counted by kind.",
           "items": {
             "$ref": "#/$defs/hostreport.AuthorizedKeyKind"
           },
           "type": "array"
         },
         "not_read": {
+          "description": "Users whose files could not be read.",
           "type": "integer"
         },
         "poor": {
+          "description": "Written by older releases only, which listed just the keys their policy called poor.",
           "items": {
             "$ref": "#/$defs/hostreport.UserKey"
           },
           "type": "array"
         },
         "user_keys": {
+          "description": "Every key that can log in, by user, file and kind.",
           "items": {
             "$ref": "#/$defs/hostreport.UserKey"
           },
           "type": "array"
         },
         "users": {
+          "description": "Users with at least one key.",
           "type": "integer"
         }
       },
@@ -323,11 +380,14 @@
       "type": "object"
     },
     "hostreport.CNGAlgorithm": {
+      "description": "An algorithm CNG offers.",
       "properties": {
         "kind": {
+          "description": "The kind of algorithm, such as \"signature\".",
           "type": "string"
         },
         "name": {
+          "description": "The name CNG gives it.",
           "type": "string"
         }
       },
@@ -338,40 +398,60 @@
       "type": "object"
     },
     "hostreport.CertificateFile": {
+      "description": "A certificate found in a file or store.",
       "properties": {
         "ca": {
+          "description": "Whether it is an authority's certificate.",
           "type": "boolean"
         },
         "expired": {
+          "description": "Whether its end date had passed when scanned.",
           "type": "boolean"
         },
         "format": {
+          "description": "The file's format.",
+          "examples": [
+            "PEM",
+            "DER",
+            "PKCS #12",
+            "JKS",
+            "JCEKS",
+            "Windows certificate store"
+          ],
           "type": "string"
         },
         "friendly_name": {
+          "description": "The name Windows gives it.",
           "type": "string"
         },
         "issuer": {
+          "description": "The certificate's issuer name.",
           "type": "string"
         },
         "not_after": {
+          "description": "When the certificate stops being valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_before": {
+          "description": "When the certificate starts to be valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_read": {
+          "description": "Why it could not be read, as a sentence.",
           "type": "string"
         },
         "owner": {
+          "description": "Whose it is, in words.",
           "type": "string"
         },
         "path": {
+          "description": "The file, or the registry key of a Windows store.",
           "type": "string"
         },
         "private_key": {
+          "description": "Where its private key is, in words, if known.",
           "type": "string"
         },
         "public_key": {
@@ -382,24 +462,31 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The certificate's public key."
         },
         "self_signed": {
+          "description": "Whether it is signed by its own key.",
           "type": "boolean"
         },
         "serial_number": {
+          "description": "The certificate's serial number, in hexadecimal.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "signature_algorithm": {
+          "description": "The algorithm the certificate was signed with.",
           "type": "string"
         },
         "store": {
+          "description": "The Windows store's name.",
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         }
       },
@@ -415,43 +502,56 @@
       "type": "object"
     },
     "hostreport.CertificateLink": {
+      "description": "A certificate authority in a machine certificate's chain.",
       "properties": {
         "authority_key_id": {
+          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "details": {
-          "$ref": "#/$defs/certinfo.CertificateDetails"
+          "$ref": "#/$defs/certinfo.CertificateDetails",
+          "description": "Everything else the certificate says, the certificate itself included."
         },
         "issuer": {
+          "description": "The certificate's issuer name.",
           "type": "string"
         },
         "not_after": {
+          "description": "When the certificate stops being valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_before": {
+          "description": "When the certificate starts to be valid.",
           "format": "date-time",
           "type": "string"
         },
         "public_key": {
-          "$ref": "#/$defs/certinfo.PublicKeyReport"
+          "$ref": "#/$defs/certinfo.PublicKeyReport",
+          "description": "The certificate's public key."
         },
         "root": {
+          "description": "Whether it is the root.",
           "type": "boolean"
         },
         "serial_number": {
+          "description": "The certificate's serial number, in hexadecimal.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "signature_algorithm": {
+          "description": "The algorithm the certificate was signed with.",
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         },
         "subject_key_id": {
+          "description": "The identifier of the certificate's own key, in hexadecimal.",
           "type": "string"
         }
       },
@@ -470,23 +570,34 @@
       "type": "object"
     },
     "hostreport.CertificateService": {
+      "description": "A service that uses a certificate.",
       "properties": {
         "config": {
+          "description": "The settings file naming the certificate.",
           "type": "string"
         },
         "host": {
+          "description": "The host name it is used for; empty for any.",
           "type": "string"
         },
         "ports": {
+          "description": "The ports it listens on for other machines.",
           "items": {
             "type": "integer"
           },
           "type": "array"
         },
         "service": {
+          "description": "The service.",
           "type": "string"
         },
         "use": {
+          "description": "Whether the service was running; empty if not checked.",
+          "examples": [
+            "listening",
+            "running",
+            "not seen"
+          ],
           "type": "string"
         }
       },
@@ -498,11 +609,14 @@
       "type": "object"
     },
     "hostreport.ContainerFolder": {
+      "description": "A folder belonging to a container or image.",
       "properties": {
         "folder": {
+          "description": "The folder.",
           "type": "string"
         },
         "is": {
+          "description": "What it belongs to, in words.",
           "type": "string"
         }
       },
@@ -513,20 +627,24 @@
       "type": "object"
     },
     "hostreport.ContainerImage": {
+      "description": "A container image's files.",
       "properties": {
         "hidden": {
+          "description": "Files in these layers that a container would not see.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "layers": {
+          "description": "Its layer folders, bottom first.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "name": {
+          "description": "The image or container.",
           "type": "string"
         }
       },
@@ -538,89 +656,108 @@
       "type": "object"
     },
     "hostreport.CryptoPolicy": {
+      "description": "Red Hat's system-wide crypto policy.",
       "properties": {
         "base": {
+          "description": "The base policy.",
           "type": "string"
         },
         "files": {
+          "description": "The policy files these come from.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "gnutls_groups": {
+          "description": "The key exchange groups GnuTLS may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "gnutls_set": {
+          "description": "Whether the policy sets gnutls_groups.",
           "type": "boolean"
         },
         "libssh_key_exchange": {
+          "description": "The key exchanges libssh may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "libssh_set": {
+          "description": "Whether the policy sets libssh_key_exchange.",
           "type": "boolean"
         },
         "name": {
+          "description": "The policy as set, such as \"DEFAULT:PQ\".",
           "type": "string"
         },
         "nss_groups": {
+          "description": "The key exchange groups NSS may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "nss_set": {
+          "description": "Whether the policy sets nss_groups.",
           "type": "boolean"
         },
         "ssh_client_key_exchange": {
+          "description": "The key exchanges the OpenSSH client may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "ssh_client_set": {
+          "description": "Whether the policy sets ssh_client_key_exchange.",
           "type": "boolean"
         },
         "ssh_server_host_key_algorithms": {
+          "description": "The host key algorithms the OpenSSH server may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "ssh_server_key_exchange": {
+          "description": "The key exchanges the OpenSSH server may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "sub_policies": {
+          "description": "The sub-policies added to it.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "tls_groups": {
+          "description": "The TLS key exchange groups OpenSSL may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "tls_groups_note": {
+          "description": "Why tls_groups is empty, where the policy sets none.",
           "type": "string"
         },
         "tls_signature_schemes": {
+          "description": "The TLS signature schemes OpenSSL may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "tls_versions": {
+          "description": "The TLS versions OpenSSL may use.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
@@ -649,14 +786,18 @@
       "type": "object"
     },
     "hostreport.DiskEncryption": {
+      "description": "The encrypted volumes.",
       "properties": {
         "disks_not_readable": {
+          "description": "Disks that could not be looked at.",
           "type": "integer"
         },
         "not_checked": {
+          "description": "Why volumes could not be listed, as a sentence.",
           "type": "string"
         },
         "volumes": {
+          "description": "Each encrypted volume.",
           "items": {
             "$ref": "#/$defs/hostreport.EncryptedVolume"
           },
@@ -670,47 +811,59 @@
       "type": "object"
     },
     "hostreport.DiskSearch": {
+      "description": "What the disk search covered.",
       "properties": {
         "archives_not_read": {
+          "description": "Archives that could not be read.",
           "type": "integer"
         },
         "files": {
+          "description": "Files read.",
           "type": "integer"
         },
         "folders": {
+          "description": "Folders read.",
           "type": "integer"
         },
         "folders_not_read": {
+          "description": "Folders that could not be read.",
           "type": "integer"
         },
         "link_files": {
+          "description": "Programs and libraries read for the libraries they need.",
           "type": "integer"
         },
         "link_seconds": {
+          "description": "How long working that out took.",
           "type": "number"
         },
         "not_read_examples": {
+          "description": "Some of what could not be read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "seconds": {
+          "description": "How long the search took.",
           "type": "number"
         },
         "skipped": {
+          "description": "The folders left out.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "started": {
+          "description": "The folders it started from.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "whole_disk": {
+          "description": "Whether the whole machine was searched.",
           "type": "boolean"
         }
       },
@@ -730,17 +883,21 @@
       "type": "object"
     },
     "hostreport.DotNetFramework": {
+      "description": "The .NET Framework and its TLS settings.",
       "properties": {
         "has_3_5": {
+          "description": "Whether .NET Framework 3.5 is installed.",
           "type": "boolean"
         },
         "settings": {
+          "description": "Its TLS settings.",
           "items": {
             "$ref": "#/$defs/hostreport.DotNetSetting"
           },
           "type": "array"
         },
         "version": {
+          "description": "The 4.x version.",
           "type": "string"
         }
       },
@@ -751,23 +908,29 @@
       "type": "object"
     },
     "hostreport.DotNetProgram": {
+      "description": "A .NET Framework program with TLS settings of its own.",
       "properties": {
         "built_for": {
+          "description": "The .NET Framework version it was built for.",
           "type": "string"
         },
         "config": {
+          "description": "Its configuration file.",
           "type": "string"
         },
         "path": {
+          "description": "The program.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "why": {
+          "description": "What the program's files say that matters, as a sentence.",
           "type": "string"
         }
       },
@@ -780,17 +943,22 @@
       "type": "object"
     },
     "hostreport.DotNetSetting": {
+      "description": "A .NET Framework TLS setting.",
       "properties": {
         "programs": {
+          "description": "The programs it applies to, 64-bit or 32-bit.",
           "type": "string"
         },
         "runtime": {
+          "description": "The runtime it applies to.",
           "type": "string"
         },
         "sch_use_strong_crypto": {
+          "description": "The SchUseStrongCrypto value; empty if not set.",
           "type": "string"
         },
         "system_default_tls_versions": {
+          "description": "The SystemDefaultTlsVersions value; empty if not set.",
           "type": "string"
         }
       },
@@ -803,44 +971,60 @@
       "type": "object"
     },
     "hostreport.EncryptedVolume": {
+      "description": "An encrypted volume.",
       "properties": {
         "algorithm": {
+          "description": "The data cipher by its real strength, such as \"AES-256-XTS\".",
           "type": "string"
         },
         "cipher": {
+          "description": "The cipher, as the volume names it.",
           "type": "string"
         },
         "device": {
+          "description": "The device or drive.",
           "type": "string"
         },
         "format": {
+          "description": "The encryption format.",
+          "examples": [
+            "LUKS1",
+            "LUKS2",
+            "BitLocker"
+          ],
           "type": "string"
         },
         "key_bits": {
+          "description": "The key size in bits.",
           "type": [
             "integer",
             "null"
           ]
         },
         "mapped_as": {
+          "description": "The name the unlocked volume is mounted as.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "unlock": {
+          "description": "The ways the volume can be unlocked.",
           "items": {
             "$ref": "#/$defs/hostreport.UnlockMethod"
           },
           "type": "array"
         },
         "unprotected": {
+          "description": "Whether the key is stored on the disk, with protection off.",
           "type": "boolean"
         },
         "unread": {
+          "description": "Why details could not be read, as a sentence.",
           "type": "string"
         }
       },
@@ -855,23 +1039,28 @@
       "type": "object"
     },
     "hostreport.FileUse": {
+      "description": "Who used one file.",
       "properties": {
         "path": {
+          "description": "The file.",
           "type": "string"
         },
         "ports": {
+          "description": "The TCP ports those programs listen on.",
           "items": {
             "type": "integer"
           },
           "type": "array"
         },
         "programs": {
+          "description": "The programs using it.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "udp_ports": {
+          "description": "The UDP ports they receive on.",
           "items": {
             "type": "integer"
           },
@@ -887,11 +1076,14 @@
       "type": "object"
     },
     "hostreport.FilesLeftOut": {
+      "description": "Certificate files counted but not listed.",
       "properties": {
         "files": {
+          "description": "How many there are.",
           "type": "integer"
         },
         "reason": {
+          "description": "Why they were left out.",
           "type": "string"
         }
       },
@@ -902,20 +1094,29 @@
       "type": "object"
     },
     "hostreport.GoCheck": {
+      "description": "Whether a Go program allows a weakness.",
       "properties": {
         "name": {
+          "description": "The weakness.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "setting": {
+          "description": "What decides it.",
           "type": "string"
         },
         "status": {
+          "description": "The result.",
+          "examples": [
+            "allowed",
+            "disabled"
+          ],
           "type": "string"
         }
       },
@@ -928,32 +1129,39 @@
       "type": "object"
     },
     "hostreport.GoProgram": {
+      "description": "A Go program.",
       "properties": {
         "capabilities": {
+          "description": "Notable things it can do, such as \"ML-KEM\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "checks": {
+          "description": "For each known weakness, whether the settings refuse it.",
           "items": {
             "$ref": "#/$defs/hostreport.GoCheck"
           },
           "type": "array"
         },
         "crypto_modules": {
+          "description": "Cryptography modules built in.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "default_godebug": {
+          "description": "The GODEBUG default built in, which can bring back older behaviour.",
           "type": "string"
         },
         "go_version": {
+          "description": "The Go version it was built with.",
           "type": "string"
         },
         "main_module": {
+          "description": "Its main module.",
           "type": "string"
         },
         "package": {
@@ -964,21 +1172,26 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The installed package it came from, where a package manager knows."
         },
         "path": {
+          "description": "The program.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "uses_crypto_tls": {
+          "description": "Whether Go's TLS package is built in.",
           "type": "boolean"
         },
         "version": {
+          "description": "The module's version.",
           "type": "string"
         }
       },
@@ -995,38 +1208,57 @@
       "type": "object"
     },
     "hostreport.IPsecConnection": {
+      "description": "An IPsec connection.",
       "properties": {
         "adds_default_proposals": {
+          "description": "Whether the software's default proposals are added to the list.",
           "type": "boolean"
         },
         "esp_proposals": {
+          "description": "The ESP proposals, as written.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "file": {
+          "description": "The settings file.",
           "type": "string"
         },
         "ike_version": {
+          "description": "The IKE versions it uses.",
+          "examples": [
+            "IKEv2",
+            "IKEv1",
+            "IKEv1 or IKEv2"
+          ],
           "type": "string"
         },
         "key_exchange": {
+          "description": "The key exchanges the proposals name.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "name": {
+          "description": "The connection's name.",
           "type": "string"
         },
         "proposals": {
+          "description": "The IKE proposals as written; empty if the defaults apply.",
           "type": "string"
         },
         "proposals_set_in": {
+          "description": "The file the proposals come from.",
           "type": "string"
         },
         "software": {
+          "description": "The software it belongs to.",
+          "examples": [
+            "strongSwan",
+            "Libreswan"
+          ],
           "type": "string"
         }
       },
@@ -1042,44 +1274,64 @@
       "type": "object"
     },
     "hostreport.Java": {
+      "description": "A Java installation.",
       "properties": {
         "capabilities": {
+          "description": "Notable things it can do, such as \"ML-KEM\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "capabilities_note": {
+          "description": "Why some capabilities are missing, as a sentence.",
           "type": "string"
         },
         "certpath_disabled_algorithms": {
+          "description": "The setting that refuses algorithms in certificates.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "checks": {
+          "description": "For each known weakness, whether the settings refuse it.",
           "items": {
             "$ref": "#/$defs/hostreport.JavaCheck"
           },
           "type": "array"
         },
         "crypto_policy_how": {
+          "description": "How the policy is brought into its settings.",
           "type": "string"
         },
         "follows_crypto_policy": {
+          "description": "Whether it follows the crypto policy; null if there is none.",
           "type": [
             "boolean",
             "null"
           ]
         },
         "found_by": {
+          "description": "How it was found.",
+          "examples": [
+            "JAVA_HOME",
+            "Java folder",
+            "registry",
+            "disk search"
+          ],
           "type": "string"
         },
         "image_type": {
+          "description": "A JDK, with development tools, or a JRE.",
+          "examples": [
+            "JDK",
+            "JRE"
+          ],
           "type": "string"
         },
         "not_from_package": {
+          "description": "Whether packages could be listed and none owns it, so it is not updated with the system.",
           "type": "boolean"
         },
         "package": {
@@ -1090,48 +1342,59 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The installed package it came from, where a package manager knows."
         },
         "path": {
+          "description": "Where it is installed.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "security_providers": {
+          "description": "The security providers in force, in order.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "security_providers_note": {
+          "description": "A note about the providers, as a sentence.",
           "type": "string"
         },
         "settings_files": {
+          "description": "The settings files read, in order.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "tls_disabled_algorithms": {
+          "description": "The setting that refuses algorithms for TLS.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "trust_store": {
+          "description": "The list of trusted authorities it uses by default.",
           "type": "string"
         },
         "vendor": {
+          "description": "Who built it.",
           "type": "string"
         },
         "version": {
+          "description": "Its version.",
           "type": "string"
         },
         "version_from": {
+          "description": "The file the version was read from.",
           "type": "string"
         }
       },
@@ -1155,23 +1418,34 @@
       "type": "object"
     },
     "hostreport.JavaCheck": {
+      "description": "Whether Java's settings refuse a weakness.",
       "properties": {
         "detail": {
+          "description": "More about it, in words.",
           "type": "string"
         },
         "name": {
+          "description": "The weakness.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "setting": {
+          "description": "The setting that was checked.",
           "type": "string"
         },
         "status": {
+          "description": "The result.",
+          "examples": [
+            "disabled",
+            "partly disabled",
+            "allowed"
+          ],
           "type": "string"
         }
       },
@@ -1184,32 +1458,48 @@
       "type": "object"
     },
     "hostreport.JavaLibrary": {
+      "description": "A cryptography library inside a Java archive.",
       "properties": {
         "archive": {
+          "description": "The archive file on disk.",
           "type": "string"
         },
         "artifact": {
+          "description": "The name of its archive or artifact.",
           "type": "string"
         },
         "capabilities": {
+          "description": "Notable things it can do, such as \"ML-KEM\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "group": {
+          "description": "Its Maven group, where known.",
           "type": "string"
         },
         "identified_by": {
+          "description": "How it was recognised.",
+          "examples": [
+            "pom.properties",
+            "manifest",
+            "file name",
+            "class files",
+            "class files (shaded)"
+          ],
           "type": "string"
         },
         "inside": {
+          "description": "The path within the archive; empty for the file itself.",
           "type": "string"
         },
         "maven_artifact": {
+          "description": "Its Maven artifact, where known.",
           "type": "string"
         },
         "name": {
+          "description": "The library's name.",
           "type": "string"
         },
         "package": {
@@ -1220,12 +1510,15 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The installed package it came from, where a package manager knows."
         },
         "purl": {
+          "description": "Its package URL, where the Maven names are known.",
           "type": "string"
         },
         "version": {
+          "description": "Its version.",
           "type": "string"
         }
       },
@@ -1239,26 +1532,40 @@
       "type": "object"
     },
     "hostreport.KernelKey": {
+      "description": "A key in a kernel keyring.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "key_id": {
+          "description": "The key's identifier.",
           "type": "string"
         },
         "keyring": {
+          "description": "The keyring it is in.",
+          "examples": [
+            ".builtin_trusted_keys",
+            ".secondary_trusted_keys",
+            ".machine",
+            ".platform",
+            ".ima"
+          ],
           "type": "string"
         },
         "name": {
+          "description": "The key's name.",
           "type": "string"
         }
       },
@@ -1271,29 +1578,43 @@
       "type": "object"
     },
     "hostreport.KernelKeysReport": {
+      "description": "The kernel's module checks and keys.",
       "properties": {
         "hash": {
+          "description": "The hash the kernel's own modules were signed with.",
           "type": "string"
         },
         "kernel": {
+          "description": "The kernel version.",
           "type": "string"
         },
         "keys": {
+          "description": "The keys in the kernel's keyrings.",
           "items": {
             "$ref": "#/$defs/hostreport.KernelKey"
           },
           "type": "array"
         },
         "module_signatures": {
+          "description": "Whether modules must be signed.",
+          "examples": [
+            "required",
+            "checked, not required",
+            "not checked",
+            "not known"
+          ],
           "type": "string"
         },
         "note": {
+          "description": "A note, as a sentence.",
           "type": "string"
         },
         "refused": {
+          "description": "Entries in the keyring of refused keys.",
           "type": "integer"
         },
         "required_by": {
+          "description": "What makes signatures required.",
           "type": "string"
         }
       },
@@ -1306,41 +1627,62 @@
       "type": "object"
     },
     "hostreport.KeyFile": {
+      "description": "A private key found in a file.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm; empty where only the secret would tell.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "described_from": {
+          "description": "The public file the key was described from.",
           "type": "string"
         },
         "encrypted": {
+          "description": "Whether a password protects the key; null if the file was not opened.",
           "type": [
             "boolean",
             "null"
           ]
         },
         "format": {
+          "description": "The file's format.",
+          "examples": [
+            "PKCS #8",
+            "PKCS #1",
+            "SEC1",
+            "OpenSSL DSA",
+            "OpenSSH",
+            "PuTTY",
+            "PEM (OpenSSL's older encrypted form)",
+            "SSH"
+          ],
           "type": "string"
         },
         "owner": {
+          "description": "Whose it is, in words.",
           "type": "string"
         },
         "path": {
+          "description": "The file.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "ssh_type": {
+          "description": "The SSH key type, for an SSH key.",
           "type": "string"
         }
       },
@@ -1354,14 +1696,18 @@
       "type": "object"
     },
     "hostreport.KeySource": {
+      "description": "Where a signing key was found.",
       "properties": {
         "all_repositories": {
+          "description": "Whether it applies to every repository that names no keys of its own.",
           "type": "boolean"
         },
         "file": {
+          "description": "The file, or the rpm database.",
           "type": "string"
         },
         "repositories": {
+          "description": "The repositories that use it.",
           "items": {
             "type": "string"
           },
@@ -1376,32 +1722,45 @@
       "type": "object"
     },
     "hostreport.Library": {
+      "description": "A cryptography library.",
       "properties": {
         "capabilities": {
+          "description": "Notable things it can do, such as \"ML-KEM\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "description": {
+          "description": "Extra text from the file.",
           "type": "string"
         },
         "follows_fips_mode": {
+          "description": "Whether it switches to its FIPS provider when the system is in FIPS mode.",
           "type": "boolean"
         },
         "found_by": {
+          "description": "How it was found.",
+          "examples": [
+            "library folder",
+            "disk search",
+            "package"
+          ],
           "type": "string"
         },
         "linked_by": {
+          "description": "The programs and modules that use this file, as their own files say.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "name": {
+          "description": "The library's usual name, such as \"OpenSSL\".",
           "type": "string"
         },
         "not_from_package": {
+          "description": "Whether packages could be listed and none owns it, so it is not updated with the system.",
           "type": "boolean"
         },
         "package": {
@@ -1412,21 +1771,26 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The installed package it came from, where a package manager knows."
         },
         "path": {
+          "description": "Where the library file is.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "provider_folder": {
+          "description": "Where this OpenSSL loads its providers from.",
           "type": "string"
         },
         "upstream_version": {
+          "description": "The version its authors gave it, read from the file.",
           "type": "string"
         }
       },
@@ -1443,47 +1807,71 @@
       "type": "object"
     },
     "hostreport.Machine": {
+      "description": "The machine that was scanned.",
       "properties": {
         "addresses": {
+          "description": "The machine's own IP addresses, loopback and link-local ones left out.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "administrator": {
+          "description": "Whether the scan ran with administrator (root) rights; null if not known.",
           "type": [
             "boolean",
             "null"
           ]
         },
         "architecture": {
+          "description": "The processor type, such as \"amd64\".",
           "type": "string"
         },
         "host_name": {
+          "description": "The machine's name, or the one given with -machine.",
           "type": "string"
         },
         "internal_addresses": {
+          "description": "Those on networks inside the machine, for containers or virtual machines.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "machine_id": {
+          "description": "Identifies the machine.",
           "type": "string"
         },
         "machine_id_source": {
+          "description": "Where machine_id came from.",
+          "examples": [
+            "system",
+            "mac",
+            "hostname",
+            "option"
+          ],
           "type": "string"
         },
         "os": {
+          "description": "The operating system, by Go's short name.",
+          "examples": [
+            "linux",
+            "windows",
+            "darwin",
+            "freebsd"
+          ],
           "type": "string"
         },
         "os_id": {
+          "description": "The operating system's short identity, such as \"rhel\".",
           "type": "string"
         },
         "os_name": {
+          "description": "The operating system's full name.",
           "type": "string"
         },
         "os_version": {
+          "description": "The operating system's version.",
           "type": "string"
         }
       },
@@ -1499,38 +1887,48 @@
       "type": "object"
     },
     "hostreport.MachineCertificate": {
+      "description": "A certificate the machine holds for its own use.",
       "properties": {
         "authority_key_id": {
+          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "chain": {
+          "description": "The authorities above it, nearest first.",
           "items": {
             "$ref": "#/$defs/hostreport.CertificateLink"
           },
           "type": "array"
         },
         "chain_complete": {
+          "description": "Whether the chain reaches a root.",
           "type": "boolean"
         },
         "container": {
+          "description": "The running container it is in; empty for the machine's own.",
           "type": "string"
         },
         "details": {
-          "$ref": "#/$defs/certinfo.CertificateDetails"
+          "$ref": "#/$defs/certinfo.CertificateDetails",
+          "description": "Everything else the certificate says, the certificate itself included."
         },
         "dns_names": {
+          "description": "The DNS names it is for.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "expired": {
+          "description": "Whether its end date had passed when scanned.",
           "type": "boolean"
         },
         "friendly_name": {
+          "description": "The name Windows gives it.",
           "type": "string"
         },
         "issuer": {
+          "description": "The certificate's issuer name.",
           "type": "string"
         },
         "issuer_key": {
@@ -1541,59 +1939,76 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The key of the authority that signed it, where known."
         },
         "key_provider": {
+          "description": "The Windows key provider holding it.",
           "type": "string"
         },
         "not_after": {
+          "description": "When the certificate stops being valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_before": {
+          "description": "When the certificate starts to be valid.",
           "format": "date-time",
           "type": "string"
         },
         "owner": {
+          "description": "Whose it is: the machine's or a user's.",
           "type": "string"
         },
         "private_key": {
+          "description": "Where the private key is, in words.",
           "type": "string"
         },
         "public_key": {
-          "$ref": "#/$defs/certinfo.PublicKeyReport"
+          "$ref": "#/$defs/certinfo.PublicKeyReport",
+          "description": "The certificate's public key."
         },
         "self_signed": {
+          "description": "Whether it is signed by its own key.",
           "type": "boolean"
         },
         "serial_number": {
+          "description": "The certificate's serial number, in hexadecimal.",
           "type": "string"
         },
         "sha1_thumbprint": {
+          "description": "The SHA-1 thumbprint that Windows shows.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "signature_algorithm": {
+          "description": "The algorithm the certificate was signed with.",
           "type": "string"
         },
         "store": {
+          "description": "Where it was found.",
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         },
         "subject_key_id": {
+          "description": "The identifier of the certificate's own key, in hexadecimal.",
           "type": "string"
         },
         "used_by": {
+          "description": "The services whose settings name this certificate.",
           "items": {
             "$ref": "#/$defs/hostreport.CertificateService"
           },
           "type": "array"
         },
         "uses": {
+          "description": "What it is for.",
           "items": {
             "type": "string"
           },
@@ -1626,14 +2041,18 @@
       "type": "object"
     },
     "hostreport.MissingRoot": {
+      "description": "A locally added authority missing from a Java list.",
       "properties": {
         "added_in": {
+          "description": "The file it was added from.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         }
       },
@@ -1645,41 +2064,49 @@
       "type": "object"
     },
     "hostreport.OpenSSLConfig": {
+      "description": "An OpenSSL configuration file.",
       "properties": {
         "automatic_providers": {
+          "description": "Providers OpenSSL loads by itself, whatever the file says.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "includes": {
+          "description": "The files it includes.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "libraries": {
+          "description": "The OpenSSL library files that use it.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "path": {
+          "description": "The file.",
           "type": "string"
         },
         "providers": {
+          "description": "The providers it switches on.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "settings": {
+          "description": "TLS settings made in the file itself.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "uses_crypto_policy": {
+          "description": "Whether it includes the system crypto policy's settings.",
           "type": "boolean"
         }
       },
@@ -1695,20 +2122,26 @@
       "type": "object"
     },
     "hostreport.Package": {
+      "description": "An installed package or program.",
       "properties": {
         "manager": {
+          "description": "The package manager, such as \"rpm\".",
           "type": "string"
         },
         "name": {
+          "description": "The package's name.",
           "type": "string"
         },
         "publisher": {
+          "description": "Who made a Windows program.",
           "type": "string"
         },
         "purl": {
+          "description": "The package URL used in SBOMs; absent for Windows programs.",
           "type": "string"
         },
         "version": {
+          "description": "The full version, with the distribution's release number.",
           "type": "string"
         }
       },
@@ -1720,14 +2153,17 @@
       "type": "object"
     },
     "hostreport.ReadinessFacts": {
+      "description": "What only the machine could tell.",
       "properties": {
         "file_use": {
+          "description": "Which running programs used each library, program and Java installation.",
           "items": {
             "$ref": "#/$defs/hostreport.FileUse"
           },
           "type": "array"
         },
         "images": {
+          "description": "Container images, and containers with files of their own.",
           "items": {
             "$ref": "#/$defs/hostreport.ContainerImage"
           },
@@ -1741,14 +2177,18 @@
       "type": "object"
     },
     "hostreport.RefusedCAs": {
+      "description": "Authorities the system refuses.",
       "properties": {
         "count": {
+          "description": "How many there are.",
           "type": "integer"
         },
         "note": {
+          "description": "A note, as a sentence.",
           "type": "string"
         },
         "path": {
+          "description": "The file or folder.",
           "type": "string"
         }
       },
@@ -1759,38 +2199,46 @@
       "type": "object"
     },
     "hostreport.ReplacedLibrary": {
+      "description": "A library replaced on disk but still running.",
       "properties": {
         "capabilities": {
+          "description": "Notable things it can do, such as \"ML-KEM\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "name": {
+          "description": "The library the running copy holds, where it could be read; empty if not.",
           "type": "string"
         },
         "path": {
+          "description": "The file that was replaced.",
           "type": "string"
         },
         "ports": {
+          "description": "The TCP ports those programs listen on.",
           "items": {
             "type": "integer"
           },
           "type": "array"
         },
         "programs": {
+          "description": "The programs to restart.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "udp_ports": {
+          "description": "The UDP ports they receive on.",
           "items": {
             "type": "integer"
           },
           "type": "array"
         },
         "version": {
+          "description": "The version of the running copy.",
           "type": "string"
         }
       },
@@ -1804,26 +2252,31 @@
       "type": "object"
     },
     "hostreport.Report": {
+      "description": "A scan of the machine clavesight ran on.",
       "properties": {
         "certificate_files": {
+          "description": "Certificates found in files by the disk search.",
           "items": {
             "$ref": "#/$defs/hostreport.CertificateFile"
           },
           "type": "array"
         },
         "certificate_files_left_out": {
+          "description": "Certificate files counted but not listed, by reason.",
           "items": {
             "$ref": "#/$defs/hostreport.FilesLeftOut"
           },
           "type": "array"
         },
         "certificates": {
+          "description": "The certificates the machine holds for its own use.",
           "items": {
             "$ref": "#/$defs/hostreport.MachineCertificate"
           },
           "type": "array"
         },
         "container_folders": {
+          "description": "Which folders in this report's paths belong to a container or image.",
           "items": {
             "$ref": "#/$defs/hostreport.ContainerFolder"
           },
@@ -1837,7 +2290,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Red Hat's system-wide crypto policy; null if there is none."
         },
         "disk_encryption": {
           "anyOf": [
@@ -1847,7 +2301,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The encrypted volumes; null where this is not looked for."
         },
         "disk_search": {
           "anyOf": [
@@ -1857,7 +2312,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the disk search covered; null if it did not run."
         },
         "dotnet_framework": {
           "anyOf": [
@@ -1867,33 +2323,39 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The .NET Framework and its TLS settings (Windows)."
         },
         "dotnet_programs": {
+          "description": ".NET Framework programs with TLS settings of their own.",
           "items": {
             "$ref": "#/$defs/hostreport.DotNetProgram"
           },
           "type": "array"
         },
         "fips_mode": {
+          "description": "Whether the system runs in FIPS mode; null if not known.",
           "type": [
             "boolean",
             "null"
           ]
         },
         "go_programs": {
+          "description": "Go programs found by the disk search.",
           "items": {
             "$ref": "#/$defs/hostreport.GoProgram"
           },
           "type": "array"
         },
         "java": {
+          "description": "The Java installations found.",
           "items": {
             "$ref": "#/$defs/hostreport.Java"
           },
           "type": "array"
         },
         "java_libraries": {
+          "description": "Cryptography libraries found inside Java archives.",
           "items": {
             "$ref": "#/$defs/hostreport.JavaLibrary"
           },
@@ -1907,48 +2369,61 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "How Linux checks kernel modules, and the keys it trusts; null elsewhere."
         },
         "key_files": {
+          "description": "Private keys found in files by the disk search.",
           "items": {
             "$ref": "#/$defs/hostreport.KeyFile"
           },
           "type": "array"
         },
         "libraries": {
+          "description": "The cryptography libraries found.",
           "items": {
             "$ref": "#/$defs/hostreport.Library"
           },
           "type": "array"
         },
         "machine": {
-          "$ref": "#/$defs/hostreport.Machine"
+          "$ref": "#/$defs/hostreport.Machine",
+          "description": "The machine that was scanned."
         },
         "mode": {
+          "description": "Always \"host\".",
+          "examples": [
+            "host"
+          ],
           "type": "string"
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "openssl_configs": {
+          "description": "The configuration file of each OpenSSL found.",
           "items": {
             "$ref": "#/$defs/hostreport.OpenSSLConfig"
           },
           "type": "array"
         },
         "package_manager": {
+          "description": "The package manager that was asked; empty if none is supported.",
           "type": "string"
         },
         "packages": {
+          "description": "Cryptography packages installed that are not already listed with a library.",
           "items": {
             "$ref": "#/$defs/hostreport.Package"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
@@ -1962,9 +2437,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What only the machine could tell, needed to judge it later."
         },
         "refused_cas": {
+          "description": "Certificate authorities that the system has been told to refuse.",
           "items": {
             "$ref": "#/$defs/hostreport.RefusedCAs"
           },
@@ -1978,12 +2455,15 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What could be seen of the running programs; null if not read."
         },
         "scan_duration_seconds": {
+          "description": "How long the scan took.",
           "type": "number"
         },
         "scan_started": {
+          "description": "When the scan began.",
           "format": "date-time",
           "type": "string"
         },
@@ -1995,7 +2475,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What Windows' own TLS allows; null on other systems."
         },
         "secure_boot": {
           "anyOf": [
@@ -2005,7 +2486,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Secure Boot's state and keys; null if not looked for."
         },
         "service_check": {
           "anyOf": [
@@ -2015,39 +2497,46 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What connecting to the machine's own services found; null unless asked for."
         },
         "service_settings": {
+          "description": "The TLS settings of installed services.",
           "items": {
             "$ref": "#/$defs/hostreport.ServiceSetting"
           },
           "type": "array"
         },
         "software_signing_keys": {
+          "description": "The keys package managers trust to sign packages.",
           "items": {
             "$ref": "#/$defs/hostreport.SigningKey"
           },
           "type": "array"
         },
         "ssh_clients": {
+          "description": "The OpenSSH clients found, with their settings.",
           "items": {
             "$ref": "#/$defs/hostreport.SSHClient"
           },
           "type": "array"
         },
         "ssh_servers": {
+          "description": "The OpenSSH server settings found.",
           "items": {
             "$ref": "#/$defs/hostreport.SSHServer"
           },
           "type": "array"
         },
         "store_certificates": {
+          "description": "Certificates in other Windows certificate stores.",
           "items": {
             "$ref": "#/$defs/hostreport.CertificateFile"
           },
           "type": "array"
         },
         "store_certificates_left_out": {
+          "description": "Store certificates counted but not listed, by reason.",
           "items": {
             "$ref": "#/$defs/hostreport.StoreLeftOut"
           },
@@ -2061,15 +2550,18 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The security chip (TPM); null if none was seen."
         },
         "trust_stores": {
+          "description": "The lists of trusted certificate authorities.",
           "items": {
             "$ref": "#/$defs/hostreport.TrustStore"
           },
           "type": "array"
         },
         "unsigned_repositories": {
+          "description": "Package repositories whose packages are not checked at all.",
           "items": {
             "type": "string"
           },
@@ -2083,9 +2575,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the IPsec and WireGuard settings say; null where there are none."
         },
         "vpn_software": {
+          "description": "The IPsec software found, whether or not connections are set up.",
           "items": {
             "$ref": "#/$defs/hostreport.VPNProgram"
           },
@@ -2099,9 +2593,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Windows' cryptography files and algorithms; null on other systems."
         },
         "winhttp": {
+          "description": "WinHTTP's protocol settings, where set (Windows).",
           "items": {
             "$ref": "#/$defs/hostreport.WinHTTPSetting"
           },
@@ -2157,26 +2653,33 @@
       "type": "object"
     },
     "hostreport.RunningPrograms": {
+      "description": "What could be seen of the running programs.",
       "properties": {
         "complete": {
+          "description": "Whether everything could be seen, so that \"not seen\" means something.",
           "type": "boolean"
         },
         "containers": {
+          "description": "Programs in containers, left out.",
           "type": "integer"
         },
         "hidden": {
+          "description": "Programs that could not be read.",
           "type": "integer"
         },
         "protected": {
+          "description": "Windows protected processes.",
           "type": "integer"
         },
         "replaced": {
+          "description": "Libraries replaced on disk whose old copy programs still run.",
           "items": {
             "$ref": "#/$defs/hostreport.ReplacedLibrary"
           },
           "type": "array"
         },
         "seen": {
+          "description": "Programs seen.",
           "type": "integer"
         }
       },
@@ -2191,62 +2694,75 @@
       "type": "object"
     },
     "hostreport.SChannel": {
+      "description": "What Windows' own TLS allows.",
       "properties": {
         "cipher_suites": {
+          "description": "The cipher suites, in Windows' order of preference.",
           "items": {
             "$ref": "#/$defs/hostreport.SChannelEntry"
           },
           "type": "array"
         },
         "cipher_suites_from": {
+          "description": "Where the cipher suite list came from.",
           "type": "string"
         },
         "dll": {
+          "description": "SChannel's file.",
           "type": "string"
         },
         "groups": {
+          "description": "The key exchange groups, in order of preference.",
           "items": {
             "$ref": "#/$defs/hostreport.SChannelEntry"
           },
           "type": "array"
         },
         "groups_from": {
+          "description": "Where the group list came from.",
           "type": "string"
         },
         "key_sizes": {
+          "description": "The smallest keys accepted.",
           "items": {
             "$ref": "#/$defs/hostreport.SChannelKeySize"
           },
           "type": "array"
         },
         "other_settings": {
+          "description": "Registry values shown but not applied to the lists.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "protocols": {
+          "description": "Each TLS version, as a server and as a client.",
           "items": {
             "$ref": "#/$defs/hostreport.SChannelEntry"
           },
           "type": "array"
         },
         "registry_keys": {
+          "description": "The registry keys read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "signature_schemes": {
+          "description": "The signature schemes, in order of preference.",
           "items": {
             "$ref": "#/$defs/hostreport.SChannelEntry"
           },
           "type": "array"
         },
         "signature_schemes_from": {
+          "description": "Where the signature scheme list came from.",
           "type": "string"
         },
         "windows_build": {
+          "description": "The Windows build whose defaults were used.",
           "type": "integer"
         }
       },
@@ -2266,26 +2782,43 @@
       "type": "object"
     },
     "hostreport.SChannelEntry": {
+      "description": "One item SChannel allows or refuses.",
       "properties": {
         "name": {
+          "description": "The name.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "setting": {
+          "description": "What decided the status.",
           "type": "string"
         },
         "side": {
+          "description": "For a protocol, which side it applies to.",
+          "examples": [
+            "server",
+            "client"
+          ],
           "type": "string"
         },
         "status": {
+          "description": "Whether it is allowed.",
+          "examples": [
+            "enabled",
+            "disabled",
+            "only if an application asks for it",
+            "not supported by this Windows"
+          ],
           "type": "string"
         },
         "windows_name": {
+          "description": "The name Windows uses.",
           "type": "string"
         }
       },
@@ -2298,20 +2831,25 @@
       "type": "object"
     },
     "hostreport.SChannelKeySize": {
+      "description": "The smallest key SChannel accepts.",
       "properties": {
         "bits": {
+          "description": "The smallest size, in bits.",
           "type": "integer"
         },
         "name": {
+          "description": "Which kind of key, and for which side.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "setting": {
+          "description": "What decided it.",
           "type": "string"
         }
       },
@@ -2324,38 +2862,49 @@
       "type": "object"
     },
     "hostreport.SSHAuthorityKey": {
+      "description": "A certificate authority key SSH trusts.",
       "properties": {
         "algorithm": {
-          "$ref": "#/$defs/hostreport.Algorithm"
+          "$ref": "#/$defs/hostreport.Algorithm",
+          "description": "The key type as a network scan names it."
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "comment": {
+          "description": "The comment on the key.",
           "type": "string"
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "file": {
+          "description": "The file it is in.",
           "type": "string"
         },
         "hosts": {
+          "description": "The host pattern it applies to, for a known hosts line.",
           "type": "string"
         },
         "kind": {
+          "description": "The key's family, such as \"RSA\".",
           "type": "string"
         },
         "note": {
+          "description": "Why the key could not be described, as a sentence.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "type": {
+          "description": "The SSH key type.",
           "type": "string"
         }
       },
@@ -2367,80 +2916,99 @@
       "type": "object"
     },
     "hostreport.SSHClient": {
+      "description": "An OpenSSH client's settings.",
       "properties": {
         "ciphers": {
+          "description": "The ciphers the setting allows or adds.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "ciphers_set_in": {
+          "description": "The file Ciphers is set in.",
           "type": "string"
         },
         "ciphers_setting": {
+          "description": "Ciphers as written; empty if not set.",
           "type": "string"
         },
         "files": {
+          "description": "Every settings file read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "host_authorities": {
+          "description": "Certificate authorities whose host certificates the client accepts.",
           "items": {
             "$ref": "#/$defs/hostreport.SSHAuthorityKey"
           },
           "type": "array"
         },
         "kex_algorithms_setting": {
+          "description": "KexAlgorithms as written, for every connection; empty if not set.",
           "type": "string"
         },
         "key_exchange": {
+          "description": "The key exchanges the setting allows or adds.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "macs": {
+          "description": "The message authentication codes the setting allows or adds.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "macs_set_in": {
+          "description": "The file MACs is set in.",
           "type": "string"
         },
         "macs_setting": {
+          "description": "MACs as written; empty if not set.",
           "type": "string"
         },
         "overrides": {
+          "description": "KexAlgorithms settings for particular hosts or conditions.",
           "items": {
             "$ref": "#/$defs/hostreport.SSHClientOverride"
           },
           "type": "array"
         },
         "path": {
+          "description": "Its ssh_config.",
           "type": "string"
         },
         "program": {
+          "description": "The ssh program.",
           "type": "string"
         },
         "set_in": {
+          "description": "The file KexAlgorithms is set in.",
           "type": "string"
         },
         "unreadable": {
+          "description": "A file that could not be read, so the setting is not known.",
           "type": "string"
         },
         "user_includes": {
+          "description": "Include lines naming users' own files, which are not read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "version": {
+          "description": "The OpenSSH version written in the program.",
           "type": "string"
         },
         "windows_build": {
+          "description": "Whether it is Microsoft's build of OpenSSH.",
           "type": "boolean"
         }
       },
@@ -2458,17 +3026,22 @@
       "type": "object"
     },
     "hostreport.SSHClientOverride": {
+      "description": "An SSH client setting for particular hosts.",
       "properties": {
         "condition": {
+          "description": "The Host or Match line it is under.",
           "type": "string"
         },
         "file": {
+          "description": "The file it is in.",
           "type": "string"
         },
         "post_quantum": {
+          "description": "Whether the value names a post-quantum key exchange.",
           "type": "boolean"
         },
         "value": {
+          "description": "The setting's value.",
           "type": "string"
         }
       },
@@ -2480,69 +3053,88 @@
       "type": "object"
     },
     "hostreport.SSHHostCertificate": {
+      "description": "A server's OpenSSH host certificate.",
       "properties": {
         "authority": {
-          "$ref": "#/$defs/hostreport.Algorithm"
+          "$ref": "#/$defs/hostreport.Algorithm",
+          "description": "The certificate authority's key that signed it."
         },
         "authority_bits": {
+          "description": "The size of the authority's key, in bits.",
           "type": [
             "integer",
             "null"
           ]
         },
         "authority_curve": {
+          "description": "The curve of the authority's key.",
           "type": "string"
         },
         "authority_kind": {
+          "description": "The family of the authority's key.",
           "type": "string"
         },
         "authority_sha256_fingerprint": {
+          "description": "The fingerprint of the authority's key.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "expired": {
+          "description": "Whether its end date had passed when scanned.",
           "type": "boolean"
         },
         "key": {
-          "$ref": "#/$defs/hostreport.Algorithm"
+          "$ref": "#/$defs/hostreport.Algorithm",
+          "description": "The host key inside the certificate."
         },
         "key_id": {
+          "description": "The certificate's key ID.",
           "type": "string"
         },
         "key_kind": {
+          "description": "The family of the host key.",
           "type": "string"
         },
         "note": {
+          "description": "Why the file could not be described, as a sentence.",
           "type": "string"
         },
         "path": {
+          "description": "The certificate file named in the settings.",
           "type": "string"
         },
         "principals": {
+          "description": "The names it is valid for.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "serial": {
+          "description": "The certificate's serial number.",
           "minimum": 0,
           "type": "integer"
         },
         "type": {
+          "description": "The certificate's type.",
           "type": "string"
         },
         "valid_after": {
+          "description": "When it starts to be valid.",
           "type": "string"
         },
         "valid_before": {
+          "description": "When it stops being valid.",
           "type": "string"
         }
       },
@@ -2559,35 +3151,45 @@
       "type": "object"
     },
     "hostreport.SSHHostKey": {
+      "description": "A server's host key.",
       "properties": {
         "algorithm": {
-          "$ref": "#/$defs/hostreport.Algorithm"
+          "$ref": "#/$defs/hostreport.Algorithm",
+          "description": "The key type as a network scan names it."
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "kind": {
+          "description": "The key's family, such as \"RSA\".",
           "type": "string"
         },
         "not_offered": {
+          "description": "Whether no configured algorithm uses this key, so it is not presented.",
           "type": "boolean"
         },
         "note": {
+          "description": "Why the key could not be described, as a sentence.",
           "type": "string"
         },
         "path": {
+          "description": "The private key file named in the settings.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "type": {
+          "description": "The SSH key type.",
           "type": "string"
         }
       },
@@ -2600,6 +3202,7 @@
       "type": "object"
     },
     "hostreport.SSHServer": {
+      "description": "An OpenSSH server's settings.",
       "properties": {
         "authorized_keys": {
           "anyOf": [
@@ -2609,96 +3212,119 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "A summary of users' keys that can log in; null if not looked at."
         },
         "ciphers": {
+          "description": "The ciphers the setting allows or adds.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "ciphers_set_in": {
+          "description": "The file Ciphers is set in.",
           "type": "string"
         },
         "ciphers_setting": {
+          "description": "Ciphers as written; empty if not set.",
           "type": "string"
         },
         "files": {
+          "description": "Every settings file read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "host_certificates": {
+          "description": "The OpenSSH host certificates configured.",
           "items": {
             "$ref": "#/$defs/hostreport.SSHHostCertificate"
           },
           "type": "array"
         },
         "host_key_algorithms": {
+          "description": "The host key algorithms the setting allows or adds.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "host_key_algorithms_set_in": {
+          "description": "The file HostKeyAlgorithms is set in.",
           "type": "string"
         },
         "host_key_algorithms_setting": {
+          "description": "HostKeyAlgorithms as written; empty if not set.",
           "type": "string"
         },
         "host_keys": {
+          "description": "The server's own host keys.",
           "items": {
             "$ref": "#/$defs/hostreport.SSHHostKey"
           },
           "type": "array"
         },
         "host_keys_unreadable": {
+          "description": "A file that could not be read, so host_keys may be incomplete.",
           "type": "string"
         },
         "kex_algorithms_setting": {
+          "description": "KexAlgorithms as written; empty if not set.",
           "type": "string"
         },
         "key_exchange": {
+          "description": "The key exchanges the setting allows or adds.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "macs": {
+          "description": "The message authentication codes the setting allows or adds.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "macs_set_in": {
+          "description": "The file MACs is set in.",
           "type": "string"
         },
         "macs_setting": {
+          "description": "MACs as written; empty if not set.",
           "type": "string"
         },
         "path": {
+          "description": "Its sshd_config.",
           "type": "string"
         },
         "program": {
+          "description": "The sshd program, if found.",
           "type": "string"
         },
         "set_in": {
+          "description": "The file KexAlgorithms is set in.",
           "type": "string"
         },
         "unreadable": {
+          "description": "A file that could not be read, so the setting is not known.",
           "type": "string"
         },
         "user_ca_keys": {
+          "description": "Certificate authority keys whose user certificates let people log in.",
           "items": {
             "$ref": "#/$defs/hostreport.SSHAuthorityKey"
           },
           "type": "array"
         },
         "version": {
+          "description": "The OpenSSH version written in the program.",
           "type": "string"
         },
         "windows_build": {
+          "description": "Whether it is Microsoft's build of OpenSSH.",
           "type": "boolean"
         }
       },
@@ -2718,28 +3344,40 @@
       "type": "object"
     },
     "hostreport.SecureBootKey": {
+      "description": "A certificate or key Secure Boot trusts.",
       "properties": {
         "issuer": {
+          "description": "The certificate's issuer name.",
           "type": "string"
         },
         "kind": {
+          "description": "A certificate, or a bare key.",
+          "examples": [
+            "X.509",
+            "RSA-2048"
+          ],
           "type": "string"
         },
         "not_after": {
+          "description": "When the certificate stops being valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_before": {
+          "description": "When the certificate starts to be valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_read": {
+          "description": "Why it could not be read, as a sentence.",
           "type": "string"
         },
         "owner": {
+          "description": "The entry's owner, by name where known, otherwise by GUID.",
           "type": "string"
         },
         "past_not_after": {
+          "description": "Whether its end date has passed; firmware does not check dates.",
           "type": "boolean"
         },
         "public_key": {
@@ -2750,21 +3388,33 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The certificate's public key."
         },
         "serial_number": {
+          "description": "The certificate's serial number, in hexadecimal.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "signature_algorithm": {
+          "description": "The algorithm the certificate was signed with.",
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         },
         "variable": {
+          "description": "The list it is in.",
+          "examples": [
+            "PK",
+            "KEK",
+            "db",
+            "MokListRT"
+          ],
           "type": "string"
         }
       },
@@ -2777,26 +3427,40 @@
       "type": "object"
     },
     "hostreport.SecureBootReport": {
+      "description": "Secure Boot.",
       "properties": {
         "allowed_hashes": {
+          "description": "Boot programs allowed by their hash.",
           "type": "integer"
         },
         "keys": {
+          "description": "The certificates and keys the firmware trusts.",
           "items": {
             "$ref": "#/$defs/hostreport.SecureBootKey"
           },
           "type": "array"
         },
         "note": {
+          "description": "A note, as a sentence.",
           "type": "string"
         },
         "refused_certificates": {
+          "description": "Certificates that are refused.",
           "type": "integer"
         },
         "refused_hashes": {
+          "description": "Hashes that are refused.",
           "type": "integer"
         },
         "state": {
+          "description": "Whether Secure Boot is on.",
+          "examples": [
+            "on",
+            "off",
+            "setup mode",
+            "not UEFI",
+            "not read"
+          ],
           "type": "string"
         }
       },
@@ -2810,41 +3474,52 @@
       "type": "object"
     },
     "hostreport.Service": {
+      "description": "One listening service.",
       "properties": {
         "address": {
+          "description": "The address connected to.",
           "type": "string"
         },
         "application": {
+          "description": "The kind of Java server, where it could be told.",
           "type": "string"
         },
         "container": {
+          "description": "The running container it is in; empty for the machine's own.",
           "type": "string"
         },
         "names_skipped": {
+          "description": "Why some host names were not tried, as sentences.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "not_checked": {
+          "description": "Why there is no result, as a sentence.",
           "type": "string"
         },
         "port": {
+          "description": "The port.",
           "type": "integer"
         },
         "programs": {
+          "description": "The programs listening.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "protocol": {
+          "description": "What the port was taken to speak, \"auto\" meaning it was looked at.",
           "type": "string"
         },
         "service": {
+          "description": "What the port is used for.",
           "type": "string"
         },
         "sites": {
+          "description": "Other host names on the port that answer differently.",
           "items": {
             "$ref": "#/$defs/hostreport.SiteResult"
           },
@@ -2858,7 +3533,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the service accepted over TLS; null if none."
         }
       },
       "required": [
@@ -2872,8 +3548,10 @@
       "type": "object"
     },
     "hostreport.ServiceCheck": {
+      "description": "What connecting to the machine's services found.",
       "properties": {
         "services": {
+          "description": "Each listening port that was considered.",
           "items": {
             "$ref": "#/$defs/hostreport.Service"
           },
@@ -2886,35 +3564,45 @@
       "type": "object"
     },
     "hostreport.ServiceSetting": {
+      "description": "A TLS setting of an installed service.",
       "properties": {
         "default": {
+          "description": "Whether the setting is not in the file, so value is the service's default.",
           "type": "boolean"
         },
         "file": {
+          "description": "The settings file.",
           "type": "string"
         },
         "line": {
+          "description": "The line number; 0 for a default.",
           "type": "integer"
         },
         "local_only": {
+          "description": "Whether the service takes connections from this machine only.",
           "type": "boolean"
         },
         "name": {
+          "description": "The setting's name, in lower case.",
           "type": "string"
         },
         "programs": {
+          "description": "The names of its programs.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "service": {
+          "description": "The service, such as \"nginx\".",
           "type": "string"
         },
         "value": {
+          "description": "Its value.",
           "type": "string"
         },
         "version": {
+          "description": "The service's version, where the meaning depends on it.",
           "type": "string"
         }
       },
@@ -2931,49 +3619,68 @@
       "type": "object"
     },
     "hostreport.SigningKey": {
+      "description": "A key trusted to sign packages.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm; empty where not_read says why.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "created": {
+          "description": "When the key was made.",
           "format": "date-time",
           "type": "string"
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "expired": {
+          "description": "Whether it has expired, so it signs nothing the machine accepts.",
           "type": "boolean"
         },
         "expires": {
+          "description": "When the key expires.",
           "format": "date-time",
           "type": "string"
         },
         "fingerprint": {
+          "description": "The key's fingerprint.",
           "type": "string"
         },
         "manager": {
+          "description": "The package manager.",
+          "examples": [
+            "apt",
+            "rpm",
+            "pkg"
+          ],
           "type": "string"
         },
         "name": {
+          "description": "The key's user ID.",
           "type": "string"
         },
         "not_read": {
+          "description": "Why the key could not be read, as a sentence.",
           "type": "string"
         },
         "revoked": {
+          "description": "Whether it has been revoked.",
           "type": "boolean"
         },
         "subkey": {
+          "description": "Whether it is a subkey.",
           "type": "boolean"
         },
         "trusted_by": {
+          "description": "The files it was found in, with the repositories that use them.",
           "items": {
             "$ref": "#/$defs/hostreport.KeySource"
           },
@@ -2991,8 +3698,10 @@
       "type": "object"
     },
     "hostreport.SiteResult": {
+      "description": "The answer for one host name on a port.",
       "properties": {
         "name": {
+          "description": "The server name sent.",
           "type": "string"
         },
         "tls": {
@@ -3003,7 +3712,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What was accepted for that name."
         }
       },
       "required": [
@@ -3013,11 +3723,14 @@
       "type": "object"
     },
     "hostreport.StoreLeftOut": {
+      "description": "Store certificates counted but not listed.",
       "properties": {
         "certificates": {
+          "description": "How many there are.",
           "type": "integer"
         },
         "reason": {
+          "description": "Why they were left out.",
           "type": "string"
         }
       },
@@ -3028,20 +3741,31 @@
       "type": "object"
     },
     "hostreport.TPM": {
+      "description": "The machine's security chip.",
       "properties": {
         "firmware": {
+          "description": "Its firmware version.",
           "type": "string"
         },
         "manufacturer": {
+          "description": "Who made it.",
           "type": "string"
         },
         "model": {
+          "description": "The maker's vendor string.",
           "type": "string"
         },
         "note": {
+          "description": "Why details are missing, as a sentence.",
           "type": "string"
         },
         "version": {
+          "description": "The TPM version.",
+          "examples": [
+            "1.2",
+            "2.0",
+            "unknown"
+          ],
           "type": "string"
         }
       },
@@ -3051,53 +3775,74 @@
       "type": "object"
     },
     "hostreport.TrustStore": {
+      "description": "A list of trusted certificate authorities.",
       "properties": {
         "added_locally": {
+          "description": "Roots an administrator added.",
           "type": "integer"
         },
         "also_at": {
+          "description": "Other places holding exactly the same certificates.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "expired_left_out": {
+          "description": "Expired certificates not listed.",
           "type": "integer"
         },
         "kind": {
+          "description": "Whose list it is.",
+          "examples": [
+            "system",
+            "OpenSSL CA file",
+            "OpenSSL CA folder",
+            "Java cacerts",
+            "Java jssecacerts",
+            "application CA bundle"
+          ],
           "type": "string"
         },
         "links": {
+          "description": "Those of also_at that are symbolic links.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "missing_added_locally": {
+          "description": "Locally added authorities that this Java list does not have.",
           "items": {
             "$ref": "#/$defs/hostreport.MissingRoot"
           },
           "type": "array"
         },
         "not_in_system_store": {
+          "description": "Roots trusted here that the system store does not trust.",
           "type": "integer"
         },
         "not_self_signed_left_out": {
+          "description": "Certificates that are not self-signed, not listed.",
           "type": "integer"
         },
         "note": {
+          "description": "A note about the list, as a sentence.",
           "type": "string"
         },
         "path": {
+          "description": "The file, folder or registry store.",
           "type": "string"
         },
         "roots": {
+          "description": "The trusted root certificates.",
           "items": {
             "$ref": "#/$defs/hostreport.TrustedRoot"
           },
           "type": "array"
         },
         "used_by": {
+          "description": "The libraries and Java installations that use this list by default.",
           "items": {
             "type": "string"
           },
@@ -3120,8 +3865,10 @@
       "type": "object"
     },
     "hostreport.TrustedRoot": {
+      "description": "A trusted root certificate.",
       "properties": {
         "added_from": {
+          "description": "The file or registry store it was added from.",
           "type": "string"
         },
         "details": {
@@ -3132,53 +3879,74 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Everything else the certificate says, the certificate itself included."
         },
         "friendly_name": {
+          "description": "The name Windows shows.",
           "type": "string"
         },
         "limits": {
+          "description": "Microsoft's limits on trusting it, as sentences.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "not_a_ca": {
+          "description": "Whether it is self-signed but not an authority's certificate.",
           "type": "boolean"
         },
         "not_after": {
+          "description": "When the certificate stops being valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_before": {
+          "description": "When the certificate starts to be valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_in_system_store": {
+          "description": "Whether the system store does not trust it.",
           "type": "boolean"
         },
         "public_key": {
-          "$ref": "#/$defs/certinfo.PublicKeyReport"
+          "$ref": "#/$defs/certinfo.PublicKeyReport",
+          "description": "The certificate's public key."
         },
         "serial_number": {
+          "description": "The certificate's serial number, in hexadecimal.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "signature_algorithm": {
+          "description": "The root's own signature, which nothing relies on.",
           "type": "string"
         },
         "source": {
+          "description": "Where it came from.",
+          "examples": [
+            "distribution",
+            "added locally",
+            "group policy",
+            "Active Directory"
+          ],
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         },
         "subject_key_id": {
+          "description": "The identifier of the certificate's own key, in hexadecimal.",
           "type": "string"
         },
         "trusted_for": {
+          "description": "The uses Windows trusts it for; none listed means any.",
           "items": {
             "type": "string"
           },
@@ -3202,23 +3970,28 @@
       "type": "object"
     },
     "hostreport.UnlockMethod": {
+      "description": "A way to unlock an encrypted volume.",
       "properties": {
         "detail": {
+          "description": "More about it, in words.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "public_key": {
+          "description": "Whether it relies on public-key cryptography; null if not known.",
           "type": [
             "boolean",
             "null"
           ]
         },
         "type": {
+          "description": "The kind of method, in words.",
           "type": "string"
         }
       },
@@ -3230,32 +4003,40 @@
       "type": "object"
     },
     "hostreport.UserKey": {
+      "description": "A user's key.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
           ]
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "file": {
+          "description": "The file it is in.",
           "type": "string"
         },
         "key": {
+          "description": "The kind of key.",
           "type": "string"
         },
         "lines": {
+          "description": "The line numbers.",
           "items": {
             "type": "integer"
           },
           "type": "array"
         },
         "user": {
+          "description": "The user.",
           "type": "string"
         }
       },
@@ -3270,14 +4051,22 @@
       "type": "object"
     },
     "hostreport.VPNProgram": {
+      "description": "IPsec software found.",
       "properties": {
         "name": {
+          "description": "The software.",
+          "examples": [
+            "strongSwan",
+            "Libreswan"
+          ],
           "type": "string"
         },
         "program": {
+          "description": "The daemon's file; empty if only the package was found.",
           "type": "string"
         },
         "version": {
+          "description": "Its version, from its package.",
           "type": "string"
         }
       },
@@ -3287,20 +4076,24 @@
       "type": "object"
     },
     "hostreport.VPNSettings": {
+      "description": "VPN settings.",
       "properties": {
         "ipsec": {
+          "description": "The IPsec connections.",
           "items": {
             "$ref": "#/$defs/hostreport.IPsecConnection"
           },
           "type": "array"
         },
         "not_read": {
+          "description": "Settings files or folders that exist but could not be read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "wireguard": {
+          "description": "The WireGuard tunnels.",
           "items": {
             "$ref": "#/$defs/hostreport.WireGuardTunnel"
           },
@@ -3315,14 +4108,22 @@
       "type": "object"
     },
     "hostreport.WinHTTPSetting": {
+      "description": "WinHTTP's protocol setting.",
       "properties": {
         "allows_tls_1_3": {
+          "description": "Whether it allows TLS 1.3.",
           "type": "boolean"
         },
         "programs": {
+          "description": "The programs it applies to.",
+          "examples": [
+            "64-bit",
+            "32-bit"
+          ],
           "type": "string"
         },
         "protocols": {
+          "description": "The TLS versions it allows.",
           "items": {
             "type": "string"
           },
@@ -3337,20 +4138,24 @@
       "type": "object"
     },
     "hostreport.WindowsCrypto": {
+      "description": "Windows' cryptography files and algorithms.",
       "properties": {
         "capabilities": {
+          "description": "Notable things it can do, such as \"ML-KEM\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "cng_algorithms": {
+          "description": "The public-key algorithms CNG offers.",
           "items": {
             "$ref": "#/$defs/hostreport.CNGAlgorithm"
           },
           "type": "array"
         },
         "system_files": {
+          "description": "Windows' cryptography files.",
           "items": {
             "$ref": "#/$defs/hostreport.WindowsFile"
           },
@@ -3365,20 +4170,26 @@
       "type": "object"
     },
     "hostreport.WindowsFile": {
+      "description": "A Windows cryptography file.",
       "properties": {
         "description": {
+          "description": "Its description.",
           "type": "string"
         },
         "name": {
+          "description": "The file's name.",
           "type": "string"
         },
         "path": {
+          "description": "Where it is.",
           "type": "string"
         },
         "role": {
+          "description": "What it does.",
           "type": "string"
         },
         "version": {
+          "description": "Its version.",
           "type": "string"
         }
       },
@@ -3391,29 +4202,42 @@
       "type": "object"
     },
     "hostreport.WireGuardTunnel": {
+      "description": "A WireGuard tunnel.",
       "properties": {
         "file": {
+          "description": "The settings file.",
           "type": "string"
         },
         "key_exchange": {
+          "description": "The key exchange, always X25519.",
           "items": {
             "$ref": "#/$defs/hostreport.Algorithm"
           },
           "type": "array"
         },
         "name": {
+          "description": "The tunnel's name.",
           "type": "string"
         },
         "peers": {
+          "description": "How many peers it has.",
           "type": "integer"
         },
         "peers_preshared_key_elsewhere": {
+          "description": "Peers whose pre-shared key is kept outside the file.",
           "type": "integer"
         },
         "peers_with_preshared_key": {
+          "description": "Peers with a pre-shared key.",
           "type": "integer"
         },
         "source": {
+          "description": "What manages it.",
+          "examples": [
+            "wg-quick",
+            "systemd-networkd",
+            "NetworkManager"
+          ],
           "type": "string"
         }
       },
@@ -3429,29 +4253,43 @@
       "type": "object"
     },
     "httpreport.Report": {
+      "description": "What an HTTPS request answered.",
       "properties": {
         "http3_advertised": {
+          "description": "The \"Alt-Svc\" header advertising HTTP/3, if one was sent.",
           "type": "string"
         },
         "http3_note": {
+          "description": "Whether the advertised QUIC service was scanned, as a sentence.",
           "type": "string"
         },
         "location": {
+          "description": "Where a redirect points; empty if there was no redirect.",
           "type": "string"
         },
         "location_source": {
+          "description": "How the redirect was given.",
+          "examples": [
+            "http",
+            "meta-refresh",
+            "javascript"
+          ],
           "type": "string"
         },
         "problem": {
+          "description": "Why the check failed, as a sentence.",
           "type": "string"
         },
         "redirect_note": {
+          "description": "What was done about the redirect, as a sentence.",
           "type": "string"
         },
         "requested": {
+          "description": "The address asked for.",
           "type": "string"
         },
         "status": {
+          "description": "The server's answer, such as \"200 OK\"; empty if there was none.",
           "type": "string"
         }
       },
@@ -3461,17 +4299,21 @@
       "type": "object"
     },
     "ikereport.AdditionalKeyExchange": {
+      "description": "An extra IKE key exchange round.",
       "properties": {
         "algorithms": {
+          "description": "The algorithms offered for it.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "optional": {
+          "description": "Whether the client will go ahead without it.",
           "type": "boolean"
         },
         "round": {
+          "description": "The round's number.",
           "type": "integer"
         }
       },
@@ -3483,20 +4325,25 @@
       "type": "object"
     },
     "ikereport.AlgorithmReport": {
+      "description": "An IKE algorithm.",
       "properties": {
         "id": {
+          "description": "The algorithm's IANA number.",
           "type": "integer"
         },
         "key_bits": {
+          "description": "The key size in bits, where the algorithm has a choice.",
           "type": [
             "integer",
             "null"
           ]
         },
         "name": {
+          "description": "The algorithm's name.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -3512,35 +4359,42 @@
       "type": "object"
     },
     "ikereport.ClientProposal": {
+      "description": "One proposal from an IKE client.",
       "properties": {
         "additional_key_exchanges": {
+          "description": "Extra key exchange rounds (RFC 9370), which carry ML-KEM.",
           "items": {
             "$ref": "#/$defs/ikereport.AdditionalKeyExchange"
           },
           "type": "array"
         },
         "encryption": {
+          "description": "The encryption algorithms in it.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "integrity": {
+          "description": "The integrity algorithms in it.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "key_exchange": {
+          "description": "The key exchanges in it.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "number": {
+          "description": "The proposal's number.",
           "type": "integer"
         },
         "prf": {
+          "description": "The pseudo-random functions in it.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
@@ -3558,23 +4412,32 @@
       "type": "object"
     },
     "ikereport.ClientReport": {
+      "description": "What an IKE client offered.",
       "properties": {
         "features": {
+          "description": "Protocol features the client announced.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "ikev1_mode": {
+          "description": "The IKEv1 exchange mode.",
+          "examples": [
+            "Main Mode",
+            "Aggressive Mode"
+          ],
           "type": "string"
         },
         "ikev1_transforms": {
+          "description": "An IKEv1 client's offers, one line each.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "key_exchange_bytes": {
+          "description": "The size of that public key, in bytes.",
           "type": [
             "integer",
             "null"
@@ -3588,39 +4451,50 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The group the client sent a public key for straight away."
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "proposals": {
+          "description": "The client's offers, in order of preference.",
           "items": {
             "$ref": "#/$defs/ikereport.ClientProposal"
           },
           "type": "array"
         },
         "signature_hashes": {
+          "description": "The hashes supported for certificate authentication.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "vendor_ids": {
+          "description": "The vendor ID payloads sent, named where known.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "version": {
+          "description": "The IKE version.",
+          "examples": [
+            "IKEv2",
+            "IKEv1"
+          ],
           "type": "string"
         }
       },
@@ -3639,56 +4513,69 @@
       "type": "object"
     },
     "ikereport.Report": {
+      "description": "What an IKE (IPsec VPN) server accepts.",
       "properties": {
         "certificate_authorities_requested": {
+          "description": "How many certificate authorities the server named.",
           "type": "integer"
         },
         "certificate_requested": {
+          "description": "Whether the server asked for a certificate.",
           "type": "boolean"
         },
         "encryption": {
+          "description": "The encryption algorithms accepted.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "features": {
+          "description": "Protocol features the server announced.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "ikev1": {
+          "description": "What the server answered in IKEv1, as a sentence.",
           "type": "string"
         },
         "ikev1_detected": {
+          "description": "Whether the server speaks IKEv1.",
           "type": "boolean"
         },
         "ikev2_refused": {
+          "description": "Whether it answered in IKEv2 but accepted nothing.",
           "type": "boolean"
         },
         "ikev2_supported": {
+          "description": "Whether the server answered in IKEv2 and did not refuse everything.",
           "type": "boolean"
         },
         "integrity": {
+          "description": "The integrity algorithms accepted.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "key_exchange": {
+          "description": "The key exchanges accepted.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "post_quantum_key_exchange": {
+          "description": "The additional post-quantum key exchanges accepted.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
@@ -3702,15 +4589,18 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Whether an exchange without ML-KEM is refused; null if not tested."
         },
         "prf": {
+          "description": "The pseudo-random functions accepted.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
@@ -3724,9 +4614,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the server picked when offered everything."
         },
         "signature_hashes": {
+          "description": "The hashes supported for certificate authentication.",
           "items": {
             "$ref": "#/$defs/ikereport.AlgorithmReport"
           },
@@ -3755,17 +4647,22 @@
       "type": "object"
     },
     "ikereport.ServerChoiceReport": {
+      "description": "What an IKE server picked.",
       "properties": {
         "encryption": {
+          "description": "The encryption algorithm.",
           "type": "string"
         },
         "integrity": {
+          "description": "The integrity algorithm.",
           "type": "string"
         },
         "key_exchange": {
+          "description": "The key exchange.",
           "type": "string"
         },
         "prf": {
+          "description": "The pseudo-random function.",
           "type": "string"
         }
       },
@@ -3777,11 +4674,14 @@
       "type": "object"
     },
     "netreport.Client": {
+      "description": "A client seen in listening mode.",
       "properties": {
         "client": {
-          "$ref": "#/$defs/netreport.ClientAddress"
+          "$ref": "#/$defs/netreport.ClientAddress",
+          "description": "The client's address."
         },
         "connected_at": {
+          "description": "When the client connected.",
           "format": "date-time",
           "type": "string"
         },
@@ -3793,24 +4693,40 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the client offered over IKE."
         },
         "listening_on": {
+          "description": "The address and port clavesight listened on.",
           "type": "string"
         },
         "mode": {
+          "description": "Always \"client\".",
+          "examples": [
+            "client"
+          ],
           "type": "string"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "protocol": {
+          "description": "The protocol the client spoke.",
+          "examples": [
+            "tls",
+            "quic",
+            "dtls",
+            "ssh",
+            "ike"
+          ],
           "type": "string"
         },
         "protocol_detection": {
+          "description": "How the protocol was recognised, as a sentence.",
           "type": "string"
         },
         "ssh": {
@@ -3821,12 +4737,33 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the client offered over SSH."
         },
         "starttls": {
+          "description": "The protocol in which the client asked for TLS, where it began in plain text.",
+          "examples": [
+            "smtp",
+            "imap",
+            "pop3",
+            "ftp",
+            "ldap",
+            "rdp",
+            "postgres",
+            "mysql",
+            "mssql",
+            "xmpp",
+            "xmpp-server",
+            "nntp",
+            "managesieve",
+            "irc",
+            "lmtp",
+            "openvpn"
+          ],
           "type": "string"
         },
         "starttls_transcript": {
+          "description": "The plain-text lines exchanged before TLS began.",
           "items": {
             "type": "string"
           },
@@ -3840,7 +4777,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the client offered over TLS."
         }
       },
       "required": [
@@ -3858,11 +4796,14 @@
       "type": "object"
     },
     "netreport.ClientAddress": {
+      "description": "A client's address.",
       "properties": {
         "ip_address": {
+          "description": "The client's IP address.",
           "type": "string"
         },
         "port": {
+          "description": "The port the client connected from.",
           "maximum": 65535,
           "minimum": 1,
           "type": [
@@ -3878,6 +4819,7 @@
       "type": "object"
     },
     "netreport.Server": {
+      "description": "A scan of one server over the network.",
       "properties": {
         "https_check": {
           "anyOf": [
@@ -3887,9 +4829,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What an HTTPS request to the server answered, to find redirects and HTTP/3."
         },
         "https_check_note": {
+          "description": "Why the HTTPS check was or was not made.",
           "type": "string"
         },
         "ike": {
@@ -3900,7 +4844,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What an IKE (IPsec VPN) server accepts."
         },
         "oracle": {
           "anyOf": [
@@ -3910,7 +4855,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What an Oracle listener showed."
         },
         "pptp": {
           "anyOf": [
@@ -3920,12 +4866,26 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What a PPTP server showed."
         },
         "protocol": {
+          "description": "The protocol scanned.",
+          "examples": [
+            "tls",
+            "quic",
+            "dtls",
+            "ssh",
+            "ike",
+            "oracle",
+            "pptp",
+            "vnc",
+            "openvpn"
+          ],
           "type": "string"
         },
         "protocol_detection": {
+          "description": "How the protocol was chosen, as a sentence.",
           "type": "string"
         },
         "quic_scan": {
@@ -3936,7 +4896,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The scan of the server's QUIC (HTTP/3) service."
         },
         "redirect_scan": {
           "anyOf": [
@@ -3946,16 +4907,20 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The scan of the server this one redirects to."
         },
         "scan_duration_seconds": {
+          "description": "How long the scan took.",
           "type": "number"
         },
         "scan_started": {
+          "description": "When the scan began.",
           "format": "date-time",
           "type": "string"
         },
         "service": {
+          "description": "What the port is usually used for.",
           "type": "string"
         },
         "ssh": {
@@ -3966,13 +4931,34 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What an SSH server offers."
         },
         "starttls": {
+          "description": "The protocol in which TLS was asked for, for a server that starts in plain text.",
+          "examples": [
+            "smtp",
+            "imap",
+            "pop3",
+            "ftp",
+            "ldap",
+            "rdp",
+            "postgres",
+            "mysql",
+            "mssql",
+            "xmpp",
+            "xmpp-server",
+            "nntp",
+            "managesieve",
+            "irc",
+            "lmtp",
+            "openvpn"
+          ],
           "type": "string"
         },
         "target": {
-          "$ref": "#/$defs/netreport.Target"
+          "$ref": "#/$defs/netreport.Target",
+          "description": "What was scanned."
         },
         "tls": {
           "anyOf": [
@@ -3982,7 +4968,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What the server accepts over TLS, QUIC or DTLS."
         },
         "tls_strict": {
           "anyOf": [
@@ -3992,7 +4979,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The TLS scan of a server that also accepts strict TLS, where that differs."
         },
         "vnc": {
           "anyOf": [
@@ -4002,7 +4990,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What a VNC server offers."
         }
       },
       "required": [
@@ -4026,14 +5015,18 @@
       "type": "object"
     },
     "netreport.Target": {
+      "description": "What was scanned.",
       "properties": {
         "host": {
+          "description": "The host name or address, as typed.",
           "type": "string"
         },
         "ip_address": {
+          "description": "The address connected to.",
           "type": "string"
         },
         "port": {
+          "description": "The port.",
           "maximum": 65535,
           "minimum": 1,
           "type": [
@@ -4050,32 +5043,40 @@
       "type": "object"
     },
     "oraclereport.Report": {
+      "description": "What an Oracle listener showed.",
       "properties": {
         "encryption": {
+          "description": "What protects connections on the port.",
           "type": "string"
         },
         "listener_detected": {
+          "description": "Whether the server answered like an Oracle listener.",
           "type": "boolean"
         },
         "listener_reply": {
+          "description": "What the listener said, as a sentence.",
           "type": "string"
         },
         "listener_version": {
+          "description": "The version the listener announced, if it did.",
           "type": "string"
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
@@ -4092,44 +5093,55 @@
       "type": "object"
     },
     "pptpreport.Report": {
+      "description": "What a PPTP server showed.",
       "properties": {
         "firmware_revision": {
+          "description": "The firmware revision the server gave.",
           "type": "string"
         },
         "host_name": {
+          "description": "The host name the server gave.",
           "type": "string"
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "protocol_version": {
+          "description": "The PPTP version the server gave.",
           "type": "string"
         },
         "security": {
+          "description": "The cryptography PPTP uses, in words.",
           "type": "string"
         },
         "server_detected": {
+          "description": "Whether the server answered like a PPTP server.",
           "type": "boolean"
         },
         "server_reply": {
+          "description": "What the server said, as a sentence.",
           "type": "string"
         },
         "vendor": {
+          "description": "The vendor the server gave.",
           "type": "string"
         }
       },
@@ -4143,11 +5155,14 @@
       "type": "object"
     },
     "results.FailedTarget": {
+      "description": "A target that could not be scanned.",
       "properties": {
         "host": {
+          "description": "The host name or address, as typed.",
           "type": "string"
         },
         "port": {
+          "description": "The port.",
           "maximum": 65535,
           "minimum": 1,
           "type": [
@@ -4163,23 +5178,33 @@
       "type": "object"
     },
     "sshreport.AlgorithmReport": {
+      "description": "An SSH algorithm.",
       "properties": {
         "description": {
+          "description": "What the algorithm is, in words.",
           "type": "string"
         },
         "direction": {
+          "description": "Set where it is offered in one direction only; empty means both.",
+          "examples": [
+            "client to server only",
+            "server to client only"
+          ],
           "type": "string"
         },
         "name": {
+          "description": "The algorithm's SSH name.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "type": {
+          "description": "The kind of algorithm, in words.",
           "type": "string"
         }
       },
@@ -4190,39 +5215,50 @@
       "type": "object"
     },
     "sshreport.CertificateReport": {
+      "description": "An OpenSSH certificate.",
       "properties": {
         "key_id": {
+          "description": "The certificate's key ID.",
           "type": "string"
         },
         "serial": {
+          "description": "The certificate's serial number.",
           "minimum": 0,
           "type": "integer"
         },
         "signing_key_algorithm": {
+          "description": "The algorithm of the authority's key.",
           "type": "string"
         },
         "signing_key_bits": {
+          "description": "The size of the authority's key, in bits.",
           "type": [
             "integer",
             "null"
           ]
         },
         "signing_key_curve": {
+          "description": "The curve of the authority's key.",
           "type": "string"
         },
         "signing_key_sha256_fingerprint": {
+          "description": "The fingerprint of the authority's key.",
           "type": "string"
         },
         "signing_key_type": {
+          "description": "The SSH name of the authority's key type.",
           "type": "string"
         },
         "valid_after": {
+          "description": "When it starts to be valid.",
           "type": "string"
         },
         "valid_before": {
+          "description": "When it stops being valid.",
           "type": "string"
         },
         "valid_principals": {
+          "description": "The names it is valid for.",
           "items": {
             "type": "string"
           },
@@ -4243,53 +5279,63 @@
       "type": "object"
     },
     "sshreport.ClientReport": {
+      "description": "What an SSH client offered.",
       "properties": {
         "client_banner": {
+          "description": "The line the client introduced itself with.",
           "type": "string"
         },
         "compression": {
+          "description": "The compression methods offered.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "encryption": {
+          "description": "The ciphers offered, in order of preference.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "extension_markers": {
+          "description": "Protocol features signalled in the key exchange list; not algorithms.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "host_key_algorithms": {
+          "description": "The host key algorithms accepted, in order of preference.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "key_exchange": {
+          "description": "The key exchange algorithms offered, in order of preference.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "mac": {
+          "description": "The message authentication codes offered.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
@@ -4310,11 +5356,14 @@
       "type": "object"
     },
     "sshreport.HostKeyReport": {
+      "description": "A host key an SSH server holds.",
       "properties": {
         "algorithm": {
+          "description": "The key's algorithm.",
           "type": "string"
         },
         "bits": {
+          "description": "The size of the key in bits; null where there is none or it is not known.",
           "type": [
             "integer",
             "null"
@@ -4328,18 +5377,23 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The OpenSSH certificate, where one was presented."
         },
         "curve": {
+          "description": "The elliptic curve, for an elliptic-curve key.",
           "type": "string"
         },
         "key_type": {
+          "description": "The SSH name of the key type, such as \"ssh-rsa\".",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "used_for": {
+          "description": "The host key algorithms that gave this key.",
           "items": {
             "type": "string"
           },
@@ -4357,62 +5411,73 @@
       "type": "object"
     },
     "sshreport.Report": {
+      "description": "What an SSH server offers.",
       "properties": {
         "compression": {
+          "description": "The compression methods offered.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "encryption": {
+          "description": "The ciphers offered, in order of preference.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "extension_markers": {
+          "description": "Protocol features signalled in the key exchange list; not algorithms.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "host_key_algorithms": {
+          "description": "The host key signature algorithms offered, in order of preference.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "host_keys": {
+          "description": "Each distinct host key the server holds.",
           "items": {
             "$ref": "#/$defs/sshreport.HostKeyReport"
           },
           "type": "array"
         },
         "key_exchange": {
+          "description": "The key exchange algorithms offered, in order of preference.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "mac": {
+          "description": "The message authentication codes offered.",
           "items": {
             "$ref": "#/$defs/sshreport.AlgorithmReport"
           },
           "type": "array"
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "server_banner": {
+          "description": "The line the server introduced itself with.",
           "type": "string"
         }
       },
@@ -4431,26 +5496,32 @@
       "type": "object"
     },
     "tlsreport.CertificateReport": {
+      "description": "A certificate a server presented.",
       "properties": {
         "authority_key_id": {
+          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "chain": {
+          "description": "The certificates above it.",
           "items": {
             "$ref": "#/$defs/tlsreport.ChainCertReport"
           },
           "type": "array"
         },
         "details": {
-          "$ref": "#/$defs/certinfo.CertificateDetails"
+          "$ref": "#/$defs/certinfo.CertificateDetails",
+          "description": "Everything else the certificate says, the certificate itself included."
         },
         "dns_names": {
+          "description": "The DNS names the certificate is for.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "issuer": {
+          "description": "The certificate's issuer name.",
           "type": "string"
         },
         "issuer_key": {
@@ -4461,50 +5532,68 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The key of the authority that signed it, where its certificate is known."
         },
         "issuer_match": {
+          "description": "How the issuer's certificate was matched.",
+          "examples": [
+            "signature checked",
+            "issuer name and key identifier (signature not checked)"
+          ],
           "type": "string"
         },
         "issuer_sha256_fingerprint": {
+          "description": "The fingerprint of that authority's certificate.",
           "type": "string"
         },
         "not_after": {
+          "description": "When the certificate stops being valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_before": {
+          "description": "When the certificate starts to be valid.",
           "format": "date-time",
           "type": "string"
         },
         "public_key": {
-          "$ref": "#/$defs/certinfo.PublicKeyReport"
+          "$ref": "#/$defs/certinfo.PublicKeyReport",
+          "description": "The certificate's public key."
         },
         "seen_during": {
+          "description": "Which of the scan's connections were given this certificate.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "serial_number": {
+          "description": "The certificate's serial number, in hexadecimal.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "signature_algorithm": {
+          "description": "The algorithm the certificate was signed with.",
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         },
         "subject_key_id": {
+          "description": "The identifier of the certificate's own key, in hexadecimal.",
           "type": "string"
         },
         "trusted_by_system_roots": {
+          "description": "Whether it chains to a root the scanning machine trusts.",
           "type": "boolean"
         },
         "verification_error": {
+          "description": "Why it could not be verified, as a sentence.",
           "type": "string"
         }
       },
@@ -4527,17 +5616,22 @@
       "type": "object"
     },
     "tlsreport.ChainCertReport": {
+      "description": "A certificate in a server certificate's chain.",
       "properties": {
         "authority_key_id": {
+          "description": "The identifier of the key that signed the certificate, in hexadecimal.",
           "type": "string"
         },
         "details": {
-          "$ref": "#/$defs/certinfo.CertificateDetails"
+          "$ref": "#/$defs/certinfo.CertificateDetails",
+          "description": "Everything else the certificate says, the certificate itself included."
         },
         "from_trust_store": {
+          "description": "Whether it is a root taken from the scanning machine's trust store, not sent by the server.",
           "type": "boolean"
         },
         "issuer": {
+          "description": "The certificate's issuer name.",
           "type": "string"
         },
         "issuer_key": {
@@ -4548,38 +5642,53 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The key of the authority that signed it, where its certificate is known."
         },
         "issuer_match": {
+          "description": "How the issuer's certificate was matched.",
+          "examples": [
+            "signature checked",
+            "issuer name and key identifier (signature not checked)"
+          ],
           "type": "string"
         },
         "issuer_sha256_fingerprint": {
+          "description": "The fingerprint of that authority's certificate.",
           "type": "string"
         },
         "not_after": {
+          "description": "When the certificate stops being valid.",
           "format": "date-time",
           "type": "string"
         },
         "not_before": {
+          "description": "When the certificate starts to be valid.",
           "format": "date-time",
           "type": "string"
         },
         "public_key": {
-          "$ref": "#/$defs/certinfo.PublicKeyReport"
+          "$ref": "#/$defs/certinfo.PublicKeyReport",
+          "description": "The certificate's public key."
         },
         "serial_number": {
+          "description": "The certificate's serial number, in hexadecimal.",
           "type": "string"
         },
         "sha256_fingerprint": {
+          "description": "The SHA-256 fingerprint, of the certificate or the key.",
           "type": "string"
         },
         "signature_algorithm": {
+          "description": "The algorithm the certificate was signed with.",
           "type": "string"
         },
         "subject": {
+          "description": "The certificate's subject name.",
           "type": "string"
         },
         "subject_key_id": {
+          "description": "The identifier of the certificate's own key, in hexadecimal.",
           "type": "string"
         }
       },
@@ -4599,17 +5708,25 @@
       "type": "object"
     },
     "tlsreport.CipherSuiteListing": {
+      "description": "The cipher suites of one TLS version.",
       "properties": {
         "preference": {
+          "description": "Whose order the suites are in; empty if not known.",
+          "examples": [
+            "server",
+            "client"
+          ],
           "type": "string"
         },
         "suites": {
+          "description": "The suites accepted.",
           "items": {
             "$ref": "#/$defs/tlsreport.CipherSuiteReport"
           },
           "type": "array"
         },
         "version": {
+          "description": "The TLS version.",
           "type": "string"
         }
       },
@@ -4620,20 +5737,26 @@
       "type": "object"
     },
     "tlsreport.CipherSuiteReport": {
+      "description": "A cipher suite.",
       "properties": {
         "authentication": {
+          "description": "How the server proves who it is, or where to find it for TLS 1.3.",
           "type": "string"
         },
         "id": {
+          "description": "The suite's number in TLS, in hexadecimal.",
           "type": "string"
         },
         "key_exchange": {
+          "description": "The key exchange the suite uses, or where to find it for TLS 1.3.",
           "type": "string"
         },
         "name": {
+          "description": "The suite's name.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -4650,74 +5773,88 @@
       "type": "object"
     },
     "tlsreport.ClientReport": {
+      "description": "What a TLS client offered.",
       "properties": {
         "alpn_protocols": {
+          "description": "The application protocols offered, such as \"h2\".",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "certificate_signature_schemes": {
+          "description": "The schemes accepted in certificates, where the client lists them apart.",
           "items": {
             "$ref": "#/$defs/tlsreport.SchemeReport"
           },
           "type": "array"
         },
         "cipher_suites": {
+          "description": "The cipher suites offered, in the client's order.",
           "items": {
             "$ref": "#/$defs/tlsreport.CipherSuiteReport"
           },
           "type": "array"
         },
         "extensions": {
+          "description": "Every extension sent, in order, by name and number.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "groups": {
+          "description": "The key exchange groups offered.",
           "items": {
             "$ref": "#/$defs/tlsreport.GroupReport"
           },
           "type": "array"
         },
         "key_shares": {
+          "description": "The groups the client sent a public key for straight away.",
           "items": {
             "$ref": "#/$defs/tlsreport.KeyShareReport"
           },
           "type": "array"
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "protocol_versions": {
+          "description": "The TLS versions offered.",
           "items": {
             "$ref": "#/$defs/tlsreport.VersionReport"
           },
           "type": "array"
         },
         "server_name_requested": {
+          "description": "The server name the client asked for (SNI).",
           "type": "string"
         },
         "session_features": {
-          "$ref": "#/$defs/tlsreport.ClientSessionFeatures"
+          "$ref": "#/$defs/tlsreport.ClientSessionFeatures",
+          "description": "What the client asked for besides algorithms."
         },
         "signals": {
+          "description": "Markers in the ClientHello that are not algorithms.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "signature_schemes": {
+          "description": "The schemes accepted for the server's handshake signature.",
           "items": {
             "$ref": "#/$defs/tlsreport.SchemeReport"
           },
@@ -4741,26 +5878,37 @@
       "type": "object"
     },
     "tlsreport.ClientSessionFeatures": {
+      "description": "What a TLS client asked for besides algorithms.",
       "properties": {
         "compression": {
+          "description": "The compression methods offered, in order.",
           "items": {
+            "examples": [
+              "none",
+              "DEFLATE"
+            ],
             "type": "string"
           },
           "type": "array"
         },
         "encrypt_then_mac": {
+          "description": "Whether encrypt-then-MAC was offered.",
           "type": "boolean"
         },
         "extended_master_secret": {
+          "description": "Whether the extended master secret was offered.",
           "type": "boolean"
         },
         "ocsp_stapling": {
+          "description": "Whether an OCSP response was asked for.",
           "type": "boolean"
         },
         "secure_renegotiation": {
+          "description": "Whether secure renegotiation was offered.",
           "type": "boolean"
         },
         "session_tickets": {
+          "description": "Whether session tickets were asked for.",
           "type": "boolean"
         }
       },
@@ -4775,11 +5923,14 @@
       "type": "object"
     },
     "tlsreport.DHEGroupReport": {
+      "description": "A finite-field Diffie-Hellman group.",
       "properties": {
         "bits": {
+          "description": "The size of the group's prime, in bits.",
           "type": "integer"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -4793,20 +5944,34 @@
       "type": "object"
     },
     "tlsreport.GroupReport": {
+      "description": "A key exchange group.",
       "properties": {
         "id": {
+          "description": "The group's number in TLS, in hexadecimal.",
           "type": "string"
         },
         "name": {
+          "description": "The group's name.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "type": {
+          "description": "The kind of key exchange.",
+          "examples": [
+            "elliptic curve",
+            "finite-field Diffie-Hellman",
+            "hybrid post-quantum (ML-KEM + elliptic curve)",
+            "post-quantum (ML-KEM only)",
+            "obsolete draft post-quantum hybrid",
+            "ML-KEM under a pre-standard number",
+            "unknown"
+          ],
           "type": "string"
         }
       },
@@ -4819,32 +5984,47 @@
       "type": "object"
     },
     "tlsreport.KeyExchangeReport": {
+      "description": "The key exchanges a server accepts.",
       "properties": {
         "legacy_dhe_groups": {
+          "description": "The finite-field Diffie-Hellman groups used in TLS 1.2 or older.",
           "items": {
             "$ref": "#/$defs/tlsreport.DHEGroupReport"
           },
           "type": "array"
         },
         "legacy_ecdhe_curves": {
+          "description": "The curves accepted for ECDHE in TLS 1.2 or older.",
           "items": {
             "$ref": "#/$defs/tlsreport.GroupReport"
           },
           "type": "array"
         },
         "legacy_ecdhe_curves_preference": {
+          "description": "Whose order legacy_ecdhe_curves is in; empty if not known.",
+          "examples": [
+            "server",
+            "client"
+          ],
           "type": "string"
         },
         "legacy_rsa_key_transport": {
+          "description": "Whether suites using RSA key transport, which have no forward secrecy, are accepted.",
           "type": "boolean"
         },
         "tls13_groups": {
+          "description": "The groups accepted for TLS 1.3, post-quantum ones included.",
           "items": {
             "$ref": "#/$defs/tlsreport.GroupReport"
           },
           "type": "array"
         },
         "tls13_groups_preference": {
+          "description": "Whose order tls13_groups is in; empty if not known.",
+          "examples": [
+            "server",
+            "client"
+          ],
           "type": "string"
         }
       },
@@ -4857,14 +6037,18 @@
       "type": "object"
     },
     "tlsreport.KeyShareReport": {
+      "description": "A group a client sent a public key for.",
       "properties": {
         "id": {
+          "description": "The group's number in TLS, in hexadecimal.",
           "type": "string"
         },
         "key_bytes": {
+          "description": "The size of the public key, in bytes.",
           "type": "integer"
         },
         "name": {
+          "description": "The group's name.",
           "type": "string"
         }
       },
@@ -4876,41 +6060,49 @@
       "type": "object"
     },
     "tlsreport.Report": {
+      "description": "What a TLS server accepts.",
       "properties": {
         "certificates": {
+          "description": "The certificates the server presented.",
           "items": {
             "$ref": "#/$defs/tlsreport.CertificateReport"
           },
           "type": "array"
         },
         "cipher_suites": {
+          "description": "The cipher suites accepted, for each TLS version.",
           "items": {
             "$ref": "#/$defs/tlsreport.CipherSuiteListing"
           },
           "type": "array"
         },
         "key_exchange": {
-          "$ref": "#/$defs/tlsreport.KeyExchangeReport"
+          "$ref": "#/$defs/tlsreport.KeyExchangeReport",
+          "description": "The key exchanges the server accepts."
         },
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "protocol_versions": {
+          "description": "Each TLS version, and whether the server accepts it.",
           "items": {
             "$ref": "#/$defs/tlsreport.VersionReport"
           },
           "type": "array"
         },
         "server_name_sent": {
+          "description": "The server name asked for (SNI).",
           "type": "string"
         },
         "session_features": {
@@ -4921,10 +6113,12 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Properties of the connection that are not algorithms; null if not tested."
         },
         "signature_schemes": {
-          "$ref": "#/$defs/tlsreport.SignatureReport"
+          "$ref": "#/$defs/tlsreport.SignatureReport",
+          "description": "The signature schemes the server uses."
         }
       },
       "required": [
@@ -4940,14 +6134,18 @@
       "type": "object"
     },
     "tlsreport.SchemeReport": {
+      "description": "A signature scheme.",
       "properties": {
         "id": {
+          "description": "The scheme's number in TLS, in hexadecimal.",
           "type": "string"
         },
         "name": {
+          "description": "The scheme's name.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
@@ -4962,8 +6160,14 @@
       "type": "object"
     },
     "tlsreport.SessionFeatures": {
+      "description": "Properties of a TLS connection that are not algorithms. Null means not tested or not applicable.",
       "properties": {
         "compression": {
+          "description": "What the server picked when offered DEFLATE and none.",
+          "examples": [
+            "none",
+            "DEFLATE"
+          ],
           "type": "string"
         },
         "encrypt_then_mac": {
@@ -4974,7 +6178,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Whether encrypt-then-MAC is used; absent where there are no CBC suites."
         },
         "extended_master_secret": {
           "anyOf": [
@@ -4984,7 +6189,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Whether the extended master secret is used."
         },
         "ocsp_stapling": {
           "anyOf": [
@@ -4994,9 +6200,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Whether an OCSP response was sent with the certificate."
         },
         "ocsp_tested_with": {
+          "description": "The TLS version of the connection that tested OCSP stapling.",
           "type": "string"
         },
         "secure_renegotiation": {
@@ -5007,7 +6215,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Whether secure renegotiation is supported."
         },
         "session_tickets": {
           "anyOf": [
@@ -5017,9 +6226,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Whether session tickets are issued."
         },
         "tested_with": {
+          "description": "The version the features of TLS 1.2 and older were tested with.",
           "type": "string"
         }
       },
@@ -5033,14 +6244,17 @@
       "type": "object"
     },
     "tlsreport.SignatureReport": {
+      "description": "The signature schemes a server uses.",
       "properties": {
         "tls12": {
+          "description": "Those used with TLS 1.2 or older.",
           "items": {
             "$ref": "#/$defs/tlsreport.SchemeReport"
           },
           "type": "array"
         },
         "tls13": {
+          "description": "Those used with TLS 1.3.",
           "items": {
             "$ref": "#/$defs/tlsreport.SchemeReport"
           },
@@ -5054,17 +6268,21 @@
       "type": "object"
     },
     "tlsreport.VersionReport": {
+      "description": "A TLS version.",
       "properties": {
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "supported": {
+          "description": "Whether it is accepted or offered.",
           "type": "boolean"
         },
         "version": {
+          "description": "The version, such as \"TLS 1.3\".",
           "type": "string"
         }
       },
@@ -5076,26 +6294,32 @@
       "type": "object"
     },
     "vncreport.Report": {
+      "description": "What a VNC server offers.",
       "properties": {
         "notes": {
+          "description": "Sentences that help explain the results, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "offered": {
+          "description": "The security types as the server listed them.",
           "type": "string"
         },
         "problems": {
+          "description": "Sentences about things that went wrong during the scan, for people to read.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "protocol_version": {
+          "description": "The RFB protocol version.",
           "type": "string"
         },
         "security_types": {
+          "description": "Each security type.",
           "items": {
             "$ref": "#/$defs/vncreport.TypeReport"
           },
@@ -5112,26 +6336,32 @@
       "type": "object"
     },
     "vncreport.TypeReport": {
+      "description": "A VNC security type.",
       "properties": {
         "id": {
+          "description": "The type's number.",
           "type": "integer"
         },
         "key_bits": {
+          "description": "The size of the server's RSA key or Diffie-Hellman group, in bits.",
           "type": [
             "integer",
             "null"
           ]
         },
         "name": {
+          "description": "The type's name.",
           "type": "string"
         },
         "primitives": {
+          "description": "The building blocks this is made of, by the names a policy judges.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "vencrypt_subtype": {
+          "description": "Whether it is a subtype of VeNCrypt.",
           "type": "boolean"
         }
       },
@@ -5219,27 +6449,41 @@
   "description": "One line of a clavesight results file. A later version may add fields, so a reader must allow ones not listed here.",
   "properties": {
     "clavesight_version": {
+      "description": "The version of clavesight that wrote the record.",
       "type": "string"
     },
     "client_report": {
-      "$ref": "#/$defs/netreport.Client"
+      "$ref": "#/$defs/netreport.Client",
+      "description": "The report on a client seen in listening mode (record \"client\")."
     },
     "error": {
+      "description": "Why the target could not be scanned, as a sentence.",
       "type": "string"
     },
     "format": {
-      "const": 3
+      "const": 3,
+      "description": "The version of the record's layout."
     },
     "host_report": {
-      "$ref": "#/$defs/hostreport.Report"
+      "$ref": "#/$defs/hostreport.Report",
+      "description": "The report on the machine clavesight ran on (record \"host\")."
     },
     "machine_id": {
+      "description": "Identifies the machine clavesight ran on.",
       "type": "string"
     },
     "machine_id_source": {
+      "description": "Where machine_id came from; \"system\" is the most dependable.",
+      "examples": [
+        "system",
+        "mac",
+        "hostname",
+        "option"
+      ],
       "type": "string"
     },
     "record": {
+      "description": "The kind of record, which says which report it holds.",
       "enum": [
         "server",
         "client",
@@ -5248,26 +6492,33 @@
       ]
     },
     "record_id": {
+      "description": "A UUID that tells this record from every other.",
       "type": "string"
     },
     "run_id": {
+      "description": "A UUID shared by the records of one run of clavesight.",
       "type": "string"
     },
     "saved_at": {
+      "description": "When the record was written, by the scanning machine's clock.",
       "format": "date-time",
       "type": "string"
     },
     "scanned_from": {
+      "description": "The name of the machine clavesight ran on.",
       "type": "string"
     },
     "server_report": {
-      "$ref": "#/$defs/netreport.Server"
+      "$ref": "#/$defs/netreport.Server",
+      "description": "The report of a server scan (record \"server\")."
     },
     "site": {
+      "description": "The network the scan was made in, as given with -site.",
       "type": "string"
     },
     "target": {
-      "$ref": "#/$defs/results.FailedTarget"
+      "$ref": "#/$defs/results.FailedTarget",
+      "description": "The target that could not be scanned (record \"error\")."
     }
   },
   "required": [
