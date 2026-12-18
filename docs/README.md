@@ -36,7 +36,13 @@ is scanned, how and why.
 | --- | --- |
 | [Getting started](GETTING-STARTED.md) | the first scans, and how to read them |
 | [Scanning servers](SERVERS.md) | one server or many, protocols, HTTPS redirects, HTTP/3, nmap lists |
-| [Scanning this machine](HOST.md) | `clavesight host`: libraries, settings, certificates, VPNs, disks, services |
+| [Scanning this machine](HOST.md) | `clavesight host`: how to run it and read the answer |
+| [TLS libraries, Java and Windows](HOST-SOFTWARE.md) | how the software on a machine is judged |
+| [SSH](HOST-SSH.md) | the SSH server, client and keys |
+| [Services](HOST-SERVICES.md) | services' settings and `-probe-services` |
+| [Certificates and keys](HOST-CERTIFICATES.md) | certificates, trusted authorities, signing keys |
+| [VPN and disks](HOST-VPN-DISK.md) | VPNs, disk encryption, the TPM |
+| [The CBOM](CBOM.md) | how a machine appears in a CBOM |
 | [Listening mode](LISTENING.md) | reporting on the clients that connect |
 | [Reports and results](REPORTS.md) | output formats, JSON, CBOM, the results file, the readiness report |
 | [The results file's records](SCHEMA.md) | what a record holds and promises, for anyone building a collector or database around Clavesight |
