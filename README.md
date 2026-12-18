@@ -63,12 +63,9 @@ Clients   0          0       0        0      0
 ## Quick start
 
 Download one file for your system from the
-[latest release](https://github.com/clavesight/clavesight/releases/latest), and
-check it against `SHA256SUMS`. Or build it with [Go](https://go.dev/dl/):
-
-```sh
-CGO_ENABLED=0 go build -o clavesight ./cmd/clavesight
-```
+[latest release](https://github.com/clavesight/clavesight/releases/latest).
+[Getting the program](docs/README.md#getting-the-program) says how to check it,
+what to do if Windows or macOS warns you, and how to build it yourself with Go.
 
 Then:
 
