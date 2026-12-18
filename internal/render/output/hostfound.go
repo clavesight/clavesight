@@ -264,7 +264,7 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 			wording.Count(total, "process")))
 	} else {
 		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running at the time of the scan. "+
-			"clavesight could not look into the other %d because it was not run as root or administrator. "+
+			"Clavesight could not look into the other %d because it was not run as root or administrator. "+
 			"Without them, it cannot tell which software is unused, and to be safe, everything listed counts in the post-quantum status at the top of the report. "+
 			"Scan as root or administrator to see every process.",
 			running.Seen, wording.Count(total, "process"), running.Hidden))

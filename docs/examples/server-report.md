@@ -4,7 +4,7 @@
 - **Service:** TLS
 - **Detection:** chosen by user
 - **Scanned:** 2026-12-16 22:37:11 UTC, took 0.1 seconds
-- **Policy:** clavesight built-in policy, version 2026-12-16 (built-in)
+- **Policy:** Clavesight built-in policy, version 2026-12-16 (built-in)
 
 - **Server name sent:** server.example.com
 

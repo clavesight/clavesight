@@ -40,7 +40,7 @@ func ScanClient(reader *bufio.Reader, writer io.Writer) *sshreport.ClientReport 
 		Notes: []string{
 			"Algorithms are listed in the client's order of preference.",
 			"The host key algorithms are those the client accepts from servers. Clients often put the types of keys they already know for this server first.",
-			"clavesight hung up after reading the client's KEXINIT, so the client will report a failed connection.",
+			"Clavesight hung up after reading the client's KEXINIT, so the client will report a failed connection.",
 		},
 		Problems: []string{},
 	}
@@ -57,7 +57,7 @@ func ScanClient(reader *bufio.Reader, writer io.Writer) *sshreport.ClientReport 
 	}
 	report.ClientBanner = banner
 	if !strings.HasPrefix(banner, "SSH-2.0-") && !strings.HasPrefix(banner, "SSH-1.99-") {
-		report.Problems = append(report.Problems, "the client only speaks SSH version 1 (banner "+banner+"), which clavesight does not decode")
+		report.Problems = append(report.Problems, "the client only speaks SSH version 1 (banner "+banner+"), which Clavesight does not decode")
 		return report
 	}
 

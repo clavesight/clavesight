@@ -48,7 +48,7 @@ func BuildEnvironment(subjects subject.Set, servers, clients, hosts []results.Re
 		Type:        "application",
 		BOMRef:      "environment",
 		Name:        "environment",
-		Description: wording.Count(len(servers), "server") + ", " + wording.Count(len(clients), "client") + " and " + wording.Count(len(hosts), "host") + " scanned by clavesight",
+		Description: wording.Count(len(servers), "server") + ", " + wording.Count(len(clients), "client") + " and " + wording.Count(len(hosts), "host") + " scanned by Clavesight",
 		Properties:  []Property{{"clavesight:results-file", source}},
 	}
 	b := newBuilder(subjects, time.Now(), subject)

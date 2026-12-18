@@ -204,7 +204,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAutho
 		authority := hostreport.SSHAuthorityKey{File: file, Hosts: hosts, Algorithm: hostreport.Algorithm{Primitives: []string{}}}
 		report, ok := sshkey.ParseFile([]byte(line))
 		if !ok {
-			authority.Note = "a line in " + file + " holds no key clavesight understands"
+			authority.Note = "a line in " + file + " holds no key Clavesight understands"
 			keys = append(keys, authority)
 			continue
 		}

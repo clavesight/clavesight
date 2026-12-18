@@ -311,9 +311,9 @@ func Read(path string) ([]Record, []string, error) {
 			case decodeErr != nil:
 				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not complete JSON (%v)", path, lineNumber, shorten(decodeErr)))
 			case !record.valid() && record.FormatOf() > 1 && !record.knownKind():
-				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: this version of clavesight does not know its kind of record (%q), so use a newer one to read it", path, lineNumber, record.Kind))
+				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: this version of Clavesight does not know its kind of record (%q), so use a newer one to read it", path, lineNumber, record.Kind))
 			case !record.valid():
-				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not a clavesight record", path, lineNumber))
+				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not a Clavesight record", path, lineNumber))
 			default:
 				records = append(records, record)
 				newest = max(newest, record.FormatOf())
@@ -333,14 +333,14 @@ func Read(path string) ([]Record, []string, error) {
 	}
 	switch {
 	case newest > CurrentFormat:
-		warnings = append(warnings, fmt.Sprintf("%s was written by a newer clavesight (record format %d; this version knows up to %d): "+
-			"its records are read as well as this version can, but some answers may be missing or wrong, so use a newer clavesight to read it", path, newest, CurrentFormat))
+		warnings = append(warnings, fmt.Sprintf("%s was written by a newer Clavesight (record format %d; this version knows up to %d): "+
+			"its records are read as well as this version can, but some answers may be missing or wrong, so use a newer Clavesight to read it", path, newest, CurrentFormat))
 	case unknown != "":
 		if unknownFrom == "" {
 			unknownFrom = "an unnamed version"
 		}
-		warnings = append(warnings, fmt.Sprintf("%s holds something this version of clavesight does not know (%q, written by %s), so it was probably made by a newer one: "+
-			"reports leave such things out, so use the newest clavesight to read it", path, unknown, unknownFrom))
+		warnings = append(warnings, fmt.Sprintf("%s holds something this version of Clavesight does not know (%q, written by %s), so it was probably made by a newer one: "+
+			"reports leave such things out, so use the newest Clavesight to read it", path, unknown, unknownFrom))
 	}
 	return records, warnings, nil
 }

@@ -111,7 +111,7 @@ func ScanClient(reader io.Reader, writer io.Writer) *tlsreport.ClientReport {
 		"Everything is listed in the client's order of preference.",
 		"This is what the client offered in one connection. It may offer something different to other servers, "+
 			"or try again with older settings if a connection fails.",
-		"clavesight refused the connection after reading the ClientHello, so the client will report a failed connection. "+
+		"Clavesight refused the connection after reading the ClientHello, so the client will report a failed connection. "+
 			"No certificate was sent, so nothing is known about how the client checks certificates.")
 	if len(report.KeyShares) > 0 {
 		report.Notes = append(report.Notes,
@@ -139,7 +139,7 @@ func readClientHello(reader io.Reader) ([]byte, error) {
 		// Very old clients start with an SSL 2.0-style hello, whose
 		// first byte has the top bit set.
 		if len(handshake) == 0 && header[0]&0x80 != 0 {
-			return nil, errors.New("the client sent an old SSL 2.0-style hello, which clavesight does not decode; the client is very old or deliberately compatible with SSL 2.0")
+			return nil, errors.New("the client sent an old SSL 2.0-style hello, which Clavesight does not decode; the client is very old or deliberately compatible with SSL 2.0")
 		}
 		if header[0] != 22 {
 			return nil, fmt.Errorf("the client did not send a TLS handshake (it starts % x)", header)

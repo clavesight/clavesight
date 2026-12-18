@@ -126,7 +126,7 @@ func ScanClient(datagram []byte) (*ikereport.ClientReport, []byte) {
 
 	report.Notes = append(report.Notes,
 		"Proposals and the algorithms in them are listed in the client's order of preference.",
-		"clavesight answered \"no proposal chosen\", so the client will report that the server refused its proposals.",
+		"Clavesight answered \"no proposal chosen\", so the client will report that the server refused its proposals.",
 		"How the client authenticates (certificate, pre-shared key or EAP) is only sent later, encrypted, so it is not shown.")
 	return report, reply
 }

@@ -49,7 +49,7 @@ func hostCommand(args []string) int {
 	flags.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage: clavesight host [flags]")
 		fmt.Fprintln(os.Stderr)
-		fmt.Fprintln(os.Stderr, "Reports on the machine clavesight runs on: its cryptographic libraries,")
+		fmt.Fprintln(os.Stderr, "Reports on the machine Clavesight runs on: its cryptographic libraries,")
 		fmt.Fprintln(os.Stderr, "packages, FIPS mode, crypto policy, OpenSSL settings and Java; on Windows also")
 		fmt.Fprintln(os.Stderr, "SChannel's settings, Windows' cryptography and installed programs. It")
 		fmt.Fprintln(os.Stderr, "also searches all local disks for bundled copies and programs, which can take")

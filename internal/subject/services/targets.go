@@ -31,7 +31,7 @@ const (
 
 // Why a port is not connected to.
 const (
-	notRecognised = "neither the port nor the program is one clavesight knows to speak TLS"
+	notRecognised = "neither the port nor the program is one Clavesight knows to speak TLS"
 	plainHTTP     = "port 80 is for plain HTTP"
 	wouldBeBanned = "MySQL and MariaDB block an address after broken-off connections, so one that does not listen on loopback is not connected to"
 	mayBeBanned   = "MySQL and MariaDB block an address after broken-off connections, and this port may lead to one in a container or on another machine"

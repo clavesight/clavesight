@@ -121,7 +121,7 @@ func convertNmap(entries []nmapEntry, source string, now time.Time) nmapList {
 	}
 
 	head := &strings.Builder{}
-	fmt.Fprintf(head, "# Targets for clavesight, made from nmap's output (%s) on %s.\n", plain(source), now.Format("2006-01-02"))
+	fmt.Fprintf(head, "# Targets for Clavesight, made from nmap's output (%s) on %s.\n", plain(source), now.Format("2006-01-02"))
 	fmt.Fprintln(head, "# Nothing has been scanned yet. Read this list, edit it, then scan it with")
 	fmt.Fprintln(head, "#   clavesight -targets <this file>")
 	fmt.Fprintln(head, "# Settings can follow the port on a line: protocol=, sni=, site=, openvpn-key=, timeout=, redirect-check= and quic-check=.")

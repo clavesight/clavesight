@@ -117,7 +117,7 @@ func readTargetsFrom(input io.Reader, name string) ([]target, error) {
 	start = bytes.TrimPrefix(start, []byte(byteOrderMark))
 	start = bytes.TrimLeft(start, " \t\r\n")
 	if bytes.HasPrefix(start, []byte("<")) {
-		return nil, fmt.Errorf("%s looks like XML (nmap's output?), not a list of targets. clavesight no longer scans nmap's output directly: "+
+		return nil, fmt.Errorf("%s looks like XML (nmap's output?), not a list of targets. Clavesight no longer scans nmap's output directly: "+
 			"turn it into a list first with \"clavesight nmap-to-list %s > targets.txt\", read the list, then scan it with -targets", name, name)
 	}
 	return parseTargets(reader, name)

@@ -385,7 +385,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	case len(start) == 8 && binary.BigEndian.Uint32(start[0:4]) == 8 && isPostgresRequest(binary.BigEndian.Uint32(start[4:8])):
 		return starttls.Postgres, "detected from the client's first message (a PostgreSQL SSLRequest)", nil
 	}
-	return "", "not recognised", fmt.Errorf("the client sent something clavesight does not recognise (it starts % x); "+
+	return "", "not recognised", fmt.Errorf("the client sent something Clavesight does not recognise (it starts % x); "+
 		"if it is a STARTTLS client, give its protocol with -protocol NAME (such as smtp)", start)
 }
 

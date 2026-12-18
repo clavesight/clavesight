@@ -73,7 +73,7 @@ func readServerHello(address string, timeout time.Duration) (string, *kexInit, e
 		return "", nil, err
 	}
 	if !strings.HasPrefix(banner, "SSH-2.0-") && !strings.HasPrefix(banner, "SSH-1.99-") {
-		return banner, nil, fmt.Errorf("server only speaks SSH version 1 (banner %q), which clavesight does not decode", banner)
+		return banner, nil, fmt.Errorf("server only speaks SSH version 1 (banner %q), which Clavesight does not decode", banner)
 	}
 
 	payload, err := readPacket(reader)

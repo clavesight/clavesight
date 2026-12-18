@@ -1,6 +1,6 @@
 # Getting started
 
-clavesight finds the servers, clients and machines that will not be ready for
+Clavesight finds the servers, clients and machines that will not be ready for
 post-quantum cryptography. This page takes you from a download to a first
 answer. The [user guide](README.md) has everything else.
 
@@ -26,11 +26,11 @@ and make it runnable with `chmod +x clavesight`. On Windows, type
 ```
 
 Put your own server's name and port in place of `example.com 443`. Mail,
-database, directory, remote desktop, SSH and VPN ports work too: clavesight
+database, directory, remote desktop, SSH and VPN ports work too: Clavesight
 usually works out the protocol itself.
 
 Every scan is saved to a file called `clavesight.jsonl` in the folder you are
-in, and clavesight prints a short summary. The file is the real result: each
+in, and Clavesight prints a short summary. The file is the real result: each
 scan adds a line to it, so it becomes a history you can report on later.
 Use `-save results.jsonl` to choose another file, or `-save none` to keep
 nothing.
@@ -78,7 +78,7 @@ protected.
 ## 4. Scan the machine you are on
 
 A network scan sees only what a server offers. To see what a machine could
-offer, and what it uses as a client, run clavesight on it, as root or as
+offer, and what it uses as a client, run Clavesight on it, as root or as
 Administrator:
 
 ```sh

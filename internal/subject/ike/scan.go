@@ -87,7 +87,7 @@ func (s *Scanner) Scan() *ikereport.Report {
 		SignatureHashes:        []ikereport.AlgorithmReport{},
 		Features:               []string{},
 		Notes: []string{
-			"The authentication method (certificate or pre-shared key) and the server's certificate are sent encrypted, so clavesight does not see them.",
+			"The authentication method (certificate or pre-shared key) and the server's certificate are sent encrypted, so Clavesight does not see them.",
 		},
 	}
 

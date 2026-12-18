@@ -574,9 +574,9 @@ func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
 		t.Errorf("want 3 warnings, got %d:\n%s", len(p.Warnings), all)
 	}
 	for _, want := range []string{
-		`"P-257" under "primitives" is not one clavesight reports, so that rule never applies`,
-		`"Quantum-Magic" under "primitives" is not one clavesight reports, so that rule never applies`,
-		`"rsa_2049" under "uses", "certificate-authority" is not one clavesight reports, so that rule never applies`,
+		`"P-257" under "primitives" is not one Clavesight reports, so that rule never applies`,
+		`"Quantum-Magic" under "primitives" is not one Clavesight reports, so that rule never applies`,
+		`"rsa_2049" under "uses", "certificate-authority" is not one Clavesight reports, so that rule never applies`,
 		"policy file " + path + ": ",
 	} {
 		if !strings.Contains(all, want) {

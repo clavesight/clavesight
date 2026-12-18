@@ -54,7 +54,7 @@ scan saw: the algorithms offered, the certificates, the software found.
   "target": { "host": "example.com", "port": 443 },
   "tls": { "key_exchange": { "tls13_groups": [ { "name": "X25519MLKEM768" } ] } },
   "verdicts": {
-    "policy": { "name": "clavesight built-in policy", "source": "built-in" },
+    "policy": { "name": "Clavesight built-in policy", "source": "built-in" },
     "tls": {
       "items": [
         { "part": "tls13_group", "item": "X25519MLKEM768", "classification": "recommended" }
@@ -70,7 +70,7 @@ scan saw: the algorithms offered, the certificates, the software found.
 In the facts, a port or a key size is a number, and a yes or no is `true` or
 `false`. A value the scan could not find out (or that does not apply) is
 `null`, which is different from `false` and from `0`: `"administrator": null`
-means clavesight could not tell whether it ran with administrator rights, and
+means Clavesight could not tell whether it ran with administrator rights, and
 `"bits": null` means a key has no size. A list with nothing in it is `[]`.
 Text that is not there is left out.
 
@@ -144,7 +144,7 @@ Every scan adds its report to the end of the results file (`-save`; by default
 `clavesight.jsonl`): the facts the scan
 found, without the policy's verdicts (`-from` and `-check-policy` judge
 every record afresh, with the policy given with `-policy` or the built-in one;
-verdicts found in a file written by an older version are ignored). clavesight checks
+verdicts found in a file written by an older version are ignored). Clavesight checks
 the file can be written before it starts scanning, and creates it readable
 by its owner only (permissions 0600), because it lists every server, its
 weaknesses and the software on each machine. To let others read it, change
@@ -160,7 +160,7 @@ adds lines and nothing already in the file is ever changed, so the file
 keeps the whole history. Each record holds:
 
 - the full report;
-- the record's format (`format`, a number) and the version of clavesight
+- the record's format (`format`, a number) and the version of Clavesight
   that wrote it (`clavesight_version`);
 - when it was saved;
 - which machine made it;
@@ -172,20 +172,20 @@ The format is chosen so that the file is safe to carry around:
 - **Damage is limited.** A crash, a full disk or a USB stick pulled out
   mid-write can damage at most the last line. That line is skipped, with
   a warning, when the file is read.
-- **One file collects everything.** Carry clavesight and one results
+- **One file collects everything.** Carry Clavesight and one results
   file from machine to machine; every machine adds to the same file.
 - **Other tools can read it.** Each line is ordinary JSON, so jq,
   PowerShell's `ConvertFrom-Json` or a text editor can read the file
-  without clavesight.
-- **Old files stay readable.** A new version of clavesight reads the files
+  without Clavesight.
+- **Old files stay readable.** A new version of Clavesight reads the files
   every earlier release wrote, and older versions read newer files as well
   as they can. From v0.5.0, if a file was written in a newer format, or
   holds something the version reading it does not know, `-from` says so in
-  a warning: use the newest clavesight to read a file that several versions
+  a warning: use the newest Clavesight to read a file that several versions
   have added to. Version
   0.4.0 reading a newer file cannot answer for a machine: it says the
   machine was "scanned by an older version" and asks for another scan,
-  when what is needed is a newer clavesight to read the file.
+  when what is needed is a newer Clavesight to read the file.
 
 Avoid having several machines write to one file on a network share **at
 the same time**. Their lines can get mixed up, and a mixed-up line is
@@ -261,7 +261,7 @@ virtual machines can share an ID; give each one a name with
 
 **Private addresses and short names are reused between sites.** `10.0.0.5`
 in London and `10.0.0.5` in Leeds are different servers, and so are two
-machines each called `web01`. clavesight cannot tell which network it is on,
+machines each called `web01`. Clavesight cannot tell which network it is on,
 so without a site it keeps the results of each scanning machine apart: for
 private, link-local and shared (100.64.0.0/10) addresses, names with no dot,
 and `.local` names. A report then names the machine, as in
@@ -333,7 +333,7 @@ machine and client, and lists them as **not ready**, **partly**,
   software and its VPN settings, naming each part that is not ready: what is
   in use (listening first), then what programs on the disk need, before
   what is only on the disk. The answer for TLS and SSH software is worked
-  out when the file is read, with the rules of the clavesight reading it,
+  out when the file is read, with the rules of the Clavesight reading it,
   from what the scan found, so a better rule reaches machines without
   scanning them again. (The answers for each VPN connection, encrypted
   volume and certificate are still the scan's own, and so is the whole

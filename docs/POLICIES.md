@@ -88,7 +88,7 @@ both lists among its [verdicts](REPORTS.md#the-json-report-facts-and-verdicts), 
 
 Both lists are in a fixed order: each kind of thing together (encryption,
 key exchange, cipher suites and so on), and within a kind best first, in
-the order clavesight itself would offer them. They do not follow the order
+the order Clavesight itself would offer them. They do not follow the order
 the server or client sent, so two reports can be compared line by line.
 That order is a fact about the other side, and the report's detail
 sections keep it: a server's preference where it enforces one, a client's
@@ -216,7 +216,7 @@ which the built-in policy accepts:
 ```
 
 A certificate's signature algorithm, such as ECDSA with SHA-256, does not
-say which curve signed it. clavesight therefore finds the certificate
+say which curve signed it. Clavesight therefore finds the certificate
 that did (by checking the signature), and shows the signature with its
 key, for example `ECDSA with SHA-256 by ECDSA P-256` (the CBOM uses the
 shorter `ECDSA-SHA256 by ECDSA P-256`). The signing key itself
@@ -225,7 +225,7 @@ in every signature it made: a flagged intermediate is reported once, on its
 own certificate, and not again on each server certificate it signed.
 
 Servers rarely send their root certificate. While checking the chain,
-clavesight finds the root in the scanning machine's trust store and
+Clavesight finds the root in the scanning machine's trust store and
 adds it to the chain, marked "root from this machine's trust store, not
 sent by the server", so its key is classified too. Another machine may
 trust a different root for the same chain.
@@ -303,28 +303,28 @@ These rules catch mistakes:
   accepted for `ML-KEM-768` and `ML-DSA-65`: they are the pre-standard
   versions, which differ from the final ones, so they give the warning below,
   with a hint.
-- A primitive name that clavesight never reports, such as `P-257`, gives a
+- A primitive name that Clavesight never reports, such as `P-257`, gives a
   warning before the scan, because a rule for it could never apply:
 
   ```text
-  warning: policy file my-policy.json: primitive "P-257" under "primitives" is not one clavesight reports, so that rule never applies
+  warning: policy file my-policy.json: primitive "P-257" under "primitives" is not one Clavesight reports, so that rule never applies
   ```
 
   The scan still goes ahead. `clavesight -write-policy` lists every name
-  clavesight reports.
+  Clavesight reports.
 - Names under `"algorithms"` (a TLS cipher suite, an SSH key exchange, an
   IKE transform...) are matched exactly against what the report shows, with
   the same leniency about capitals, hyphens and underscores
-  (`tls_aes_128_gcm_sha256` works). A name that is not one clavesight knows
+  (`tls_aes_128_gcm_sha256` works). A name that is not one Clavesight knows
   but is one or two characters from one that it does gets a warning with the
   suggestion, because the rule would not apply:
 
   ```text
-  warning: policy file my-policy.json: tls algorithm "TLS_AES_128_GCM_SHA25" under "algorithms" is not a name clavesight reports, so that rule applies only if a server uses exactly that name (did you mean "TLS_AES_128_GCM_SHA256"?)
+  warning: policy file my-policy.json: tls algorithm "TLS_AES_128_GCM_SHA25" under "algorithms" is not a name Clavesight reports, so that rule applies only if a server uses exactly that name (did you mean "TLS_AES_128_GCM_SHA256"?)
   ```
 
   A name that is not close to any known one is left alone without a warning,
-  since a server can offer an algorithm clavesight has never seen and a
+  since a server can offer an algorithm Clavesight has never seen and a
   policy may name it on purpose. The `host` names (libraries and checks) are
   not checked when the file is loaded; `-check-policy` (below) finds them.
 

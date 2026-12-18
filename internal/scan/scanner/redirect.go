@@ -100,7 +100,7 @@ func checkHTTPS(report *netreport.Server, options Options, address string) {
 	case contains(seen, host+" "+port):
 		check.RedirectNote = "not scanned again: this server was already scanned earlier in this report (the redirects go round in a circle)"
 	case len(options.visited) >= maxRedirects:
-		check.RedirectNote = fmt.Sprintf("not scanned: %d redirects have already been followed, which is the most clavesight follows", maxRedirects)
+		check.RedirectNote = fmt.Sprintf("not scanned: %d redirects have already been followed, which is the most Clavesight follows", maxRedirects)
 	default:
 		followRedirect(report, options, seen, host, port)
 	}

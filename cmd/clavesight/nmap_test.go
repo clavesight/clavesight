@@ -140,7 +140,7 @@ func TestConvertNmap(t *testing.T) {
 	}
 	list := convertNmap(entries, "scan.xml", time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC))
 
-	want := `# Targets for clavesight, made from nmap's output (scan.xml) on 2026-12-10.
+	want := `# Targets for Clavesight, made from nmap's output (scan.xml) on 2026-12-10.
 # Nothing has been scanned yet. Read this list, edit it, then scan it with
 #   clavesight -targets <this file>
 # Settings can follow the port on a line: protocol=, sni=, site=, openvpn-key=, timeout=, redirect-check= and quic-check=.

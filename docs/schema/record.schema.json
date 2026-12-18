@@ -218,7 +218,7 @@
       "description": "A listening client's coverage.",
       "properties": {
         "complete": {
-          "description": "Whether clavesight read the client's offer in full.",
+          "description": "Whether Clavesight read the client's offer in full.",
           "type": "boolean"
         },
         "incomplete": {
@@ -233,7 +233,7 @@
         },
         "options": {
           "$ref": "#/$defs/coverage.ClientOptions",
-          "description": "The options that change what clavesight reads."
+          "description": "The options that change what Clavesight reads."
         }
       },
       "required": [
@@ -527,7 +527,7 @@
           "type": "array"
         },
         "command": {
-          "description": "An AuthorizedKeysCommand, which clavesight never runs, so it cannot list its keys.",
+          "description": "An AuthorizedKeysCommand, which Clavesight never runs, so it cannot list its keys.",
           "type": "string"
         },
         "files": {
@@ -640,7 +640,7 @@
           "type": "string"
         },
         "not_read": {
-          "description": "A sentence saying why clavesight could not read the file.",
+          "description": "A sentence saying why Clavesight could not read the file.",
           "type": "string"
         },
         "owner": {
@@ -990,11 +990,11 @@
       "description": "The encrypted volumes.",
       "properties": {
         "disks_not_readable": {
-          "description": "Disks clavesight could not look at.",
+          "description": "Disks Clavesight could not look at.",
           "type": "integer"
         },
         "not_checked": {
-          "description": "A sentence saying why clavesight could not list the volumes.",
+          "description": "A sentence saying why Clavesight could not list the volumes.",
           "type": "string"
         },
         "volumes": {
@@ -1064,7 +1064,7 @@
           "type": "array"
         },
         "whole_disk": {
-          "description": "Whether clavesight searched the whole machine.",
+          "description": "Whether Clavesight searched the whole machine.",
           "type": "boolean"
         }
       },
@@ -1225,7 +1225,7 @@
           "type": "boolean"
         },
         "unread": {
-          "description": "A sentence saying why clavesight could not read the details.",
+          "description": "A sentence saying why Clavesight could not read the details.",
           "type": "string"
         }
       },
@@ -1532,7 +1532,7 @@
           "type": "string"
         },
         "not_from_package": {
-          "description": "True when clavesight could list packages and none owns this, so system updates do not reach it.",
+          "description": "True when Clavesight could list packages and none owns this, so system updates do not reach it.",
           "type": "boolean"
         },
         "package": {
@@ -1637,7 +1637,7 @@
           "type": "array"
         },
         "setting": {
-          "description": "The setting clavesight checked.",
+          "description": "The setting Clavesight checked.",
           "type": "string"
         },
         "status": {
@@ -1681,7 +1681,7 @@
           "type": "string"
         },
         "identified_by": {
-          "description": "How clavesight recognised it.",
+          "description": "How Clavesight recognised it.",
           "examples": [
             "pom.properties",
             "manifest",
@@ -1961,7 +1961,7 @@
           "type": "string"
         },
         "not_from_package": {
-          "description": "True when clavesight could list packages and none owns this, so system updates do not reach it.",
+          "description": "True when Clavesight could list packages and none owns this, so system updates do not reach it.",
           "type": "boolean"
         },
         "package": {
@@ -2008,7 +2008,7 @@
       "type": "object"
     },
     "hostreport.Machine": {
-      "description": "The machine clavesight scanned.",
+      "description": "The machine Clavesight scanned.",
       "properties": {
         "addresses": {
           "description": "The machine's own IP addresses, loopback and link-local ones left out.",
@@ -2190,7 +2190,7 @@
           "type": "string"
         },
         "store": {
-          "description": "Where clavesight found it.",
+          "description": "Where Clavesight found it.",
           "type": "string"
         },
         "subject": {
@@ -2453,7 +2453,7 @@
       "type": "object"
     },
     "hostreport.Report": {
-      "description": "A scan of the machine clavesight ran on.",
+      "description": "A scan of the machine Clavesight ran on.",
       "properties": {
         "certificate_files": {
           "description": "Certificates found in files by the disk search.",
@@ -2514,7 +2514,7 @@
               "type": "null"
             }
           ],
-          "description": "The encrypted volumes; null where clavesight does not look for them."
+          "description": "The encrypted volumes; null where Clavesight does not look for them."
         },
         "disk_search": {
           "anyOf": [
@@ -2600,7 +2600,7 @@
         },
         "machine": {
           "$ref": "#/$defs/hostreport.Machine",
-          "description": "The machine clavesight scanned."
+          "description": "The machine Clavesight scanned."
         },
         "mode": {
           "description": "Always \"host\".",
@@ -2624,7 +2624,7 @@
           "type": "array"
         },
         "package_manager": {
-          "description": "The package manager clavesight asked; empty if it supports none here.",
+          "description": "The package manager Clavesight asked; empty if it supports none here.",
           "type": "string"
         },
         "packages": {
@@ -2650,7 +2650,7 @@
               "type": "null"
             }
           ],
-          "description": "Facts only the machine could give, which clavesight needs to judge the record later."
+          "description": "Facts only the machine could give, which Clavesight needs to judge the record later."
         },
         "refused_cas": {
           "description": "Certificate authorities that the administrator or distribution refuses on purpose.",
@@ -2668,7 +2668,7 @@
               "type": "null"
             }
           ],
-          "description": "The visibility of running programs; null if clavesight did not look."
+          "description": "The visibility of running programs; null if Clavesight did not look."
         },
         "scan_duration_seconds": {
           "description": "How long the scan took.",
@@ -2699,7 +2699,7 @@
               "type": "null"
             }
           ],
-          "description": "Secure Boot's state and keys; null where clavesight does not look."
+          "description": "Secure Boot's state and keys; null where Clavesight does not look."
         },
         "service_check": {
           "anyOf": [
@@ -2763,7 +2763,7 @@
               "type": "null"
             }
           ],
-          "description": "The TPM; null if clavesight saw none."
+          "description": "The TPM; null if Clavesight saw none."
         },
         "trust_stores": {
           "description": "The lists of trusted certificate authorities.",
@@ -2869,11 +2869,11 @@
       "description": "The visibility of running programs.",
       "properties": {
         "complete": {
-          "description": "Whether clavesight could see every program, so that \"not seen\" means something.",
+          "description": "Whether Clavesight could see every program, so that \"not seen\" means something.",
           "type": "boolean"
         },
         "containers": {
-          "description": "Programs in containers, which clavesight leaves out.",
+          "description": "Programs in containers, which Clavesight leaves out.",
           "type": "integer"
         },
         "hidden": {
@@ -2943,7 +2943,7 @@
           "type": "array"
         },
         "other_settings": {
-          "description": "Registry values clavesight shows but does not apply to the lists.",
+          "description": "Registry values Clavesight shows but does not apply to the lists.",
           "items": {
             "type": "string"
           },
@@ -2975,7 +2975,7 @@
           "type": "string"
         },
         "windows_build": {
-          "description": "The Windows build whose defaults clavesight used.",
+          "description": "The Windows build whose defaults Clavesight used.",
           "type": "integer"
         }
       },
@@ -3109,7 +3109,7 @@
           "type": "string"
         },
         "note": {
-          "description": "A sentence saying why clavesight could not describe the key.",
+          "description": "A sentence saying why Clavesight could not describe the key.",
           "type": "string"
         },
         "sha256_fingerprint": {
@@ -3321,7 +3321,7 @@
           "type": "string"
         },
         "note": {
-          "description": "A sentence saying why clavesight could not describe the file.",
+          "description": "A sentence saying why Clavesight could not describe the file.",
           "type": "string"
         },
         "path": {
@@ -3392,7 +3392,7 @@
           "type": "boolean"
         },
         "note": {
-          "description": "A sentence saying why clavesight could not describe the key.",
+          "description": "A sentence saying why Clavesight could not describe the key.",
           "type": "string"
         },
         "path": {
@@ -3591,7 +3591,7 @@
           "type": "string"
         },
         "not_read": {
-          "description": "A sentence saying why clavesight could not read it.",
+          "description": "A sentence saying why Clavesight could not read it.",
           "type": "string"
         },
         "owner": {
@@ -3699,11 +3699,11 @@
       "description": "One listening service.",
       "properties": {
         "address": {
-          "description": "The address clavesight connected to.",
+          "description": "The address Clavesight connected to.",
           "type": "string"
         },
         "application": {
-          "description": "The kind of Java server, where clavesight could tell.",
+          "description": "The kind of Java server, where Clavesight could tell.",
           "type": "string"
         },
         "container": {
@@ -3711,7 +3711,7 @@
           "type": "string"
         },
         "names_skipped": {
-          "description": "Sentences saying why clavesight did not try some host names.",
+          "description": "Sentences saying why Clavesight did not try some host names.",
           "items": {
             "type": "string"
           },
@@ -3733,7 +3733,7 @@
           "type": "array"
         },
         "protocol": {
-          "description": "The protocol clavesight assumed for the port; \"auto\" means it looked.",
+          "description": "The protocol Clavesight assumed for the port; \"auto\" means it looked.",
           "type": "string"
         },
         "service": {
@@ -3780,7 +3780,7 @@
       "description": "Results from connecting to the machine's services.",
       "properties": {
         "services": {
-          "description": "Each listening port clavesight considered.",
+          "description": "Each listening port Clavesight considered.",
           "items": {
             "$ref": "#/$defs/hostreport.Service"
           },
@@ -3897,7 +3897,7 @@
           "type": "string"
         },
         "not_read": {
-          "description": "A sentence saying why clavesight could not read the key.",
+          "description": "A sentence saying why Clavesight could not read the key.",
           "type": "string"
         },
         "revoked": {
@@ -4489,7 +4489,7 @@
           "type": "string"
         },
         "http3_note": {
-          "description": "A sentence saying whether clavesight scanned the advertised QUIC service.",
+          "description": "A sentence saying whether Clavesight scanned the advertised QUIC service.",
           "type": "string"
         },
         "location": {
@@ -4510,11 +4510,11 @@
           "type": "string"
         },
         "redirect_note": {
-          "description": "A sentence saying what clavesight did about the redirect.",
+          "description": "A sentence saying what Clavesight did about the redirect.",
           "type": "string"
         },
         "requested": {
-          "description": "The address clavesight asked for.",
+          "description": "The address Clavesight asked for.",
           "type": "string"
         },
         "status": {
@@ -4937,7 +4937,7 @@
           "description": "The client's IKE offer."
         },
         "listening_on": {
-          "description": "The address and port clavesight listened on.",
+          "description": "The address and port Clavesight listened on.",
           "type": "string"
         },
         "mode": {
@@ -4966,7 +4966,7 @@
           "type": "string"
         },
         "protocol_detection": {
-          "description": "A sentence saying how clavesight recognised the protocol.",
+          "description": "A sentence saying how Clavesight recognised the protocol.",
           "type": "string"
         },
         "ssh": {
@@ -5085,7 +5085,7 @@
           "description": "The server's answer to an HTTPS request, including redirects and HTTP/3."
         },
         "https_check_note": {
-          "description": "A sentence saying why clavesight did or did not make the HTTPS check.",
+          "description": "A sentence saying why Clavesight did or did not make the HTTPS check.",
           "type": "string"
         },
         "ike": {
@@ -5122,7 +5122,7 @@
           "description": "PPTP scan results."
         },
         "protocol": {
-          "description": "The protocol clavesight scanned.",
+          "description": "The protocol Clavesight scanned.",
           "examples": [
             "tls",
             "quic",
@@ -5137,7 +5137,7 @@
           "type": "string"
         },
         "protocol_detection": {
-          "description": "A sentence saying how clavesight chose the protocol.",
+          "description": "A sentence saying how Clavesight chose the protocol.",
           "type": "string"
         },
         "quic_scan": {
@@ -5187,7 +5187,7 @@
           "description": "SSH scan results."
         },
         "starttls": {
-          "description": "For a server that starts in plain text, the protocol clavesight used to ask it for TLS.",
+          "description": "For a server that starts in plain text, the protocol Clavesight used to ask it for TLS.",
           "examples": [
             "smtp",
             "imap",
@@ -5416,7 +5416,7 @@
       "type": "object"
     },
     "results.FailedTarget": {
-      "description": "A target clavesight could not scan.",
+      "description": "A target Clavesight could not scan.",
       "properties": {
         "host": {
           "description": "The host name or address, as you typed it.",
@@ -5794,10 +5794,10 @@
               "type": "null"
             }
           ],
-          "description": "The key of the authority that signed it, where clavesight has that certificate."
+          "description": "The key of the authority that signed it, where Clavesight has that certificate."
         },
         "issuer_match": {
-          "description": "How clavesight matched the issuer's certificate.",
+          "description": "How Clavesight matched the issuer's certificate.",
           "examples": [
             "signature checked",
             "issuer name and key identifier (signature not checked)"
@@ -5904,10 +5904,10 @@
               "type": "null"
             }
           ],
-          "description": "The key of the authority that signed it, where clavesight has that certificate."
+          "description": "The key of the authority that signed it, where Clavesight has that certificate."
         },
         "issuer_match": {
-          "description": "How clavesight matched the issuer's certificate.",
+          "description": "How Clavesight matched the issuer's certificate.",
           "examples": [
             "signature checked",
             "issuer name and key identifier (signature not checked)"
@@ -6363,7 +6363,7 @@
           "type": "array"
         },
         "server_name_sent": {
-          "description": "The server name clavesight asked for (SNI).",
+          "description": "The server name Clavesight asked for (SNI).",
           "type": "string"
         },
         "session_features": {
@@ -6491,7 +6491,7 @@
           "description": "Whether the server issues session tickets."
         },
         "tested_with": {
-          "description": "The TLS version clavesight used to test the features of TLS 1.2 and older.",
+          "description": "The TLS version Clavesight used to test the features of TLS 1.2 and older.",
           "type": "string"
         }
       },
@@ -6710,7 +6710,7 @@
   "description": "One line of a clavesight results file. A later version may add fields, so a reader must allow ones not listed here.",
   "properties": {
     "clavesight_version": {
-      "description": "The version of clavesight that wrote the record.",
+      "description": "The version of Clavesight that wrote the record.",
       "type": "string"
     },
     "client_report": {
@@ -6718,7 +6718,7 @@
       "description": "The report on a client seen in listening mode (record \"client\")."
     },
     "error": {
-      "description": "A sentence saying why clavesight could not scan the target.",
+      "description": "A sentence saying why Clavesight could not scan the target.",
       "type": "string"
     },
     "format": {
@@ -6727,10 +6727,10 @@
     },
     "host_report": {
       "$ref": "#/$defs/hostreport.Report",
-      "description": "The report on the machine clavesight ran on (record \"host\")."
+      "description": "The report on the machine Clavesight ran on (record \"host\")."
     },
     "machine_id": {
-      "description": "Identifies the machine clavesight ran on.",
+      "description": "Identifies the machine Clavesight ran on.",
       "type": "string"
     },
     "machine_id_source": {
@@ -6757,7 +6757,7 @@
       "type": "string"
     },
     "run_id": {
-      "description": "A UUID shared by the records of one run of clavesight.",
+      "description": "A UUID shared by the records of one run of Clavesight.",
       "type": "string"
     },
     "run_targets": {
@@ -6772,12 +6772,12 @@
       "description": "The number of targets in the run, one record each; null for a listening session."
     },
     "saved_at": {
-      "description": "When clavesight wrote the record, by the scanning machine's clock.",
+      "description": "When Clavesight wrote the record, by the scanning machine's clock.",
       "format": "date-time",
       "type": "string"
     },
     "scanned_from": {
-      "description": "The name of the machine clavesight ran on.",
+      "description": "The name of the machine Clavesight ran on.",
       "type": "string"
     },
     "server_report": {
@@ -6790,7 +6790,7 @@
     },
     "target": {
       "$ref": "#/$defs/results.FailedTarget",
-      "description": "The target clavesight could not scan (record \"error\")."
+      "description": "The target Clavesight could not scan (record \"error\")."
     }
   },
   "required": [

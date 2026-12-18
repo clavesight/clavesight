@@ -4,7 +4,7 @@
 #   == type: what the type is
 #   field: what the field holds {word|word}
 #
-# The words in {} are every value clavesight writes in that text field. The
+# The words in {} are every value Clavesight writes in that text field. The
 # "== *" part describes fields that mean the same wherever they are; a type's
 # own line wins over it.
 
@@ -29,37 +29,37 @@ notes: Sentences for you to read that help explain the results.
 problems: Sentences for you to read about anything that went wrong during the scan.
 capabilities: Notable things it can do, such as "ML-KEM".
 package: The installed package it came from, where a package manager knows.
-not_from_package: True when clavesight could list packages and none owns this, so system updates do not reach it.
+not_from_package: True when Clavesight could list packages and none owns this, so system updates do not reach it.
 checks: For each known weakness, whether the settings refuse it.
 
 == results.Record: One line of the results file.
 record: The kind of record, which tells you which report it holds.
 format: The version of the record's layout.
-clavesight_version: The version of clavesight that wrote the record.
+clavesight_version: The version of Clavesight that wrote the record.
 record_id: A UUID that tells this record from every other.
-run_id: A UUID shared by the records of one run of clavesight.
+run_id: A UUID shared by the records of one run of Clavesight.
 run_targets: The number of targets in the run, one record each; null for a listening session.
-saved_at: When clavesight wrote the record, by the scanning machine's clock.
-scanned_from: The name of the machine clavesight ran on.
-machine_id: Identifies the machine clavesight ran on.
+saved_at: When Clavesight wrote the record, by the scanning machine's clock.
+scanned_from: The name of the machine Clavesight ran on.
+machine_id: Identifies the machine Clavesight ran on.
 machine_id_source: Where machine_id came from; "system" is the most dependable. {system|mac|hostname|option}
 site: The network you scanned from, as you named it with -site.
 server_report: The report of a server scan (record "server").
 client_report: The report on a client seen in listening mode (record "client").
-host_report: The report on the machine clavesight ran on (record "host").
-target: The target clavesight could not scan (record "error").
-error: A sentence saying why clavesight could not scan the target.
+host_report: The report on the machine Clavesight ran on (record "host").
+target: The target Clavesight could not scan (record "error").
+error: A sentence saying why Clavesight could not scan the target.
 
-== results.FailedTarget: A target clavesight could not scan.
+== results.FailedTarget: A target Clavesight could not scan.
 host: The host name or address, as you typed it.
 port: The port.
 
 == netreport.Server: A scan of one server over the network.
 target: The scanned target.
-protocol: The protocol clavesight scanned. {tls|quic|dtls|ssh|ike|oracle|pptp|vnc|openvpn}
-starttls: For a server that starts in plain text, the protocol clavesight used to ask it for TLS. {smtp|imap|pop3|ftp|ldap|rdp|postgres|mysql|mssql|xmpp|xmpp-server|nntp|managesieve|irc|lmtp|openvpn}
+protocol: The protocol Clavesight scanned. {tls|quic|dtls|ssh|ike|oracle|pptp|vnc|openvpn}
+starttls: For a server that starts in plain text, the protocol Clavesight used to ask it for TLS. {smtp|imap|pop3|ftp|ldap|rdp|postgres|mysql|mssql|xmpp|xmpp-server|nntp|managesieve|irc|lmtp|openvpn}
 service: The port's usual use.
-protocol_detection: A sentence saying how clavesight chose the protocol.
+protocol_detection: A sentence saying how Clavesight chose the protocol.
 scan_started: When the scan began.
 scan_duration_seconds: How long the scan took.
 tls: TLS, QUIC or DTLS scan results.
@@ -70,7 +70,7 @@ ike: IKE (IPsec VPN) scan results.
 oracle: Oracle listener scan results.
 pptp: PPTP scan results.
 https_check: The server's answer to an HTTPS request, including redirects and HTTP/3.
-https_check_note: A sentence saying why clavesight did or did not make the HTTPS check.
+https_check_note: A sentence saying why Clavesight did or did not make the HTTPS check.
 redirect_scan: The scan of the server this one redirects to.
 quic_scan: The scan of the server's QUIC (HTTP/3) service.
 coverage: How much the scan covered; null in results from older releases.
@@ -83,11 +83,11 @@ transport: What the protocol was carried over; absent in results from older rele
 
 == netreport.Client: A client seen in listening mode.
 mode: Always "client". {client}
-listening_on: The address and port clavesight listened on.
+listening_on: The address and port Clavesight listened on.
 client: The client's address.
 protocol: The protocol the client spoke. {tls|quic|dtls|ssh|ike}
 starttls: For a client that started in plain text, the protocol it used to ask for TLS. {smtp|imap|pop3|ftp|ldap|rdp|postgres|mysql|mssql|xmpp|xmpp-server|nntp|managesieve|irc|lmtp|openvpn}
-protocol_detection: A sentence saying how clavesight recognised the protocol.
+protocol_detection: A sentence saying how Clavesight recognised the protocol.
 connected_at: When the client connected.
 starttls_transcript: The plain-text lines exchanged before TLS began.
 tls: The client's TLS offer.
@@ -100,7 +100,7 @@ ip_address: The client's IP address.
 port: The port the client connected from.
 
 == tlsreport.Report: TLS scan results.
-server_name_sent: The server name clavesight asked for (SNI).
+server_name_sent: The server name Clavesight asked for (SNI).
 protocol_versions: Each TLS version, and whether the server accepts it.
 key_exchange: The key exchanges the server accepts.
 signature_schemes: The signature schemes the server uses.
@@ -149,22 +149,22 @@ authentication: How the server proves who it is, or where to find it for TLS 1.3
 
 == tlsreport.CertificateReport: A certificate a server presented.
 dns_names: The DNS names the certificate is for.
-issuer_key: The key of the authority that signed it, where clavesight has that certificate.
+issuer_key: The key of the authority that signed it, where Clavesight has that certificate.
 issuer_sha256_fingerprint: The fingerprint of that authority's certificate.
-issuer_match: How clavesight matched the issuer's certificate. {signature checked|issuer name and key identifier (signature not checked)}
+issuer_match: How Clavesight matched the issuer's certificate. {signature checked|issuer name and key identifier (signature not checked)}
 seen_during: Which of the scan's connections received this certificate.
 trusted_by_system_roots: Whether it chains to a root the scanning machine trusts.
 verification_error: A sentence saying why the certificate did not verify.
 chain: The certificates above it.
 
 == tlsreport.ChainCertReport: A certificate in a server certificate's chain.
-issuer_key: The key of the authority that signed it, where clavesight has that certificate.
+issuer_key: The key of the authority that signed it, where Clavesight has that certificate.
 issuer_sha256_fingerprint: The fingerprint of that authority's certificate.
-issuer_match: How clavesight matched the issuer's certificate. {signature checked|issuer name and key identifier (signature not checked)}
+issuer_match: How Clavesight matched the issuer's certificate. {signature checked|issuer name and key identifier (signature not checked)}
 from_trust_store: Whether it is a root taken from the scanning machine's trust store, not sent by the server.
 
 == tlsreport.SessionFeatures: Features of a TLS connection other than algorithms. Null means not tested or not applicable.
-tested_with: The TLS version clavesight used to test the features of TLS 1.2 and older.
+tested_with: The TLS version Clavesight used to test the features of TLS 1.2 and older.
 extended_master_secret: Whether the connection uses the extended master secret.
 secure_renegotiation: Whether the server supports secure renegotiation.
 encrypt_then_mac: Whether the server uses encrypt-then-MAC; absent where it has no CBC suites.
@@ -233,13 +233,13 @@ name: The extension's name, where known.
 critical: Whether software that does not understand the extension must reject the certificate.
 
 == httpreport.Report: The answer to an HTTPS request.
-requested: The address clavesight asked for.
+requested: The address Clavesight asked for.
 status: The server's answer, such as "200 OK"; empty if there was none.
 location: Where a redirect points; empty if there was no redirect.
 location_source: How the server gave the redirect. {http|meta-refresh|javascript}
-redirect_note: A sentence saying what clavesight did about the redirect.
+redirect_note: A sentence saying what Clavesight did about the redirect.
 http3_advertised: The "Alt-Svc" header advertising HTTP/3, if one was sent.
-http3_note: A sentence saying whether clavesight scanned the advertised QUIC service.
+http3_note: A sentence saying whether Clavesight scanned the advertised QUIC service.
 problem: A sentence saying why the check failed.
 
 == sshreport.Report: SSH scan results.
@@ -363,20 +363,20 @@ name: The type's name.
 vencrypt_subtype: Whether it is a subtype of VeNCrypt.
 key_bits: The size of the server's RSA key or Diffie-Hellman group, in bits.
 
-== hostreport.Report: A scan of the machine clavesight ran on.
+== hostreport.Report: A scan of the machine Clavesight ran on.
 mode: Always "host". {host}
-machine: The machine clavesight scanned.
+machine: The machine Clavesight scanned.
 scan_started: When the scan began.
 scan_duration_seconds: How long the scan took.
-readiness_facts: Facts only the machine could give, which clavesight needs to judge the record later.
-running: The visibility of running programs; null if clavesight did not look.
+readiness_facts: Facts only the machine could give, which Clavesight needs to judge the record later.
+running: The visibility of running programs; null if Clavesight did not look.
 container_folders: Which folders in this report's paths belong to a container or image.
-tpm: The TPM; null if clavesight saw none.
-disk_encryption: The encrypted volumes; null where clavesight does not look for them.
+tpm: The TPM; null if Clavesight saw none.
+disk_encryption: The encrypted volumes; null where Clavesight does not look for them.
 vpn: IPsec and WireGuard settings; null where there are none.
 vpn_software: The IPsec software found, whether or not connections are set up.
 libraries: The cryptography libraries found.
-package_manager: The package manager clavesight asked; empty if it supports none here.
+package_manager: The package manager Clavesight asked; empty if it supports none here.
 packages: Cryptography packages installed that are not already listed with a library.
 fips_mode: Whether the system runs in FIPS mode; null if not known.
 crypto_policy: Red Hat's system-wide crypto policy; null if there is none.
@@ -399,7 +399,7 @@ store_certificates: Certificates in other Windows certificate stores.
 store_certificates_left_out: Store certificates counted but not listed, by reason.
 software_signing_keys: The keys package managers trust to sign packages.
 unsigned_repositories: Package repositories whose packages are not checked at all.
-secure_boot: Secure Boot's state and keys; null where clavesight does not look.
+secure_boot: Secure Boot's state and keys; null where Clavesight does not look.
 kernel_keys: How Linux checks kernel modules, and the keys it trusts; null elsewhere.
 java: The Java installations found.
 go_programs: Go programs found by the disk search.
@@ -408,7 +408,7 @@ java_libraries: Cryptography libraries found inside Java archives.
 disk_search: The disk search's coverage; null if it did not run.
 coverage: How much the scan covered; null in results from older releases.
 
-== hostreport.Machine: The machine clavesight scanned.
+== hostreport.Machine: The machine Clavesight scanned.
 host_name: The machine's name, or the one you gave with -machine.
 machine_id: Identifies the machine.
 machine_id_source: Where machine_id came from. {system|mac|hostname|option}
@@ -457,8 +457,8 @@ hidden: Files in these layers that a container cannot see.
 seen: Programs seen.
 hidden: Programs that could not be read.
 protected: Windows protected processes.
-containers: Programs in containers, which clavesight leaves out.
-complete: Whether clavesight could see every program, so that "not seen" means something.
+containers: Programs in containers, which Clavesight leaves out.
+complete: Whether Clavesight could see every program, so that "not seen" means something.
 replaced: Libraries replaced on disk whose old copy programs still run.
 
 == hostreport.ReplacedLibrary: A library replaced on disk but still running.
@@ -482,8 +482,8 @@ note: A sentence saying why details are missing.
 
 == hostreport.DiskEncryption: The encrypted volumes.
 volumes: Each encrypted volume.
-not_checked: A sentence saying why clavesight could not list the volumes.
-disks_not_readable: Disks clavesight could not look at.
+not_checked: A sentence saying why Clavesight could not list the volumes.
+disks_not_readable: Disks Clavesight could not look at.
 
 == hostreport.EncryptedVolume: An encrypted volume.
 device: The device or drive.
@@ -494,7 +494,7 @@ cipher: The cipher, as the volume names it.
 key_bits: The key size in bits.
 algorithm: The data cipher by its real strength, such as "AES-256-XTS".
 unlock: The ways you can unlock the volume.
-unread: A sentence saying why clavesight could not read the details.
+unread: A sentence saying why Clavesight could not read the details.
 
 == hostreport.UnlockMethod: A way to unlock an encrypted volume.
 type: The kind of method, in words.
@@ -609,7 +609,7 @@ value: The setting's value.
 == hostreport.SSHAuthorityKey: A certificate authority key SSH trusts.
 file: The file it is in.
 hosts: The host pattern it applies to, for a known hosts line.
-note: A sentence saying why clavesight could not describe the key.
+note: A sentence saying why Clavesight could not describe the key.
 type: The SSH key type.
 kind: The key's family, such as "RSA".
 comment: The comment on the key.
@@ -621,11 +621,11 @@ type: The SSH key type.
 kind: The key's family, such as "RSA".
 algorithm: The key type as a network scan names it.
 not_offered: Whether no configured algorithm uses this key, so it is not presented.
-note: A sentence saying why clavesight could not describe the key.
+note: A sentence saying why Clavesight could not describe the key.
 
 == hostreport.SSHHostCertificate: A server's OpenSSH host certificate.
 path: The certificate file named in the settings.
-note: A sentence saying why clavesight could not describe the file.
+note: A sentence saying why Clavesight could not describe the file.
 type: The certificate's type.
 key: The host key inside the certificate.
 key_kind: The family of the host key.
@@ -642,7 +642,7 @@ authority_sha256_fingerprint: The fingerprint of the authority's key.
 
 == hostreport.AuthorizedKeys: A summary of users' SSH keys that can log in.
 files: The AuthorizedKeysFile setting in force.
-command: An AuthorizedKeysCommand, which clavesight never runs, so it cannot list its keys.
+command: An AuthorizedKeysCommand, which Clavesight never runs, so it cannot list its keys.
 users: Users with at least one key.
 keys: The number of keys.
 kinds: The keys counted by kind.
@@ -680,7 +680,7 @@ automatic_providers: Providers OpenSSL loads by itself, whatever the file says.
 settings: TLS settings made in the file itself.
 
 == hostreport.SChannel: Windows' own TLS settings.
-windows_build: The Windows build whose defaults clavesight used.
+windows_build: The Windows build whose defaults Clavesight used.
 dll: SChannel's file.
 protocols: Each TLS version, as a server and as a client.
 cipher_suites: The cipher suites, in Windows' order of preference.
@@ -690,7 +690,7 @@ groups_from: Where the group list came from.
 signature_schemes: The signature schemes, in order of preference.
 signature_schemes_from: Where the signature scheme list came from.
 key_sizes: The smallest keys accepted.
-other_settings: Registry values clavesight shows but does not apply to the lists.
+other_settings: Registry values Clavesight shows but does not apply to the lists.
 registry_keys: The registry keys read.
 
 == hostreport.SChannelEntry: One item SChannel allows or refuses.
@@ -761,7 +761,7 @@ certpath_disabled_algorithms: The setting that refuses algorithms in certificate
 
 == hostreport.JavaCheck: Whether Java's settings refuse a weakness.
 name: The weakness.
-setting: The setting clavesight checked.
+setting: The setting Clavesight checked.
 status: The result. {disabled|partly disabled|allowed}
 detail: More about it, in words.
 
@@ -788,7 +788,7 @@ maven_artifact: Its Maven artifact, where known.
 purl: Its package URL, where the Maven names are known.
 archive: The archive file on disk.
 inside: The path within the archive; empty for the file itself.
-identified_by: How clavesight recognised it. {pom.properties|manifest|file name|class files|class files (shaded)}
+identified_by: How Clavesight recognised it. {pom.properties|manifest|file name|class files|class files (shaded)}
 
 == hostreport.DiskSearch: The disk search's coverage.
 started: The folders it started from.
@@ -801,24 +801,24 @@ not_read_examples: Some of what could not be read.
 archives_not_read: Archives that could not be read.
 link_files: Programs and libraries read for the libraries they need.
 link_seconds: How long working that out took.
-whole_disk: Whether clavesight searched the whole machine.
+whole_disk: Whether Clavesight searched the whole machine.
 
 == hostreport.ServiceCheck: Results from connecting to the machine's services.
-services: Each listening port clavesight considered.
+services: Each listening port Clavesight considered.
 
 == hostreport.Service: One listening service.
 port: The port.
 transport: What the port uses; absent in results from older releases, which looked at TCP only. {tcp}
-address: The address clavesight connected to.
+address: The address Clavesight connected to.
 programs: The programs listening.
 container: The running container it is in; empty for the machine's own.
-application: The kind of Java server, where clavesight could tell.
-protocol: The protocol clavesight assumed for the port; "auto" means it looked.
+application: The kind of Java server, where Clavesight could tell.
+protocol: The protocol Clavesight assumed for the port; "auto" means it looked.
 service: The port's use.
 not_checked: A sentence saying why there is no result.
 tls: The service's TLS scan results; null if none.
 sites: Other host names on the port that answer differently.
-names_skipped: Sentences saying why clavesight did not try some host names.
+names_skipped: Sentences saying why Clavesight did not try some host names.
 
 == hostreport.SiteResult: The answer for one host name on a port.
 name: The server name sent.
@@ -868,7 +868,7 @@ count: How many there are.
 note: A sentence with more about the list.
 
 == hostreport.MachineCertificate: A certificate the machine holds for its own use.
-store: Where clavesight found it.
+store: Where Clavesight found it.
 owner: Whether it belongs to the machine or to a user.
 container: The running container it is in; empty for the machine's own.
 friendly_name: The name Windows gives it.
@@ -898,7 +898,7 @@ owner: Whose it is, in words.
 format: The file's format. {PEM|DER|PKCS #12|JKS|JCEKS|Windows certificate store}
 store: The Windows store's name.
 friendly_name: The name Windows gives it.
-not_read: A sentence saying why clavesight could not read the file.
+not_read: A sentence saying why Clavesight could not read the file.
 ca: Whether it is an authority's certificate.
 private_key: Where its private key is, in words, if known.
 
@@ -922,7 +922,7 @@ certificates: How many there are.
 == hostreport.SigningKey: A key trusted to sign packages.
 manager: The package manager. {apt|rpm|pkg}
 algorithm: The key's algorithm; empty where not_read says why.
-not_read: A sentence saying why clavesight could not read the key.
+not_read: A sentence saying why Clavesight could not read the key.
 fingerprint: The key's fingerprint.
 name: The key's user ID.
 subkey: Whether it is a subkey.
@@ -949,7 +949,7 @@ refused_certificates: Certificates that are refused.
 variable: The list it is in. {PK|KEK|db|MokListRT}
 owner: The entry's owner, by name where known, otherwise by GUID.
 kind: A certificate, or a bare key. {X.509|RSA-2048}
-not_read: A sentence saying why clavesight could not read it.
+not_read: A sentence saying why Clavesight could not read it.
 past_not_after: Whether its end date has passed. Firmware ignores dates, so the key still works.
 
 == hostreport.KernelKeysReport: The kernel's module checks and keys.
@@ -980,9 +980,9 @@ redirect_check: The -redirect-check setting. {auto|on|off}
 quic_check: The -quic-check setting. {on|off}
 
 == coverage.Client: A listening client's coverage.
-complete: Whether clavesight read the client's offer in full.
+complete: Whether Clavesight read the client's offer in full.
 incomplete: The reasons it did not; empty when complete. {not read in full}
-options: The options that change what clavesight reads.
+options: The options that change what Clavesight reads.
 
 == coverage.ClientOptions: Listening options.
 timeout_seconds: The wait for each client's messages.

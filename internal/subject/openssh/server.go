@@ -259,7 +259,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 		}
 		report, ok := sshkey.ParseFile(data)
 		if !ok || report.Certificate == nil {
-			cert.Note = file + " holds no OpenSSH certificate clavesight understands"
+			cert.Note = file + " holds no OpenSSH certificate Clavesight understands"
 			found = append(found, cert)
 			continue
 		}
@@ -312,7 +312,7 @@ func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSH
 		report, ok := sshkey.ParseFile(data)
 		if !ok {
 			keys = append(keys, hostreport.SSHHostKey{Path: path, Algorithm: hostreport.Algorithm{Primitives: []string{}},
-				Note: path + ".pub holds no key clavesight understands"})
+				Note: path + ".pub holds no key Clavesight understands"})
 			continue
 		}
 		keys = append(keys, hostreport.SSHHostKey{

@@ -79,7 +79,7 @@ func spellAlgorithmsProperly(file *Policy) (warnings []string, err error) {
 			default:
 				if near := nearestName(name, known); near != "" {
 					warnings = append(warnings, fmt.Sprintf(
-						"%s algorithm %q under \"algorithms\" is not a name clavesight reports, so that rule applies only if a server uses exactly that name (did you mean %q?)",
+						"%s algorithm %q under \"algorithms\" is not a name Clavesight reports, so that rule applies only if a server uses exactly that name (did you mean %q?)",
 						protocol, name, near))
 				}
 			}

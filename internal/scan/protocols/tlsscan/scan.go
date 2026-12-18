@@ -186,7 +186,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			s.addProblem(PlainHTTPProblem)
 		} else if httpsOnly {
 			s.addProblem("the server did not accept any TLS handshake, yet its web server says this port is for HTTPS: " +
-				"it may need a server name (-sni NAME), a client certificate, or settings clavesight does not offer")
+				"it may need a server name (-sni NAME), a client certificate, or settings Clavesight does not offer")
 		} else if s.plainText {
 			s.addProblem(fmt.Sprintf("the server answered with text, not TLS (%q): it starts in plain text, so choose "+
 				"the protocol with -protocol NAME (such as smtp)", s.plainStart))
@@ -294,8 +294,8 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		// Go's TLS client cannot get the certificate of a server that
 		// signs only with ML-DSA (see tls13fetch.go): try our own.
 		if own, ownErr := s.fetchCertificatesWithOwnTLS13(); ownErr == nil {
-			certificates.add(own, "TLS 1.3 handshake read by clavesight")
-			report.Notes = append(report.Notes, "The certificate was read with clavesight's own TLS 1.3 handshake, because "+
+			certificates.add(own, "TLS 1.3 handshake read by Clavesight")
+			report.Notes = append(report.Notes, "The certificate was read with Clavesight's own TLS 1.3 handshake, because "+
 				"Go's TLS client could not complete one with this server (its certificate chain may be signed with ML-DSA, "+
 				"which Go does not offer). The handshake stops after the Certificate message: the server's signature was not checked.")
 			err = nil
@@ -324,8 +324,8 @@ func (s *Scanner) Scan() *tlsreport.Report {
 
 	// General notes about what this tool can and cannot see.
 	report.Notes = append(report.Notes,
-		"The line under each cipher suite list says whether the order is the server's own preference or only the order clavesight offered them in.",
-		"Only the cipher suites, groups and signature schemes clavesight knows about are tested; anything else the server supports is not shown.",
+		"The line under each cipher suite list says whether the order is the server's own preference or only the order Clavesight offered them in.",
+		"Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.",
 		"SSL 2.0 and SSL 3.0 are not tested.")
 
 	if len(s.unanswered) > 0 {

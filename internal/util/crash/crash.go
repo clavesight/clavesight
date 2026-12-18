@@ -20,7 +20,7 @@ func Catch(work func()) (err error) {
 	defer func() {
 		if fault := recover(); fault != nil {
 			log.Printf("internal error: %v\n%s", fault, debug.Stack())
-			err = fmt.Errorf("an internal error stopped this one (a fault in clavesight): %v", fault)
+			err = fmt.Errorf("an internal error stopped this one (a fault in Clavesight): %v", fault)
 		}
 	}()
 	work()

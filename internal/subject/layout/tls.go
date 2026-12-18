@@ -270,7 +270,7 @@ func orderNote(d subject.Drawing, preference string) {
 	case tlsreport.PreferenceServer:
 		d.Note("The server enforces its own order: this is its preference.")
 	case tlsreport.PreferenceClient:
-		d.Note("The server follows the client's order: clavesight offered best to worst.")
+		d.Note("The server follows the client's order: Clavesight offered best to worst.")
 	}
 }
 

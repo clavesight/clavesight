@@ -212,7 +212,7 @@ func parseBitLocker(output []byte) (Result, error) {
 			number := protector.Type
 			method, known := bitLockerProtectors[number]
 			if !known {
-				method = Method{Type: MethodOther, Detail: "a kind of key protector not known to clavesight", Unknown: true}
+				method = Method{Type: MethodOther, Detail: "a kind of key protector not known to Clavesight", Unknown: true}
 			}
 			if method.Type == MethodTPM {
 				method = tpmMethod(method, answer.TPM, number != 1)

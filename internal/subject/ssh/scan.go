@@ -78,7 +78,7 @@ func (s *Scanner) Scan() *sshreport.Report {
 	for _, method := range report.KeyExchange {
 		if strings.HasPrefix(method.Name, "diffie-hellman-group-exchange") {
 			report.Notes = append(report.Notes,
-				"For diffie-hellman-group-exchange methods the server picks the group size during the connection; clavesight does not measure it.")
+				"For diffie-hellman-group-exchange methods the server picks the group size during the connection; Clavesight does not measure it.")
 			break
 		}
 	}
@@ -133,7 +133,7 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 	for _, algorithm := range algorithms {
 		if !contains(usable, algorithm) {
 			s.incomplete = coverage.Add(s.incomplete, coverage.HostKeyNotFetched)
-			s.addProblem(fmt.Sprintf("host key for algorithm %q not fetched: the SSH library clavesight uses does not support it", algorithm))
+			s.addProblem(fmt.Sprintf("host key for algorithm %q not fetched: the SSH library Clavesight uses does not support it", algorithm))
 			continue
 		}
 

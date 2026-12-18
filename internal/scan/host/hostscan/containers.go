@@ -22,7 +22,7 @@ import (
 func mountContainers(report *hostreport.Report) (starts []string, mounted []containers.Mounted, release func()) {
 	mounted, failed, release := containers.MountStopped()
 	for _, f := range failed {
-		report.Problems = append(report.Problems, "Incus container not searched (if it is running, its files are mounted where clavesight cannot reach them): "+f)
+		report.Problems = append(report.Problems, "Incus container not searched (if it is running, its files are mounted where Clavesight cannot reach them): "+f)
 	}
 	if len(mounted) == 0 {
 		return nil, nil, release

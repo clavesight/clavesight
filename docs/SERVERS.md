@@ -2,7 +2,7 @@
 
 ## Scanning one server
 
-clavesight has two kinds of scan, chosen by the first word:
+Clavesight has two kinds of scan, chosen by the first word:
 
 - `clavesight net …` scans over the network: servers, lists of servers
   and clients. It is the default, so the word `net` can be left out, as
@@ -21,7 +21,7 @@ clavesight example.com:443          # the same
 clavesight [2001:db8::1]:22         # IPv6 addresses go in square brackets
 ```
 
-clavesight works out the protocol by itself (TLS, SSH, a mail server
+Clavesight works out the protocol by itself (TLS, SSH, a mail server
 using STARTTLS, and so on; see [Protocols](#protocols)). A scan usually
 takes a few seconds and makes 50 to 80 connections to the server. It prints a
 short summary and saves the result; add `-report text` for the full report.
@@ -34,7 +34,7 @@ CLAVESIGHT REPORT
 Target:     example.com port 443 (IP address 192.0.2.10)
 Service:    HTTPS (TLS)
 Scanned:    2026-12-06 16:24:19 UTC, took 2.2 seconds
-Policy:     clavesight built-in policy, version 2026-12-18 (built-in)
+Policy:     Clavesight built-in policy, version 2026-12-18 (built-in)
 
 COMPLIANT FINDINGS
 ------------------
@@ -88,7 +88,7 @@ the answer at a glance:
   place of the certificate, and no SSH server has a post-quantum host key yet.
 
 For an IKE (IPsec VPN) server, IKEv2 adds the post-quantum exchange to a
-classical one, or uses ML-KEM on its own. If the server accepts ML-KEM, clavesight also offers no
+classical one, or uses ML-KEM on its own. If the server accepts ML-KEM, Clavesight also offers no
 ML-KEM at all, and the report says whether ML-KEM is **required**. Only a
 server that requires it, and does not allow IKEv1, is *protected*; its
 classical groups are then judged as half of a hybrid. Where ML-KEM is
@@ -118,11 +118,11 @@ does, so the readiness answer ignores certificates.
 Under the cipher suites of each version the report says
 whether the server **enforces its own order** (then the list is its
 preference) or **follows the client's order**. In that case the list is the order
-clavesight offered them in, which is best first, as a careful client would
+Clavesight offered them in, which is best first, as a careful client would
 (strong authenticated encryption before CBC and weak suites, forward secrecy
 before key transport, AES-256 and ChaCha20 before AES-128), so it shows
 what such a client is given and says nothing about the server's own
-preference. To tell, clavesight offers the suites once more in the reverse
+preference. To tell, Clavesight offers the suites once more in the reverse
 order, which costs one more connection per version. With fewer than two
 suites there is nothing to say.
 
@@ -132,7 +132,7 @@ classical group such as x25519 above a post-quantum one it also accepts, the
 summary says so: a client that offers both is likely to be given the classical
 group, so the post-quantum group protects nothing. If the server follows the
 client's order, a client that puts the post-quantum group first gets it, and
-the groups are shown in the order clavesight offers them: post-quantum first,
+the groups are shown in the order Clavesight offers them: post-quantum first,
 then the sound classical groups, then the weak and obsolete ones. The
 **compliant findings** and **non-compliant findings** at the top are the
 summary to read first: what is already good, then what needs to change.
@@ -266,7 +266,7 @@ listening mode for QUIC and DTLS clients).
 
 ## HTTPS redirects
 
-After a TLS scan, clavesight makes one ordinary web request to the
+After a TLS scan, Clavesight makes one ordinary web request to the
 server. If the page redirects visitors elsewhere, the report says where.
 This is common with VPN portals that send users on to a gateway. Three
 kinds of redirect are found:
@@ -325,7 +325,7 @@ header in its answer, such as `Alt-Svc: h3=":443"`. HTTP/3 runs over QUIC
 (on UDP), and QUIC has its own TLS 1.3 handshake, which can offer different
 key exchanges from the ordinary HTTPS one: a browser that has seen the
 header may use either. When the web request described above finds the
-header, clavesight scans the QUIC service too, as part of the same scan:
+header, Clavesight scans the QUIC service too, as part of the same scan:
 
 - the QUIC report appears after the HTTPS request, under its own banner;
 - the two summary lines at the top cover both. When the two agree, the
@@ -391,13 +391,13 @@ to a slow or distant server without slowing the whole list (`-timeout`).
 for `-quic-check`. A mistake in any of these, or in `protocol=`, is
 reported before anything is scanned.
 
-Should a fault in clavesight stop the scan of one server, that server is
+Should a fault in Clavesight stop the scan of one server, that server is
 reported as failed with the words "internal error", and the rest of the list
 is still scanned (listening mode likewise goes on to the next client).
 
 `openvpn-key=` is for OpenVPN servers that use `tls-auth` or `tls-crypt`,
 each of which has its own key file, so one `-openvpn-key` for the whole run
-cannot fit them all. A relative path is from the folder clavesight is run in.
+cannot fit them all. A relative path is from the folder Clavesight is run in.
 Every key file is read once, before any scanning starts, so a wrong path or a
 damaged file is reported at once with its line number (the key itself is never
 shown). The setting is an error on a line that sets another `protocol=`. Then:
@@ -431,10 +431,10 @@ results (they are saved to `clavesight.jsonl` anyway) and use `-from clavesight.
 
 ### From nmap
 
-clavesight does not search networks for servers itself; nmap does that
+Clavesight does not search networks for servers itself; nmap does that
 well. But "scan every port nmap found open" is more than most security
 teams want: it would probe printers (which may print what is sent) and
-industrial or medical equipment. For that reason clavesight does **not** scan nmap's
+industrial or medical equipment. For that reason Clavesight does **not** scan nmap's
 output directly. `clavesight nmap-to-list` turns nmap's XML output into a
 plain list of targets first. Nothing is scanned at that step. You read the
 list, change it if you wish, and scan that:
@@ -462,7 +462,7 @@ What goes into the list:
   certificates match. Otherwise the IP addresses are.
 - **What nmap thought it was:** with nmap's `-sV`, the service name nmap
   guessed is added to the line as a comment, as a hint for the reader. It
-  is never used to choose the protocol: clavesight detects that itself.
+  is never used to choose the protocol: Clavesight detects that itself.
 
 **Ports and services that can misbehave when probed are commented out.**
 Open ports that printers, industrial control equipment and medical

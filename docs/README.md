@@ -1,6 +1,6 @@
-# clavesight
+# Clavesight
 
-clavesight connects to a server and reports every asymmetric (public-key)
+Clavesight connects to a server and reports every asymmetric (public-key)
 cryptographic algorithm it supports: protocol versions, key exchange
 groups (including post-quantum ML-KEM), signature schemes, cipher suites,
 certificates and host keys. Each finding is classified as **recommended**,
@@ -11,7 +11,7 @@ It can also work the other way round (**listening mode**). In this mode
 it waits for clients to connect and reports what they offer.
 
 A second kind of scan, `clavesight host`, reports on the machine
-clavesight runs on: its cryptographic libraries, system settings (Red
+Clavesight runs on: its cryptographic libraries, system settings (Red
 Hat's crypto policy, Windows' SChannel), Java and the
 cryptography software brings with it. See
 [Scanning this machine](HOST.md).
@@ -21,7 +21,7 @@ CycloneDX 1.7 **CBOM** (Cryptography Bill of Materials). Results from many serve
 and many machines can be kept in one history file and turned into a
 single CBOM for the whole environment.
 
-clavesight is a single program file with no database and nothing to
+Clavesight is a single program file with no database and nothing to
 install, so it can be carried on a USB stick or run from a file share.
 
 [PROTOCOLS.md](PROTOCOLS.md) lists which protocols and products have been
@@ -39,7 +39,7 @@ is scanned, how and why.
 | [Scanning this machine](HOST.md) | `clavesight host`: libraries, settings, certificates, VPNs, disks, services |
 | [Listening mode](LISTENING.md) | reporting on the clients that connect |
 | [Reports and results](REPORTS.md) | output formats, JSON, CBOM, the results file, the readiness report |
-| [The results file's records](SCHEMA.md) | what a record holds and promises, for anyone building a collector or database around clavesight |
+| [The results file's records](SCHEMA.md) | what a record holds and promises, for anyone building a collector or database around Clavesight |
 | [Security policies](POLICIES.md) | what is judged recommended, acceptable or non-compliant |
 
 This page has [how to get the program](#getting-the-program),
@@ -74,7 +74,7 @@ signed. Check the file against `SHA256SUMS` (above), then:
   **System Settings**, **Privacy & Security**, or remove the download mark
   with `xattr -d com.apple.quarantine clavesight-darwin-arm64`.
 
-**Build it yourself.** clavesight is written in Go. To build it you need Go
+**Build it yourself.** Clavesight is written in Go. To build it you need Go
 installed. Then, in the project folder:
 
 ```sh
@@ -114,10 +114,10 @@ the current folder.
 
 **Saving output on Windows.** In Windows PowerShell 5.1 (the one built
 into Windows), `clavesight … > file.json` saves the file as UTF-16, not
-the UTF-8 clavesight writes, and some tools that read CBOMs and JSON
+the UTF-8 Clavesight writes, and some tools that read CBOMs and JSON
 refuse UTF-16. Use `cmd.exe`, PowerShell 7, or
 `clavesight … | Out-File -Encoding utf8 file.json` instead. The results
-file (`-save`) is written by clavesight itself and is always UTF-8.
+file (`-save`) is written by Clavesight itself and is always UTF-8.
 
 ---
 
@@ -178,7 +178,7 @@ passed; read the report's non-compliant findings for that.
 
 ### A scan can be incomplete, and a missing result is not a "no"
 
-clavesight finds out what a server does by connecting and trying things, so
+Clavesight finds out what a server does by connecting and trying things, so
 what it reports depends on how the server answers. Most servers answer
 straightforwardly. Some do not, and then a result can be missing, or the
 scan can fail, even though the server is perfectly ordinary. This has
@@ -200,7 +200,7 @@ These are the known causes:
 - **The server refuses clients that keep connecting.** A scan is many short
   connections, and several products take that for an attack: MySQL and
   MariaDB, OpenSSH, strongSwan and VNC servers have all blocked or ignored
-  clavesight after a few scans. The report says so where it can tell, but
+  Clavesight after a few scans. The report says so where it can tell, but
   results from a scan that ran into this may be partial. Wait a few
   minutes, or scan less often.
 - **The server serves one client at a time.** Some test and example
@@ -211,7 +211,7 @@ These are the known causes:
   gaps.
 
 When a server that has been answering suddenly goes quiet on the offers that
-decide the post-quantum answer (TLS 1.3, or a key exchange group), clavesight
+decide the post-quantum answer (TLS 1.3, or a key exchange group), Clavesight
 asks again once. If that gets no answer either, the report lists "no answer
 to some post-quantum offers" and the answer is "unknown", not "no". A server
 that refuses with an alert, or hangs up, is still taken to have said no, as
@@ -229,7 +229,7 @@ What to do about it:
 - **Scan again before trusting a surprising result,** after a few minutes'
   wait, and with `-sni NAME` or `-protocol NAME` if you know what the server is.
 
-clavesight has been tried against the products listed in
+Clavesight has been tried against the products listed in
 [PROTOCOLS.md](PROTOCOLS.md); a server of a kind not listed there may behave
 in a way it has not met. Reports of such servers are welcome.
 
@@ -238,10 +238,10 @@ in a way it has not met. Reports of such servers are welcome.
   logs, or trigger an intrusion detection system. Scan only servers you
   are allowed to scan.
 - **Some servers block busy clients.** MySQL and MariaDB block a client
-  after 100 unfinished connections by default. clavesight keeps under
+  after 100 unfinished connections by default. Clavesight keeps under
   that, and stops early (saying so in the report) if a server reports
   that it has blocked it. Mail servers may also limit connections;
-  clavesight waits and retries when told the server is busy.
+  Clavesight waits and retries when told the server is busy.
 - **SSH servers may refuse a repeat scan.** OpenSSH 9.8 and later notices
   an address that connects often without logging in, as a scan does, and
   for a while drops or refuses its connections (`Not allowed at this
@@ -251,7 +251,7 @@ in a way it has not met. Reports of such servers are welcome.
   refusals in its log, and can exempt the scanning machine with
   `PerSourcePenaltyExemptList`.
 - **TLS 1.3 signature schemes are inferred.** In TLS 1.3 the server's
-  signature is encrypted. clavesight therefore works out which schemes
+  signature is encrypted. Clavesight therefore works out which schemes
   are accepted from whether the server agrees to continue, and the
   report notes that the signature was not verified directly.
 - **Certificates are checked against the operating system's trusted

@@ -47,7 +47,7 @@ func TestAppendAndRead(t *testing.T) {
 	if len(records) != 3 || records[0].Server.Service != "first" || records[1].Error != "connection refused" || records[2].Client == nil {
 		t.Errorf("records: %+v", records)
 	}
-	if len(warnings) != 2 || !strings.Contains(warnings[0], "line 2") || !strings.Contains(warnings[1], "not a clavesight record") {
+	if len(warnings) != 2 || !strings.Contains(warnings[0], "line 2") || !strings.Contains(warnings[1], "not a Clavesight record") {
 		t.Errorf("warnings: %v", warnings)
 	}
 	if records[0].SavedAt.IsZero() {
@@ -245,7 +245,7 @@ func TestRecordFormat(t *testing.T) {
 	}
 	file.Close()
 	records, warnings, _ = Read(path)
-	if len(records) != 4 || len(warnings) != 1 || !strings.Contains(warnings[0], "newer clavesight (record format 99") {
+	if len(records) != 4 || len(warnings) != 1 || !strings.Contains(warnings[0], "newer Clavesight (record format 99") {
 		t.Errorf("records %d, warnings %v", len(records), warnings)
 	}
 }

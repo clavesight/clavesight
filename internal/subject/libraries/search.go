@@ -48,7 +48,7 @@ var _ subject.Searcher = Finder{}
 func (Finder) Search(report *hostreport.Report, root string, found subject.Found) subject.Search {
 	if libfiles.Uses32BitView() {
 		report.Notes = append(report.Notes,
-			"This is the 32-bit clavesight on 64-bit Windows: during the disk search Windows shows it SysWOW64 in place of System32, so System32 is not searched. Use the 64-bit clavesight.exe for a complete disk search.")
+			"This is the 32-bit Clavesight on 64-bit Windows: during the disk search Windows shows it SysWOW64 in place of System32, so System32 is not searched. Use the 64-bit clavesight.exe for a complete disk search.")
 	}
 	s := &search{
 		report:          report,

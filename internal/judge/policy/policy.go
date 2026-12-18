@@ -340,7 +340,7 @@ func unknownPrimitives(file *Policy) []string {
 		if _, found := known[m.name]; found {
 			continue
 		}
-		warning := fmt.Sprintf("primitive %q %s is not one clavesight reports, so that rule never applies", m.name, m.where)
+		warning := fmt.Sprintf("primitive %q %s is not one Clavesight reports, so that rule never applies", m.name, m.where)
 		if hint := preStandardHint(m.name); hint != "" {
 			warning += " (" + hint + ")"
 		}

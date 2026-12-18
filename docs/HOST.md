@@ -241,7 +241,7 @@ needs root and happens only on a whole-machine scan (not with
 `-search-path`). Stopped containers on LVM pools, and Incus virtual
 machines, are not seen. Some Incus installs (the snap, for example) mount
 running containers where the host cannot see them: those are listed under
-problems as not searched. Run clavesight inside a virtual machine, or inside a
+problems as not searched. Run Clavesight inside a virtual machine, or inside a
 container you want judged as a full system (packages, settings, services).
 
 **Repeated copies.** In the readiness summary (here and in the readiness
@@ -312,7 +312,7 @@ none on this machine, the software key store, the TPM, a smart card, or
 another provider. On Linux and FreeBSD it is whether a key file sits next to
 the certificate under the usual names (`privkey.pem`, `<name>.key`,
 `<name>-key.pem`, or the same names in the `private` folder). For a machine
-certificate clavesight never opens the private key file: it only checks that
+certificate Clavesight never opens the private key file: it only checks that
 the file exists. (Where
 one file holds both, as HAProxy's bundles and Postfix's `chain_files` do, it
 is read for the certificates only; private key blocks are not decoded, kept
@@ -355,7 +355,7 @@ Certificates answer, which is about what it presents.
   file, in the keystore, or a key file next to it (`server.key` beside
   `server.crt`, `web-key.pem` beside `web-cert.pem`, `privkey.pem` beside
   `fullchain.pem`). A keystore whose certificates are encrypted with a
-  password is listed as not read: clavesight never guesses a password (the
+  password is listed as not read: Clavesight never guesses a password (the
   one exception, a password a server's own settings hold, is described under
   Java web servers). A file's
   issuers are not looked for, and an expired certificate is listed and not
@@ -385,7 +385,7 @@ Certificates answer, which is about what it presents.
   `.pub`, without opening the key file. A key with a certificate beside it
   is shown with the certificate; SSH servers' host keys are shown with the
   server. The operating system reads whole disk blocks, so a key file's
-  bytes pass through its file cache in any case; clavesight only asks for
+  bytes pass through its file cache in any case; Clavesight only asks for
   the bytes it needs. A `.pem` file that holds certificates as well as a
   key (key first or last) is read through for its certificates: the key's
   lines are passed over, neither decoded nor kept.
@@ -447,7 +447,7 @@ recommended.
   the row says so. A repository with no `signature_type` is not checked at
   all, and is named under the table.
 
-The keys are OpenPGP keys, read by clavesight itself: each key's
+The keys are OpenPGP keys, read by Clavesight itself: each key's
 algorithm and size or curve, fingerprint, name, expiry and revocation,
 including the post-quantum OpenPGP algorithms (ML-DSA-65+Ed25519,
 ML-DSA-87+Ed448, SLH-DSA; a composite key is graded by its ML-DSA half).
@@ -517,7 +517,7 @@ FreeBSD needs root, and its `tpm` driver loaded (`kldload tpm`; it is not
 loaded by default). Without it the report says that a TPM is attached but
 could not be asked, if the machine's firmware lists one (as shown by
 FreeBSD's `devinfo`).
-clavesight only reads these properties; it does not list or use keys.
+Clavesight only reads these properties; it does not list or use keys.
 
 ### Disk encryption
 
@@ -555,7 +555,7 @@ passphrase. A BitLocker volume with protection switched off (suspended)
 is "no" too: its key is on the disk for anyone to read. If network unlock is combined with something else so that
 both are needed, it does not count. **Run as root or administrator**:
 without it Linux lists only open volumes, as "unknown", and Windows says it
-could not check. For BitLocker, clavesight runs Windows' own PowerShell to
+could not check. For BitLocker, Clavesight runs Windows' own PowerShell to
 ask for each volume's cipher and kinds of unlock; where PowerShell is
 restricted the answer is "unknown". Only the cipher and the kinds of
 unlock are recorded: no keys, passwords, salts or server addresses. It does
@@ -632,7 +632,7 @@ Real handshakes (against OpenSSL 3.5's server, December 2026) showed this:
   earlier (whose group numbers no other software uses), cannot reach a server
   that requires ML-KEM at all, and read "no".
 
-clavesight reads "unknown" for the first two because the answer depends on the
+Clavesight reads "unknown" for the first two because the answer depends on the
 server and on the program. To make the connection safe whatever the server,
 the program or its configuration must ask the library to guess ML-KEM first.
 
@@ -858,7 +858,7 @@ are not counted.
   releases does not count; both then read "unknown", see below), chiefly on
   whether they have ML-KEM; GnuTLS 3.8.8 or later also needs to have
   been built with ML-KEM (Red Hat's is, Debian 13's is not), which
-  clavesight reads from the library file;
+  Clavesight reads from the library file;
 - **the package** each library and Java came from, asked of the system's
   package manager, with its exact version: `rpm` on the Red Hat family
   (RHEL, Rocky, Alma, Oracle Linux, CentOS Stream, Fedora), for example
@@ -911,7 +911,7 @@ are not counted.
   Active Directory; a root in `ROOT` that is not in Microsoft's root
   program list is marked "added locally". A root whose RSA key is marked
   for RSA-PSS signatures only (some roots made since 2025) is shown as
-  an RSA key of its size like any other; a key of a type clavesight does
+  an RSA key of its size like any other; a key of a type Clavesight does
   not know is shown as "unknown key type" with its number (OID). For Windows roots the report
   also gives the uses Windows trusts each for (for example only code
   signing) and Microsoft's limits on it (for example "not trusted for
@@ -1010,7 +1010,7 @@ are not counted.
   non-compliant there. If `jdk.tls.disabledAlgorithms` refuses
   X25519MLKEM768, Java 27 offers no ML-KEM in TLS, which is reported the
   same way. Vendors are bringing the hybrid group back to older versions
-  (Oracle lists 17.0.22, 21.0.14 and 25.0.5), so clavesight does not go
+  (Oracle lists 17.0.22, 21.0.14 and 25.0.5), so Clavesight does not go
   by the version alone: it looks for `X25519MLKEM768` in the Java's own
   TLS code (`lib/modules`, or Java 8's `jsse.jar`), with the classic
   group's name as a check that the code was readable. Without it, the
@@ -1023,13 +1023,13 @@ are not counted.
   the code cannot be read (a `jlink` image compressed), the version
   decides. A program can also choose its own groups with
   `-Djdk.tls.namedGroups=…`, but that is set when the program starts, not
-  in a file, so clavesight cannot see it. That is the program's choice,
+  in a file, so Clavesight cannot see it. That is the program's choice,
   not the machine's, so the report says nothing about it. Java is never run:
   everything is read from its files, including every settings file
   `java.security` brings in, so the settings shown are those in force.
 
   Java only lists what it *refuses* (`jdk.tls.disabledAlgorithms`,
-  `jdk.certpath.disabledAlgorithms`), so clavesight checks those lists
+  `jdk.certpath.disabledAlgorithms`), so Clavesight checks those lists
   for twelve known weaknesses (SSL 3.0, TLS 1.0 and 1.1, RSA key
   exchange, SHA-1 signatures, small RSA, Diffie-Hellman and EC keys, and
   others) and reports each as *disabled*, *partly disabled* or
@@ -1049,7 +1049,7 @@ are not counted.
     says so ("Windows default (build 26100)"). Windows Server 2025 and
     Windows 11 24H2 and 26H2 still have TLS 1.0 and 1.1 on by default;
     the Windows Server 2028 preview (build 29706) has them off, and
-    clavesight assumes that for any build from 29706 up;
+    Clavesight assumes that for any build from 29706 up;
   - the cipher suites, groups and signature schemes, in Windows' order,
     from group policy if it sets them, otherwise from Windows' own list.
     They are named as the network scan names them, with Windows' name
@@ -1144,7 +1144,7 @@ for what software brings with it, outside the system's own folders:
   folder one level below `Code.exe`, which is allowed for). This reads every program and library of 1 MB
   or more, which makes the scan slower (on one Windows server, from 19 to
   33 seconds, more the first time). Rust programs built without source
-  paths are not found. Another copy of clavesight (one downloaded for another
+  paths are not found. Another copy of Clavesight (one downloaded for another
   machine, say) is never said to have these built in, although it holds
   the texts they are recognised by: it uses Go's own TLS and is listed as
   a Go program;
@@ -1303,7 +1303,7 @@ mail.
 
 The libraries show what a machine's software can do. A service can still
 switch post-quantum key exchange off in its own settings, or be a version
-that cannot use it. With `-probe-services`, clavesight also connects to the
+that cannot use it. With `-probe-services`, Clavesight also connects to the
 services listening on the machine, from the machine itself, and records what
 each accepts. It works on Linux, FreeBSD and Windows. Run it as root or
 administrator. Without that, every listening port is still listed, but
@@ -1325,7 +1325,7 @@ the library it uses can tell:
 
 **Web servers with several sites.** One port can serve many sites, each with
 its own TLS settings, and the server picks one by the host name the client
-sends. clavesight first connects as the machine's own name. For nginx,
+sends. Clavesight first connects as the machine's own name. For nginx,
 Apache, Caddy, HAProxy, Traefik and Envoy it then reads the configuration,
 finds the names each TLS port answers to (`server_name` in nginx, `ServerName`
 and `ServerAlias` in Apache, the site addresses in a Caddyfile, in HAProxy the
@@ -1340,7 +1340,7 @@ the first is left out. One that differs gets a row of its own, marked "for
 *name*", and counts towards the machine's TLS answer like any other service.
 The names in the certificates that a running service uses (the host names
 the certificate lists) are tried on that service's ports too. This covers
-proxies whose configuration clavesight does not read, as long as the certificate files are found. On Windows, the host
+proxies whose configuration Clavesight does not read, as long as the certificate files are found. On Windows, the host
 names of IIS and other HTTP.sys bindings that use SNI (the "Require Server
 Name Indication" setting) are tried as well, even when the certificate is a
 wildcard one that does not list them. A binding without SNI has one
@@ -1349,7 +1349,7 @@ more to find.
 
 Some servers turn away any name they have no site for, and give no answer to
 a connection without a name that matches. When the first connection is
-refused, clavesight takes the first of the names it knows that is answered as
+refused, Clavesight takes the first of the names it knows that is answered as
 the port's answer, and compares the others with it.
 
 Names that cannot be sent are skipped: `_`, wildcards, regular expressions,
@@ -1367,7 +1367,7 @@ are the machine's own. A container that cannot be reached from the machine
 (Podman without root, for example) is listed as not checked.
 
 **Java web servers.** A Java program is only "java" to the system, so
-clavesight reads the command line of those that listen, to tell Tomcat, Jetty,
+Clavesight reads the command line of those that listen, to tell Tomcat, Jetty,
 WildFly, Spring Boot, Quarkus, Elasticsearch and
 OpenSearch, and keeps only the kind of server and its home folder (the
 command line can hold passwords, and is not kept). A recognised server is
@@ -1386,11 +1386,11 @@ but their own settings are not compared yet. Jetty's base folder's
 `standalone.xml`, the `application.properties` or `application.yml` of a
 Spring Boot or Quarkus program give the
 TLS port, the keystore and the keystore's password (written plainly, or in
-Jetty's `OBF:` form), and clavesight opens that one keystore with that one password to read
+Jetty's `OBF:` form), and Clavesight opens that one keystore with that one password to read
 the names in its certificates, which it then tries as site names. A WildFly
 password kept in a credential store, a vault or a `MASK-` string cannot be
 read, and its keystore stays closed unless it is a JKS file, whose
-certificates need no password. This is the only place clavesight uses a password: one
+certificates need no password. This is the only place Clavesight uses a password: one
 the administrator put in the server's own settings, for the keystore those
 settings name, and never one it made up. The password is used in memory and
 is not stored in the results, the report or the CBOM. Keycloak runs on Quarkus, so it is shown as Quarkus, and its
@@ -1411,7 +1411,7 @@ TLS versions and cipher suites are classified by the policy, and those that
 do not comply are listed under the table. Certificates are judged in their
 own section.
 
-**What is connected to.** Only ports and programs clavesight knows to speak
+**What is connected to.** Only ports and programs Clavesight knows to speak
 TLS: web, mail, directory, database, file transfer and messaging services,
 and Windows' RDP and HTTPS. Every other listening port is listed as not
 checked.
@@ -1423,18 +1423,18 @@ loopback, which they never block. One bound to a single network address is
 left alone, and so is port 3306 when anything else listens there, such as
 Docker passing it on to a container.
 
-On every other port, clavesight first connects once and listens for a greeting.
+On every other port, Clavesight first connects once and listens for a greeting.
 MySQL and MariaDB speak first, so a database behind a proxy, or on an
 unexpected port, shows itself and the port is listed as not checked. That one
 connection still counts against the address, but it is one rather than
-dozens. A TLS service says nothing first, so clavesight waits up to two
+dozens. A TLS service says nothing first, so Clavesight waits up to two
 seconds for each such port.
 
 SSH is left to the SSH server's settings. Services that listen only on
 `127.0.0.1` or `::1`, and UDP services, are not checked. Nor, in a running
 container, is a port open to the container alone.
 
-A setting that rules ML-KEM out is named after the cause, where clavesight
+A setting that rules ML-KEM out is named after the cause, where Clavesight
 reads that service's settings (next section).
 
 **Before using it, know that:**

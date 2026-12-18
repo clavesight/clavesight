@@ -1,6 +1,6 @@
-# How clavesight works
+# How Clavesight works
 
-This document explains what clavesight looks at, how it finds it, and why
+This document explains what Clavesight looks at, how it finds it, and why
 it does it that way. It is for readers who want to trust (or question) a
 report, not only read it. How to run the program is in the
 [user guide](README.md); which products it has been tried against is in
@@ -17,14 +17,14 @@ report, not only read it. How to run the program is in the
 5. [Scanning a machine (`clavesight host`)](#scanning-a-machine-clavesight-host)
 6. [What is in use, and why two checks are made](#what-is-in-use-and-why-two-checks-are-made)
 7. [Results, history and the CBOM](#results-history-and-the-cbom)
-8. [What clavesight does not do](#what-clavesight-does-not-do)
-9. [How clavesight is tested](#how-clavesight-is-tested)
+8. [What Clavesight does not do](#what-clavesight-does-not-do)
+9. [How Clavesight is tested](#how-clavesight-is-tested)
 
 ---
 
 ## The ideas behind every scan
 
-- **Look, never change.** clavesight never logs in to a server, never
+- **Look, never change.** Clavesight never logs in to a server, never
   completes a login, and changes nothing on the machine it scans. It
   installs nothing and writes only the files you ask for.
 - **Never run what it finds.** On a machine, programs such as `java`,
@@ -96,7 +96,7 @@ be judged again, by another policy, without being scanned again.
 ### Choosing the protocol
 
 The name is looked up once, so every probe reaches the same address. Many
-services speak first (SSH, SMTP, IMAP, POP3, FTP, MySQL), so clavesight
+services speak first (SSH, SMTP, IMAP, POP3, FTP, MySQL), so Clavesight
 waits two seconds for a greeting and recognises it. A silent service is
 judged by its port number, and otherwise treated as TLS. Labels such as
 "LDAPS" that come only from the port number are guesses, and the report
@@ -107,14 +107,14 @@ says so. `-protocol` overrides all of this.
 TLS is where most post-quantum work is happening, so it gets the most
 thorough scan.
 
-- **How:** clavesight writes its own TLS opening messages (ClientHellos)
+- **How:** Clavesight writes its own TLS opening messages (ClientHellos)
   rather than using Go's TLS library, which cannot offer only chosen
   signature schemes and has no classic Diffie-Hellman. It never completes a
   handshake.
 - **Versions, cipher suites, groups and signature schemes** are found by
   offering a list, noting what the server picks, removing that and asking
   again. This finds everything with few connections.
-- **TLS 1.3 groups, including ML-KEM:** clavesight sends no key, so the
+- **TLS 1.3 groups, including ML-KEM:** Clavesight sends no key, so the
   server has to name the group it wants. This means no post-quantum keys
   have to be made to find out whether ML-KEM is accepted.
 - **TLS 1.3 signature schemes** are encrypted in the server's reply, so
@@ -147,7 +147,7 @@ for each host key type fetches the host keys.
 
 ### IKE (IPsec VPNs)
 
-Only the first, unencrypted exchange is used. clavesight proposes an
+Only the first, unencrypted exchange is used. Clavesight proposes an
 algorithm together with a key for a *different* group. A reply of "wrong
 key" means the algorithm is accepted, and "no proposal chosen" means it is
 not. No real keys are made and the server keeps no state. ML-KEM is
@@ -160,7 +160,7 @@ protected.
 
 These are TLS carried over UDP.
 
-- **QUIC** is encrypted from its first packet, so clavesight completes
+- **QUIC** is encrypted from its first packet, so Clavesight completes
   real handshakes with Go's QUIC and TLS code, one for each group. It can
   only test the groups Go knows, and no signature schemes.
 - **DTLS** is scanned with the same code as TLS. A translating layer turns
@@ -183,7 +183,7 @@ These are TLS carried over UDP.
 
 ### Lists of servers and nmap
 
-`-targets` reads a plain list of servers. clavesight does not scan nmap's
+`-targets` reads a plain list of servers. Clavesight does not scan nmap's
 output directly: "scan every open port" would probe printers and
 industrial or medical equipment, which can misbehave. Instead
 `clavesight nmap-to-list` turns nmap's XML into a list for a person to read
@@ -194,7 +194,7 @@ scope of the scan, and can be kept as its record.
 
 ## Listening mode: scanning clients
 
-`-listen` turns the scan round. clavesight waits for a client to connect,
+`-listen` turns the scan round. Clavesight waits for a client to connect,
 reads its first message (the TLS ClientHello, SSH's algorithm list or IKE's
 first proposal), records what it offers, and then refuses politely. For
 STARTTLS protocols it plays the server only as far as the start of TLS.
@@ -403,7 +403,7 @@ in for the other.
 2. **A library replaced on disk can still be running.** After an update, a
    program started before it keeps the old copy in memory until it is
    restarted. Only the running-programs check sees that old copy. Run as
-   root on Linux, clavesight reads the copy in memory and judges it on its
+   root on Linux, Clavesight reads the copy in memory and judges it on its
    own: it may lack ML-KEM while the file on disk has it.
 
 3. **The link check does not cover everything.** It reads only what the disk
@@ -457,7 +457,7 @@ assemblies. Those are the cases the running check exists to cover.
 `clavesight host -probe-services` connects to the machine's own services
 with the network scanner. Asking a service is the one way to learn what it
 accepts that needs no knowledge of its configuration files: it covers
-services built on Java, GnuTLS or NSS and ones clavesight has never heard of,
+services built on Java, GnuTLS or NSS and ones Clavesight has never heard of,
 with their defaults already applied.
 
 The addresses come from the running-programs check: a port open on every
@@ -530,7 +530,7 @@ and covers a service that is stopped.
 
 ---
 
-## What clavesight does not do
+## What Clavesight does not do
 
 - It does not look for known vulnerabilities (CVEs). Tools such as Syft,
   Trivy and Grype do that; packages are recorded with package URLs (purls)
@@ -543,7 +543,7 @@ and covers a service that is stopped.
 
 ---
 
-## How clavesight is tested
+## How Clavesight is tested
 
 - **Tests:** `go test ./...` runs every test. The network tests start
   their own small servers and clients on the computer's own loopback
@@ -551,7 +551,7 @@ and covers a service that is stopped.
   folders, so no network, test machine or other outside service is
   needed. Real products are tried by hand; the results are in
   [PROTOCOLS.md](PROTOCOLS.md).
-- **Fuzz tests:** everything clavesight reads comes from somewhere it does
+- **Fuzz tests:** everything Clavesight reads comes from somewhere it does
   not control: a server's or a client's messages, files on a scanned
   machine (where any user may have written them), and results files that
   people keep and edit. Each reader has a fuzz test (the `Fuzz...`

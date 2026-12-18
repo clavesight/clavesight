@@ -1,4 +1,4 @@
-# clavesight
+# Clavesight
 
 **Find the systems that will not be ready for post-quantum cryptography.**
 
@@ -8,7 +8,7 @@ recorded now can be decrypted later. Moving to post-quantum algorithms such as
 ML-KEM takes years, and the first step is knowing which of your servers,
 clients and machines can and cannot make the move.
 
-clavesight is a single program that reports the asymmetric cryptography of:
+Clavesight is a single program that reports the asymmetric cryptography of:
 
 - **Servers** (`clavesight example.com 443`): connects, and lists every
   protocol version, key exchange group (including post-quantum ones),
@@ -33,7 +33,7 @@ CLAVESIGHT REPORT
 =================
 Target:     127.0.0.1 port 14443 (IP address 127.0.0.1)
 Service:    TLS
-Policy:     clavesight built-in policy, version 2026-12-10 (built-in)
+Policy:     Clavesight built-in policy, version 2026-12-10 (built-in)
 
 NON-COMPLIANT FINDINGS
 ----------------------
@@ -60,7 +60,7 @@ KEY EXCHANGE
 (Shortened; a full report also lists signature schemes, cipher suites and
 certificates.)
 
-Scan many servers and machines into one history file, and clavesight turns it
+Scan many servers and machines into one history file, and Clavesight turns it
 into a post-quantum readiness report for the whole environment:
 
 ```
