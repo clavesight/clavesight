@@ -24,7 +24,7 @@ var sectionSentences = map[string]string{
 	"PROTOCOL VERSIONS":           "The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.",
 	"KEY EXCHANGE":                "How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.",
 	"CIPHER SUITES":               "The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key exchange; in TLS 1.3 only the encryption.",
-	"SIGNATURE SCHEMES":           "The algorithms the server can prove its identity with; it can only use one that matches the key in its certificate.",
+	"SIGNATURE SCHEMES":           "The algorithms for proving a server's identity. A server can only use one that matches the key in its certificate.",
 	"CERTIFICATES":                "The certificates the server sent, and the certificate authorities above each one.",
 	"HOST KEY ALGORITHMS":         "The kinds of host key that can prove the server's identity.",
 	"HOST KEYS":                   "The server's own keys, which prove its identity to clients.",
@@ -43,7 +43,7 @@ var sectionSentences = map[string]string{
 	"ORACLE NET LISTENER":         "What the Oracle Net listener on this port said, and what protects connections to it.",
 	"OTHER SIGNALS":               "Other things the client's first message shows about it.",
 	"EXTENSIONS SENT":             "The TLS extensions in the client's first message, in the order sent.",
-	"CONVERSATION BEFORE TLS":     "What the client and clavesight said to each other before TLS started.",
+	"CONVERSATION BEFORE TLS":     "What the client and Clavesight said to each other before TLS started.",
 	"HTTPS REQUEST":               "Whether the web server sends visitors to another address, which may need scanning too.",
 }
 

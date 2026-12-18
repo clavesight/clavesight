@@ -18,7 +18,7 @@ offer.
 
 ## Quick start
 
-Start clavesight on a free port:
+Start Clavesight on a free port:
 
 ```sh
 clavesight -listen :8443
@@ -26,14 +26,14 @@ clavesight -listen :8443
 
 Then connect your client to that machine and port, for example by browsing to
 `https://scan-box:8443/`, with your machine's name in place of `scan-box`.
-clavesight prints its answer and stops:
+Clavesight prints its answer and stops:
 
 ```text
 Listening on [::]:8443 for 1 client...
 192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; post-quantum status PQC capable
 ```
 
-**Expect the client to report a failed connection.** clavesight reads what the
+**Expect the client to report a failed connection.** Clavesight reads what the
 client offers, then refuses it. No data is exchanged, no login is accepted and
 no password is recorded.
 
@@ -55,7 +55,7 @@ clavesight -listen :8443 -count 0 -report html > clients.html   # press Ctrl-C w
 
 ## Check a mail, database or VPN client
 
-clavesight usually works out what a client speaks. Some clients need a hint:
+Clavesight usually works out what a client speaks. Some clients need a hint:
 
 | Client | What to do |
 | --- | --- |
@@ -73,17 +73,21 @@ sudo clavesight -listen :500                # an IPsec VPN client
 Ports below 1024 need administrator (root) rights.
 
 Mail, database and similar clients often start in plain text and then switch
-to TLS (called STARTTLS). clavesight plays the server's part until that
+to TLS (called STARTTLS). Clavesight plays the server's part until that
 switch.
 
 ## Read the full report
 
 Every client is added to the results file, `clavesight.jsonl`, in the folder
-you run clavesight from. To see one client's full report, give its address:
+you run Clavesight from. To see one client's full report, give its address:
 
 ```sh
 clavesight -from clavesight.jsonl -target 192.0.2.10
 ```
+
+`-target` takes an address only. If one address connected with two kinds of
+client, such as a browser and an SSH client, add `-report text` while
+listening to see each in full.
 
 Leave out `-target` for a readiness report: a table of every server, machine
 and client in the file.
@@ -106,7 +110,7 @@ two sides agree their encryption keys, decides this.
 | protected | only post-quantum key exchange | nothing |
 | partly protected | post-quantum and classical | check that your servers choose post-quantum |
 | exposed | only classical | upgrade the client, or change its settings |
-| unknown | nothing clavesight could read | look under "Problems" in the full report |
+| unknown | nothing Clavesight could read | look under "Problems" in the full report |
 
 A client offering TLS 1.2 is at best "partly protected", as TLS 1.2 has no
 post-quantum key exchange.
@@ -120,7 +124,7 @@ certificates (TLS) or host keys (SSH), which prove who the server is?
 | PQC capable | it accepts post-quantum, and classical too |
 | not yet | something needed is missing; the report says what |
 | not assessed | VPN (IKE) clients: the authentication key is not checked |
-| unknown | nothing clavesight could read |
+| unknown | nothing Clavesight could read |
 
 An IKE client is "protected" only if every one of its proposals requires
 post-quantum key exchange. If it is optional, the answer is "partly protected".
@@ -133,7 +137,7 @@ upgrade that client.
 
 - **One connection is one sample.** A client may offer something else to
   another server, or retry with older settings after a failure.
-- **Certificate checking is not tested.** clavesight sends no certificate.
+- **Certificate checking is not tested.** Clavesight sends no certificate.
 - **Clients are handled one at a time.** Others wait their turn.
 - **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
   ManageSieve, IRC, LMTP and XMPP server-to-server.

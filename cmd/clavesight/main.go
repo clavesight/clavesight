@@ -303,8 +303,10 @@ func listen(address string, options listener.Options, format string, compact, wa
 
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
+	var seen clientsSeen // for the hint at the end
 	printReport := func(report *netreport.Client) error {
 		printed++
+		seen.add(report.Client.IPAddress, report.Protocol)
 		if err := dest.save(results.NewClientRecord(report, origin, site)); err != nil {
 			return err
 		}
@@ -354,7 +356,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 	}
 	if !combine {
 		err := serve()
-		dest.afterScan(notes, printed, "", site)
+		dest.afterListen(notes, printed, seen, site)
 		return err
 	}
 
@@ -375,7 +377,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 		err = nil
 		fmt.Fprintln(os.Stderr, "Stopped.")
 	}
-	defer dest.afterScan(notes, printed, "", site)
+	defer dest.afterListen(notes, printed, seen, site)
 	if len(parts) == 0 {
 		fmt.Fprintln(os.Stderr, "No client connected, so there is nothing to report.")
 		return err
