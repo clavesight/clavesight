@@ -19,13 +19,14 @@ look at.
 
 ## Quick start
 
-Run the scan as administrator, then make a web page of the report, using your
-machine's name. The results file belongs to root, so both need `sudo`:
+Run the scan, then make a web page of the report, using your machine's name:
 
 ```sh
-sudo clavesight host
-sudo clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+clavesight host
+clavesight -from clavesight.jsonl -target web01 -report html > web01.html
 ```
+
+For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).
 
 The summary at the top tells you where certificates stand:
 

@@ -21,13 +21,14 @@ SSH has [its own page](HOST-SSH.md).
 
 ## Quick start
 
-Run the scan, then make a web page of the report, using your machine's name.
-The results file belongs to root, so both need `sudo`:
+Run the scan, then make a web page of the report, using your machine's name:
 
 ```sh
-sudo clavesight host
-sudo clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+clavesight host
+clavesight -from clavesight.jsonl -target web01 -report html > web01.html
 ```
+
+For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).
 
 Look for the **TLS and SSH software** table. It lists each library and program
 that makes TLS (the encryption behind HTTPS) or SSH connections:
@@ -217,10 +218,13 @@ Two settings can remove ML-KEM. In Red Hat's FIPS mode, Java cannot use it.
 
 ### Other weaknesses
 
-Java lists only what it **refuses**. Clavesight checks those lists for twelve
-known weaknesses, such as TLS 1.0, SHA-1 signatures and small keys. Each is
-shown in the JSON report as disabled, partly disabled or allowed, and the
-policy judges whatever is not fully disabled.
+Java's settings do not say what it allows. They hold a list of what is
+**switched off**, and anything not on that list can be used.
+
+Clavesight therefore looks in the list for twelve known weaknesses, such as
+TLS 1.0, SHA-1 signatures and small keys. A weakness that is missing from the
+list is still allowed. The JSON report shows each as disabled, partly disabled
+or allowed, and the policy judges any that are not fully disabled.
 
 ### Bouncy Castle
 

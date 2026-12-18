@@ -78,12 +78,14 @@ protected.
 ## 4. Scan the machine you are on
 
 A network scan sees only what a server offers. To see what a machine could
-offer, and what it uses as a client, run Clavesight on it, as root or as
-Administrator:
+offer, and what it uses as a client, run Clavesight on it:
 
 ```sh
-sudo ./clavesight host -report html > machine.html
+./clavesight host -report html > machine.html
 ```
+
+It sees more as root or Administrator (on Linux and FreeBSD, put `sudo` in
+front).
 
 It reads libraries, settings, certificates and installed programs, and
 changes nothing. It searches the local disks, which can take a few minutes.
@@ -113,9 +115,9 @@ Then ask which of them are ready, and what needs doing:
 ```
 
 To add machines, carry the program and the results file to each one and run
-`sudo ./clavesight host`, which adds to `clavesight.jsonl` in the folder you
-are in. Every scan adds to the file. If `sudo` creates a new one, you need
-`sudo` to read it.
+`./clavesight host`, which adds to `clavesight.jsonl` in the folder you are
+in. Every scan adds to the file. If `sudo` creates a new one, you need `sudo`
+to read it.
 
 ## Where to go next
 

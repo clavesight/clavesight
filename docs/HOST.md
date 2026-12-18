@@ -25,7 +25,7 @@ you ask for them with [`-probe-services`](HOST-SERVICES.md).
 Copy Clavesight to the machine and run:
 
 ```sh
-sudo clavesight host          # Windows: run from an administrator prompt
+clavesight host
 ```
 
 It searches the disks, which can take a few minutes, and prints a summary:
@@ -41,16 +41,17 @@ Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.
 The full report is in the results file. A web page is the easiest to read:
 
 ```sh
-sudo clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+clavesight -from clavesight.jsonl -target web01 -report html > web01.html
 ```
 
-After a scan with `sudo`, the results file belongs to root and only root can
-read it, so use `sudo` to read it too. The web page itself belongs to you.
+This works as an ordinary user. For a more thorough scan,
+[run it as administrator](#run-it-as-administrator).
 
 ## Run it as administrator
 
-Run as root or administrator if you can. Without those rights the scan still
-works, but it sees less:
+Run as root or administrator if you can. On Linux and FreeBSD, put `sudo` in
+front; on Windows, use an administrator prompt. Without those rights the scan
+still works, but it sees less:
 
 | Without administrator rights | What you get |
 | --- | --- |
@@ -58,6 +59,9 @@ works, but it sees less:
 | Some settings and users' files cannot be read | the report says which |
 | Linux cannot list closed encrypted disks | the disk answer is "unknown" |
 | VPN settings are usually closed to you | the VPN answer is "unknown" |
+
+If `sudo` creates the results file, it belongs to root. Use `sudo` to read it
+and to add to it later.
 
 ## Scan many machines
 
@@ -76,7 +80,7 @@ time can damage lines in it. Join the files afterwards, then ask for the
 readiness report, which covers them all:
 
 ```sh
-sudo cat *.jsonl > ../all.jsonl
+cat *.jsonl > ../all.jsonl       # sudo cat, for files made with sudo
 clavesight -from ../all.jsonl -report html > readiness.html
 ```
 
