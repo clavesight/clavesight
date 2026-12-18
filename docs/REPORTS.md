@@ -143,6 +143,29 @@ clavesight -report json example.com 443 | jq -r '.verdicts.tls.non_compliant[]'
 Version 0.4.0 and earlier put each verdict beside its fact. Programs that read
 that layout need changing.
 
+### Certificate details
+
+The JSON report and the CBOM keep everything a certificate says, so you can
+look later without scanning again. The readable reports leave these out.
+
+In JSON, each certificate has a `details` object:
+
+| Kind | Fields |
+| --- | --- |
+| identity | version, IP addresses, email addresses, URIs |
+| what it may do | key usage, extended key usage, basic constraints (authority or not, path length) |
+| where to check it | OCSP servers, issuer certificate addresses, CRL distribution points |
+| other | policies, Certificate Transparency timestamps, list of extensions |
+| the certificate | the SHA-256 hash of it without its signature, and `der_base64`, the whole certificate |
+
+Certificates in a chain also have their serial number and start date. To read
+`der_base64`, decode it with `base64 -d` and run `openssl x509 -inform der
+-text`. Keeping it adds one or two kilobytes for each certificate.
+
+A host scan keeps the same for the machine's certificates, their chains, and
+trusted roots that are not in the system's own list (such as a private
+authority). Listed roots are public, so their details are left out.
+
 ### Connection features
 
 For a TLS server, the JSON and CBOM also record features of the connection that

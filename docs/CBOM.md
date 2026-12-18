@@ -176,6 +176,17 @@ Other properties are `clavesight:secure-boot` and
 can find the machines that still trust an authority. This adds a few hundred KB
 to a machine's CBOM; an environment CBOM lists each root once.
 
+### What each certificate holds
+
+| Field | Contents |
+| --- | --- |
+| `serialNumber` | the serial number |
+| `fingerprint` | SHA-256 of the certificate without its signature, as CycloneDX 1.7 defines it |
+| `hashes` | the usual fingerprint, of the whole certificate |
+| `certificateExtensions` | in the certificate's order, written as OpenSSL does, such as `CA:TRUE, pathlen:0`, with `critical;` first if critical. One CycloneDX does not name has its name and number only |
+| `clavesight:certificate-der-base64` | the whole certificate, so nothing is lost |
+| `clavesight:issued-by` | the certificate that issued it, also in `dependencies` |
+
 ## Reading the results
 
 Each algorithm and key carries these fields, where they apply. The strengths
