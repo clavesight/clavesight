@@ -65,6 +65,10 @@ Clavesight usually works out what a client speaks. Some clients need a hint:
 | SMTP, IMAP, POP3, FTP, MySQL | listen on the usual port (25 or 587, 143, 110, 21, 3306), or add `-protocol` and its name, such as `-protocol smtp` |
 | IKE (IPsec VPN), over UDP | listen on port 500 or 4500, or add `-protocol ike` |
 
+**Some clients wait for the server to speak first,** such as mail, FTP and
+MySQL clients. Clavesight recognises them by the usual port. On any other port
+it assumes SSH, so say what the client is, for example `-protocol smtp`.
+
 ```sh
 clavesight -listen :2525 -protocol smtp     # a mail client on an unusual port
 sudo clavesight -listen :500                # an IPsec VPN client
@@ -140,8 +144,6 @@ upgrade that client.
 - **Clients are handled one at a time.** Others wait their turn.
 - **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
   ManageSieve, IRC, LMTP and XMPP server-to-server.
-- **A silent client on an unusual port is taken to be SSH.** If it is not,
-  give its protocol, such as `-protocol smtp`.
 
 ## Reference
 
