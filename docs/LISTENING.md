@@ -79,11 +79,14 @@ switch.
 ## Read the full report
 
 Every client is added to the results file, `clavesight.jsonl`, in the folder
-you run clavesight from. Read it back in full at any time:
+you run clavesight from. To see one client's full report, give its address:
 
 ```sh
-clavesight -from clavesight.jsonl -report text
+clavesight -from clavesight.jsonl -target 192.0.2.10
 ```
+
+Leave out `-target` for a readiness report: a table of every server, machine
+and client in the file.
 
 To label the clients with the network they are on, add `-site london`. They
 then appear beside your servers in the environment CBOM (a Cryptography Bill
