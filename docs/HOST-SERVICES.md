@@ -218,5 +218,5 @@ reads that service's settings (see [Services' TLS settings](#services-tls-settin
 
 ## Next
 
-- - [Scan this machine](HOST.md): run the scan and read the summary.
+- [Scan this machine](HOST.md): run the scan and read the summary.
 - [TLS libraries, Java and Windows](HOST-SOFTWARE.md): what the services are built on.

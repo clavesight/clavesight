@@ -134,5 +134,5 @@ not change the TLS or SSH answers.
 
 ## Next
 
-- - [Scan this machine](HOST.md): run the scan and read the summary.
+- [Scan this machine](HOST.md): run the scan and read the summary.
 - [Certificates and keys](HOST-CERTIFICATES.md): what proves who a machine is.

@@ -117,5 +117,5 @@ Users' own `known_hosts` files are not read.
 
 ## Next
 
-- - [Scan this machine](HOST.md): run the scan and read the summary.
+- [Scan this machine](HOST.md): run the scan and read the summary.
 - [Services](HOST-SERVICES.md): the other services on the machine.

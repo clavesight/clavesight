@@ -359,5 +359,5 @@ of the host saying where each is.
 
 ## Next
 
-- - [Scan this machine](HOST.md): run the scan and read the summary.
+- [Scan this machine](HOST.md): run the scan and read the summary.
 - [VPN and disks](HOST-VPN-DISK.md): tunnels, disk encryption and the TPM.

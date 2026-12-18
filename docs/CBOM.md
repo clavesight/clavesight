@@ -58,5 +58,5 @@ and in the crypto policy's protocol components.
 
 ## Next
 
-- - [Scan this machine](HOST.md): run the scan and read the summary.
+- [Scan this machine](HOST.md): run the scan and read the summary.
 - [Reports and results](REPORTS.md): the other formats.

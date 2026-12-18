@@ -444,7 +444,6 @@ installed program **counts as in use**.
 - Parts that are settings rather than files (the SSH server's settings,
   .NET Framework) are always counted, and so are libraries in containers, as
   programs inside containers are not looked at.
-- UDP listeners are not looked at.
 
 The link check does not see programs that load a library by name, programs
 with everything built in, `LD_LIBRARY_PATH`, or Windows side-by-side
