@@ -13,7 +13,7 @@ type replayConn struct {
 	reply    *bytes.Reader
 }
 
-func (c *replayConn) Read(into []byte) (int, error)   { return c.reply.Read(into) }
+func (c *replayConn) Read(into []byte) (int, error)  { return c.reply.Read(into) }
 func (c *replayConn) Write(from []byte) (int, error) { return len(from), nil }
 
 // FuzzServerReply reads what a VNC server sends before any login.
