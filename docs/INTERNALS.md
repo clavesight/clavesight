@@ -16,9 +16,12 @@ report, not only read it. How to run the program is in the
 4. [Listening mode: scanning clients](#listening-mode-scanning-clients)
 5. [Scanning a machine (`clavesight host`)](#scanning-a-machine-clavesight-host)
 6. [What is in use, and why two checks are made](#what-is-in-use-and-why-two-checks-are-made)
-7. [Results, history and the CBOM](#results-history-and-the-cbom)
-8. [What Clavesight does not do](#what-clavesight-does-not-do)
-9. [How Clavesight is tested](#how-clavesight-is-tested)
+7. [Connecting to the listening services](#connecting-to-the-listening-services)
+8. [Services' TLS settings](#services-tls-settings)
+9. [Results, history and the CBOM](#results-history-and-the-cbom)
+10. [What Clavesight does not do](#what-clavesight-does-not-do)
+11. [How Clavesight is tested](#how-clavesight-is-tested)
+12. [Next](#next)
 
 ---
 
@@ -564,6 +567,9 @@ and covers a service that is stopped.
   folders, so no network, test machine or other outside service is
   needed. Real products are tried by hand; the results are in
   [TESTED.md](TESTED.md).
+- **The pages in `docs/`** are tested too: each needs its title, introduction,
+  contents list and "Next", stays within a length limit, and has no broken
+  links (`internal/doccheck`).
 - **Fuzz tests:** everything Clavesight reads comes from somewhere it does
   not control: a server's or a client's messages, files on a scanned
   machine (where any user may have written them), and results files that
@@ -581,3 +587,11 @@ and covers a service that is stopped.
   An input that causes a problem is saved in the package's
   `testdata/fuzz` folder. Keep it there once the problem is fixed: from
   then on `go test ./...` tries it every time.
+
+---
+
+## Next
+
+- [The results file's records](SCHEMA.md): what a saved record holds.
+- [What has been tested](TESTED.md): the real products tried.
+- [User guide](README.md): how to run Clavesight.

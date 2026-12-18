@@ -1,6 +1,6 @@
 # The results file: what a record holds
 
-This page is for anyone who wants to build something around clavesight: a
+This page is for anyone who wants to build something around Clavesight: a
 collector that gathers results from many machines, a database that keeps
 them, or a web page that shows them. It says what is in a record, what
 Clavesight promises about it, and what a program reading the file can rely on.
@@ -27,6 +27,7 @@ used day to day is in [REPORTS.md](REPORTS.md#the-results-file).
 7. [Changes over time](#changes-over-time)
 8. [If you are building a collector or a database](#if-you-are-building-a-collector-or-a-database)
 9. [Open points](#open-points)
+10. [Next](#next)
 
 ---
 
@@ -317,3 +318,10 @@ Not yet decided:
 
 - The judging code is inside the program. How a separate web page applies a
   policy to the records is to be decided.
+
+---
+
+## Next
+
+- [Reports and results](REPORTS.md): use the results file day to day.
+- [Internals](INTERNALS.md): how the facts in a record are found.
