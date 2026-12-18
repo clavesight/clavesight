@@ -113,8 +113,8 @@ This page lists weak systems: share it with care.</div>
     {{- if .Fixes}}<div>To fix: {{fix .Fixes}}</div>{{end}}
     {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
     {{- if .Certificates}}<details><summary>Certificates (information only): <span class="{{class .Certificates}}">{{.Certificates}}</span></summary>{{template "lines" lines $ref "c" .CertificateLines}}</details>{{end}}
-    {{- if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "" .Reasons}}</details>
-    {{- else if .Reasons}}{{template "lines" lines $ref "" .Reasons}}{{end}}
+    {{- if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "r" .Reasons}}</details>
+    {{- else if .Reasons}}{{template "lines" lines $ref "r" .Reasons}}{{end}}
   </td>
   <td>
     {{- if eq $title "Machines"}}<ul>{{range .Serves}}<li>{{.}}</li>{{end}}</ul>

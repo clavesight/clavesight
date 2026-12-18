@@ -59,7 +59,7 @@ type readinessSection struct {
 
 // refLine is one entry of a list in a row, with the reference people can
 // use to talk about it: the row's own reference, a dot and its number
-// ("M1.7"; a certificate has a "c": "M1.c2").
+// with a letter for what it is ("M1.r7" for a reason, "M1.c2" for a certificate).
 type refLine struct{ Ref, Text string }
 
 // refLines numbers the entries of one row's list. The reference of an
