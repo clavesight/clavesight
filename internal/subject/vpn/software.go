@@ -105,17 +105,17 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 			What: hostreport.VersionText(program.Name, program.Version)}, File: program.Program}
 		switch {
 		case program.Version == "":
-			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "version not known"
+			part.NotKnown("version not known")
 		case program.Name == "strongSwan" && versionBelow(program.Version, 6, 0, 0):
-			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "strongSwan has ML-KEM only from 6.0", hostreport.FixSoftware
+			part.NotReady("strongSwan has ML-KEM only from 6.0", hostreport.FixSoftware)
 		case program.Name == "Libreswan" && versionBelow(program.Version, 5, 4, 0):
-			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "Libreswan has ML-KEM only from 5.4", hostreport.FixSoftware
+			part.NotReady("Libreswan has ML-KEM only from 5.4", hostreport.FixSoftware)
 		case program.Name == "Libreswan" && versionBelow(program.Version, 5, 4, 2):
-			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "this Libreswan lets a peer skip an additional key exchange (CVE-2026-115846, fixed in 5.4.2)", hostreport.FixSoftware
+			part.NotReady("this Libreswan lets a peer skip an additional key exchange (CVE-2026-115846, fixed in 5.4.2)", hostreport.FixSoftware)
 		case program.Name == "Libreswan" && fips:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "in FIPS mode Libreswan refuses ML-KEM" // no fix: FIPS mode is wanted
+			part.NotReady("in FIPS mode Libreswan refuses ML-KEM", "") // no fix: FIPS mode is wanted
 		default:
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "has ML-KEM"
+			part.Ready("has ML-KEM")
 		}
 		parts = append(parts, part)
 	}

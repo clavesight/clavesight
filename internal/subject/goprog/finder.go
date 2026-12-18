@@ -150,12 +150,11 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path}, File: g.Path}
 		switch {
 		case slices.Contains(g.Primitives, mlkemPrimitive):
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "offers X25519MLKEM768 by default"
+			part.Ready("offers X25519MLKEM768 by default")
 		case slices.Contains(g.Primitives, kyberPrimitive):
-			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "offers only the pre-standard Kyber draft", hostreport.FixSoftware
+			part.NotReady("offers only the pre-standard Kyber draft", hostreport.FixSoftware)
 		default:
-			part.PostQuantum, part.Why = hostreport.ReadyNo, "offers no post-quantum key exchange by default"
-			part.Fix = fixFor(g.GoVersion)
+			part.NotReady("offers no post-quantum key exchange by default", fixFor(g.GoVersion))
 		}
 		parts = append(parts, part)
 	}

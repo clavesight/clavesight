@@ -132,6 +132,21 @@ type PQPart struct {
 	In string `json:"in,omitempty"`
 }
 
+// Ready, NotReady and NotKnown give a part its answer. They set the three
+// fields together, so that a part never keeps the fix or the reason of an
+// answer it no longer gives.
+
+// Ready marks the part as able to use post-quantum key exchange.
+func (p *PQPart) Ready(why string) { p.PostQuantum, p.Why, p.Fix = ReadyYes, why, "" }
+
+// NotReady marks the part as unable to. fix is what it would take
+// (FixSettings or FixSoftware), or "" if that cannot be told or nothing
+// should be changed, as when FIPS mode is what rules it out.
+func (p *PQPart) NotReady(why, fix string) { p.PostQuantum, p.Why, p.Fix = ReadyNo, why, fix }
+
+// NotKnown marks the part as one that could not be told either way.
+func (p *PQPart) NotKnown(why string) { p.PostQuantum, p.Why, p.Fix = ReadyUnknown, why, "" }
+
 // VersionText is "OpenSSL 3.5.9", or the name alone without a version.
 func VersionText(name, version string) string {
 	if version == "" {

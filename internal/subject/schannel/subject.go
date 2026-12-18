@@ -79,7 +79,7 @@ func part(s *hostreport.SChannel) hostreport.PQPart {
 			continue
 		}
 		if g.Status == hostreport.StatusEnabled {
-			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyYes, g.Name+" is switched on", ""
+			part.Ready(g.Name + " is switched on")
 			return part
 		}
 		part.Fix = hostreport.FixSettings

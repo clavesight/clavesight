@@ -251,13 +251,13 @@ func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart 
 		part := hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText("Java", j.Version), Path: j.Path}
 		switch {
 		case slices.Contains(j.Capabilities, CapabilityTLSMLKEM):
-			part.PostQuantum, part.Why = hostreport.ReadyYes, "TLS offers X25519MLKEM768"
+			part.Ready("TLS offers X25519MLKEM768")
 		case slices.Contains(j.Capabilities, CapabilityTLSMLKEMBackport):
-			part.PostQuantum, part.Why = hostreport.ReadyUnknown, "X25519MLKEM768 backported into this Java; whether it is on by default is not known"
+			part.NotKnown("X25519MLKEM768 backported into this Java; whether it is on by default is not known")
 		case j.CapabilitiesNote != "":
-			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, j.CapabilitiesNote, noteFix(j.CapabilitiesNote)
+			part.NotReady(j.CapabilitiesNote, noteFix(j.CapabilitiesNote))
 		default:
-			part.PostQuantum, part.Why, part.Fix = hostreport.ReadyNo, "no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)", hostreport.FixSoftware
+			part.NotReady("no X25519MLKEM768 before Java 27 (going by the version: the Java's files could not be searched)", hostreport.FixSoftware)
 		}
 		parts = append(parts, subject.StackPart{PQPart: part, File: j.Path, Folder: true})
 	}

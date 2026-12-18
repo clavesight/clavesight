@@ -78,10 +78,10 @@ func replacedParts(subjects subject.Set, replaced []hostreport.ReplacedLibrary) 
 			if was.Name != "" && (was.Version != "" || hostreport.JudgedByFile[was.Name]) {
 				part.What = "old " + hostreport.VersionText(was.Name, was.Version) + " still running"
 				if slices.Contains(was.Capabilities, "ML-KEM") {
-					part.PostQuantum, part.Why = hostreport.ReadyYes, "the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it"
+					part.Ready("the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it")
 				} else {
-					part.Fix = hostreport.FixSettings // a restart, with nothing to install
-					part.PostQuantum, part.Why = hostreport.ReadyNo, "the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk"
+					// The fix is a restart, with nothing to install.
+					part.NotReady("the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk", hostreport.FixSettings)
 				}
 			}
 			if u.listening() {
