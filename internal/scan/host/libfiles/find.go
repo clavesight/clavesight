@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"io"
 	"io/fs"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // Found is one library file found, with what was read from it.
@@ -353,7 +354,12 @@ func readBinary(path string) ([]byte, error) {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	return io.ReadAll(file)
+	// The limit again, as the file may have grown since it was looked at.
+	data, err := io.ReadAll(io.LimitReader(file, maxFileSize+1))
+	if err != nil || len(data) > maxFileSize {
+		return nil, err
+	}
+	return data, nil
 }
 
 // matchesAny says whether a file name matches one of the patterns.

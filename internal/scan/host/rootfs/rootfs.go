@@ -11,6 +11,7 @@
 package rootfs
 
 import (
+	"errors"
 	"os"
 	"path"
 	"path/filepath"
@@ -40,7 +41,7 @@ func Locate(root, name string) string {
 // them that matter; the folders before the first one are located first.
 func Glob(root, pattern string) []string {
 	if OwnMachine(root) {
-		matches, _ := filepath.Glob(filepath.FromSlash(pattern))
+		matches := regularfile.Glob(filepath.FromSlash(pattern))
 		for i := range matches {
 			matches[i] = filepath.ToSlash(matches[i])
 		}
@@ -56,7 +57,7 @@ func Glob(root, pattern string) []string {
 	}
 	folder := path.Clean("/" + strings.Join(parts[:first], "/"))
 	real := Locate(root, folder)
-	matches, _ := filepath.Glob(filepath.Join(append([]string{real}, parts[first:]...)...))
+	matches := regularfile.Glob(filepath.Join(append([]string{real}, parts[first:]...)...))
 	found := []string{}
 	for _, match := range matches {
 		relative := strings.TrimPrefix(filepath.ToSlash(match), filepath.ToSlash(real))
@@ -67,12 +68,12 @@ func Glob(root, pattern string) []string {
 
 // Stat is os.Stat for a path inside root.
 func Stat(root, name string) (os.FileInfo, error) {
-	return os.Stat(Locate(root, name))
+	return regularfile.Stat(Locate(root, name))
 }
 
 // ReadDir is os.ReadDir for a path inside root.
 func ReadDir(root, name string) ([]os.DirEntry, error) {
-	return os.ReadDir(Locate(root, name))
+	return regularfile.ReadDir(Locate(root, name))
 }
 
 // ReadFile reads an ordinary file inside root that is no larger than limit.
@@ -80,12 +81,16 @@ func ReadDir(root, name string) ([]os.DirEntry, error) {
 // looking for.
 func ReadFile(root, name string, limit int64) ([]byte, error) {
 	real := Locate(root, name)
-	info, err := os.Stat(real)
+	info, err := regularfile.Stat(real)
 	if err != nil {
 		return nil, err
 	}
-	if info.Size() > limit {
+	if info.Size() > limit { // not read at all
 		return nil, nil
 	}
-	return regularfile.Read(real)
+	data, err := regularfile.ReadLimit(real, limit)
+	if errors.Is(err, regularfile.ErrTooLarge) { // it has grown since
+		return nil, nil
+	}
+	return data, err
 }

@@ -6,10 +6,11 @@ package running
 // and dropped: only the kind of server and its home folder are kept.
 
 import (
-	"archive/zip"
 	"io"
 	"path"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
 // javaApplications say what to look for in a command line, in order. main
@@ -161,7 +162,7 @@ const (
 // readJarClasses reads the classes a jar file's manifest starts from; none
 // if it cannot be read as a jar.
 func readJarClasses(file string) []string {
-	archive, err := zip.OpenReader(file)
+	archive, err := regularfile.OpenZip(file)
 	if err != nil {
 		return nil
 	}

@@ -13,6 +13,7 @@
 package regularfile
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -23,6 +24,9 @@ import (
 // scan reads whole (settings, keys, lists of certificates) should be.
 const MaxRead = 64 << 20
 
+// ErrTooLarge is the error for a file over the limit.
+var ErrTooLarge = errors.New("larger than the limit")
+
 // MaxProgram is the limit for the few readers that search a whole program
 // for something built into it (with ReadLimit): a browser's main library is
 // hundreds of megabytes.
@@ -31,7 +35,7 @@ const MaxProgram = 1 << 30
 // Check gives an error unless path is an ordinary file (or a link to one).
 // A file that does not exist gives the usual error, so os.IsNotExist works.
 func Check(path string) error {
-	info, err := os.Stat(path)
+	info, err := Stat(path)
 	if err != nil {
 		return err
 	}
@@ -128,7 +132,7 @@ func readAll(file *os.File, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%s is larger than %d bytes", file.Name(), limit)
+		return nil, fmt.Errorf("%s is %w of %d bytes", file.Name(), ErrTooLarge, limit)
 	}
 	return data, nil
 }

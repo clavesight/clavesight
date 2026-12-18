@@ -31,12 +31,12 @@ package serviceconf
 // in jetty.go; it is not kept.
 
 import (
-	"archive/zip"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
@@ -54,16 +54,14 @@ func QuarkusPorts(root, jar string) []WebPort {
 	raw := map[string]string{}
 	var archives []string
 	archives = append(archives, jar)
-	for _, name := range rootfs.Glob(root, path.Join(folder, "app", "*.jar")) {
-		archives = append(archives, name)
-	}
+	archives = append(archives, rootfs.Glob(root, path.Join(folder, "app", "*.jar"))...)
 	for _, archive := range archives {
-		reader, err := zip.OpenReader(rootfs.Locate(root, archive))
+		reader, err := regularfile.OpenZip(rootfs.Locate(root, archive))
 		if err != nil {
 			continue
 		}
 		for _, name := range []string{"application.properties", "application.yml", "application.yaml"} {
-			if data := readZipFile(reader, name); data != nil {
+			if data := readZipFile(reader.Reader, name); data != nil {
 				readSettings(raw, name, string(data))
 			}
 		}

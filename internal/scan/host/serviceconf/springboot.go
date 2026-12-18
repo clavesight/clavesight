@@ -34,6 +34,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 )
 
@@ -48,7 +49,7 @@ func SpringBootPorts(root, jar string) []WebPort {
 		return nil
 	}
 	folder := path.Dir(jar)
-	archive, err := zip.OpenReader(rootfs.Locate(root, jar))
+	archive, err := regularfile.OpenZip(rootfs.Locate(root, jar))
 	if err == nil {
 		defer archive.Close()
 	}
@@ -56,7 +57,7 @@ func SpringBootPorts(root, jar string) []WebPort {
 		if archive == nil {
 			return nil
 		}
-		return readZipFile(archive, "BOOT-INF/classes/"+name)
+		return readZipFile(archive.Reader, "BOOT-INF/classes/"+name)
 	}
 
 	// The settings, the least important first: the jar's, then those next to it.
@@ -134,7 +135,7 @@ func readSetting(root, name string) []byte {
 
 // readZipFile reads one file of an archive, nil if it is not there or is
 // larger than a keystore may be.
-func readZipFile(archive *zip.ReadCloser, name string) []byte {
+func readZipFile(archive *zip.Reader, name string) []byte {
 	for _, file := range archive.File {
 		if file.Name != name || file.UncompressedSize64 > maxKeystore {
 			continue
