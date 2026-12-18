@@ -248,7 +248,9 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 // folder, and so no way to make a TLS connection. OpenSSH for Windows, both
 // Microsoft's own and the Win32-OpenSSH download, ships LibreSSL's
 // cryptography this way. Only the unversioned name is judged so: a
-// libcrypto-3-x64.dll keeps its place as a TLS library.
+// libcrypto-3-x64.dll keeps its place as a TLS library. path is the
+// library's own name, not where its contents were read from (see
+// IdentifyRunning): only there are its neighbours.
 func lacksLibssl(path string) bool {
 	if !strings.EqualFold(filepath.Base(path), "libcrypto.dll") {
 		return false

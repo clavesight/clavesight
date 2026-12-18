@@ -45,6 +45,12 @@ type Layout struct {
 	// Continued: a line that starts with a space or tab carries on the one
 	// before it (Postfix).
 	Continued bool
+	// Backslash: a line that ends in "\" carries on onto the next one
+	// (Apache).
+	Backslash bool
+	// Semicolons: a setting ends at ";", "{" or "}", so may be written over
+	// several lines (nginx).
+	Semicolons bool
 	// Several: one value may name several things, separated by commas or
 	// spaces (Postfix's lists).
 	Several bool
@@ -193,6 +199,12 @@ func (c *Config) read(path string, depth int, block *Block, visit func(string, [
 	lines := strings.Split(string(data), "\n")
 	if c.layout.Continued {
 		joinContinued(lines)
+	}
+	if c.layout.Backslash {
+		joinBackslashed(lines)
+	}
+	if c.layout.Semicolons {
+		joinStatements(lines)
 	}
 	if c.layout.LDIF {
 		joinFolded(lines)
@@ -375,6 +387,53 @@ func joinContinued(lines []string) {
 			lines[i] = ""
 		default:
 			last = i
+		}
+	}
+}
+
+// joinBackslashed puts a line that ends in "\" and the lines that carry it
+// on together, and leaves those empty, so that line numbers stay as they
+// were.
+func joinBackslashed(lines []string) {
+	first := -1
+	for i, line := range lines {
+		text, carries := strings.CutSuffix(strings.TrimRight(line, "\r"), "\\")
+		switch {
+		case first >= 0:
+			lines[first] += " " + strings.TrimSpace(text)
+			lines[i] = ""
+		case carries:
+			first = i
+			lines[i] = text
+		}
+		if !carries {
+			first = -1
+		}
+	}
+}
+
+// joinStatements puts a setting written over several lines onto its first
+// line: it carries on until a line that ends in ";", "{" or "}". Comments are
+// taken off first. A line that starts with "}" always begins anew, so that
+// text which is not nginx's (a Lua block's) cannot swallow a block's end.
+func joinStatements(lines []string) {
+	open := -1 // the line whose setting is not finished
+	for i, line := range lines {
+		text := strings.TrimSpace(line)
+		if comment := strings.Index(text, " #"); comment >= 0 {
+			text = strings.TrimSpace(text[:comment])
+		}
+		switch {
+		case text == "" || strings.HasPrefix(text, "#"):
+			continue
+		case open >= 0 && !strings.HasPrefix(text, "}"):
+			lines[open] += " " + text
+			lines[i] = ""
+		default:
+			open, lines[i] = i, text
+		}
+		if strings.HasSuffix(text, ";") || strings.HasSuffix(text, "{") || strings.HasSuffix(text, "}") {
+			open = -1
 		}
 	}
 }

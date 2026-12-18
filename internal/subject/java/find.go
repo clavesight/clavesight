@@ -245,7 +245,7 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 // and accepted it as a server (December 2026). Other vendors, and Oracle's
 // backports to 17 and 21, have not been tried.
 func backportOnByDefault(vendor string, v version) bool {
-	return strings.HasPrefix(vendor, "Oracle") && v.major == 25 && v.update >= 5
+	return vendor == "Oracle Corporation" && v.major == 25 && v.update >= 5
 }
 
 // realPath resolves symbolic links in a system path, keeping it a system

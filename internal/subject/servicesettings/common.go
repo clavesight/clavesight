@@ -47,20 +47,29 @@ func versionList(value string, versions func(string) []string) (why, fix string)
 // gives the highest one allowed.
 var belowTLS13 = []string{"sslv3", "tlsv1", "tlsv1.1", "tlsv1.2"}
 
-// allowsMLKEM says whether an OpenSSL group list has an ML-KEM group, or
-// stands for the library's own list ("auto" in nginx, "DEFAULT"). OpenSSL
-// 3.5 allows "?" and "*" before a name and "-" to take a group out.
+// allowsMLKEM says whether an OpenSSL group list leaves an ML-KEM group
+// on. The library's own list ("DEFAULT", or "auto" in nginx) has one,
+// X25519MLKEM768. OpenSSL 3.5 allows "?" and "*" before a name, and "-" to
+// take out a group listed before it, so that "DEFAULT:-X25519MLKEM768" has
+// none left.
 func allowsMLKEM(list string) bool {
+	on := map[string]bool{}
 	for _, name := range strings.FieldsFunc(list, func(r rune) bool { return r == ':' || r == '/' || r == ' ' }) {
-		name = strings.ToLower(strings.TrimLeft(name, "?*"))
-		if strings.HasPrefix(name, "-") {
-			continue
+		bare := strings.TrimLeft(name, "?*-")
+		remove := strings.Contains(name[:len(name)-len(bare)], "-")
+		bare = strings.ToLower(bare)
+		if bare == "auto" || bare == "default" {
+			bare = "x25519mlkem768"
 		}
-		if name == "auto" || name == "default" || strings.Contains(name, "mlkem") {
-			return true
+		switch {
+		case !strings.Contains(bare, "mlkem"):
+		case remove:
+			delete(on, bare)
+		default:
+			on[bare] = true
 		}
 	}
-	return false
+	return len(on) > 0
 }
 
 // apacheAll is what Apache's "all" stands for.

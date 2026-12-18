@@ -426,6 +426,7 @@ func TestBackportOnByDefault(t *testing.T) {
 	}{
 		{"Oracle Corporation", "25.0.5.1", true},
 		{"Oracle Corporation", "25.0.4", false},
+		{"Oracle America, Inc.", "25.0.5", false},
 		{"Oracle Corporation", "21.0.14", false},
 		{"Red Hat, Inc.", "25.0.5", false},
 		{"", "25.0.5", false},
