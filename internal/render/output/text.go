@@ -54,6 +54,13 @@ type document struct {
 	inList    bool
 	pageTitle string
 
+	// For a web page: the reference given to each row of a list or table,
+	// so that people can talk about one of them ("4.7": the seventh row of
+	// the fourth section; "2.4.7" in the second report of a combined
+	// page). refPart is the report's number in a combined page, refSection
+	// the section's, and refItem the last row's within the section.
+	refPart, refSection, refItem int
+
 	// For a web page with a table of contents (the long host report):
 	// contents asks for one, contentsAt is where it goes (just before the
 	// first section, or -1 until that is written) and sections are the

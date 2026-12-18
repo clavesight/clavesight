@@ -23,6 +23,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"html"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -59,13 +60,15 @@ thead th { border-bottom: 2px solid #c8ccd0; }
 table.details th { font-weight: 600; white-space: nowrap; }
 p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
+table.list { width: 100%%; }
+td.ref, th.ref { width: 1%%; white-space: nowrap; color: #57606a; font-variant-numeric: tabular-nums; }
 .good { color: #1a7f37; font-weight: 600; }
 .fair { color: #9a6700; font-weight: 600; }
 .bad, .unknown { color: #cf222e; font-weight: 600; }
-li.mark-good::marker, li.mark-fair::marker, li.mark-bad::marker { font-size: 1.2em; }
-li.mark-good::marker { color: #1a7f37; }
-li.mark-fair::marker { color: #9a6700; }
-li.mark-bad::marker { color: #cf222e; }
+td.mark-good, td.mark-fair, td.mark-bad { font-weight: 600; }
+td.mark-good { color: #1a7f37; }
+td.mark-fair { color: #9a6700; }
+td.mark-bad { color: #cf222e; }
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
 nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
@@ -77,9 +80,10 @@ nav.contents a { color: inherit; }
   .good { color: #3fb950; }
   .fair { color: #d29922; }
   .bad, .unknown { color: #f85149; }
-  li.mark-good::marker { color: #3fb950; }
-  li.mark-fair::marker { color: #d29922; }
-  li.mark-bad::marker { color: #f85149; }
+  td.ref, th.ref { color: #8b949e; }
+  td.mark-good { color: #3fb950; }
+  td.mark-fair { color: #d29922; }
+  td.mark-bad { color: #f85149; }
 }
 @media print {
   @page { size: landscape; margin: 12mm; }
@@ -176,9 +180,37 @@ func breakable(text string) string {
 // it first, so that consecutive bullets are one list.
 func closeList(text *document) {
 	if text.inList {
-		fmt.Fprintln(text, "</ul>")
+		fmt.Fprintln(text, "</tbody>\n</table>")
 		text.inList = false
 	}
+}
+
+// nextRef gives the reference of the next row of a list or table: its
+// number in the section, with the section's number before it, and the
+// report's too in a combined page ("2.4.7"). The reference does not change
+// with the row's place on the page, so people can use it to talk about
+// the row.
+func nextRef(text *document) string {
+	text.refItem++
+	ref := strconv.Itoa(text.refItem)
+	if section := sectionRef(text); section != "" {
+		ref = section + "." + ref
+	}
+	return ref
+}
+
+// sectionRef gives the number of the current section, which starts the
+// reference of its rows, and which its heading shows ("4", or "2.4" in the
+// second report of a combined page). "" before the first section.
+func sectionRef(text *document) string {
+	ref := ""
+	if text.refSection > 0 {
+		ref = strconv.Itoa(text.refSection)
+	}
+	if text.refPart > 0 && ref != "" {
+		ref = strconv.Itoa(text.refPart) + "." + ref
+	}
+	return ref
 }
 
 // htmlHeading writes a heading of the given level (1 is the largest).
@@ -187,15 +219,21 @@ func closeList(text *document) {
 // numbers rather than words, so nothing from the scan goes into one.
 func htmlHeading(text *document, level int, title string) {
 	closeList(text)
+	numbered := oneLine(title) // a section's heading starts with its number
+	if level == 2 {            // a new section: its rows are numbered afresh
+		text.refSection++
+		text.refItem = 0
+		numbered = sectionRef(text) + ". " + oneLine(title)
+	}
 	if text.contents && level == 2 {
 		if text.contentsAt < 0 {
 			text.contentsAt = text.Len()
 		}
 		text.sections = append(text.sections, title)
-		fmt.Fprintf(text, "<h2 id=\"section-%d\">%s</h2>\n", len(text.sections), html.EscapeString(oneLine(title)))
+		fmt.Fprintf(text, "<h2 id=\"section-%d\">%s</h2>\n", len(text.sections), html.EscapeString(numbered))
 		return
 	}
-	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, html.EscapeString(oneLine(title)), level)
+	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, html.EscapeString(numbered), level)
 }
 
 // contentsList is the table of contents: a link to each section, in the
@@ -205,7 +243,7 @@ func contentsList(sections []string) string {
 	var list strings.Builder
 	list.WriteString("<nav class=\"contents\">\n<p class=\"label\"><strong>Contents</strong></p>\n<ul>\n")
 	for i, title := range sections {
-		fmt.Fprintf(&list, "<li><a href=\"#section-%d\">%s</a></li>\n", i+1, html.EscapeString(oneLine(sentenceCase(title))))
+		fmt.Fprintf(&list, "<li><a href=\"#section-%d\">%d. %s</a></li>\n", i+1, i+1, html.EscapeString(oneLine(sentenceCase(title))))
 	}
 	list.WriteString("</ul>\n</nav>\n")
 	return list.String()
@@ -225,23 +263,26 @@ func htmlParagraph(text *document, class, words string) {
 	}
 }
 
-// htmlBullet writes one item of a bullet list, opening the list if needed.
-func htmlBullet(text *document, line string) {
+// openList starts the table a list is written as, if it is not open.
+func openList(text *document) {
 	if !text.inList {
-		fmt.Fprintln(text, "<ul>")
+		fmt.Fprintln(text, "<table class=\"list\">\n<tbody>")
 		text.inList = true
 	}
-	fmt.Fprintf(text, "<li>%s</li>\n", htmlText(line))
 }
 
-// htmlFindingBullet is htmlBullet for a finding, whose bullet point is
+// htmlBullet writes one item of a list as a row of a table, after its
+// reference, opening the table if needed. Consecutive items are one table.
+func htmlBullet(text *document, line string) {
+	openList(text)
+	fmt.Fprintf(text, "<tr><td class=\"ref\">%s</td><td>%s</td></tr>\n", nextRef(text), htmlText(line))
+}
+
+// htmlFindingBullet is htmlBullet for a finding, whose reference is
 // coloured by its level (green, amber or red; see findingBullet).
 func htmlFindingBullet(text *document, level, line string) {
-	if !text.inList {
-		fmt.Fprintln(text, "<ul>")
-		text.inList = true
-	}
-	fmt.Fprintf(text, "<li class=\"mark-%s\">%s</li>\n", htmlClasses[level], htmlText(line))
+	openList(text)
+	fmt.Fprintf(text, "<tr><td class=\"ref mark-%s\">%s</td><td>%s</td></tr>\n", htmlClasses[level], nextRef(text), htmlText(line))
 }
 
 // htmlTable writes rows as a table. A list of "label: value" rows becomes a
@@ -266,7 +307,7 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 
 	fmt.Fprintln(text, "<table>")
 	if headed {
-		fmt.Fprint(text, "<thead><tr>")
+		fmt.Fprint(text, "<thead><tr><th scope=\"col\" class=\"ref\">Ref</th>")
 		for _, cell := range rows[0] {
 			fmt.Fprintf(text, "<th scope=\"col\">%s</th>", html.EscapeString(oneLine(cell)))
 		}
@@ -275,7 +316,7 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 	}
 	fmt.Fprintln(text, "<tbody>")
 	for _, row := range rows {
-		fmt.Fprint(text, "<tr>")
+		fmt.Fprintf(text, "<tr><td class=\"ref\">%s</td>", nextRef(text))
 		for _, cell := range row {
 			fmt.Fprintf(text, "<td>%s</td>", htmlCell(cell))
 		}

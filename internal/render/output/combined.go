@@ -159,6 +159,7 @@ func clientSummary(subjects subject.Set, report *netreport.Client) overview {
 func partHeading(text *document, number int, name string) {
 	if text.html {
 		closeList(text)
+		text.refPart, text.refSection, text.refItem = number, 0, 0
 		fmt.Fprintf(text, "<h1 id=\"part-%d\">%s</h1>\n", number, html.EscapeString(oneLine(name)))
 		return
 	}

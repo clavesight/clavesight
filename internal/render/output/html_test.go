@@ -31,7 +31,7 @@ var (
 	}
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
-		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope"}, "li": {"class"},
+		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
 		"h1": {"id"}, // the reports of a combined page
 	}
@@ -40,6 +40,9 @@ var (
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true,
+		// The reference at the start of each row of a list or table, coloured
+		// by level in a list of findings.
+		"list": true, "ref": true, "ref mark-good": true, "ref mark-fair": true, "ref mark-bad": true,
 	}
 	// A link may only go to a section of the same page (the host report's
 	// contents) or a report of the same page (a combined page), and their
@@ -120,13 +123,13 @@ func TestWriteHTMLTLS(t *testing.T) {
 	for _, want := range []string{
 		"<!DOCTYPE html>", "<title>Clavesight report</title>", "<h1>Clavesight report</h1>",
 		`<tr><th scope="row">Target:</th><td>example.test port 443 (IP address 192.0.2.1)</td></tr>`,
-		"<h2>NON-COMPLIANT FINDINGS</h2>\n<p class=\"note\">Everything the policy classifies as non-compliant, with the reason.</p>\n<ul>\n<li class=\"mark-bad\">Certificate key: ECDSA P-256 (moving away from P-256)</li>\n</ul>",
-		`<tr><td>TLS 1.2</td><td>yes</td><td><span class="fair">acceptable</span></td></tr>`,
-		`<tr><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>`,
-		`<thead><tr><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
+		"<h2>2. NON-COMPLIANT FINDINGS</h2>\n<p class=\"note\">Everything the policy classifies as non-compliant, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
+		`<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">acceptable</span></td></tr>`,
+		`<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>`,
+		`<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
 		`<th scope="row">Trusted:</th><td>no: it does not lead to a certificate authority this machine trusts</td>`,
 		`<h3>TLS 1.2 and older: ECDHE curves</h3>`, `<p class="note">(none found)</p>`,
-		"<li>something odd</li>", "</body>\n</html>\n",
+		`<tr><td class="ref">8.1</td><td>something odd</td></tr>`, "</body>\n</html>\n",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page is missing %q\n--- page ---\n%s", want, page)
@@ -214,11 +217,11 @@ func TestHostPageHasContents(t *testing.T) {
 	text := page.String()
 	checkHTMLIsSafe(t, text)
 	contents := strings.Index(text, `<nav class="contents">`)
-	first := strings.Index(text, `<h2 id="section-1">DISK SEARCH</h2>`)
+	first := strings.Index(text, `<h2 id="section-1">1. DISK SEARCH</h2>`)
 	if contents < 0 || first < 0 || contents > first {
 		t.Errorf("the contents should come just before the first section:\n%s", text)
 	}
-	for _, want := range []string{`<a href="#section-1">Disk search</a>`, `<a href="#section-2">`, `<h2 id="section-2">`} {
+	for _, want := range []string{`<a href="#section-1">1. Disk search</a>`, `<a href="#section-2">`, `<h2 id="section-2">`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page lacks %q:\n%s", want, text)
 		}
@@ -289,5 +292,37 @@ func TestCombinedPage(t *testing.T) {
 	}
 	if strings.Index(page, `id="part-1"`) > strings.Index(page, `id="part-3"`) {
 		t.Error("the reports are not in the list's order")
+	}
+}
+
+// TestRowsHaveReferences: each row of a list or table has a reference that
+// starts with its section's number, counted afresh in each section, so that
+// people can refer to one row; in a combined page the report's number comes
+// first, and the reference of a row does not depend on the other reports.
+func TestRowsHaveReferences(t *testing.T) {
+	var out strings.Builder
+	if err := WriteHTML(list.All(), &out, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	page := out.String()
+	for _, want := range []string{`<td class="ref">3.1</td>`, `<td class="ref">3.2</td>`, `<td class="ref">4.1</td>`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+	if strings.Contains(page, `<td class="ref">3.3</td>`) || strings.Contains(page, "<ul>") {
+		t.Error("a reference is repeated, or a bullet list is left")
+	}
+
+	out.Reset()
+	err := WriteCombinedHTML(list.All(), &out, []Part{{Server: tlsExample()}, {Server: tlsExample()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page = out.String()
+	for _, want := range []string{`<td class="ref">1.3.1</td>`, `<td class="ref">2.3.1</td>`, `<h2>2.3. `} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the combined page lacks %s", want)
+		}
 	}
 }
