@@ -2,6 +2,7 @@ package netreport
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"time"
@@ -38,6 +39,6 @@ type Client struct {
 
 // ClientAddress says where a connection came from.
 type ClientAddress struct {
-	IPAddress string `json:"ip_address"`
-	Port      string `json:"port"`
+	IPAddress string      `json:"ip_address"`
+	Port      scalar.Port `json:"port"`
 }

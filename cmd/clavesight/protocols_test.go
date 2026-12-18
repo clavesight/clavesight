@@ -106,7 +106,7 @@ func oldIKEGroup() ikereport.AlgorithmReport {
 // emptyServer is a server report with no protocol filled in.
 func emptyServer() *netreport.Server {
 	return &netreport.Server{
-		Target:      netreport.Target{Host: "host.example", Port: "1", IPAddress: "192.0.2.1"},
+		Target:      netreport.Target{Host: "host.example", Port: 1, IPAddress: "192.0.2.1"},
 		ScanStarted: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 	}
 }
@@ -192,7 +192,7 @@ var clientSamples = []clientSample{
 func emptyClient() *netreport.Client {
 	return &netreport.Client{
 		Mode:        "client",
-		Client:      netreport.ClientAddress{IPAddress: "192.0.2.2", Port: "1"},
+		Client:      netreport.ClientAddress{IPAddress: "192.0.2.2", Port: 1},
 		ConnectedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 	}
 }

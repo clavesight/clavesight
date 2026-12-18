@@ -45,7 +45,7 @@ func clientComponent(report *netreport.Client) *Component {
 	properties := []Property{
 		{"clavesight:role", "client"},
 		{"clavesight:ip-address", report.Client.IPAddress},
-		{"clavesight:client-port", report.Client.Port},
+		{"clavesight:client-port", report.Client.Port.String()},
 		{"clavesight:listening-on", report.ListeningOn},
 		{"clavesight:protocol-detection", report.ProtocolDetection},
 	}

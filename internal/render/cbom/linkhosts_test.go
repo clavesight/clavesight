@@ -24,7 +24,7 @@ func TestLinkHosts(t *testing.T) {
 	}
 	server := func(name, address, site, from string) results.Record {
 		report := baseReport()
-		report.Target = netreport.Target{Host: name, Port: "443", IPAddress: address}
+		report.Target = netreport.Target{Host: name, Port: 443, IPAddress: address}
 		return results.Record{Kind: results.KindServer, Site: site, MachineID: from, Server: report}
 	}
 	hosts[3].Host.Machine.InternalAddresses = []string{"192.168.122.1"}

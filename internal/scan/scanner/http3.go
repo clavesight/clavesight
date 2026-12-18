@@ -77,7 +77,7 @@ func checkHTTP3(report *netreport.Server, options Options) {
 		check.HTTP3Note = fmt.Sprintf("tried to scan it, but could not: %v", scanErr)
 		return
 	}
-	scanned.ProtocolDetection = "advertised by the HTTPS server on " + report.Target.Host + " port " + report.Target.Port + " (Alt-Svc)"
+	scanned.ProtocolDetection = "advertised by the HTTPS server on " + report.Target.Host + " port " + report.Target.Port.String() + " (Alt-Svc)"
 	check.HTTP3Note = "scanned: see the QUIC report"
 	report.QUICScan = scanned
 }

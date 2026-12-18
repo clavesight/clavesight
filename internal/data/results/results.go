@@ -60,6 +60,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/util/version"
 )
 
@@ -87,7 +88,12 @@ const (
 //	   are no longer saved. A format 1 record has them among its facts,
 //	   where reading ignores them. This is the one time fields have been
 //	   removed: an older reader would find a format 2 record unjudged
-const CurrentFormat = 2
+//	3  a value that may be unknown is written as null, never left out and
+//	   never as false or 0, and ports and sizes are numbers (see package
+//	   scalar). A format 1 or 2 record is read as it always was: the types
+//	   in package scalar also read the old spellings (a port as text, "yes"
+//	   and "no"), and writing is always format 3.
+const CurrentFormat = 3
 
 // Record is one line of the results file.
 type Record struct {
@@ -136,8 +142,8 @@ type Record struct {
 
 // FailedTarget says which target could not be scanned.
 type FailedTarget struct {
-	Host string `json:"host"`
-	Port string `json:"port"`
+	Host string      `json:"host"`
+	Port scalar.Port `json:"port"`
 }
 
 // NewServerRecord, NewClientRecord, NewHostRecord and NewErrorRecord make a
@@ -163,7 +169,7 @@ func NewHostRecord(report *hostreport.Report, from Origin, site string) Record {
 
 func NewErrorRecord(host, port string, err error, from Origin, site string) Record {
 	record := newRecord(KindError, from, site)
-	record.Target = &FailedTarget{Host: host, Port: port}
+	record.Target = &FailedTarget{Host: host, Port: scalar.ParsePort(port)}
 	record.Error = err.Error()
 	return record
 }
@@ -401,7 +407,7 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 			if !record.SavedAt.Before(newestServer[key].SavedAt) {
 				newestServer[key] = record
 			}
-			target := targetKey(record.Server.Target.Host, record.Server.Target.Port, record)
+			target := targetKey(record.Server.Target.Host, record.Server.Target.Port.String(), record)
 			if record.SavedAt.After(lastSuccess[target]) {
 				lastSuccess[target] = record.SavedAt
 			}
@@ -416,7 +422,7 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 				newestHost[key] = record
 			}
 		case KindError:
-			key := targetKey(record.Target.Host, record.Target.Port, record)
+			key := targetKey(record.Target.Host, record.Target.Port.String(), record)
 			if !record.SavedAt.Before(newestFailure[key].SavedAt) {
 				newestFailure[key] = record
 			}
@@ -435,7 +441,7 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 	for key, record := range newestFailure {
 		if !record.SavedAt.Before(lastSuccess[key]) {
 			failed = append(failed, fmt.Sprintf("%s port %s%s: %s (at %s)",
-				record.Target.Host, record.Target.Port, where(record.Target.Host, record), record.Error, record.SavedAt.Format(time.RFC3339)))
+				record.Target.Host, record.Target.Port.String(), where(record.Target.Host, record), record.Error, record.SavedAt.Format(time.RFC3339)))
 		}
 	}
 
@@ -467,7 +473,7 @@ func BySite(records []Record, site string) []Record {
 //	localhost:443|machine=3f2a9c0d41b7e865 a local target, which depends on the machine
 func ServerKey(record Record) string {
 	report := record.Server
-	key := strings.ToLower(report.Target.Host) + ":" + report.Target.Port
+	key := strings.ToLower(report.Target.Host) + ":" + report.Target.Port.String()
 	if report.TLS != nil && report.TLS.ServerNameSent != "" && !strings.EqualFold(report.TLS.ServerNameSent, report.Target.Host) {
 		key += ":" + strings.ToLower(report.TLS.ServerNameSent)
 	}
@@ -555,9 +561,9 @@ func machineKey(record Record) string {
 // "localhost:443 on server1".
 func ServerLabel(record Record) string {
 	report := record.Server
-	label := report.Target.Host + ":" + report.Target.Port
+	label := report.Target.Host + ":" + report.Target.Port.String()
 	if strings.Contains(report.Target.Host, ":") {
-		label = "[" + report.Target.Host + "]:" + report.Target.Port
+		label = "[" + report.Target.Host + "]:" + report.Target.Port.String()
 	}
 	if report.TLS != nil && report.TLS.ServerNameSent != "" && !strings.EqualFold(report.TLS.ServerNameSent, report.Target.Host) {
 		label += " (" + report.TLS.ServerNameSent + ")"

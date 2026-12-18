@@ -237,14 +237,14 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 			if quic := server.QUICScan; quic != nil && !alsoOnItsOwn(record, quic, scannedOnItsOwn) {
 				// "www.example.com:443, QUIC on UDP port 443", naming the
 				// host only when the advert pointed to another one.
-				where := "UDP port " + quic.Target.Port
+				where := "UDP port " + quic.Target.Port.String()
 				if quic.Target.Host != server.Target.Host {
 					where = quic.Target.Host + " " + where
 				}
 				addLine(quic, name+", QUIC on "+where)
 			}
 			if next := server.RedirectScan; next != nil {
-				name = next.Target.Host + ":" + next.Target.Port + " (redirected from " + results.ServerLabel(record) + ")"
+				name = next.Target.Host + ":" + next.Target.Port.String() + " (redirected from " + results.ServerLabel(record) + ")"
 			}
 		}
 	}

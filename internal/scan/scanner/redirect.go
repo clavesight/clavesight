@@ -122,7 +122,7 @@ func followRedirect(report *netreport.Server, options Options, seen []string, ho
 		report.HTTPS.RedirectNote = fmt.Sprintf("tried to scan it, but could not: %v", err)
 		return
 	}
-	scanned.ProtocolDetection = "followed an HTTPS redirect from " + report.Target.Host + " port " + report.Target.Port
+	scanned.ProtocolDetection = "followed an HTTPS redirect from " + report.Target.Host + " port " + report.Target.Port.String()
 	report.HTTPS.RedirectNote = "scanned: see the redirect target's report"
 	report.RedirectScan = scanned
 }

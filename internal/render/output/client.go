@@ -41,7 +41,7 @@ func writeClient(w io.Writer, report *netreport.Client, doc *document) error {
 func writeClientReport(text *document, report *netreport.Client) {
 	title(text, "CLAVESIGHT CLIENT REPORT")
 	table(text, 0, [][]string{
-		{"Client:", fmt.Sprintf("%s port %s", report.Client.IPAddress, report.Client.Port)},
+		{"Client:", fmt.Sprintf("%s port %s", report.Client.IPAddress, report.Client.Port.String())},
 		{"Listening on:", report.ListeningOn},
 		{"Protocol:", clientProtocolText(report)},
 		{"Detection:", report.ProtocolDetection},

@@ -116,7 +116,7 @@ func TestHTTP3Scanned(t *testing.T) {
 	if quicReport == nil {
 		t.Fatalf("QUIC not scanned; HTTPS check: %+v", report.HTTPS)
 	}
-	if quicReport.Target.Port != quicPort || quicReport.Protocol != ProtocolQUIC || quicReport.TLS == nil {
+	if quicReport.Target.Port.String() != quicPort || quicReport.Protocol != ProtocolQUIC || quicReport.TLS == nil {
 		t.Fatalf("QUIC report: target %+v, protocol %q", quicReport.Target, quicReport.Protocol)
 	}
 	groups := []string{}

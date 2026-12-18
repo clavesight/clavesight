@@ -67,7 +67,7 @@ func Names(record Record) []string {
 	switch record.Kind {
 	case KindServer:
 		target := record.Server.Target
-		return []string{ServerLabel(record), target.Host + ":" + target.Port, target.Host}
+		return []string{ServerLabel(record), target.Host + ":" + target.Port.String(), target.Host}
 	case KindClient:
 		return []string{ClientLabel(record), record.Client.Client.IPAddress}
 	case KindHost:

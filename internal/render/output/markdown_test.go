@@ -76,7 +76,7 @@ func tlsExample() *netreport.Server {
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	return &netreport.Server{
 		Verdicts:          &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": verdicts}, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
-		Target:            netreport.Target{Host: "example.test", Port: "443", IPAddress: "192.0.2.1"},
+		Target:            netreport.Target{Host: "example.test", Port: 443, IPAddress: "192.0.2.1"},
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
 		ScanStarted:       time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
@@ -164,7 +164,7 @@ func TestWriteMarkdownHostileTLS(t *testing.T) {
 // algorithm names and host key fields all come from the server.
 func TestWriteMarkdownHostileSSH(t *testing.T) {
 	report := &netreport.Server{
-		Target:  netreport.Target{Host: "ssh.test", Port: "22", IPAddress: "192.0.2.2"},
+		Target:  netreport.Target{Host: "ssh.test", Port: 22, IPAddress: "192.0.2.2"},
 		Service: "SSH",
 		SSH: &sshreport.Report{
 			ServerBanner:      hostile,

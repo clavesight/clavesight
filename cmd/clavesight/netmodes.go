@@ -179,16 +179,16 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 			return
 		}
 		printed++
-		lastName = report.Target.Host + ":" + report.Target.Port
+		lastName = report.Target.Host + ":" + report.Target.Port.String()
 		if err := o.save.save(results.NewServerRecord(report, origin, targetSite)); err != nil {
 			failures++
 		}
 		if !o.wantReport {
 			brief := output.BriefServer(subjectsForBrief, report)
 			if len(targets) == 1 {
-				writeBrief(messages, report.Target.Host+" port "+report.Target.Port, brief)
+				writeBrief(messages, report.Target.Host+" port "+report.Target.Port.String(), brief)
 			} else {
-				fmt.Fprintln(messages, briefLine(report.Target.Host+" port "+report.Target.Port, brief))
+				fmt.Fprintln(messages, briefLine(report.Target.Host+" port "+report.Target.Port.String(), brief))
 			}
 			return
 		}

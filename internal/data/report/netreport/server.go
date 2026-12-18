@@ -5,6 +5,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
@@ -60,9 +61,9 @@ type Server struct {
 
 // Target says what was scanned.
 type Target struct {
-	Host      string `json:"host"`
-	Port      string `json:"port"`
-	IPAddress string `json:"ip_address"`
+	Host      string      `json:"host"`
+	Port      scalar.Port `json:"port"`
+	IPAddress string      `json:"ip_address"`
 }
 
 // Values of Server.Protocol that the reports treat specially. The scanner

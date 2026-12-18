@@ -309,13 +309,13 @@ func listen(address string, options listener.Options, format string, compact, wa
 			return err
 		}
 		if !wantReport {
-			name := report.Client.IPAddress + " port " + report.Client.Port
+			name := report.Client.IPAddress + " port " + report.Client.Port.String()
 			fmt.Fprintln(dest.messages(), briefLine(name, output.BriefClient(subjectsForBrief, report)))
 			return nil
 		}
 		if combine {
 			parts = append(parts, output.Part{Client: report})
-			fmt.Fprintf(os.Stderr, "Client %d: %s port %s.\n", printed, report.Client.IPAddress, report.Client.Port)
+			fmt.Fprintf(os.Stderr, "Client %d: %s port %s.\n", printed, report.Client.IPAddress, report.Client.Port.String())
 			return nil
 		}
 		if printed > 1 && format != formatJSON && format != formatCBOM {

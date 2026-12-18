@@ -39,6 +39,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
@@ -249,7 +250,7 @@ func newReport(listeningOn string, client net.Addr, securityPolicy *policy.Polic
 		Problems:    []string{},
 	}
 	if host, port, err := net.SplitHostPort(client.String()); err == nil {
-		report.Client = netreport.ClientAddress{IPAddress: host, Port: port}
+		report.Client = netreport.ClientAddress{IPAddress: host, Port: scalar.ParsePort(port)}
 	}
 	return report
 }

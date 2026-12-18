@@ -187,7 +187,7 @@ func targetComponent(report *netreport.Server) *Component {
 	return &Component{
 		Type:        "application",
 		BOMRef:      "target",
-		Name:        report.Target.Host + ":" + report.Target.Port,
+		Name:        report.Target.Host + ":" + report.Target.Port.String(),
 		Description: report.Service,
 		Properties:  properties,
 	}

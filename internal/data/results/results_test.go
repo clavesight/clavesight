@@ -2,6 +2,7 @@ package results
 
 import (
 	"errors"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -20,7 +21,7 @@ var laptop = Origin{Name: "laptop", ID: "0123456789abcdef", IDSource: IDFromSyst
 
 // server makes a small server report.
 func server(host, port, service string) *netreport.Server {
-	return &netreport.Server{Target: netreport.Target{Host: host, Port: port}, Service: service, TLS: &tlsreport.Report{}}
+	return &netreport.Server{Target: netreport.Target{Host: host, Port: scalar.ParsePort(port)}, Service: service, TLS: &tlsreport.Report{}}
 }
 
 func TestAppendAndRead(t *testing.T) {
@@ -269,5 +270,31 @@ func TestUnknownFields(t *testing.T) {
 	}
 	if !strings.Contains(warnings[1], `("zone", written by v9.0.0)`) {
 		t.Errorf("field warning = %q", warnings[1])
+	}
+}
+
+// TestFormatThreeSpellings: a record is written with its port as a number,
+// and a record of format 2, which wrote the port as text, is read the same.
+func TestFormatThreeSpellings(t *testing.T) {
+	var written strings.Builder
+	if err := WriteLine(&written, NewErrorRecord("a.example", "443", errors.New("refused"), laptop, "")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(written.String(), `"format":3`) || !strings.Contains(written.String(), `"target":{"host":"a.example","port":443}`) {
+		t.Errorf("a new record is not format 3 with a numeric port: %s", written.String())
+	}
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	data := written.String() +
+		`{"record":"error","format":2,"saved_at":"2026-12-01T10:00:00Z","target":{"host":"a.example","port":"443"},"error":"refused"}` + "\n" +
+		`{"record":"error","format":2,"saved_at":"2026-12-01T10:00:00Z","target":{"host":"b.example","port":""},"error":"refused"}` + "\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	records, warnings, err := Read(path)
+	if err != nil || len(warnings) > 0 || len(records) != 3 {
+		t.Fatalf("records %d, warnings %v, error %v", len(records), warnings, err)
+	}
+	if records[0].Target.Port != 443 || records[1].Target.Port != 443 || records[2].Target.Port != 0 {
+		t.Errorf("ports: %d, %d, %d", records[0].Target.Port, records[1].Target.Port, records[2].Target.Port)
 	}
 }

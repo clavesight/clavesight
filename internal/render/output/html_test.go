@@ -175,7 +175,8 @@ func TestHTMLOfEverythingIsSafe(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			seen := checkHTMLIsSafe(t, out.String())
-			if strings.Count(seen, "<script>alert(1)</script>") < 20 {
+			// (A port is a number, not text, so it cannot hold the hostile text.)
+			if strings.Count(seen, "<script>alert(1)</script>") < 15 {
 				t.Errorf("the hostile text is shown in only %d places: is it being dropped?", strings.Count(seen, "<script>alert(1)</script>"))
 			}
 		})

@@ -110,7 +110,7 @@ func TestFollowRedirect(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := report.RedirectScan
-	if next == nil || next.Target.Port != finalPort || next.TLS == nil || !acceptedAnyVersion(next.TLS) {
+	if next == nil || next.Target.Port.String() != finalPort || next.TLS == nil || !acceptedAnyVersion(next.TLS) {
 		t.Fatalf("redirect target report: %+v", next)
 	}
 	if next.HTTPS == nil || next.HTTPS.Status != "200 OK" || next.RedirectScan != nil {

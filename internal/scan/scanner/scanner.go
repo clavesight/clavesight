@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -170,7 +171,7 @@ func Scan(options Options) (*netreport.Server, error) {
 	address := net.JoinHostPort(ip, options.Port)
 
 	report := &netreport.Server{
-		Target:      netreport.Target{Host: options.Host, Port: options.Port, IPAddress: ip},
+		Target:      netreport.Target{Host: options.Host, Port: scalar.ParsePort(options.Port), IPAddress: ip},
 		ScanStarted: started.UTC(),
 	}
 

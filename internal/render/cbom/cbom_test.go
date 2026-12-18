@@ -25,7 +25,7 @@ import (
 // baseReport is the part of a report every test shares.
 func baseReport() *netreport.Server {
 	return &netreport.Server{
-		Target:      netreport.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"},
+		Target:      netreport.Target{Host: "server.test", Port: 443, IPAddress: "192.0.2.1"},
 		Service:     "TLS",
 		ScanStarted: time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
 	}
@@ -486,7 +486,7 @@ func baseClientReport() *netreport.Client {
 	return &netreport.Client{
 		Mode:        "client",
 		ListeningOn: "127.0.0.1:8443",
-		Client:      netreport.ClientAddress{IPAddress: "192.0.2.7", Port: "50000"},
+		Client:      netreport.ClientAddress{IPAddress: "192.0.2.7", Port: 50000},
 		ConnectedAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 	}
 }
@@ -618,7 +618,7 @@ func TestFollowedRedirect(t *testing.T) {
 	report.HTTPS = &httpreport.Report{Requested: "https://server.test/", Status: "302 Found",
 		Location: "https://gw.server.test/", LocationSource: "meta-refresh", RedirectNote: "scanned: see the redirect target's report"}
 	next := baseReport()
-	next.Target = netreport.Target{Host: "gw.server.test", Port: "443", IPAddress: "192.0.2.2"}
+	next.Target = netreport.Target{Host: "gw.server.test", Port: 443, IPAddress: "192.0.2.2"}
 	next.TLS = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}},
@@ -664,7 +664,7 @@ func TestQUICScan(t *testing.T) {
 	report.HTTPS = &httpreport.Report{Requested: "https://server.test/", Status: "200 OK",
 		HTTP3: `h3=":443"`, HTTP3Note: "scanned: see the QUIC report"}
 	quic := baseReport()
-	quic.Target = netreport.Target{Host: "server.test", Port: "443", IPAddress: "192.0.2.1"}
+	quic.Target = netreport.Target{Host: "server.test", Port: 443, IPAddress: "192.0.2.1"}
 	quic.TLS = tls13()
 	report.QUICScan = quic
 
@@ -694,7 +694,7 @@ func TestEnvironment(t *testing.T) {
 	x25519 := tlsreport.GroupReport{ID: "0x001D", Name: "x25519", Primitives: []string{"X25519"}}
 	tlsServer := func(host string) *netreport.Server {
 		report := baseReport()
-		report.Target = netreport.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
+		report.Target = netreport.Target{Host: host, Port: 443, IPAddress: "192.0.2.1"}
 		report.TLS = &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 			KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{x25519}},
@@ -1093,7 +1093,7 @@ func TestLinkRoots(t *testing.T) {
 
 	server := func(host string, certificate tlsreport.CertificateReport) results.Record {
 		report := baseReport()
-		report.Target = netreport.Target{Host: host, Port: "443", IPAddress: "192.0.2.1"}
+		report.Target = netreport.Target{Host: host, Port: 443, IPAddress: "192.0.2.1"}
 		report.TLS = &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 			Certificates: []tlsreport.CertificateReport{certificate}}
 		return results.Record{Kind: results.KindServer, SavedAt: later, Server: report}

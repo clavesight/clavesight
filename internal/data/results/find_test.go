@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
+
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 )
@@ -12,7 +14,7 @@ import (
 // a client and a machine.
 func findFixtures() (servers, clients, hosts []Record) {
 	server := func(host, port string) Record {
-		return Record{Kind: KindServer, Server: &netreport.Server{Target: netreport.Target{Host: host, Port: port}}}
+		return Record{Kind: KindServer, Server: &netreport.Server{Target: netreport.Target{Host: host, Port: scalar.ParsePort(port)}}}
 	}
 	servers = []Record{server("www.example.com", "443"), server("www.example.com", "22"), server("db.example.com", "5432")}
 	clients = []Record{{Kind: KindClient, ScannedFrom: "laptop1", Client: &netreport.Client{Client: netreport.ClientAddress{IPAddress: "192.0.2.9"}}}}

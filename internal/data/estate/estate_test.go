@@ -23,7 +23,7 @@ func tlsReport(version, group, primitive string) *tlsreport.Report {
 }
 
 func server(host, address string, report netreport.Server) results.Record {
-	report.Target = netreport.Target{Host: host, Port: "443", IPAddress: address}
+	report.Target = netreport.Target{Host: host, Port: 443, IPAddress: address}
 	return results.Record{Kind: results.KindServer, MachineID: "scanner", Server: &report}
 }
 
@@ -40,9 +40,9 @@ func testReport() *Report {
 		server("sql.example", "192.0.2.4", netreport.Server{StartTLS: netreport.StartTLSMSSQL, TLS: old, TLSStrict: ready}),
 		server("ssh.example", "192.0.2.5", netreport.Server{SSH: hostile}),
 		server("front.example", "192.0.2.6", netreport.Server{TLS: ready,
-			RedirectScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "back.example", Port: "443"}}}),
+			RedirectScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "back.example", Port: 443}}}),
 		server("web.example", "192.0.2.7", netreport.Server{TLS: ready,
-			QUICScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "web.example", Port: "8443", IPAddress: "192.0.2.7"}}}),
+			QUICScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "web.example", Port: 8443, IPAddress: "192.0.2.7"}}}),
 	}
 	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
@@ -127,7 +127,7 @@ func TestQUICScannedTwiceHasOneLine(t *testing.T) {
 	// "web.example 443 protocol=quic". The QUIC service gets one line.
 	ready := tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768")
 	advertised := &netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready,
-		Target: netreport.Target{Host: "web.example", Port: "443", IPAddress: "192.0.2.7"}}
+		Target: netreport.Target{Host: "web.example", Port: 443, IPAddress: "192.0.2.7"}}
 	servers := []results.Record{
 		server("web.example", "192.0.2.7", netreport.Server{Protocol: scanner.ProtocolTLS, TLS: ready, QUICScan: advertised}),
 		server("web.example", "192.0.2.7", netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready}),

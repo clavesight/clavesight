@@ -22,7 +22,7 @@ func baseClientReport() *netreport.Client {
 	return &netreport.Client{
 		Mode:              "client",
 		ListeningOn:       "127.0.0.1:8443",
-		Client:            netreport.ClientAddress{IPAddress: "192.0.2.7", Port: "50000"},
+		Client:            netreport.ClientAddress{IPAddress: "192.0.2.7", Port: 50000},
 		ProtocolDetection: "detected from the client's first message (a TLS handshake)",
 		ConnectedAt:       time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Problems:          []string{},

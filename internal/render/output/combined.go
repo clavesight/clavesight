@@ -115,10 +115,10 @@ func partSummary(subjects subject.Set, part Part) (name, kind string, sum overvi
 	switch {
 	case part.Server != nil:
 		target := part.Server.Target
-		return target.Host + " port " + target.Port, part.Server.Service, serverSummary(subjects, part.Server)
+		return target.Host + " port " + target.Port.String(), part.Server.Service, serverSummary(subjects, part.Server)
 	case part.Client != nil:
 		client := part.Client.Client
-		return client.IPAddress + " port " + client.Port, clientProtocolText(part.Client), clientSummary(subjects, part.Client)
+		return client.IPAddress + " port " + client.Port.String(), clientProtocolText(part.Client), clientSummary(subjects, part.Client)
 	}
 	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", status: "unknown"}
 }

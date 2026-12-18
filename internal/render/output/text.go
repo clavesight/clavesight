@@ -169,7 +169,7 @@ func writeHTTPS(text *document, report *httpreport.Report) {
 func writeSummary(text *document, report *netreport.Server) {
 	title(text, "CLAVESIGHT REPORT")
 	table(text, 0, [][]string{
-		{"Target:", fmt.Sprintf("%s port %s (IP address %s)", report.Target.Host, report.Target.Port, report.Target.IPAddress)},
+		{"Target:", fmt.Sprintf("%s port %s (IP address %s)", report.Target.Host, report.Target.Port.String(), report.Target.IPAddress)},
 		{"Service:", report.Service},
 		{"Detection:", report.ProtocolDetection},
 		{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
