@@ -172,7 +172,7 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 			switch process.Application {
 			case "Jetty":
 				process.Home = cwd
-			case "Spring Boot": // the jar, where its settings are looked for
+			case "Spring Boot", "Quarkus": // the jar, where its settings are looked for
 				process.Home = jarHome(process.Application, command, cwd)
 			}
 		}

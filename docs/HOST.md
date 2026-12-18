@@ -1379,12 +1379,14 @@ from a `-jar` file's manifest (its launcher class), looked for as the program
 sees it, so a jar in a container is found. On Windows the same is done for
 `java.exe` (a jar named by a full path) and for Tomcat's service program
 (`tomcat10.exe` and its relatives), whose home folder is read from the
-service's settings or taken from where the program is. FreeBSD does the same through `procstat`, again with a full path for a jar. Only Tomcat's configuration is
-read: the others are connected to on their ports, but their own settings are
-not compared yet. The exceptions are Jetty, WildFly and Spring Boot. Jetty's base folder's `start.ini` and
-`start.d/*.ini`, and WildFly's `standalone.xml`, give the TLS port, the
-keystore and the keystore's password (written plainly, or in Jetty's `OBF:`
-form), and clavesight opens that one keystore with that one password to read
+service's settings or taken from where the program is. FreeBSD does the same through `procstat`, again with a full path for a jar. Only the settings of Tomcat, Jetty, WildFly,
+Spring Boot and Quarkus are read: the others are connected to on their ports,
+but their own settings are not compared yet. Jetty's base folder's
+`start.ini` and `start.d/*.ini`, Tomcat's `server.xml`, WildFly's
+`standalone.xml`, the `application.properties` or `application.yml` of a
+Spring Boot or Quarkus program (and Keycloak's `conf/keycloak.conf`) give the
+TLS port, the keystore and the keystore's password (written plainly, or in
+Jetty's `OBF:` form), and clavesight opens that one keystore with that one password to read
 the names in its certificates, which it then tries as site names. A WildFly
 password kept in a credential store, a vault or a `MASK-` string cannot be
 read, and its keystore stays closed unless it is a JKS file, whose
@@ -1392,7 +1394,7 @@ certificates need no password. This is the only place clavesight uses a password
 the administrator put in the server's own settings, for the keystore those
 settings name, and never one it made up. The password is used in memory and
 is not stored in the results, the report or the CBOM. A password in another
-form (`CRYPT:`, `MD5:`) or kept elsewhere leaves the keystore closed. A Java server behind a proxy usually listens for plain
+form (`CRYPT:`, `MD5:`), given as `${VARIABLE}` or kept elsewhere leaves the keystore closed. A Java server behind a proxy usually listens for plain
 HTTP: that port is reported as not TLS. When a Java server is not ready for post-quantum cryptography, the
 reason given is the Java installation's own (a version without ML-KEM in its
 TLS code, or FIPS mode), and not the other libraries the program has loaded.

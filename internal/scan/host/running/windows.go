@@ -214,7 +214,7 @@ func javaProgram(pid uint32, program string) (application, home string) {
 		// current folder is not read.
 		if jar := jarArgument(command); filepath.IsAbs(jar) {
 			application, home = applicationOfClasses(readJarClasses(filepath.Clean(jar)))
-			if home == "" && application == "Spring Boot" {
+			if home == "" && startsFromJar(application) {
 				home = jarHome(application, command, "")
 			}
 			return application, home

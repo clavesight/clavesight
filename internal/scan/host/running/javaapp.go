@@ -112,12 +112,18 @@ func applicationOfClasses(classes []string) (name, home string) {
 	return javaApplication(classes)
 }
 
-// jarHome gives the jar a Spring Boot program was started from, as a full
+// startsFromJar says whether a kind of server keeps its settings by the jar it
+// was started from (java -jar), so that the jar is its home.
+func startsFromJar(application string) bool {
+	return application == "Spring Boot" || application == "Quarkus"
+}
+
+// jarHome gives the jar a Spring Boot or Quarkus program was started from, as a full
 // path in the program's own file system, which is where its settings are
 // looked for. cwd is the program's working folder, "" if not known (a jar
 // named by a relative path is then not followed). "" for another program.
 func jarHome(application string, args []string, cwd string) string {
-	if application != "Spring Boot" {
+	if !startsFromJar(application) {
 		return ""
 	}
 	jar := jarArgument(args)

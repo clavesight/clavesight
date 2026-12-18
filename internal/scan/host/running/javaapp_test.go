@@ -76,6 +76,7 @@ func TestJarHome(t *testing.T) {
 		{"Spring Boot", []string{"java", "-jar", "app.jar"}, "/srv/app", "/srv/app/app.jar"},
 		{"Spring Boot", []string{"java", "-jar", "app.jar"}, "", ""},
 		{"Spring Boot", []string{"java", "-jar", `C:\app\app.jar`}, "", `C:\app\app.jar`},
+		{"Quarkus", []string{"java", "-jar", "/opt/keycloak/lib/quarkus-run.jar"}, "", "/opt/keycloak/lib/quarkus-run.jar"},
 		{"Tomcat", []string{"java", "-jar", "/x.jar"}, "", ""},
 	} {
 		if got := jarHome(test.application, test.args, test.cwd); got != test.want {

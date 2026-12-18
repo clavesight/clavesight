@@ -160,7 +160,7 @@ func javaFromArguments(args []string, readJar func(file string) []string) (appli
 	}
 	if jar := jarArgument(args); strings.HasPrefix(jar, "/") {
 		application, home = applicationOfClasses(readJar(path.Clean(jar)))
-		if home == "" && application == "Spring Boot" {
+		if home == "" && startsFromJar(application) {
 			home = jarHome(application, args, "")
 		}
 		return application, home

@@ -441,3 +441,79 @@ func TestProbeServicesSpringBootKeystore(t *testing.T) {
 		t.Error("the keystore password is in the report")
 	}
 }
+
+func TestProbeServicesQuarkusKeystore(t *testing.T) {
+	portText, port := startTwoSites(t)
+	root := t.TempDir()
+	store, err := os.ReadFile("testdata/jetty.p12") // new.example.com and old.example.com, "changeit"
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "srv/q/app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "srv/q/store.p12"), store, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, files := range map[string]map[string]string{
+		"srv/q/quarkus-run.jar": nil,
+		"srv/q/app/app.jar": {"application.properties": "quarkus.http.ssl-port=" + portText +
+			"\nquarkus.http.ssl.certificate.key-store-file=/srv/q/store.p12\nquarkus.http.ssl.certificate.key-store-password=changeit\n"},
+	} {
+		file, err := os.Create(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		archive := zip.NewWriter(file)
+		for entry, text := range files {
+			w, _ := archive.Create(entry)
+			w.Write([]byte(text))
+		}
+		archive.Close()
+		file.Close()
+	}
+	processes := &processreport.Result{Processes: []processreport.Process{{
+		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Quarkus", Home: "/srv/q/quarkus-run.jar",
+	}}}
+	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+	probeServices(report, root, processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Errorf("sites: %+v", service.Sites)
+	}
+	if text, _ := json.Marshal(report); strings.Contains(string(text), "changeit") {
+		t.Error("the keystore password is in the report")
+	}
+}
+
+func TestProbeServicesTomcatKeystore(t *testing.T) {
+	portText, port := startTwoSites(t)
+	root := t.TempDir()
+	store, err := os.ReadFile("testdata/jetty.p12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "srv/tomcat/conf"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "srv/tomcat/conf/site.p12"), store, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	xml := `<Server><Service><Connector port="` + portText + `" SSLEnabled="true"><SSLHostConfig>` +
+		`<Certificate certificateKeystoreFile="conf/site.p12" certificateKeystorePassword="changeit"/></SSLHostConfig></Connector></Service></Server>`
+	if err := os.WriteFile(filepath.Join(root, "srv/tomcat/conf/server.xml"), []byte(xml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	processes := &processreport.Result{Processes: []processreport.Process{{
+		Program: "/usr/lib/jvm/bin/java", Ports: []int{port}, Application: "Tomcat", Home: "/srv/tomcat",
+	}}}
+	report := &hostreport.Report{Machine: hostreport.Machine{HostName: "test-machine"}}
+	probeServices(report, root, processes, policy.Default(list.All()))
+	service := report.ServiceCheck.Services[0]
+	if len(service.Sites) != 1 || service.Sites[0].Name != "old.example.com" {
+		t.Errorf("sites: %+v", service.Sites)
+	}
+	if text, _ := json.Marshal(report); strings.Contains(string(text), "changeit") {
+		t.Error("the keystore password is in the report")
+	}
+}

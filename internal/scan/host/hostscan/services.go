@@ -71,6 +71,7 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 				"Jetty":       javaHomes(check.Services, roots, roots[i], service.Container, "Jetty"),
 				"WildFly":     javaHomes(check.Services, roots, roots[i], service.Container, "WildFly"),
 				"Spring Boot": javaHomes(check.Services, roots, roots[i], service.Container, "Spring Boot"),
+				"Quarkus":     javaHomes(check.Services, roots, roots[i], service.Container, "Quarkus"),
 			})
 		}
 		refused := probeService(service, report.Machine.HostName, pol)
@@ -180,6 +181,11 @@ func webNames(root string, certificates []hostreport.MachineCertificate, contain
 	}
 	for _, jar := range homes["Spring Boot"] { // the jar: settings in it and next to it
 		for _, port := range serviceconf.SpringBootPorts(root, jar) {
+			entry(port.Port).Merge(port)
+		}
+	}
+	for _, jar := range homes["Quarkus"] { // quarkus-run.jar: settings in it, beside it; Keycloak's too
+		for _, port := range serviceconf.QuarkusPorts(root, jar) {
 			entry(port.Port).Merge(port)
 		}
 	}
