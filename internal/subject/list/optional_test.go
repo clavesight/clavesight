@@ -63,6 +63,7 @@ var (
 		meets[subject.Tabled]("Tabled"),
 		meets[subject.Referring]("Referring"),
 		meets[subject.Rooting]("Rooting"),
+		meets[subject.Answering]("Answering"),
 	}
 	finderOptions = []offers{
 		meets[subject.Placed]("Placed"),
@@ -115,14 +116,14 @@ var offered = map[string]map[string][]string{
 		"openssh-client":       {"Described", "Pathed", "Showing", "Stacked", "Tabled"},
 		"tls-stacks":           {},
 		"ssh-stacks":           {},
-		"vpn":                  {"Pathed", "Showing", "Stacked"},
+		"vpn":                  {"Pathed", "Showing", "Stacked", "Answering"},
 		"schannel":             {"Showing", "Stacked"},
 		"dotnet-framework":     {"Described", "BeforeSearch", "Stacked"},
 		"winhttp":              {"Stacked"},
 		"services":             {"Showing", "Probing", "Concluding"},
 		"service-settings":     {"Showing", "Stacked", "Referring"},
 		"windows-crypto":       {},
-		"machine-certificates": {"Placed", "AfterRunning", "Pathed", "Showing"},
+		"machine-certificates": {"Placed", "AfterRunning", "Pathed", "Showing", "Answering"},
 		"certificate-files":    {"Placed", "Showing", "Searcher"},
 	},
 	"finders": {

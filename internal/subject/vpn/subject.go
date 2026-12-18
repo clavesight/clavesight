@@ -36,6 +36,8 @@ var (
 	_ subject.Stacked = Subject{}
 	_ subject.Pathed  = Subject{}
 	_ subject.Showing = Subject{}
+
+	_ subject.Answering = Subject{}
 )
 
 func (Subject) Name() string { return Name }

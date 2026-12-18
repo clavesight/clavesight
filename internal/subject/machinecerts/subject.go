@@ -34,6 +34,7 @@ var (
 	_ subject.AfterRunning = Subject{}
 	_ subject.Pathed       = Subject{}
 	_ subject.Showing      = Subject{}
+	_ subject.Answering    = Subject{}
 )
 
 // The optional parts of a host subject it takes part in: placed where the
