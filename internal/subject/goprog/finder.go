@@ -16,7 +16,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
 // Name is the finder's name.
@@ -154,7 +153,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case slices.Contains(g.Primitives, kyberPrimitive):
 			part.NotReady("offers only the pre-standard Kyber draft", hostreport.FixSoftware)
 		default:
-			part.NotReady("offers no post-quantum key exchange by default", fixFor(g.GoVersion))
+			part.NotReady(noPostQuantum(g.GoVersion))
 		}
 		parts = append(parts, part)
 	}
@@ -269,18 +268,20 @@ func (Finder) Crowd() (prefix string, limit int, plural string) {
 	return crowdReasonText, crowdLimit, "Go programs"
 }
 
-// fixFor says what it takes for a program built with this Go version that
-// offers no post-quantum key exchange to offer one. Go has it on by default
-// from 1.24, so such a program was built with it switched off (GODEBUG
-// tlsmlkem=0), which the environment can switch back on; an older one has
-// to be built again.
-func fixFor(goVersion string) string {
-	version := strings.TrimPrefix(goVersion, "go")
-	if !vercmp.Readable(version) {
-		return ""
+// noPostQuantum says why a program offers no post-quantum key exchange, and
+// what it takes for it to offer one. Go has it on by default from 1.24, so
+// such a program was built with it switched off (GODEBUG tlsmlkem=0), which
+// the environment can switch back on. An older one has to be built again.
+// For a version that cannot be read, neither can be said.
+func noPostQuantum(goVersion string) (reason, fix string) {
+	minor, known := minorVersion(goVersion)
+	if !known {
+		return "offers no post-quantum key exchange by default", ""
 	}
-	if vercmp.AtLeast(version, 1, 24) {
-		return hostreport.FixSettings
+	// The version may be followed by build experiments ("go1.25.3 X:...").
+	release := "Go " + strings.TrimPrefix(strings.Fields(goVersion)[0], "go")
+	if minor >= 24 {
+		return "built with " + release + ", with ML-KEM switched off", hostreport.FixSettings
 	}
-	return hostreport.FixSoftware
+	return "built with " + release + ", which has no ML-KEM", hostreport.FixSoftware
 }
