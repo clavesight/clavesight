@@ -37,7 +37,8 @@ NON-COMPLIANT FINDINGS
 ----------------------
   ...
   * Protocol version: TLS 1.2 (no post-quantum key exchange)
-  * 7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (quantum-vulnerable)
+  * 7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521),
+    ffdhe2048, ffdhe3072 (quantum-vulnerable)
   ...
   * Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)
 ```

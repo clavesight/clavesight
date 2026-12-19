@@ -41,7 +41,7 @@ With `-targets` or `-listen`, you get one line for each server or client.
 
 ## Choosing the output
 
-To print the full report as well as saving it, add `-report FORMAT`:
+To also print the full report, add `-report FORMAT`:
 
 | Option | You get | Good for |
 | --- | --- | --- |
@@ -57,12 +57,14 @@ clavesight -report html example.com 443 > example.html
 clavesight -report cbom example.com 443 > example.cbom.json
 ```
 
-Reports go to standard output. Progress messages and errors go to standard
-error, not into the report. Capitals are allowed (`-report JSON`).
+Reports go to standard output; progress messages and errors to standard error.
 
 On screen, with no `>` or `|`, a web page or Markdown is saved in the current
 folder instead, such as `example.com-443.html`. Clavesight never
-writes over a file, and only you can read it (also after `sudo`). Scripts that read the text report need `-report text`.
+writes over a file, and only you can read it (also after `sudo`).
+
+**The text report is for reading,** and may change. For scripts and searches,
+use `-report json` with `jq` or PowerShell's `ConvertFrom-Json`.
 
 ### Web pages and Markdown
 

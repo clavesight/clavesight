@@ -158,8 +158,16 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 					name = server
 				}
 			}
-			if !strings.Contains(out.String(), name) {
-				t.Errorf("-from as %s does not name %s", format, name)
+			// The text report wraps a long name, so look for its words.
+			want := []string{name}
+			if format == formatText {
+				want = strings.Fields(name)
+			}
+			for _, words := range want {
+				if !strings.Contains(out.String(), words) {
+					t.Errorf("-from as %s does not name %s", format, name)
+					break
+				}
 			}
 		}
 	}

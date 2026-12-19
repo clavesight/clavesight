@@ -98,7 +98,11 @@ func writeOut(w io.Writer, text *document) error {
 			out = strings.ReplaceAll(out, "\n\n\n", "\n\n")
 		}
 	}
-	_, err := io.WriteString(w, printable(out))
+	out = printable(out)
+	if !text.markdown {
+		out = wrapLines(out)
+	}
+	_, err := io.WriteString(w, out)
 	return err
 }
 
@@ -301,9 +305,26 @@ func table(text *document, indent int, rows [][]string) {
 		mdTable(text, rows, false)
 		return
 	}
+	plainTable(text, indent, rows, false, nil)
+}
+
+// plainTable is table in plain text: lined up in columns if that fits the
+// line width, and otherwise laid out by wideTable, which says what headed
+// and brief are.
+func plainTable(text *document, indent int, rows [][]string, headed bool, brief func(row []string) bool) {
 	padding := strings.Repeat(" ", indent)
 	if len(rows) == 0 {
 		fmt.Fprintf(text, "%s(none found)\n", padding)
+		return
+	}
+	safe := make([][]string, len(rows))
+	for i, row := range rows {
+		for _, cell := range row {
+			safe[i] = append(safe[i], oneLine(plainVerdicts(cell)))
+		}
+	}
+	if !fits(indent, columnWidths(safe)) {
+		wideTable(text, indent, safe, headed, brief)
 		return
 	}
 
@@ -311,11 +332,7 @@ func table(text *document, indent int, rows [][]string) {
 	// numbers say: no minimum width, tab width 0, at least 2 spaces
 	// between columns, pad with spaces.
 	columns := tabwriter.NewWriter(text, 0, 0, 2, ' ', 0)
-	for _, row := range rows {
-		cells := []string{}
-		for _, cell := range row {
-			cells = append(cells, oneLine(plainVerdicts(cell)))
-		}
+	for _, cells := range safe {
 		fmt.Fprintf(columns, "%s%s\n", padding, strings.Join(cells, "\t"))
 	}
 	columns.Flush()
@@ -333,7 +350,7 @@ func headedTable(text *document, indent int, rows [][]string) {
 		mdTable(text, rows, true)
 		return
 	}
-	table(text, indent, rows)
+	plainTable(text, indent, rows, true, nil)
 }
 
 // namedTable is headedTable for rows with column names given apart from
@@ -347,6 +364,17 @@ func namedTable(text *document, indent int, names []string, rows [][]string) {
 		return
 	}
 	headedTable(text, indent, append([][]string{names}, rows...))
+}
+
+// briefTable is namedTable where, in plain text too wide for columns, the
+// rows that brief picks show only their main line (and any reasons with
+// their verdict). The web page and Markdown show every cell of every row.
+func briefTable(text *document, indent int, names []string, rows [][]string, brief func(row []string) bool) {
+	if text.html || text.markdown || len(rows) == 0 {
+		namedTable(text, indent, names, rows)
+		return
+	}
+	plainTable(text, indent, append([][]string{names}, rows...), true, brief)
 }
 
 // verdictColumn is the name of the column that holds the policy's verdict

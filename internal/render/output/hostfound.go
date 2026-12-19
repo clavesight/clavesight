@@ -159,11 +159,15 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		return policyOrder(rows[i].cells[4]) < policyOrder(rows[j].cells[4])
 	})
 	if len(rows) > 0 {
-		table := [][]string{{"NAME", "FOR", "POST-QUANTUM", "REASON", verdictColumn, "IN USE BY", "PATH"}}
+		names := []string{"NAME", "FOR", "POST-QUANTUM", "REASON", verdictColumn, "IN USE BY", "PATH"}
+		table := [][]string{}
 		for _, r := range rows {
 			table = append(table, r.cells)
 		}
-		headedTable(text, 2, table)
+		// In plain text the details are given where something is to be
+		// done. A ready item is one line.
+		ready := plainVerdicts(answerText(hostreport.ReadyYes)) // as a plain cell reads
+		briefTable(text, 2, names, table, func(row []string) bool { return row[2] == ready })
 	}
 	if slices.ContainsFunc(rows, func(r row) bool { return strings.HasSuffix(r.cells[6], notFromPackageMark) }) {
 		note(text, notFromPackageLine)
