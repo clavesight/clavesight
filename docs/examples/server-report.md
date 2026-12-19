@@ -3,8 +3,8 @@
 - **Target:** 127.0.0.1 port 14443 (IP address 127.0.0.1)
 - **Service:** TLS
 - **Detection:** chosen by user
-- **Scanned:** 2026-12-16 22:37:11 UTC, took 0.1 seconds
-- **Policy:** Clavesight built-in policy, version 2026-12-16 (built-in)
+- **Scanned:** 2026-12-19 19:32:06 UTC, took 0.1 seconds
+- **Policy:** Clavesight built-in policy, version 2026-12-18 (built-in)
 
 - **Server name sent:** server.example.com
 
@@ -69,7 +69,7 @@ The server enforces its own order: this is its preference.
 
 ### TLS 1.2 and older: ECDHE curves
 
-The server follows the client's order: clavesight offered best to worst.
+The server follows the client's order: Clavesight offered best to worst.
 
 | NAME | ID | COMPLIANCE |
 |---|---|---|
@@ -95,7 +95,7 @@ The combinations of algorithms a connection can use. In TLS 1.2 and older they i
 
 ### TLS 1.3
 
-The server follows the client's order: clavesight offered best to worst.
+The server follows the client's order: Clavesight offered best to worst.
 
 | NAME | KEY EXCHANGE | AUTHENTICATION | ID | COMPLIANCE |
 |---|---|---|---|---|
@@ -105,7 +105,7 @@ The server follows the client's order: clavesight offered best to worst.
 
 ### TLS 1.2
 
-The server follows the client's order: clavesight offered best to worst.
+The server follows the client's order: Clavesight offered best to worst.
 
 | NAME | KEY EXCHANGE | AUTHENTICATION | ID | COMPLIANCE |
 |---|---|---|---|---|
@@ -132,7 +132,7 @@ The server follows the client's order: clavesight offered best to worst.
 
 ## Signature schemes
 
-The algorithms the server can prove its identity with; it can only use one that matches the key in its certificate.
+The algorithms for proving a server's identity. A server can only use one that matches the key in its certificate.
 
 No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents.
 
@@ -165,12 +165,12 @@ The certificates the server sent, and the certificate authorities above each one
 - **Subject:** CN=server.example.com
 - **Issuer:** CN=server.example.com
 - **Host names:** server.example.com
-- **Valid:** 2026-12-16 to 2027-03-16
+- **Valid:** 2026-12-19 to 2027-03-19
 - **Public key:** RSA 2048 bits \[❌ **non-compliant** (RSA: quantum-vulnerable)\]
 - **Signed with:** RSA with SHA-256 (self-signed: the signature is not relied on, so not classified)
-- **SHA-256:** e9da4c60e300f139c974e5cf9905d008f8eb2d7bcf1073f35a64c6c69077007d
+- **SHA-256:** 5246a99a3cc3b64fbcdc231d4c55c4ead78caba914fe69574e6f390c98cca2f0
 - **Issuer found:** (self-signed)
-- **Key identifiers:** subject d9685e591951401242abcc2d9d19a2f6d54648ab, authority d9685e591951401242abcc2d9d19a2f6d54648ab
+- **Key identifiers:** subject 361fec57adb15c948039dc7ab2db742ab1f140f3, authority 361fec57adb15c948039dc7ab2db742ab1f140f3
 - **Trusted:** no: it does not lead to a certificate authority this machine trusts
 - **Seen during:** TLS 1.2 handshake, RSA authentication; standard connection (TLS 1.3)
 
@@ -179,8 +179,8 @@ The certificates the server sent, and the certificate authorities above each one
 Other things the scan found, which may be worth knowing.
 
 - TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.
-- The line under each cipher suite list says whether the order is the server's own preference or only the order clavesight offered them in.
-- Only the cipher suites, groups and signature schemes clavesight knows about are tested; anything else the server supports is not shown.
+- The line under each cipher suite list says whether the order is the server's own preference or only the order Clavesight offered them in.
+- Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.
 - SSL 2.0 and SSL 3.0 are not tested.
 
 ## Problems

@@ -18,6 +18,8 @@
 # except the results file from each release, which the tests read; they
 # describe the test machines only (see internal/data/results/testdata/README.md)
 !internal/data/results/testdata/*.jsonl
+# and the scan of a throwaway server that the front page's sample comes from
+!cmd/clavesight/testdata/front-page-scan.jsonl
 
 # Editor and operating system
 *.code-workspace

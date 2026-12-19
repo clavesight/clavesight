@@ -16,13 +16,15 @@ thead th { border-bottom: 2px solid #c8ccd0; }
 table.details th { font-weight: 600; white-space: nowrap; }
 p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
+table.list { width: 100%; }
+td.ref, th.ref { width: 1%; white-space: nowrap; color: #57606a; font-variant-numeric: tabular-nums; }
 .good { color: #1a7f37; font-weight: 600; }
 .fair { color: #9a6700; font-weight: 600; }
 .bad, .unknown { color: #cf222e; font-weight: 600; }
-li.mark-good::marker, li.mark-fair::marker, li.mark-bad::marker { font-size: 1.2em; }
-li.mark-good::marker { color: #1a7f37; }
-li.mark-fair::marker { color: #9a6700; }
-li.mark-bad::marker { color: #cf222e; }
+td.mark-good, td.mark-fair, td.mark-bad { font-weight: 600; }
+td.mark-good { color: #1a7f37; }
+td.mark-fair { color: #9a6700; }
+td.mark-bad { color: #cf222e; }
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
 nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
@@ -34,9 +36,10 @@ nav.contents a { color: inherit; }
   .good { color: #3fb950; }
   .fair { color: #d29922; }
   .bad, .unknown { color: #f85149; }
-  li.mark-good::marker { color: #3fb950; }
-  li.mark-fair::marker { color: #d29922; }
-  li.mark-bad::marker { color: #f85149; }
+  td.ref, th.ref { color: #8b949e; }
+  td.mark-good { color: #3fb950; }
+  td.mark-fair { color: #d29922; }
+  td.mark-bad { color: #f85149; }
 }
 @media print {
   @page { size: landscape; margin: 12mm; }
@@ -58,8 +61,8 @@ nav.contents a { color: inherit; }
 <tr><th scope="row">Target:</th><td>127.0.0.1 port 14443 (IP address 127.0.0.1)</td></tr>
 <tr><th scope="row">Service:</th><td>TLS</td></tr>
 <tr><th scope="row">Detection:</th><td>chosen by user</td></tr>
-<tr><th scope="row">Scanned:</th><td>2026-12-16 22:37:11 UTC, took 0.1 seconds</td></tr>
-<tr><th scope="row">Policy:</th><td>Clavesight built-in policy, version 2026-12-16 (built-in)</td></tr>
+<tr><th scope="row">Scanned:</th><td>2026-12-19 19:32:06 UTC, took 0.1 seconds</td></tr>
+<tr><th scope="row">Policy:</th><td>Clavesight built-in policy, version 2026-12-18 (built-in)</td></tr>
 </table>
 
 <table class="details">
@@ -70,173 +73,179 @@ nav.contents a { color: inherit; }
 <tr><th scope="row">Harvest now, decrypt later:</th><td><span class="fair">partly protected</span> (X25519MLKEM768; classical key exchange still accepted)</td></tr>
 <tr><th scope="row">Post-quantum status:</th><td><span class="fair">not yet</span> (certificate is classical)</td></tr>
 </table>
-<h2>COMPLIANT FINDINGS</h2>
+<h2>1. COMPLIANT FINDINGS</h2>
 <p class="note">Everything the policy classifies as recommended or acceptable, with the reason where the policy gives one.</p>
-<ul>
-<li class="mark-good">Protocol version: TLS 1.3 (<span class="good">recommended</span>)</li>
-<li class="mark-good">TLS 1.3 key exchange group: X25519MLKEM768 (<span class="good">recommended</span>)</li>
-<li class="mark-good">2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (<span class="good">recommended</span>)</li>
-<li class="mark-fair">TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (<span class="fair">acceptable</span>; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</li>
-</ul>
-<h2>NON-COMPLIANT FINDINGS</h2>
-<p class="note">Everything the policy classifies as non-compliant, with the reason.</p>
-<ul>
-<li class="mark-bad">Protocol version: TLS 1.2 (no post-quantum key exchange)</li>
-<li class="mark-bad">7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (quantum-vulnerable)</li>
-<li class="mark-bad">5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (quantum-vulnerable)</li>
-<li class="mark-bad">TLS 1.2 DHE group: 2048-bit prime (FFDH-2048: quantum-vulnerable)</li>
-<li class="mark-bad">3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (quantum-vulnerable)</li>
-<li class="mark-bad">6 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512, rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (quantum-vulnerable)</li>
-<li class="mark-bad">TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3)</li>
-<li class="mark-bad">10 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (quantum-vulnerable)</li>
-<li class="mark-bad">4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward secrecy; quantum-vulnerable)</li>
-<li class="mark-bad">4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_128_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)</li>
-<li class="mark-bad">2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_CBC_SHA, TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)</li>
-<li class="mark-bad">Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)</li>
-</ul>
-<h2>PROTOCOL VERSIONS</h2>
-<p class="note">The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
-<table>
-<thead><tr><th scope="col">VERSION</th><th scope="col">OFFERED</th><th scope="col">COMPLIANCE</th></tr></thead>
+<table class="list">
 <tbody>
-<tr><td>TLS 1.3</td><td>yes</td><td><span class="good">recommended</span></td></tr>
-<tr><td>TLS 1.2</td><td>yes</td><td><span class="bad">non-compliant</span> (no post-quantum key exchange)</td></tr>
-<tr><td>TLS 1.1</td><td>no</td><td></td></tr>
-<tr><td>TLS 1.0</td><td>no</td><td></td></tr>
+<tr><td class="ref mark-good">1.1</td><td>Protocol version: TLS 1.3 (<span class="good">recommended</span>)</td></tr>
+<tr><td class="ref mark-good">1.2</td><td>TLS 1.3 key exchange group: X25519MLKEM768 (<span class="good">recommended</span>)</td></tr>
+<tr><td class="ref mark-good">1.3</td><td>2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (<span class="good">recommended</span>)</td></tr>
+<tr><td class="ref mark-fair">1.4</td><td>TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (<span class="fair">acceptable</span>; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
 </tbody>
 </table>
-<h2>KEY EXCHANGE</h2>
+<h2>2. NON-COMPLIANT FINDINGS</h2>
+<p class="note">Everything the policy classifies as non-compliant, with the reason.</p>
+<table class="list">
+<tbody>
+<tr><td class="ref mark-bad">2.1</td><td>Protocol version: TLS 1.2 (no post-quantum key exchange)</td></tr>
+<tr><td class="ref mark-bad">2.2</td><td>7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.3</td><td>5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.4</td><td>TLS 1.2 DHE group: 2048-bit prime (FFDH-2048: quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.5</td><td>3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.6</td><td>6 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512, rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.7</td><td>TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
+<tr><td class="ref mark-bad">2.8</td><td>10 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.9</td><td>4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward secrecy; quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.10</td><td>4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_128_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref mark-bad">2.11</td><td>2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_CBC_SHA, TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref mark-bad">2.12</td><td>Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)</td></tr>
+</tbody>
+</table>
+<h2>3. PROTOCOL VERSIONS</h2>
+<p class="note">The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
+<table>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">VERSION</th><th scope="col">OFFERED</th><th scope="col">COMPLIANCE</th></tr></thead>
+<tbody>
+<tr><td class="ref">3.1</td><td>TLS 1.3</td><td>yes</td><td><span class="good">recommended</span></td></tr>
+<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="bad">non-compliant</span> (no post-quantum key exchange)</td></tr>
+<tr><td class="ref">3.3</td><td>TLS 1.1</td><td>no</td><td></td></tr>
+<tr><td class="ref">3.4</td><td>TLS 1.0</td><td>no</td><td></td></tr>
+</tbody>
+</table>
+<h2>4. KEY EXCHANGE</h2>
 <p class="note">How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.</p>
 <h3>TLS 1.3 groups</h3>
 <p class="note">The server enforces its own order: this is its preference.</p>
 <table>
-<thead><tr><th scope="col">NAME</th><th scope="col">TYPE</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">TYPE</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td>X25519MLKEM768</td><td>hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>
-<tr><td>x25519</td><td>elliptic curve</td><td>0x001D</td><td><span class="bad">non-compliant</span> (X25519: quantum-vulnerable)</td></tr>
-<tr><td>secp256r1 (P-256)</td><td>elliptic curve</td><td>0x0017</td><td><span class="bad">non-compliant</span> (P-256: quantum-vulnerable)</td></tr>
-<tr><td>x448</td><td>elliptic curve</td><td>0x001E</td><td><span class="bad">non-compliant</span> (X448: quantum-vulnerable)</td></tr>
-<tr><td>secp384r1 (P-384)</td><td>elliptic curve</td><td>0x0018</td><td><span class="bad">non-compliant</span> (P-384: quantum-vulnerable)</td></tr>
-<tr><td>secp521r1 (P-521)</td><td>elliptic curve</td><td>0x0019</td><td><span class="bad">non-compliant</span> (P-521: quantum-vulnerable)</td></tr>
-<tr><td>ffdhe2048</td><td>finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="bad">non-compliant</span> (FFDH-2048: quantum-vulnerable)</td></tr>
-<tr><td>ffdhe3072</td><td>finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="bad">non-compliant</span> (FFDH-3072: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>
+<tr><td class="ref">4.2</td><td>x25519</td><td>elliptic curve</td><td>0x001D</td><td><span class="bad">non-compliant</span> (X25519: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.3</td><td>secp256r1 (P-256)</td><td>elliptic curve</td><td>0x0017</td><td><span class="bad">non-compliant</span> (P-256: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.4</td><td>x448</td><td>elliptic curve</td><td>0x001E</td><td><span class="bad">non-compliant</span> (X448: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.5</td><td>secp384r1 (P-384)</td><td>elliptic curve</td><td>0x0018</td><td><span class="bad">non-compliant</span> (P-384: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.6</td><td>secp521r1 (P-521)</td><td>elliptic curve</td><td>0x0019</td><td><span class="bad">non-compliant</span> (P-521: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.7</td><td>ffdhe2048</td><td>finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="bad">non-compliant</span> (FFDH-2048: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.8</td><td>ffdhe3072</td><td>finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="bad">non-compliant</span> (FFDH-3072: quantum-vulnerable)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: ECDHE curves</h3>
-<p class="note">The server follows the client&#39;s order: clavesight offered best to worst.</p>
+<p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
-<thead><tr><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td>x25519</td><td>0x001D</td><td><span class="bad">non-compliant</span> (X25519: quantum-vulnerable)</td></tr>
-<tr><td>x448</td><td>0x001E</td><td><span class="bad">non-compliant</span> (X448: quantum-vulnerable)</td></tr>
-<tr><td>secp256r1 (P-256)</td><td>0x0017</td><td><span class="bad">non-compliant</span> (P-256: quantum-vulnerable)</td></tr>
-<tr><td>secp384r1 (P-384)</td><td>0x0018</td><td><span class="bad">non-compliant</span> (P-384: quantum-vulnerable)</td></tr>
-<tr><td>secp521r1 (P-521)</td><td>0x0019</td><td><span class="bad">non-compliant</span> (P-521: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.9</td><td>x25519</td><td>0x001D</td><td><span class="bad">non-compliant</span> (X25519: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.10</td><td>x448</td><td>0x001E</td><td><span class="bad">non-compliant</span> (X448: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.11</td><td>secp256r1 (P-256)</td><td>0x0017</td><td><span class="bad">non-compliant</span> (P-256: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.12</td><td>secp384r1 (P-384)</td><td>0x0018</td><td><span class="bad">non-compliant</span> (P-384: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.13</td><td>secp521r1 (P-521)</td><td>0x0019</td><td><span class="bad">non-compliant</span> (P-521: quantum-vulnerable)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: DHE prime sizes</h3>
 <table>
-<thead><tr><th scope="col">SIZE</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">SIZE</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td>2048 bits</td><td><span class="bad">non-compliant</span> (FFDH-2048: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.14</td><td>2048 bits</td><td><span class="bad">non-compliant</span> (FFDH-2048: quantum-vulnerable)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: other</h3>
 <table class="details">
 <tr><th scope="row">RSA key transport (no forward secrecy):</th><td>yes</td></tr>
 </table>
-<h2>CIPHER SUITES</h2>
+<h2>5. CIPHER SUITES</h2>
 <p class="note">The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key exchange; in TLS 1.3 only the encryption.</p>
 <h3>TLS 1.3</h3>
-<p class="note">The server follows the client&#39;s order: clavesight offered best to worst.</p>
+<p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
-<thead><tr><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td>TLS_AES_256_GCM_SHA3<wbr>84</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1302</td><td><span class="good">recommended</span></td></tr>
-<tr><td>TLS_CHACHA20_POLY130<wbr>5_SHA256</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1303</td><td><span class="good">recommended</span></td></tr>
-<tr><td>TLS_AES_128_GCM_SHA2<wbr>56</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1301</td><td><span class="fair">acceptable</span> (AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref">5.1</td><td>TLS_AES_256_GCM_SHA3<wbr>84</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1302</td><td><span class="good">recommended</span></td></tr>
+<tr><td class="ref">5.2</td><td>TLS_CHACHA20_POLY130<wbr>5_SHA256</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1303</td><td><span class="good">recommended</span></td></tr>
+<tr><td class="ref">5.3</td><td>TLS_AES_128_GCM_SHA2<wbr>56</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1301</td><td><span class="fair">acceptable</span> (AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2</h3>
-<p class="note">The server follows the client&#39;s order: clavesight offered best to worst.</p>
+<p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
-<thead><tr><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_GCM_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC030</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_ECDHE_RSA_WITH_C<wbr>HACHA20_POLY1305_SHA<wbr>256</td><td>ECDHE</td><td>RSA</td><td>0xCCA8</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_GCM_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC02F</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_DHE_RSA_WITH_AES<wbr>_256_GCM_SHA384</td><td>DHE</td><td>RSA</td><td>0x009F</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_DHE_RSA_WITH_CHA<wbr>CHA20_POLY1305_SHA25<wbr>6</td><td>DHE</td><td>RSA</td><td>0xCCAA</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_DHE_RSA_WITH_AES<wbr>_128_GCM_SHA256</td><td>DHE</td><td>RSA</td><td>0x009E</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_RSA_WITH_AES_256<wbr>_GCM_SHA384</td><td>RSA</td><td>RSA</td><td>0x009D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_RSA_WITH_AES_128<wbr>_GCM_SHA256</td><td>RSA</td><td>RSA</td><td>0x009C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC028</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC027</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x006B</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x0067</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC014</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC013</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0039</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0033</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x0035</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x002F</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.4</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_GCM_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC030</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.5</td><td>TLS_ECDHE_RSA_WITH_C<wbr>HACHA20_POLY1305_SHA<wbr>256</td><td>ECDHE</td><td>RSA</td><td>0xCCA8</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.6</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_GCM_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC02F</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.7</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_GCM_SHA384</td><td>DHE</td><td>RSA</td><td>0x009F</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.8</td><td>TLS_DHE_RSA_WITH_CHA<wbr>CHA20_POLY1305_SHA25<wbr>6</td><td>DHE</td><td>RSA</td><td>0xCCAA</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.9</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_GCM_SHA256</td><td>DHE</td><td>RSA</td><td>0x009E</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.10</td><td>TLS_RSA_WITH_AES_256<wbr>_GCM_SHA384</td><td>RSA</td><td>RSA</td><td>0x009D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.11</td><td>TLS_RSA_WITH_AES_128<wbr>_GCM_SHA256</td><td>RSA</td><td>RSA</td><td>0x009C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.12</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC028</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.13</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC027</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.14</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x006B</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.15</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x0067</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.16</td><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.17</td><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.18</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC014</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.19</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC013</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.20</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0039</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.21</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0033</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.22</td><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x0035</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.23</td><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x002F</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
 </tbody>
 </table>
-<h2>SIGNATURE SCHEMES</h2>
-<p class="note">The algorithms the server can prove its identity with; it can only use one that matches the key in its certificate.</p>
+<h2>6. SIGNATURE SCHEMES</h2>
+<p class="note">The algorithms for proving a server&#39;s identity. A server can only use one that matches the key in its certificate.</p>
 <p class="note">No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents.</p>
 <h3>TLS 1.3</h3>
 <table>
-<thead><tr><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.1</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.2</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.3</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2</h3>
 <table>
-<thead><tr><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
+<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pkcs1_sha256</td><td>0x0401</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pkcs1_sha384</td><td>0x0501</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pkcs1_sha512</td><td>0x0601</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td>rsa_pkcs1_sha224 (legacy)</td><td>0x0301</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
+<tr><td class="ref">6.4</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.5</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.6</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.7</td><td>rsa_pkcs1_sha256</td><td>0x0401</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.8</td><td>rsa_pkcs1_sha384</td><td>0x0501</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.9</td><td>rsa_pkcs1_sha512</td><td>0x0601</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.10</td><td>rsa_pkcs1_sha224 (legacy)</td><td>0x0301</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
 </tbody>
 </table>
-<h2>CERTIFICATES</h2>
+<h2>7. CERTIFICATES</h2>
 <p class="note">The certificates the server sent, and the certificate authorities above each one.</p>
 <h3>Certificate 1</h3>
 <table class="details">
 <tr><th scope="row">Subject:</th><td>CN=server.example.com</td></tr>
 <tr><th scope="row">Issuer:</th><td>CN=server.example.com</td></tr>
 <tr><th scope="row">Host names:</th><td>server.example.com</td></tr>
-<tr><th scope="row">Valid:</th><td>2026-12-16 to 2027-03-16</td></tr>
+<tr><th scope="row">Valid:</th><td>2026-12-19 to 2027-03-19</td></tr>
 <tr><th scope="row">Public key:</th><td>RSA 2048 bits [<span class="bad">non-compliant</span> (RSA: quantum-vulnerable)]</td></tr>
 <tr><th scope="row">Signed with:</th><td>RSA with SHA-256 (self-signed: the signature is not relied on, so not classified)</td></tr>
-<tr><th scope="row">SHA-256:</th><td>e9da4c60e300f139c974e5cf9905d008f8eb2d7bcf1073f35a64c6c69077007d</td></tr>
+<tr><th scope="row">SHA-256:</th><td>5246a99a3cc3b64fbcdc231d4c55c4ead78caba914fe69574e6f390c98cca2f0</td></tr>
 <tr><th scope="row">Issuer found:</th><td>(self-signed)</td></tr>
-<tr><th scope="row">Key identifiers:</th><td>subject d9685e591951401242abcc2d9d19a2f6d54648ab, authority d9685e591951401242abcc2d9d19a2f6d54648ab</td></tr>
+<tr><th scope="row">Key identifiers:</th><td>subject 361fec57adb15c948039dc7ab2db742ab1f140f3, authority 361fec57adb15c948039dc7ab2db742ab1f140f3</td></tr>
 <tr><th scope="row">Trusted:</th><td>no: it does not lead to a certificate authority this machine trusts</td></tr>
 <tr><th scope="row">Seen during:</th><td>TLS 1.2 handshake, RSA authentication; standard connection (TLS 1.3)</td></tr>
 </table>
-<h2>NOTES</h2>
+<h2>8. NOTES</h2>
 <p class="note">Other things the scan found, which may be worth knowing.</p>
-<ul>
-<li>TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.</li>
-<li>The line under each cipher suite list says whether the order is the server&#39;s own preference or only the order clavesight offered them in.</li>
-<li>Only the cipher suites, groups and signature schemes clavesight knows about are tested; anything else the server supports is not shown.</li>
-<li>SSL 2.0 and SSL 3.0 are not tested.</li>
-</ul>
-<h2>PROBLEMS</h2>
+<table class="list">
+<tbody>
+<tr><td class="ref">8.1</td><td>TLS 1.3 signature schemes: the server went on with the handshake when offered each scheme listed. The signature itself is encrypted in TLS 1.3, so it was not verified directly.</td></tr>
+<tr><td class="ref">8.2</td><td>The line under each cipher suite list says whether the order is the server&#39;s own preference or only the order Clavesight offered them in.</td></tr>
+<tr><td class="ref">8.3</td><td>Only the cipher suites, groups and signature schemes Clavesight knows about are tested; anything else the server supports is not shown.</td></tr>
+<tr><td class="ref">8.4</td><td>SSL 2.0 and SSL 3.0 are not tested.</td></tr>
+</tbody>
+</table>
+<h2>9. PROBLEMS</h2>
 <p class="note">What the scan could not do, so the report may be incomplete there.</p>
 <p class="note">(none)</p>
-<h2>HTTPS REQUEST</h2>
+<h2>10. HTTPS REQUEST</h2>
 <p class="note">Whether the web server sends visitors to another address, which may need scanning too.</p>
 <table class="details">
 <tr><th scope="row">Not made:</th><td>no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use -redirect-check on to make it</td></tr>
