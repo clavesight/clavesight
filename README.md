@@ -9,7 +9,8 @@ cryptography. Today these secure most network connections, sign certificates
 and software, and protect the keys to some stored data. Traffic recorded or
 files copied now could be decrypted once such a computer exists. Post-quantum
 algorithms, such as ML-KEM, are designed to resist it. Moving to them takes
-time, and begins with knowing what you have.
+time, and begins with knowing what you have. Clavesight helps you with that
+first step.
 
 ## What it examines
 
