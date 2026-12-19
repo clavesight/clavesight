@@ -65,7 +65,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	}
 	return subject.Summary{
 		Harvest: "exposed (PPTP has no post-quantum key exchange)",
-		Status:  "not yet (no post-quantum key exchange)",
+		Status:  "not yet",
 	}
 }
 

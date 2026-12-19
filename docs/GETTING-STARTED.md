@@ -32,18 +32,19 @@ Scan one server:
 Put your own server's name and port in place of `example.com 443`. Mail,
 database, directory, remote desktop, SSH and VPN ports work too: Clavesight
 usually works out the protocol itself. This is the summary from a real scan of
-a test server on the same computer (`openssl s_server`, a TLS server that does
-not use post-quantum key exchange):
+a test server on the same computer (`openssl s_server`, a TLS server with an
+ordinary certificate):
 
 ```text
 127.0.0.1 port 8443 (HTTPS (TLS))
-  Harvest now, decrypt later: partly protected (X25519MLKEM768; classical key exchange still accepted)
-  Post-quantum status:        not yet (certificate is classical)
+  Harvest now, decrypt later: partly protected (offers X25519MLKEM768; still accepts older key exchange)
+  Certificate:                not post-quantum
+  Overall:                    not yet
 
 Nothing was saved (-save none). To see the full report, scan again with -report text.
 ```
 
-Your own scan prints the same two lines, with your server's name in place of
+Your own scan prints the same three lines, with your server's name in place of
 `127.0.0.1 port 8443`.
 
 Every scan is saved to a file called `clavesight.jsonl` in the folder you are
@@ -57,12 +58,13 @@ nothing.
 Do not worry if your first results look bleak: most servers are in the same
 position today, and the report says what would change each answer.
 
-The summary has two lines. This one is from a server with no post-quantum key exchange:
+The summary has three lines. This one is from a server with no post-quantum key exchange:
 
 ```text
 example.com port 443 (TLS)
   Harvest now, decrypt later: exposed (no post-quantum key exchange)
-  Post-quantum status:        not yet (no post-quantum key exchange)
+  Certificate:                not post-quantum
+  Overall:                    not yet
 ```
 
 **Harvest now, decrypt later:** can traffic recorded today be read once there
@@ -74,10 +76,13 @@ is a large quantum computer?
 | partly protected | it accepts it, but a client can still connect without |
 | exposed | it accepts none |
 
-**Post-quantum status** also looks at certificates and host keys, which prove
-who a server is. Post-quantum certificates are still rare (as of December
-2026), so few servers can be *PQC safe* yet. (*PQC safe* is the report's short
-name for a server that uses post-quantum cryptography in every part.)
+**Certificate** (for SSH, **Host key**) is what proves who a server is:
+*post-quantum*, *not post-quantum*, or *post-quantum and older* if it has both.
+
+**Overall** puts the two together. Post-quantum certificates are still rare (as
+of December 2026), so few servers can be *PQC safe* yet. (*PQC safe* is the
+report's short name for a server that uses post-quantum cryptography in every
+part.)
 
 For the reasons behind them, print the full report by adding `-report text`:
 
@@ -85,7 +90,7 @@ For the reasons behind them, print the full report by adding `-report text`:
 ./clavesight -report text example.com 443
 ```
 
-Below the same two lines, each thing the server accepts is marked
+Below the same three lines, each thing the server accepts is marked
 **recommended**, **acceptable** or **non-compliant**, with the reason. The
 built-in policy judges RSA and elliptic curves as non-compliant, because a
 quantum computer breaks them. If that is too strict for you,

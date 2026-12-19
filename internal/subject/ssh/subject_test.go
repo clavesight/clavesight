@@ -20,9 +20,9 @@ func TestSummary(t *testing.T) {
 		kex             []sshreport.AlgorithmReport
 		harvest, status string
 	}{
-		{"classical only", []sshreport.AlgorithmReport{classical}, "exposed", "not yet (no post-quantum"},
-		{"hybrid and classical", []sshreport.AlgorithmReport{hybrid, classical}, "partly protected", "not yet (host key is classical)"},
-		{"hybrid only", []sshreport.AlgorithmReport{hybrid}, "protected", "not yet (host key is classical)"},
+		{"classical only", []sshreport.AlgorithmReport{classical}, "exposed", "not yet"},
+		{"hybrid and classical", []sshreport.AlgorithmReport{hybrid, classical}, "partly protected", "not yet"},
+		{"hybrid only", []sshreport.AlgorithmReport{hybrid}, "protected", "not yet"},
 		{"nothing read", nil, "unknown", "unknown"},
 	}
 	for _, c := range cases {

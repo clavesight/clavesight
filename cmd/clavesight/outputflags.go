@@ -132,16 +132,22 @@ func briefLine(name string, b output.Brief) string {
 	return fmt.Sprintf("%s: harvest now, decrypt later %s; post-quantum status %s", what, verdictWord(b.Harvest), verdictWord(b.Status))
 }
 
-// writeBrief writes the summary of one scan: its name, and the two summary
-// lines of its report in full.
+// writeBrief writes the summary of one scan: its name, and the summary lines
+// of its report in full.
 func writeBrief(w io.Writer, name string, b output.Brief) {
 	what := name
 	if b.Service != "" {
 		what += " (" + b.Service + ")"
 	}
 	fmt.Fprintln(w, what)
-	fmt.Fprintln(w, "  Harvest now, decrypt later:", b.Harvest)
-	fmt.Fprintln(w, "  Post-quantum status:       ", b.Status)
+	line := func(label, value string) {
+		fmt.Fprintf(w, "  %-27s %s\n", label+":", value)
+	}
+	line("Harvest now, decrypt later", b.Harvest)
+	if b.Certificate != "" {
+		line(b.CertificateLabel, b.Certificate)
+	}
+	line("Overall", b.Status)
 }
 
 // asClient marks a summary as a client's, so that its heading cannot be

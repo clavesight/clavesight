@@ -26,7 +26,8 @@ clavesight example.com 443
 ```text
 example.com port 443 (TLS)
   Harvest now, decrypt later: exposed (no post-quantum key exchange)
-  Post-quantum status:        not yet (no post-quantum key exchange)
+  Certificate:                not post-quantum
+  Overall:                    not yet
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight -from clavesight.jsonl -target example.com:443 -report text
@@ -83,9 +84,9 @@ The verdicts come from your [security policy](POLICIES.md). The report then
 lists versions, key exchange, cipher suites, signature schemes, certificates
 and anything that went wrong.
 
-### The two answers
+### The answers
 
-Every report starts with two lines. **Key exchange** is how two computers agree
+Every report starts with three lines. **Key exchange** is how two computers agree
 their encryption keys.
 
 **Harvest now, decrypt later:** could someone record the traffic today and
@@ -97,23 +98,25 @@ decrypt it with a future quantum computer? Only the key exchange matters here.
 | partly protected | post-quantum is accepted, but so are classical groups or TLS 1.2 |
 | exposed | no post-quantum key exchange |
 
-**Post-quantum status** also looks at the certificate, which proves who the
-server is:
+**Certificate** (for SSH, **Host key**) is what proves who the server is:
+*post-quantum*, *not post-quantum*, *post-quantum and older* if it has both,
+*unknown*, or *not checked* for VPN (IKE) servers.
+
+**Overall** puts the two together:
 
 | Answer | Meaning |
 | --- | --- |
-| PQC safe | protected, a post-quantum certificate, and nothing classical accepted |
-| PQC capable | post-quantum key exchange and certificate are offered; classical ones are still accepted |
-| not yet | something is missing; the brackets say what |
+| PQC safe | protected, a post-quantum certificate, and nothing older accepted |
+| PQC capable | post-quantum key exchange and certificate are offered; older ones are still accepted |
+| not yet | something is missing; the two lines above say what |
 
-Post-quantum certificates (ML-DSA signatures) are still rare, so most servers show *not yet*, as expected. SSH uses a host key instead of a certificate, and no SSH server has a
-post-quantum host key yet.
+Post-quantum certificates (ML-DSA signatures) are still rare, and no SSH server
+has a post-quantum host key yet, so most servers show *not yet*, as expected.
 
 ### Signatures
 
 A server can only sign with the key in its certificate, so the signature
-schemes it accepts depend on that certificate. A sentence under **Signature
-schemes** says whether a post-quantum one was presented.
+schemes it accepts depend on that certificate.
 
 ### Order of preference
 
@@ -141,7 +144,7 @@ own. What matters is whether the server **requires** it:
 | requires ML-KEM and does not allow IKEv1 | protected |
 | offers ML-KEM but does not require it, or this could not be determined | partly protected: a client can use a classical group alone |
 
-The same applies to a VPN client's proposal. The status line says *not
+The same applies to a VPN client's proposal. The overall line says *not
 assessed*, as the scan does not see the key the server signs in with. Results
 saved by v0.4.0 and earlier did not check whether ML-KEM was required, so
 `-from` does not assume it was.
@@ -319,7 +322,7 @@ so Clavesight scans it too.
 | Where | What you see |
 | --- | --- |
 | Full report | a QUIC report after the HTTPS one |
-| The two answers | they cover both. If they differ, the report shows the weaker and names both: `partly protected (TLS protected, QUIC exposed)` |
+| The summary lines | they cover both. If they differ, the report shows the weaker and names both: `partly protected (TLS protected, QUIC exposed)` |
 | [Readiness report](REPORTS.md#post-quantum-readiness-report) | its own line: `www.example.com:443, QUIC on UDP port 443` |
 | [CBOM](CBOM.md) | both, with QUIC named `TLS 1.3 (QUIC on www.example.com UDP port 443)` |
 
@@ -387,7 +390,7 @@ clavesight -targets servers.txt -report html > servers.html
 ```
 
 The page starts with an overview table, in the order of your list, with each
-server's two answers and a link to its report. A server that could not be
+server's answers and a link to its report. A server that could not be
 scanned has a row saying why. `-report markdown` does the same;
 `-report text` prints each report as its scan finishes.
 

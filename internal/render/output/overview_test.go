@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -29,20 +30,25 @@ func TestSummarise(t *testing.T) {
 		report.SignatureSchemes.TLS13 = schemes
 		return report
 	}
+	// A server with TLS 1.2 only, which names no TLS 1.3 signature
+	// schemes: the certificate it sent says what kind it has.
+	old := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}},
+		Certificates: []tlsreport.CertificateReport{{PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}}}}
 	cases := []struct {
-		name            string
-		report          *tlsreport.Report
-		harvest, status string
+		name                         string
+		report                       *tlsreport.Report
+		harvest, certificate, status string
 	}{
-		{"classical only", build([]tlsreport.GroupReport{classicalGroup}, []tlsreport.SchemeReport{classical}, tls13Only), "exposed", "not yet"},
-		{"hybrid with fallbacks, classical certificate", build([]tlsreport.GroupReport{hybrid, classicalGroup}, []tlsreport.SchemeReport{classical}, withTLS12), "partly protected", "not yet (certificate is classical)"},
-		{"hybrid with fallbacks, post-quantum certificate", build([]tlsreport.GroupReport{hybrid, classicalGroup}, []tlsreport.SchemeReport{post, classical}, withTLS12), "partly protected", "PQC capable"},
-		{"nothing classical", build([]tlsreport.GroupReport{hybrid}, []tlsreport.SchemeReport{post}, tls13Only), "protected", "PQC safe"},
+		{"TLS 1.2 only", old, "exposed", "not post-quantum", "not yet"},
+		{"classical only", build([]tlsreport.GroupReport{classicalGroup}, []tlsreport.SchemeReport{classical}, tls13Only), "exposed", "not post-quantum", "not yet"},
+		{"hybrid with fallbacks, classical certificate", build([]tlsreport.GroupReport{hybrid, classicalGroup}, []tlsreport.SchemeReport{classical}, withTLS12), "partly protected", "not post-quantum", "not yet"},
+		{"hybrid with fallbacks, post-quantum certificate", build([]tlsreport.GroupReport{hybrid, classicalGroup}, []tlsreport.SchemeReport{post, classical}, withTLS12), "partly protected", "post-quantum and older", "PQC capable"},
+		{"nothing classical", build([]tlsreport.GroupReport{hybrid}, []tlsreport.SchemeReport{post}, tls13Only), "protected", "post-quantum", "PQC safe"},
 	}
 	for _, c := range cases {
 		got := summarise(c.report)
-		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
-			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
+		if !strings.HasPrefix(got.harvest, c.harvest) || got.certificate != c.certificate || got.status != c.status {
+			t.Errorf("%s: got %q / %q / %q, want %q / %q / %q", c.name, got.harvest, got.certificate, got.status, c.harvest, c.certificate, c.status)
 		}
 	}
 }
@@ -55,8 +61,9 @@ func TestSummaryColours(t *testing.T) {
 		"protected (X25519MLKEM768)":                   `<span class="good">protected</span> (X25519MLKEM768)`,
 		"partly protected (X25519MLKEM768; classical)": `<span class="fair">partly protected</span> (X25519MLKEM768; classical)`,
 		"exposed (no post-quantum key exchange)":       `<span class="bad">exposed</span> (no post-quantum key exchange)`,
-		"not yet (certificate is classical)":           `<span class="fair">not yet</span> (certificate is classical)`,
-		"not yet (no post-quantum key exchange)":       `<span class="bad">not yet</span> (no post-quantum key exchange)`,
+		"post-quantum":                                 `<span class="good">post-quantum</span>`,
+		"not post-quantum":                             `<span class="fair">not post-quantum</span>`,
+		"not checked":                                  `not checked`,
 		"PQC capable (classical still accepted)":       `<span class="good">PQC capable</span> (classical still accepted)`,
 		"unknown":                                      `<span class="unknown">unknown</span>`,
 		"not assessed (the key is not checked)":        `not assessed (the key is not checked)`,
@@ -68,7 +75,20 @@ func TestSummaryColours(t *testing.T) {
 	}
 }
 
-// TestSummariseHost checks the two summary lines for a machine, worked out
+// TestStatusColours checks that "not yet" overall is red only when recorded
+// traffic is exposed.
+func TestStatusColours(t *testing.T) {
+	for harvest, want := range map[string]string{
+		"exposed (no post-quantum key exchange)": `<span class="bad">not yet</span>`,
+		"partly protected (X25519MLKEM768)":      `<span class="fair">not yet</span>`,
+	} {
+		if got := htmlText(statusValue(overview{harvest: harvest, status: "not yet"})); got != want {
+			t.Errorf("with %q: got %q, want %q", harvest, got, want)
+		}
+	}
+}
+
+// TestSummariseHost checks the summary lines for a machine, worked out
 // from its readiness answers.
 func TestSummariseHost(t *testing.T) {
 	yes, partly, no, none := hostreport.ReadyYes, hostreport.ReadyPartly, hostreport.ReadyNo, hostreport.ReadyNone
@@ -80,7 +100,7 @@ func TestSummariseHost(t *testing.T) {
 		{"old report", nil, "unknown", "unknown"},
 		{"nothing found", &hostreport.PQReadiness{TLS: none, SSH: none}, "unknown (no TLS, SSH or VPN software found)", "unknown"},
 		{"all ready, classical certificates", &hostreport.PQReadiness{TLS: yes, SSH: yes, Certificates: no},
-			"protected (TLS ready, SSH ready, VPN none found)", "not yet (certificates are classical)"},
+			"protected (TLS ready, SSH ready, VPN none found)", "not yet"},
 		{"all ready, no certificates", &hostreport.PQReadiness{TLS: yes, SSH: none, Certificates: none},
 			"protected (TLS ready, SSH none found, VPN none found)", "PQC safe"},
 		{"some ready", &hostreport.PQReadiness{TLS: partly, SSH: yes, Certificates: partly},
@@ -90,7 +110,7 @@ func TestSummariseHost(t *testing.T) {
 		{"VPN ready", &hostreport.PQReadiness{TLS: yes, SSH: none, VPN: yes, Certificates: none},
 			"protected (TLS ready, SSH none found, VPN ready)", "PQC safe"},
 		{"none ready", &hostreport.PQReadiness{TLS: no, SSH: no, Certificates: yes},
-			"exposed (TLS not ready, SSH not ready, VPN none found)", "not yet (no post-quantum key exchange)"},
+			"exposed (TLS not ready, SSH not ready, VPN none found)", "not yet"},
 	}
 	for _, c := range cases {
 		got := summariseHost(list.All(), c.readiness)
@@ -116,9 +136,9 @@ func TestSummariseClients(t *testing.T) {
 		harvest, status string
 	}{
 		{"nothing offered", &tlsreport.ClientReport{}, "unknown", "unknown"},
-		{"classical only", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{classicalGroup}, ProtocolVersions: tls13}, "exposed", "not yet (no post-quantum"},
+		{"classical only", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{classicalGroup}, ProtocolVersions: tls13}, "exposed", "not yet"},
 		{"hybrid only, TLS 1.3 only", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybrid}, ProtocolVersions: tls13,
-			SignatureSchemes: []tlsreport.SchemeReport{classical}}, "protected", "not yet (only classical certificates accepted)"},
+			SignatureSchemes: []tlsreport.SchemeReport{classical}}, "protected", "not yet"},
 		{"hybrid, also TLS 1.2", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybrid}, ProtocolVersions: withTLS12,
 			SignatureSchemes: []tlsreport.SchemeReport{post, classical}}, "partly protected", "PQC capable"},
 		{"hybrid and classical", &tlsreport.ClientReport{Groups: []tlsreport.GroupReport{hybrid, classicalGroup}, ProtocolVersions: tls13}, "partly protected", "not yet"},

@@ -7,8 +7,8 @@ package output
 // report after another, and JSON has one document per report.
 //
 // The document starts with a title and an overview table: one row per
-// server or client, with its two summary lines (harvest now, decrypt
-// later; post-quantum status). On the web page each row links down to
+// server or client, with its summary lines (harvest now, decrypt later;
+// certificate or host key; overall). On the web page each row links down to
 // that report. Then come the full reports, one after another, each under
 // a heading that names its server or client. A scan that failed has a
 // row in the table, saying why, and no report.
@@ -86,12 +86,20 @@ func writeCombined(text *document, parts []Part) {
 	if clients {
 		first, second = "CLIENT", "PROTOCOL"
 	}
-	names := []string{first, second, "HARVEST NOW, DECRYPT LATER", "POST-QUANTUM STATUS"}
+	proof := "CERTIFICATE OR HOST KEY"
+	if clients {
+		proof = "CERTIFICATES ACCEPTED"
+	}
+	names := []string{first, second, "HARVEST NOW, DECRYPT LATER", proof, "OVERALL"}
 	var rows [][]string
 	var linked []bool // whether the row has a report to link to
 	for _, part := range parts {
 		name, kind, sum := partSummary(text.subjects, part)
-		rows = append(rows, []string{name, kind, summaryValue(sum.harvest), summaryValue(sum.status)})
+		certificate := "not used"
+		if sum.certificate != "" {
+			certificate = summaryValue(sum.certificate)
+		}
+		rows = append(rows, []string{name, kind, summaryValue(sum.harvest), certificate, statusValue(sum)})
 		linked = append(linked, part.Server != nil || part.Client != nil)
 	}
 	heading(text, "OVERVIEW")
@@ -119,7 +127,7 @@ func writeCombined(text *document, parts []Part) {
 }
 
 // partSummary gives the overview row of a part: its name, its service
-// (servers) or protocol (clients), and its two summary lines.
+// (servers) or protocol (clients), and its summary lines.
 func partSummary(subjects subject.Set, part Part) (name, kind string, sum overview) {
 	switch {
 	case part.Server != nil:
@@ -129,7 +137,7 @@ func partSummary(subjects subject.Set, part Part) (name, kind string, sum overvi
 		client := part.Client.Client
 		return client.IPAddress + " port " + client.Port.String(), clientProtocolText(part.Client), clientSummary(subjects, part.Client)
 	}
-	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", status: "unknown"}
+	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", certificate: "unknown", status: "unknown"}
 }
 
 // serverSummary gives the summary lines of a server's report: those of
@@ -142,8 +150,7 @@ func serverSummary(subjects subject.Set, report *netreport.Server) overview {
 	// The protocols that are subjects give their own.
 	for _, s := range subjects.Servers {
 		if s.Present(report) {
-			summary := s.Summary(report)
-			return overview{harvest: summary.Harvest, status: summary.Status}
+			return asOverview(s.Summary(report))
 		}
 	}
 	return overview{harvest: "unknown", status: "unknown"}
@@ -155,8 +162,7 @@ func clientSummary(subjects subject.Set, report *netreport.Client) overview {
 	// The protocols that are subjects give their own.
 	for _, s := range subjects.Clients {
 		if s.Present(report) {
-			summary := s.Summary(report)
-			return overview{harvest: summary.Harvest, status: summary.Status}
+			return asOverview(s.Summary(report))
 		}
 	}
 	return overview{harvest: "unknown", status: "unknown"}

@@ -29,12 +29,12 @@ For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administra
 The summary at the top tells you where certificates stand:
 
 ```text
-Post-quantum status:        not yet (certificates are classical)
+Certificates:               not post-quantum
 ```
 
-**Classical** means the usual RSA and elliptic curve methods, which a future
-quantum computer could break. Certificates are classical almost everywhere
-today, so this answer says where things stand, not that something is wrong.
+That means the usual RSA and elliptic curve methods, called **classical**, which
+a future quantum computer could break. Certificates are classical almost
+everywhere today, so this answer says where things stand, not that something is wrong.
 
 ## What is found
 

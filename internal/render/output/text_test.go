@@ -432,7 +432,8 @@ func TestHostReportLayout(t *testing.T) {
 	}
 	text := out.String()
 	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS ready, SSH not ready, VPN none found)",
-		"Post-quantum status:         not yet (certificates are classical)",
+		"Certificates:                not post-quantum",
+		"Overall:                     not yet",
 		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
 	last := -1
 	for _, want := range order {
@@ -554,7 +555,7 @@ func TestHostCryptographyFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Post-quantum status:", "DISK SEARCH", "Searched:", "TLS AND SSH SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
+	order := []string{"Policy:", "Overall:", "DISK SEARCH", "Searched:", "TLS AND SSH SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
 		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "recommended", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
 		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.\n", "NAME", "WHAT IT IS",
@@ -870,7 +871,7 @@ func TestWriteTextVNC(t *testing.T) {
 	for _, want := range []string{
 		"VNC protocol version:  RFB 3.8",
 		// The password type is a classical way in, so only partly protected.
-		"Harvest now, decrypt later:  partly protected (X25519MLKEM768; classical key exchange still accepted)",
+		"Harvest now, decrypt later:  partly protected (offers X25519MLKEM768; still accepts older key exchange)",
 		"* Security type: VNC password",
 		"* Certificate key: RSA 2048 bits",
 		"SECURITY TYPES",

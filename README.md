@@ -30,8 +30,9 @@ This excerpt is from the report on a web server that offers a post-quantum key
 exchange but still accepts older methods:
 
 ```text
-Harvest now, decrypt later:  partly protected (X25519MLKEM768; classical key exchange still accepted)
-Post-quantum status:         not yet (certificate is classical)
+Harvest now, decrypt later:  partly protected (offers X25519MLKEM768; still accepts older key exchange)
+Certificate:                 not post-quantum
+Overall:                     not yet
 ...
 NON-COMPLIANT FINDINGS
 ----------------------
@@ -43,8 +44,8 @@ NON-COMPLIANT FINDINGS
   * Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)
 ```
 
-"Harvest now, decrypt later" concerns traffic recorded today. "Post-quantum
-status" also takes the certificate into account.
+"Harvest now, decrypt later" concerns traffic recorded today. "Certificate" is
+what proves who the server is, and "Overall" takes both into account.
 
 Each finding is classed as **recommended**, **acceptable** or **non-compliant**
 according to a [security policy](docs/POLICIES.md), which you can change. The

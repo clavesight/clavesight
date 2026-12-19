@@ -132,11 +132,14 @@ func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
 // so the second line says it was not assessed.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ike := report.IKE
+	summary := func(harvest, status string) subject.Summary {
+		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: "Certificate", Certificate: "not checked"}
+	}
 	if ike.Version == "IKEv1" {
-		return subject.Summary{Harvest: "exposed (IKEv1 has no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+		return summary("exposed (IKEv1 has no post-quantum key exchange)", "not yet")
 	}
 	if ike.Version == "" || len(ike.Proposals) == 0 {
-		return subject.Summary{Harvest: "unknown (no proposals were read)", Status: "unknown"}
+		return summary("unknown (no proposals were read)", "unknown")
 	}
 	names, required := []string{}, true
 	for _, proposal := range ike.Proposals {
@@ -151,14 +154,14 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 		}
 		required = required && requiresPostQuantum(&proposal)
 	}
-	notAssessed := "not assessed (the authentication key is not checked)"
+	const notAssessed = "not assessed"
 	switch {
 	case len(names) == 0:
-		return subject.Summary{Harvest: "exposed (no post-quantum key exchange offered)", Status: "not yet (no post-quantum key exchange)"}
+		return summary("exposed (no post-quantum key exchange offered)", "not yet")
 	case required:
-		return subject.Summary{Harvest: "protected (" + strings.Join(names, ", ") + ")", Status: notAssessed}
+		return summary("protected ("+strings.Join(names, ", ")+")", notAssessed)
 	}
-	return subject.Summary{Harvest: "partly protected (" + strings.Join(names, ", ") + "; optional, so a classical exchange alone is still accepted)", Status: notAssessed}
+	return summary("partly protected ("+strings.Join(names, ", ")+"; optional, so a classical exchange alone is still accepted)", notAssessed)
 }
 
 // Readiness looks for ML-KEM in any of the client's proposals.

@@ -52,7 +52,7 @@ func TestListenCommand(t *testing.T) {
 		wantReport bool
 		printed    []string
 	}{
-		{"one client", 1, formatText, false, []string{"127.0.0.1 port", " (TLS client)\n  Harvest now, decrypt later: partly protected (", "\n  Post-quantum status:        ", "Saved to "}},
+		{"one client", 1, formatText, false, []string{"127.0.0.1 port", " (TLS client)\n  Harvest now, decrypt later: partly protected (", "\n  Certificates accepted:      ", "\n  Overall:                    ", "Saved to "}},
 		{"several clients", 2, formatText, false, []string{" (TLS): harvest now, decrypt later partly protected; post-quantum status ", "Saved to "}},
 		{"one page", 2, formatHTML, true, []string{"<!DOCTYPE html>", "127.0.0.1"}},
 	} {

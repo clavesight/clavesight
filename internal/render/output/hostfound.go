@@ -262,14 +262,14 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 	total := running.Seen + running.Hidden
 	if running.Complete {
 		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running at the time of the scan. "+
-			"TLS software that no process was using is still listed, but is left out of the post-quantum status at the top of the report, "+
+			"TLS software that no process was using is still listed, but is left out of the overall answer at the top of the report, "+
 			"unless no TLS software was in use at all, or programs on the disk need it (\"installed software that does\"): "+
 			"they can be started at any time. The same applies to SSH software.",
 			wording.Count(total, "process")))
 	} else {
 		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running at the time of the scan. "+
 			"Clavesight could not look into the other %d because it was not run as root or administrator. "+
-			"Without them, it cannot tell which software is unused, and to be safe, everything listed counts in the post-quantum status at the top of the report. "+
+			"Without them, it cannot tell which software is unused, and to be safe, everything listed counts in the overall answer at the top of the report. "+
 			"Scan as root or administrator to see every process.",
 			running.Seen, wording.Count(total, "process"), running.Hidden))
 	}

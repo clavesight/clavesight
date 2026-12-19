@@ -98,7 +98,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 		return subject.Summary{Harvest: "unknown (no security types were read)", Status: "unknown"}
 	}
 	if report.TLS == nil {
-		return subject.Summary{Harvest: "exposed (no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+		return subject.Summary{Harvest: "exposed (no post-quantum key exchange)", Status: "not yet"}
 	}
 	otherWays := false
 	for _, t := range report.VNC.SecurityTypes {

@@ -26,8 +26,8 @@ func TestSummary(t *testing.T) {
 		{"required, with IKEv1", accepting(&yes, true), "partly protected (ML-KEM-768 required by IKEv2", "not assessed"},
 		{"optional", accepting(&no, false), "partly protected (ML-KEM-768; optional", "not assessed"},
 		{"not checked", accepting(nil, false), "partly protected (ML-KEM-768; not known", "not assessed"},
-		{"IKEv2 without it", &ikereport.Report{IKEv2Supported: true}, "exposed", "not yet (no post-quantum"},
-		{"IKEv1 only", &ikereport.Report{IKEv1Detected: true}, "exposed", "not yet (no post-quantum"},
+		{"IKEv2 without it", &ikereport.Report{IKEv2Supported: true}, "exposed", "not yet"},
+		{"IKEv1 only", &ikereport.Report{IKEv1Detected: true}, "exposed", "not yet"},
 		{"no answer", &ikereport.Report{}, "unknown", "unknown"},
 	}
 	for _, c := range cases {

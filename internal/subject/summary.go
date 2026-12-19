@@ -6,21 +6,20 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
 
-// Decide turns what a scan found into the two summary lines, for the
-// protocols that offer post-quantum key exchanges: names are the
-// post-quantum key exchanges found (at least one), classicalAccepted says
-// whether classical ones are accepted too, postSig and classicalSig say
-// whether post-quantum and classical signatures are offered, and
-// classicalOnly is what to say when only the signatures hold it back
-// ("certificate is classical").
+// Decide turns what a scan found into the summary lines, for the protocols
+// that offer post-quantum key exchanges: names are the post-quantum key
+// exchanges found (at least one), classicalAccepted says whether classical
+// ones are accepted too, postSig and classicalSig say whether post-quantum
+// and classical signatures are offered, and label names the line about them
+// ("Host key").
 //
 // It is here so that every subject that has such key exchanges (TLS, SSH,
 // IKE) words its summary the same way.
-func Decide(names []string, classicalAccepted, postSig, classicalSig bool, classicalOnly string) Summary {
+func Decide(names []string, classicalAccepted, postSig, classicalSig bool, label string) Summary {
 	list := strings.Join(names, ", ")
-	var result Summary
+	result := Summary{CertificateLabel: label, Certificate: Proof(postSig, classicalSig)}
 	if classicalAccepted {
-		result.Harvest = "partly protected (" + list + "; classical key exchange still accepted)"
+		result.Harvest = "partly protected (offers " + list + "; still accepts older key exchange)"
 	} else {
 		result.Harvest = "protected (" + list + ")"
 	}
@@ -28,11 +27,25 @@ func Decide(names []string, classicalAccepted, postSig, classicalSig bool, class
 	case postSig && !classicalSig && !classicalAccepted:
 		result.Status = "PQC safe"
 	case postSig:
-		result.Status = "PQC capable (classical still accepted)"
+		result.Status = "PQC capable"
 	default:
-		result.Status = "not yet (" + classicalOnly + ")"
+		result.Status = "not yet"
 	}
 	return result
+}
+
+// Proof words the line about certificates or host keys, from the kinds of
+// signature an end can prove itself with.
+func Proof(post, classical bool) string {
+	switch {
+	case post && classical:
+		return "post-quantum and older"
+	case post:
+		return "post-quantum"
+	case classical:
+		return "not post-quantum"
+	}
+	return "unknown"
 }
 
 // IsPostQuantumSignature says whether an algorithm's primitives include a

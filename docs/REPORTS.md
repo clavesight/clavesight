@@ -28,7 +28,8 @@ Clavesight prints a short summary and saves the full result:
 ```text
 example.com port 443 (TLS)
   Harvest now, decrypt later: exposed (no post-quantum key exchange)
-  Post-quantum status:        not yet (no post-quantum key exchange)
+  Certificate:                not post-quantum
+  Overall:                    not yet
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight -from clavesight.jsonl -target example.com:443 -report text

@@ -131,6 +131,15 @@ func checkFieldsCovered(t *testing.T, report reflect.Type, sampled, others map[s
 	}
 }
 
+// noSummary says whether an overview row has no answer about recorded
+// traffic, as a protocol nothing draws would have. Its third cell is that
+// answer; the certificate cell may well be unknown for a report with nothing
+// else in it.
+func noSummary(row string) bool {
+	cells := strings.Split(row, "|")
+	return len(cells) < 4 || strings.TrimSpace(cells[3]) == "❓ **unknown**"
+}
+
 func TestServerProtocolsReachEveryReport(t *testing.T) {
 	for _, sample := range serverSamples {
 		t.Run(sample.field+" "+sample.marker, func(t *testing.T) {
@@ -142,7 +151,7 @@ func TestServerProtocolsReachEveryReport(t *testing.T) {
 
 			// The overview table of a page with several servers: it has
 			// its own list of protocols.
-			if row := overviewRow(t, report); strings.Contains(row, "unknown") {
+			if row := overviewRow(t, report); noSummary(row) {
 				t.Errorf("overview table: no summary: %s", row)
 			}
 
@@ -212,7 +221,7 @@ func TestClientProtocolsReachEveryReport(t *testing.T) {
 
 			checkMarker(t, "text report", sample.marker, clientText(t, emptyClient()), clientText(t, report))
 
-			if row := clientOverviewRow(t, report); strings.Contains(row, "unknown") {
+			if row := clientOverviewRow(t, report); noSummary(row) {
 				t.Errorf("overview table: no summary: %s", row)
 			}
 

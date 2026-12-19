@@ -68,7 +68,8 @@ func TestWriteClientTextTLS(t *testing.T) {
 		"server_name (0), key_share (51)",
 		"client's order of preference",
 		"Harvest now, decrypt later:  protected (X25519MLKEM768)",
-		"Post-quantum status:         not yet (only classical certificates accepted)",
+		"Certificates accepted:       not post-quantum",
+		"Overall:                     not yet",
 	} {
 		if !strings.Contains(output, want) {
 			t.Errorf("output lacks %q:\n%s", want, output)

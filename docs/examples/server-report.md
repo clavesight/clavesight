@@ -8,8 +8,9 @@
 
 - **Server name sent:** server.example.com
 
-- **Harvest now, decrypt later:** ⚠️ partly protected (X25519MLKEM768; classical key exchange still accepted)
-- **Post-quantum status:** ⚠️ not yet (certificate is classical)
+- **Harvest now, decrypt later:** ⚠️ partly protected (offers X25519MLKEM768; still accepts older key exchange)
+- **Certificate:** ⚠️ not post-quantum
+- **Overall:** ⚠️ not yet
 
 ## Compliant findings
 

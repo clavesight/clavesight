@@ -220,51 +220,64 @@ func answerText(answer string) string {
 }
 
 // ---------------------------------------------------------------------------
-// The two summary lines
+// The summary lines
 // ---------------------------------------------------------------------------
 
-// summaryLevel is the level of a summary line's first words. "not yet" is
-// bad when there is no post-quantum key exchange at all, and only fair
-// when the key exchange is fine and the certificate or host key holds it
-// back. "not assessed" has no level.
-func summaryLevel(word, reason string) string {
+// summaryLevel is the level of a summary line's first words. "not
+// assessed" and "not checked" have none.
+func summaryLevel(word string) string {
 	switch word {
-	case "protected", "PQC safe", "PQC capable":
+	case "protected", "PQC safe", "PQC capable", "post-quantum", "post-quantum and older":
 		return levelGood
-	case "partly protected":
+	case "partly protected", "not post-quantum":
 		return levelFair
 	case "exposed":
 		return levelBad
 	case "unknown":
 		return levelUnknown
-	case "not yet":
-		if strings.HasPrefix(reason, "no post-quantum") {
-			return levelBad
-		}
-		return levelFair
 	}
 	return ""
 }
 
-// summaryValue marks the first words of a summary line (everything before
-// the reason in brackets) as a verdict.
-func summaryValue(value string) string {
-	word, reason, _ := strings.Cut(value, " (")
-	level := summaryLevel(word, reason)
+// marked marks the first words of a summary line (everything before the
+// reason in brackets) as a verdict of a level.
+func marked(level, value string) string {
+	word, _, _ := strings.Cut(value, " (")
 	if level == "" {
 		return value
 	}
 	return markVerdict(level, word) + strings.TrimPrefix(value, word)
 }
 
-// summaryLines writes the two summary lines at the top of a report, as a
-// table with no heading.
+// summaryValue marks a summary line with the level of its first words.
+func summaryValue(value string) string {
+	word, _, _ := strings.Cut(value, " (")
+	return marked(summaryLevel(word), value)
+}
+
+// statusValue is summaryValue for the overall line, where "not yet" is bad
+// when there is no post-quantum key exchange at all, and only fair when the
+// key exchange is fine and the certificate or host key holds it back.
+func statusValue(sum overview) string {
+	word, _, _ := strings.Cut(sum.status, " (")
+	if word != "not yet" {
+		return summaryValue(sum.status)
+	}
+	if strings.HasPrefix(sum.harvest, "exposed") {
+		return marked(levelBad, sum.status)
+	}
+	return marked(levelFair, sum.status)
+}
+
+// summaryLines writes the summary lines at the top of a report, as a table
+// with no heading.
 func summaryLines(text *document, sum overview) {
 	fmt.Fprintln(text)
-	table(text, 0, [][]string{
-		{"Harvest now, decrypt later:", summaryValue(sum.harvest)},
-		{"Post-quantum status:", summaryValue(sum.status)},
-	})
+	rows := [][]string{{"Harvest now, decrypt later:", summaryValue(sum.harvest)}}
+	if sum.certificate != "" {
+		rows = append(rows, []string{sum.certificateLabel + ":", summaryValue(sum.certificate)})
+	}
+	table(text, 0, append(rows, []string{"Overall:", statusValue(sum)}))
 }
 
 // ---------------------------------------------------------------------------

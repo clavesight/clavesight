@@ -70,6 +70,11 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	tls := report.TLS
 	names, classicalAccepted := tlsanswer.PostQuantumGroupNames(tls.Groups)
+	const label = "Certificates accepted"
+	post, classical := subject.SignatureKinds(tls.SignatureSchemes)
+	without := func(harvest, status string) subject.Summary {
+		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: label, Certificate: subject.Proof(post, classical)}
+	}
 	for _, version := range tls.ProtocolVersions {
 		if !strings.HasSuffix(version.Version, " 1.3") {
 			classicalAccepted = true // TLS 1.2 and older have no post-quantum key exchange
@@ -77,12 +82,11 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	}
 	if len(names) == 0 {
 		if len(tls.Groups) == 0 && len(tls.ProtocolVersions) == 0 {
-			return subject.Summary{Harvest: "unknown (no key exchange list was read)", Status: "unknown"}
+			return without("unknown (no key exchange list was read)", "unknown")
 		}
-		return subject.Summary{Harvest: "exposed (no post-quantum key exchange offered)", Status: "not yet (no post-quantum key exchange)"}
+		return without("exposed (no post-quantum key exchange offered)", "not yet")
 	}
-	post, classical := subject.SignatureKinds(tls.SignatureSchemes)
-	return subject.Decide(names, classicalAccepted, post, classical, "only classical certificates accepted")
+	return subject.Decide(names, classicalAccepted, post, classical, label)
 }
 
 // Readiness looks for a post-quantum group in what the client offered.

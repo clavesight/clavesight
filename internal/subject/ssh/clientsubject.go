@@ -80,12 +80,6 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 			classicalAccepted = true
 		}
 	}
-	if len(names) == 0 {
-		if len(ssh.KeyExchange) == 0 {
-			return subject.Summary{Harvest: "unknown (no key exchange list was read)", Status: "unknown"}
-		}
-		return subject.Summary{Harvest: "exposed (no post-quantum key exchange offered)", Status: "not yet (no post-quantum key exchange)"}
-	}
 	post, classicalSig := false, false
 	for _, algorithm := range ssh.HostKeyAlgorithms {
 		if subject.IsPostQuantumSignature(algorithm.Primitives) {
@@ -94,7 +88,17 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 			classicalSig = true
 		}
 	}
-	return subject.Decide(names, classicalAccepted, post, classicalSig, "only classical host keys accepted")
+	const label = "Host keys accepted"
+	without := func(harvest, status string) subject.Summary {
+		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: label, Certificate: subject.Proof(post, classicalSig)}
+	}
+	if len(names) == 0 {
+		if len(ssh.KeyExchange) == 0 {
+			return without("unknown (no key exchange list was read)", "unknown")
+		}
+		return without("exposed (no post-quantum key exchange offered)", "not yet")
+	}
+	return subject.Decide(names, classicalAccepted, post, classicalSig, label)
 }
 
 // Readiness answers from the key exchange list the client offered, and

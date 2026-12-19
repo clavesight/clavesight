@@ -10,6 +10,7 @@ package tlsanswer
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
@@ -51,7 +52,7 @@ func anyVersionAccepted(versions []tlsreport.VersionReport) bool {
 	return false
 }
 
-// Summarise works out the two summary lines for a TLS report.
+// Summarise works out the summary lines for a TLS report.
 func Summarise(report *tlsreport.Report) subject.Summary {
 	return SummariseWith(report, false)
 }
@@ -62,7 +63,13 @@ func Summarise(report *tlsreport.Report) subject.Summary {
 // which count as classical key exchange.
 func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
 	names, classicalGroup := PostQuantumGroupNames(report.KeyExchange.TLS13Groups)
-	post, classicalScheme := subject.SignatureKinds(report.SignatureSchemes.TLS13)
+	post, classicalScheme := certificateKinds(report)
+	// The answers for a server without post-quantum key exchange, which
+	// still has a certificate to speak of.
+	without := func(harvest, status string) subject.Summary {
+		return subject.Summary{Harvest: harvest, Status: status,
+			CertificateLabel: certificateLabel, Certificate: subject.Proof(post, classicalScheme)}
+	}
 	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions) || otherWays
 
 	if len(names) == 0 {
@@ -70,19 +77,44 @@ func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
 		// Answer), so the two never disagree.
 		for _, problem := range report.Problems {
 			if strings.Contains(problem, "SCAN STOPPED EARLY") {
-				return subject.Summary{Harvest: "unknown (the scan stopped early)", Status: "unknown"}
+				return without("unknown (the scan stopped early)", "unknown")
 			}
 			if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
-				return subject.Summary{Harvest: "unknown (some offers got no answer)", Status: "unknown"}
+				return without("unknown (some offers got no answer)", "unknown")
 			}
 		}
 		if !anyVersionAccepted(report.ProtocolVersions) {
-			return subject.Summary{Harvest: "unknown (no TLS version was accepted)", Status: "unknown"}
+			return without("unknown (no TLS version was accepted)", "unknown")
 		}
-		return subject.Summary{Harvest: "exposed (no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+		return without("exposed (no post-quantum key exchange)", "not yet")
 	}
 
-	return subject.Decide(names, classicalAccepted, post, classicalScheme, "certificate is classical")
+	return subject.Decide(names, classicalAccepted, post, classicalScheme, certificateLabel)
+}
+
+const certificateLabel = "Certificate"
+
+// certificateKinds says which kinds of certificate a server can prove itself
+// with: from the signature schemes it accepts in TLS 1.3, else in TLS 1.2,
+// else from the keys of the certificates it sent.
+func certificateKinds(report *tlsreport.Report) (post, classical bool) {
+	for _, schemes := range [][]tlsreport.SchemeReport{report.SignatureSchemes.TLS13, report.SignatureSchemes.TLS12} {
+		if post, classical = subject.SignatureKinds(schemes); post || classical {
+			return post, classical
+		}
+	}
+	for _, certificate := range report.Certificates {
+		if subject.IsPostQuantumSignature(keyPrimitives(certificate.PublicKey)) {
+			post = true
+		} else {
+			classical = true
+		}
+	}
+	return post, classical
+}
+
+func keyPrimitives(key certinfo.PublicKeyReport) []string {
+	return certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve)
 }
 
 // WithQUIC combines a web server's summary lines with those of the QUIC
@@ -95,8 +127,8 @@ func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
 // protected only if both are, partly protected if either is protected
 // or partly, exposed if both are exposed (an unknown QUIC answer leaves
 // the TLS one partly standing: "partly protected (TLS protected, QUIC
-// unknown)"). "Post-quantum status" takes the weaker of the two, unknown
-// counting as the weakest, as nothing can be claimed for it.
+// unknown)"). The certificate and overall lines take the weaker of the two,
+// unknown counting as the weakest, as nothing can be claimed for it.
 func WithQUIC(tls, quic subject.Summary) subject.Summary {
 	tlsHarvest, quicHarvest := FirstWord(tls.Harvest), FirstWord(quic.Harvest)
 	tlsStatus, quicStatus := FirstWord(tls.Status), FirstWord(quic.Status)
@@ -120,6 +152,14 @@ func WithQUIC(tls, quic subject.Summary) subject.Summary {
 			weaker = quicStatus
 		}
 		result.Status = weaker + " (TLS " + tlsStatus + ", QUIC " + quicStatus + ")"
+	}
+	if tlsProof, quicProof := FirstWord(tls.Certificate), FirstWord(quic.Certificate); tlsProof != quicProof {
+		rank := map[string]int{"post-quantum": 3, "post-quantum and older": 2, "not post-quantum": 1, "unknown": 0}
+		weaker := tlsProof
+		if rank[quicProof] < rank[tlsProof] {
+			weaker = quicProof
+		}
+		result.Certificate = weaker + " (TLS " + tlsProof + ", QUIC " + quicProof + ")"
 	}
 	return result
 }

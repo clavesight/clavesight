@@ -42,7 +42,7 @@ func (d drawing) NoteAt(indent int, text string)    { noteAt(d.text, indent, tex
 func (d drawing) Bullet(text string)                { bullet(d.text, text) }
 
 func (d drawing) Summary(s subject.Summary) {
-	summaryLines(d.text, overview{harvest: s.Harvest, status: s.Status})
+	summaryLines(d.text, asOverview(s))
 }
 func (d drawing) Findings(v *judgement.Report, problems []string) {
 	writeVerdictFindings(d.text, v, problems)

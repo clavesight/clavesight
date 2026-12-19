@@ -47,7 +47,8 @@ It searches the disks, which can take a few minutes, and prints a summary:
 ```text
 web01 (this machine)
   Harvest now, decrypt later: partly protected (TLS partly, SSH partly, VPN none found)
-  Post-quantum status:        not yet (certificates are classical)
+  Certificates:               not post-quantum
+  Overall:                    not yet
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight -from clavesight.jsonl -target web01 -report text
@@ -156,9 +157,9 @@ inside it.
 
 ## Reading the results
 
-### The two answers
+### The answers
 
-The report starts with two short answers, then explains each one.
+The report starts with three short answers, then explains each one.
 
 **Harvest now, decrypt later:** could someone record this machine's traffic
 today and decrypt it with a future quantum computer?
@@ -172,14 +173,17 @@ today and decrypt it with a future quantum computer?
 Key exchange is how two computers agree their encryption keys. The brackets
 show the answer for TLS, SSH and VPN, or "none found".
 
-**Post-quantum status** also looks at the machine's certificates, which prove
-who it is:
+**Certificates** says what kind the machine's own certificates are, which prove
+who it is: *post-quantum*, *not post-quantum*, *post-quantum and older*, *none
+found* or *unknown*.
+
+**Overall** puts the two together:
 
 | Answer | Meaning |
 | --- | --- |
 | PQC safe | protected, and every certificate is post-quantum, or none was found |
-| PQC capable | some certificates are post-quantum, and classical ones are still in use |
-| not yet | something is missing; the brackets say what |
+| PQC capable | some certificates are post-quantum, and older ones are still in use |
+| not yet | something is missing; the two lines above say what |
 
 ### The full report
 

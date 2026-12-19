@@ -29,8 +29,9 @@ Clavesight prints its answer and stops:
 ```text
 Listening on [::]:8443 for 1 client...
 192.0.2.10 port 49792 (TLS client)
-  Harvest now, decrypt later: partly protected (X25519MLKEM768; classical key exchange still accepted)
-  Post-quantum status:        PQC capable (classical still accepted)
+  Harvest now, decrypt later: partly protected (offers X25519MLKEM768; still accepts older key exchange)
+  Certificates accepted:      post-quantum and older
+  Overall:                    PQC capable
 ```
 
 **Expect the client to report a failed connection.** That is normal: Clavesight reads what the
@@ -109,7 +110,7 @@ of Materials: a standard list of the cryptography you use).
 
 ## Reading the results
 
-Each client gets the same two answers as a server. The server picks from what
+Each client gets the same answers as a server. The server picks from what
 the client offers, so these describe the best and worst the client will accept.
 
 **Harvest now, decrypt later:** could someone record the traffic today and
@@ -126,14 +127,17 @@ two sides agree their encryption keys, decides this.
 A client offering TLS 1.2 is at best "partly protected", as TLS 1.2 has no
 post-quantum key exchange.
 
-**Post-quantum status:** does the client also accept post-quantum
-certificates (TLS) or host keys (SSH), which prove who the server is?
+**Certificates accepted** (for SSH, **Host keys accepted**): which kinds of
+proof will the client take from a server? *Post-quantum*, *not post-quantum*,
+*post-quantum and older*, or *not checked* for VPN (IKE) clients.
+
+**Overall** puts the two together:
 
 | Answer | Meaning |
 | --- | --- |
 | PQC safe | it accepts only post-quantum key exchange and signatures |
-| PQC capable | it accepts post-quantum, and classical too |
-| not yet | something needed is missing; the report says what |
+| PQC capable | it accepts post-quantum, and older ones too |
+| not yet | something needed is missing; the two lines above say what |
 | not assessed | VPN (IKE) clients: the authentication key is not checked |
 | unknown | nothing Clavesight could read |
 

@@ -30,7 +30,7 @@ func TestScanSavesToTheDefaultFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	args, address := scanArgs(t)
 	printed := runNet(t, args...)
-	wantAll(t, "the summary", printed, "Harvest now, decrypt later:", "Post-quantum status:",
+	wantAll(t, "the summary", printed, "Harvest now, decrypt later:", "Certificate:", "Overall:",
 		"Saved to clavesight.jsonl", "-target "+address+" -report text")
 	if strings.Contains(printed, "CLAVESIGHT REPORT") || strings.Contains(printed, "TLS 1.3") {
 		t.Errorf("a plain scan printed the full report:\n%s", printed)

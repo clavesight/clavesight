@@ -117,14 +117,18 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 		}
 	}
 	accepted := strings.Join(names, ", ")
+	// What the server authenticates with is not looked at.
+	summary := func(harvest, status string) subject.Summary {
+		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: "Certificate", Certificate: "not checked"}
+	}
 	harvest := ""
 	switch {
 	case len(names) == 0 && ike.IKEv2Supported:
-		return subject.Summary{Harvest: "exposed (IKEv2 accepts no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+		return summary("exposed (IKEv2 accepts no post-quantum key exchange)", "not yet")
 	case len(names) == 0 && ike.IKEv1Detected:
-		return subject.Summary{Harvest: "exposed (IKEv1 has no post-quantum key exchange)", Status: "not yet (no post-quantum key exchange)"}
+		return summary("exposed (IKEv1 has no post-quantum key exchange)", "not yet")
 	case len(names) == 0:
-		return subject.Summary{Harvest: "unknown (no IKE answer)", Status: "unknown"}
+		return summary("unknown (no IKE answer)", "unknown")
 	case ike.PostQuantumRequired == nil:
 		harvest = "partly protected (" + accepted + "; not known whether it is required)"
 	case !*ike.PostQuantumRequired:
@@ -134,7 +138,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	default:
 		harvest = "protected (" + accepted + " required)"
 	}
-	return subject.Summary{Harvest: harvest, Status: "not assessed (the authentication key is not checked)"}
+	return summary(harvest, "not assessed")
 }
 
 // Readiness answers from the key exchanges the server accepts.
