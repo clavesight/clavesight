@@ -67,6 +67,15 @@ Download one file for your system from the
 [Getting the program](docs/README.md#getting-the-program) says how to check it,
 what to do if Windows or macOS warns you, and how to build it yourself with Go.
 
+On Linux, macOS and FreeBSD, give the file a short name and make it runnable,
+in the folder you downloaded it to:
+
+```sh
+mv clavesight-linux-amd64 clavesight        # use the name of your file
+chmod +x clavesight
+```
+
+On Windows, type `.\clavesight-windows-amd64.exe` in place of `./clavesight`.
 Then:
 
 ```sh

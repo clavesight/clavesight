@@ -73,8 +73,12 @@ later, do not run that file.
 
 ### Make it runnable
 
-On Linux, macOS and FreeBSD, make the file runnable first, for example with
-`chmod +x clavesight-linux-amd64`.
+On Linux, macOS and FreeBSD, give the file a short name and make it runnable:
+
+```sh
+mv clavesight-linux-amd64 clavesight      # use the name of your file
+chmod +x clavesight
+```
 
 ### Windows and macOS warnings
 
