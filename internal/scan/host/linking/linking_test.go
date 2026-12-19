@@ -268,6 +268,42 @@ func TestLinkedBy(t *testing.T) {
 	}
 }
 
+// An application that brings its own libraries and names no folder to find
+// them in, as Firefox does: its copy is the one used.
+func TestLibrariesBeside(t *testing.T) {
+	root := longTempDir(t)
+	lib := filepath.Join(root, "usr/lib")
+	app := filepath.Join(root, "usr/lib/browser")
+	writeELF(t, filepath.Join(lib, "libcrypto.so.3"), false, false, "")
+	writeELF(t, filepath.Join(app, "libcrypto.so.3"), false, false, "")
+	writeELF(t, filepath.Join(app, "libengine.so"), false, false, "", "libcrypto.so.3")
+	// A RUNPATH still comes before the file's own folder.
+	writeELF(t, filepath.Join(root, "opt/path/lib/libcrypto.so.3"), false, false, "")
+	writeELF(t, filepath.Join(root, "opt/path/libcrypto.so.3"), false, false, "")
+	writeELF(t, filepath.Join(root, "opt/path/tool"), true, false, "$ORIGIN/lib", "libcrypto.so.3")
+	// A 32-bit copy beside a 64-bit program cannot be loaded by it.
+	writeELF(t, filepath.Join(root, "opt/other/libcrypto.so.3"), false, true, "")
+	writeELF(t, filepath.Join(root, "opt/other/tool"), true, false, "", "libcrypto.so.3")
+
+	g := New(root, []string{lib}, isCrypto)
+	for _, path := range []string{"usr/lib/browser/libengine.so", "opt/path/tool", "opt/other/tool"} {
+		g.Add(filepath.Join(root, path))
+	}
+	g.Finish()
+
+	for path, want := range map[string][]string{
+		"usr/lib/browser/libcrypto.so.3": {"/usr/lib/browser/libengine.so"},
+		"usr/lib/libcrypto.so.3":         {"/opt/other/tool"},
+		"opt/path/lib/libcrypto.so.3":    {"/opt/path/tool"},
+		"opt/path/libcrypto.so.3":        nil,
+		"opt/other/libcrypto.so.3":       nil,
+	} {
+		if got := slashed(g.LinkedBy(filepath.Join(root, path))); !slices.Equal(got, want) && !(len(got) == 0 && len(want) == 0) {
+			t.Errorf("%s: linked by %q, want %q", path, got, want)
+		}
+	}
+}
+
 func TestWindows(t *testing.T) {
 	root := longTempDir(t)
 	app := filepath.Join(root, "Program Files/App")

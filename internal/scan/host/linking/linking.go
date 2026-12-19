@@ -12,12 +12,22 @@
 // Nothing is run: the files are only read. (The usual tool for this, ldd,
 // can run the program it is asked about, so it is never used.)
 //
+// One step goes beyond the loader's order. A file kept outside the system's
+// library folders is taken to use a copy of a library that lies beside it,
+// even though no list in the file leads there. Applications that bring their
+// own libraries often load them that way: Firefox's launcher opens them by
+// their full paths first, and other applications' start scripts set
+// LD_LIBRARY_PATH. Without this, their copies would look unused, and the
+// system's would be credited instead. A stray copy left beside a file that
+// does use the system's is credited wrongly, which is the rarer mistake.
+//
 // What this cannot see:
 //   - libraries a program opens while it runs (dlopen, LoadLibrary), such
 //     as plugins: only the lists written in the files are read;
 //   - programs with everything built in (Go and Rust programs, usually):
 //     they need no library;
-//   - settings that change the search, such as LD_LIBRARY_PATH or LD_PRELOAD.
+//   - settings that change the search, such as LD_LIBRARY_PATH or LD_PRELOAD,
+//     except for a copy beside the file (above).
 //
 // Two kinds of file start a chain, and are what "linked by" lists:
 //   - programs: an ELF file that names a program loader ("interpreter"),
@@ -254,12 +264,16 @@ func (g *Graph) find(o *object, name string) string {
 	// The order of glibc's and FreeBSD's loaders: RPATH (only if there is
 	// no RUNPATH), RUNPATH, then the system's folders (ld.so.conf and the
 	// defaults). The program's own RPATH, which the loader also tries for
-	// the libraries it loads, is not looked at.
+	// the libraries it loads, is not looked at. The file's own folder is
+	// tried before the system's (see the top of this file).
 	folders := []string{}
 	if len(o.runpath) == 0 {
 		folders = append(folders, g.expand(o, o.rpath)...)
 	}
 	folders = append(folders, g.expand(o, o.runpath)...)
+	if own := filepath.Dir(o.path); !g.inside[key(own)] {
+		folders = append(folders, own)
+	}
 	folders = append(folders, g.folders...)
 	for _, folder := range folders {
 		if found := g.matching(o, filepath.Join(folder, name)); found != "" {

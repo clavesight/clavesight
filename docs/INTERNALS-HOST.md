@@ -78,6 +78,10 @@ finds:
 Every program and library found is also read for the libraries it links
 (see [What is in use](INTERNALS-SERVICES.md#what-is-in-use-and-why-two-checks-are-made)).
 
+A file outside the system's library folders is taken to use a copy of a library
+that lies beside it. Applications such as Firefox bring their own and load them
+in ways the files do not record.
+
 **Libraries whose TLS nothing uses.** After the linking analysis, a copy of
 Botan that programs need is checked for what they take from it: a symbol in
 the namespace `Botan::TLS`. Mbed TLS keeps TLS in a second library, so the
