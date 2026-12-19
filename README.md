@@ -1,26 +1,30 @@
 # Clavesight
 
-**Find the systems that will not be ready for post-quantum cryptography.**
+**Clavesight records the cryptography that your servers, clients and machines
+use, and shows which of them are not ready for post-quantum cryptography.**
 
-Quantum computers will one day break the cryptography that protects today's
-connections, and data recorded now could be decrypted then. Moving to
-post-quantum algorithms such as ML-KEM takes years. The first step is knowing
-which of your servers, clients and machines can make the move.
+A large enough quantum computer would break RSA and elliptic-curve
+cryptography, which protect most connections today. Traffic recorded now could
+be decrypted once such a computer exists. Post-quantum algorithms, such as
+ML-KEM, are designed to resist it. Moving to them takes time, and begins with
+knowing what you have.
 
-Clavesight is a single program that tells you:
+## What it examines
 
-| It scans | With | You see |
+| Subject | Command | What Clavesight reports |
 | --- | --- | --- |
-| **Servers** | `clavesight example.com 443` | the protocols, key exchanges, ciphers, certificates and host keys they accept |
-| **Clients** | `clavesight -listen :8443` | what they offer when they connect |
-| **Machines** | `clavesight host` | their libraries, settings, certificates, services, containers and disk encryption |
+| A server | `clavesight example.com 443` | the protocol versions, key exchanges, ciphers, certificates and host keys it accepts |
+| A client | `clavesight -listen :8443` | what the client offers when it connects |
+| A machine | `clavesight host` | its cryptographic libraries, settings, certificates, keys, services, containers, VPNs and disk encryption |
 
-Each finding is **recommended**, **acceptable** or **non-compliant** against a
-[security policy](docs/POLICIES.md) you can change. The built-in one is
-post-quantum: RSA and elliptic curves are non-compliant, and hybrids with ML-KEM
-are not.
+Servers may use TLS, SSH, QUIC, IPsec, OpenVPN, RDP, VNC and
+[other protocols](docs/PROTOCOLS.md), including those of common databases and
+mail systems.
 
-## What a report looks like
+## Example
+
+This excerpt is from the report on a web server that offers a post-quantum key
+exchange but still accepts older methods:
 
 ```text
 Harvest now, decrypt later:  partly protected (X25519MLKEM768; classical key exchange still accepted)
@@ -30,73 +34,92 @@ NON-COMPLIANT FINDINGS
 ----------------------
   * Protocol version: TLS 1.2 (no post-quantum key exchange)
   * 7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (quantum-vulnerable)
-  * Certificate key: RSA 2048 bits in certificate CN=localhost (RSA: quantum-vulnerable)
+  * Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)
 ```
 
-This is part of a real report. See a [full one](docs/examples/server-report.md),
-or the [web page version](docs/examples/server-report.html) (download it and
-open it in a browser).
+"Harvest now, decrypt later" concerns traffic recorded today. "Post-quantum
+status" also takes the certificate into account.
 
-Scan many servers and machines, and Clavesight turns the results into one
-readiness report for your whole environment:
+Each finding is classed as **recommended**, **acceptable** or **non-compliant**
+according to a [security policy](docs/POLICIES.md), which you can change. The
+built-in policy rejects RSA and elliptic curves used on their own, and accepts
+hybrids that combine them with ML-KEM.
 
-```text
-          NOT READY  PARTLY  UNKNOWN  READY  TOTAL
-Servers   0          0       0        1      1
-Machines  0          0       0        0      0
-Clients   0          0       0        0      0
-```
+You can also read a complete [example report](docs/examples/server-report.md),
+or download the [web page version](docs/examples/server-report.html) and open
+it in a browser.
 
-## Features
+## Many systems
 
-- **Many protocols:** TLS, SSH, QUIC, DTLS, IPsec, OpenVPN, RDP, VNC,
-  databases, mail and more, [usually detected automatically](docs/PROTOCOLS.md).
-- **Reports to suit:** text, Markdown, a web page, JSON, or a
-  [CycloneDX](https://cyclonedx.org/) **CBOM** (Cryptography Bill of
-  Materials), a standard list of your cryptography.
-- **Whole environments:** scan lists of targets or an `nmap` result, keep the
-  history in one file, and label your networks.
-- **Nothing to install:** one program, no database. It runs from a USB stick or
-  a file share on Linux, Windows, macOS and FreeBSD. Machine scans do not yet
-  read macOS libraries and packages.
+Clavesight can scan a list of targets, including one prepared from `nmap`
+results, and keep the findings in one file, labelled by network. From that file
+it produces a readiness report, which shows each system as ready, partly ready,
+not ready or unknown, and gives the reason. Readiness concerns key exchange
+only; certificates and your policy do not affect it.
+
+Reports are available as text, Markdown, web pages, JSON, CSV (readiness only)
+and [CycloneDX](https://cyclonedx.org/) CBOM (Cryptography Bill of Materials),
+a standard inventory format.
+
+## Installing
+
+Clavesight is a single program file, with no database and nothing to install.
+Download the file for your system from the
+[latest release](https://github.com/clavesight/clavesight/releases/latest).
+
+| System | Notes |
+| --- | --- |
+| Linux, Windows, FreeBSD | tested |
+| macOS | builds are provided but have not been tested; machine scans do not read libraries or packages |
+
+[Getting the program](docs/README.md#getting-the-program) explains how to check
+a download, how to respond to warnings from Windows or macOS, and how to build
+Clavesight yourself.
 
 ## Quick start
 
-Download one file for your system from the
-[latest release](https://github.com/clavesight/clavesight/releases/latest).
-[Getting the program](docs/README.md#getting-the-program) says how to check it,
-what to do if Windows or macOS warns you, and how to build it yourself with Go.
-
-On Linux, macOS and FreeBSD, give the file a short name and make it runnable,
-in the folder you downloaded it to:
+On Linux, macOS or FreeBSD, rename the downloaded file and make it executable:
 
 ```sh
 mv clavesight-linux-amd64 clavesight        # use the name of your file
 chmod +x clavesight
 ```
 
-On Windows, type `.\clavesight-windows-amd64.exe` in place of `./clavesight`.
 Then:
 
 ```sh
 ./clavesight example.com 443                # scan a server
-./clavesight host                           # scan this machine
-./clavesight -from clavesight.jsonl         # the readiness report
+sudo ./clavesight host                      # scan this machine
+./clavesight -from clavesight.jsonl         # report on readiness
 ```
+
+On Windows, type `.\clavesight-windows-amd64.exe` in place of `./clavesight`,
+and run the machine scan from an administrator's terminal, without `sudo`.
+
+A machine scan also works without these rights, and states that some things
+could not be seen.
+
+## Before you scan
+
+- **Obtain permission.** A server scan makes many connections, some of them
+  deliberately incomplete. They appear in logs and may trigger an intrusion
+  detection system. Scan only servers that you are allowed to scan.
+- **Protect the reports.** They list the weaknesses of your systems.
+- **Treat an absence with care.** Some servers do not answer plainly, and
+  [a missing result is not a "no"](docs/README.md#a-missing-result-is-not-a-no).
+
+A machine scan changes nothing apart from writing its report files, and makes
+no network connections unless you ask it to with `-probe-services`.
 
 ## Documentation
 
-- [Getting started](docs/GETTING-STARTED.md): your first scans.
-- [User guide](docs/README.md): every guide and option.
-- [Supported protocols](docs/PROTOCOLS.md) and
-  [what has been tested](docs/TESTED.md).
-- [Security](SECURITY.md): how to report a security problem.
-
-## Please scan responsibly
-
-A scan makes many connections to each server, some deliberately incomplete.
-They show in logs and may set off an intrusion detection system. **Scan only
-servers you are allowed to scan.**
+| Guide | Contents |
+| --- | --- |
+| [Getting started](docs/GETTING-STARTED.md) | your first scans |
+| [User guide](docs/README.md) | every guide and option |
+| [Supported protocols](docs/PROTOCOLS.md) | what can be scanned |
+| [What has been tested](docs/TESTED.md) | the products Clavesight has been tried against |
+| [Security](SECURITY.md) | how to report a security problem |
 
 ## Licence
 
