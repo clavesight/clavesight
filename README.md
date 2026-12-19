@@ -1,8 +1,8 @@
 # Clavesight
 
-**Clavesight discovers and inventories the cryptography used across your IT
-infrastructure, giving you visibility of which systems are ready for
-post-quantum cryptography and which are not.**
+**Clavesight inventories the cryptography used across your IT infrastructure,
+giving you visibility of which systems are ready for post-quantum cryptography
+and which are not.**
 
 A large enough quantum computer would break RSA and elliptic-curve
 cryptography, which protect most connections today. Traffic recorded now could
@@ -16,7 +16,7 @@ knowing what you have.
 | --- | --- | --- |
 | A server | `clavesight example.com 443` | the protocol versions, key exchanges, ciphers, certificates and host keys it accepts |
 | A client | `clavesight -listen :8443` | what the client offers when it connects |
-| A machine | `clavesight host` | its cryptographic libraries, settings, certificates, keys, services, containers, VPNs and disk encryption |
+| The machine it runs on | `clavesight host` | its cryptographic libraries, settings, certificates, keys, services, containers, VPNs and disk encryption |
 
 Servers may use TLS, SSH, QUIC, IPsec, OpenVPN, RDP, VNC and
 [other protocols](docs/PROTOCOLS.md), including those of common databases and
