@@ -134,7 +134,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case slices.Contains(library.Capabilities, "ML-KEM"):
 			part.Ready("has ML-KEM" + rustlsProvider(library, ", through "))
 		case len(library.Primitives) > 0:
-			part.NotReady("no ML-KEM"+rustlsProvider(library, ", with "), hostreport.FixSoftware)
+			part.NotReady(noMLKEM(library), hostreport.FixSoftware)
 		default:
 			part.NotKnown("cannot tell" + rustlsProvider(library, ": built "))
 		}
@@ -194,9 +194,24 @@ func builtInName(library hostreport.Library) string {
 	return name
 }
 
+// noMLKEM says why a TLS library built into a program has no ML-KEM. For
+// rustls the reason is the cryptography library the program was built with,
+// whose name alone ("ring") means little to a reader.
+func noMLKEM(library hostreport.Library) string {
+	provider := rustlsProvider(library, "")
+	if version, ring := strings.CutPrefix(provider, "ring "); ring {
+		return "no ML-KEM: built with the ring cryptography library (" + version + "), which has none"
+	}
+	if strings.HasPrefix(provider, "aws-lc-rs ") {
+		// The provider can do ML-KEM; it is rustls that does not offer it.
+		return "no ML-KEM: this version of rustls is too old to offer it"
+	}
+	return "no ML-KEM"
+}
+
 // rustlsProvider gives the part of a rustls copy's description that
 // decides its answer, its cryptography provider, after the words given:
-// ", through aws-lc-rs 1.17.1" or ", with ring 0.17.14". It is "" for
+// ", through aws-lc-rs 1.17.1" or ": built with both ring and aws-lc-rs". It is "" for
 // anything that is not rustls.
 func rustlsProvider(library hostreport.Library, words string) string {
 	provider, found := strings.CutPrefix(library.Description, libfiles.InsideRust+", with ")
