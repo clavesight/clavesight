@@ -5,10 +5,11 @@ giving you visibility of which systems are ready for post-quantum cryptography
 and which are not.**
 
 A large enough quantum computer would break RSA and elliptic-curve
-cryptography, which protect most connections today. Traffic recorded now could
-be decrypted once such a computer exists. Post-quantum algorithms, such as
-ML-KEM, are designed to resist it. Moving to them takes time, and begins with
-knowing what you have.
+cryptography. Today these secure most network connections, sign certificates
+and software, and protect the keys to some stored data. Traffic recorded or
+files copied now could be decrypted once such a computer exists. Post-quantum
+algorithms, such as ML-KEM, are designed to resist it. Moving to them takes
+time, and begins with knowing what you have.
 
 ## What it examines
 
