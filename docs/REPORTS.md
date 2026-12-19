@@ -30,10 +30,13 @@ example.com port 443 (TLS)
   Harvest now, decrypt later: exposed (no post-quantum key exchange)
   Post-quantum status:        not yet (no post-quantum key exchange)
 
-Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.jsonl -target example.com:443 -report text
+Saved to clavesight.jsonl. To read the full report:
+  clavesight -from clavesight.jsonl -target example.com:443 -report text
+or, as a web page:
+  clavesight -from clavesight.jsonl -target example.com:443 -report html
 ```
 
-The results file is the main output: you can make every report from it later, so you never need to scan again just to get another format.
+You can make every report from the results file later, so you never need to scan again for another format.
 With `-targets` or `-listen`, you get one line for each server or client.
 
 ## Choosing the output
@@ -55,8 +58,11 @@ clavesight -report cbom example.com 443 > example.cbom.json
 ```
 
 Reports go to standard output. Progress messages and errors go to standard
-error, so they never end up in a saved report. Capitals are allowed
-(`-report JSON`). Scripts that read the text report need `-report text`.
+error, not into the report. Capitals are allowed (`-report JSON`).
+
+On screen, with no `>` or `|`, a web page or Markdown is saved in the current
+folder instead, such as `example.com-443.html`. Clavesight never
+writes over a file, and only you can read it (also after `sudo`). Scripts that read the text report need `-report text`.
 
 ### Web pages and Markdown
 
@@ -212,9 +218,9 @@ Clavesight makes a **new** file private:
 | Linux, FreeBSD, macOS | its owner only (0600); after `sudo`, that is root |
 | Windows | you, administrators and Windows itself |
 
-It leaves the permissions of an existing file alone. FAT and exFAT drives, such
-as many USB sticks, have no permissions at all. Your shell creates redirected
-reports and `-save -` output, so others may be able to read those.
+It leaves an existing file's permissions alone. FAT and exFAT drives, such as
+many USB sticks, have none. Others may be able to read what your shell creates,
+such as redirected reports.
 
 ### Running as root or administrator
 

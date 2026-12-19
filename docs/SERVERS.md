@@ -17,7 +17,7 @@ time or from a list. If you look after servers, VPN gateways or other network se
 
 ## Quick start
 
-Give a host name or IP address, and a port:
+Give a host name or address, and a port:
 
 ```sh
 clavesight example.com 443
@@ -28,10 +28,13 @@ example.com port 443 (TLS)
   Harvest now, decrypt later: exposed (no post-quantum key exchange)
   Post-quantum status:        not yet (no post-quantum key exchange)
 
-Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.jsonl -target example.com:443 -report text
+Saved to clavesight.jsonl. To read the full report:
+  clavesight -from clavesight.jsonl -target example.com:443 -report text
+or, as a web page:
+  clavesight -from clavesight.jsonl -target example.com:443 -report html
 ```
 
-Please only scan servers you are allowed to scan.
+Only scan servers you are allowed to scan.
 
 ## Scan one server
 
@@ -41,8 +44,8 @@ clavesight [2001:db8::1]:22                 # IPv6 goes in square brackets
 clavesight -report text example.com 443     # print the full report too
 ```
 
-Clavesight works out the [protocol](#protocols) itself. A scan usually takes a
-few seconds and makes 50 to 80 connections to the server.
+Clavesight works out the [protocol](#protocols). A scan usually takes a few
+seconds and 50 to 80 connections.
 
 | Option | What it does |
 | --- | --- |

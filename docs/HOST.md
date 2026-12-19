@@ -49,7 +49,10 @@ web01 (this machine)
   Harvest now, decrypt later: partly protected (TLS partly, SSH partly, VPN none found)
   Post-quantum status:        not yet (certificates are classical)
 
-Saved to clavesight.jsonl. To read the full report: clavesight -from clavesight.jsonl -target web01 -report text
+Saved to clavesight.jsonl. To read the full report:
+  clavesight -from clavesight.jsonl -target web01 -report text
+or, as a web page:
+  clavesight -from clavesight.jsonl -target web01 -report html
 ```
 
 The full report is in the results file. A web page is the easiest to read:
@@ -58,7 +61,8 @@ The full report is in the results file. A web page is the easiest to read:
 clavesight -from clavesight.jsonl -target web01 -report html > web01.html
 ```
 
-This works as an ordinary user. For a more thorough scan,
+This works as an ordinary user, and the summary then says that some things
+could not be seen. For a more thorough scan,
 [run it as administrator](#run-it-as-administrator).
 
 ## Run it as administrator

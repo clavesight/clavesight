@@ -216,7 +216,7 @@ func runScans(o *netOptions, securityPolicy *policy.Policy, origin results.Origi
 	})
 
 	if combine {
-		if err := printCombined(parts, format); err != nil {
+		if err := printCombined(parts, format, "servers"); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			failures++
 		}

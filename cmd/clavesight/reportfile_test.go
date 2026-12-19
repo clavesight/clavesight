@@ -1,0 +1,112 @@
+package main
+
+import (
+	"io"
+	"os"
+	"strings"
+	"testing"
+)
+
+// write sends one report through a reportWriter and gives what reached
+// standard output.
+func write(t *testing.T, format, name, report string) string {
+	t.Helper()
+	return printedBy(t, func() {
+		w := newReportWriter(format, name)
+		if _, err := io.WriteString(w, report); err != nil {
+			t.Error(err)
+		}
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// atScreen makes the reports think that standard output is the screen (or is
+// not) for the rest of the test.
+func atScreen(t *testing.T, screen bool) {
+	old := onScreen
+	onScreen = func() bool { return screen }
+	t.Cleanup(func() { onScreen = old })
+}
+
+func TestReportToFile(t *testing.T) {
+	t.Chdir(t.TempDir())
+	atScreen(t, true)
+
+	for _, report := range []string{"first", "second"} {
+		if printed := write(t, formatHTML, "example.com 443", report); printed != "" {
+			t.Errorf("printed %q as well", printed)
+		}
+	}
+	write(t, formatMarkdown, "web01", "third")
+	// Nothing is written over.
+	for file, want := range map[string]string{"example.com-443.html": "first", "example.com-443-2.html": "second", "web01.md": "third"} {
+		if got, err := os.ReadFile(file); err != nil || string(got) != want {
+			t.Errorf("%s: %q, %v", file, got, err)
+		}
+	}
+
+	// Other formats are read on the screen.
+	for _, format := range []string{formatText, formatJSON, formatCSV, formatCBOM} {
+		if printed := write(t, format, "web01", "report"); printed != "report" {
+			t.Errorf("%s: printed %q", format, printed)
+		}
+	}
+
+	// A redirected report goes where it was sent.
+	atScreen(t, false)
+	if printed := write(t, formatHTML, "web02", "page"); printed != "page" {
+		t.Errorf("redirected: printed %q", printed)
+	}
+	if _, err := os.Stat("web02.html"); !os.IsNotExist(err) {
+		t.Error("redirected: a file was made as well")
+	}
+}
+
+// A report that writes nothing leaves no file.
+func TestEmptyReport(t *testing.T) {
+	t.Chdir(t.TempDir())
+	atScreen(t, true)
+	if err := newReportWriter(formatHTML, "nothing").Close(); err != nil {
+		t.Fatal(err)
+	}
+	if files, _ := os.ReadDir("."); len(files) != 0 {
+		t.Errorf("made %v", files)
+	}
+}
+
+func TestFileName(t *testing.T) {
+	for name, want := range map[string]string{
+		"web01":              "web01",
+		"client 2001:db8::1": "client-2001-db8-1",
+		"../../etc/passwd":   "etc-passwd",
+		`C:\Windows\x`:       "C-Windows-x",
+		"-rf":                "rf",
+		".hidden":            "hidden",
+		"\x1b[31m":           "31m",
+		"":                   "report",
+		"...":                "report",
+	} {
+		if got := fileName(name); got != want {
+			t.Errorf("fileName(%q) = %q, not %q", name, got, want)
+		}
+	}
+	if got := fileName(strings.Repeat("a", 500)); len(got) != 100 {
+		t.Errorf("a long name gives %d characters", len(got))
+	}
+}
+
+func TestHints(t *testing.T) {
+	old := os.Args
+	defer func() { os.Args = old }()
+	os.Args = []string{"./clavesight-linux-amd64"}
+	var out strings.Builder
+	destination{path: "my results.jsonl"}.afterScan(&out, 1, "web01", "")
+	wantAll(t, "hint", out.String(),
+		`  ./clavesight-linux-amd64 -from "my results.jsonl" -target web01 -report text`,
+		`  ./clavesight-linux-amd64 -from "my results.jsonl" -target web01 -report html`)
+	if !strings.Contains(notAdministrator("linux"), "sudo") || strings.Contains(notAdministrator("windows"), "sudo") {
+		t.Error("the advice does not fit the system")
+	}
+}

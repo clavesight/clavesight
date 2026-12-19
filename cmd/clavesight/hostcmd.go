@@ -17,10 +17,12 @@ package main
 // both (formatflag.go).
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strings"
 
@@ -140,7 +142,8 @@ func hostCommand(args []string) int {
 	exitCode := 0
 	notes := dest.messages()
 	if wantReport {
-		err = writeHost(os.Stdout, report, format, *compact)
+		w := newReportWriter(format, report.Machine.HostName)
+		err = errors.Join(writeHost(w, report, format, *compact), w.Close())
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			exitCode = 1
@@ -148,6 +151,9 @@ func hostCommand(args []string) int {
 		notes = stderr // standard output holds the report
 	} else {
 		writeBrief(notes, report.Machine.HostName, output.BriefHost(subjects, report))
+	}
+	if report.Machine.Administrator.IsNo() {
+		fmt.Fprintln(notes, notAdministrator(runtime.GOOS))
 	}
 	if err := dest.save(results.NewHostRecord(report, origin, *site)); err != nil {
 		exitCode = 1
@@ -170,4 +176,14 @@ func pathList(list string) []string {
 		paths = append(paths, path)
 	}
 	return paths
+}
+
+// notAdministrator is what a host scan run without administrator rights says
+// after its summary, so that nobody has to find it out from the report.
+func notAdministrator(system string) string {
+	how := "run the same command with sudo in front"
+	if system == "windows" {
+		how = "run the same command from an administrator prompt"
+	}
+	return "\nSome things could not be seen without administrator rights. For a fuller answer, " + how + "."
 }

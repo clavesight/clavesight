@@ -28,6 +28,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -125,20 +126,23 @@ func netCommand(args []string) {
 	runScans(o, securityPolicy, origin)
 }
 
-// printCombined prints several reports (servers or clients) as one web
-// page (format html) or one Markdown document (format markdown), starting
-// with an overview table.
-func printCombined(parts []output.Part, format string) error {
+// printCombined writes several reports (of servers or clients, as name
+// says) as one web page (format html) or one Markdown document (format
+// markdown), starting with an overview table.
+func printCombined(parts []output.Part, format, name string) error {
+	w := newReportWriter(format, name)
+	write := output.WriteCombinedMarkdown
 	if format == formatHTML {
-		return output.WriteCombinedHTML(subjects, os.Stdout, parts)
+		write = output.WriteCombinedHTML
 	}
-	return output.WriteCombinedMarkdown(subjects, os.Stdout, parts)
+	return errors.Join(write(subjects, w, parts), w.Close())
 }
 
 // printServerReport prints one server report in the chosen format: text,
 // json, cbom, markdown or html.
 func printServerReport(report *netreport.Server, format string, compact bool) error {
-	return writeServer(os.Stdout, report, format, compact)
+	w := newReportWriter(format, report.Target.Host+" "+report.Target.Port.String())
+	return errors.Join(writeServer(w, report, format, compact), w.Close())
 }
 
 // printFromResults reports on the newest results in a results file: the
@@ -173,9 +177,11 @@ func printFromResults(path, site, one, format string, compact bool, securityPoli
 	}
 	fmt.Fprintln(stderr, ".")
 	if one != "" {
-		return printNamedResults(os.Stdout, servers, clients, hosts, one, format, compact, securityPolicy)
+		w := newReportWriter(format, one)
+		return errors.Join(printNamedResults(w, servers, clients, hosts, one, format, compact, securityPolicy), w.Close())
 	}
-	return writeFromResults(os.Stdout, servers, clients, hosts, failed, path, format, compact, securityPolicy)
+	w := newReportWriter(format, "readiness")
+	return errors.Join(writeFromResults(w, servers, clients, hosts, failed, path, format, compact, securityPolicy), w.Close())
 }
 
 // printNamedResults writes the full report of each server, client or machine
@@ -347,8 +353,10 @@ func listen(address string, options listener.Options, format string, compact, wa
 
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
+	lastClient := ""
 	printReport := func(report *netreport.Client) error {
 		printed++
+		lastClient = report.Client.IPAddress
 		if err := dest.save(results.NewClientRecord(report, origin, site)); err != nil {
 			return err
 		}
@@ -365,7 +373,8 @@ func listen(address string, options listener.Options, format string, compact, wa
 		if printed > 1 && format != formatJSON && format != formatCBOM {
 			fmt.Println() // a blank line between text reports
 		}
-		return writeClient(os.Stdout, report, format, compact)
+		w := newReportWriter(format, "client "+report.Client.IPAddress)
+		return errors.Join(writeClient(w, report, format, compact), w.Close())
 	}
 
 	// Open the socket: some clients (IKE, for VPNs) use UDP; the rest TCP.
@@ -396,9 +405,17 @@ func listen(address string, options listener.Options, format string, compact, wa
 	if wantReport {
 		notes = stderr
 	}
+	// Where the results are, and how to read them in full.
+	after := func() {
+		one := ""
+		if printed == 1 {
+			one = lastClient
+		}
+		dest.afterScan(notes, printed, one, site)
+	}
 	if !combine {
 		err := serve()
-		dest.afterListen(notes, printed)
+		after()
 		return err
 	}
 
@@ -419,12 +436,12 @@ func listen(address string, options listener.Options, format string, compact, wa
 		err = nil
 		fmt.Fprintln(stderr, "Stopped.")
 	}
-	defer dest.afterListen(notes, printed)
+	defer after()
 	if len(parts) == 0 {
 		fmt.Fprintln(stderr, "No client connected, so there is nothing to report.")
 		return err
 	}
-	if printErr := printCombined(parts, format); printErr != nil && err == nil {
+	if printErr := printCombined(parts, format, "clients"); printErr != nil && err == nil {
 		err = printErr
 	}
 	return err

@@ -191,7 +191,7 @@ These are the options of the network scan (`clavesight net`, or just
 | Option | What it does |
 | --- | --- |
 | `-save FILE` | the results file (default `clavesight.jsonl`); `none` saves nothing; `-` writes JSON Lines to standard output, and cannot be used with `-report` |
-| `-report FORMAT` | print the full report: `text`, `markdown`, `html`, `json`, `cbom`; with `-from` also `csv` |
+| `-report FORMAT` | print the full report: `text`, `markdown`, `html`, `json`, `cbom`; with `-from` also `csv`. At the screen, `html` and `markdown` are [saved to a file](REPORTS.md#choosing-the-output) |
 | `-compact` | with `json` or `cbom`: one line |
 | `-from FILE` | scan nothing; report on a results file |
 | `-target NAME` | with `-from`: the full report of one server, client or machine |

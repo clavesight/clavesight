@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/results"
@@ -157,29 +158,40 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string) {
 		fmt.Fprintln(w, "\nNothing was saved (-save none). To see the full report, scan again with -report text.")
 		return
 	}
-	read := "clavesight -from " + d.path
+	read := command() + " -from " + quoted(d.path)
 	// A results file made under sudo belongs to root, so reading it needs
 	// sudo too.
 	if os.Geteuid() == 0 && os.Getenv("SUDO_USER") != "" {
 		read = "sudo " + read
 	}
 	if site != "" {
-		read += " -site " + site
+		read += " -site " + quoted(site)
 	}
 	if one != "" {
-		read += " -target " + one
+		read += " -target " + quoted(one)
 	}
-	fmt.Fprintf(w, "\nSaved to %s. To read the full report: %s -report text\n", d.path, read)
+	fmt.Fprintf(w, "\nSaved to %s. To read the full report:\n  %s -report text\nor, as a web page:\n  %s -report html\n", d.path, read, read)
 }
 
-// afterListen is afterScan for listening mode: it says where the clients'
-// reports were saved, and suggests no command.
-func (d destination) afterListen(w io.Writer, saved int) {
-	switch {
-	case saved == 0 || d.stdout:
-	case d.path == "":
-		d.afterScan(w, saved, "", "")
-	default:
-		fmt.Fprintf(w, "\nSaved to %s.\n", d.path)
+// command is how to run Clavesight again, as it was run this time, so that a
+// hint can be copied: a downloaded file is "./clavesight-linux-amd64", say.
+func command() string {
+	name := os.Args[0]
+	if name == "" {
+		return "clavesight"
 	}
+	// PowerShell gives the whole path of a program in the current folder.
+	if folder, err := os.Getwd(); err == nil && filepath.Dir(name) == folder {
+		name = "." + string(filepath.Separator) + filepath.Base(name)
+	}
+	return quoted(name)
+}
+
+// quoted puts quotation marks around a word of a command that has a space in
+// it.
+func quoted(word string) string {
+	if strings.ContainsAny(word, " \t") {
+		return `"` + word + `"`
+	}
+	return word
 }
