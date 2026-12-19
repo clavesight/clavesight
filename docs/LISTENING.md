@@ -102,7 +102,8 @@ If several clients came from that address, such as a browser and an SSH
 client, you get each one's report.
 
 Leave out `-target` for a readiness report: a table of every server, machine
-and client in the file.
+and client in the file. If the file holds only one result, you get its full
+report.
 
 To label the clients with the network they are on, add `-site london`. They
 then appear beside your servers in the environment CBOM (a Cryptography Bill

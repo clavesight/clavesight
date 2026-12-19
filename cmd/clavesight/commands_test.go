@@ -117,5 +117,37 @@ func TestHostCommand(t *testing.T) {
 	if status != 0 || !json.Valid([]byte(report)) {
 		t.Fatalf("exit status %d, printed %.500s", status, report)
 	}
-	wantAll(t, "the saved result", runNet(t, "-from", saved), "MACHINES")
+	// One result is given in full; the formats scripts read do not change.
+	wantAll(t, "the saved result", runNet(t, "-from", saved), "CLAVESIGHT HOST REPORT", "DISK SEARCH")
+	wantAll(t, "the saved result as csv", runNet(t, "-from", saved, "-report", "csv"), "kind,answer,name")
+}
+
+// TestOnlyResult checks when -from gives a result in full without being asked:
+// the file holds that one and nothing else, and the format is one that people
+// read.
+func TestOnlyResult(t *testing.T) {
+	server := results.Record{Kind: results.KindServer}
+	one, two := []results.Record{server}, []results.Record{server, server}
+	for _, c := range []struct {
+		name           string
+		servers, hosts []results.Record
+		failed         []string
+		format         string
+		want           bool
+	}{
+		{"one server", one, nil, nil, formatText, true},
+		{"one machine", nil, one, nil, formatHTML, true},
+		{"Markdown", one, nil, nil, formatMarkdown, true},
+		{"two servers", two, nil, nil, formatText, false},
+		{"a server and a machine", one, one, nil, formatText, false},
+		{"a failed scan too", one, nil, []string{"example.com port 443"}, formatText, false},
+		{"nothing", nil, nil, nil, formatText, false},
+		{"json", one, nil, nil, formatJSON, false},
+		{"csv", one, nil, nil, formatCSV, false},
+		{"cbom", one, nil, nil, formatCBOM, false},
+	} {
+		if _, only := onlyResult(c.servers, nil, c.hosts, c.failed, c.format); only != c.want {
+			t.Errorf("%s: %v, want %v", c.name, only, c.want)
+		}
+	}
 }

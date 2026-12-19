@@ -35,6 +35,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"slices"
 	"sync/atomic"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -149,7 +150,9 @@ func printServerReport(report *netreport.Server, format string, compact bool) er
 // post-quantum readiness report (format text, html, csv, markdown or json), or one
 // environment-wide CBOM (format cbom). site, if given, keeps only the
 // results of that site. one, if given, is the name of a single server,
-// client or machine to give in full instead (see printNamedResults).
+// client or machine to give in full instead (see printNamedResults). A file
+// with a single result is given in full without being asked (see
+// onlyResult).
 func printFromResults(path, site, one, format string, compact bool, securityPolicy *policy.Policy) error {
 	records, warnings, err := results.Read(path)
 	for _, warning := range warnings {
@@ -180,8 +183,52 @@ func printFromResults(path, site, one, format string, compact bool, securityPoli
 		w := newReportWriter(format, one)
 		return errors.Join(printNamedResults(w, servers, clients, hosts, one, format, compact, securityPolicy), w.Close())
 	}
+	if record, only := onlyResult(servers, clients, hosts, failed, format); only {
+		fmt.Fprintln(stderr, "It holds one result, so this is its full report.")
+		judgeRecords(servers, clients, hosts, securityPolicy)
+		w := newReportWriter(format, recordName(record))
+		return errors.Join(writeRecord(w, record, format, compact), w.Close())
+	}
 	w := newReportWriter(format, "readiness")
 	return errors.Join(writeFromResults(w, servers, clients, hosts, failed, path, format, compact, securityPolicy), w.Close())
+}
+
+// onlyResult gives the one result of a file that holds nothing else, when its
+// full report is what a reader would want: a readiness table of one has
+// nothing to compare. A failed scan beside it keeps the table, which says
+// so. Scripts read json, csv and cbom, so those keep one shape whatever the
+// file holds.
+func onlyResult(servers, clients, hosts []results.Record, failed []string, format string) (results.Record, bool) {
+	all := slices.Concat(servers, clients, hosts)
+	read := format == formatText || format == formatHTML || format == formatMarkdown
+	if !read || len(all) != 1 || len(failed) > 0 {
+		return results.Record{}, false
+	}
+	return all[0], true
+}
+
+// recordName names a record's report, for the file it may be saved to, as a
+// scan names it.
+func recordName(record results.Record) string {
+	switch record.Kind {
+	case results.KindServer:
+		return record.Server.Target.Host + " " + record.Server.Target.Port.String()
+	case results.KindClient:
+		return "client " + record.Client.Client.IPAddress
+	}
+	return record.Host.Machine.HostName
+}
+
+// writeRecord writes one record's report in the chosen format, as the scan
+// that made it would.
+func writeRecord(w io.Writer, record results.Record, format string, compact bool) error {
+	switch record.Kind {
+	case results.KindServer:
+		return writeServer(w, record.Server, format, compact)
+	case results.KindClient:
+		return writeClient(w, record.Client, format, compact)
+	}
+	return writeHost(w, record.Host, format, compact)
 }
 
 // printNamedResults writes the full report of each server, client or machine
@@ -234,15 +281,7 @@ func printNamedResults(w io.Writer, servers, clients, hosts []results.Record, na
 		if i > 0 && format != formatJSON {
 			fmt.Fprintln(w) // a blank line between text reports
 		}
-		switch record.Kind {
-		case results.KindServer:
-			err = writeServer(w, record.Server, format, compact)
-		case results.KindClient:
-			err = writeClient(w, record.Client, format, compact)
-		default:
-			err = writeHost(w, record.Host, format, compact)
-		}
-		if err != nil {
+		if err := writeRecord(w, record, format, compact); err != nil {
 			return err
 		}
 	}

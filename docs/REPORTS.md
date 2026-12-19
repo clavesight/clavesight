@@ -293,8 +293,8 @@ clavesight -site london -targets london.txt -save results.jsonl
 clavesight -site leeds  -targets leeds.txt  -save results.jsonl
 ```
 
-Capitals do not matter, but spelling does: `london` and `ldn` are two sites. To
-report on one site only, add `-site NAME` to a `-from` command.
+Spelling matters: `london` and `ldn` are two sites. To report on one, add
+`-site NAME` to a `-from` command.
 
 Clavesight tells machines apart by a machine ID from the operating system. It
 saves only a short hash of it. Cloned virtual machines can share an ID; give
@@ -344,7 +344,7 @@ error lists what the file holds.
 ## Post-quantum readiness report
 
 To see which systems are not ready, report on a results file without
-`-target`:
+`-target` (a single result is given in full, except as `json` or `csv`):
 
 ```sh
 clavesight -from results.jsonl                                  # text, worst first
@@ -361,10 +361,10 @@ Machines  0          0       0        0      0
 Clients   0          0       0        0      0
 ```
 
-It then lists each server, machine and client, using its newest result, with
-the reason. Targets whose latest scan failed are listed as not scanned.
+It then lists each server, machine and client, from its newest result, with
+the reason, and any target whose latest scan failed.
 
-**These reports list your weak systems: treat them as sensitive.**
+**These reports list your weak systems: keep them private.**
 
 ### What "ready" means
 
