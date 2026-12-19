@@ -129,7 +129,7 @@ func briefLine(name string, b output.Brief) string {
 	if b.Service != "" {
 		what += " (" + b.Service + ")"
 	}
-	return fmt.Sprintf("%s: harvest now, decrypt later %s; post-quantum status %s", what, verdictWord(b.Harvest), verdictWord(b.Status))
+	return fmt.Sprintf("%s: harvest now, decrypt later %s; overall %s", what, verdictWord(b.Harvest), verdictWord(b.Status))
 }
 
 // writeBrief writes the summary of one scan: its name, and the summary lines

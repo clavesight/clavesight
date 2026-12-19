@@ -106,7 +106,9 @@ func TestHints(t *testing.T) {
 	wantAll(t, "hint", out.String(),
 		`  ./clavesight-linux-amd64 -from "my results.jsonl" -target web01 -report text`,
 		`  ./clavesight-linux-amd64 -from "my results.jsonl" -target web01 -report html`)
-	if !strings.Contains(notAdministrator("linux"), "sudo") || strings.Contains(notAdministrator("windows"), "sudo") {
-		t.Error("the advice does not fit the system")
+	for system, want := range map[string]string{"linux": "as root.", "freebsd": "as root.", "darwin": "as root.", "windows": "as administrator."} {
+		if got := notAdministrator(system); !strings.HasSuffix(got, want) || strings.Contains(got, "sudo") {
+			t.Errorf("advice on %s: %q", system, got)
+		}
 	}
 }

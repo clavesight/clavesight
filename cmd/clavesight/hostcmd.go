@@ -179,11 +179,12 @@ func pathList(list string) []string {
 }
 
 // notAdministrator is what a host scan run without administrator rights says
-// after its summary, so that nobody has to find it out from the report.
+// after its summary, so that nobody has to find it out from the report. It
+// names the account to use, not a way of becoming it: there are several.
 func notAdministrator(system string) string {
-	how := "run the same command with sudo in front"
+	account, how := "root", "as root"
 	if system == "windows" {
-		how = "run the same command from an administrator prompt"
+		account, how = "administrator", "as administrator"
 	}
-	return "\nSome things could not be seen without administrator rights. For a fuller answer, " + how + "."
+	return "\nSome things could not be seen without " + account + " rights. For a fuller answer, run the same command " + how + "."
 }

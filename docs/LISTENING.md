@@ -51,7 +51,7 @@ clavesight -listen :8443 -count 0       # every client, until Ctrl-C
 Here each client gets one line, so that the list stays easy to scan:
 
 ```text
-192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; post-quantum status PQC capable
+192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; overall PQC capable
 ```
 
 To make one web page with an overview table and then each client's report:
