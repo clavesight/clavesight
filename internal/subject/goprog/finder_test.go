@@ -34,9 +34,9 @@ func TestStacks(t *testing.T) {
 // is, as they are put right in different ways.
 func TestNotReadyReason(t *testing.T) {
 	for _, test := range []struct{ version, reason, fix string }{
-		{"go1.22.1", "built with Go 1.22.1, which has no ML-KEM", hostreport.FixSoftware},
-		{"go1.23.4", "built with Go 1.23.4, which has no ML-KEM", hostreport.FixSoftware},
-		{"go1.25.3 X:boringcrypto", "built with Go 1.25.3, with ML-KEM switched off", hostreport.FixSettings},
+		{"go1.22.1", "built with a Go version that has no ML-KEM", hostreport.FixSoftware},
+		{"go1.23.4", "built with a Go version that has no ML-KEM", hostreport.FixSoftware},
+		{"go1.25.3 X:boringcrypto", "built with ML-KEM switched off", hostreport.FixSettings},
 		{"devel +0123abc", "offers no post-quantum key exchange by default", ""},
 		{"", "offers no post-quantum key exchange by default", ""},
 	} {

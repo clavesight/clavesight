@@ -278,10 +278,9 @@ func noPostQuantum(goVersion string) (reason, fix string) {
 	if !known {
 		return "offers no post-quantum key exchange by default", ""
 	}
-	// The version may be followed by build experiments ("go1.25.3 X:...").
-	release := "Go " + strings.TrimPrefix(strings.Fields(goVersion)[0], "go")
+	// The version itself is not repeated: the part's name already gives it.
 	if minor >= 24 {
-		return "built with " + release + ", with ML-KEM switched off", hostreport.FixSettings
+		return "built with ML-KEM switched off", hostreport.FixSettings
 	}
-	return "built with " + release + ", which has no ML-KEM", hostreport.FixSoftware
+	return "built with a Go version that has no ML-KEM", hostreport.FixSoftware
 }
