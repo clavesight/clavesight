@@ -362,7 +362,14 @@ func listen(address string, options listener.Options, format string, compact, wa
 		}
 		if !wantReport {
 			name := report.Client.IPAddress + " port " + report.Client.Port.String()
-			fmt.Fprintln(dest.messages(), briefLine(name, output.BriefClient(subjects, report)))
+			brief := output.BriefClient(subjects, report)
+			// As for servers: the summary in full when one client was
+			// asked for, and a line each in a list of several.
+			if options.Count == 1 {
+				writeBrief(dest.messages(), name, asClient(brief))
+			} else {
+				fmt.Fprintln(dest.messages(), briefLine(name, brief))
+			}
 			return nil
 		}
 		if combine {

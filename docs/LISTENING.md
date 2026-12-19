@@ -28,7 +28,9 @@ Clavesight prints its answer and stops:
 
 ```text
 Listening on [::]:8443 for 1 client...
-192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; post-quantum status PQC capable
+192.0.2.10 port 49792 (TLS client)
+  Harvest now, decrypt later: partly protected (X25519MLKEM768; classical key exchange still accepted)
+  Post-quantum status:        PQC capable (classical still accepted)
 ```
 
 **Expect the client to report a failed connection.** That is normal: Clavesight reads what the
@@ -43,6 +45,12 @@ press Ctrl-C.
 ```sh
 clavesight -listen :8443 -count 3       # three clients, then stop
 clavesight -listen :8443 -count 0       # every client, until Ctrl-C
+```
+
+Here each client gets one line, so that the list stays easy to scan:
+
+```text
+192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; post-quantum status PQC capable
 ```
 
 To make one web page with an overview table and then each client's report:

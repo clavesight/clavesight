@@ -144,6 +144,17 @@ func writeBrief(w io.Writer, name string, b output.Brief) {
 	fmt.Fprintln(w, "  Post-quantum status:       ", b.Status)
 }
 
+// asClient marks a summary as a client's, so that its heading cannot be
+// taken for a server's: "TLS client", or "TLS client (after SMTP STARTTLS)".
+func asClient(b output.Brief) output.Brief {
+	protocol, rest, more := strings.Cut(b.Service, " (")
+	b.Service = strings.TrimSpace(protocol + " client")
+	if more {
+		b.Service += " (" + rest
+	}
+	return b
+}
+
 // afterScan tells the reader where the results are and how to read them.
 // one is the name that -target takes for the single result of the scan, or
 // "" when there were several results (or none). site is -site, if given.

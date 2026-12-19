@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 )
 
@@ -40,8 +41,9 @@ func connectClients(address string, count int) {
 	}
 }
 
-// Listening mode, from the socket to what is printed and saved: a summary
-// line for each client without -report, and one page for several with it.
+// Listening mode, from the socket to what is printed and saved. Without
+// -report, one client gets the summary a scan of one server gets, and each of
+// several gets a line; with it, several make one page.
 func TestListenCommand(t *testing.T) {
 	for _, c := range []struct {
 		name       string
@@ -50,7 +52,8 @@ func TestListenCommand(t *testing.T) {
 		wantReport bool
 		printed    []string
 	}{
-		{"summary", 1, formatText, false, []string{"127.0.0.1 port", "harvest now, decrypt later", "Saved to "}},
+		{"one client", 1, formatText, false, []string{"127.0.0.1 port", " (TLS client)\n  Harvest now, decrypt later: partly protected (", "\n  Post-quantum status:        ", "Saved to "}},
+		{"several clients", 2, formatText, false, []string{" (TLS): harvest now, decrypt later partly protected; post-quantum status ", "Saved to "}},
 		{"one page", 2, formatHTML, true, []string{"<!DOCTYPE html>", "127.0.0.1"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -70,5 +73,20 @@ func TestListenCommand(t *testing.T) {
 				t.Errorf("saved: %v, %s", err, data)
 			}
 		})
+	}
+}
+
+// The heading of a client's summary says it is a client, whatever was read.
+func TestAsClient(t *testing.T) {
+	for service, want := range map[string]string{
+		"TLS":                             "TLS client",
+		"SSH":                             "SSH client",
+		"TLS (after SMTP STARTTLS)":       "TLS client (after SMTP STARTTLS)",
+		"SMTP STARTTLS (TLS not reached)": "SMTP STARTTLS client (TLS not reached)",
+		"":                                "client",
+	} {
+		if got := asClient(output.Brief{Service: service}).Service; got != want {
+			t.Errorf("asClient(%q) = %q, want %q", service, got, want)
+		}
 	}
 }
