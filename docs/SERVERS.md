@@ -296,17 +296,18 @@ server. Each destination's report appears below the first.
 
 ### When the request is made
 
-A web request can upset other services: some log or print it. By default the
-request is made only on ports where web servers usually listen: 443, 444, 4433,
-4443, 8443, 9443 and 10443.
+Some services log or print a request they did not expect. By default it is made
+only where web servers usually listen: 443, 444, 4433, 4443, 8443, 9443 and
+10443.
 
 ```sh
 clavesight -redirect-check on vpn.example.com 7443    # a portal on an unusual port
 clavesight -redirect-check off -targets servers.txt   # never make the request
 ```
 
-On other ports the report says the request was not made. It is also never made
-by default on ports that normally carry something else (mail, LDAPS, syslog,
+Elsewhere the report says so, but still names a server HTTPS if the handshake
+shows it. The request is never made
+by default on ports that carry something else (mail, LDAPS, syslog,
 MQTT, AMQPS, Redis, MongoDB, SNMP).
 
 ## HTTP/3

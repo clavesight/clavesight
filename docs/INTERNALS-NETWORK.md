@@ -65,7 +65,9 @@ thorough scan.
 - **HTTPS redirects:** on usual web ports one `GET /` request shows where
   users are sent, which may be another server. It is not made on unusual
   ports, because a different kind of service there (a printer, a logging
-  service) might print or keep it.
+  service) might print or keep it. On a port that does not say what the
+  service is, a handshake offers HTTP (ALPN) and sends nothing after it: a
+  server that picks it is named HTTPS.
 
 ---
 
