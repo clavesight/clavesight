@@ -109,9 +109,13 @@ jobs:
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}
+          # Passed as values, not written into the script: a tag's name can
+          # hold characters the shell would act on.
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
         # The notes are written by hand in docs/releases/<tag>.md. If there is
         # no such file for the tag, GitHub makes notes from the pull requests.
         run: |
-          notes="docs/releases/${{ github.ref_name }}.md"
+          notes="docs/releases/${TAG}.md"
           if [ -f "$notes" ]; then source=(--notes-file "$notes"); else source=(--generate-notes); fi
-          gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --title "${{ github.ref_name }}" "${source[@]}"
+          gh release create "$TAG" dist/* --repo "$REPOSITORY" --title "$TAG" "${source[@]}"
