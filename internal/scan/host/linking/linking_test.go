@@ -18,6 +18,13 @@ import (
 // programs have. Only what debug/elf reads is filled in.
 func writeELF(t *testing.T, path string, program, bits32 bool, runpath string, needed ...string) {
 	t.Helper()
+	writeELFImports(t, path, program, bits32, runpath, nil, needed...)
+}
+
+// writeELFImports is writeELF for a file with a table of symbols too: each
+// name in imports is one it takes from a library.
+func writeELFImports(t *testing.T, path string, program, bits32 bool, runpath string, imports []string, needed ...string) {
+	t.Helper()
 	// The strings the dynamic section points at.
 	dynstr := []byte{0}
 	offset := func(text string) uint64 {
@@ -34,8 +41,13 @@ func writeELF(t *testing.T, path string, program, bits32 bool, runpath string, n
 		dynamic = append(dynamic, dyn{uint64(elf.DT_RUNPATH), offset(runpath)})
 	}
 	dynamic = append(dynamic, dyn{uint64(elf.DT_NULL), 0})
+	// The symbol table starts with an empty entry. (64-bit only.)
+	symbols := []elf.Sym64{{}}
+	for _, name := range imports {
+		symbols = append(symbols, elf.Sym64{Name: uint32(offset(name)), Info: elf.ST_INFO(elf.STB_GLOBAL, elf.STT_FUNC)})
+	}
 	interp := []byte("/lib64/ld-linux-x86-64.so.2\x00")
-	shstrtab := []byte("\x00.dynstr\x00.dynamic\x00.shstrtab\x00")
+	shstrtab := []byte("\x00.dynstr\x00.dynamic\x00.shstrtab\x00.dynsym\x00")
 
 	// 32-bit files have smaller fields; both are written from the same
 	// plan.
@@ -60,9 +72,18 @@ func writeELF(t *testing.T, path string, program, bits32 bool, runpath string, n
 	at += len(dynstr)
 	dynamicAt := at
 	at += len(dynamic) * dynEntrySize
+	symbolsAt, symbolsSize := at, 0
+	if imports != nil {
+		symbolsSize = len(symbols) * elf.Sym64Size
+	}
+	at += symbolsSize
 	shstrtabAt := at
 	at += len(shstrtab)
 	sectionsAt := at
+	sectionCount := uint16(4)
+	if imports != nil {
+		sectionCount = 5
+	}
 
 	var out bytes.Buffer
 	ident := [elf.EI_NIDENT]byte{0x7f, 'E', 'L', 'F', byte(elf.ELFCLASS64), byte(elf.ELFDATA2LSB), byte(elf.EV_CURRENT)}
@@ -71,12 +92,12 @@ func writeELF(t *testing.T, path string, program, bits32 bool, runpath string, n
 		binary.Write(&out, order, elf.Header32{Ident: ident, Type: uint16(elf.ET_DYN), Machine: uint16(elf.EM_386),
 			Version: uint32(elf.EV_CURRENT), Phoff: uint32(headerSize * progs), Shoff: uint32(sectionsAt),
 			Ehsize: uint16(headerSize), Phentsize: uint16(progSize), Phnum: uint16(progs),
-			Shentsize: uint16(sectionSize), Shnum: 4, Shstrndx: 3})
+			Shentsize: uint16(sectionSize), Shnum: sectionCount, Shstrndx: 3})
 	} else {
 		binary.Write(&out, order, elf.Header64{Ident: ident, Type: uint16(elf.ET_DYN), Machine: uint16(elf.EM_X86_64),
 			Version: uint32(elf.EV_CURRENT), Phoff: uint64(headerSize * progs), Shoff: uint64(sectionsAt),
 			Ehsize: uint16(headerSize), Phentsize: uint16(progSize), Phnum: uint16(progs),
-			Shentsize: uint16(sectionSize), Shnum: 4, Shstrndx: 3})
+			Shentsize: uint16(sectionSize), Shnum: sectionCount, Shstrndx: 3})
 	}
 	if program {
 		if bits32 {
@@ -94,19 +115,26 @@ func writeELF(t *testing.T, path string, program, bits32 bool, runpath string, n
 			binary.Write(&out, order, [2]uint64{d.tag, d.value})
 		}
 	}
+	if imports != nil {
+		binary.Write(&out, order, symbols)
+	}
 	out.Write(shstrtab)
 	// The sections: none, .dynstr, .dynamic (its strings are section 1),
-	// .shstrtab.
+	// .shstrtab, and .dynsym if there are symbols.
 	type section struct {
 		name, kind, link uint32
 		at, size, entry  int
 	}
-	for _, s := range []section{
+	sections := []section{
 		{},
 		{1, uint32(elf.SHT_STRTAB), 0, dynstrAt, len(dynstr), 0},
 		{9, uint32(elf.SHT_DYNAMIC), 1, dynamicAt, len(dynamic) * dynEntrySize, dynEntrySize},
 		{18, uint32(elf.SHT_STRTAB), 0, shstrtabAt, len(shstrtab), 0},
-	} {
+	}
+	if imports != nil {
+		sections = append(sections, section{28, uint32(elf.SHT_DYNSYM), 1, symbolsAt, symbolsSize, elf.Sym64Size})
+	}
+	for _, s := range sections {
 		if bits32 {
 			binary.Write(&out, order, elf.Section32{Name: s.name, Type: s.kind, Link: s.link, Off: uint32(s.at),
 				Size: uint32(s.size), Entsize: uint32(s.entry)})

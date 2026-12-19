@@ -112,6 +112,18 @@ The best come first: ready, then unknown, then not ready.
 not count towards the answers: building blocks, copies not used for TLS and
 libraries inside Java archives. They are still judged by the policy.
 
+Botan and Mbed TLS hold both ordinary cryptography and TLS, and many programs
+use only the first. KeePassXC, for example, encrypts its database with Botan.
+Clavesight lists such a copy here, so you are not asked to fix a connection that
+does not exist. It does this only when it can show it:
+
+| Library | Shown to be unused for TLS when |
+| --- | --- |
+| Botan | programs need it, and none takes a TLS function from it (Linux and FreeBSD) |
+| Mbed TLS | programs need it, and nothing needs its TLS library, `libmbedtls` |
+
+This needs a search of the whole disk, so `-search-path` turns it off.
+
 **Other non-compliant findings** appear only for a finding that no section
 shows.
 

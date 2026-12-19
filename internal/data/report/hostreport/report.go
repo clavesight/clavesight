@@ -246,6 +246,11 @@ type Library struct {
 	// by 0.6.1 and earlier say it in Description only.
 	NoTLS bool `json:"no_tls"`
 
+	// TLSUnused says that the programs found that need this library use
+	// its cryptography and not its TLS, so it takes no part in the TLS
+	// answer either. False where that was not shown.
+	TLSUnused bool `json:"tls_unused"`
+
 	// LinkedBy are the programs, and modules such as Python's _ssl, that
 	// use this library file, directly or through other libraries, as
 	// their files say (package linking). Libraries opened while a

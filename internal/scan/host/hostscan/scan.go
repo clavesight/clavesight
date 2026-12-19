@@ -124,9 +124,8 @@ func Scan(options Options) *hostreport.Report {
 	if options.root == "/" && len(starts) == 0 {
 		starts, mounted, release = mountContainers(report)
 	}
-	defer func() { release() }()                                                               // also if the scan fails part-way
-	collectDisk(report, found, options.root, starts, options.SkipPaths, options.IncludeCaches) // disksearch.go
-	report.DiskSearch.WholeDisk = len(options.SearchPaths) == 0
+	defer func() { release() }()                                                                                              // also if the scan fails part-way
+	collectDisk(report, found, options.root, starts, options.SkipPaths, options.IncludeCaches, len(options.SearchPaths) == 0) // disksearch.go
 	step("asking the package manager", func() { collectPackages(report) })
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).

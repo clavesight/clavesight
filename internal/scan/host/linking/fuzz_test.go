@@ -22,5 +22,6 @@ func FuzzProgramFile(f *testing.F) {
 		}
 		readELF(file)
 		readPE(file)
+		importedSymbols(file)
 	})
 }

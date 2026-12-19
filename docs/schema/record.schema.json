@@ -1994,6 +1994,10 @@
           "description": "Where this OpenSSL loads its providers from.",
           "type": "string"
         },
+        "tls_unused": {
+          "description": "Whether the programs that need this library use its cryptography and not its TLS. False where that was not shown.",
+          "type": "boolean"
+        },
         "upstream_version": {
           "description": "The version its authors gave it, read from the file.",
           "type": "string"
@@ -2008,7 +2012,8 @@
         "no_tls",
         "not_from_package",
         "package",
-        "primitives"
+        "primitives",
+        "tls_unused"
       ],
       "type": "object"
     },

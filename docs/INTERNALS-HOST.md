@@ -78,6 +78,15 @@ finds:
 Every program and library found is also read for the libraries it links
 (see [What is in use](INTERNALS-SERVICES.md#what-is-in-use-and-why-two-checks-are-made)).
 
+**Libraries whose TLS nothing uses.** After the linking analysis, a copy of
+Botan that programs need is checked for what they take from it: a symbol in
+the namespace `Botan::TLS`. Mbed TLS keeps TLS in a second library, so the
+check is whether anything needs `libmbedtls`. A copy shown to be unused for
+TLS is marked `tls_unused` and takes no part in the answers. Nothing is shown
+where the search was partial, no program was found, or a program's symbols
+could not be read (Windows files, for Botan). A program that loads the library
+while it runs is not seen.
+
 ---
 
 ## Packages

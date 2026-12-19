@@ -110,6 +110,11 @@ func (s *search) Finish() {
 			s.report.Libraries[i].LinkedBy = s.links.LinkedBy(library.Path)
 		}
 	}
+	if search := s.report.DiskSearch; search != nil && search.WholeDisk {
+		for i, library := range s.report.Libraries {
+			s.report.Libraries[i].TLSUnused = s.tlsUnused(library)
+		}
+	}
 	if search := s.report.DiskSearch; search != nil {
 		search.LinkFiles = s.links.Files
 		search.LinkSeconds = time.Since(started).Seconds()

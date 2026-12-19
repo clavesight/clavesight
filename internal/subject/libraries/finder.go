@@ -163,6 +163,9 @@ func (Finder) Others(report *hostreport.Report, counted map[string]bool) []subje
 		if len(about) == 0 {
 			about = append(about, purpose(l.Name))
 		}
+		if l.TLSUnused {
+			about = []string{"the programs that need it use its cryptography, not its TLS"}
+		}
 		others = append(others, subject.OtherLibrary{
 			Name: title(l), About: strings.Join(about, "; "), Where: l.Path, NotFromPackage: l.NotFromPackage,
 			Part: hostreport.PartLibrary, Item: l.Path,

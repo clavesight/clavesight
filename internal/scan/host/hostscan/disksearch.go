@@ -36,7 +36,9 @@ import (
 )
 
 // collectDisk runs the disk search and adds what it finds to the report.
-func collectDisk(report *hostreport.Report, found *collection, root string, starts, exclude []string, includeCaches bool) {
+// wholeDisk says that no folders were asked for, so that starts are all of
+// the machine's.
+func collectDisk(report *hostreport.Report, found *collection, root string, starts, exclude []string, includeCaches, wholeDisk bool) {
 	for _, path := range exclude {
 		if _, err := os.Stat(inRoot(root, path)); errors.Is(err, fs.ErrNotExist) {
 			report.Notes = append(report.Notes, "-skip-path: "+path+" does not exist on this machine.")
@@ -51,6 +53,7 @@ func collectDisk(report *hostreport.Report, found *collection, root string, star
 		Started: summary.Started, Skipped: summary.Skipped,
 		Folders: summary.Folders, Files: summary.Files, Seconds: summary.Seconds,
 		FoldersNotRead: summary.NotRead, NotReadExamples: summary.Examples, ArchivesNotRead: d.archivesNotRead,
+		WholeDisk: wholeDisk, // the finders' closing work, below, asks
 	}
 	for _, search := range d.searches { // the finders' own work after the walk (which programs use each library)
 		guard(report, "the end of the disk search", search.Finish)
