@@ -115,9 +115,15 @@ could not be seen.
 - **Treat an absence with care.** Some servers do not answer plainly, and
   [a missing result is not a "no"](docs/README.md#a-missing-result-is-not-a-no).
 
-Scanning the machine you are on, with `clavesight host`, changes nothing apart
-from writing report files. It makes no network connections, unless you add
-`-probe-services` to have it connect to that machine's own services.
+On the network, the three kinds of scan behave differently:
+
+| Scan | Connections Clavesight makes |
+| --- | --- |
+| A server | to the server you name |
+| A client (`-listen`) | none: it waits for the client to connect |
+| The machine it runs on (`clavesight host`) | none, unless you add `-probe-services`, which connects to that machine's own services |
+
+A scan of the machine changes nothing on it apart from writing report files.
 
 ## Documentation
 
