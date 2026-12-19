@@ -217,6 +217,21 @@ start at any time. SSH server settings and .NET always count.
 On Linux, a library that was updated while programs still use the old copy is
 listed with the programs to **restart**.
 
+### Unused may not mean unused
+
+Running programs show what Clavesight saw happening. "Installed software that
+does" is different: Clavesight works it out from the files on the disk, without
+running anything.
+
+That can go wrong for an application that brings its own libraries and loads
+them in its own way. Its copy may look unused when it is not, or Clavesight may
+credit the system's copy instead. A copy that looks unused does not count
+towards the answer, and a machine can then look more ready than it is.
+
+**Do not delete or ignore a library only because nothing appears to use it.** To
+check, start the application and scan again: the report then shows what it has
+loaded.
+
 ## Limits
 
 - **It is a snapshot.** A nightly job may not be running when you scan.
