@@ -6,7 +6,8 @@
 #   system and keep the builds as downloadable files on the run's page (only
 #   for pull requests and tags, and kept for 3 days).
 # - Every tag that starts with "v" (for example v0.1.0): the same, and then
-#   a GitHub release is made with those builds and a list of their checksums.
+#   a GitHub release is made with those builds and a list of their checksums,
+#   each with a signed record of where it was built (an "attestation").
 #
 # The program has no C code, so every build is made on one Linux machine with
 # CGO_ENABLED=0 (no C library needed: the result runs on any distribution).
@@ -102,7 +103,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # to create the release
+      contents: write       # to create the release
+      id-token: write       # to prove which workflow is asking for a signature
+      attestations: write   # to store the attestations
     steps:
       # For the release notes file.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,6 +115,14 @@ jobs:
           merge-multiple: true
       - name: Checksums
         run: cd dist && sha256sum clavesight-* > SHA256SUMS
+      # A signed record, kept by GitHub, that each of these files was built by
+      # this workflow from this commit. Someone who can only change a
+      # release's files cannot make one. Made before the release, so that
+      # there is never a release without them. docs/README.md says how to
+      # check a file.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}

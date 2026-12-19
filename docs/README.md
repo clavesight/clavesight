@@ -54,13 +54,32 @@ Get the file for your system from the
 | Linux | `sha256sum -c --ignore-missing SHA256SUMS` |
 | macOS | `shasum -a 256 clavesight-darwin-arm64`, and compare with its line |
 
+### Check where it came from
+
+The checksum shows that your download is complete. It cannot show that nobody
+changed the files on the release page, as they could change `SHA256SUMS` too.
+
+From v0.7.0, GitHub also keeps a signed record of each file, saying that
+Clavesight's own build made it from Clavesight's source. To check a file, you
+need [GitHub's `gh` tool](https://cli.github.com/), signed in to a GitHub
+account (`gh auth login`):
+
+```sh
+gh attestation verify clavesight-linux-amd64 --repo clavesight/clavesight
+```
+
+It tells you that verification succeeded. If it fails for a file from v0.7.0 or
+later, do not run that file.
+
+### Make it runnable
+
 On Linux, macOS and FreeBSD, make the file runnable first, for example with
 `chmod +x clavesight-linux-amd64`.
 
 ### Windows and macOS warnings
 
-The programs are not signed, so these systems warn you. Check the checksum
-first, then:
+The programs carry no Microsoft or Apple signature, so these systems warn you.
+Check your download first, then:
 
 - **Windows:** at "Windows protected your PC", choose **More info**, then
   **Run anyway**.
