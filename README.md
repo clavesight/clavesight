@@ -54,13 +54,15 @@ You can also read a complete [example report](docs/examples/server-report.md),
 or download the [web page version](docs/examples/server-report.html) and open
 it in a browser.
 
-## Many systems
+## Reporting on all your systems
 
 Clavesight can scan a list of targets, including one prepared from `nmap`
-results, and keep the findings in one file, labelled by network. From that file
-it produces a readiness report, which shows each system as ready, partly ready,
-not ready or unknown, and gives the reason. Readiness concerns key exchange
-only; certificates and your policy do not affect it.
+results, and keep all the findings in one file. Where separate networks reuse
+the same private addresses, you can name each network with `-site`, so that
+their systems are not confused. From that file it produces a readiness report,
+which shows each system as ready, partly ready, not ready or unknown, and gives
+the reason. Readiness concerns key exchange only; certificates and your policy
+do not affect it.
 
 Reports are available as text, Markdown, web pages, JSON, CSV (readiness only)
 and [CycloneDX](https://cyclonedx.org/) CBOM (Cryptography Bill of Materials),
