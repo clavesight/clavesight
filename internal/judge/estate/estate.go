@@ -391,7 +391,7 @@ func machineItem(harvestNow, answers []subject.MachineAnswer, record results.Rec
 			case hostreport.UseListening, hostreport.UseRunning:
 				reason += " [in use: " + part.UsedBy + "]"
 			case hostreport.UseLinked:
-				reason += " [" + record.Host.Running.Idle() + "; needed by " + part.UsedBy + "]"
+				reason += " [" + record.Host.Running.NoUser() + "; installed software that does: " + part.UsedBy + "]"
 			case hostreport.UseNotSeen:
 				reason += " [on disk, " + record.Host.Running.Idle() + "]"
 			}

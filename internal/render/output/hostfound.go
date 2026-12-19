@@ -220,18 +220,22 @@ func writeOtherLibraries(text *document, others [][]string) {
 
 // usedByText is the IN USE BY cell of one part: the programs running it
 // (and the ports they listen on), or for a library nothing was running,
-// the programs on the disk that need it. "nothing found needs it" is said
-// only when the whole disk was searched for programs. After a scan that
-// could not see every program it says "not seen", not "not running".
+// the installed software that does. "no installed software found that does"
+// is said only when the whole disk was searched for programs. After a scan
+// that could not see every program it says "seen", as it may be in use where
+// the scan could not look.
 func usedByText(part hostreport.PQPart, running *hostreport.RunningPrograms, search *hostreport.DiskSearch) string {
 	switch part.Use {
 	case hostreport.UseLinked:
-		return running.Idle() + "; needed by " + part.UsedBy
+		return running.NoUser() + "; installed software that does: " + part.UsedBy
 	case hostreport.UseNotSeen:
-		if search != nil && search.WholeDisk && search.LinkFiles > 0 && isLibraryPart(part) {
-			return running.Idle() + "; no program found needs it"
+		if !isLibraryPart(part) {
+			return running.Idle() // a program, a folder or settings
 		}
-		return running.Idle()
+		if search != nil && search.WholeDisk && search.LinkFiles > 0 {
+			return running.NoUser() + "; no installed software found that does"
+		}
+		return running.NoUser()
 	}
 	return part.UsedBy
 }
@@ -255,7 +259,7 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 	if running.Complete {
 		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running at the time of the scan. "+
 			"TLS software that no process was using is still listed, but is left out of the post-quantum status at the top of the report, "+
-			"unless no TLS software was in use at all, or programs on the disk need it (\"not running; needed by\"): "+
+			"unless no TLS software was in use at all, or programs on the disk need it (\"installed software that does\"): "+
 			"they can be started at any time. The same applies to SSH software.",
 			wording.Count(total, "process")))
 	} else {

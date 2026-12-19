@@ -25,13 +25,22 @@ type RunningPrograms struct {
 }
 
 // Idle says in words that something was not found running: "not running"
-// when every program could be seen, and otherwise only "not seen", as it
+// when every program could be seen, and otherwise only "not seen running", as it
 // may be running where the scan could not look.
 func (r *RunningPrograms) Idle() string {
 	if r != nil && !r.Complete {
-		return "not seen"
+		return "not seen running"
 	}
 	return "not running"
+}
+
+// NoUser says the same of a library, which does not run itself: the programs
+// that load it do.
+func (r *RunningPrograms) NoUser() string {
+	if r != nil && !r.Complete {
+		return "no running program seen using it"
+	}
+	return "no running program uses it"
 }
 
 // ReplacedLibrary is an updated library whose old copy is still loaded.

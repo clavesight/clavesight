@@ -202,9 +202,10 @@ other machines:
 | --- | --- |
 | program names, "listening on ..." | a program other machines can reach is using it |
 | program names | running programs are using it |
-| not running; needed by ... | nothing is using it now, but programs on the disk would |
-| not running; no program found needs it | nothing found uses it |
-| not seen | no running program was found using it, but the scan could not see everything |
+| no running program uses it; installed software that does: ... | nothing is using it now, but the software named would |
+| no running program uses it; no installed software found that does | nothing found uses it |
+| no running program seen using it; ... | the same, but the scan could not see every program (it was not run as root) |
+| not running, or not seen running | the same, for a program or a setting rather than a library |
 
 When you run as administrator, software that nothing runs or needs does not
 count towards the TLS or SSH answer. An old library left on the disk then does

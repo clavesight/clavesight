@@ -34,8 +34,8 @@ that makes TLS (the encryption behind HTTPS) or SSH connections:
 | Name | Post-quantum | Reason | In use by |
 | --- | --- | --- | --- |
 | OpenSSL 3.5.10 | ready | has ML-KEM | code, gnome-calendar, and others |
-| BoringSSL in chrome | ready | has ML-KEM | not seen |
-| Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | not seen |
+| BoringSSL in chrome | ready | has ML-KEM | not seen running |
+| Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | not seen running |
 
 The full table also shows what each is for, the policy's verdict and where the
 file is.
