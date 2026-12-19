@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -94,5 +95,22 @@ func TestBitLockerCertificateProtector(t *testing.T) {
 		if test.primitive != "" && !strings.Contains(m.Detail, test.primitive) {
 			t.Errorf("%s: the detail does not name the key: %q", test.name, m.Detail)
 		}
+	}
+}
+
+// TestPowerShellLoadsOnlyWindowsModules checks that the module path is set
+// before anything else runs, and that the user's .NET settings are not
+// passed on: either would let a user's file run elevated.
+func TestPowerShellLoadsOnlyWindowsModules(t *testing.T) {
+	first, _, _ := strings.Cut(bitLockerScript, "\n")
+	if want := `$env:PSModulePath = $PSHOME + '\Modules'`; first != want {
+		t.Errorf("the script starts %q, want %q", first, want)
+	}
+
+	got := powerShellEnvironment([]string{"SystemRoot=C:\\Windows", "COR_ENABLE_PROFILING=1",
+		"cor_profiler_path=C:\\evil.dll", "COMPlus_Version=v2", "DOTNET_STARTUP_HOOKS=x",
+		"CORECLR_PROFILER=x", "APPDOMAIN_MANAGER_TYPE=x", "TEMP=C:\\Temp"})
+	if want := []string{"SystemRoot=C:\\Windows", "TEMP=C:\\Temp"}; !slices.Equal(got, want) {
+		t.Errorf("environment %q, want %q", got, want)
 	}
 }

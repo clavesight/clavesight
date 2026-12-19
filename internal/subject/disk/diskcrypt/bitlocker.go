@@ -24,12 +24,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
 // bitLockerScript uses no double quotes, so it passes safely as one
 // argument.
-const bitLockerScript = `$ErrorActionPreference = 'Stop'
+//
+// Its first line must stay first. PowerShell loads a module by itself the
+// first time one of its commands is used, and it looks in the user's own
+// Documents folder before Windows' folder. A program running as the user,
+// without administrator rights, could put a module there that then runs
+// elevated when the user scans as administrator. So only Windows' own
+// modules are looked for. (No command is used to build the path: it would
+// load a module too.)
+const bitLockerScript = `$env:PSModulePath = $PSHOME + '\Modules'
+$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 function ask($volume, $method, $with) { Invoke-CimMethod -InputObject $volume -MethodName $method -Arguments $with }
 try {
@@ -62,6 +72,25 @@ try {
 } catch {
   ConvertTo-Json -InputObject @{failed = [string]$_.Exception.NativeErrorCode; message = [string]$_.Exception.Message} -Compress
 }`
+
+// dotNetSettings are the starts of the names of environment variables that
+// change what the .NET runtime, which PowerShell runs on, loads. A user can
+// set them without administrator rights, and an elevated program is given
+// them too: COR_PROFILER_PATH, for one, names a DLL to load.
+var dotNetSettings = []string{"COR_", "CORECLR_", "COMPLUS_", "DOTNET_", "APPDOMAIN_MANAGER_"}
+
+// powerShellEnvironment gives the environment to run PowerShell in: this
+// program's own, less the dotNetSettings.
+func powerShellEnvironment(environment []string) []string {
+	kept := []string{}
+	for _, entry := range environment {
+		name := strings.ToUpper(entry) // names are not case-sensitive on Windows
+		if !slices.ContainsFunc(dotNetSettings, func(start string) bool { return strings.HasPrefix(name, start) }) {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
+}
 
 // ErrNeedsAdministrator means Windows would not say without administrator
 // rights.
