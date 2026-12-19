@@ -216,6 +216,24 @@ It leaves the permissions of an existing file alone. FAT and exFAT drives, such
 as many USB sticks, have no permissions at all. Your shell creates redirected
 reports and `-save -` output, so others may be able to read those.
 
+### Running as root or administrator
+
+In a folder other people can write to, someone could set a trap under the
+results file's name before you scan. So when you run Clavesight with `sudo`, as
+root, or as an elevated administrator, it does not add to a file that:
+
+| The file | Why it is refused |
+| --- | --- |
+| is a link | it could lead to any file on the machine |
+| has a second name (a hard link) | the same |
+| belongs to another user | they could read your results |
+
+Your own file is fine, including under `sudo` or `doas`. On Windows,
+Administrators and Windows itself may own it too.
+
+If Clavesight refuses a file, it says why before it scans. Choose another file
+with `-save FILE`, or change the file's owner.
+
 ### What is in it
 
 The file is "JSON Lines": one complete JSON record on each line, so jq,

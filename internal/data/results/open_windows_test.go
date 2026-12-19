@@ -1,6 +1,7 @@
 package results
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,5 +66,67 @@ func TestExistingResultsFileKeepsItsPermissions(t *testing.T) {
 	file.Close()
 	if after := permissions(t, path); after != before {
 		t.Errorf("permissions changed from %s to %s", before, after)
+	}
+}
+
+// TestGuardedOpen checks what an elevated run does with a file that is
+// already there.
+func TestGuardedOpen(t *testing.T) {
+	folder := t.TempDir()
+	at := func(name string) string { return filepath.Join(folder, name) }
+	for _, name := range []string{"own", "target", "twice"} {
+		if err := os.WriteFile(at(name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	owners, err := trustedOwners()
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := func(name string, owners []*windows.SID, want error) {
+		t.Helper()
+		file, err := openGuarded(at(name), owners)
+		if err == nil {
+			file.Close()
+		}
+		if !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", name, err, want)
+		}
+	}
+
+	file, err := openGuarded(at("own"), owners)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString("one\n"); err != nil {
+		t.Error(err)
+	}
+	file.Close()
+
+	nobody, err := windows.CreateWellKnownSid(windows.WinNullSid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused("own", []*windows.SID{nobody}, errOwner)
+
+	if err := os.Link(at("twice"), at("second")); err != nil {
+		t.Fatal(err)
+	}
+	refused("second", owners, errSecondName)
+
+	// Making a symbolic link needs a right an ordinary user may not have.
+	if err := os.Symlink(at("target"), at("link")); err != nil {
+		t.Skip("cannot make a symbolic link:", err)
+	}
+	refused("link", owners, errLink)
+	if err := os.Symlink(at("made"), at("dangling")); err != nil {
+		t.Fatal(err)
+	}
+	refused("dangling", owners, errLink)
+	if file, err := openForAppend(at("dangling")); err == nil {
+		file.Close()
+	}
+	if _, err := os.Lstat(at("made")); err == nil {
+		t.Error("the target of a link was created")
 	}
 }
