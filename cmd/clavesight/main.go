@@ -500,6 +500,8 @@ func printUsage() {
 	fmt.Fprintln(stderr, "       clavesight nmap-to-list file.xml > targets.txt   (nmap's output into a list for -targets; scans nothing)")
 	fmt.Fprintln(stderr, "       clavesight -version                           (which version this is)")
 	fmt.Fprintln(stderr)
+	fmt.Fprintln(stderr, "Flags may also go after the host and port.")
+	fmt.Fprintln(stderr)
 	fmt.Fprintln(stderr, "Flags for the network scan (\"net\" may be left out):")
 	flag.PrintDefaults()
 }

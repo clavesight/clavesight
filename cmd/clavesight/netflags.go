@@ -87,11 +87,31 @@ func parseNetFlags(args []string) *netOptions {
 	if err := checkRetiredFlags(args); err != nil {
 		usageError(err)
 	}
-	flag.CommandLine.Parse(args)
-	o.args = flag.Args()
+	// flag.CommandLine stops the program itself on a mistake.
+	o.args, _ = parseAnywhere(flag.CommandLine, args)
 	o.saveGiven = flagsGiven(flag.CommandLine)["save"]
 	o.save = chooseDestination(o.saveTyped, o.saveGiven)
 	return o
+}
+
+// parseAnywhere parses args, letting flags come before, between or after the
+// other words ("example.com 443 -report html"), as most programs do, and
+// returns those words. The flag package alone stops at the first of them. A
+// "--" still ends the flags: everything after it is a word.
+func parseAnywhere(flags *flag.FlagSet, args []string) (words []string, err error) {
+	for {
+		if err := flags.Parse(args); err != nil {
+			return nil, err
+		}
+		rest := flags.Args()
+		if used := len(args) - len(rest); used > 0 && args[used-1] == "--" {
+			return append(words, rest...), nil
+		}
+		if len(rest) == 0 {
+			return words, nil
+		}
+		words, args = append(words, rest[0]), rest[1:]
+	}
 }
 
 // checkChoices stops the program, with exit code 2, on flags that are wrong

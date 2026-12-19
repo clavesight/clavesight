@@ -167,7 +167,8 @@ welcome.
 
 These are the options of the network scan (`clavesight net`, or just
 `clavesight`). `clavesight host` has [its own list](HOST.md#reference).
-`clavesight -h` prints this list too.
+`clavesight -h` prints this list too. Options may go before or after the host
+and port: `clavesight example.com 443 -report html` works.
 
 ### What to scan
 

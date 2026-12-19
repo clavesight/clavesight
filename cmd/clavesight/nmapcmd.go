@@ -50,13 +50,14 @@ func nmapToListCommand(args []string) int {
 		fmt.Fprintln(stderr, "equipment) are written as comments, marked LEFT OUT. To scan one, delete the")
 		fmt.Fprintln(stderr, "\"# \" at the start of its line.")
 	}
-	if err := flags.Parse(args); err != nil {
+	words, err := parseAnywhere(flags, args)
+	if err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
 		return 2 // the flag package has already said what was wrong
 	}
-	if flags.NArg() != 1 {
+	if len(words) != 1 {
 		fmt.Fprintln(stderr, "error: give the nmap XML file to convert, or - for standard input")
 		flags.Usage()
 		return 2
@@ -64,7 +65,7 @@ func nmapToListCommand(args []string) int {
 
 	var input io.Reader = os.Stdin
 	name := "standard input"
-	if path := flags.Arg(0); path != "-" {
+	if path := words[0]; path != "-" {
 		file, err := os.Open(path)
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)
