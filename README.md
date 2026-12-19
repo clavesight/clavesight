@@ -1,7 +1,8 @@
 # Clavesight
 
-**Clavesight records the cryptography that your servers, clients and machines
-use, and shows which of them are not ready for post-quantum cryptography.**
+**Clavesight discovers and inventories the cryptography used across your IT
+infrastructure, giving you visibility of which systems are ready for
+post-quantum cryptography and which are not.**
 
 A large enough quantum computer would break RSA and elliptic-curve
 cryptography, which protect most connections today. Traffic recorded now could
