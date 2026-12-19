@@ -10,6 +10,11 @@
 #
 # The program has no C code, so every build is made on one Linux machine with
 # CGO_ENABLED=0 (no C library needed: the result runs on any distribution).
+#
+# Each action is named by the full ID of a commit, not by a version tag: its
+# owner (or whoever breaks into their account) can move a tag to other code,
+# which the next build would then run. The comment after the ID says which
+# version it is. Dependabot (../dependabot.yml) offers newer ones.
 
 name: build
 
@@ -31,9 +36,9 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The Go version is the one go.mod asks for.
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       # Formatting is the same everywhere, so it is checked once.
@@ -63,8 +68,8 @@ jobs:
           - {os: darwin,  arch: arm64, file: clavesight-darwin-arm64}
           - {os: darwin,  arch: amd64, file: clavesight-darwin-amd64}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Build
@@ -84,7 +89,7 @@ jobs:
       # request, or the release job below. A plain push to main still builds
       # (to show that it compiles) but saves nothing, so that the builds do
       # not fill GitHub's free storage.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
         with:
           name: ${{ matrix.file }}
@@ -99,8 +104,9 @@ jobs:
     permissions:
       contents: write   # to create the release
     steps:
-      - uses: actions/checkout@v7   # for the release notes file
-      - uses: actions/download-artifact@v8
+      # For the release notes file.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true

@@ -1,0 +1,18 @@
+# Dependabot opens a pull request when an action used by the workflows has a
+# newer version, changing both its commit ID and the version comment. The
+# tests run on the pull request; nothing changes until it is merged.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Wait a week after a release, so that a harmful one has time to be
+    # noticed and withdrawn before it is offered here.
+    cooldown:
+      default-days: 7
+    # One pull request for all of them, not one each.
+    groups:
+      actions:
+        patterns: ["*"]
