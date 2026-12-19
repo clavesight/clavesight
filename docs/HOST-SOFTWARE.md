@@ -343,6 +343,14 @@ which slows the scan.
 
 ## Limits
 
+- **Other software with its own TLS or SSH may be missed.** The scan judges the
+  software listed on this page. Most programs, whatever language they are
+  written in, leave TLS to a library listed here or to Windows. A few do it in
+  their own code, and the report may then miss them or mislead. Erlang
+  programs such as RabbitMQ and ejabberd use OpenSSL only for the arithmetic,
+  so the report's answer for OpenSSL does not tell you what they offer. To
+  find out, [scan the server over the network](SERVERS.md), or use
+  [listening mode](LISTENING.md) for a client.
 - **Settings a program sets for itself are not seen:** Java's `-D` options,
   groups chosen in code, or .NET's `ServicePointManager.SecurityProtocol`.
 - **Some built-in cryptography is missed:** Rust programs built without source
