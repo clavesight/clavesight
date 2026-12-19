@@ -115,8 +115,9 @@ could not be seen.
 - **Treat an absence with care.** Some servers do not answer plainly, and
   [a missing result is not a "no"](docs/README.md#a-missing-result-is-not-a-no).
 
-A machine scan changes nothing apart from writing its report files, and makes
-no network connections unless you ask it to with `-probe-services`.
+Scanning the machine you are on, with `clavesight host`, changes nothing apart
+from writing report files. It makes no network connections, unless you add
+`-probe-services` to have it connect to that machine's own services.
 
 ## Documentation
 
