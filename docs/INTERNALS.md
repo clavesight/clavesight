@@ -46,7 +46,11 @@ more pages explain each kind of scan:
   where a protocol allows.
 - **A problem goes into the report; it does not stop the scan.** A file
   that cannot be read, a server that stops answering or a missing right is
-  recorded as a problem or a note, and the rest of the scan carries on.
+  recorded as a problem or a note, and the rest of the scan carries on. So
+  is a fault in Clavesight itself while it reads one server, client, file or
+  part of a machine, so that nobody can stop a scan by planting a file that
+  trips it up. (A few faults, such as running out of memory, still stop the
+  program.)
 - **One program file.** There is no database, no helper program and
   nothing to install, so the same file can be carried from machine to
   machine.

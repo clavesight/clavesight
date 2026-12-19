@@ -47,6 +47,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
+	"github.com/clavesight/clavesight/internal/util/crash"
 )
 
 // The topics the disk search notes under (subject.Found): the files that may
@@ -185,7 +186,7 @@ func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, 
 	sort.Strings(paths)
 	pairs := keyPairs(paths)
 
-	for _, path := range paths {
+	readEach(report, paths, func(path string) {
 		full := inRoot(root, path)
 		owner := fileOwner(path)
 
@@ -204,42 +205,42 @@ func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, 
 				key = &described
 			case errors.Is(err, os.ErrPermission):
 				left.add(leftUnreadable)
-				continue
+				return
 			case keyfiles.MayBeKey(path):
-				continue // not a key in a known form
+				return // not a key in a known form
 			}
 		}
 		if key != nil && (pairs.keyHasCertificate[path] || machineKeys[path]) {
-			continue // shown with its certificate
+			return // shown with its certificate
 		}
 		// A key alone in its file is listed as a key. Only a .pem (or
 		// .crt...) whose key is PEM text may have certificates after it.
 		if key != nil && (keyfiles.MayBeKey(path) || !key.PEM) {
 			report.KeyFiles = append(report.KeyFiles, keyFileFrom(path, owner, *key))
-			continue
+			return
 		}
 
 		file, err := certificates.ReadDiskFile(full)
 		if key != nil && (err != nil || len(file.Certificates) == 0) && !file.Bundle {
 			// No certificate after the key.
 			report.KeyFiles = append(report.KeyFiles, keyFileFrom(path, owner, *key))
-			continue
+			return
 		}
 		switch {
 		case errors.Is(err, os.ErrPermission):
 			left.add(leftUnreadable)
-			continue
+			return
 		case err != nil:
-			continue // no certificate in it
+			return // no certificate in it
 		case file.Bundle:
 			left.add(leftBundles)
-			continue
+			return
 		case file.Encrypted:
 			report.CertificateFiles = append(report.CertificateFiles, hostreport.CertificateFile{
 				Path: path, Owner: owner, Format: file.Format,
 				NotRead:    "its certificates are encrypted with a password, which is not guessed",
 				PrivateKey: keystoreKeys(file.PrivateKeys)})
-			continue
+			return
 		}
 
 		keyText := ""
@@ -271,11 +272,22 @@ func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, 
 				left.add(leftRefused)
 			}
 		}
-	}
+	})
 
 	for _, reason := range leftOutOrder {
 		if count := left[reason]; count > 0 {
 			report.FilesLeftOut = append(report.FilesLeftOut, hostreport.FilesLeftOut{Reason: reason, Files: count})
+		}
+	}
+}
+
+// readEach reads each file on its own: a fault in reading one (a panic)
+// makes it a problem in the report, and the others are still read, so that
+// one planted file cannot hide them.
+func readEach(report *hostreport.Report, paths []string, read func(path string)) {
+	for _, path := range paths {
+		if err := crash.Catch(func() { read(path) }); err != nil {
+			report.Problems = append(report.Problems, "could not read "+path+": "+err.Error())
 		}
 	}
 }

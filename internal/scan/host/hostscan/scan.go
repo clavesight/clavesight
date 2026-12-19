@@ -99,18 +99,23 @@ func Scan(options Options) *hostreport.Report {
 	// (policy.JudgeHost).
 	// What one part finds for a later part to read (collection.go).
 	found := newCollection()
-	collectFIPS(report, options.root)
+	// Each step is guarded: a fault in one leaves the others (guard.go).
+	step := func(what string, run func()) { guard(report, what, run) }
+	collect := func(name string, c subject.Collecting) {
+		step("collecting "+name, func() { c.Collect(report, options.root, found) })
+	}
+	step("reading the FIPS mode", func() { collectFIPS(report, options.root) })
 	// The finders that look in the usual places (the libraries, with their
 	// OpenSSL configuration).
 	for _, finder := range subjects.Finders {
 		if collecting, ok := finder.(subject.Collecting); ok {
-			collecting.Collect(report, options.root, found)
+			collect(finder.Name(), collecting)
 		}
 	}
 	// The subjects whose settings the disk search reads (subject.BeforeSearch).
 	for _, s := range subjects.Hosts {
 		if _, before := s.(subject.BeforeSearch); before {
-			s.Collect(report, options.root, found)
+			collect(s.Name(), s)
 		}
 	}
 	// Stopped Incus containers on ZFS are mounted for the disk search
@@ -122,41 +127,41 @@ func Scan(options Options) *hostreport.Report {
 	defer func() { release() }()                                                               // also if the scan fails part-way
 	collectDisk(report, found, options.root, starts, options.SkipPaths, options.IncludeCaches) // disksearch.go
 	report.DiskSearch.WholeDisk = len(options.SearchPaths) == 0
-	collectPackages(report)
+	step("asking the package manager", func() { collectPackages(report) })
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
 	for _, s := range subjects.Hosts {
 		if _, before := s.(subject.BeforeSearch); !before {
-			s.Collect(report, options.root, found)
+			collect(s.Name(), s)
 		}
 	}
 	// The security chip, only on the real machine.
 	if options.root == "/" || options.root == "" {
-		report.TPM = tpm.Read(options.root)
+		step("reading the security chip", func() { report.TPM = tpm.Read(options.root) })
 	}
 	// What is running (inuse.go). Not when the tests scan sample files.
 	var processes *running.Result
 	if options.root == "/" || options.root == "" {
-		processes = collectRunning(report)
+		step("reading the running programs", func() { processes = collectRunning(report) })
 	}
 	for _, s := range subjects.Hosts { // whether what each found is in use (a certificate's service)
 		if marking, ok := s.(subject.AfterRunning); ok {
-			marking.MarkUse(report, found, processes)
+			step("marking what "+s.Name()+" has in use", func() { marking.MarkUse(report, found, processes) })
 		}
 	}
 	if options.ProbeServices {
-		probeServices(report, options.root, processes, options.Policy) // services.go
+		step("checking the listening services", func() { probeServices(report, options.root, processes, options.Policy) }) // services.go
 	}
 	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
 	if processes != nil {
-		recordUse(report, watchedFiles(report), *processes) // inuse.go
+		step("recording what is in use", func() { recordUse(report, watchedFiles(report), *processes) }) // inuse.go
 	}
 	renameMounted(report, mounted) // containers.go: before naming
 	release()
 	release = func() {}
-	nameContainers(report, options.root)                    // containers.go
-	report.Coverage = hostCoverage(report, options)         // coverage.go
-	report.PQReadiness = readiness.Assess(subjects, report) // after all the facts
+	step("naming the containers", func() { nameContainers(report, options.root) }) // containers.go
+	report.Coverage = hostCoverage(report, options)                                // coverage.go
+	report.PQReadiness = readiness.Assess(subjects, report)                        // after all the facts
 	report.Verdicts = options.Policy.JudgeHost(report)
 
 	report.ScanDurationSeconds = time.Since(started).Seconds()

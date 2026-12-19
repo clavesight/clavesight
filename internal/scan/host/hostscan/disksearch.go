@@ -23,6 +23,7 @@ package hostscan
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -31,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/disksearch"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/util/crash"
 )
 
 // collectDisk runs the disk search and adds what it finds to the report.
@@ -51,7 +53,11 @@ func collectDisk(report *hostreport.Report, found *collection, root string, star
 		FoldersNotRead: summary.NotRead, NotReadExamples: summary.Examples, ArchivesNotRead: d.archivesNotRead,
 	}
 	for _, search := range d.searches { // the finders' own work after the walk (which programs use each library)
-		search.Finish()
+		guard(report, "the end of the disk search", search.Finish)
+	}
+	if d.faults > faultsListed {
+		report.Problems = append(report.Problems,
+			fmt.Sprintf("%d more files could not be read because of internal errors.", d.faults-faultsListed))
 	}
 	if summary.NotRead > 0 {
 		report.Notes = append(report.Notes,
@@ -70,6 +76,7 @@ type diskVisitor struct {
 	searches []subject.Search
 
 	archivesNotRead int
+	faults          int         // files that stopped a reader (see visit)
 	self            fs.FileInfo // clavesight's own program, which it does not report
 }
 
@@ -97,10 +104,23 @@ func newDiskVisitor(report *hostreport.Report, found *collection, root string) *
 	return d
 }
 
-// visit looks at one file the disk search found. First, what kind of file its
-// name says it is (visitByName); then the checks that apply whatever that was
-// (the rest of the functions below).
+// visit looks at one file the disk search found. A fault in reading it is
+// that file's alone (see guard), and it is listed as not read.
 func (d *diskVisitor) visit(path string, entry fs.DirEntry) {
+	err := crash.Catch(func() { d.inspect(path, entry) })
+	if err == nil {
+		return
+	}
+	d.faults++
+	if d.faults <= faultsListed {
+		d.report.Problems = append(d.report.Problems, "could not read "+path+": "+err.Error())
+	}
+}
+
+// inspect reads one file. First, what kind of file its name says it is
+// (visitByName); then the checks that apply whatever that was (the rest of the
+// functions below).
+func (d *diskVisitor) inspect(path string, entry fs.DirEntry) {
 	full := inRoot(d.root, path)
 	if d.self != nil && entry.Type().IsRegular() {
 		if info, err := entry.Info(); err == nil && os.SameFile(info, d.self) {

@@ -7,6 +7,7 @@ package hostscan
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"runtime"
 	"slices"
 	"strconv"
@@ -74,10 +75,19 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 				"Quarkus":     javaHomes(targets, roots, roots[i], service.Container, "Quarkus"),
 			})
 		}
-		refused := probeService(service, report.Machine.HostName, pol)
-		if web := names[roots[i]+"|"+service.Container][service.Port]; web != nil {
-			service.NamesSkipped = web.Skipped
-			probeSites(service, web.Names, report.Machine.HostName, refused, pol)
+		// What a service sends is another program's choice, so a fault in
+		// reading it is that service's alone.
+		before := service.ReportService
+		what := "checking the service on " + net.JoinHostPort(service.Address, strconv.Itoa(service.Port))
+		if !guard(report, what, func() {
+			refused := probeService(service, report.Machine.HostName, pol)
+			if web := names[roots[i]+"|"+service.Container][service.Port]; web != nil {
+				service.NamesSkipped = web.Skipped
+				probeSites(service, web.Names, report.Machine.HostName, refused, pol)
+			}
+		}) {
+			service.ReportService = before
+			service.NotChecked = "an internal error stopped the check (see PROBLEMS)"
 		}
 	}
 	for _, target := range targets {
