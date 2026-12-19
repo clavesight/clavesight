@@ -2,6 +2,7 @@ package packages
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -52,5 +53,15 @@ func TestRun(t *testing.T) {
 	}
 	if findProgram("no-such-program-here") != "" {
 		t.Error("found a program that does not exist")
+	}
+}
+
+// TestProgramsOnlyFromSystemFolders checks that no program is run from a
+// folder an ordinary account may be able to write to.
+func TestProgramsOnlyFromSystemFolders(t *testing.T) {
+	for _, folder := range systemFolders {
+		if strings.HasPrefix(folder, "/usr/local") {
+			t.Errorf("%s: a program there could be replaced by an ordinary account", folder)
+		}
 	}
 }

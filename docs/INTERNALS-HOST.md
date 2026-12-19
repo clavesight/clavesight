@@ -91,6 +91,11 @@ used. No package database is read directly. Both versions are kept: the
 backport fixes without changing the upstream version, and security
 advisories and FIPS validations refer to package builds.
 
+A host scan often runs as root, so the program is run only from `/usr/bin`,
+`/bin`, `/usr/sbin` or `/sbin`, never from `/usr/local`, where an ordinary
+account can write on some systems. FreeBSD's `pkg`, which is installed there,
+is run by its one fixed path. None is run on macOS.
+
 ---
 
 ## System settings

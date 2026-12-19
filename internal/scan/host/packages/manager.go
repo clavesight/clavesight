@@ -2,6 +2,7 @@ package packages
 
 import (
 	"net/url"
+	"runtime"
 	"strings"
 )
 
@@ -44,7 +45,14 @@ type BaseSystem interface {
 //
 // It returns nil if none lists any packages. problems holds the errors of
 // the package managers that failed, to report if none worked.
+//
+// None is looked for on macOS. It has none of these itself, so any found
+// there was added by hand or by Homebrew, and running it (perhaps as
+// root) would run a program an ordinary account may have replaced.
 func FindManager(osID string) (manager Manager, installed []Package, problems []string) {
+	if runtime.GOOS == "darwin" {
+		return nil, nil, nil
+	}
 	candidates := []Manager{}
 	if rpm := FindRPM(osID); rpm != nil {
 		candidates = append(candidates, rpm)

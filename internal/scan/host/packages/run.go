@@ -7,7 +7,7 @@
 // The package manager is a program that clavesight runs, which is
 // something it otherwise avoids. So it is run carefully (run below):
 // only from fixed system folders, never through a shell, with a time
-// limit and a fixed language.
+// limit and a fixed language, and not at all on macOS.
 package packages
 
 import (
@@ -25,8 +25,11 @@ import (
 // systemFolders are the only places package manager programs are run
 // from. Searching the PATH instead would let a program called "rpm" in
 // the current folder, or anywhere a user can write, be run, perhaps as
-// root.
-var systemFolders = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/sbin", "/usr/local/bin"}
+// root. /usr/local is left out for the same reason: an ordinary account
+// can write there on some systems (the staff group on Debian, Homebrew on
+// a Mac). FreeBSD's pkg, which does live there, has a path of its own
+// (realPkg).
+var systemFolders = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
 // timeLimit stops a package manager that hangs (for example on a locked
 // database) from stopping the whole scan.

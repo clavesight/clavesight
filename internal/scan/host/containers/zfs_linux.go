@@ -13,8 +13,10 @@ import (
 	"time"
 )
 
-// zfsPrograms are where the zfs command is installed.
-var zfsPrograms = []string{"/usr/sbin/zfs", "/sbin/zfs", "/usr/local/sbin/zfs"}
+// zfsPrograms are where the zfs command is installed. Not /usr/local,
+// which an ordinary account can write to on some systems, as the program is
+// run as root.
+var zfsPrograms = []string{"/usr/sbin/zfs", "/sbin/zfs"}
 
 // mountRun is where the folders to mount in are made: it is held in memory.
 const mountRun = "/run"
