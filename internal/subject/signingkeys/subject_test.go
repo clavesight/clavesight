@@ -81,20 +81,18 @@ func TestSigningKeys(t *testing.T) {
 	if pkg := byID["b0170035"]; pkg.Algorithm != "" || !strings.Contains(pkg.NotRead, "fingerprint") {
 		t.Errorf("pkg key: %+v", pkg)
 	}
-	// A quantum-vulnerable signing key is a finding, with the reason that
-	// only its publisher can replace it. The expired and revoked keys are not
-	// judged, so the primary key and its subkey are the two.
-	found := 0
+	// Quantum-vulnerable signing keys are a finding, with the reason that
+	// only their publisher can replace them, and counted in one line for each
+	// package manager rather than listed. The expired and revoked keys are
+	// not judged, so the primary key and its subkey are the two.
+	found := []string{}
 	for _, line := range report.Verdicts.NonCompliant {
-		if strings.Contains(line, "Package signing key") {
-			found++
-			if !strings.Contains(line, "only the publisher can replace the key") {
-				t.Errorf("a signing key finding without its reason: %s", line)
-			}
+		if strings.Contains(line, "package-signing keys") || strings.Contains(line, "Package signing key") {
+			found = append(found, line)
 		}
 	}
-	if found != 2 {
-		t.Errorf("%d signing key findings, want 2: %v", found, report.Verdicts.NonCompliant)
+	if len(found) != 1 || found[0] != "2 package-signing keys (apt) (quantum-vulnerable, and only the publisher can replace the key)" {
+		t.Errorf("signing key findings, want one count of 2: %v", found)
 	}
 }
 
