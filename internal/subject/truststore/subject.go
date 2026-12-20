@@ -305,19 +305,29 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		d.HeadedTable(4, table)
 	}
 
-	// The roots whose key fails the policy. Every root key is
-	// quantum-vulnerable today (there are no post-quantum roots yet), so
-	// the policy accepts sound classical ones; those listed here are weak
-	// even without a quantum computer (RSA 1024 bits), so worth removing
-	// now. A root is judged by its key only: its own signature is not
-	// relied on. Only written when there are some.
+	// The roots whose key fails the policy for a reason of their own: a key
+	// weak even without a quantum computer (RSA 1024 bits), or one the
+	// user's policy refuses. Every root key is quantum-vulnerable today
+	// (there are no post-quantum roots yet), and a machine trusts over a
+	// hundred from its distribution, so those that fail for that alone are
+	// counted below the table, as in the findings (Judge), not listed. A
+	// root is judged by its key only: its own signature is not relied on.
+	// Only written when there are some.
+	publicQuantum := func(root hostreport.TrustedRoot) bool {
+		return root.Source == hostreport.SourceDistribution &&
+			quantumRootOnly(v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint))
+	}
 	weak := collect(func(root hostreport.TrustedRoot) (bool, string) {
 		c := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
-		return c == "non-compliant" || c == "unclassified", ""
+		return (c == "non-compliant" || c == "unclassified") && !publicQuantum(root), ""
 	})
 	if len(weak) > 0 {
-		write("Non-compliant root certificates (weak keys, breakable without a quantum computer):",
+		write("Non-compliant root certificates (a weak key, or one a policy rule refuses):",
 			[]string{"ROOT", "KEY", "UNTIL", d.VerdictColumn()}, weak, nil)
+	}
+	if counted := collect(func(root hostreport.TrustedRoot) (bool, string) { return publicQuantum(root), "" }); len(counted) > 0 {
+		d.Gap()
+		d.NoteAt(4, fmt.Sprintf("%d root certificates from the distribution have quantum-vulnerable keys, which only their CAs can replace. They are counted in the findings, not listed.", len(counted)))
 	}
 
 	local := collect(func(root hostreport.TrustedRoot) (bool, string) {
