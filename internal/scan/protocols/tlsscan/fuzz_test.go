@@ -118,12 +118,22 @@ func (c *recordingConn) Write(data []byte) (int, error) {
 
 // replayConn is a connection whose other end sends the given bytes and then
 // hangs up. What is written to it is thrown away.
+//
+// It has every method of net.Conn itself, rather than embedding an empty one:
+// a method the scanner starts to use would otherwise crash the fuzz test at
+// once, and it would stop fuzzing (as it did when readRecord began to set a
+// read deadline).
 type replayConn struct {
-	net.Conn // left empty: only the methods below are used
-	reply    *bytes.Reader
+	reply *bytes.Reader
 }
 
-func (c *replayConn) Read(into []byte) (int, error)  { return c.reply.Read(into) }
-func (c *replayConn) Write(data []byte) (int, error) { return len(data), nil }
-func (c *replayConn) Close() error                   { return nil }
-func (c *replayConn) SetDeadline(time.Time) error    { return nil }
+var _ net.Conn = (*replayConn)(nil)
+
+func (c *replayConn) Read(into []byte) (int, error)    { return c.reply.Read(into) }
+func (c *replayConn) Write(data []byte) (int, error)   { return len(data), nil }
+func (c *replayConn) Close() error                     { return nil }
+func (c *replayConn) LocalAddr() net.Addr              { return &net.TCPAddr{} }
+func (c *replayConn) RemoteAddr() net.Addr             { return &net.TCPAddr{} }
+func (c *replayConn) SetDeadline(time.Time) error      { return nil }
+func (c *replayConn) SetReadDeadline(time.Time) error  { return nil }
+func (c *replayConn) SetWriteDeadline(time.Time) error { return nil }

@@ -2,7 +2,8 @@
 #
 # - Every push to main and every pull request: check the formatting, run
 #   "go vet" and the tests (on Linux and on Windows, as parts of the program
-#   and of the tests differ between them), then build the program for each
+#   and of the tests differ between them), run each fuzz test briefly, then
+#   build the program for each
 #   system and keep the builds as downloadable files on the run's page (only
 #   for pull requests and tags, and kept for 3 days).
 # - Every tag that starts with "v" (for example v0.1.0): the same, and then
@@ -56,8 +57,43 @@ jobs:
       # The tests start local TLS and SSH servers; they need no network.
       - run: go test ./...
 
+  # "go test" gives a fuzz test only its starting inputs. This runs each one
+  # on 500 inputs of its own making, about a minute in all: not to search
+  # (that takes hours), but so that a fuzz test that fails at once is seen.
+  # One did, unnoticed, after the code it fuzzes began to use a method its
+  # stand-in connection lacked.
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Run each fuzz test briefly
+        run: |
+          # "go test -list" prints a package's fuzz tests, then "ok <package>".
+          go test -list '^Fuzz' ./... |
+            awk '/^Fuzz/ { names[n++] = $1 } /^ok/ { for (i = 0; i < n; i++) print $2, names[i]; n = 0 }' > fuzz-tests.txt
+          count=$(wc -l < fuzz-tests.txt)
+          echo "$count fuzz tests"
+          if [ "$count" -lt 1 ]; then
+            echo "No fuzz tests were found: the list could not be read."
+            exit 1
+          fi
+          failed=""
+          while read -r package name; do
+            if ! go test "$package" -run '^$' -fuzz "^${name}\$" -fuzztime 500x > fuzz-output.txt 2>&1; then
+              cat fuzz-output.txt
+              failed="$failed $package.$name"
+            fi
+          done < fuzz-tests.txt
+          if [ -n "$failed" ]; then
+            echo "These fuzz tests failed:$failed"
+            exit 1
+          fi
+
   build:
-    needs: test
+    needs: [test, fuzz]
     runs-on: ubuntu-latest
     strategy:
       matrix:
