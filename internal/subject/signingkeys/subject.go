@@ -66,9 +66,25 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
 // Judge classifies the package-signing keys, Secure Boot's and the kernel's
 // as "software-signing" keys.
+//
+// Package-signing keys that fail only because they are quantum-vulnerable
+// (judgement.PublisherKeyReason) are counted in one finding for each package
+// manager, rather than one finding each: only the publisher can replace
+// them, and a machine can trust dozens. The table still lists every key. A
+// manager with a single such key has it named.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
+	held := map[string][]heldKey{} // by package manager
+	managers := []string{}
 	for i := range report.SigningKeys {
-		judgeSigningKey(&report.SigningKeys[i], c, f)
+		if key, ok := judgeSigningKey(&report.SigningKeys[i], c, f); ok {
+			if _, seen := held[key.manager]; !seen {
+				managers = append(managers, key.manager)
+			}
+			held[key.manager] = append(held[key.manager], key)
+		}
+	}
+	for _, manager := range managers {
+		noteHeldKeys(manager, held[manager], f)
 	}
 	if report.SecureBoot != nil {
 		for i := range report.SecureBoot.Keys {
@@ -111,15 +127,47 @@ func kernelKeyItem(k hostreport.KernelKey) string {
 // judgeSigningKey classifies a package-signing key as a "software-signing"
 // key. Expired and revoked keys sign nothing the machine accepts and are not
 // classified.
-func judgeSigningKey(k *hostreport.SigningKey, c subject.Classifier, f subject.HostFindings) {
+//
+// A key that fails only for being quantum-vulnerable does not get its finding
+// noted: it is returned, with true, for Judge to count.
+func judgeSigningKey(k *hostreport.SigningKey, c subject.Classifier, f subject.HostFindings) (heldKey, bool) {
 	if k.Algorithm == "" || k.Expired || k.Revoked {
-		return
+		return heldKey{}, false
 	}
 	text := certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)
 	verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" "+signingKeyItem(*k),
 		certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve))
 	f.Judge(hostreport.PartSigningKey, hostreport.SigningKeyItem(*k, text), verdict)
+	if verdict.FailsOnlyFor(judgement.PublisherKeyReason) {
+		return heldKey{k.Manager, k.Fingerprint, signingKeyItem(*k), "key " + text, verdict}, true
+	}
 	f.NoteAbout(signingKeyItem(*k), "key "+text, verdict)
+	return heldKey{}, false
+}
+
+// heldKey is a package-signing key whose finding is held back, so that there
+// can be one for several (see Judge).
+type heldKey struct {
+	manager, fingerprint, item, problem string
+	verdict                             judgement.Verdict
+}
+
+// noteHeldKeys makes the finding for a package manager's held keys: one that
+// counts them (by fingerprint, as a key can be in several keyrings), or the
+// key's own if there is only one.
+func noteHeldKeys(manager string, keys []heldKey, f subject.HostFindings) {
+	distinct := map[string]bool{}
+	for _, key := range keys {
+		distinct[key.fingerprint+key.item] = true
+	}
+	if len(distinct) > 1 {
+		f.NoteItem(fmt.Sprintf("%d package-signing keys (%s)", len(distinct), manager),
+			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.PublisherKeyReason})
+		return
+	}
+	for _, key := range keys {
+		f.NoteAbout(key.item, key.problem, key.verdict)
+	}
 }
 
 // judgeSecureBootKey classifies a Secure Boot key, past its end date or not:

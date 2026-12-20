@@ -105,22 +105,63 @@ func (*search) Finish() {}
 // another CA an intermediate, the rest end-entities), and its signature too
 // unless it is self-signed. Expired certificates are listed and not judged,
 // as the machine's are.
+//
+// Root CA certificates that fail only because their key is
+// quantum-vulnerable (judgement.RootKeyReason) are counted in one finding for
+// the files, and another for the Windows stores, rather than one finding
+// each: only their CAs can replace them, and a machine can hold many. The
+// tables still list every one. A single such certificate is named.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
-	for _, list := range [][]hostreport.CertificateFile{report.CertificateFiles, report.StoreCertificates} {
-		for i := range list {
-			judgeCertificateFile(&list[i], c, f)
+	for _, list := range []struct {
+		certificates []hostreport.CertificateFile
+		where        string
+	}{{report.CertificateFiles, "in files"}, {report.StoreCertificates, "in Windows certificate stores"}} {
+		var roots []quantumRoot
+		for i := range list.certificates {
+			if root, ok := judgeCertificateFile(&list.certificates[i], c, f); ok {
+				roots = append(roots, root)
+			}
 		}
+		noteQuantumRoots(roots, list.where, f)
 	}
 	for i := range report.KeyFiles {
 		judgeKeyFile(&report.KeyFiles[i], c, f)
 	}
 }
 
+// quantumRoot is a root CA certificate whose finding is held back, so that
+// there can be one for several (see Judge).
+type quantumRoot struct {
+	item, problem, fingerprint string
+	verdict                    judgement.Verdict
+}
+
+// noteQuantumRoots makes the findings for the roots judgeCertificateFile held
+// back: one that counts them (by fingerprint, as one certificate can be in
+// several files), or the root's own if there is only one.
+func noteQuantumRoots(roots []quantumRoot, where string, f subject.HostFindings) {
+	distinct := map[string]bool{}
+	for _, root := range roots {
+		distinct[root.fingerprint] = true
+	}
+	switch {
+	case len(distinct) > 1:
+		f.NoteItem(fmt.Sprintf("%d root CA certificates %s", len(distinct), where),
+			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.RootKeyReason})
+	case len(roots) > 0:
+		for _, root := range roots {
+			f.NoteAbout(root.item, root.problem, root.verdict)
+		}
+	}
+}
+
 // judgeCertificateFile classifies one certificate found in a file or a
-// Windows store.
-func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classifier, f subject.HostFindings) {
+// Windows store. If it is a root CA certificate that fails only for its
+// quantum-vulnerable key, it does not note the finding but returns it, with
+// true, for the caller to count.
+func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classifier, f subject.HostFindings) (quantumRoot, bool) {
 	if c.PublicKey == nil || c.Expired {
-		return
+		return quantumRoot{}, false
 	}
 	use, role := subject.UseEndEntity, "certificate "
 	switch {
@@ -134,6 +175,9 @@ func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classi
 	verdict := classify.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
 		certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
 	f.Judge(hostreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
+	if use == subject.UseCertificateAuthorityRoot && verdict.FailsOnlyFor(judgement.RootKeyReason) {
+		return quantumRoot{item, "key " + hostreport.KeyText(*key), c.SHA256Fingerprint, verdict}, true
+	}
 	f.NoteAbout(item, "key "+hostreport.KeyText(*key), verdict)
 	if !c.SelfSigned {
 		verdict = classify.ClassifyAs(subject.ProtocolTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
@@ -141,6 +185,7 @@ func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classi
 		f.Judge(hostreport.PartCertificateFileSig, c.SHA256Fingerprint, verdict)
 		f.NoteAbout(item, "signature "+certinfo.SignatureName(c.SignatureAlgorithm), verdict)
 	}
+	return quantumRoot{}, false
 }
 
 // judgeKeyFile classifies one private key file.

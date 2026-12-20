@@ -1,6 +1,10 @@
 package judgement
 
-import "github.com/clavesight/clavesight/internal/data/report/policyinfo"
+import (
+	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
+)
 
 // Classifications: what a verdict says.
 const (
@@ -16,12 +20,24 @@ const (
 // yourself.
 const RootKeyReason = "quantum-vulnerable, and only the CA can replace the key"
 
+// PublisherKeyReason is RootKeyReason for a key that signs software (a
+// package, Secure Boot or the kernel): only its publisher can replace it.
+const PublisherKeyReason = "quantum-vulnerable, and only the publisher can replace the key"
+
 // Verdict is the policy's opinion of one item: its classification
 // (recommended, acceptable, non-compliant ...) and why. An empty Verdict
 // means the item was not judged.
 type Verdict struct {
 	Classification string
 	Reason         string
+}
+
+// FailsOnlyFor says whether the verdict is non-compliant for this reason and
+// no other. The reason may be led by the primitives it is about ("RSA:
+// quantum-vulnerable ..."). A report uses it to count the findings that no
+// one can act on, rather than list each.
+func (v Verdict) FailsOnlyFor(reason string) bool {
+	return v.Classification == NonCompliant && strings.HasSuffix(v.Reason, reason) && !strings.Contains(v.Reason, "; ")
 }
 
 // Item is one verdict, with the part and item it is about, as the JSON

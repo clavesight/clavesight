@@ -200,7 +200,9 @@ break. Clavesight marks each one "non-compliant", with the reason that only the
 CA can replace the key, so you can tell it from a key you can change. A
 machine trusts well over a hundred of them, so the findings count the ones that
 come with the system in a single line. A root you added yourself has a line of
-its own, since that one you can replace. You can change any of this with a
+its own, since that one you can replace. Root certificates found in files, or
+in Windows certificate stores, are counted in one finding each in the same way.
+The tables still list every one. You can change any of this with a
 [rule for root authorities](POLICIES.md#rules-for-one-use).
 
 On Windows, the report also shows what each root is trusted for and any limits
@@ -231,6 +233,10 @@ them like root authorities:
 
 Keys named by web address are not fetched, and signatures are not verified.
 Expired and revoked keys are listed and not judged.
+
+Every other key is classical, so Clavesight marks it "non-compliant", with the
+reason that only the publisher can replace the key. The findings count them in
+one line for each package manager, and the table lists each key.
 
 FreeBSD's own repositories keep only a fingerprint of their key, so its kind
 cannot be told. A repository that checks no signature at all is named under

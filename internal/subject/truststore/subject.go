@@ -128,7 +128,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 				order = append(order, fingerprint)
 				verdicts[fingerprint] = verdict
 				names[fingerprint] = hostreport.RootName(*root) + " (" + hostreport.KeyText(*key) + " key)"
-				if root.Source == hostreport.SourceDistribution && quantumRootOnly(verdict) {
+				if root.Source == hostreport.SourceDistribution && verdict.FailsOnlyFor(judgement.RootKeyReason) {
 					counted[fingerprint] = true
 				}
 			}
@@ -152,15 +152,6 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		f.NoteItem(fmt.Sprintf("%d trusted root CAs from the distribution in %s", len(counted), strings.Join(countedStores, ", ")),
 			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.RootKeyReason})
 	}
-}
-
-// quantumRootOnly says whether a root's key fails for no reason but being
-// quantum-vulnerable: its reason is the built-in policy's, with no other
-// reason beside it. (A policy of the user's own, with another wording, gives
-// every root its own finding.)
-func quantumRootOnly(verdict judgement.Verdict) bool {
-	return verdict.Classification == judgement.NonCompliant &&
-		strings.HasSuffix(verdict.Reason, judgement.RootKeyReason) && !strings.Contains(verdict.Reason, "; ")
 }
 
 // Draw shows the trust stores in three tables rather than a
@@ -315,7 +306,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	// Only written when there are some.
 	publicQuantum := func(root hostreport.TrustedRoot) bool {
 		return root.Source == hostreport.SourceDistribution &&
-			quantumRootOnly(v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint))
+			v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).FailsOnlyFor(judgement.RootKeyReason)
 	}
 	weak := collect(func(root hostreport.TrustedRoot) (bool, string) {
 		c := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
