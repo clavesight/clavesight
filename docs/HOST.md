@@ -173,11 +173,6 @@ today and decrypt it with a future quantum computer?
 Key exchange is how two computers agree their encryption keys. The brackets
 show the answer for TLS, SSH and VPN, or "none found".
 
-**To fix** appears under that answer when something needs work. It says what
-kind: settings changes, newer software or both, as in
-[What it takes to fix](REPORTS.md#what-it-takes-to-fix). It is about key
-exchange only, not certificates.
-
 **Certificates** says what kind the machine's own certificates are, which prove
 who it is: *post-quantum*, *not post-quantum*, *post-quantum and older*, *none
 found* or *unknown*.

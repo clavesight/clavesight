@@ -34,11 +34,7 @@ func asOverview(s subject.Summary) overview {
 
 // overview holds the words of subject.Summary, which see.
 type overview struct {
-	harvest string // protected, partly protected, exposed or unknown
-	// fix is the kind of work that would protect the rest
-	// (hostreport.FixText), for a machine only: it cannot be told from
-	// outside. "" where there is nothing to fix.
-	fix              string
+	harvest          string // protected, partly protected, exposed or unknown
 	certificate      string // "" where there are no certificates or keys
 	certificateLabel string
 	status           string // PQC safe, PQC capable or not yet
@@ -76,8 +72,7 @@ func summariseHost(subjects subject.Set, r *hostreport.PQReadiness) overview {
 		// Reports saved before readiness existed have no answers.
 		return overview{harvest: "unknown (this report has no readiness answers)", status: "unknown"}
 	}
-	result := overview{certificateLabel: "Certificates", certificate: hostCertificates(r.Certificates),
-		fix: hostreport.FixText(r.Fixes)}
+	result := overview{certificateLabel: "Certificates", certificate: hostCertificates(r.Certificates)}
 	with := func(harvest, status string) overview {
 		result.harvest, result.status = harvest, status
 		return result

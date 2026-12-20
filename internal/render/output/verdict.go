@@ -274,11 +274,6 @@ func statusValue(sum overview) string {
 func summaryLines(text *document, sum overview) {
 	fmt.Fprintln(text)
 	rows := [][]string{{"Harvest now, decrypt later:", summaryValue(sum.harvest)}}
-	// Straight under the line it is about: it says nothing of certificates,
-	// so under "Overall" it would promise too much.
-	if sum.fix != "" {
-		rows = append(rows, []string{"To fix:", sum.fix})
-	}
 	if sum.certificate != "" {
 		rows = append(rows, []string{sum.certificateLabel + ":", summaryValue(sum.certificate)})
 	}
