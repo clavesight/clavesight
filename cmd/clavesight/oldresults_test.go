@@ -6,7 +6,7 @@ package main
 //
 // results/testdata holds one small file from each release (see the README
 // there). These tests read every one with today's code, in every format
-// -from offers, and check the answers. A file with no expected answers here
+// clavesight report offers, and check the answers. A file with no expected answers here
 // fails the test, so a new release's file cannot be added without saying
 // what it must give.
 //
@@ -56,14 +56,14 @@ var sameScansAsV010 = releaseAnswers{
 
 // scansOfV050 is what v0.5.0 gave for the same scans. Its records hold the
 // facts only (format 2), so the answers are worked out when they are read.
-// Two answers differ from the earlier files. The Windows server's HTTP/3 is
-// now scanned too, and it refuses a connection by IP address with no host
-// name. The machine also has VPN settings by now, only some of them ready.
+// The machine differs from the earlier files: it has VPN settings by now,
+// only some of them ready. The Windows server's HTTP/3 was scanned too; it
+// refuses a connection by IP address with no host name, and shares the line
+// of the web server that advertised it, so it has no answer of its own.
 var scansOfV050 = releaseAnswers{
 	servers: map[string]string{
-		"172.28.135.60:443 on localhost.localdomain":                       estate.Yes,
-		"172.28.135.60:443 on localhost.localdomain, QUIC on UDP port 443": estate.Unknown,
-		"172.28.135.80:22 on localhost.localdomain":                        estate.Yes,
+		"172.28.135.60:443 on localhost.localdomain": estate.Yes,
+		"172.28.135.80:22 on localhost.localdomain":  estate.Yes,
 	},
 	machines: map[string]string{"localhost.localdomain": estate.Partly},
 	clients:  sameScansAsV010.clients,
@@ -114,7 +114,7 @@ func TestOldResultsFiles(t *testing.T) {
 }
 
 // checkOldFile reads one release's file and checks the readiness answers,
-// then that every -from format can be written from it.
+// then that every format of clavesight report can be written from it.
 func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	records, warnings, err := results.Read(path)
 	if err != nil || len(warnings) > 0 {
@@ -126,7 +126,7 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 		}
 	}
 	servers, clients, hosts, failed := results.Latest(records)
-	judgeRecords(servers, clients, hosts, policy.Default(list.All())) // as -from does
+	judgeRecords(servers, clients, hosts, policy.Default(list.All())) // as clavesight report does
 	report := estate.Build(list.All(), servers, clients, hosts, failed, path)
 
 	checkAnswers(t, "server", report.Servers, want.servers)
@@ -152,22 +152,20 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	}
 	for _, format := range []string{"text", "markdown", "html", "csv", "json", "cbom"} {
 		var out bytes.Buffer
-		if err := writeFromResults(&out, servers, clients, hosts, failed, path, format, false, policy.Default(list.All())); err != nil {
+		if err := writeFromResults(&out, servers, clients, hosts, failed, path, false, format, false, policy.Default(list.All())); err != nil {
 			t.Errorf("-from as %s: %v", format, err)
 			continue
 		}
 		checkWellFormed(t, format, out.Bytes())
-		for _, name := range names {
-			// The CBOM keeps a server's QUIC service inside that server's
-			// entry, not as a second one.
-			if format == formatCBOM {
-				if server, isQUIC := strings.CutSuffix(name, ", QUIC on UDP port 443"); isQUIC {
-					if !strings.Contains(out.String(), "clavesight:quic-scan") {
-						t.Errorf("-from as cbom says nothing about QUIC on %s", server)
-					}
-					name = server
-				}
+		if format != formatCSV {
+			var full bytes.Buffer
+			if err := writeFromResults(&full, servers, clients, hosts, failed, path, true, format, false, policy.Default(list.All())); err != nil {
+				t.Errorf("--full as %s: %v", format, err)
+			} else {
+				checkWellFormed(t, format, full.Bytes())
 			}
+		}
+		for _, name := range names {
 			// The text report wraps a long name, so look for its words.
 			want := []string{name}
 			if format == formatText {
@@ -261,7 +259,7 @@ func TestFromJudgesEveryRecord(t *testing.T) {
 	}
 }
 
-// TestFromOneResult checks "-from file -target name" on every release
+// TestFromOneResult checks "report file --name name" on every release
 // file: each server, client and machine in it can be asked for by name, in
 // every format a scan has, and the answer is well formed and names it.
 func TestFromOneResult(t *testing.T) {

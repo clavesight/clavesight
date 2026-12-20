@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -15,8 +14,8 @@ import (
 )
 
 // These tests run the commands from start to finish, as a user would, against
-// a server on this machine. Only runs that succeed can be run this way: a
-// mistake on the command line stops the program.
+// a server on this machine. Command lines that are refused are in
+// usage_test.go.
 
 // printedBy runs a command and returns what it printed.
 func printedBy(t *testing.T, command func()) string {
@@ -37,14 +36,15 @@ func printedBy(t *testing.T, command func()) string {
 	return string(written)
 }
 
-// runNet runs "clavesight net" with these arguments.
-func runNet(t *testing.T, args ...string) string {
+// runClavesight runs a command line that should succeed, and returns what it
+// printed.
+func runClavesight(t *testing.T, args ...string) string {
 	t.Helper()
-	// The flags are declared afresh each run.
-	old := flag.CommandLine
-	defer func() { flag.CommandLine = old }()
-	flag.CommandLine = flag.NewFlagSet("clavesight", flag.ExitOnError)
-	return printedBy(t, func() { netCommand(args) })
+	return printedBy(t, func() {
+		if code := run(args); code != 0 {
+			t.Errorf("%q: exit code %d", args, code)
+		}
+	})
 }
 
 // wantAll checks that each piece of text is in what was printed.
@@ -71,11 +71,12 @@ func TestScanSaveAndReport(t *testing.T) {
 	targets := filepath.Join(folder, "targets.txt")
 	saved := filepath.Join(folder, "results.jsonl")
 	line := host + " " + port + " protocol=tls redirect-check=off quic-check=off\n"
-	if err := os.WriteFile(targets, []byte(line+line), 0o600); err != nil {
+	// The same server twice, once under a site of its own: two results.
+	if err := os.WriteFile(targets, []byte(line+strings.TrimSuffix(line, "\n")+" site=other\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	page := runNet(t, "-targets", targets, "-save", saved, "-report", "markdown")
+	page := runClavesight(t, "scan", "--targets", targets, "--save", saved, "--format", "markdown")
 	wantAll(t, "a list of targets", page, host, port)
 	records, _, err := results.Read(saved)
 	if err != nil || len(records) != 2 {
@@ -86,24 +87,39 @@ func TestScanSaveAndReport(t *testing.T) {
 			t.Errorf("run_targets = %v, want 2", record.RunTargets)
 		}
 	}
-	wantAll(t, "one target", runNet(t, "-protocol", "tls", "-redirect-check", "off", "-save", "none", "-report", "json", host, port), `"TLS 1.3"`)
+	wantAll(t, "one target", runClavesight(t, "--protocol", "tls", "--redirect-check", "off", "--no-save", "--format", "json", host, port), `"TLS 1.3"`)
 
 	for format, piece := range map[string]string{
 		"text": host, "markdown": host, "html": "<html", "csv": "kind,answer,name", "json": "{", "cbom": "CycloneDX",
 	} {
-		wantAll(t, "-from as "+format, runNet(t, "-from", saved, "-report", format), piece)
+		wantAll(t, "report as "+format, runClavesight(t, "report", saved, "--format", format), piece)
 	}
-	wantAll(t, "-target", runNet(t, "-from", saved, "-target", address), "TLS 1.3")
+	wantAll(t, "--name", runClavesight(t, "report", saved, "--name", address), "TLS 1.3")
+
+	// --full gives the overview and then the reports, in every format that
+	// can hold them.
+	if printed := runClavesight(t, "report", saved); strings.Contains(printed, "TLS 1.3") {
+		t.Errorf("report without --full gave a full report:\n%s", printed)
+	}
+	for format, pieces := range map[string][]string{
+		"text":     {"CLAVESIGHT READINESS REPORT", "CLAVESIGHT REPORT\n=", "TLS 1.3"},
+		"markdown": {"# Clavesight readiness report", "\n# " + address, "TLS 1.3"},
+		"html":     {"<html", `<a href="#part-1">`, `<h1 id="part-1">`, "TLS 1.3"},
+		"json":     {`"servers"`, `"reports"`, `"harvest_now"`, `"certificate_or_host_key"`, `"overall"`, `"answer"`, `"TLS 1.3"`},
+		"cbom":     {"CycloneDX"},
+	} {
+		wantAll(t, "report --full as "+format, runClavesight(t, "report", saved, "--full", "--format", format), pieces...)
+	}
 
 	policyFile := filepath.Join(folder, "policy.json")
-	written := runNet(t, "-write-policy")
+	written := runClavesight(t, "policy", "write")
 	if !json.Valid([]byte(written)) {
-		t.Fatal("-write-policy did not print JSON")
+		t.Fatal("policy write did not print JSON")
 	}
 	if err := os.WriteFile(policyFile, []byte(written), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	wantAll(t, "-check-policy", runNet(t, "-policy", policyFile, "-check-policy", saved), "rule")
+	wantAll(t, "policy check", runClavesight(t, "policy", "check", policyFile, saved), "rule")
 }
 
 // TestHostCommand runs "clavesight host" on this machine, searching only an
@@ -112,17 +128,17 @@ func TestHostCommand(t *testing.T) {
 	saved := filepath.Join(t.TempDir(), "results.jsonl")
 	var status int
 	report := printedBy(t, func() {
-		status = hostCommand([]string{"-search-path", t.TempDir(), "-report", "json", "-save", saved})
+		status = run([]string{"host", "--search-path", t.TempDir(), "--format", "json", "--save", saved})
 	})
 	if status != 0 || !json.Valid([]byte(report)) {
 		t.Fatalf("exit status %d, printed %.500s", status, report)
 	}
 	// One result is given in full; the formats scripts read do not change.
-	wantAll(t, "the saved result", runNet(t, "-from", saved), "CLAVESIGHT HOST REPORT", "DISK SEARCH")
-	wantAll(t, "the saved result as csv", runNet(t, "-from", saved, "-report", "csv"), "kind,answer,name")
+	wantAll(t, "the saved result", runClavesight(t, "report", saved), "CLAVESIGHT HOST REPORT", "DISK SEARCH")
+	wantAll(t, "the saved result as csv", runClavesight(t, "report", saved, "--format", "csv"), "kind,answer,name")
 }
 
-// TestOnlyResult checks when -from gives a result in full without being asked:
+// TestOnlyResult checks when report gives a result in full without being asked:
 // the file holds that one and nothing else, and the format is one that people
 // read.
 func TestOnlyResult(t *testing.T) {

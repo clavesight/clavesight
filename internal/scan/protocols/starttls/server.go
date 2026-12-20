@@ -1,7 +1,7 @@
 package starttls
 
 // This file and server_binary.go are the server side of STARTTLS, for
-// listening mode (clavesight -listen). Negotiate (starttls.go) plays the
+// listening mode (clavesight listen). Negotiate (starttls.go) plays the
 // client to scan a server; Accept plays the server, so that a client that
 // starts in plain text gets as far as sending its TLS ClientHello, which
 // the TLS package then reads.

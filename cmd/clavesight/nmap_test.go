@@ -98,7 +98,7 @@ func TestParseNmapXMLMistakes(t *testing.T) {
 	}
 }
 
-// TestTargetsRefusesNmapXML: -targets no longer scans nmap's output
+// TestTargetsRefusesNmapXML: --targets no longer scans nmap's output
 // directly, and says what to do instead.
 func TestTargetsRefusesNmapXML(t *testing.T) {
 	for _, input := range []string{nmapSample, byteOrderMark + "\n  " + nmapSample, "<html>"} {
@@ -142,7 +142,7 @@ func TestConvertNmap(t *testing.T) {
 
 	want := `# Targets for Clavesight, made from nmap's output (scan.xml) on 2026-12-10.
 # Nothing has been scanned yet. Read this list, edit it, then scan it with
-#   clavesight -targets <this file>
+#   clavesight scan --targets <this file>
 # Settings can follow the port on a line: protocol=, sni=, site=, openvpn-key=, timeout=, redirect-check= and quic-check=.
 #
 # 4 lines below are commented out and marked LEFT OUT: their port or service
@@ -243,10 +243,10 @@ func TestNothingLeftOut(t *testing.T) {
 }
 
 func TestNmapToListMistakes(t *testing.T) {
-	if code := nmapToListCommand(nil); code != 2 {
+	if code := run([]string{"nmap-to-list"}); code != 2 {
 		t.Errorf("no file: exit code %d, want 2", code)
 	}
-	if code := nmapToListCommand([]string{"/no/such/file.xml"}); code != 1 {
+	if code := run([]string{"nmap-to-list", "/no/such/file.xml"}); code != 1 {
 		t.Errorf("missing file: exit code %d, want 1", code)
 	}
 }

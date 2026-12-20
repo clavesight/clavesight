@@ -1,6 +1,6 @@
 package main
 
-// Fuzz tests for reading a results file (-from): they make results files
+// Fuzz tests for reading a results file (clavesight report): they make results files
 // that are damaged, hand-edited or written by another version of
 // clavesight, and check that every report made from them (text, HTML, CSV,
 // Markdown, JSON and the environment CBOM) is written without a crash
@@ -28,7 +28,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
-// fromFormats are the formats -from writes.
+// fromFormats are the formats clavesight report writes.
 var fromFormats = []string{"text", "html", "csv", "markdown", "json", "cbom"}
 
 // FuzzResultsFile checks reading a results file of any bytes at all. It
@@ -58,7 +58,7 @@ func FuzzDamagedRecord(f *testing.F) {
 	})
 }
 
-// writeEveryReport saves file as a results file, reads it as -from does,
+// writeEveryReport saves file as a results file, reads it as clavesight report does,
 // and writes every report from it.
 func writeEveryReport(t *testing.T, file []byte) {
 	path := filepath.Join(t.TempDir(), "results.jsonl")
@@ -76,7 +76,10 @@ func writeEveryReport(t *testing.T, file []byte) {
 		}
 		servers, clients, hosts, failed := results.Latest(chosen)
 		for _, format := range fromFormats {
-			writeFromResults(io.Discard, servers, clients, hosts, failed, path, format, false, policy.Default(list.All()))
+			writeFromResults(io.Discard, servers, clients, hosts, failed, path, false, format, false, policy.Default(list.All()))
+			if format != formatCSV { // --full refuses it
+				writeFromResults(io.Discard, servers, clients, hosts, failed, path, true, format, false, policy.Default(list.All()))
+			}
 		}
 	}
 }

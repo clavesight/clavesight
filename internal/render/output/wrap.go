@@ -190,16 +190,23 @@ func records(text *document, indent int, rows [][]string, headed bool, brief fun
 	}
 
 	// Which columns go on the main line.
+	widest, widestFirst := shortColumn, firstColumn
+	if text.widestShort > 0 {
+		widest = text.widestShort
+	}
+	if text.widestFirst > 0 {
+		widestFirst = text.widestFirst
+	}
 	measured := short
 	if headed {
 		measured = append([][]string{names}, short...)
 	}
 	widths := columnWidths(measured)
 	main := []int{0}
-	widths[0] = min(widths[0], firstColumn)
+	widths[0] = min(widths[0], widestFirst)
 	used := indent + widths[0]
 	for i := 1; i < len(widths); i++ {
-		if widths[i] <= shortColumn && used+columnGap+widths[i] <= lineWidth {
+		if widths[i] <= widest && used+columnGap+widths[i] <= lineWidth {
 			main = append(main, i)
 			used += columnGap + widths[i]
 		}

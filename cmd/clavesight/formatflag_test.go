@@ -16,8 +16,8 @@ func TestChooseFormat(t *testing.T) {
 		{"json", scanFormats, formatJSON, ""},
 		{"JSON", scanFormats, formatJSON, ""},
 		{"csv", readinessFormats, formatCSV, ""},
-		{"xml", scanFormats, "", "-report xml cannot be used for the test: choose -report text, json, markdown, html or cbom"},
-		{"csv", scanFormats, "", "(csv is for the readiness report, -from)"},
+		{"xml", scanFormats, "", "--format xml cannot be used for the test: choose --format text, json, markdown, html or cbom"},
+		{"csv", scanFormats, "", "(csv is for the overview that clavesight report prints)"},
 	}
 	for _, test := range tests {
 		got, err := chooseFormat(test.typed, "the test", test.allowed)

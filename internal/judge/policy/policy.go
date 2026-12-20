@@ -16,7 +16,7 @@
 // # POLICY FILES
 //
 // Policies are JSON files. The built-in default is default-policy.json in
-// this folder; "clavesight -write-policy" prints it as a starting point. A
+// this folder; "clavesight policy write" prints it as a starting point. A
 // policy file with "extends_default": true only needs to list its changes.
 package policy
 

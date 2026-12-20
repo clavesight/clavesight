@@ -12,7 +12,7 @@ const (
 )
 
 // AnswerWord is how an answer reads in every readable report (the host
-// report and the readiness report made with -from): "ready", "partly",
+// report and the readiness report made by clavesight report): "ready", "partly",
 // "not ready", "unknown" (the user's choice, 2026-12-12). The JSON report
 // keeps the short values above, which programs reading it rely on.
 func AnswerWord(answer string) string {

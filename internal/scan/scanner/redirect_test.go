@@ -93,16 +93,16 @@ func TestFollowRedirect(t *testing.T) {
 	finalPort := redirectingServer(t, func() string { return "" })
 	firstPort := redirectingServer(t, func() string { return "https://127.0.0.1:" + finalPort + "/portal" })
 
-	// Without -follow-redirects: reported, not scanned.
+	// Without --follow-redirects: reported, not scanned.
 	report, err := Scan(Options{Host: "127.0.0.1", Port: firstPort, Timeout: 2 * time.Second, RedirectCheck: RedirectOn})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.HTTPS == nil || report.HTTPS.Status != "301 Moved Permanently" || !strings.Contains(report.HTTPS.RedirectNote, "-follow-redirects") {
+	if report.HTTPS == nil || report.HTTPS.Status != "301 Moved Permanently" || !strings.Contains(report.HTTPS.RedirectNote, "--follow-redirects") {
 		t.Fatalf("HTTPS check: %+v", report.HTTPS)
 	}
 	if report.RedirectScan != nil {
-		t.Error("the redirect was scanned without -follow-redirects")
+		t.Error("the redirect was scanned without --follow-redirects")
 	}
 
 	// With it: the second server is scanned and its report included.
@@ -177,7 +177,7 @@ func TestRedirectCheckModes(t *testing.T) {
 	// Auto (and empty): no request on an unusual port, and the report says so.
 	for _, mode := range []string{"", RedirectAuto} {
 		report := scan(mode)
-		if report.HTTPS != nil || !strings.Contains(report.HTTPSNote, "-redirect-check on") {
+		if report.HTTPS != nil || !strings.Contains(report.HTTPSNote, "--redirect-check on") {
 			t.Errorf("mode %q: HTTPS %+v, note %q", mode, report.HTTPS, report.HTTPSNote)
 		}
 	}
@@ -193,7 +193,7 @@ func TestRedirectCheckModes(t *testing.T) {
 		t.Errorf("on: HTTPS %+v, note %q", report.HTTPS, report.HTTPSNote)
 	}
 	if n := atomic.LoadInt32(count); n != 1 {
-		t.Errorf("%d web requests with -redirect-check on, want 1", n)
+		t.Errorf("%d web requests with --redirect-check on, want 1", n)
 	}
 }
 

@@ -17,7 +17,11 @@ import (
 func tlsReport(version, group, primitive string) *tlsreport.Report {
 	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: version, Supported: true}}}
 	if group != "" {
-		report.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: group, Primitives: []string{primitive}}}
+		kind := "classical"
+		if primitive == "ML-KEM-768" {
+			kind = "hybrid post-quantum (ML-KEM + elliptic curve)" // as a scan types it
+		}
+		report.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: group, Type: kind, Primitives: []string{primitive}}}
 	}
 	return report
 }
@@ -63,24 +67,27 @@ func TestBuild(t *testing.T) {
 	for name, want := range map[string]string{
 		"ready.example:443": Yes, "draft.example:443": No, "=old.example:443": No,
 		"sql.example:443": Partly, "ssh.example:443": Yes, "front.example:443": Yes, "back.example:443": No,
-		// A web server and the QUIC service it advertised: a line each.
-		"web.example:443": Yes,
+		// A web server and the QUIC service it advertised share a line:
+		// its key exchange is ready and QUIC's is not.
+		"web.example:443": Partly,
 	} {
 		if got[name] != want {
 			t.Errorf("%s: %q, want %q", name, got[name], want)
 		}
 	}
-	quicLine := false
 	for _, item := range report.Servers {
-		if item.Name == "web.example:443, QUIC on UDP port 8443" {
-			quicLine = item.Answer == No
+		if strings.HasPrefix(item.Name, "web.example") {
+			if strings.Contains(item.Name, "QUIC") || item.HarvestNow != "partly protected" || item.Overall != "not yet" ||
+				!strings.Contains(strings.Join(item.Reasons, "; "), "QUIC on UDP port 8443: ") {
+				t.Errorf("the web server and its QUIC service: %+v", item)
+			}
+		}
+		if item.Record == nil {
+			t.Errorf("%s: no record to report on in full", item.Name)
 		}
 	}
-	if !quicLine {
-		t.Error("the QUIC service should have its own line, not ready")
-	}
 	if report.Servers[0].Answer != No {
-		t.Error("the servers that are not ready should come first")
+		t.Error("the exposed servers should come first")
 	}
 	machine := report.Machines[0]
 	if machine.Answer != Partly || len(machine.Reasons) != 1 || len(machine.Serves) != 1 {
@@ -121,10 +128,12 @@ func TestCertificatesAreInformation(t *testing.T) {
 	}
 }
 
-func TestQUICScannedTwiceHasOneLine(t *testing.T) {
-	// A list made by nmap-to-list has both "web.example 443" (whose web
-	// server advertises HTTP/3, so its QUIC is scanned too) and
-	// "web.example 443 protocol=quic". The QUIC service gets one line.
+// TestQUICScannedOnItsOwn: a list made by nmap-to-list has both "web.example
+// 443" (whose web server advertises HTTP/3, so its QUIC is scanned too) and
+// "web.example 443 protocol=quic". The web server's line answers for both, as
+// its summary does, and the QUIC scan asked for on its own has its own line,
+// as it has its own report.
+func TestQUICScannedOnItsOwn(t *testing.T) {
 	ready := tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768")
 	advertised := &netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready,
 		Target: netreport.Target{Host: "web.example", Port: 443, IPAddress: "192.0.2.7"}}
@@ -137,12 +146,24 @@ func TestQUICScannedTwiceHasOneLine(t *testing.T) {
 		names = append(names, item.Name)
 	}
 	if len(names) != 2 || strings.Count(strings.Join(names, "|"), "QUIC") != 1 {
-		t.Errorf("lines: %q, want the TCP server and one QUIC line", names)
+		t.Errorf("lines: %q, want the web server and one QUIC line", names)
 	}
+}
 
-	// On another site it is another service, so both stay.
-	servers[1].Site = "london"
-	if count := len(Build(list.All(), servers, nil, nil, nil, "results.jsonl").Servers); count != 3 {
-		t.Errorf("%d lines, want 3 when the separate scan is of another site", count)
+// TestAnswersAreTheSummarys: the three answers of a line are the words of the
+// result's own summary, so the overview and the report cannot disagree.
+func TestAnswersAreTheSummarys(t *testing.T) {
+	subjects := list.All()
+	report := &netreport.Server{TLS: tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768")}
+	item := Build(subjects, []results.Record{server("web.example", "192.0.2.7", *report)}, nil, nil, nil, "r").Servers[0]
+	summary := subjects.ServerSummary(report)
+	for name, pair := range map[string][2]string{
+		"harvest now": {item.HarvestNow, summary.Harvest},
+		"certificate": {item.Proof, summary.Certificate},
+		"overall":     {item.Overall, summary.Status},
+	} {
+		if pair[0] == "" || !strings.HasPrefix(pair[1], pair[0]) {
+			t.Errorf("%s: the line has %q, the summary %q", name, pair[0], pair[1])
+		}
 	}
 }

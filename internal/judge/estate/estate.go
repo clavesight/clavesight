@@ -2,12 +2,14 @@
 // environment from a results file: which servers, clients and machines are
 // not ready, why, and which server runs on which machine.
 //
-// It judges one thing only: can post-quantum key exchange (ML-KEM, or
-// sntrup761 for SSH) be used? That is what protects traffic recorded today
-// from being decrypted later. It is worked out from the facts in the
-// reports; the security policy plays no part. Certificates and signatures
-// are not considered in the answer: a machine's own certificates are shown
-// beside it (Item.Certificates), for information only.
+// Each item has the three answers that head its own report: harvest now,
+// decrypt later (key exchange: ML-KEM, or sntrup761 for SSH); its
+// certificate or host key; and the two together, overall. They come from the
+// same code as the report's (subject.Set and package hostanswer), so the two
+// cannot disagree. Item.Answer keeps the older, narrower question, "can
+// post-quantum key exchange be used?", for programs that read the JSON. All
+// of it is worked out from the facts in the reports; the security policy
+// plays no part.
 //
 // Build collects everything once; the writers in package output
 // (readiness.go, readiness_csv.go and readiness_html.go) only lay it out, so
@@ -23,6 +25,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/hostanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -52,10 +55,6 @@ type Report struct {
 	// Answers describes the answers of their own that a machine can have,
 	// in the order the reports show them.
 	Answers []subject.MachineAnswer `json:"-"`
-
-	// HarvestNow are the answers that count towards a machine's overall
-	// answer (subject.Set.HarvestNowAnswers).
-	HarvestNow []subject.MachineAnswer `json:"-"`
 }
 
 // AnswerFor is a machine's own answer for the parts' protocol ("VPN"), "" if
@@ -77,6 +76,24 @@ type Item struct {
 	Service string `json:"service"` // for a machine, its operating system
 	Answer  string `json:"answer"`  // Yes, Partly, No, Unknown or None
 
+	// HarvestNow, Proof and Overall are the words of the three summary
+	// lines, without their reasons: "partly protected", "not
+	// post-quantum", "not yet". Proof is "not used" for a protocol with no
+	// certificates or keys. A container image has HarvestNow only, as it
+	// has no report of its own.
+	HarvestNow string `json:"harvest_now"`
+	Proof      string `json:"certificate_or_host_key,omitempty"`
+	Overall    string `json:"overall,omitempty"`
+
+	// HarvestReason is the reason the summary gives for HarvestNow, for the
+	// readable reports.
+	HarvestReason string `json:"-"`
+
+	// Record is the saved result the item was made from, so that its full
+	// report can follow the overview. A server that redirected has two
+	// items with one Record. A container image has none.
+	Record *results.Record `json:"-"`
+
 	// TLS, SSH and VPN are a machine's answers about key exchange (VPN
 	// only where VPN settings were found). DataAtRest (encrypted disks) is
 	// shown beside them but does not change Answer.
@@ -89,15 +106,17 @@ type Item struct {
 	// above, by the protocol of their parts (see AnswerFor).
 	OtherAnswers map[string]string `json:"other_answers,omitempty"`
 
-	// Reasons say why. For a machine they are the parts that are not
-	// ready (or all of them, if it is ready).
+	// Reasons say why Answer is what it is. For a machine they are the
+	// parts that are not ready (or all of them, if it is ready).
 	Reasons []string `json:"reasons"`
 
 	// RunsOn names the machine a server or client is on, with that
-	// machine's answer; NotLinked says why it could not be told.
-	RunsOn       string `json:"runs_on,omitempty"`
-	RunsOnAnswer string `json:"runs_on_answer,omitempty"`
-	NotLinked    string `json:"not_linked,omitempty"`
+	// machine's Answer and HarvestNow; NotLinked says why it could not be
+	// told.
+	RunsOn           string `json:"runs_on,omitempty"`
+	RunsOnAnswer     string `json:"runs_on_answer,omitempty"`
+	RunsOnHarvestNow string `json:"runs_on_harvest_now,omitempty"`
+	NotLinked        string `json:"not_linked,omitempty"`
 
 	// Certificates is the host scan's answer for the machine's own
 	// certificates, and CertificateLines one line for each, with the
@@ -116,26 +135,51 @@ type Item struct {
 	Checked time.Time `json:"checked"` // when it was scanned
 }
 
-// Count is how many items gave each answer.
-type Count struct {
-	No, Partly, Unknown, Yes, None, Total int
+// Reports gives one item for each saved result that has a full report: the
+// servers, then the machines, then the clients, in the order of their lines.
+// A server that redirected has two lines and one report, and a container
+// image is part of its machine's.
+func (r *Report) Reports() []Item {
+	seen := map[*results.Record]bool{}
+	items := []Item{}
+	for _, item := range slices.Concat(r.Servers, r.Machines, r.Clients) {
+		if item.Record != nil && !seen[item.Record] {
+			seen[item.Record] = true
+			items = append(items, item)
+		}
+	}
+	return items
 }
 
-// CountItems counts a list's answers.
-func CountItems(items []Item) Count {
-	count := Count{Total: len(items)}
+// The words of the harvest now and overall lines, worst first, which is how
+// the reports list and count them.
+var (
+	HarvestWords = []string{"exposed", "partly protected", "unknown", "protected"}
+	OverallWords = []string{"not yet", "unknown", "PQC capable", "PQC safe"}
+)
+
+// CountWords counts the items with each of the words (HarvestWords or
+// OverallWords), in their order. word picks the item's one.
+func CountWords(items []Item, words []string, word func(Item) string) []int {
+	counts := make([]int, len(words))
 	for _, item := range items {
-		switch item.Answer {
-		case No:
-			count.No++
-		case Partly:
-			count.Partly++
-		case Yes:
-			count.Yes++
-		case None:
-			count.None++
-		default:
-			count.Unknown++
+		if i := slices.Index(words, word(item)); i >= 0 {
+			counts[i]++
+		}
+	}
+	return counts
+}
+
+// HarvestNowOf and OverallOf are CountWords' ways of picking a word.
+func HarvestNowOf(item Item) string { return item.HarvestNow }
+func OverallOf(item Item) string    { return item.Overall }
+
+// NoSoftware counts the machines with no TLS or SSH software found.
+func NoSoftware(items []Item) int {
+	count := 0
+	for _, item := range items {
+		if item.Answer == None {
+			count++
 		}
 	}
 	return count
@@ -152,13 +196,14 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 		Images:     []Item{},
 		NotScanned: append([]string{}, failed...),
 		Answers:    subjects.MachineAnswers(),
-		HarvestNow: subjects.HarvestNowAnswers(),
 	}
 
 	// The machines first, so servers can be linked to them.
 	machines := map[string]*Item{} // by results.HostKey
 	for _, record := range hosts {
-		item := machineItem(report.HarvestNow, report.Answers, record)
+		item := machineItem(subjects, report.Answers, record)
+		saved := record
+		item.Record = &saved
 		machines[results.HostKey(record)] = &item
 	}
 
@@ -170,48 +215,26 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 			return
 		}
 		machine := machines[results.HostKey(*match.Host)]
-		item.RunsOn, item.RunsOnAnswer = machine.Name, machine.Answer
+		item.RunsOn, item.RunsOnAnswer, item.RunsOnHarvestNow = machine.Name, machine.Answer, machine.HarvestNow
 		if isServer {
 			machine.Serves = append(machine.Serves, item.Name)
 		}
 	}
 
-	// QUIC services scanned on their own (a "protocol=quic" line, often
-	// written by nmap-to-list for UDP port 443). The same service may also
-	// have been scanned because a web server advertised it; that copy is
-	// then left out below, so each QUIC service has one line.
-	scannedOnItsOwn := map[string]bool{}
 	for _, record := range servers {
-		if record.Server.Protocol == netreport.ProtocolQUIC {
-			scannedOnItsOwn[results.ServerKey(record)] = true
-		}
-	}
-
-	for _, record := range servers {
-		// A server that redirected to another (-follow-redirects) has the
-		// other's scan inside its report, and a web server the scan of the
-		// QUIC (HTTP/3) service it advertised: each gets its own line, so
-		// the readiness report shows which of them needs work.
+		// A server that redirected to another (--follow-redirects) has the
+		// other's scan inside its report: each gets its own line, so the
+		// readiness report shows which of them needs work. A web server's
+		// QUIC (HTTP/3) service shares its line, as it shares its summary.
 		name := results.ServerLabel(record)
-		addLine := func(server *netreport.Server, label string) {
+		saved := record
+		for server := record.Server; server != nil; server = server.RedirectScan {
 			item := serverItem(subjects, server)
-			item.Name, item.Site, item.Checked = label, record.Site, record.SavedAt
+			item.Name, item.Site, item.Checked, item.Record = name, record.Site, record.SavedAt, &saved
 			target := server.Target
 			local := results.IsLocal(target.Host) || results.IsLocal(target.IPAddress)
 			link(&item, record, target.IPAddress, local, true)
 			report.Servers = append(report.Servers, item)
-		}
-		for server := record.Server; server != nil; server = server.RedirectScan {
-			addLine(server, name)
-			if quic := server.QUICScan; quic != nil && !alsoOnItsOwn(record, quic, scannedOnItsOwn) {
-				// "www.example.com:443, QUIC on UDP port 443", naming the
-				// host only when the advert pointed to another one.
-				where := "UDP port " + quic.Target.Port.String()
-				if quic.Target.Host != server.Target.Host {
-					where = quic.Target.Host + " " + where
-				}
-				addLine(quic, name+", QUIC on "+where)
-			}
 			if next := server.RedirectScan; next != nil {
 				name = next.Target.Host + ":" + next.Target.Port.String() + " (redirected from " + results.ServerLabel(record) + ")"
 			}
@@ -220,7 +243,8 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 
 	for _, record := range clients {
 		item := clientItem(subjects, record.Client)
-		item.Name, item.Site, item.Checked = results.ClientLabel(record), record.Site, record.SavedAt
+		saved := record
+		item.Name, item.Site, item.Checked, item.Record = results.ClientLabel(record), record.Site, record.SavedAt, &saved
 		address := record.Client.Client.IPAddress
 		link(&item, record, address, results.IsLocal(address), false)
 		report.Clients = append(report.Clients, item)
@@ -241,40 +265,95 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 	return report
 }
 
-// worstFirst sorts: not ready, partly, unknown, ready; then by name.
+// worstFirst sorts by harvest now, then overall (in the order of
+// HarvestWords and OverallWords), then by name.
 func worstFirst(items []Item) {
-	rank := map[string]int{No: 0, Partly: 1, Unknown: 2, Yes: 3, None: 4}
 	sort.SliceStable(items, func(i, j int) bool {
 		a, b := items[i], items[j]
-		if rank[a.Answer] != rank[b.Answer] {
-			return rank[a.Answer] < rank[b.Answer]
+		if x, y := slices.Index(HarvestWords, a.HarvestNow), slices.Index(HarvestWords, b.HarvestNow); x != y {
+			return x < y
+		}
+		if x, y := slices.Index(OverallWords, a.Overall), slices.Index(OverallWords, b.Overall); x != y {
+			return x < y
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
 }
 
-// serverItem answers for one server scan.
+// summarised fills in the three answers from the summary lines of an item's
+// own report.
+func (item *Item) summarised(summary subject.Summary) {
+	item.HarvestNow = subject.FirstWord(summary.Harvest)
+	if _, reason, found := strings.Cut(summary.Harvest, " ("); found {
+		item.HarvestReason = strings.TrimSuffix(reason, ")")
+	}
+	item.Proof = subject.FirstWord(summary.Certificate)
+	if item.Proof == "" {
+		item.Proof = "not used"
+	}
+	item.Overall = subject.FirstWord(summary.Status)
+}
+
+// serverItem answers for one server: what it was scanned as, and the QUIC
+// (HTTP/3) service it advertised, if that was scanned.
 func serverItem(subjects subject.Set, server *netreport.Server) Item {
 	item := Item{Service: server.Service}
-	reason := "the report has no results"
-	item.Answer = Unknown
+	item.summarised(subjects.ServerSummary(server))
+	item.Answer, item.Reasons = serverAnswer(subjects, server)
+	if quic := server.QUICScan; quic != nil {
+		answer, reasons := serverAnswer(subjects, quic)
+		// "QUIC on UDP port 443", naming the host only when the advert
+		// pointed to another one.
+		where := "UDP port " + quic.Target.Port.String()
+		if quic.Target.Host != server.Target.Host {
+			where = quic.Target.Host + " " + where
+		}
+		// An unanswered QUIC (a blocked UDP port, or a server that
+		// wants a host name) says nothing against what TLS answered, so it
+		// leaves Answer alone, as programs that read it expect.
+		if answer != Unknown {
+			item.Answer = combine(item.Answer, answer)
+		}
+		for i := range item.Reasons {
+			item.Reasons[i] = "TLS: " + item.Reasons[i]
+		}
+		for _, reason := range reasons {
+			item.Reasons = append(item.Reasons, "QUIC on "+where+": "+reason)
+		}
+	}
+	return item
+}
+
+// serverAnswer says whether one server report's key exchange is ready, and
+// why.
+func serverAnswer(subjects subject.Set, server *netreport.Server) (string, []string) {
 	// The protocols that are subjects answer for themselves.
 	for _, s := range subjects.Servers {
 		if s.Present(server) {
 			answer := s.Readiness(server)
 			if len(answer.Reasons) > 0 {
-				item.Answer, item.Reasons = answer.Answer, answer.Reasons
-				return item
+				return answer.Answer, slices.Clone(answer.Reasons)
 			}
-			item.Answer, reason = answer.Answer, answer.Why
-			break
+			return answer.Answer, []string{answer.Why}
 		}
 	}
-	item.Reasons = []string{reason}
-	return item
+	return Unknown, []string{"the report has no results"}
 }
 
-// machineItem turns a host scan's own readiness summary into an item.
+// harvestWord is the harvest now word for a key exchange answer, for the
+// container images, which have no summary of their own.
+func harvestWord(answer string) string {
+	switch answer {
+	case Yes:
+		return "protected"
+	case Partly:
+		return "partly protected"
+	case No:
+		return "exposed"
+	}
+	return "unknown"
+}
+
 // imageItems are the container images found on one machine.
 func imageItems(record results.Record) []Item {
 	items := []Item{}
@@ -282,8 +361,9 @@ func imageItems(record results.Record) []Item {
 		return items
 	}
 	for _, image := range record.Host.PQReadiness.Images {
+		answer := combine(image.TLS, image.SSH)
 		item := Item{Name: image.Name, Site: record.Site, Service: "on " + results.HostLabel(record),
-			TLS: image.TLS, SSH: image.SSH, Answer: combine(image.TLS, image.SSH),
+			TLS: image.TLS, SSH: image.SSH, Answer: answer, HarvestNow: harvestWord(answer),
 			Reasons: []string{}, Checked: record.SavedAt}
 		for _, part := range hostreport.GroupParts(image.Parts) {
 			if item.Answer == Yes || part.PostQuantum != Yes {
@@ -295,7 +375,8 @@ func imageItems(record results.Record) []Item {
 	return items
 }
 
-func machineItem(harvestNow, answers []subject.MachineAnswer, record results.Record) Item {
+// machineItem turns a host scan's own readiness summary into an item.
+func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record results.Record) Item {
 	machine := record.Host.Machine
 	item := Item{
 		Name:    results.HostLabel(record),
@@ -308,14 +389,15 @@ func machineItem(harvestNow, answers []subject.MachineAnswer, record results.Rec
 		item.TPM = chip.String()
 	}
 	readiness := record.Host.PQReadiness
+	item.summarised(hostanswer.Summarise(subjects, readiness))
 	if readiness == nil {
-		item.Answer = Unknown
+		item.Answer, item.Proof = Unknown, Unknown
 		item.Reasons = []string{"scanned by an older version of clavesight: run \"clavesight host\" there again"}
 		return item
 	}
 	item.TLS, item.SSH, item.VPN, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.VPN, readiness.DataAtRest
 	counted := []string{}
-	for _, own := range harvestNow {
+	for _, own := range subjects.HarvestNowAnswers() {
 		counted = append(counted, readiness.Answer(own.Protocol))
 	}
 	beside := map[string]bool{} // answers shown but not counted

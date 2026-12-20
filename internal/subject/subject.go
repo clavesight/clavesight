@@ -39,7 +39,7 @@ type Server interface {
 	// server is ready.
 	Summary(report *netreport.Server) Summary
 
-	// Readiness is the answer for the readiness report (-from): ready or
+	// Readiness is the answer for the readiness report (clavesight report): ready or
 	// not, and why.
 	Readiness(report *netreport.Server) Answer
 
@@ -105,7 +105,7 @@ type Ranked interface {
 // not have it. The scanner reads these to know the protocols, instead of
 // having a list of its own.
 type Scannable interface {
-	// Protocol is the name given with -protocol and kept in the report's
+	// Protocol is the name given with --protocol and kept in the report's
 	// Protocol field ("pptp"), and the name the policy file uses for it.
 	Protocol() string
 
@@ -148,7 +148,7 @@ type ScanTarget struct {
 	ServerName string
 	// Timeout is how long to wait for each step.
 	Timeout time.Duration
-	// Chosen is true when the user named the protocol (-protocol), false
+	// Chosen is true when the user named the protocol (--protocol), false
 	// when it was tried because of the port number.
 	Chosen bool
 	// Key is a secret the user gave for this protocol, whose type only
@@ -160,9 +160,9 @@ type ScanTarget struct {
 // (report.TLS): QUIC, for example, carries TLS 1.3 inside it. A carrier
 // has no part of the report of its own, so it is not a Server subject: the
 // TLS subject judges, summarises and draws what it found. It only knows how
-// to be found (-protocol) and scanned.
+// to be found (--protocol) and scanned.
 type Carrier interface {
-	// Protocol is the name given with -protocol and kept in the report's
+	// Protocol is the name given with --protocol and kept in the report's
 	// Protocol field ("quic").
 	Protocol() string
 
@@ -222,7 +222,7 @@ type Client interface {
 	// whether the client is ready.
 	Summary(report *netreport.Client) Summary
 
-	// Readiness is the answer for the readiness report (-from): whether
+	// Readiness is the answer for the readiness report (clavesight report): whether
 	// the client offers post-quantum key exchange, and why.
 	Readiness(report *netreport.Client) Answer
 
@@ -241,7 +241,7 @@ type Client interface {
 
 // StreamListener is a client subject that listening mode reads over TCP
 // itself (TLS is read by the listener, which also handles STARTTLS). Its
-// Name is what -protocol takes and the report's Protocol says.
+// Name is what --protocol takes and the report's Protocol says.
 type StreamListener interface {
 	Client
 
@@ -262,7 +262,7 @@ type StreamListener interface {
 }
 
 // DatagramListener is a client subject that listening mode reads over UDP.
-// Its Name is what -protocol takes and the report's Protocol says.
+// Its Name is what --protocol takes and the report's Protocol says.
 type DatagramListener interface {
 	Client
 

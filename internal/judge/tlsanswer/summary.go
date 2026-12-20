@@ -130,8 +130,8 @@ func keyPrimitives(key certinfo.PublicKeyReport) []string {
 // unknown)"). The certificate and overall lines take the weaker of the two,
 // unknown counting as the weakest, as nothing can be claimed for it.
 func WithQUIC(tls, quic subject.Summary) subject.Summary {
-	tlsHarvest, quicHarvest := FirstWord(tls.Harvest), FirstWord(quic.Harvest)
-	tlsStatus, quicStatus := FirstWord(tls.Status), FirstWord(quic.Status)
+	tlsHarvest, quicHarvest := subject.FirstWord(tls.Harvest), subject.FirstWord(quic.Harvest)
+	tlsStatus, quicStatus := subject.FirstWord(tls.Status), subject.FirstWord(quic.Status)
 
 	// A line whose verdict is the same for both stays as the TLS one.
 	result := tls
@@ -153,7 +153,7 @@ func WithQUIC(tls, quic subject.Summary) subject.Summary {
 		}
 		result.Status = weaker + " (TLS " + tlsStatus + ", QUIC " + quicStatus + ")"
 	}
-	if tlsProof, quicProof := FirstWord(tls.Certificate), FirstWord(quic.Certificate); tlsProof != quicProof {
+	if tlsProof, quicProof := subject.FirstWord(tls.Certificate), subject.FirstWord(quic.Certificate); tlsProof != quicProof {
 		rank := map[string]int{"post-quantum": 3, "post-quantum and older": 2, "not post-quantum": 1, "unknown": 0}
 		weaker := tlsProof
 		if rank[quicProof] < rank[tlsProof] {
@@ -162,14 +162,6 @@ func WithQUIC(tls, quic subject.Summary) subject.Summary {
 		result.Certificate = weaker + " (TLS " + tlsProof + ", QUIC " + quicProof + ")"
 	}
 	return result
-}
-
-// FirstWord gives a summary line's verdict without its reason: "partly
-// protected (X25519MLKEM768; ...)" becomes "partly protected", "PQC
-// capable (classical still accepted)" becomes "PQC capable".
-func FirstWord(line string) string {
-	word, _, _ := strings.Cut(line, " (")
-	return word
 }
 
 // Answer answers the readiness question for a TLS server scan: does it

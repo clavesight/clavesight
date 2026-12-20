@@ -3,7 +3,7 @@ package main
 // This file reads nmap's XML output (nmap -oX). It does not scan anything:
 // clavesight no longer scans from nmap's output directly. "clavesight
 // nmap-to-list" (nmapcmd.go) turns it into a plain list of targets, which
-// the person reviews and then scans with -targets. That puts a person
+// the person reviews and then scans with --targets. That puts a person
 // between "nmap found it open" and "clavesight probes it", and gives them
 // the exact scope of the scan to read, edit and keep.
 //

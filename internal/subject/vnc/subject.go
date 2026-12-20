@@ -25,7 +25,7 @@ import (
 )
 
 // Name is the subject's name: the key of its verdicts in the JSON, and the
-// protocol's name in a policy file and with -protocol.
+// protocol's name in a policy file and with --protocol.
 const Name = "vnc"
 
 // Subject is VNC as a subject. It holds nothing: every method works on the

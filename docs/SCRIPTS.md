@@ -20,7 +20,7 @@ List each server, machine and client with its post-quantum answer, using the
 newest result for each:
 
 ```sh
-clavesight -from results.jsonl -report json |
+clavesight report results.jsonl --format json |
   jq -r '.servers[], .machines[], .clients[] | [.answer, .name] | @tsv'
 ```
 
@@ -33,20 +33,20 @@ yes	192.0.2.10:443 (www.example.com)
 
 | You want | Get it with | What it is |
 | --- | --- | --- |
-| what is ready and what is not | `-from results.jsonl -report json` | one document, newest results only |
-| everything about one server | `-report json example.com 443` | one document |
-| everything about this machine | `host -report json` | one document |
+| what is ready and what is not | `report results.jsonl --format json` | one document, newest results only |
+| everything about one server | `example.com 443 --format json` | one document |
+| everything about this machine | `host --format json` | one document |
 | every scan you have made | the results file | one record on each line, facts only |
 
 You can also get a server's or machine's document later, without scanning again:
-add `-target NAME` to `-from results.jsonl -report json`.
+add `--name NAME` to `report results.jsonl --format json`.
 
 In PowerShell, read a report into a variable first. The first line makes sure
 that names with accents arrive intact:
 
 ```powershell
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$report = .\clavesight.exe -from results.jsonl -report json | Out-String | ConvertFrom-Json
+$report = .\clavesight.exe report results.jsonl --format json | Out-String | ConvertFrom-Json
 $all = @($report.servers) + @($report.machines) + @($report.clients) + @($report.images)
 ```
 
@@ -58,16 +58,27 @@ $records = Get-Content -Encoding UTF8 results.jsonl | ForEach-Object { ConvertFr
 
 ## What is not ready
 
-These use the report from `-from results.jsonl -report json`. Save it once if
+These use the report from `report results.jsonl --format json`. Save it once if
 you have several questions:
 
 ```sh
-clavesight -from results.jsonl -report json > ready.json
+clavesight report results.jsonl --format json > ready.json
 ```
 
 It holds four lists: `servers`, `machines`, `clients` and `images` (container
-images). Each entry has a `name`, a `service`, an `answer` and its `reasons`.
-The answer is `yes`, `partly`, `no`, `unknown` or `none`.
+images). Each entry has a `name`, a `service` and these answers:
+
+| Field | Values |
+| --- | --- |
+| `harvest_now` | `exposed`, `partly protected`, `protected` or `unknown` |
+| `certificate_or_host_key` | `post-quantum`, `post-quantum and older`, `not post-quantum`, `unknown`, `not checked`, `none found` or `not used` |
+| `overall` | `not yet`, `PQC capable`, `PQC safe` or `unknown` |
+| `answer` | whether a post-quantum key exchange can be used: `yes`, `partly`, `no`, `unknown` or `none`. `reasons` says why |
+
+A web server and the QUIC (HTTP/3) service it advertised share one entry. A
+container image has `harvest_now` and `answer` only. Add `--full` to have the
+full reports too, as `reports.servers`, `reports.machines` and
+`reports.clients`.
 
 **Everything that is not fully ready:**
 
@@ -132,7 +143,7 @@ certificates are parts too, with a `protocol` of `Certificate`.
 **Software that is not ready and in use now:**
 
 ```sh
-clavesight host -probe-services -report json > machine.json
+clavesight host --probe-services --format json > machine.json
 jq -r '.pq_readiness.parts[]
   | select(.protocol != "Certificate" and .post_quantum == "no"
       and (.use == "listening" or .use == "running"))
@@ -145,14 +156,14 @@ service on port 8444 (nginx)	nginx; listening on 8444
 ```
 
 ```powershell
-$machine = .\clavesight.exe host -probe-services -report json | Out-String | ConvertFrom-Json
+$machine = .\clavesight.exe host --probe-services --format json | Out-String | ConvertFrom-Json
 $machine.pq_readiness.parts |
   Where-Object { $_.protocol -ne 'Certificate' -and $_.post_quantum -eq 'no' -and
     $_.use -in 'listening', 'running' } |
   Format-Table what, used_by -Wrap
 ```
 
-[`-probe-services`](HOST-SERVICES.md) connects to the services listening on the
+[`--probe-services`](HOST-SERVICES.md) connects to the services listening on the
 machine, which puts each one in the list; leave it out to make no connections.
 Run the scan with `sudo`, as root or as administrator to see more of what is in
 use.
@@ -222,7 +233,7 @@ $records | Where-Object { $_.record -eq 'server' } | ForEach-Object {
 so ask for the server's report:
 
 ```sh
-clavesight -from results.jsonl -target example.com:443 -report json |
+clavesight report results.jsonl --name example.com:443 --format json |
   jq -r '.verdicts.tls.non_compliant[]'
 ```
 
@@ -232,7 +243,7 @@ clavesight -from results.jsonl -target example.com:443 -report json |
 | --- | --- |
 | `reasons` and other sentences are written for people, and their wording changes | decide on `answer` and `post_quantum`, not on text |
 | the report's fields have no published schema yet, and may change between releases | run your script again after you upgrade |
-| the results file's records [keep their fields](SCHEMA.md), but hold no answers | use `-from` for answers |
+| the results file's records [keep their fields](SCHEMA.md), but hold no answers | use `clavesight report` for answers |
 | several targets in one run print one JSON document after another | jq reads them; in PowerShell, use the results file |
 
 These reports list your weak systems. Keep the files you save as safe as the

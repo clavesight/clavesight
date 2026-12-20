@@ -11,7 +11,7 @@ import (
 )
 
 // Report is the result of scanning one machine. Its JSON form is what
-// "clavesight host -report json" prints and what the results file stores.
+// "clavesight host --format json" prints and what the results file stores.
 type Report struct {
 	// Verdicts is what the policy says about this report. The policy makes
 	// it and never changes the report itself; the writers read both.
@@ -96,7 +96,7 @@ type Report struct {
 	// WinHTTP lists DefaultSecureProtocols where it is set (Windows).
 	WinHTTP []WinHTTPSetting `json:"winhttp"`
 	// ServiceCheck is what connecting to the machine's own services found;
-	// nil unless that was asked for (-probe-services).
+	// nil unless that was asked for (--probe-services).
 	ServiceCheck *ServiceCheck `json:"service_check"`
 	// ServiceSettings are the TLS settings of the installed services that are
 	// read (Linux and FreeBSD).
@@ -172,7 +172,7 @@ type Report struct {
 
 // Machine describes the scanned machine.
 type Machine struct {
-	// HostName is the machine's name (or the name given with -machine).
+	// HostName is the machine's name (or the name given with --machine).
 	HostName string `json:"host_name"`
 
 	// MachineID identifies the machine without clashing, as in the

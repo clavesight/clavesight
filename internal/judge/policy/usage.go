@@ -10,7 +10,7 @@ import (
 //
 // A policy file can carry rules that never do anything: a misspelt name that
 // matches no algorithm, or a rule for something nobody runs. "clavesight
-// -check-policy results.jsonl -policy my.json" finds them: it classifies the
+// policy check my.json results.jsonl" finds them: it classifies the
 // saved reports again with the policy, with usage tracking on, and lists the
 // rules of the file that decided nothing.
 //

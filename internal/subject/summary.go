@@ -34,6 +34,14 @@ func Decide(names []string, classicalAccepted, postSig, classicalSig bool, label
 	return result
 }
 
+// FirstWord gives a summary line's verdict without its reason: "partly
+// protected (X25519MLKEM768; ...)" becomes "partly protected", "PQC
+// capable (classical still accepted)" becomes "PQC capable".
+func FirstWord(line string) string {
+	word, _, _ := strings.Cut(line, " (")
+	return word
+}
+
 // Proof words the line about certificates or host keys, from the kinds of
 // signature an end can prove itself with.
 func Proof(post, classical bool) string {

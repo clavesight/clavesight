@@ -67,7 +67,7 @@ Every report is built in three layers, kept apart on purpose:
 2. **Policy.** A policy file (JSON) gives each fact a classification:
    *recommended*, *acceptable* or *non-compliant*. Rules change more often
    than code, so they live in a file you can edit
-   (`clavesight -write-policy` prints the built-in one). The built-in policy
+   (`clavesight policy write` prints the built-in one). The built-in policy
    is a post-quantum policy: classical public-key cryptography (RSA, ECDSA,
    X25519 and so on) is non-compliant whatever its size, because a large
    enough quantum computer breaks all of it.
@@ -104,16 +104,16 @@ be judged again, by another policy, without being scanned again.
 ## Results, history and the CBOM
 
 - **Results file:** every scan adds each report as one JSON line to
-  `clavesight.jsonl` (or the file `-save` names), and prints only a summary
-  unless `-report` asks for the full report. Network scans, client reports and host scans from many machines can
+  `clavesight.jsonl` (or the file `--save` names), and prints only a summary
+  unless `--full` or `--format` asks for the full report. Network scans, client reports and host scans from many machines can
   share one file, so it becomes a history of the environment.
 - **Machines and sites:** reports are told apart by machine and by
-  `-site`, so private addresses reused in different networks do not get
+  `--site`, so private addresses reused in different networks do not get
   mixed up.
-- **Readiness report:** `-from results.jsonl` takes the newest result for
-  each server, client and machine, and lists what is not ready first.
+- **Readiness report:** `clavesight report results.jsonl` takes the newest result for
+  each server, client and machine, and lists what is most exposed first.
 - **CBOM:** a CycloneDX Cryptography Bill of Materials, for one report or
-  (with `-from`) for the whole environment. It lists all the cryptography
+  (from `clavesight report`) for the whole environment. It lists all the cryptography
   found, not only what matters for post-quantum, and links server
   certificate chains to the roots that machines trust. It holds facts
   only, with no policy classifications or readiness answers (see

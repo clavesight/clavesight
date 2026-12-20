@@ -21,7 +21,7 @@ Run the scan, then make a web page of the report, using your machine's name:
 
 ```sh
 clavesight host
-clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+clavesight report --name web01 --format html > web01.html
 ```
 
 For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).

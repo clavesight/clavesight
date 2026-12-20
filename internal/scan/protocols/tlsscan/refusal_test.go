@@ -49,7 +49,7 @@ func scanProblems(address string) string {
 // plain requests with an error.
 func TestScanServerNeedingAName(t *testing.T) {
 	problems := scanProblems(startRefusingServer(t, alertUnrecognizedName, nginxReply))
-	if !strings.Contains(problems, "-sni") || strings.Contains(problems, "plain HTTP, without encryption") {
+	if !strings.Contains(problems, "--sni") || strings.Contains(problems, "plain HTTP, without encryption") {
 		t.Errorf("problems: %s", problems)
 	}
 }

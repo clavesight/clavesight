@@ -1,6 +1,6 @@
 package cbom
 
-// This file builds a CBOM from a host report ("clavesight host -report cbom"): a
+// This file builds a CBOM from a host report ("clavesight host --format cbom"): a
 // scan of the machine clavesight ran on.
 //
 //   - The CBOM's subject (metadata.component) is the machine, as a
@@ -41,7 +41,7 @@ package cbom
 //     components named "RSA 3072", "Ed25519"...).
 //   - A service whose TLS settings were read is a component of type
 //     "application", bom-ref "service-settings:<name>", with each setting as a
-//     property. With -probe-services, what each listening service accepted
+//     property. With --probe-services, what each listening service accepted
 //     is protocol components, "protocol:service:<port>:TLS 1.3", as a network
 //     scan's.
 

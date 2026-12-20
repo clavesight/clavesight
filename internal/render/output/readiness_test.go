@@ -1,6 +1,6 @@
 package output
 
-// These tests check the readiness report (-from) in text and Markdown.
+// These tests check the readiness report (clavesight report) in text and Markdown.
 
 import (
 	"regexp"
@@ -20,10 +20,13 @@ func readinessReport() *estate.Report {
 		Made:   time.Date(2026, 12, 12, 8, 30, 0, 0, time.UTC),
 		Servers: []estate.Item{
 			{Name: "old.example:443", Service: "HTTPS", Answer: estate.No, Reasons: []string{"no TLS 1.3 (newest accepted is TLS 1.2)"},
-				RunsOn: "box", RunsOnAnswer: estate.Partly},
-			{Name: "ready.example:443", Service: "HTTPS", Answer: estate.Yes, Reasons: []string{"accepts X25519MLKEM768"}},
+				HarvestNow: "exposed", HarvestReason: "no post-quantum key exchange", Proof: "not post-quantum", Overall: "not yet",
+				RunsOn: "box", RunsOnAnswer: estate.Partly, RunsOnHarvestNow: "partly protected"},
+			{Name: "ready.example:443", Service: "HTTPS", Answer: estate.Yes, Reasons: []string{"accepts X25519MLKEM768"},
+				HarvestNow: "protected", Proof: "post-quantum", Overall: "PQC safe"},
 		},
 		Machines: []estate.Item{{Name: "box", Service: "Debian 13", Answer: estate.Partly, TLS: estate.No, SSH: estate.Yes,
+			HarvestNow: "partly protected", Proof: "not post-quantum", Overall: "not yet",
 			Reasons: []string{"TLS: OpenSSL 1.1.1 too old"}, Serves: []string{"old.example:443"},
 			Certificates: estate.No, CertificateLines: []string{"web.example: RSA 2048 [used by nginx, running]"}}},
 		NotScanned: []string{"gone.example port 443: refused"},
@@ -40,15 +43,21 @@ func TestReadinessText(t *testing.T) {
 		"CLAVESIGHT READINESS REPORT\n===========================",
 		"Results file:  results.jsonl",
 		"Made:          2026-12-12 08:30:00 UTC",
-		"NOT READY  PARTLY  UNKNOWN  READY  TOTAL",
+		"HARVEST NOW  EXPOSED  PARTLY PROTECTED  UNKNOWN  PROTECTED  TOTAL",
+		"OVERALL   NOT YET  UNKNOWN  PQC CAPABLE  PQC SAFE  TOTAL",
 		"SERVERS\n-------",
-		"SERVER             SERVICE  POST-QUANTUM  REASON",
-		"old.example:443    HTTPS    not ready     no TLS 1.3 (newest accepted is TLS 1.2)  box (partly)",
+		"SERVER             SERVICE  HARVEST NOW  CERTIFICATE OR HOST KEY  OVERALL",
+		"old.example:443    HTTPS    exposed      not post-quantum         not yet",
+		"not yet   no post-quantum key exchange  box (partly protected)",
+		// With no reason from the summary, the key exchange's own.
+		"PQC safe  accepts X25519MLKEM768",
 		"  box (Debian 13)",
-		"Post-quantum:  partly",
-		"TLS:           not ready",
-		"Serves:        old.example:443",
-		"    Certificates (information only): not ready",
+		"Harvest now, decrypt later:  partly protected",
+		"Certificates:                not post-quantum",
+		"Overall:                     not yet",
+		"TLS:                         not ready",
+		"Serves:                      old.example:443",
+		"    Certificates found:",
 		"      * TLS: OpenSSL 1.1.1 too old",
 		"      * web.example: RSA 2048 [used by nginx, running]",
 		"NOT SCANNED",
@@ -59,7 +68,7 @@ func TestReadinessText(t *testing.T) {
 		}
 	}
 	if strings.Index(text, "old.example:443    HTTPS") > strings.Index(text, "ready.example") {
-		t.Error("the servers that are not ready should come first")
+		t.Error("the exposed servers should come first")
 	}
 	// No clients or images: no section for them.
 	if strings.Contains(text, "CLIENTS") || strings.Contains(text, "CONTAINER IMAGES") {
@@ -73,7 +82,7 @@ func TestReadinessEmpty(t *testing.T) {
 	var out strings.Builder
 	_ = WriteReadinessText(list.All(), &out, &estate.Report{Source: "empty.jsonl"})
 	text := out.String()
-	for _, want := range []string{"SERVERS\n-------\n  Every server", "(none found)", "No server scans in the results file.", "Run \"clavesight host -save ...\""} {
+	for _, want := range []string{"SERVERS\n-------\n  Every server", "(none found)", "No server scans in the results file.", "Run \"clavesight host\""} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the text lacks %q:\n%s", want, text)
 		}
@@ -88,8 +97,8 @@ func TestReadinessMarkdown(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"# Clavesight readiness report", "## Servers", "## Machines", "### box (Debian 13)", "## Not scanned",
-		"| old.example:443 | HTTPS | ❌ **not ready** |", "| ready.example:443 | HTTPS | ✅ ready |",
-		"- **Post-quantum:** ⚠️ partly",
+		"| old.example:443 | HTTPS | ❌ **exposed** |", "| ready.example:443 | HTTPS | ✅ protected |",
+		"- **Harvest now, decrypt later:** ⚠️ partly protected",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the Markdown lacks %q:\n%s", want, text)
@@ -104,7 +113,8 @@ func TestReadinessMarkdown(t *testing.T) {
 func TestReadinessHostileNames(t *testing.T) {
 	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code` | cell \x1b[2J \r \u009b *bold* _it_ ~~gone~~ &amp; \\"
 	item := estate.Item{Name: hostile, Service: hostile, Answer: estate.No, Reasons: []string{hostile}, RunsOn: hostile, Serves: []string{hostile},
-		TPM: hostile, Certificates: estate.No, CertificateLines: []string{hostile}}
+		HarvestReason: hostile,
+		TPM:           hostile, Certificates: estate.No, CertificateLines: []string{hostile}}
 	report := &estate.Report{Source: hostile, Servers: []estate.Item{item}, Machines: []estate.Item{item},
 		Clients: []estate.Item{item}, Images: []estate.Item{item}, NotScanned: []string{hostile}}
 

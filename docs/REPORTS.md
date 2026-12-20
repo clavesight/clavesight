@@ -32,30 +32,31 @@ example.com port 443 (TLS)
   Overall:                    not yet
 
 Saved to clavesight.jsonl. To read the full report:
-  clavesight -from clavesight.jsonl -target example.com:443 -report text
+  clavesight report --name example.com:443
 or, as a web page:
-  clavesight -from clavesight.jsonl -target example.com:443 -report html
+  clavesight report --name example.com:443 --format html
 ```
 
 You can make every report from the results file later, so you never need to scan again for another format.
-With `-targets` or `-listen`, you get one line for each server or client.
+With `scan --targets` or `listen`, you get one line for each server or client.
 
 ## Choosing the output
 
-To also print the full report, add `-report FORMAT`:
+To also print the full report, add `--full`. For another format than text, add
+`--format`, which prints the full report on its own:
 
 | Option | You get | Good for |
 | --- | --- | --- |
-| `-report text` | a readable report | the terminal |
-| `-report markdown` | the same report as Markdown | a ticket, wiki or pull request |
-| `-report html` | one web page | a browser or an email attachment |
-| `-report json` | every detail as [JSON](#the-json-report-facts-and-verdicts) | other programs |
-| `-report cbom` | a [CBOM](CBOM.md), a standard list of your cryptography | inventory tools |
-| `-compact` | with `json` or `cbom`: one line, not indented | sending to another program |
+| `--full` | a readable report | the terminal |
+| `--format markdown` | the same report as Markdown | a ticket, wiki or pull request |
+| `--format html` | one web page | a browser or an email attachment |
+| `--format json` | every detail as [JSON](#the-json-report-facts-and-verdicts) | other programs |
+| `--format cbom` | a [CBOM](CBOM.md), a standard list of your cryptography | inventory tools |
+| `--compact` | with `json` or `cbom`: one line, not indented | sending to another program |
 
 ```sh
-clavesight -report html example.com 443 > example.html
-clavesight -report cbom example.com 443 > example.cbom.json
+clavesight example.com 443 --format html > example.html
+clavesight example.com 443 --format cbom > example.cbom.json
 ```
 
 Reports go to standard output; progress messages and errors to standard error.
@@ -78,7 +79,7 @@ Both mark each verdict, and keep the word beside the mark:
 | **non-compliant** or **exposed** | red | ❌ |
 | **unclassified** or **unknown** | red | ❓ |
 
-The **report page** (`-report html`) is a single file with no scripts and no links elsewhere, so it
+The **report page** (`--format html`) is a single file with no scripts and no links elsewhere, so it
 opens without a server or an internet connection. It also helps you talk about
 and print results:
 
@@ -92,7 +93,7 @@ In **Markdown**, everything taken from a server is escaped, so it cannot add
 links, images or HTML.
 
 The host report starts with a table of contents in both. With several targets
-(`-targets`) or clients (`-listen -count 0`), you get one document: an overview
+(`scan --targets`) or clients (`listen --count 0`), you get one document: an overview
 first, then each report. See
 [Scanning many servers](SERVERS.md#scanning-many-servers).
 
@@ -122,7 +123,7 @@ The JSON report has two layers. `verdicts` is what your
 For example, list what is non-compliant with [jq](https://jqlang.org):
 
 ```sh
-clavesight -report json example.com 443 | jq -r '.verdicts.tls.non_compliant[]'
+clavesight example.com 443 --format json | jq -r '.verdicts.tls.non_compliant[]'
 ```
 
 **Reading the facts:**
@@ -205,9 +206,9 @@ already in the file changes, so it keeps your whole history.
 
 | To | Use |
 | --- | --- |
-| choose another file | `-save results.jsonl` |
-| save nothing | `-save none` |
-| send results to another program | `-save -` (results on standard output, summary on standard error) |
+| choose another file | `--save results.jsonl` |
+| save nothing | `--no-save` |
+| send results to another program | `--save -` (results on standard output, summary on standard error) |
 
 Clavesight checks that it can write the file before it starts scanning.
 
@@ -241,7 +242,7 @@ Your own file is fine, including under `sudo` or `doas`. On Windows,
 Administrators and Windows itself may own it too.
 
 If Clavesight refuses a file, it says why before it scans. Choose another file
-with `-save FILE`, or change the file's owner.
+with `--save FILE`, or change the file's owner.
 
 ### What is in it
 
@@ -254,8 +255,8 @@ holds:
 - when it was saved, which machine made it, and the site if you gave one;
 - for a target that could not be scanned, the error.
 
-Reports made with `-from` judge every record afresh, with the policy you give
-with `-policy FILE` or the built-in one.
+Reports made with `clavesight report` judge every record afresh, with the policy you give
+with `--policy FILE` or the built-in one.
 
 | Question | Answer |
 | --- | --- |
@@ -285,20 +286,20 @@ Some names mean different things in different places:
 
 A report then names the machine, as in `10.0.0.5:443 on laptop1`.
 
-**Name your networks** with `-site NAME`, or `site=NAME` on a line of a targets
+**Name your networks** with `--site NAME`, or `site=NAME` on a line of a targets
 file. Scans from every machine at that site are then put together:
 
 ```sh
-clavesight -site london -targets london.txt -save results.jsonl
-clavesight -site leeds  -targets leeds.txt  -save results.jsonl
+clavesight scan --targets london.txt --site london --save results.jsonl
+clavesight scan --targets leeds.txt --site leeds --save results.jsonl
 ```
 
 Spelling matters: `london` and `ldn` are two sites. To report on one, add
-`-site NAME` to a `-from` command.
+`--site NAME` to a `report` command.
 
 Clavesight tells machines apart by a machine ID from the operating system. It
 saves only a short hash of it. Cloned virtual machines can share an ID; give
-each its own name with `-machine NAME`.
+each its own name with `--machine NAME`.
 
 ### Which machine a server runs on
 
@@ -317,12 +318,11 @@ be followed to the machine's software.
 
 ## One report from the file
 
-To see the full report of one server, client or machine, add `-target NAME`
-(not `-targets`, which is a list to scan):
+To see the full report of one server, client or machine, add `--name NAME`:
 
 ```sh
-clavesight -from results.jsonl -target www.example.com:443 -report text
-clavesight -from results.jsonl -target web01 -report html > web01.html
+clavesight report results.jsonl --name www.example.com:443
+clavesight report results.jsonl --name web01 --format html > web01.html
 ```
 
 The name is a server's host or `host:port`, a client's IP address, or a
@@ -338,53 +338,80 @@ report:
 | `cbom` | one CBOM |
 
 A web or Markdown page cannot hold a machine beside other results: use
-`-report text`, or narrow the choice with `-site NAME`. If nothing matches, the
+`--format text`, or narrow the choice with `--site NAME`. If nothing matches, the
 error lists what the file holds.
 
 ## Post-quantum readiness report
 
-To see which systems are not ready, report on a results file without
-`-target` (a single result is given in full, except as `json` or `csv`):
+To compare your systems, report on a results file without `--name`:
 
 ```sh
-clavesight -from results.jsonl                                  # text, worst first
-clavesight -from results.jsonl -report html > readiness.html    # a web page
-clavesight -from results.jsonl -report csv > readiness.csv      # for a spreadsheet
+clavesight report results.jsonl                                  # text, worst first
+clavesight report results.jsonl --format html > readiness.html   # a web page
+clavesight report results.jsonl --format csv > readiness.csv     # for a spreadsheet
 ```
 
-`markdown` and `json` work too. The report starts with a count:
+A file with a single result gives that result's full report instead (except as
+`json` or `csv`). `markdown` and `json` work too.
+
+The report starts by counting the answers:
 
 ```text
-          NOT READY  PARTLY  UNKNOWN  READY  TOTAL
-Servers   0          0       0        1      1
-Machines  0          0       0        0      0
-Clients   0          0       0        0      0
+HARVEST NOW  EXPOSED  PARTLY PROTECTED  UNKNOWN  PROTECTED  TOTAL
+Servers      1        1                 0        0          2
+Machines     0        0                 0        0          0
+Clients      0        0                 0        0          0
+
+OVERALL   NOT YET  UNKNOWN  PQC CAPABLE  PQC SAFE  TOTAL
+Servers   2        0        0            0         2
+Machines  0        0        0            0         0
+Clients   0        0        0            0         0
 ```
 
 It then lists each server, machine and client, from its newest result, with
-the reason, and any target whose latest scan failed.
+its answers and the reason, and any target whose latest scan failed.
 
 **These reports list your weak systems: keep them private.**
 
-### What "ready" means
+### The answers
 
-Ready is about **key exchange**, how two computers agree their encryption keys.
-That protects traffic recorded today from being decrypted later. Certificates
-and your security policy play no part.
+Each line has the three answers that head that result's own report, so the two
+always agree. [Getting started](GETTING-STARTED.md#reading-the-results) explains
+them.
 
-| What | Ready when |
+| Answer | It is about |
 | --- | --- |
-| Server | it accepts a post-quantum key exchange: ML-KEM, or for SSH also sntrup761. Oracle Net without TLS and PPTP never do. SQL Server is "partly" if only one of its two modes does |
-| Machine | its TLS and SSH software and its VPN settings can all use one. Each part that is not ready is named: what is in use first, then what programs on the disk need |
-| Client | it offers one |
+| Harvest now, decrypt later | **key exchange**, how two computers agree their encryption keys: whether traffic recorded today could be decrypted later |
+| Certificate or host key | what proves who a system is |
+| Overall | the two together |
 
-Each machine also shows its certificates, for information: whether each key and
-chain is post-quantum, and which service uses it.
+Your security policy plays no part. For key exchange, a post-quantum one means
+ML-KEM, or for SSH also sntrup761:
 
-The answer for a machine's TLS and SSH software is worked out when the file is
-read, so an improved rule in a newer Clavesight reaches old scans. Answers for
-VPN connections, encrypted volumes and certificates stay as the scan found
+| What | How it is judged |
+| --- | --- |
+| Server | by what it accepts. A web server's answers cover its QUIC (HTTP/3) service too. Oracle Net without TLS and PPTP are always exposed |
+| Machine | by its TLS and SSH software and its VPN settings. Each part that cannot use a post-quantum key exchange is named: what is in use first, then what programs on the disk need |
+| Container image | by its software; it has a harvest now answer only |
+| Client | by what it offers |
+
+A machine also lists the certificates found on it, and which service uses each.
+
+The answers for a machine's TLS and SSH software are worked out when the file
+is read, so an improved rule in a newer Clavesight reaches old scans. Answers
+for VPN connections, encrypted volumes and certificates stay as the scan found
 them, as do all answers from version 0.4.0 or earlier.
+
+### Every report at once
+
+Add `--full` to have the overview and then the full report of everything in it:
+
+```sh
+clavesight report results.jsonl --full --format html > everything.html
+```
+
+The overview's rows link to their reports. This page has no search box or
+sorting. `--full` works with every format but `csv`.
 
 ### Finding your way around
 
@@ -397,13 +424,15 @@ them, as do all answers from version 0.4.0 or earlier.
 The text and Markdown reports list only a machine's first five certificates and
 three Go programs.
 
-The readiness page (`-from` with no target) also works without a server. It is the one page with a script, which sorts and filters its rows. Every row has a reference: S1 for the first server, M1 for a
-machine, I1 for an image and C1 for a client. Lines under a row have their own,
-such as M1.r3 (third reason) and M1.c2 (second certificate). They stay with
-their rows when you sort.
+The readiness page (`report` with no `--name` or `--full`) also works without a
+server. It is the one page with a script, which sorts and filters its rows.
+Every row has a reference: S1 for the first server, M1 for a machine, I1 for an
+image and C1 for a client. Lines under a row have their own, such as M1.r3
+(third reason) and M1.c2 (second certificate). They stay with their rows when
+you sort.
 
 ## Next
 
 - [The CBOM](CBOM.md): a standard inventory of everything found.
 - [Security policies](POLICIES.md): change what counts as acceptable.
-- [Scan this machine](HOST.md): find out why a server is not ready.
+- [Scan this machine](HOST.md): find out why a server is exposed.

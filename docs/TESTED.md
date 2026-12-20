@@ -34,7 +34,7 @@ TLS servers on other stacks, and servers set up to behave oddly (2026-12-17; eac
 
 - nginx 1.18 (OpenSSL 1.1.1) and the current Alpine build, Caddy 2 (Go), HAProxy, Redis 8, Mosquitto 2, PostgreSQL 17, Node, Python and Java 11, 21, 25 and 27 (JSSE): all agreed.
 - Set up oddly, all agreed: TLS 1.3 only; TLS 1.2 with one curve; groups limited to X25519 and P-384; TLS 1.0 and 1.1 switched on (nginx 1.18 with `@SECLEVEL=0`); a client certificate required; an HTTP/2-only ALPN list.
-- A server that refuses clients sending no name (`ssl_reject_handshake`): scanned by IP address it was wrongly called plain HTTP (fixed: the report now says it needs a name), and with `-sni NAME` it agreed.
+- A server that refuses clients sending no name (`ssl_reject_handshake`): scanned by IP address it was wrongly called plain HTTP (fixed: the report now says it needs a name), and with `--sni NAME` it agreed.
 - Exim 4.100 on AlmaLinux and FreeBSD, greeting 10 to 17 seconds late: found no TLS before the fix, agreed after it (scans of 20 to 50 seconds).
 - NATS (plain-text `INFO` first, then TLS) is not a protocol Clavesight knows: the scan stops with an error naming the greeting.
 
@@ -86,8 +86,8 @@ Syslog over TLS (port 6514) and RELP over TLS (no standard port; scanned as ordi
 - The `imtcp` input offered TLS 1.0 to 1.2 but not 1.3, and accepted anonymous cipher suites (checked with `openssl s_client`); RELP offered TLS 1.3.
 - Neither offered post-quantum groups.
 - The scan of port 6514 left nothing in the log.
-- On an odd port, with `-redirect-check on` (before 2026-12-10 the default), the redirect check's `GET /` request was recorded as six log messages.
-- Retried 2026-12-10 with the new default (`imtcp` on 6514 and 7514, RELP on 2514): nothing was logged by scans of 6514 (skipped silently), of 7514 or 2514 by default (the report says the request was not made), or with `-redirect-check off`; `-redirect-check on` on 7514 logged one `GET /` line.
+- On an odd port, with `--redirect-check on` (before 2026-12-10 the default), the redirect check's `GET /` request was recorded as six log messages.
+- Retried 2026-12-10 with the new default (`imtcp` on 6514 and 7514, RELP on 2514): nothing was logged by scans of 6514 (skipped silently), of 7514 or 2514 by default (the report says the request was not made), or with `--redirect-check off`; `--redirect-check on` on 7514 logged one `GET /` line.
 - Inputs that require client certificates have not been tried.
 
 ## SSH
@@ -139,7 +139,7 @@ XMPP client STARTTLS.
 
 - Prosody 13.0.1.
 - Same comparison.
-- Scanning by IP address needs `-sni DOMAIN`, with the XMPP domain.
+- Scanning by IP address needs `--sni DOMAIN`, with the XMPP domain.
 
 ### XMPP server to server
 
@@ -173,7 +173,7 @@ LDAP StartTLS.
 
 ### MySQL and MariaDB
 
-MySQL / MariaDB (`-protocol mysql`).
+MySQL / MariaDB (`--protocol mysql`).
 
 - MariaDB 11.4 (official Docker image), port 3306: detected from its greeting, 67 connections per scan.
 - Also tested with host blocking turned on: with the default limit of 100 one scan completes and a second is blocked (error 1129), and the scan then stops cleanly.
@@ -181,7 +181,7 @@ MySQL / MariaDB (`-protocol mysql`).
 
 ### SQL Server
 
-SQL Server (`-protocol mssql`, or port 1433 detected automatically). Both ways of starting TLS are scanned: TDS 7.x (TLS wrapped inside TDS packets, report field `tls`) and strict TDS 8.0 (TLS from the first byte, report field `tls_strict`).
+SQL Server (`--protocol mssql`, or port 1433 detected automatically). Both ways of starting TLS are scanned: TDS 7.x (TLS wrapped inside TDS packets, report field `tls`) and strict TDS 8.0 (TLS from the first byte, report field `tls_strict`).
 
 - SQL Server 2022 (16.0.4315, official Linux Docker image), port 1433.
 - The TDS 7.x results were checked against an independent handshake with Python's TLS library through a separately written TDS wrapper: same versions and same preferred cipher suite.
@@ -207,7 +207,7 @@ Oracle Database TCPS (TLS from the first byte; port 2484 is labelled automatical
 
 ### Oracle Net without TLS
 
-Oracle Net without TLS (port 1521 detected automatically, or `-protocol oracle`). Detection only: one TNS CONNECT for a made-up service; the report says connections use Native Network Encryption (unauthenticated classic Diffie-Hellman) or none, classified through the primitive `Oracle-NNE`.
+Oracle Net without TLS (port 1521 detected automatically, or `--protocol oracle`). Detection only: one TNS CONNECT for a made-up service; the report says connections use Native Network Encryption (unauthenticated classic Diffie-Hellman) or none, classified through the primitive `Oracle-NNE`.
 
 - The same Oracle AI Database 26ai Free container, port 1521: the listener refused with error 12514 (unknown service), as expected, and logged one refused connection naming the program `clavesight`.
 - It hides its version (`VSNNUM=0`).
@@ -237,7 +237,7 @@ Windows VPN server (RRAS) on the same machine: IKEv2, IKEv1, PPTP.
 
 ### VNC
 
-VNC (`-protocol vnc`).
+VNC (`--protocol vnc`).
 
 - TigerVNC 1.15.0 with certificate TLS, anonymous TLS, password and RSA-AES types: the list matched its settings; the TLS handshake chose X25519, no ML-KEM; it refused the address after repeated scans, as expected.
 - x11vnc 0.9.17 with `-ssl -vencrypt`: types listed, ML-KEM chosen.
@@ -265,7 +265,7 @@ IKEv2 / IPsec VPN (UDP ports 500 and 4500).
 
 ### PPTP
 
-PPTP VPN (port 1723 detected automatically, or `-protocol pptp`). Detection only: one Start-Control-Connection-Request, then a polite Stop; no login. PPTP has no public-key cryptography, so it is classified as a whole through the primitive `PPTP`.
+PPTP VPN (port 1723 detected automatically, or `--protocol pptp`). Detection only: one Start-Control-Connection-Request, then a polite Stop; no login. PPTP has no public-key cryptography, so it is classified as a whole through the primitive `PPTP`.
 
 - PoPToP `pptpd` 1.4.0 (Debian 12 package), port 1723: accepted the control connection and reported host name `local`, vendor `linux`, firmware revision 1 (PoPToP's fixed values).
 - Its per-connection process exited after the Stop request.
@@ -274,26 +274,26 @@ PPTP VPN (port 1723 detected automatically, or `-protocol pptp`). Detection only
 ### OpenVPN
 
 - OpenVPN 2.6.14 on Linux over UDP and TCP, with identical results, and 2.7.5 in [OPNsense 26.7](#opnsense-267).
-- `tls-auth` (SHA1, SHA256, SHA512) and `tls-crypt` servers, with `-openvpn-key FILE`.
+- `tls-auth` (SHA1, SHA256, SHA512) and `tls-crypt` servers, with `--openvpn-key FILE`.
 
 ## QUIC and DTLS
 
 ### QUIC and HTTP/3
 
-QUIC / HTTP/3 (`-protocol quic`, UDP; also scanned automatically when an HTTPS server advertises HTTP/3 with `Alt-Svc`).
+QUIC / HTTP/3 (`--protocol quic`, UDP; also scanned automatically when an HTTPS server advertises HTTP/3 with `Alt-Svc`).
 
 - nginx 1.31 (official Alpine image, OpenSSL 3.5): the groups reported matched its settings, and openssl's QUIC client agreed on those checked.
 - Without `reuseport`, ML-KEM offers were answered only some of the time.
-- Caddy 2.11.9: the groups matched `openssl s_client` for default and restricted settings; scanned by IP address it needs `-sni NAME`.
-- IIS on Windows Server 2028 preview given the header `Alt-Svc: h3=":443"; ma=86400` (2026-12-13): the HTTPS scan read it and scanned QUIC on UDP 443 in the same run (HTTP/3 and SMB over QUIC, the same three ML-KEM groups as TCP), and the readiness report gave it its own line; by IP address without `-sni` the QUIC handshake was refused (CONNECTION_REFUSED), so its summary was "unknown".
+- Caddy 2.11.9: the groups matched `openssl s_client` for default and restricted settings; scanned by IP address it needs `--sni NAME`.
+- IIS on Windows Server 2028 preview given the header `Alt-Svc: h3=":443"; ma=86400` (2026-12-13): the HTTPS scan read it and scanned QUIC on UDP 443 in the same run (HTTP/3 and SMB over QUIC, the same three ML-KEM groups as TCP), and the readiness report gave it its own line; by IP address without `--sni` the QUIC handshake was refused (CONNECTION_REFUSED), so its summary was "unknown".
 - IIS sends no `Alt-Svc` by default.
 - A list with both `172.28.135.60 443` and the same with `protocol=quic` (both `sni=server2028.pqc.test`), 2026-12-13: QUIC was scanned twice (by advert and on its own) and the readiness report showed one QUIC line.
-- An OpenSSL 3.5 `s_server -dtls1_2` on AlmaLinux 10 FIPS scanned with `-protocol quic` (2026-12-13): no QUIC answer, so DTLS was tried and the port scanned as DTLS 1.2 with its certificate; `s_server` serves one client at a time, so it must be fresh for the one-hello check to be answered.
+- An OpenSSL 3.5 `s_server -dtls1_2` on AlmaLinux 10 FIPS scanned with `--protocol quic` (2026-12-13): no QUIC answer, so DTLS was tried and the port scanned as DTLS 1.2 with its certificate; `s_server` serves one client at a time, so it must be fresh for the one-hello check to be answered.
 - CDNs, other QUIC servers, DNS over QUIC and lossy networks have not been tried.
 
 ### DTLS
 
-DTLS (`-protocol dtls`, UDP).
+DTLS (`--protocol dtls`, UDP).
 
 - libcoap 4.3.4 `coap-server` (Debian 13), CoAP over DTLS on port 5684, built with OpenSSL 3.5.10: DTLS 1.2 only, 11 cipher suites, which matched `openssl s_client -dtls1_2` trying each suite (11 of 11); curves x25519, x448 and P-256; the certificate read.
 - With GnuTLS 3.8.9 (the other libcoap build): DTLS 1.0 (two CBC suites) and 1.2, five curves; its version list was only confirmed as far as `gnutls-cli` getting to the certificate exchange.
@@ -432,7 +432,7 @@ DTLS (`-protocol dtls`, UDP).
 
 - FreeRDP 3 (`xfreerdp3 +auth-only`): offered TLS, CredSSP and early user authorisation; Clavesight picks CredSSP.
 
-### IKEv2 VPN clients (UDP; `-protocol ike`, or automatic on ports 500 and 4500)
+### IKEv2 VPN clients (UDP; `--protocol ike`, or automatic on ports 500 and 4500)
 
 - strongSwan 6.0.7 on port 4500 (with the NAT-traversal marker): the default proposals (13 groups, AES-CBC/CTR, Camellia, AEAD ciphers, PRFs, integrity), the key sent (P-256, 64 bytes), RFC 7427 signature hashes and announced features all decoded.
 - A post-quantum proposal (X25519 with optional ML-KEM-768 in additional key exchange round 1, and P-384 with required ML-KEM-1024) decoded, with the intermediate exchange (RFC 9242) announced.

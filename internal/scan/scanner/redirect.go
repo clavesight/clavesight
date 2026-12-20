@@ -53,7 +53,7 @@ func checkHTTPS(report *netreport.Server, options Options, address string) {
 	case tlsport.Lookup(options.Port).NeverHTTP:
 		return // mail, LDAP, syslog and the like: not worth a remark
 	default:
-		report.HTTPSNote = fmt.Sprintf("no web request made on port %s, which is not a usual web port, so a redirect would not be seen: use -redirect-check on to make it", options.Port)
+		report.HTTPSNote = fmt.Sprintf("no web request made on port %s, which is not a usual web port, so a redirect would not be seen: use --redirect-check on to make it", options.Port)
 		return
 	}
 	name := scannedName(options)
@@ -72,7 +72,7 @@ func checkHTTPS(report *netreport.Server, options Options, address string) {
 	case note != "":
 		check.RedirectNote = note
 	case !options.FollowRedirects:
-		check.RedirectNote = fmt.Sprintf("not scanned: use -follow-redirects to scan it too, or scan it separately (clavesight %s %s)", host, port)
+		check.RedirectNote = fmt.Sprintf("not scanned: use --follow-redirects to scan it too, or scan it separately (clavesight %s %s)", host, port)
 	case !sameDomain(name, host):
 		check.RedirectNote = fmt.Sprintf("not scanned: it is outside the domain %s, and only redirects within the scanned domain are followed; scan it separately if you are allowed to (clavesight %s %s)", domainOf(name), host, port)
 	case contains(seen, host+" "+port):
@@ -132,7 +132,7 @@ func redirectTarget(location string, scannedName string, scannedPort string) (ho
 	return host, port, ""
 }
 
-// scannedName is the name the scanned server was asked for: the -sni name
+// scannedName is the name the scanned server was asked for: the --sni name
 // if one was given, otherwise the host.
 func scannedName(options Options) string {
 	if options.ServerName != "" {

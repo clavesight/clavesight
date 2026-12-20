@@ -52,9 +52,9 @@ the question: GnuTLS 3.8.8 and later has ML-KEM only when built with an extra li
 Software often brings its own cryptography, and a machine whose system
 libraries are ready can still run a bundled copy that is not. That is why all local
 disks are searched, always. Caches are left out unless
-`-include-caches` is given, as they hold downloads rather than installed
+`--include-caches` is given, as they hold downloads rather than installed
 software. Pseudo, network and removable file systems are left out, and so
-is anything `-skip-path` names. Symbolic links are not followed. The search
+is anything `--skip-path` names. Symbolic links are not followed. The search
 finds:
 
 - **bundled copies** of the libraries above, under any system's file names;

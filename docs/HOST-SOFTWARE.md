@@ -23,7 +23,7 @@ Run the scan, then make a web page of the report, using your machine's name:
 
 ```sh
 clavesight host
-clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+clavesight report --name web01 --format html > web01.html
 ```
 
 For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).
@@ -127,7 +127,7 @@ does not exist. It does this only when it can show it:
 | Botan | programs need it, and none takes a TLS function from it (Linux and FreeBSD) |
 | Mbed TLS | programs need it, and nothing needs its TLS library, `libmbedtls` |
 
-This needs a search of the whole disk, so `-search-path` turns it off.
+This needs a search of the whole disk, so `--search-path` turns it off.
 
 **Other non-compliant findings** appear only for a finding that no section
 shows.

@@ -30,9 +30,9 @@ example.com port 443 (TLS)
   Overall:                    not yet
 
 Saved to clavesight.jsonl. To read the full report:
-  clavesight -from clavesight.jsonl -target example.com:443 -report text
+  clavesight report --name example.com:443
 or, as a web page:
-  clavesight -from clavesight.jsonl -target example.com:443 -report html
+  clavesight report --name example.com:443 --format html
 ```
 
 Only scan servers you are allowed to scan.
@@ -40,9 +40,9 @@ Only scan servers you are allowed to scan.
 ## Scan one server
 
 ```sh
-clavesight example.com:443                  # the same as above
-clavesight [2001:db8::1]:22                 # IPv6 goes in square brackets
-clavesight -report text example.com 443     # print the full report too
+clavesight example.com:443                 # the same as above
+clavesight [2001:db8::1]:22                # IPv6 goes in square brackets
+clavesight example.com 443 --full          # print the full report too
 ```
 
 Clavesight works out the [protocol](#protocols). A scan usually takes a few
@@ -50,9 +50,9 @@ seconds and 50 to 80 connections.
 
 | Option | What it does |
 | --- | --- |
-| `-protocol NAME` | skip detection, such as `-protocol smtp` |
-| `-sni NAME` | TLS only: the server name to ask for, such as `-sni www.example.com` when you scan an IP address |
-| `-timeout TIME` | how long to wait for each reply (default `5s`), such as `-timeout 10s` |
+| `--protocol NAME` | skip detection, such as `--protocol smtp` |
+| `--sni NAME` | TLS only: the server name to ask for, such as `--sni www.example.com` when you scan an IP address |
+| `--timeout TIME` | how long to wait for each reply (default `5s`), such as `--timeout 10s` |
 
 The word `net` in `clavesight net example.com 443` is the default, so you can
 leave it out. You need it only for a server literally named `host` or `net`,
@@ -147,15 +147,15 @@ own. What matters is whether the server **requires** it:
 The same applies to a VPN client's proposal. The overall line says *not
 assessed*, as the scan does not see the key the server signs in with. Results
 saved by v0.4.0 and earlier did not check whether ML-KEM was required, so
-`-from` does not assume it was.
+`clavesight report` does not assume it was.
 
 ## Protocols
 
 Most protocols are detected automatically. Some switch from plain text to TLS partway through (STARTTLS). Where detection goes by the port
-number, and your server uses another port, add `-protocol NAME`:
+number, and your server uses another port, add `--protocol NAME`:
 
 ```sh
-clavesight -protocol quic example.com 443
+clavesight example.com 443 --protocol quic
 ```
 
 | What | NAME | Detected automatically |
@@ -181,7 +181,7 @@ clavesight -protocol quic example.com 443
 | PPTP VPN (detection only) | `pptp` | port 1723 |
 
 Listening mode
-(`-listen`) does not understand clients of `xmpp-server`, `nntp`,
+(`clavesight listen`) does not understand clients of `xmpp-server`, `nntp`,
 `managesieve`, `irc` or `lmtp`. For NNTP, scan the reader service (`nnrpd`),
 not INN's feed port.
 
@@ -198,7 +198,7 @@ A server that uses `tls-auth` or `tls-crypt` ignores anyone without its shared
 key ("no OpenVPN reply"). Give the key file:
 
 ```sh
-clavesight -openvpn-key ta.key vpn.example.com 1194
+clavesight vpn.example.com 1194 --openvpn-key ta.key
 ```
 
 The key is only used to talk to the server and never appears in a report.
@@ -255,15 +255,15 @@ SQL Server's Linux images have no ML-KEM. On Linux, its own setting may allow
 TLS 1.0 and 1.1 while the system refuses them; the scan shows what is accepted.
 
 A server that refuses strict mode logs error 17821 about five times.
-`-protocol tls` scans strict mode only.
+`--protocol tls` scans strict mode only.
 
 ### Busy and cautious servers
 
 | Server | What happens |
 | --- | --- |
 | Mail, FTP and MySQL saying they are busy | Clavesight waits 1, 2, then 4 seconds and retries |
-| Mail servers that greet late | detection waits 2 seconds; add `-protocol smtp` |
-| Silent servers (SQL Server, RDP, LDAP and others) | detection takes 2 seconds longer; `-protocol NAME` skips the wait |
+| Mail servers that greet late | detection waits 2 seconds; add `--protocol smtp` |
+| Silent servers (SQL Server, RDP, LDAP and others) | detection takes 2 seconds longer; `--protocol NAME` skips the wait |
 | Servers that need ALPN (the application's protocol name) | if every handshake is refused, the scan retries with common names, and says so |
 | OpenSSH 9.8 and later | may refuse a repeat scan for a few minutes, and host keys may be missing |
 | strongSwan | ignores an address for about 30 seconds after several quick IKE scans |
@@ -285,7 +285,7 @@ never run).
 To scan the destination too:
 
 ```sh
-clavesight -follow-redirects vpn.example.com 443
+clavesight vpn.example.com 443 --follow-redirects
 ```
 
 Only redirects within the same domain are followed, at most three in a row, and
@@ -304,8 +304,8 @@ only where web servers usually listen: 443, 444, 4433, 4443, 8443, 9443 and
 10443.
 
 ```sh
-clavesight -redirect-check on vpn.example.com 7443    # a portal on an unusual port
-clavesight -redirect-check off -targets servers.txt   # never make the request
+clavesight vpn.example.com 7443 --redirect-check on          # a portal on an unusual port
+clavesight scan --targets servers.txt --redirect-check off   # never make the request
 ```
 
 Elsewhere the report says so, but still names a server HTTPS if the handshake
@@ -323,18 +323,18 @@ so Clavesight scans it too.
 | --- | --- |
 | Full report | a QUIC report after the HTTPS one |
 | The summary lines | they cover both. If they differ, the report shows the weaker and names both: `partly protected (TLS protected, QUIC exposed)` |
-| [Readiness report](REPORTS.md#post-quantum-readiness-report) | its own line: `www.example.com:443, QUIC on UDP port 443` |
+| [Readiness report](REPORTS.md#post-quantum-readiness-report) | one line for both, with their answers combined |
 | [CBOM](CBOM.md) | both, with QUIC named `TLS 1.3 (QUIC on www.example.com UDP port 443)` |
 
-If you also scanned the QUIC service on its own, the readiness report shows
-only that scan's line.
+If you also scanned the QUIC service on its own, that scan has its own
+line.
 
 The header is seen only when [the web request](#when-the-request-is-made) is
 made. If it names another server, that is treated like a redirect. To leave
 QUIC out:
 
 ```sh
-clavesight -quic-check off www.example.com 443
+clavesight www.example.com 443 --quic-check off
 ```
 
 ## Scanning many servers
@@ -358,7 +358,7 @@ shop.example.com 443 quic-check=off
 ```
 
 ```sh
-clavesight -targets servers.txt
+clavesight scan --targets servers.txt
 ```
 
 A setting on a line applies to that server only, and overrides the command
@@ -377,25 +377,25 @@ line. Put a value with spaces in double quotes.
 Mistakes in settings and unreadable key files are reported, with the line
 number, before anything is scanned.
 
-`-parallel N` sets how many servers are scanned at once (default 4), such as
-`-parallel 8`. Keep it low: some servers block clients that connect often.
+`--parallel N` sets how many servers are scanned at once (default 4), such as
+`--parallel 8`. Keep it low: some servers block clients that connect often.
 
 One failure does not stop the rest, and the number scanned and failed is shown
-at the end. You can also pipe a list in: `cat servers.txt | clavesight -targets -`.
+at the end. You can pipe a list in: `cat servers.txt | clavesight scan --targets -`.
 
 ### One page for the whole list
 
 ```sh
-clavesight -targets servers.txt -report html > servers.html
+clavesight scan --targets servers.txt --format html > servers.html
 ```
 
 The page starts with an overview table, in the order of your list, with each
 server's answers and a link to its report. A server that could not be
-scanned has a row saying why. `-report markdown` does the same;
-`-report text` prints each report as its scan finishes.
+scanned has a row saying why. `--format markdown` does the same;
+`--full` prints each report as its scan finishes.
 
 To follow readiness over time, use the saved results instead:
-`clavesight -from clavesight.jsonl`.
+`clavesight report`.
 
 ### From nmap
 
@@ -404,8 +404,8 @@ nmap's output into a list, **read it**, then scan it:
 
 ```sh
 nmap -p 22,443,993,3389 -oX scan.xml 10.0.0.0/24
-clavesight nmap-to-list scan.xml > targets.txt     # nothing is scanned yet
-clavesight -targets targets.txt                    # after you have read the list
+clavesight nmap-to-list scan.xml > targets.txt   # nothing is scanned yet
+clavesight scan --targets targets.txt            # after you have read the list
 ```
 
 Clavesight does not scan nmap's output directly, because probing every open

@@ -1,7 +1,7 @@
 package disksearch
 
 // This file decides which folders are caches, which the disk search leaves
-// out unless -include-caches is given.
+// out unless --include-caches is given.
 //
 // A cache holds copies a program keeps to save time: downloaded modules,
 // build results, thumbnails. They are not installed software, nothing is
@@ -47,5 +47,5 @@ func cacheReason(path string) (string, bool) {
 	default:
 		return "", false
 	}
-	return reason + ": -include-caches searches it", true
+	return reason + ": --include-caches searches it", true
 }

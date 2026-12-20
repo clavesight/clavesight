@@ -1,9 +1,9 @@
 package output
 
 // This file writes several reports as one web page or one Markdown
-// document: the servers of a targets list (clavesight -targets), or the
-// clients seen in listening mode (clavesight -listen -count 5). It is
-// only used for -report html and markdown; the text report just prints one
+// document: the servers of a targets list (clavesight --targets), or the
+// clients seen in listening mode (clavesight listen --count 5). It is
+// only used for --format html and markdown; the text report just prints one
 // report after another, and JSON has one document per report.
 //
 // The document starts with a title and an overview table: one row per
@@ -61,7 +61,7 @@ func writeCombined(text *document, parts []Part) {
 		}
 	}
 
-	// Servers and clients together (-target naming both) are headed as
+	// Servers and clients together (--name naming both) are headed as
 	// servers are, counting results rather than targets scanned.
 	mixed := clients && servers
 	clients = clients && !servers
@@ -140,32 +140,14 @@ func partSummary(subjects subject.Set, part Part) (name, kind string, sum overvi
 	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", certificate: "unknown", status: "unknown"}
 }
 
-// serverSummary gives the summary lines of a server's report: those of
-// the first part of the report that has them, in the order writeReport
-// writes them (for SQL Server with both kinds of encryption, the usual
-// one; for a followed redirect, the server scanned, not the one it
-// points to). A web server's lines cover the QUIC (HTTP/3) service it
-// advertised as well, if that was scanned (see withQUIC).
+// serverSummary gives the summary lines of a server's report.
 func serverSummary(subjects subject.Set, report *netreport.Server) overview {
-	// The protocols that are subjects give their own.
-	for _, s := range subjects.Servers {
-		if s.Present(report) {
-			return asOverview(s.Summary(report))
-		}
-	}
-	return overview{harvest: "unknown", status: "unknown"}
+	return asOverview(subjects.ServerSummary(report))
 }
 
-// clientSummary gives the summary lines of a client's report, or
-// "unknown" for a client that could not be read.
+// clientSummary gives the summary lines of a client's report.
 func clientSummary(subjects subject.Set, report *netreport.Client) overview {
-	// The protocols that are subjects give their own.
-	for _, s := range subjects.Clients {
-		if s.Present(report) {
-			return asOverview(s.Summary(report))
-		}
-	}
-	return overview{harvest: "unknown", status: "unknown"}
+	return asOverview(subjects.ClientSummary(report))
 }
 
 // partHeading starts one report of a combined document, with the name of

@@ -7,7 +7,7 @@ import (
 )
 
 // FindAll picks every server, client or machine a person may mean by name
-// from the newest records (as Latest returns them), for "-from file -target
+// from the newest records (as Latest returns them), for "report file --name
 // name". The name is matched without regard to case, against every way of
 // naming the record (see Names). Several can match: one host on two ports or
 // at two sites, or two kinds of client at one address, which no name could
@@ -16,7 +16,7 @@ import (
 func FindAll(servers, clients, hosts []Record, name string) ([]Record, error) {
 	wanted := strings.ToLower(strings.TrimSpace(name))
 	if wanted == "" {
-		return nil, fmt.Errorf("-target needs the name of a server, client or machine")
+		return nil, fmt.Errorf("--name needs the name of a server, client or machine")
 	}
 	var matches []Record
 	var all []string
@@ -50,7 +50,7 @@ func Label(record Record) string {
 	return "host " + HostLabel(record)
 }
 
-// Names lists every name that -target accepts for a record. The first is
+// Names lists every name that --name accepts for a record. The first is
 // the label shown in the lists of choices (see Label). A server also answers to
 // "host:port" and to its host name alone when that is not ambiguous (see
 // Find), a client to its IP address, and a machine to its host name and

@@ -22,8 +22,8 @@ import (
 // When this fails, change the excerpt in README.md to match the report, and
 // make docs/examples again from testdata/front-page-scan.jsonl:
 //
-//	clavesight -from testdata/front-page-scan.jsonl -target 127.0.0.1 -report markdown
-//	clavesight -from testdata/front-page-scan.jsonl -target 127.0.0.1 -report html
+//	clavesight report testdata/front-page-scan.jsonl --name 127.0.0.1 --format markdown
+//	clavesight report testdata/front-page-scan.jsonl --name 127.0.0.1 --format html
 func TestFrontPageExcerpt(t *testing.T) {
 	report := frontPageReport(t)
 

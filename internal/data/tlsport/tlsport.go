@@ -18,7 +18,7 @@ type Port struct {
 	Service string
 
 	// Connect says that the host scan connects to it with TLS when it
-	// finds it listening (-probe-services). A port left out here is still
+	// finds it listening (--probe-services). A port left out here is still
 	// connected to if its program is known.
 	Connect bool
 

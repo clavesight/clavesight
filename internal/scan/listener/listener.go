@@ -1,5 +1,5 @@
 // Package listener is the front door of clavesight's listening mode
-// (clavesight -listen). Instead of scanning a server, clavesight waits for
+// (clavesight listen). Instead of scanning a server, clavesight waits for
 // clients to connect and reports what each one offers: TLS versions,
 // cipher suites, key exchange groups (including post-quantum ones) and
 // signature schemes, or SSH key exchange and host key algorithms.
@@ -349,7 +349,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	switch {
 	case err != nil && errors.As(err, &timeout) && timeout.Timeout():
 		if protocol, found := greetingPorts[listeningPort]; found {
-			return protocol, fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use -protocol NAME to override",
+			return protocol, fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use --protocol NAME to override",
 				listeningPort, strings.ToUpper(protocol)), nil
 		}
 		for _, listener := range streamListeners() {
@@ -357,7 +357,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 				return listener.Name(), reason, nil
 			}
 		}
-		return "", "not recognised", fmt.Errorf("the client sent nothing; give its protocol with -protocol NAME (such as smtp)")
+		return "", "not recognised", fmt.Errorf("the client sent nothing; give its protocol with --protocol NAME (such as smtp)")
 	case err != nil:
 		return "", "client closed the connection before sending anything", fmt.Errorf("the client sent nothing: %v", err)
 	case first[0] == 22 || first[0]&0x80 != 0:
@@ -386,7 +386,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 		return starttls.Postgres, "detected from the client's first message (a PostgreSQL SSLRequest)", nil
 	}
 	return "", "not recognised", fmt.Errorf("the client sent something Clavesight does not recognise (it starts % x); "+
-		"if it is a STARTTLS client, give its protocol with -protocol NAME (such as smtp)", start)
+		"if it is a STARTTLS client, give its protocol with --protocol NAME (such as smtp)", start)
 }
 
 // isPostgresRequest says whether a number is one of PostgreSQL's requests

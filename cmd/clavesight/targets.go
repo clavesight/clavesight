@@ -1,7 +1,7 @@
 package main
 
-// This file handles -targets: scanning a list of servers from a file,
-// several at a time (-parallel).
+// This file handles --targets: scanning a list of servers from a file,
+// several at a time (--parallel).
 //
 // The file has one target per line, "host port" or "host:port", optionally
 // followed by settings (protocol=, site= and others) that override the
@@ -11,7 +11,7 @@ package main
 // Each OpenVPN key file named is read once, before any scanning starts, so
 // a wrong path is reported at once, with its line number.
 //
-// "-targets -" reads the list from standard input. The file cannot be
+// "--targets -" reads the list from standard input. The file cannot be
 // nmap's XML output: turn that into a list first with "clavesight
 // nmap-to-list", read it, and scan the list (see nmapcmd.go).
 
@@ -37,21 +37,21 @@ type target struct {
 	Line       int // line number, for error messages
 	Host       string
 	Port       string
-	Protocol   string // "" means: use the -protocol flag
-	ServerName string // "" means: use the -sni flag
-	Site       string // "" means: use the -site flag
+	Protocol   string // "" means: use the --protocol flag
+	ServerName string // "" means: use the --sni flag
+	Site       string // "" means: use the --site flag
 
-	// Timeout is from timeout=; 0 means: use the -timeout flag.
+	// Timeout is from timeout=; 0 means: use the --timeout flag.
 	Timeout time.Duration
 	// RedirectCheck is from redirect-check= (auto, on or off); "" means:
-	// use the -redirect-check flag.
+	// use the --redirect-check flag.
 	RedirectCheck string
 	// QUICCheck is from quic-check= (on or off); "" means: use the
-	// -quic-check flag.
+	// --quic-check flag.
 	QUICCheck string
 
 	// OpenVPNKeyFile is the path from openvpn-key= and OpenVPNKey the key
-	// read from it (loadTargetKeys). "" and nil mean: use the -openvpn-key flag.
+	// read from it (loadTargetKeys). "" and nil mean: use the --openvpn-key flag.
 	OpenVPNKeyFile string
 	OpenVPNKey     *openvpn.Key
 }
@@ -118,7 +118,7 @@ func readTargetsFrom(input io.Reader, name string) ([]target, error) {
 	start = bytes.TrimLeft(start, " \t\r\n")
 	if bytes.HasPrefix(start, []byte("<")) {
 		return nil, fmt.Errorf("%s looks like XML (nmap's output?), not a list of targets. Clavesight no longer scans nmap's output directly: "+
-			"turn it into a list first with \"clavesight nmap-to-list %s > targets.txt\", read the list, then scan it with -targets", name, name)
+			"turn it into a list first with \"clavesight nmap-to-list %s > targets.txt\", read the list, then scan it with clavesight scan --targets", name, name)
 	}
 	return parseTargets(reader, name)
 }

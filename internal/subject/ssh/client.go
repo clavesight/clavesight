@@ -2,7 +2,7 @@ package ssh
 
 // This file is the client side of the SSH scanner: it reads what an SSH
 // *client* offers when it connects to clavesight in listening mode
-// (clavesight -listen).
+// (clavesight listen).
 //
 // An SSH connection starts the same way in both directions (see
 // kexinit.go): each side sends a banner line and then a KEXINIT message

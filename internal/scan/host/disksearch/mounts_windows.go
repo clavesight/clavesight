@@ -35,7 +35,7 @@ func skipFolders(root string) map[string]string {
 		// about ten days, in case the user rolls back. Nothing in it runs,
 		// but it can hold 150,000 files, making the scan several times
 		// slower and listing old libraries nothing uses. Asking for the
-		// folder itself with -search-path still searches it.
+		// folder itself with --search-path still searches it.
 		skips[drive+`Windows.old`] = "the previous Windows system, kept after an upgrade"
 	}
 	return skips

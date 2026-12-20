@@ -1,7 +1,7 @@
 package dtls
 
 // This file makes DTLS a carrier (see package subject): it says how DTLS is
-// found with -protocol, guessed from a port, and scanned. The scan itself
+// found with --protocol, guessed from a port, and scanned. The scan itself
 // is in scan.go. DTLS has no part of the report of its own, because the
 // report it gives is a TLS one: the TLS subject judges, summarises and
 // draws it.
@@ -16,7 +16,7 @@ type Carrier struct{}
 
 var _ subject.Carrier = Carrier{}
 
-// Protocol is the name given with -protocol, which the report keeps.
+// Protocol is the name given with --protocol, which the report keeps.
 func (Carrier) Protocol() string { return netreport.ProtocolDTLS }
 
 // labels name what is usually found on the UDP ports DTLS services use.

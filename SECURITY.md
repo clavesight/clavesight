@@ -8,7 +8,7 @@ issue. Open the
 ("Report a vulnerability" on the repository's Security tab). Only the
 maintainer can read it.
 
-Say which release you used (`clavesight -version`), what happens, and how to
+Say which release you used (`clavesight version`), what happens, and how to
 make it happen. Reports often hold details of real servers and machines:
 leave out names, addresses and keys that the problem does not need.
 

@@ -1,12 +1,12 @@
 package main
 
 // This file runs "clavesight nmap-to-list": it turns nmap's XML output into
-// a plain list of targets, ready for -targets. Nothing is scanned.
+// a plain list of targets, ready for scan --targets. Nothing is scanned.
 //
 //	nmap -p 22,443,993 -oX scan.xml 10.0.0.0/24
 //	clavesight nmap-to-list scan.xml > targets.txt
 //	(read targets.txt, edit it)
-//	clavesight -targets targets.txt -save results.jsonl
+//	clavesight scan --targets targets.txt --save results.jsonl
 //
 // or, with no file in between, "-" reads standard input:
 //
@@ -22,7 +22,6 @@ package main
 // To scan one, delete the "# " at the start of its line.
 
 import (
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -30,46 +29,38 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spf13/cobra"
+
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
-// nmapToListCommand runs "clavesight nmap-to-list" with the arguments after
-// it, and returns the exit code: 0 if all went well, 1 if nmap's output
-// could not be read, 2 for a mistake on the command line.
-func nmapToListCommand(args []string) int {
-	flags := flag.NewFlagSet("clavesight nmap-to-list", flag.ContinueOnError)
-	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: clavesight nmap-to-list file.xml > targets.txt")
-		fmt.Fprintln(stderr, "       nmap -oX - ... | clavesight nmap-to-list - > targets.txt")
-		fmt.Fprintln(stderr)
-		fmt.Fprintln(stderr, "Turns nmap's XML output (nmap -oX) into a list of targets for")
-		fmt.Fprintln(stderr, "\"clavesight -targets\". Nothing is scanned. Read the list first, and edit it.")
-		fmt.Fprintln(stderr)
-		fmt.Fprintln(stderr, "Open ports that can misbehave when probed (printers, industrial and medical")
-		fmt.Fprintln(stderr, "equipment) are written as comments, marked LEFT OUT. To scan one, delete the")
-		fmt.Fprintln(stderr, "\"# \" at the start of its line.")
+// nmapToListCommand makes "clavesight nmap-to-list".
+func nmapToListCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "nmap-to-list FILE",
+		Short: "Turn nmap's output into a list of targets (scans nothing)",
+		Long: "Turns nmap's XML output (nmap -oX) into a list of targets for\n" +
+			"\"clavesight scan --targets\". Nothing is scanned. Read the list first, and edit it.\n\n" +
+			"Open ports that can misbehave when probed (printers, industrial and medical\n" +
+			"equipment) are written as comments, marked LEFT OUT. To scan one, delete the\n" +
+			"\"# \" at the start of its line.",
+		Example: "  clavesight nmap-to-list scan.xml > targets.txt\n" +
+			"  nmap -oX - ... | clavesight nmap-to-list - > targets.txt",
+		Args: exactArguments(1, "give the nmap XML file to convert, or - for standard input"),
+		RunE: func(_ *cobra.Command, args []string) error { return nmapToList(args[0]) },
 	}
-	words, err := parseAnywhere(flags, args)
-	if err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2 // the flag package has already said what was wrong
-	}
-	if len(words) != 1 {
-		fmt.Fprintln(stderr, "error: give the nmap XML file to convert, or - for standard input")
-		flags.Usage()
-		return 2
-	}
+}
 
+// nmapToList prints the list of targets made from nmap's output at path ("-"
+// for standard input).
+func nmapToList(path string) error {
 	var input io.Reader = os.Stdin
 	name := "standard input"
-	if path := words[0]; path != "-" {
+	if path != "-" {
 		file, err := os.Open(path)
 		if err != nil {
-			fmt.Fprintln(stderr, "error:", err)
-			return 1
+			return failure{err}
 		}
 		defer file.Close()
 		input, name = file, path
@@ -77,16 +68,14 @@ func nmapToListCommand(args []string) int {
 
 	entries, err := parseNmapXML(input, name)
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 1
+		return failure{err}
 	}
 	list := convertNmap(entries, name, time.Now())
 	if _, err := io.WriteString(os.Stdout, list.Text); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 1
+		return failure{err}
 	}
 	fmt.Fprint(stderr, list.Summary(name))
-	return 0
+	return nil
 }
 
 // nmapList is the result of converting nmap's output.
@@ -124,7 +113,7 @@ func convertNmap(entries []nmapEntry, source string, now time.Time) nmapList {
 	head := &strings.Builder{}
 	fmt.Fprintf(head, "# Targets for Clavesight, made from nmap's output (%s) on %s.\n", plain(source), now.Format("2006-01-02"))
 	fmt.Fprintln(head, "# Nothing has been scanned yet. Read this list, edit it, then scan it with")
-	fmt.Fprintln(head, "#   clavesight -targets <this file>")
+	fmt.Fprintln(head, "#   clavesight scan --targets <this file>")
 	fmt.Fprintln(head, "# Settings can follow the port on a line: protocol=, sni=, site=, openvpn-key=, timeout=, redirect-check= and quic-check=.")
 	if left := list.leftOutTotal(); left > 0 {
 		fmt.Fprintf(head, "#\n# %s below %s commented out and marked LEFT OUT: their port or service\n", wording.Count(left, "line"), wording.Are(left))

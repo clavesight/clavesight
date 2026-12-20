@@ -17,7 +17,7 @@ first step.
 | Subject | Command | What Clavesight reports |
 | --- | --- | --- |
 | A server | `clavesight example.com 443` | the protocol versions, key exchanges, ciphers, certificates and host keys it accepts |
-| A client | `clavesight -listen :8443` | what the client offers when it connects |
+| A client | `clavesight listen :8443` | what the client offers when it connects |
 | The machine it runs on | `clavesight host` | its cryptographic libraries, settings, certificates, keys, services, containers, VPNs and disk encryption |
 
 Servers may use TLS, SSH, QUIC, IPsec, OpenVPN, RDP, VNC and
@@ -59,9 +59,10 @@ it in a browser.
 ## The readiness report
 
 Each scan adds its results to a file. From that file, Clavesight produces a
-single report showing whether each system is ready, partly ready, not ready or
-unknown, and why. Ready means that a system can use a post-quantum key
-exchange; certificates and your security policy do not affect this.
+single report showing whether each system is exposed to "harvest now, decrypt
+later" (traffic recorded today and decrypted by a future quantum computer),
+and why. It also shows the certificate or host key, and an overall answer.
+Your security policy does not affect these.
 
 To scan many servers at once, give Clavesight a list of them. It can prepare
 the list from `nmap` results.
@@ -97,9 +98,9 @@ chmod +x clavesight
 Then:
 
 ```sh
-./clavesight example.com 443                # scan a server
-sudo ./clavesight host                      # scan this machine
-./clavesight -from clavesight.jsonl         # report on readiness
+./clavesight example.com 443   # scan a server
+sudo ./clavesight host         # scan this machine
+./clavesight report            # report on readiness
 ```
 
 On Windows, type `.\clavesight-windows-amd64.exe` in place of `./clavesight`,
@@ -122,8 +123,8 @@ On the network, the three kinds of scan behave differently:
 | Scan | Connections Clavesight makes |
 | --- | --- |
 | A server | to the server you name |
-| A client (`-listen`) | none: it waits for the client to connect |
-| The machine it runs on (`clavesight host`) | none, unless you add `-probe-services`, which connects to that machine's own services |
+| A client (`clavesight listen`) | none: it waits for the client to connect |
+| The machine it runs on (`clavesight host`) | none, unless you add `--probe-services`, which connects to that machine's own services |
 
 A scan of the machine changes nothing on it apart from writing report files.
 

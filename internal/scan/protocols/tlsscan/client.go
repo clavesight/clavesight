@@ -2,7 +2,7 @@ package tlsscan
 
 // This file is the client side of the TLS scanner: it reads the
 // ClientHello a TLS *client* sends when it connects to clavesight in
-// listening mode (clavesight -listen), and describes what it offers.
+// listening mode (clavesight listen), and describes what it offers.
 //
 // This is much simpler than scanning a server. A server never lists what
 // it supports, so the server scan has to probe it many times. A client

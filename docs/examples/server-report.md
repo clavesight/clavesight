@@ -194,5 +194,5 @@ What the scan could not do, so the report may be incomplete there.
 
 Whether the web server sends visitors to another address, which may need scanning too.
 
-- **Not made:** no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use -redirect-check on to make it
+- **Not made:** no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use --redirect-check on to make it
 

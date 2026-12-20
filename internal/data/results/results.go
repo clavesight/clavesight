@@ -5,7 +5,7 @@
 // # THE FILE
 //
 // The file is "JSON Lines": one complete JSON record per line, added to the
-// end after each scan (clavesight -save results.jsonl). Nothing already
+// end after each scan (clavesight --save results.jsonl). Nothing already
 // in the file is ever changed, so:
 //
 //   - The history is kept: every scan is there, with its time.
@@ -16,14 +16,14 @@
 //
 // Each record is one of four kinds:
 //
-//	server  a server scan: the full report, as printed with -report json
+//	server  a server scan: the full report, as printed with --format json
 //	client  a client seen in listening mode: the full client report
 //	host    a scan of the machine clavesight ran on (clavesight host)
 //	error   a target that could not be scanned (host not found, nothing
 //	        listening, and so on)
 //
 // Latest picks the newest result for each server, client and host, which is what
-// the environment CBOM is built from (clavesight -from results.jsonl -report cbom).
+// the environment CBOM is built from (clavesight report results.jsonl --format cbom).
 //
 // # TELLING SERVERS APART
 //
@@ -42,7 +42,7 @@
 //   - The site. Private addresses and internal names are reused: 10.0.0.5
 //     in London and 10.0.0.5 in Leeds are different servers, even when the
 //     same laptop scans both. Only the person scanning knows which network
-//     they are on, so they can say with -site (or site= in a targets
+//     they are on, so they can say with --site (or site= in a targets
 //     file). When a record has a site, it is part of the key. Without one,
 //     a name or address of one network only (ownNetworkOnly: "web01",
 //     10.0.0.5) is told apart by the machine that scanned instead.
@@ -109,12 +109,12 @@ const (
 	IDFromSystem   = "system"   // the operating system's machine ID
 	IDFromMAC      = "mac"      // a network card's hardware address
 	IDFromHostName = "hostname" // the host name, when nothing better was found
-	IDFromOption   = "option"   // given with -machine
+	IDFromOption   = "option"   // given with --machine
 )
 
 // Origin says which machine made a record.
 type Origin struct {
-	Name     string // the host name (or the -machine name), for people to read
+	Name     string // the host name (or the --machine name), for people to read
 	ID       string // a short identity that does not clash, for telling machines apart
 	IDSource string // where ID came from: system, mac, hostname or option
 }
@@ -162,7 +162,7 @@ type Record struct {
 	MachineID       string `json:"machine_id,omitempty"`
 	MachineIDSource string `json:"machine_id_source,omitempty"`
 
-	// Site is the network the scan was made in, if given with -site or
+	// Site is the network the scan was made in, if given with --site or
 	// site=, so reused private addresses can be told apart.
 	Site string `json:"site,omitempty"`
 
@@ -273,7 +273,7 @@ func Append(path string, record Record) error {
 }
 
 // WriteLine writes one record, as one line of JSON, to w (standard output,
-// for "-save -"), with a single write like Append.
+// for "--save -"), with a single write like Append.
 func WriteLine(w io.Writer, record Record) error {
 	line, err := encodeLine(record)
 	if err != nil {
@@ -546,7 +546,7 @@ func Latest(records []Record) (servers, clients, hosts []Record, failed []string
 }
 
 // BySite keeps only the records made at the given site (any case), for
-// an environment CBOM of one site (clavesight -from ... -site london).
+// an environment CBOM of one site (clavesight report ... --site london).
 func BySite(records []Record, site string) []Record {
 	kept := []Record{}
 	for _, record := range records {
@@ -561,7 +561,7 @@ func BySite(records []Record, site string) []Record {
 //
 //	www.example.com:443                    an ordinary server
 //	192.0.2.10:443:www.example.com         the TLS server name sent was not the host
-//	10.0.0.5:443|site=london               scanned with -site london
+//	10.0.0.5:443|site=london               scanned with --site london
 //	localhost:443|machine=3f2a9c0d41b7e865 a local target, which depends on the machine
 func ServerKey(record Record) string {
 	report := record.Server

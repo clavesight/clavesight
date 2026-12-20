@@ -1,8 +1,8 @@
 package main
 
 // Where a scan's results go. Every scan adds its results to a results file
-// (clavesight.jsonl in the current folder unless -save says otherwise), and
-// prints either a short summary or, with -report, the full report. The
+// (clavesight.jsonl in the current folder unless --save says otherwise), and
+// prints either a short summary or, with --format, the full report. The
 // results file is the main output; the report is one way of reading it.
 
 import (
@@ -16,11 +16,10 @@ import (
 	"github.com/clavesight/clavesight/internal/render/output"
 )
 
-// The values of -save that are not file names, and the file used when -save
-// is not given.
+// The results file used when --save is not given, and the value of --save
+// that means standard output.
 const (
 	defaultSaveFile = "clavesight.jsonl"
-	saveNothing     = "none"
 	saveToStdout    = "-"
 )
 
@@ -31,20 +30,6 @@ type destination struct {
 	stdout bool   // records go to standard output
 }
 
-// chooseDestination reads -save. typed is its value and given says whether
-// it was typed at all: when it was not, scans save to defaultSaveFile.
-func chooseDestination(typed string, given bool) destination {
-	switch {
-	case !given:
-		return destination{path: defaultSaveFile}
-	case typed == saveNothing:
-		return destination{}
-	case typed == saveToStdout:
-		return destination{stdout: true}
-	}
-	return destination{path: typed}
-}
-
 // check finds a results file that cannot be written now, not after a scan
 // that may take minutes. The message offers the two ways out.
 func (d destination) check() error {
@@ -52,7 +37,7 @@ func (d destination) check() error {
 		return nil
 	}
 	if err := results.CheckWritable(d.path); err != nil {
-		return fmt.Errorf("cannot write to %s: %v (name another file with -save PATH, or use -save none to keep nothing)", d.path, err)
+		return fmt.Errorf("cannot write to %s: %v (name another file with --save FILE, or use --no-save to keep nothing)", d.path, err)
 	}
 	return nil
 }
@@ -89,31 +74,6 @@ func (d destination) messages() io.Writer {
 		return stderr
 	}
 	return stdout
-}
-
-// checkReportAndSave stops a command line that asks for both a report and
-// the results on standard output, which would mix the two.
-func checkReportAndSave(report bool, d destination) error {
-	if report && d.stdout {
-		return fmt.Errorf("-save - writes the results to standard output, so it cannot be used with -report; save to a file, or leave out -report")
-	}
-	return nil
-}
-
-// checkRetiredFlags gives a clear error for -format, which -report
-// replaced, instead of the flag package's "flag provided but not defined".
-func checkRetiredFlags(args []string) error {
-	for _, arg := range args {
-		if arg == "--" {
-			return nil
-		}
-		name := strings.TrimLeft(arg, "-")
-		name, _, _ = strings.Cut(name, "=")
-		if strings.HasPrefix(arg, "-") && name == "format" {
-			return fmt.Errorf("-format is now called -report (for example -report html); the formats are the same")
-		}
-	}
-	return nil
 }
 
 // verdictWord gives a summary line's verdict without its reason.
@@ -162,9 +122,10 @@ func asClient(b output.Brief) output.Brief {
 }
 
 // afterScan tells the reader where the results are and how to read them.
-// one is the name that -target takes for the single result of the scan, or
-// "" when there were several results (or none). site is -site, if given.
-func (d destination) afterScan(w io.Writer, saved int, one, site string) {
+// one is the name that --name takes for the single result of the scan, or
+// "" when there were several results (or none). site is --site, if given.
+// full says that the full report has been printed already.
+func (d destination) afterScan(w io.Writer, saved int, one, site string, full bool) {
 	if saved == 0 {
 		return
 	}
@@ -172,22 +133,31 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string) {
 	case d.stdout:
 		return
 	case d.path == "":
-		fmt.Fprintln(w, "\nNothing was saved (-save none). To see the full report, scan again with -report text.")
+		if full {
+			return // there is nothing more to read, and nowhere to read it
+		}
+		fmt.Fprintln(w, "\nNothing was saved (--no-save). To see the full report, scan again with --full.")
 		return
 	}
-	read := command() + " -from " + quoted(d.path)
+	read := command() + " report"
+	if d.path != defaultSaveFile {
+		read += " " + quoted(d.path)
+	}
 	// A results file made under sudo belongs to root, so reading it needs
 	// sudo too.
 	if os.Geteuid() == 0 && os.Getenv("SUDO_USER") != "" {
 		read = "sudo " + read
 	}
 	if site != "" {
-		read += " -site " + quoted(site)
+		read += " --site " + quoted(site)
 	}
+	// Named even when it is the only result: the file keeps growing.
+	what := "To compare them"
 	if one != "" {
-		read += " -target " + quoted(one)
+		read += " --name " + quoted(one)
+		what = "To read the full report"
 	}
-	fmt.Fprintf(w, "\nSaved to %s. To read the full report:\n  %s -report text\nor, as a web page:\n  %s -report html\n", d.path, read, read)
+	fmt.Fprintf(w, "\nSaved to %s. %s:\n  %s\nor, as a web page:\n  %s --format html\n", d.path, what, read, read)
 }
 
 // command is how to run Clavesight again, as it was run this time, so that a

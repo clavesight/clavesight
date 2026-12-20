@@ -310,7 +310,7 @@ func appendOnce(list []string, item string) []string {
 // Clients (listening mode)
 // ---------------------------------------------------------------------------
 //
-// In listening mode (clavesight -listen) the reports describe what a client
+// In listening mode (clavesight listen) the reports describe what a client
 // offered. They use the same primitives and the same "tls" and "ssh"
 // algorithm names as the server reports, so one policy covers both.
 

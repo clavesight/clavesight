@@ -1,7 +1,7 @@
 package output
 
 // This file writes the text form of a client report, from listening mode
-// (clavesight -listen). It uses the same layout helpers as the server
+// (clavesight listen). It uses the same layout helpers as the server
 // reports in text.go.
 
 import (

@@ -43,7 +43,7 @@ saved_at: When Clavesight wrote the record, by the scanning machine's clock.
 scanned_from: The name of the machine Clavesight ran on.
 machine_id: Identifies the machine Clavesight ran on.
 machine_id_source: Where machine_id came from; "system" is the most dependable. {system|mac|hostname|option}
-site: The network you scanned from, as you named it with -site.
+site: The network you scanned from, as you named it with --site.
 server_report: The report of a server scan (record "server").
 client_report: The report on a client seen in listening mode (record "client").
 host_report: The report on the machine Clavesight ran on (record "host").
@@ -409,7 +409,7 @@ disk_search: The disk search's coverage; null if it did not run.
 coverage: How much the scan covered; null in results from older releases.
 
 == hostreport.Machine: The machine Clavesight scanned.
-host_name: The machine's name, or the one you gave with -machine.
+host_name: The machine's name, or the one you gave with --machine.
 machine_id: Identifies the machine.
 machine_id_source: Where machine_id came from. {system|mac|hostname|option}
 os: The operating system, by Go's short name. {linux|windows|darwin|freebsd}
@@ -998,5 +998,5 @@ not_looked_at: Parts of the report that the scan did not look at. {service_check
 options: The options that change what the scan looks at. See disk_search for the folders.
 
 == coverage.HostOptions: A host scan's options.
-probe_services: Whether -probe-services was given.
+probe_services: Whether --probe-services was given.
 include_caches: Whether -include-caches was given.

@@ -38,7 +38,7 @@ func TestNotOpenVPNOnItsPort(t *testing.T) {
 	address = listener.Addr().String()
 	listener.Close()
 	err = scanWithoutGuess(&netreport.Server{}, options, address, first)
-	if !errors.Is(err, first) || !strings.Contains(err.Error(), "-openvpn-key") {
+	if !errors.Is(err, first) || !strings.Contains(err.Error(), "--openvpn-key") {
 		t.Errorf("nothing listening: %v", err)
 	}
 	err = scanWithoutGuess(&netreport.Server{}, options, startListener(t, ""), first)
@@ -49,6 +49,6 @@ func TestNotOpenVPNOnItsPort(t *testing.T) {
 	// Asked for by name, or with a key, it is not second-guessed.
 	options.Protocol = "openvpn"
 	if guessedByProbePort(options) {
-		t.Error("-protocol openvpn was treated as a guess")
+		t.Error("--protocol openvpn was treated as a guess")
 	}
 }

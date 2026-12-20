@@ -14,7 +14,7 @@ package scanner
 // wait on a UDP port that may be silent. An advert for the same server
 // (`h3=":443"`) is always followed. An advert that names another host
 // (`h3="other.example.com:443"`) points elsewhere, like a redirect, so the
-// rules for redirects apply: it is scanned only with -follow-redirects and
+// rules for redirects apply: it is scanned only with --follow-redirects and
 // only within the scanned domain (see sameDomain).
 
 import (
@@ -42,7 +42,7 @@ func checkHTTP3(report *netreport.Server, options Options) {
 	}
 	check := report.HTTPS
 	if options.QUICCheck == QUICCheckOff {
-		check.HTTP3Note = "not scanned (-quic-check off)"
+		check.HTTP3Note = "not scanned (--quic-check off)"
 		return
 	}
 
@@ -58,10 +58,10 @@ func checkHTTP3(report *netreport.Server, options Options) {
 	case strings.EqualFold(host, name) || strings.EqualFold(host, options.Host):
 		host = options.Host
 	case !options.FollowRedirects:
-		check.HTTP3Note = fmt.Sprintf("not scanned: it names another server; use -follow-redirects to scan it too, or scan it separately (clavesight -protocol quic %s %s)", host, port)
+		check.HTTP3Note = fmt.Sprintf("not scanned: it names another server; use --follow-redirects to scan it too, or scan it separately (clavesight --protocol quic %s %s)", host, port)
 		return
 	case !sameDomain(name, host):
-		check.HTTP3Note = fmt.Sprintf("not scanned: it is outside the domain %s, and only servers within the scanned domain are followed; scan it separately if you are allowed to (clavesight -protocol quic %s %s)", domainOf(name), host, port)
+		check.HTTP3Note = fmt.Sprintf("not scanned: it is outside the domain %s, and only servers within the scanned domain are followed; scan it separately if you are allowed to (clavesight --protocol quic %s %s)", domainOf(name), host, port)
 		return
 	}
 

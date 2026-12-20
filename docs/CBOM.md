@@ -17,10 +17,10 @@ it. This page shows what Clavesight puts in one, so you know what your inventory
 
 ## Quick start
 
-Add `-report cbom` to a scan:
+Add `--format cbom` to a scan:
 
 ```sh
-clavesight -report cbom example.com 443 > example.cbom.json
+clavesight example.com 443 --format cbom > example.cbom.json
 ```
 
 The file is JSON. Each algorithm, certificate, key and protocol is a
@@ -41,7 +41,7 @@ The file is JSON. Each algorithm, certificate, key and protocol is a
 }
 ```
 
-Clavesight writes CycloneDX 1.7. Add `-compact` for JSON on one line.
+Clavesight writes CycloneDX 1.7. Add `--compact` for JSON on one line.
 
 ## One CBOM for everything
 
@@ -49,7 +49,7 @@ Every scan is saved to a [results file](REPORTS.md#the-results-file). Build one
 CBOM from all of it:
 
 ```sh
-clavesight -from clavesight.jsonl -report cbom > environment.cbom.json
+clavesight report --format cbom > environment.cbom.json
 ```
 
 It uses the **newest** result for each server, client and machine. Older ones
@@ -68,7 +68,7 @@ stay in the file as history.
 To build the CBOM of one [site](REPORTS.md#machines-and-sites) (network) only:
 
 ```sh
-clavesight -from results.jsonl -site london -report cbom > london.cbom.json
+clavesight report results.jsonl --site london --format cbom > london.cbom.json
 ```
 
 ### Private certificate authorities
@@ -131,7 +131,7 @@ offer.
 | What | In the CBOM |
 | --- | --- |
 | A service whose [settings](HOST-SERVICES.md#services-tls-settings) were read | `application`, such as `nginx`, with a `clavesight:tls-setting` property for each setting, its file and line |
-| What a service accepted, with [`-probe-services`](HOST-SERVICES.md#connect-to-the-services) | TLS protocol components, named by program and port: `TLS 1.3 (nginx on port 443)` |
+| What a service accepted, with [`--probe-services`](HOST-SERVICES.md#connect-to-the-services) | TLS protocol components, named by program and port: `TLS 1.3 (nginx on port 443)` |
 | A port that was not checked | `clavesight:listening-port-not-checked`, with the reason, so it is not mistaken for an empty port |
 
 ### SSH keys that can log in

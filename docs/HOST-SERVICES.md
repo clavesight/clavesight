@@ -17,8 +17,8 @@ settings can still switch post-quantum key exchange off. This page explains how 
 ## Quick start
 
 ```sh
-clavesight host -probe-services
-clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+clavesight host --probe-services
+clavesight report --name web01 --format html > web01.html
 ```
 
 The **listening services** table has a row for each service that answered:
@@ -33,7 +33,7 @@ The full table also lists the key exchange groups each accepted.
 
 ## Two ways of checking
 
-| | Reading settings | Connecting (`-probe-services`) |
+| | Reading settings | Connecting (`--probe-services`) |
 | --- | --- | --- |
 | Happens | always | only when you ask |
 | Systems | Linux, FreeBSD | Linux, FreeBSD, Windows |
@@ -42,7 +42,7 @@ The full table also lists the key exchange groups each accepted.
 
 ## Connect to the services
 
-With `-probe-services`, Clavesight connects to the services listening on the
+With `--probe-services`, Clavesight connects to the services listening on the
 machine, from the machine itself. Run it as administrator: otherwise Linux does
 not name other users' programs, and those are tried only on well-known ports.
 
@@ -222,7 +222,7 @@ FIPS mode. TLS versions and cipher suites are judged by your
 - **A port open only inside a container** is not checked.
 
 To check a server from another machine, scan it over the network, giving the
-site's name with `-sni NAME`.
+site's name with `--sni NAME`.
 
 ## Next
 

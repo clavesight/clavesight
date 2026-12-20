@@ -41,7 +41,7 @@ ordinary certificate):
   Certificate:                not post-quantum
   Overall:                    not yet
 
-Nothing was saved (-save none). To see the full report, scan again with -report text.
+Nothing was saved (--no-save). To see the full report, scan again with --full.
 ```
 
 Your own scan prints the same three lines, with your server's name in place of
@@ -50,7 +50,7 @@ Your own scan prints the same three lines, with your server's name in place of
 Every scan is saved to a file called `clavesight.jsonl` in the folder you are
 in, and Clavesight prints a short summary. The file is the real result: each
 scan adds a line to it, so it becomes a history you can report on later.
-Use `-save results.jsonl` to choose another file, or `-save none` to keep
+Use `--save results.jsonl` to choose another file, or `--no-save` to keep
 nothing.
 
 ## Reading the results
@@ -84,10 +84,10 @@ of December 2026), so few servers can be *PQC safe* yet. (*PQC safe* is the
 report's short name for a server that uses post-quantum cryptography in every
 part.)
 
-For the reasons behind them, print the full report by adding `-report text`:
+For the reasons behind them, print the full report by adding `--full`:
 
 ```sh
-./clavesight -report text example.com 443
+./clavesight example.com 443 --full
 ```
 
 Below the same three lines, each thing the server accepts is marked
@@ -99,7 +99,7 @@ quantum computer breaks them. If that is too strict for you,
 For a page that is easier to read and to send to others:
 
 ```sh
-./clavesight -report html example.com 443 > example.html
+./clavesight example.com 443 --format html > example.html
 ```
 
 [This example report](examples/server-report.md) shows a server that is partly
@@ -112,7 +112,7 @@ cannot see. A network scan sees only what a server offers. To see what a machine
 offer, and what it uses as a client, run Clavesight on it:
 
 ```sh
-./clavesight host -report html > machine.html
+./clavesight host --format html > machine.html
 ```
 
 It sees more as root or Administrator (on Linux and FreeBSD, put `sudo` in
@@ -136,13 +136,13 @@ Scan them. Each result is added to `clavesight.jsonl`, and you get one line
 for each server:
 
 ```sh
-./clavesight -targets servers.txt
+./clavesight scan --targets servers.txt
 ```
 
 Then ask which of them are ready, and what needs doing:
 
 ```sh
-./clavesight -from clavesight.jsonl -report html > readiness.html
+./clavesight report --format html > readiness.html
 ```
 
 To add machines, carry the program and the results file to each one and run
