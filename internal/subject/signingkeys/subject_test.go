@@ -63,10 +63,10 @@ func TestSigningKeys(t *testing.T) {
 	}
 	primary := byID["FE235FDF012D0207"]
 	if primary.Algorithm != "RSA" || primary.Bits != 3072 || len(primary.TrustedBy) != 2 ||
-		primary.TrustedBy[1].File != "/etc/apt/trusted.gpg.d/vendor-copy.gpg" || signing(primary) != policy.Acceptable {
+		primary.TrustedBy[1].File != "/etc/apt/trusted.gpg.d/vendor-copy.gpg" || signing(primary) != policy.NonCompliant {
 		t.Errorf("primary key: %+v", primary)
 	}
-	if sub := byID["7FCA1369BB2BDF22"]; !sub.Subkey || signing(sub) != policy.Acceptable {
+	if sub := byID["7FCA1369BB2BDF22"]; !sub.Subkey || signing(sub) != policy.NonCompliant {
 		t.Errorf("subkey: %+v", sub)
 	}
 	if old := byID["2464E11C97D41334"]; !old.Expired || signing(old) != "" {
@@ -81,10 +81,20 @@ func TestSigningKeys(t *testing.T) {
 	if pkg := byID["b0170035"]; pkg.Algorithm != "" || !strings.Contains(pkg.NotRead, "fingerprint") {
 		t.Errorf("pkg key: %+v", pkg)
 	}
+	// A quantum-vulnerable signing key is a finding, with the reason that
+	// only its publisher can replace it. The expired and revoked keys are not
+	// judged, so the primary key and its subkey are the two.
+	found := 0
 	for _, line := range report.Verdicts.NonCompliant {
 		if strings.Contains(line, "Package signing key") {
-			t.Errorf("an RSA-3072 signing key should not be a finding: %s", line)
+			found++
+			if !strings.Contains(line, "only the publisher can replace the key") {
+				t.Errorf("a signing key finding without its reason: %s", line)
+			}
 		}
+	}
+	if found != 2 {
+		t.Errorf("%d signing key findings, want 2: %v", found, report.Verdicts.NonCompliant)
 	}
 }
 
@@ -129,13 +139,13 @@ func TestSecureBoot(t *testing.T) {
 	boot := func(k hostreport.SecureBootKey) string {
 		return class(report, hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint))
 	}
-	if pk.Variable != "PK" || pk.Kind != "RSA-2048" || pk.PublicKey.Bits != 2048 || boot(pk) != policy.Acceptable {
+	if pk.Variable != "PK" || pk.Kind != "RSA-2048" || pk.PublicKey.Bits != 2048 || boot(pk) != policy.NonCompliant {
 		t.Errorf("PK: %+v %+v", pk, pk.PublicKey)
 	}
 	if !strings.Contains(s.Note, "without their 2023 replacements") {
 		t.Errorf("a 2011 Microsoft certificate alone should be noted: %q", s.Note)
 	}
-	if db.Variable != "db" || !db.PastNotAfter || db.PublicKey.Curve != "P-256" || boot(db) != policy.Acceptable {
+	if db.Variable != "db" || !db.PastNotAfter || db.PublicKey.Curve != "P-256" || boot(db) != policy.NonCompliant {
 		t.Errorf("db: %+v %+v", db, db.PublicKey)
 	}
 
@@ -161,7 +171,7 @@ func TestKernelKeysReport(t *testing.T) {
 	if k.Keys[1].Bits != 192 {
 		t.Errorf("a curve gives the size: %+v", k.Keys[1])
 	}
-	for i, want := range []string{policy.Acceptable, policy.NonCompliant, policy.Recommended} {
+	for i, want := range []string{policy.NonCompliant, policy.NonCompliant, policy.Recommended} {
 		key := k.Keys[i]
 		text := certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 		got := class(report, hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text))

@@ -95,7 +95,7 @@ func TestAuthorizedKeys(t *testing.T) {
 		t.Errorf("poor keys of an earlier result: %+v", got)
 	}
 	if len(a.Authorities) != 1 || a.Authorities[0].User != "carol" || a.Authorities[0].Key != "Ed25519" ||
-		class(report, hostreport.PartAuthorizedAuthority, a.Authorities[0].Key) != policy.Acceptable {
+		class(report, hostreport.PartAuthorizedAuthority, a.Authorities[0].Key) != policy.NonCompliant {
 		t.Errorf("authorities: %+v", a.Authorities)
 	}
 	kinds := map[string]int{}

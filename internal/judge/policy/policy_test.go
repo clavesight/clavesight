@@ -833,9 +833,15 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		}
 	}
 
-	// A root CA's key is acceptable; an intermediate's and a server's are not.
-	if got := classify(UseCertificateAuthorityRoot, "ECDSA", "P-384"); got != Acceptable {
-		t.Errorf("root CA key = %q, want acceptable", got)
+	// A root CA's key is quantum-vulnerable like any other, with a reason of
+	// its own, so that the summary lists root CA keys apart from the keys
+	// you can replace yourself.
+	if got := classify(UseCertificateAuthorityRoot, "ECDSA", "P-384"); got != NonCompliant {
+		t.Errorf("root CA key = %q, want non-compliant", got)
+	}
+	root := p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"ECDSA", "P-384"})
+	if want := judgement.RootKeyReason; !strings.HasSuffix(root.Reason, want) {
+		t.Errorf("root CA key reason = %q, want it to end %q", root.Reason, want)
 	}
 	if got := classify(UseCertificateAuthorityIntermediate, "ECDSA", "P-384"); got != NonCompliant {
 		t.Errorf("intermediate CA key = %q, want non-compliant", got)
@@ -1066,8 +1072,8 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 }
 
 // Software-signing keys (package-signing and Secure Boot keys) are
-// graded like roots: sound classical keys are acceptable, since only
-// their publisher can replace them; weak ones stay non-compliant.
+// graded like roots: classical keys are non-compliant, with the reason that
+// only their publisher can replace them.
 // OpenPGP's composite keys are judged by their post-quantum half.
 func TestSoftwareSigning(t *testing.T) {
 	p := Default(list.All())
@@ -1077,13 +1083,13 @@ func TestSoftwareSigning(t *testing.T) {
 		curve     string
 		want      string
 	}{
-		{"RSA", 4096, "", Acceptable},
-		{"RSA", 2048, "", Acceptable},
+		{"RSA", 4096, "", NonCompliant},
+		{"RSA", 2048, "", NonCompliant},
 		{"RSA", 1024, "", NonCompliant},
 		{"DSA", 1024, "", NonCompliant},
-		{"ECDSA", 256, "P-256", Acceptable},
-		{"ECDSA", 256, "brainpoolP256r1", Acceptable},
-		{"Ed25519", 256, "", Acceptable},
+		{"ECDSA", 256, "P-256", NonCompliant},
+		{"ECDSA", 256, "brainpoolP256r1", NonCompliant},
+		{"Ed25519", 256, "", NonCompliant},
 		{"ML-DSA-65+Ed25519", 0, "", Recommended},
 		{"ML-DSA-87+Ed448", 0, "", Recommended},
 		{"SLH-DSA-SHAKE-256s", 0, "", Recommended},

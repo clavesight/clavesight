@@ -73,6 +73,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	}
 	later := time.Now().Add(24 * time.Hour)
 	public := newCertificate(t, "Public Ed25519 Root", nil, later, true)
+	second := newCertificate(t, "Second Public Ed25519 Root", nil, later, true)
 	p256 := newCertificate(t, "Public P-256 Root", nil, later, false)
 	expired := newCertificate(t, "Expired Root", nil, time.Now().Add(-time.Hour), false)
 	intermediate := newCertificate(t, "Some Intermediate", public, later, false)
@@ -82,7 +83,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	root := t.TempDir()
 	fakeLibrary(t, filepath.Join(root, "usr/lib64/libcrypto.so.3.5.1"), `OpenSSL 3.5.1 1 Jul 2025 OPENSSLDIR: "/etc/pki/tls"`)
 	fakeLibrary(t, filepath.Join(root, "usr/local/lib/libcrypto.so.3"), `OpenSSL 3.6.0 1 Oct 2025 OPENSSLDIR: "/usr/local/ssl"`) // none
-	bundle := public.pem() + p256.pem() + expired.pem() + intermediate.pem() + corporate.pem()
+	bundle := public.pem() + second.pem() + p256.pem() + expired.pem() + intermediate.pem() + corporate.pem()
 	write(t, filepath.Join(root, "etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"), bundle)
 	write(t, filepath.Join(root, "etc/pki/tls/cert.pem"), bundle) // a link on a real system
 	write(t, filepath.Join(root, "etc/pki/ca-trust/source/anchors/corporate.pem"), corporate.pem())
@@ -109,7 +110,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 		(libsubject.ReadsFolders() && strings.Join(store.UsedBy, ",") != filepath.Join(root, "usr/lib64/libcrypto.so.3.5.1")) {
 		t.Errorf("store: %s %s also %v used by %v", store.Kind, store.Path, store.AlsoAt, store.UsedBy)
 	}
-	if len(store.Roots) != 3 || store.ExpiredLeftOut != 1 || store.NotSelfSignedLeftOut != 1 || store.AddedLocally != 1 {
+	if len(store.Roots) != 4 || store.ExpiredLeftOut != 1 || store.NotSelfSignedLeftOut != 1 || store.AddedLocally != 1 {
 		t.Errorf("roots %d, expired %d, not self-signed %d, added locally %d",
 			len(store.Roots), store.ExpiredLeftOut, store.NotSelfSignedLeftOut, store.AddedLocally)
 	}
@@ -117,17 +118,23 @@ func TestTrustStoresRHEL(t *testing.T) {
 	for _, r := range store.Roots {
 		got = append(got, r.Subject+"|"+class(report, hostreport.PartTrustedRoot, r.SHA256Fingerprint)+"|"+r.Source+"|"+r.AddedFrom)
 	}
-	want := "CN=Public Ed25519 Root|acceptable|distribution|" +
+	want := "CN=Public Ed25519 Root|non-compliant|distribution|" +
+		",CN=Second Public Ed25519 Root|non-compliant|distribution|" +
 		",CN=Public P-256 Root|non-compliant|distribution|" +
-		",CN=Corporate Root|acceptable|added locally|/etc/pki/ca-trust/source/anchors/corporate.pem"
+		",CN=Corporate Root|non-compliant|added locally|/etc/pki/ca-trust/source/anchors/corporate.pem"
 	if strings.Join(got, ",") != want {
 		t.Errorf("roots:\n got %v\nwant %v", strings.Join(got, ","), want)
 	}
 
-	// One finding for the P-256 root, naming the store once.
+	// The two roots that fail only for a quantum-vulnerable key are counted
+	// in one finding. The P-256 root (which the policy refuses for another
+	// reason) and the root added locally have findings of their own, each
+	// naming the store once.
 	findings := strings.Join(report.Verdicts.NonCompliant, "\n")
-	if !strings.Contains(findings, "Trusted root CA CN=Public P-256 Root (ECDSA P-256 key) in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (P-256") ||
-		strings.Count(findings, "Trusted root CA") != 1 {
+	if !strings.Contains(findings, "Trusted root CA CN=Public P-256 Root (ECDSA P-256 key) in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (ECDSA") ||
+		!strings.Contains(findings, "Trusted root CA CN=Corporate Root (Ed25519 key) in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (Ed25519: quantum-vulnerable, and only the CA can replace the key)") ||
+		!strings.Contains(findings, "2 trusted root CAs from the distribution in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (quantum-vulnerable, and only the CA can replace the key)") ||
+		strings.Count(findings, "Trusted root CA") != 2 {
 		t.Errorf("findings: %v", report.Verdicts.NonCompliant)
 	}
 

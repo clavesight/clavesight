@@ -10,6 +10,12 @@ const (
 	Unclassified = "unclassified"
 )
 
+// RootKeyReason is how the built-in policy ends the reason for the key of a
+// root CA that is quantum-vulnerable and nothing else. It is its own reason,
+// so that a report can count these keys apart from the ones you can replace
+// yourself.
+const RootKeyReason = "quantum-vulnerable, and only the CA can replace the key"
+
 // Verdict is the policy's opinion of one item: its classification
 // (recommended, acceptable, non-compliant ...) and why. An empty Verdict
 // means the item was not judged.

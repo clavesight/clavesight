@@ -195,8 +195,12 @@ These findings are the ones most worth a few minutes of your time:
 - **Added but not switched on.** A note says so if you have not run
   `update-ca-trust`, `update-ca-certificates` or `certctl rehash`.
 
-Every root today is classical, so a sound one is "acceptable". You can refuse
-particular kinds with a
+Every public root today uses a classical key, which a quantum computer could
+break. Clavesight marks each one "non-compliant", with the reason that only the
+CA can replace the key, so you can tell it from a key you can change. A
+machine trusts well over a hundred of them, so the findings count the ones that
+come with the system in a single line. A root you added yourself has a line of
+its own, since that one you can replace. You can change any of this with a
 [rule for root authorities](POLICIES.md#rules-for-one-use).
 
 On Windows, the report also shows what each root is trusted for and any limits
