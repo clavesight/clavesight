@@ -25,7 +25,9 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/output"
@@ -128,7 +130,7 @@ func hostCommand(args []string) int {
 	// The same machine identity as the results file uses, so the report
 	// and the saved record agree.
 	origin := machineid.ThisMachine(*machine)
-	report := hostscan.Scan(hostscan.Options{
+	options := hostscan.Options{
 		Policy:          securityPolicy,
 		MachineName:     *machine,
 		MachineID:       origin.ID,
@@ -137,7 +139,8 @@ func hostCommand(args []string) int {
 		SkipPaths:       skipPaths,
 		IncludeCaches:   *includeCaches,
 		ProbeServices:   *probeServices,
-	})
+	}
+	report := scanShowingProgress(options)
 
 	exitCode := 0
 	notes := dest.messages()
@@ -160,6 +163,17 @@ func hostCommand(args []string) int {
 	}
 	dest.afterScan(notes, 1, report.Machine.HostName, *site)
 	return exitCode
+}
+
+// scanShowingProgress scans the machine, showing how far it has got if a
+// person is watching (progress.go).
+func scanShowingProgress(options hostscan.Options) *hostreport.Report {
+	if watched() {
+		progress := startProgress(time.Second)
+		defer progress.finish()
+		options.Progress = progress
+	}
+	return hostscan.Scan(options)
 }
 
 // pathList splits a comma-separated list of folders. A relative path means

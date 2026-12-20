@@ -66,6 +66,20 @@ This works as an ordinary user, and the summary then says that some things
 could not be seen. For a more thorough scan,
 [run it as administrator](#run-it-as-administrator).
 
+While it works, Clavesight shows which part of the scan it has reached, how long
+that part has taken and, during the disk search, how many files it has looked
+at:
+
+```text
+Scanning this machine. This can take several minutes.
+  Reading libraries and settings...
+  Searching the disks... 376624 files, 1m10s
+```
+
+These lines go to the error output, so `>` and `|` still receive only your
+results. Where the error output is not a screen, as in most scripts and
+scheduled jobs, Clavesight leaves them out.
+
 ## Run it as administrator
 
 If you can, run it as root or administrator: the answers are more complete. On Linux and FreeBSD, put `sudo` in

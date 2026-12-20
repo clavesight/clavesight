@@ -37,8 +37,8 @@ import (
 
 // collectDisk runs the disk search and adds what it finds to the report.
 // wholeDisk says that no folders were asked for, so that starts are all of
-// the machine's.
-func collectDisk(report *hostreport.Report, found *collection, root string, starts, exclude []string, includeCaches, wholeDisk bool) {
+// the machine's. progress is told of each file as the search reaches it.
+func collectDisk(report *hostreport.Report, found *collection, root string, starts, exclude []string, includeCaches, wholeDisk bool, progress Progress) {
 	for _, path := range exclude {
 		if _, err := os.Stat(inRoot(root, path)); errors.Is(err, fs.ErrNotExist) {
 			report.Notes = append(report.Notes, "-skip-path: "+path+" does not exist on this machine.")
@@ -47,7 +47,10 @@ func collectDisk(report *hostreport.Report, found *collection, root string, star
 
 	d := newDiskVisitor(report, found, root)
 
-	summary := disksearch.Walk(root, starts, exclude, includeCaches, d.visit)
+	summary := disksearch.Walk(root, starts, exclude, includeCaches, func(path string, entry fs.DirEntry) {
+		progress.File() // before reading it, so a large file is counted while it is read
+		d.visit(path, entry)
+	})
 
 	report.DiskSearch = &hostreport.DiskSearch{
 		Started: summary.Started, Skipped: summary.Skipped,
