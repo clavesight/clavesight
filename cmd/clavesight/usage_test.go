@@ -111,6 +111,9 @@ func TestHelp(t *testing.T) {
 	if other := runClavesight(t, "--help"); other != help {
 		t.Errorf("--help differs:\n%s", other)
 	}
+	if strings.Contains(help, "Aliases:") {
+		t.Errorf("the program's help lists other names for itself:\n%s", help)
+	}
 
 	scan := runClavesight(t, "scan", "--help")
 	wantAll(t, "scan --help", scan, "--sni NAME", "--targets FILE", "--format FORMAT", "-h, --help")
@@ -136,6 +139,11 @@ func TestCompletion(t *testing.T) {
 	answers := runClavesight(t, "__complete", "ho")
 	if !strings.HasPrefix(answers, "host\tScan this machine\n") {
 		t.Errorf("completing \"ho\": %q", answers)
+	}
+	options := runClavesight(t, "__complete", "scan", "--")
+	wantAll(t, "completing scan's options", options, "--format\t", "--sni\t")
+	if strings.Contains(options, "`") {
+		t.Errorf("backquotes in the descriptions of options:\n%s", options)
 	}
 	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {
 		if script := runClavesight(t, "completion", shell); !strings.Contains(script, "clavesight") {

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/clavesight/clavesight/internal/util/version"
 )
@@ -36,6 +37,9 @@ var errReported = errors.New("failed")
 func run(args []string) int {
 	root := newRootCommand()
 	root.SetArgs(append([]string{}, args...)) // never nil: Cobra would read os.Args itself
+	if len(args) > 0 && (args[0] == cobra.ShellCompRequestCmd || args[0] == cobra.ShellCompNoDescRequestCmd) {
+		plainUsage(root)
+	}
 	command, err := root.ExecuteC()
 	var went failure
 	switch {
@@ -52,6 +56,16 @@ func run(args []string) int {
 	return 2
 }
 
+// plainUsage takes the backquotes out of every option's description. They
+// mark the name of an option's value for help ("--sni NAME"), but Cobra shows
+// a description as it is written when it lists options for tab completion.
+func plainUsage(command *cobra.Command) {
+	command.Flags().VisitAll(func(f *pflag.Flag) { f.Usage = strings.ReplaceAll(f.Usage, "`", "") })
+	for _, under := range command.Commands() {
+		plainUsage(under)
+	}
+}
+
 // newRootCommand builds the whole tree. A new one is made for each run, so
 // that no option's value is left over from the run before.
 func newRootCommand() *cobra.Command {
@@ -63,6 +77,7 @@ func newRootCommand() *cobra.Command {
 	// root takes the scan's options too. They are hidden from its help,
 	// which is about finding the right command.
 	root := scanCommand("clavesight HOST PORT")
+	root.Aliases = nil // "net" is another name for "scan", not for the program
 	root.Short = "Report the cryptography of servers, clients and machines"
 	root.Long = "Clavesight reports the cryptography of servers, clients and machines, and\n" +
 		"whether it is ready for post-quantum cryptography."
