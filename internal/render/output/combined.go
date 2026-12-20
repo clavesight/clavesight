@@ -140,32 +140,14 @@ func partSummary(subjects subject.Set, part Part) (name, kind string, sum overvi
 	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", certificate: "unknown", status: "unknown"}
 }
 
-// serverSummary gives the summary lines of a server's report: those of
-// the first part of the report that has them, in the order writeReport
-// writes them (for SQL Server with both kinds of encryption, the usual
-// one; for a followed redirect, the server scanned, not the one it
-// points to). A web server's lines cover the QUIC (HTTP/3) service it
-// advertised as well, if that was scanned (see withQUIC).
+// serverSummary gives the summary lines of a server's report.
 func serverSummary(subjects subject.Set, report *netreport.Server) overview {
-	// The protocols that are subjects give their own.
-	for _, s := range subjects.Servers {
-		if s.Present(report) {
-			return asOverview(s.Summary(report))
-		}
-	}
-	return overview{harvest: "unknown", status: "unknown"}
+	return asOverview(subjects.ServerSummary(report))
 }
 
-// clientSummary gives the summary lines of a client's report, or
-// "unknown" for a client that could not be read.
+// clientSummary gives the summary lines of a client's report.
 func clientSummary(subjects subject.Set, report *netreport.Client) overview {
-	// The protocols that are subjects give their own.
-	for _, s := range subjects.Clients {
-		if s.Present(report) {
-			return asOverview(s.Summary(report))
-		}
-	}
-	return overview{harvest: "unknown", status: "unknown"}
+	return asOverview(subjects.ClientSummary(report))
 }
 
 // partHeading starts one report of a combined document, with the name of

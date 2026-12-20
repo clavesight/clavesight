@@ -55,6 +55,10 @@ type document struct {
 	// page). refPart is the report's number in a combined page, refSection
 	// the section's, and refItem the last row's within the section.
 	refPart, refSection, refItem int
+	// refLetter, if set, is used in place of those numbers: the overview
+	// above the full reports letters its sections (S, M, C), so that its
+	// rows cannot be taken for those of the first report.
+	refLetter string
 
 	// For a web page with a table of contents (the long host report):
 	// contents asks for one, contentsAt is where it goes (just before the
@@ -74,6 +78,11 @@ type document struct {
 	// written (combined.go): each is under a heading naming its server or
 	// client, so its own title is left out.
 	combined bool
+
+	// For a plain text table too wide to line up: how wide a column may be
+	// and still share the main line with the first, and how wide the first
+	// may grow there. 0 means shortColumn and firstColumn (wrap.go).
+	widestShort, widestFirst int
 
 	// subjects are what draws each protocol's and each section's part of
 	// the report (see subject.Set).

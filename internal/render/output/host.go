@@ -33,13 +33,20 @@ func WriteHostHTML(subjects subject.Set, w io.Writer, report *hostreport.Report)
 	return writeHost(w, report, &document{subjects: subjects, html: true, contents: true, contentsAt: -1})
 }
 
-// writeHost writes one host report into text, which says whether it is to
+// writeHost writes one host report into doc, which says whether it is to
 // be plain text, Markdown or a web page.
 func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 	text := *doc
+	writeHostReport(&text, report)
+	return writeOut(w, &text)
+}
+
+// writeHostReport writes one machine's report into a document: on its own
+// (writeHost), or as one of several (readiness_full.go).
+func writeHostReport(text *document, report *hostreport.Report) {
 	m := report.Machine
 
-	title(&text, "CLAVESIGHT HOST REPORT")
+	title(text, "CLAVESIGHT HOST REPORT")
 	operatingSystem := m.OSName
 	if m.OSID != "" {
 		operatingSystem += " (" + m.OSID + ")"
@@ -76,28 +83,26 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.UTC().Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
 		[]string{"Policy:", policyText(orNotJudged(report.Verdicts).Policy)},
 	)
-	table(&text, 0, rows)
+	table(text, 0, rows)
 
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.
-	summaryLines(&text, summariseHost(text.subjects, report.PQReadiness))
+	summaryLines(text, summariseHost(text.subjects, report.PQReadiness))
 	// For a machine only: what the disk search covered, so the reader knows
 	// what the rest of the report covers before reading it.
-	writeDiskSearch(&text, report.DiskSearch)
+	writeDiskSearch(text, report.DiskSearch)
 
-	others := writeCryptographyFound(&text, report)
-	drawHosts(&text, report, subject.PlaceEarly)
-	drawHosts(&text, report, subject.PlaceUsual)
-	drawHosts(&text, report, subject.PlaceConfigs)
-	drawHosts(&text, report, subject.PlaceAfterConfigs)
-	drawHosts(&text, report, subject.PlaceLate)
-	drawHosts(&text, report, subject.PlaceFinal)
-	writeOtherFindings(&text, report)
-	writeOtherLibraries(&text, others)
-	writeList(&text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
-	writeList(&text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
-
-	return writeOut(w, &text)
+	others := writeCryptographyFound(text, report)
+	drawHosts(text, report, subject.PlaceEarly)
+	drawHosts(text, report, subject.PlaceUsual)
+	drawHosts(text, report, subject.PlaceConfigs)
+	drawHosts(text, report, subject.PlaceAfterConfigs)
+	drawHosts(text, report, subject.PlaceLate)
+	drawHosts(text, report, subject.PlaceFinal)
+	writeOtherFindings(text, report)
+	writeOtherLibraries(text, others)
+	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
+	writeList(text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
 }
 
 // drawHosts draws the sections of the subjects, and of the finders that have

@@ -136,7 +136,7 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string, full bo
 		if full {
 			return // there is nothing more to read, and nowhere to read it
 		}
-		fmt.Fprintln(w, "\nNothing was saved (--no-save). To see the full report, scan again with --format text.")
+		fmt.Fprintln(w, "\nNothing was saved (--no-save). To see the full report, scan again with --full.")
 		return
 	}
 	read := command() + " report"

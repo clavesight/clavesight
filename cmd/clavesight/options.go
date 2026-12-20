@@ -26,35 +26,51 @@ func newFlags(command *cobra.Command) *pflag.FlagSet {
 
 // printOptions say how a report is printed and judged.
 type printOptions struct {
+	full        bool   // --full
 	formatTyped string // --format as typed, "" if not given
 	format      string // the format chosen, set by check
 	compact     bool
 	policyFile  string
 }
 
-// addTo declares the options. formats describes --format for this command.
-func (p *printOptions) addTo(flags *pflag.FlagSet, formats string) {
+// addTo declares the options. full and formats describe --full and --format
+// for this command.
+func (p *printOptions) addTo(flags *pflag.FlagSet, full, formats string) {
+	flags.BoolVar(&p.full, "full", false, full)
 	flags.StringVar(&p.formatTyped, "format", "", formats)
 	flags.BoolVar(&p.compact, "compact", false, "with --format json or cbom, print the JSON on one line")
 	flags.StringVar(&p.policyFile, "policy", "", "judge with the security policy in this `FILE`, not the built-in one")
 }
 
 // check chooses the format, one of allowed, and refuses --compact where it
-// would do nothing. what names the report in a mistake's message.
+// would do nothing and --full where the format cannot hold it. what names the report in a mistake's message.
 func (p *printOptions) check(what string, allowed []string) error {
 	format, err := chooseFormat(p.formatTyped, what, allowed)
 	if err != nil {
 		return err
 	}
 	p.format = format
+	if p.full && format == formatCSV {
+		return errors.New("--full gives the full reports, which cannot be CSV; use another --format")
+	}
 	if p.compact && format != formatJSON && format != formatCBOM {
 		return errors.New("--compact only changes --format json and --format cbom; add one of them")
 	}
 	return nil
 }
 
-// wanted says that a full report was asked for.
-func (p *printOptions) wanted() bool { return p.formatTyped != "" }
+// What scan, listen and host say of --full and --format in their help.
+const (
+	fullHelp   = "print the full report, not only the summary"
+	formatHelp = "the report's `FORMAT`: text, json, markdown, html or cbom (any but text gives the full report)"
+)
+
+// wanted says that a scan's full report was asked for: with --full, or by
+// naming a format other than text, as those hold whole reports. "--format
+// text" alone changes nothing.
+func (p *printOptions) wanted() bool {
+	return p.full || (p.formatTyped != "" && p.format != formatText)
+}
 
 // loadPolicy gives the policy to judge with: the file named by --policy, or
 // the built-in one if none was.
@@ -106,7 +122,7 @@ func (s *saveOptions) destination(report, saveTyped bool) (destination, error) {
 		dest.path = s.path
 	}
 	if report && dest.stdout {
-		return dest, fmt.Errorf("--save - writes the results to standard output, so no report can be printed there too: save to a file, or leave out --format")
+		return dest, fmt.Errorf("--save - writes the results to standard output, so no report can be printed there too: save to a file, or leave out --full and --format")
 	}
 	// Find a file that cannot be written now, not after a scan that may
 	// take minutes.

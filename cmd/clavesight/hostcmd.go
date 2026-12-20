@@ -72,7 +72,7 @@ func hostCommand() *cobra.Command {
 	command.RunE = func(command *cobra.Command, _ []string) error { return o.run(command) }
 
 	flags := newFlags(command)
-	o.printOptions.addTo(flags, "print the full report: `FORMAT` is text, json, markdown, html or cbom")
+	o.printOptions.addTo(flags, fullHelp, formatHelp)
 	o.saveOptions.addTo(flags, "the `NAME` of the network this machine is in, saved with the result",
 		"the `NAME` to give this machine, not its host name (for cloned virtual machines)")
 	flags.StringVar(&o.searchPath, "search-path", "", "search only these `FOLDERS` (separated by commas), not the whole machine")

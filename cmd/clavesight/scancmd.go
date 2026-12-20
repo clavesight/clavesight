@@ -49,12 +49,13 @@ func scanCommand(use string) *cobra.Command {
 		Long: "Scan a server's cryptography: give its host and port (or host:port), or a\n" +
 			"list of servers with --targets.",
 		Example: "  clavesight scan example.com 443\n" +
+			"  clavesight scan example.com 443 --full\n" +
 			"  clavesight scan --targets servers.txt --format html > servers.html",
 	}
 	command.RunE = func(command *cobra.Command, args []string) error { return o.run(command, args) }
 
 	flags := newFlags(command)
-	o.printOptions.addTo(flags, "print the full report: `FORMAT` is text, json, markdown, html or cbom")
+	o.printOptions.addTo(flags, fullHelp, formatHelp)
 	o.saveOptions.addTo(flags, "the `NAME` of the network scanned, saved with each result",
 		"save this `NAME` for the machine doing the scan, not its own")
 	flags.StringVar(&o.targetsFile, "targets", "", "scan every server listed in this `FILE`, one \"host port\" to a line; - reads standard input")
@@ -164,9 +165,9 @@ func chooseTargets(o *scanOptions, args []string) ([]target, int, error) {
 }
 
 // runScans scans one server, or every server in a list. Each result is
-// saved as soon as it is ready. Without --format the reader gets a summary
-// (the full summary lines for one server, a line each for a list); with
-// it, the full reports.
+// saved as soon as it is ready. The reader gets a summary (the summary lines
+// for one server, a line each for a list), or, if asked for (see
+// printOptions.wanted), the full reports.
 func runScans(o *scanOptions, targets []target, parallel int, options scanner.Options, dest destination, origin results.Origin) error {
 	format := o.format
 	messages := dest.messages()
@@ -175,7 +176,7 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 		fmt.Fprintf(stderr, "Scanning %s, %d at a time...\n", wording.Count(len(targets), "target"), parallel)
 	}
 
-	// With --format html or markdown, several targets make one page (or
+	// As HTML or Markdown, several targets make one page (or
 	// document): the reports are kept in parts, in the list's order, and
 	// written when every scan has finished.
 	combine := o.wanted() && len(targets) > 1 && (format == formatHTML || format == formatMarkdown)
@@ -188,7 +189,7 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 		return dest.save(record)
 	}
 
-	// Run the scans. Each report is saved (and printed, with --format) as
+	// Run the scans. Each report is saved (and printed, if asked for) as
 	// soon as it is ready; a target that fails does not stop the others.
 	printed, failures, finished := 0, 0, 0
 	lastName := ""

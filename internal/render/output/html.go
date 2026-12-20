@@ -203,6 +203,9 @@ func nextRef(text *document) string {
 // reference of its rows, and which its heading shows ("4", or "2.4" in the
 // second report of a combined page). "" before the first section.
 func sectionRef(text *document) string {
+	if text.refLetter != "" {
+		return text.refLetter
+	}
 	ref := ""
 	if text.refSection > 0 {
 		ref = strconv.Itoa(text.refSection)
@@ -290,6 +293,13 @@ func htmlFindingBullet(text *document, level, line string) {
 // table whose heading row is the first row, if headed is true, and has no
 // heading row otherwise.
 func htmlTable(text *document, rows [][]string, headed bool) {
+	htmlLinkedTable(text, rows, headed, nil)
+}
+
+// htmlLinkedTable is htmlTable where the first cell of a row may link to a
+// report further down a combined page: links has the report's number for
+// each row after the heading, 0 for none.
+func htmlLinkedTable(text *document, rows [][]string, headed bool, links []int) {
 	closeList(text)
 	if len(rows) == 0 {
 		htmlParagraph(text, "note", "(none found)")
@@ -315,9 +325,13 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 		rows = rows[1:]
 	}
 	fmt.Fprintln(text, "<tbody>")
-	for _, row := range rows {
+	for i, row := range rows {
 		fmt.Fprintf(text, "<tr><td class=\"ref\">%s</td>", nextRef(text))
-		for _, cell := range row {
+		for column, cell := range row {
+			if column == 0 && i < len(links) && links[i] > 0 {
+				fmt.Fprintf(text, "<td><a href=\"#part-%d\">%s</a></td>", links[i], htmlCell(cell))
+				continue
+			}
 			fmt.Fprintf(text, "<td>%s</td>", htmlCell(cell))
 		}
 		fmt.Fprintln(text, "</tr>")

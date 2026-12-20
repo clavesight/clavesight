@@ -12,6 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -34,9 +36,11 @@ func reportCommand() *cobra.Command {
 		Short: "Report on saved results",
 		Long: "Report on the newest result for each server, client and machine in a results\n" +
 			"file (clavesight.jsonl if none is given): the post-quantum readiness overview,\n" +
-			"or the full report if the file holds one result or --name picks one.",
+			"or the full report if the file holds one result or --name picks one.\n" +
+			"--full gives the overview and then every report in full.",
 		Example: "  clavesight report\n" +
 			"  clavesight report --name web01\n" +
+			"  clavesight report --full --format html > everything.html\n" +
 			"  clavesight report monday.jsonl --format cbom > monday.cbom.json",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 1 {
@@ -48,7 +52,8 @@ func reportCommand() *cobra.Command {
 	command.RunE = func(command *cobra.Command, args []string) error { return o.run(command, args) }
 
 	flags := newFlags(command)
-	o.printOptions.addTo(flags, "`FORMAT`: text, json, markdown, html, cbom (one CBOM of everything) or csv (overview only)")
+	o.printOptions.addTo(flags, "give every result in full, after the overview",
+		"`FORMAT`: text, json, markdown, html, cbom (one CBOM of everything) or csv (overview only)")
 	flags.StringVar(&o.name, "name", "", "give the full report of this server, client or machine `NAME` (a host name, host:port, address or machine name)")
 	flags.StringVar(&o.site, "site", "", "report on the network of this `NAME` only")
 	return command
@@ -77,7 +82,7 @@ func (o *reportOptions) run(command *cobra.Command, args []string) error {
 	} else if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return failure{fmt.Errorf("there is no %s in this folder: scan something first, or name a results file", path)}
 	}
-	if err := printFromResults(path, o.site, o.name, o.format, o.compact, securityPolicy); err != nil {
+	if err := printFromResults(path, o.site, o.name, o.full, o.format, o.compact, securityPolicy); err != nil {
 		return failure{err}
 	}
 	return nil
@@ -87,10 +92,11 @@ func (o *reportOptions) run(command *cobra.Command, args []string) error {
 // post-quantum readiness report (format text, html, csv, markdown or json), or one
 // environment-wide CBOM (format cbom). site, if given, keeps only the
 // results of that site. one, if given, is the name of a single server,
-// client or machine to give in full instead (see printNamedResults). A file
+// client or machine to give in full instead (see printNamedResults). full
+// adds every full report after the readiness report. A file
 // with a single result is given in full without being asked (see
 // onlyResult).
-func printFromResults(path, site, one, format string, compact bool, securityPolicy *policy.Policy) error {
+func printFromResults(path, site, one string, full bool, format string, compact bool, securityPolicy *policy.Policy) error {
 	records, warnings, err := results.Read(path)
 	for _, warning := range warnings {
 		fmt.Fprintln(stderr, "warning:", warning)
@@ -127,7 +133,7 @@ func printFromResults(path, site, one, format string, compact bool, securityPoli
 		return errors.Join(writeRecord(w, record, format, compact), w.Close())
 	}
 	w := newReportWriter(format, "readiness")
-	return errors.Join(writeFromResults(w, servers, clients, hosts, failed, path, format, compact, securityPolicy), w.Close())
+	return errors.Join(writeFromResults(w, servers, clients, hosts, failed, path, full, format, compact, securityPolicy), w.Close())
 }
 
 // onlyResult gives the one result of a file that holds nothing else, when its
@@ -227,13 +233,17 @@ func printNamedResults(w io.Writer, servers, clients, hosts []results.Record, na
 
 // writeFromResults writes what printFromResults prints, from the newest
 // records (as results.Latest picks them) to w. source names where they came
-// from, for the report.
-func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source, format string, compact bool, securityPolicy *policy.Policy) error {
+// from, for the report. full adds every full report; a CBOM holds them all
+// without it.
+func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, failed []string, source string, full bool, format string, compact bool, securityPolicy *policy.Policy) error {
 	judgeRecords(servers, clients, hosts, securityPolicy)
 	if format == formatCBOM {
 		return writeJSON(w, cbom.BuildEnvironment(subjects, servers, clients, hosts, failed, source), compact)
 	}
 	report := estate.Build(subjects, servers, clients, hosts, failed, source)
+	if full {
+		return writeFullFromResults(w, report, format, compact)
+	}
 	switch format {
 	case formatHTML:
 		return output.WriteReadinessHTML(w, report)
@@ -245,4 +255,43 @@ func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, fai
 		return writeJSON(w, report, compact)
 	}
 	return output.WriteReadinessText(subjects, w, report)
+}
+
+// fullReadiness is the JSON of "report --full": the readiness report with
+// every full report added, each as a scan of it would give it, in the order
+// of the readiness report's lines.
+type fullReadiness struct {
+	*estate.Report
+	Reports fullReports `json:"reports"`
+}
+
+type fullReports struct {
+	Servers  []*netreport.Server  `json:"servers"`
+	Machines []*hostreport.Report `json:"machines"`
+	Clients  []*netreport.Client  `json:"clients"`
+}
+
+// writeFullFromResults writes the readiness report and then every report in
+// it (formats text, markdown, html and json).
+func writeFullFromResults(w io.Writer, report *estate.Report, format string, compact bool) error {
+	switch format {
+	case formatHTML:
+		return output.WriteReadinessFullHTML(subjects, w, report)
+	case formatMarkdown:
+		return output.WriteReadinessFullMarkdown(subjects, w, report)
+	case formatJSON:
+		reports := fullReports{Servers: []*netreport.Server{}, Machines: []*hostreport.Report{}, Clients: []*netreport.Client{}}
+		for _, item := range report.Reports() {
+			switch record := item.Record; record.Kind {
+			case results.KindServer:
+				reports.Servers = append(reports.Servers, record.Server)
+			case results.KindHost:
+				reports.Machines = append(reports.Machines, record.Host)
+			case results.KindClient:
+				reports.Clients = append(reports.Clients, record.Client)
+			}
+		}
+		return writeJSON(w, fullReadiness{report, reports}, compact)
+	}
+	return output.WriteReadinessFullText(subjects, w, report)
 }

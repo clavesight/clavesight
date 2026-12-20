@@ -243,7 +243,9 @@ func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subje
 				if k.Kind == "RSA-2048" {
 					subjectName = "a bare RSA key, no certificate"
 				}
-				key = certinfo.KeyText(k.PublicKey.Algorithm, int(k.PublicKey.Bits), k.PublicKey.Curve)
+				if k.PublicKey != nil { // a record from a damaged file may lack it
+					key = certinfo.KeyText(k.PublicKey.Algorithm, int(k.PublicKey.Bits), k.PublicKey.Curve)
+				}
 				if !k.NotAfter.IsZero() {
 					validTo = formatDate(k.NotAfter)
 					if k.PastNotAfter {

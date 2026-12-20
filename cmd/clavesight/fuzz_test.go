@@ -76,7 +76,10 @@ func writeEveryReport(t *testing.T, file []byte) {
 		}
 		servers, clients, hosts, failed := results.Latest(chosen)
 		for _, format := range fromFormats {
-			writeFromResults(io.Discard, servers, clients, hosts, failed, path, format, false, policy.Default(list.All()))
+			writeFromResults(io.Discard, servers, clients, hosts, failed, path, false, format, false, policy.Default(list.All()))
+			if format != formatCSV { // --full refuses it
+				writeFromResults(io.Discard, servers, clients, hosts, failed, path, true, format, false, policy.Default(list.All()))
+			}
 		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"html/template"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,8 +54,58 @@ func midSentence(label string) string {
 type readinessSection struct {
 	Title, NameHeading, ServiceHeading, Empty string
 	Items                                     []estate.Item
-	Count                                     estate.Count
+	Harvest, Overall                          []tally // Overall is empty for images
+	NoSoftware                                int
 	Prefix                                    string
+}
+
+// tally is how many of a section's items gave one answer.
+type tally struct {
+	Count       int
+	Word, Class string
+}
+
+// pageSection makes a section of the page, counting its items' answers.
+func pageSection(title, name, service, empty, prefix string, items []estate.Item) readinessSection {
+	count := func(words []string, word func(estate.Item) string) []tally {
+		tallies := []tally{}
+		for i, n := range estate.CountWords(items, words, word) {
+			tallies = append(tallies, tally{n, words[i], pageClass(words[i])})
+		}
+		return tallies
+	}
+	made := readinessSection{Title: title, NameHeading: name, ServiceHeading: service, Empty: empty, Items: items,
+		Harvest: count(estate.HarvestWords, estate.HarvestNowOf), NoSoftware: estate.NoSoftware(items), Prefix: prefix}
+	if prefix != "I" { // a container image has no overall answer
+		made.Overall = count(estate.OverallWords, estate.OverallOf)
+	}
+	return made
+}
+
+// pageClass is the page's colour for an answer's word: the same level as in
+// the other reports, under this page's names for them.
+func pageClass(word string) string {
+	if word == "not yet" {
+		return "no" // see overallClass for one item's
+	}
+	switch summaryLevel(word) {
+	case levelGood:
+		return "yes"
+	case levelFair:
+		return "partly"
+	case levelBad:
+		return "no"
+	}
+	return "unknown"
+}
+
+// overallClass is pageClass for an item's overall answer, where "not yet" is
+// only fair when its key exchange is fine (see statusValue).
+func overallClass(item estate.Item) string {
+	if item.Overall == "not yet" && item.HarvestNow != "exposed" {
+		return "partly"
+	}
+	return pageClass(item.Overall)
 }
 
 // refLine is one entry of a list in a row, with the reference people can
@@ -78,8 +129,14 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 		"word":  hostreport.AnswerWord,
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
 		"ref":   func(prefix string, i int) string { return prefix + strconv.Itoa(i+1) },
-		"lines": refLines,
-		"own":   func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
+
+		"mark":        pageClass,
+		"overall":     overallClass,
+		"harvestRank": func(word string) int { return slices.Index(estate.HarvestWords, word) },
+		"overallRank": func(word string) int { return slices.Index(estate.OverallWords, word) },
+		"reason":      harvestReason,
+		"lines":       refLines,
+		"own":         func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
 	}).Parse(readinessPage)
 	if err != nil {
 		return err
@@ -100,14 +157,16 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 
 	var page strings.Builder
 	err = parsed.Execute(&page, map[string]any{
-		"Report": report,
-		"Made":   report.Made.Format("2006-01-02 15:04 UTC"),
-		"Sites":  sites,
+		"Report":  report,
+		"Made":    report.Made.Format("2006-01-02 15:04 UTC"),
+		"Sites":   sites,
+		"Harvest": estate.HarvestWords,
+		"Overall": estate.OverallWords,
 		"Sections": []readinessSection{
-			{"Servers", "Server", "Service", "No server scans in the results file.", report.Servers, estate.CountItems(report.Servers), "S"},
-			{"Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not ready.", report.Machines, estate.CountItems(report.Machines), "M"},
-			{"Container images", "Image", "Machine", "No container images found by the host scans.", report.Images, estate.CountItems(report.Images), "I"},
-			{"Clients", "Client", "Protocol", "No clients in the results file (clavesight listen records them).", report.Clients, estate.CountItems(report.Clients), "C"},
+			pageSection("Servers", "Server", "Service", "No server scans in the results file.", "S", report.Servers),
+			pageSection("Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not protected.", "M", report.Machines),
+			pageSection("Container images", "Image", "Machine", "No container images found by the host scans.", "I", report.Images),
+			pageSection("Clients", "Client", "Protocol", "No clients in the results file (clavesight listen records them).", "C", report.Clients),
 		},
 	})
 	if err != nil {

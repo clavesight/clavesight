@@ -56,14 +56,14 @@ var sameScansAsV010 = releaseAnswers{
 
 // scansOfV050 is what v0.5.0 gave for the same scans. Its records hold the
 // facts only (format 2), so the answers are worked out when they are read.
-// Two answers differ from the earlier files. The Windows server's HTTP/3 is
-// now scanned too, and it refuses a connection by IP address with no host
-// name. The machine also has VPN settings by now, only some of them ready.
+// The machine differs from the earlier files: it has VPN settings by now,
+// only some of them ready. The Windows server's HTTP/3 was scanned too; it
+// refuses a connection by IP address with no host name, and shares the line
+// of the web server that advertised it, so it has no answer of its own.
 var scansOfV050 = releaseAnswers{
 	servers: map[string]string{
-		"172.28.135.60:443 on localhost.localdomain":                       estate.Yes,
-		"172.28.135.60:443 on localhost.localdomain, QUIC on UDP port 443": estate.Unknown,
-		"172.28.135.80:22 on localhost.localdomain":                        estate.Yes,
+		"172.28.135.60:443 on localhost.localdomain": estate.Yes,
+		"172.28.135.80:22 on localhost.localdomain":  estate.Yes,
 	},
 	machines: map[string]string{"localhost.localdomain": estate.Partly},
 	clients:  sameScansAsV010.clients,
@@ -152,22 +152,20 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	}
 	for _, format := range []string{"text", "markdown", "html", "csv", "json", "cbom"} {
 		var out bytes.Buffer
-		if err := writeFromResults(&out, servers, clients, hosts, failed, path, format, false, policy.Default(list.All())); err != nil {
+		if err := writeFromResults(&out, servers, clients, hosts, failed, path, false, format, false, policy.Default(list.All())); err != nil {
 			t.Errorf("-from as %s: %v", format, err)
 			continue
 		}
 		checkWellFormed(t, format, out.Bytes())
-		for _, name := range names {
-			// The CBOM keeps a server's QUIC service inside that server's
-			// entry, not as a second one.
-			if format == formatCBOM {
-				if server, isQUIC := strings.CutSuffix(name, ", QUIC on UDP port 443"); isQUIC {
-					if !strings.Contains(out.String(), "clavesight:quic-scan") {
-						t.Errorf("-from as cbom says nothing about QUIC on %s", server)
-					}
-					name = server
-				}
+		if format != formatCSV {
+			var full bytes.Buffer
+			if err := writeFromResults(&full, servers, clients, hosts, failed, path, true, format, false, policy.Default(list.All())); err != nil {
+				t.Errorf("--full as %s: %v", format, err)
+			} else {
+				checkWellFormed(t, format, full.Bytes())
 			}
+		}
+		for _, name := range names {
 			// The text report wraps a long name, so look for its words.
 			want := []string{name}
 			if format == formatText {

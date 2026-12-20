@@ -167,3 +167,32 @@ func (set Set) MachineAnswers() []MachineAnswer {
 	}
 	return append(counted, others...)
 }
+
+// ServerSummary gives the summary lines of a server's report: those of the
+// first part of the report that has them, in the order the report is written
+// (for SQL Server with both kinds of encryption, the usual one; for a
+// followed redirect, the server scanned, not the one it points to). A web
+// server's lines cover the QUIC (HTTP/3) service it advertised as well, if
+// that was scanned. A report with no part is unknown.
+//
+// A scan's summary, the overview of a combined page and the readiness report
+// all ask here, so they cannot disagree.
+func (set Set) ServerSummary(report *netreport.Server) Summary {
+	for _, s := range set.Servers {
+		if s.Present(report) {
+			return s.Summary(report)
+		}
+	}
+	return Summary{Harvest: "unknown", Status: "unknown"}
+}
+
+// ClientSummary is ServerSummary for a client; a client that could not be
+// read is unknown.
+func (set Set) ClientSummary(report *netreport.Client) Summary {
+	for _, s := range set.Clients {
+		if s.Present(report) {
+			return s.Summary(report)
+		}
+	}
+	return Summary{Harvest: "unknown", Status: "unknown"}
+}

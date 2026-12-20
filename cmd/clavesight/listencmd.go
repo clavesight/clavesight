@@ -49,7 +49,7 @@ func listenCommand() *cobra.Command {
 	command.RunE = func(command *cobra.Command, args []string) error { return o.run(command, args[0]) }
 
 	flags := newFlags(command)
-	o.printOptions.addTo(flags, "print the full report: `FORMAT` is text, json, markdown, html or cbom")
+	o.printOptions.addTo(flags, fullHelp, formatHelp)
 	o.saveOptions.addTo(flags, "the `NAME` of the network the clients are in, saved with each result",
 		"save this `NAME` for the listening machine, not its own")
 	flags.IntVar(&o.count, "count", 1, "how many clients to report on before stopping; 0: until Ctrl-C")
@@ -91,8 +91,8 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 }
 
 // listen runs listening mode: it waits for clients on address and prints
-// a report (or, without --format, a summary line) on each one as soon as
-// it is ready, in the chosen format, and saves each to dest. With
+// a summary (or, if asked for, the full report: wantReport) on each one as
+// soon as it is ready, in the chosen format, and saves each to dest. With
 // --format json or cbom each client gets its own JSON document; with --compact
 // that is one line per client (JSON Lines). With html or markdown and
 // more than one client (--count other than 1), the reports are kept and

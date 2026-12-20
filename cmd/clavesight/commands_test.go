@@ -71,7 +71,8 @@ func TestScanSaveAndReport(t *testing.T) {
 	targets := filepath.Join(folder, "targets.txt")
 	saved := filepath.Join(folder, "results.jsonl")
 	line := host + " " + port + " protocol=tls redirect-check=off quic-check=off\n"
-	if err := os.WriteFile(targets, []byte(line+line), 0o600); err != nil {
+	// The same server twice, once under a site of its own: two results.
+	if err := os.WriteFile(targets, []byte(line+strings.TrimSuffix(line, "\n")+" site=other\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,6 +95,21 @@ func TestScanSaveAndReport(t *testing.T) {
 		wantAll(t, "report as "+format, runClavesight(t, "report", saved, "--format", format), piece)
 	}
 	wantAll(t, "--name", runClavesight(t, "report", saved, "--name", address), "TLS 1.3")
+
+	// --full gives the overview and then the reports, in every format that
+	// can hold them.
+	if printed := runClavesight(t, "report", saved); strings.Contains(printed, "TLS 1.3") {
+		t.Errorf("report without --full gave a full report:\n%s", printed)
+	}
+	for format, pieces := range map[string][]string{
+		"text":     {"CLAVESIGHT READINESS REPORT", "CLAVESIGHT REPORT\n=", "TLS 1.3"},
+		"markdown": {"# Clavesight readiness report", "\n# " + address, "TLS 1.3"},
+		"html":     {"<html", `<a href="#part-1">`, `<h1 id="part-1">`, "TLS 1.3"},
+		"json":     {`"servers"`, `"reports"`, `"harvest_now"`, `"certificate_or_host_key"`, `"overall"`, `"answer"`, `"TLS 1.3"`},
+		"cbom":     {"CycloneDX"},
+	} {
+		wantAll(t, "report --full as "+format, runClavesight(t, "report", saved, "--full", "--format", format), pieces...)
+	}
 
 	policyFile := filepath.Join(folder, "policy.json")
 	written := runClavesight(t, "policy", "write")

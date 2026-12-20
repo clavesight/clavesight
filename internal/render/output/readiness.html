@@ -37,7 +37,7 @@
   th[aria-sort=ascending] button::after { content: " ▲"; }
   th[aria-sort=descending] button::after { content: " ▼"; }
   td ul { margin: 0; padding: 0; list-style: none; }
-  .answer { font-weight: 600; white-space: nowrap; }
+  .answer { font-weight: 600; }
   .no { color: var(--no); } .partly { color: var(--partly); } .unknown, .none { color: var(--unknown); } .yes { color: var(--yes); }
   summary { cursor: pointer; }
   .date { white-space: nowrap; }
@@ -46,29 +46,31 @@
 <body>
 <h1>Post-quantum readiness</h1>
 <div class="muted">From {{.Report.Source}}, made {{.Made}}.
-Ready means post-quantum key exchange can be used; certificates and signatures are not considered.
+"Harvest now" says whether traffic recorded today could be read by a future quantum computer, which depends
+on the key exchange. "Overall" also counts the certificate or host key.
 This page lists weak systems: share it with care.</div>
 
 <div class="totals">
 {{- range .Sections}}
-  <div class="total"><b>{{.Title}}: {{.Count.Total}}</b>
-    <span class="no">{{.Count.No}} not ready</span>
-    <span class="partly">{{.Count.Partly}} partly</span>
-    <span class="unknown">{{.Count.Unknown}} unknown</span>
-    <span class="yes">{{.Count.Yes}} ready</span>
-    {{- if .Count.None}} <span class="none">{{.Count.None}} no TLS/SSH</span>{{end}}
+  <div class="total"><b>{{.Title}}: {{len .Items}}</b>
+    <div>Harvest now:{{range .Harvest}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>
+    {{- if .Overall}}
+    <div>Overall:{{range .Overall}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>{{end}}
+    {{- if .NoSoftware}}
+    <div class="none">{{.NoSoftware}} with no TLS or SSH software</div>{{end}}
   </div>
 {{- end}}
 </div>
 
 <div class="filters">
   <input id="search" type="search" placeholder="Search" aria-label="Search">
-  <select id="answer" aria-label="Answer">
-    <option value="">All answers</option>
-    <option value="no">Not ready</option>
-    <option value="partly">Partly</option>
-    <option value="unknown">Unknown</option>
-    <option value="yes">Ready</option>
+  <select id="harvest" aria-label="Harvest now, decrypt later">
+    <option value="">Harvest now: any</option>
+    {{- range .Harvest}}<option value="{{.}}">Harvest now: {{.}}</option>{{end}}
+  </select>
+  <select id="overall" aria-label="Overall">
+    <option value="">Overall: any</option>
+    {{- range .Overall}}<option value="{{.}}">Overall: {{.}}</option>{{end}}
   </select>
   {{- if .Sites}}
   <select id="site" aria-label="Site">
@@ -83,10 +85,12 @@ This page lists weak systems: share it with care.</div>
 <h2>{{.Title}}</h2>
 {{- if .Items}}
 <div class="scroll"><table>
-<colgroup><col style="width:4%"><col style="width:7%"><col style="width:13%"><col style="width:6%"><col style="width:13%"><col style="width:42%"><col style="width:8%"><col style="width:7%"></colgroup>
+<colgroup><col style="width:4%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:16%"><col style="width:4%"><col style="width:9%"><col style="width:29%"><col style="width:8%"><col style="width:7%"></colgroup>
 <thead><tr>
   <th>Ref</th>
-  <th><button type="button">Answer</button></th>
+  <th><button type="button">Harvest now</button></th>
+  <th><button type="button">Certificate or host key</button></th>
+  <th><button type="button">Overall</button></th>
   <th><button type="button">{{.NameHeading}}</button></th>
   <th><button type="button">Site</button></th>
   <th><button type="button">{{.ServiceHeading}}</button></th>
@@ -99,22 +103,30 @@ This page lists weak systems: share it with care.</div>
 {{- $prefix := .Prefix}}
 {{- range $i, $item := .Items}}
 {{- $ref := ref $prefix $i}}
-<tr data-answer="{{.Answer}}" data-site="{{.Site}}">
+<tr data-harvest="{{.HarvestNow}}" data-overall="{{.Overall}}" data-site="{{.Site}}">
   <td class="ref">{{$ref}}</td>
-  <td class="answer {{class .Answer}}" data-sort="{{if eq .Answer "no"}}0{{else if eq .Answer "partly"}}1{{else if eq .Answer "unknown"}}2{{else if eq .Answer "yes"}}3{{else}}4{{end}}">{{word .Answer}}</td>
+  <td class="answer {{mark .HarvestNow}}" data-sort="{{harvestRank .HarvestNow}}">{{.HarvestNow}}</td>
+  <td class="{{with .Proof}}{{mark .}}{{end}}">{{.Proof}}</td>
+  <td class="answer {{if .Overall}}{{overall .}}{{end}}" data-sort="{{overallRank .Overall}}">{{.Overall}}</td>
   <td>{{.Name}}</td>
   <td>{{.Site}}</td>
   <td>{{.Service}}</td>
   <td>
     {{- if .TLS}}<div>TLS: <span class="{{class .TLS}}">{{.TLS}}</span>, SSH: <span class="{{class .SSH}}">{{.SSH}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{.Answer}}</span>{{end}}</div>{{end}}
     {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
-    {{- if .Certificates}}<details><summary>Certificates (information only): <span class="{{class .Certificates}}">{{.Certificates}}</span></summary>{{template "lines" lines $ref "c" .CertificateLines}}</details>{{end}}
-    {{- if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "r" .Reasons}}</details>
+    {{- if .CertificateLines}}<details><summary>Certificates found</summary>{{template "lines" lines $ref "c" .CertificateLines}}</details>{{end}}
+    {{- /* A server's or client's one reason is said by its summary, in
+           fewer words than the machine's TLS and SSH line need: it takes the
+           place of the list, which is shown where it adds to it. */}}
+    {{- $summed := and .HarvestReason (not .TLS)}}
+    {{- if $summed}}<div>{{.HarvestReason}}</div>{{end}}
+    {{- if and $summed (le (len .Reasons) 1)}}
+    {{- else if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "r" .Reasons}}</details>
     {{- else if .Reasons}}{{template "lines" lines $ref "r" .Reasons}}{{end}}
   </td>
   <td>
     {{- if eq $title "Machines"}}<ul>{{range .Serves}}<li>{{.}}</li>{{end}}</ul>
-    {{- else if .RunsOn}}{{.RunsOn}} <span class="{{class .RunsOnAnswer}}">({{word .RunsOnAnswer}})</span>
+    {{- else if .RunsOn}}{{.RunsOn}} <span class="{{mark .RunsOnHarvestNow}}">({{.RunsOnHarvestNow}})</span>
     {{- else if .NotLinked}}<span class="muted">not known: {{.NotLinked}}</span>{{end}}
   </td>
   <td class="date">{{.Checked.Format "2006-01-02"}}</td>
@@ -136,12 +148,14 @@ This page lists weak systems: share it with care.</div>
   // Filtering: hide the rows that do not match the search box and menus.
   function filter() {
     var text = document.getElementById("search").value.toLowerCase();
-    var answer = document.getElementById("answer").value;
+    var harvest = document.getElementById("harvest").value;
+    var overall = document.getElementById("overall").value;
     var siteMenu = document.getElementById("site");
     var site = siteMenu ? siteMenu.value : "";
     document.querySelectorAll(".scroll > table > tbody > tr").forEach(function (row) {
       row.hidden = !row.textContent.toLowerCase().includes(text) ||
-        (answer !== "" && row.dataset.answer !== answer) ||
+        (harvest !== "" && row.dataset.harvest !== harvest) ||
+        (overall !== "" && row.dataset.overall !== overall) ||
         (site !== "" && row.dataset.site !== site);
     });
   }

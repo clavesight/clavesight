@@ -43,20 +43,27 @@ func TestScanSavesToTheDefaultFile(t *testing.T) {
 	wantAll(t, "the hint", runClavesight(t, "report", "--name", address), "TLS 1.3")
 }
 
-// --format prints the full report and still saves; --no-save saves nothing.
+// --full prints the full report and still saves, as does a format other than
+// text; "--format text" alone changes nothing. --no-save saves nothing.
 func TestReportAndNoSave(t *testing.T) {
 	t.Chdir(t.TempDir())
-	args, _ := scanArgs(t, "--format", "text")
-	wantAll(t, "--format text", runClavesight(t, args...), "TLS 1.3")
+	for _, full := range [][]string{{"--full"}, {"--full", "--format", "text"}, {"--format", "markdown"}} {
+		args, _ := scanArgs(t, full...)
+		wantAll(t, strings.Join(full, " "), runClavesight(t, args...), "TLS 1.3")
+	}
 	if _, err := os.Stat("clavesight.jsonl"); err != nil {
-		t.Errorf("--format did not save: %v", err)
+		t.Errorf("--full did not save: %v", err)
+	}
+	args, _ := scanArgs(t, "--format", "text")
+	if printed := runClavesight(t, args...); strings.Contains(printed, "TLS 1.3") || !strings.Contains(printed, "To read the full report") {
+		t.Errorf("--format text alone should print the summary:\n%s", printed)
 	}
 
 	if err := os.Remove("clavesight.jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	args, _ = scanArgs(t, "--no-save")
-	wantAll(t, "--no-save", runClavesight(t, args...), "Nothing was saved", "--format text")
+	wantAll(t, "--no-save", runClavesight(t, args...), "Nothing was saved", "scan again with --full")
 	if _, err := os.Stat("clavesight.jsonl"); err == nil {
 		t.Error("--no-save still wrote clavesight.jsonl")
 	}

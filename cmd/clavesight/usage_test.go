@@ -37,7 +37,9 @@ func TestRefusedCommandLines(t *testing.T) {
 		{"host --save x --no-save", "cannot both be given"},
 		{"host --save none", "use --no-save"},
 		{"host --save=", "needs a file name"},
-		{"host --save - --format json", "leave out --format"},
+		{"host --save - --format json", "leave out --full and --format"},
+		{"host --save - --full", "leave out --full and --format"},
+		{"report --full --format csv", "--full gives the full reports"},
 		{"report --name web01 --format csv", "cannot be CSV"},
 		{"report --name=", "--name needs the name"},
 		// values
