@@ -65,7 +65,7 @@ folder instead, such as `example.com-443.html`. Clavesight never
 writes over a file, and only you can read it (also after `sudo`).
 
 **The text report is for reading,** and may change. For scripts and searches,
-use `-report json` with `jq` or PowerShell's `ConvertFrom-Json`.
+use [the JSON report in a script](SCRIPTS.md).
 
 ### Web pages and Markdown
 

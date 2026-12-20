@@ -24,6 +24,7 @@ New here? Start with [Getting started](GETTING-STARTED.md).
 | check what your clients offer | [Listening mode](LISTENING.md) |
 | scan the machine you are on | [Scanning this machine](HOST.md), which lists its own five pages |
 | get reports, and keep results | [Reports and results](REPORTS.md) |
+| search and check results from a script | [JSON reports in scripts](SCRIPTS.md) |
 | make an inventory (CBOM, a Cryptography Bill of Materials) | [The CBOM](CBOM.md) |
 | change what counts as acceptable | [Security policies](POLICIES.md) |
 | see what is supported and tried | [Supported protocols](PROTOCOLS.md), [What has been tested](TESTED.md) |
