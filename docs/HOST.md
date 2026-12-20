@@ -269,7 +269,8 @@ loaded.
 
 | Option | What it does |
 | --- | --- |
-| `--format FORMAT` | print the full report: `text`, `markdown`, `html`, `json` or `cbom` (a [CBOM](CBOM.md), a standard list of your cryptography) |
+| `--full` | print the full report, not only the summary |
+| `--format FORMAT` | the report's format: `text`, `markdown`, `html`, `json` or `cbom` (a [CBOM](CBOM.md), a standard list of your cryptography). Any but `text` prints the full report |
 | `--compact` | with `json` or `cbom`: no indentation |
 | `--save FILE` | the results file (default `clavesight.jsonl`) |
 | `--no-save` | save nothing |

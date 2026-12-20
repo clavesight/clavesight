@@ -105,13 +105,13 @@ be judged again, by another policy, without being scanned again.
 
 - **Results file:** every scan adds each report as one JSON line to
   `clavesight.jsonl` (or the file `--save` names), and prints only a summary
-  unless `--format` asks for the full report. Network scans, client reports and host scans from many machines can
+  unless `--full` or `--format` asks for the full report. Network scans, client reports and host scans from many machines can
   share one file, so it becomes a history of the environment.
 - **Machines and sites:** reports are told apart by machine and by
   `--site`, so private addresses reused in different networks do not get
   mixed up.
 - **Readiness report:** `clavesight report results.jsonl` takes the newest result for
-  each server, client and machine, and lists what is not ready first.
+  each server, client and machine, and lists what is most exposed first.
 - **CBOM:** a CycloneDX Cryptography Bill of Materials, for one report or
   (from `clavesight report`) for the whole environment. It lists all the cryptography
   found, not only what matters for post-quantum, and links server

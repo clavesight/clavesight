@@ -59,9 +59,10 @@ it in a browser.
 ## The readiness report
 
 Each scan adds its results to a file. From that file, Clavesight produces a
-single report showing whether each system is ready, partly ready, not ready or
-unknown, and why. Ready means that a system can use a post-quantum key
-exchange; certificates and your security policy do not affect this.
+single report showing whether each system is exposed to "harvest now, decrypt
+later" (traffic recorded today and decrypted by a future quantum computer),
+and why. It also shows the certificate or host key, and an overall answer.
+Your security policy does not affect these.
 
 To scan many servers at once, give Clavesight a list of them. It can prepare
 the list from `nmap` results.

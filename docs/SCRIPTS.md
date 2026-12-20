@@ -66,8 +66,19 @@ clavesight report results.jsonl --format json > ready.json
 ```
 
 It holds four lists: `servers`, `machines`, `clients` and `images` (container
-images). Each entry has a `name`, a `service`, an `answer` and its `reasons`.
-The answer is `yes`, `partly`, `no`, `unknown` or `none`.
+images). Each entry has a `name`, a `service` and these answers:
+
+| Field | Values |
+| --- | --- |
+| `harvest_now` | `exposed`, `partly protected`, `protected` or `unknown` |
+| `certificate_or_host_key` | `post-quantum`, `post-quantum and older`, `not post-quantum`, `unknown`, `not checked`, `none found` or `not used` |
+| `overall` | `not yet`, `PQC capable`, `PQC safe` or `unknown` |
+| `answer` | whether a post-quantum key exchange can be used: `yes`, `partly`, `no`, `unknown` or `none`. `reasons` says why |
+
+A web server and the QUIC (HTTP/3) service it advertised share one entry. A
+container image has `harvest_now` and `answer` only. Add `--full` to have the
+full reports too, as `reports.servers`, `reports.machines` and
+`reports.clients`.
 
 **Everything that is not fully ready:**
 

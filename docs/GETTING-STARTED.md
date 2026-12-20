@@ -41,7 +41,7 @@ ordinary certificate):
   Certificate:                not post-quantum
   Overall:                    not yet
 
-Nothing was saved (--no-save). To see the full report, scan again with --format text.
+Nothing was saved (--no-save). To see the full report, scan again with --full.
 ```
 
 Your own scan prints the same three lines, with your server's name in place of
@@ -84,10 +84,10 @@ of December 2026), so few servers can be *PQC safe* yet. (*PQC safe* is the
 report's short name for a server that uses post-quantum cryptography in every
 part.)
 
-For the reasons behind them, print the full report by adding `--format text`:
+For the reasons behind them, print the full report by adding `--full`:
 
 ```sh
-./clavesight example.com 443 --format text
+./clavesight example.com 443 --full
 ```
 
 Below the same three lines, each thing the server accepts is marked

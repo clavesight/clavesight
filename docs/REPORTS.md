@@ -42,11 +42,12 @@ With `scan --targets` or `listen`, you get one line for each server or client.
 
 ## Choosing the output
 
-To also print the full report, add `--format FORMAT`:
+To also print the full report, add `--full`. For another format than text, add
+`--format`, which prints the full report on its own:
 
 | Option | You get | Good for |
 | --- | --- | --- |
-| `--format text` | a readable report | the terminal |
+| `--full` | a readable report | the terminal |
 | `--format markdown` | the same report as Markdown | a ticket, wiki or pull request |
 | `--format html` | one web page | a browser or an email attachment |
 | `--format json` | every detail as [JSON](#the-json-report-facts-and-verdicts) | other programs |
@@ -320,7 +321,7 @@ be followed to the machine's software.
 To see the full report of one server, client or machine, add `--name NAME`:
 
 ```sh
-clavesight report results.jsonl --name www.example.com:443 --format text
+clavesight report results.jsonl --name www.example.com:443
 clavesight report results.jsonl --name web01 --format html > web01.html
 ```
 
@@ -342,8 +343,7 @@ error lists what the file holds.
 
 ## Post-quantum readiness report
 
-To see which systems are not ready, report on a results file without
-`--name` (a single result is given in full, except as `json` or `csv`):
+To compare your systems, report on a results file without `--name`:
 
 ```sh
 clavesight report results.jsonl                                  # text, worst first
@@ -351,39 +351,67 @@ clavesight report results.jsonl --format html > readiness.html   # a web page
 clavesight report results.jsonl --format csv > readiness.csv     # for a spreadsheet
 ```
 
-`markdown` and `json` work too. The report starts with a count:
+A file with a single result gives that result's full report instead (except as
+`json` or `csv`). `markdown` and `json` work too.
+
+The report starts by counting the answers:
 
 ```text
-          NOT READY  PARTLY  UNKNOWN  READY  TOTAL
-Servers   0          0       0        1      1
-Machines  0          0       0        0      0
-Clients   0          0       0        0      0
+HARVEST NOW  EXPOSED  PARTLY PROTECTED  UNKNOWN  PROTECTED  TOTAL
+Servers      1        1                 0        0          2
+Machines     0        0                 0        0          0
+Clients      0        0                 0        0          0
+
+OVERALL   NOT YET  UNKNOWN  PQC CAPABLE  PQC SAFE  TOTAL
+Servers   2        0        0            0         2
+Machines  0        0        0            0         0
+Clients   0        0        0            0         0
 ```
 
 It then lists each server, machine and client, from its newest result, with
-the reason, and any target whose latest scan failed.
+its answers and the reason, and any target whose latest scan failed.
 
 **These reports list your weak systems: keep them private.**
 
-### What "ready" means
+### The answers
 
-Ready is about **key exchange**, how two computers agree their encryption keys.
-That protects traffic recorded today from being decrypted later. Certificates
-and your security policy play no part.
+Each line has the three answers that head that result's own report, so the two
+always agree. [Getting started](GETTING-STARTED.md#reading-the-results) explains
+them.
 
-| What | Ready when |
+| Answer | It is about |
 | --- | --- |
-| Server | it accepts a post-quantum key exchange: ML-KEM, or for SSH also sntrup761. Oracle Net without TLS and PPTP never do. SQL Server is "partly" if only one of its two modes does |
-| Machine | its TLS and SSH software and its VPN settings can all use one. Each part that is not ready is named: what is in use first, then what programs on the disk need |
-| Client | it offers one |
+| Harvest now, decrypt later | **key exchange**, how two computers agree their encryption keys: whether traffic recorded today could be decrypted later |
+| Certificate or host key | what proves who a system is |
+| Overall | the two together |
 
-Each machine also shows its certificates, for information: whether each key and
-chain is post-quantum, and which service uses it.
+Your security policy plays no part. For key exchange, a post-quantum one means
+ML-KEM, or for SSH also sntrup761:
 
-The answer for a machine's TLS and SSH software is worked out when the file is
-read, so an improved rule in a newer Clavesight reaches old scans. Answers for
-VPN connections, encrypted volumes and certificates stay as the scan found
+| What | How it is judged |
+| --- | --- |
+| Server | by what it accepts. A web server's answers cover its QUIC (HTTP/3) service too. Oracle Net without TLS and PPTP are always exposed |
+| Machine | by its TLS and SSH software and its VPN settings. Each part that cannot use a post-quantum key exchange is named: what is in use first, then what programs on the disk need |
+| Container image | by its software; it has a harvest now answer only |
+| Client | by what it offers |
+
+A machine also lists the certificates found on it, and which service uses each.
+
+The answers for a machine's TLS and SSH software are worked out when the file
+is read, so an improved rule in a newer Clavesight reaches old scans. Answers
+for VPN connections, encrypted volumes and certificates stay as the scan found
 them, as do all answers from version 0.4.0 or earlier.
+
+### Every report at once
+
+Add `--full` to have the overview and then the full report of everything in it:
+
+```sh
+clavesight report results.jsonl --full --format html > everything.html
+```
+
+The overview's rows link to their reports. This page has no search box or
+sorting. `--full` works with every format but `csv`.
 
 ### Finding your way around
 
@@ -396,13 +424,15 @@ them, as do all answers from version 0.4.0 or earlier.
 The text and Markdown reports list only a machine's first five certificates and
 three Go programs.
 
-The readiness page (`report` with no `--name`) also works without a server. It is the one page with a script, which sorts and filters its rows. Every row has a reference: S1 for the first server, M1 for a
-machine, I1 for an image and C1 for a client. Lines under a row have their own,
-such as M1.r3 (third reason) and M1.c2 (second certificate). They stay with
-their rows when you sort.
+The readiness page (`report` with no `--name` or `--full`) also works without a
+server. It is the one page with a script, which sorts and filters its rows.
+Every row has a reference: S1 for the first server, M1 for a machine, I1 for an
+image and C1 for a client. Lines under a row have their own, such as M1.r3
+(third reason) and M1.c2 (second certificate). They stay with their rows when
+you sort.
 
 ## Next
 
 - [The CBOM](CBOM.md): a standard inventory of everything found.
 - [Security policies](POLICIES.md): change what counts as acceptable.
-- [Scan this machine](HOST.md): find out why a server is not ready.
+- [Scan this machine](HOST.md): find out why a server is exposed.

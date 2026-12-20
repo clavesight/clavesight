@@ -42,7 +42,7 @@ Only scan servers you are allowed to scan.
 ```sh
 clavesight example.com:443                 # the same as above
 clavesight [2001:db8::1]:22                # IPv6 goes in square brackets
-clavesight example.com 443 --format text   # print the full report too
+clavesight example.com 443 --full          # print the full report too
 ```
 
 Clavesight works out the [protocol](#protocols). A scan usually takes a few
@@ -323,11 +323,11 @@ so Clavesight scans it too.
 | --- | --- |
 | Full report | a QUIC report after the HTTPS one |
 | The summary lines | they cover both. If they differ, the report shows the weaker and names both: `partly protected (TLS protected, QUIC exposed)` |
-| [Readiness report](REPORTS.md#post-quantum-readiness-report) | its own line: `www.example.com:443, QUIC on UDP port 443` |
+| [Readiness report](REPORTS.md#post-quantum-readiness-report) | one line for both, with their answers combined |
 | [CBOM](CBOM.md) | both, with QUIC named `TLS 1.3 (QUIC on www.example.com UDP port 443)` |
 
-If you also scanned the QUIC service on its own, the readiness report shows
-only that scan's line.
+If you also scanned the QUIC service on its own, that scan has its own
+line.
 
 The header is seen only when [the web request](#when-the-request-is-made) is
 made. If it names another server, that is treated like a redirect. To leave
@@ -392,7 +392,7 @@ clavesight scan --targets servers.txt --format html > servers.html
 The page starts with an overview table, in the order of your list, with each
 server's answers and a link to its report. A server that could not be
 scanned has a row saying why. `--format markdown` does the same;
-`--format text` prints each report as its scan finishes.
+`--full` prints each report as its scan finishes.
 
 To follow readiness over time, use the saved results instead:
 `clavesight report`.

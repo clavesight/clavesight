@@ -102,8 +102,8 @@ If several clients came from that address, such as a browser and an SSH
 client, you get each one's report.
 
 Leave out `--name` for a readiness report: a table of every server, machine
-and client in the file. If the file holds only one result, you get its full
-report.
+and client in the file. Add `--full` to have every full report after it. If the
+file holds only one result, you get its full report.
 
 To label the clients with the network they are on, add `--site london`. They
 then appear beside your servers in the environment CBOM (a Cryptography Bill
@@ -182,7 +182,8 @@ An address of `127.0.0.1:8443` accepts only this machine.
 | `--count N` | stop after N clients; `0` for no limit | `1` |
 | `--protocol NAME` | `tls`, `ssh`, `ike`, `smtp`, `imap`, `pop3`, `ftp`, `ldap`, `rdp`, `postgres`, `mysql`, `mssql` or `xmpp` | `auto` |
 | `--timeout TIME` | how long to wait for a client's messages | `5s` |
-| `--format FORMAT` | print full reports: `text`, `markdown`, `html`, `json` or `cbom` | summary only |
+| `--full` | print full reports | summary only |
+| `--format FORMAT` | the reports' format: `text`, `markdown`, `html`, `json` or `cbom`. Any but `text` prints full reports | `text` |
 | `--compact` | with `json` or `cbom`: no indentation | |
 | `--save FILE` | the results file | `clavesight.jsonl` |
 | `--no-save` | save nothing | |

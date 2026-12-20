@@ -205,10 +205,11 @@ The pages on [listening](LISTENING.md#reference) and on
 
 | Option | What it does | Commands |
 | --- | --- | --- |
-| `--format FORMAT` | print the full report: `text`, `markdown`, `html`, `json`, `cbom`; `report` also has `csv`. At the screen, `html` and `markdown` are [saved to a file](REPORTS.md#choosing-the-output) | `scan`, `listen`, `host`, `report` |
+| `--full` | print the full report, not only the summary; with `report`, every report after the overview | `scan`, `listen`, `host`, `report` |
+| `--format FORMAT` | the report's format: `text`, `markdown`, `html`, `json`, `cbom`; `report` also has `csv`. With a scan, any but `text` prints the full report. At the screen, `html` and `markdown` are [saved to a file](REPORTS.md#choosing-the-output) | `scan`, `listen`, `host`, `report` |
 | `--compact` | with `json` or `cbom`: one line | `scan`, `listen`, `host`, `report` |
 | `--policy FILE` | judge with your own [policy](POLICIES.md) | `scan`, `listen`, `host`, `report` |
-| `--save FILE` | the results file (default `clavesight.jsonl`); `-` writes JSON Lines to standard output, and cannot be used with `--format` | `scan`, `listen`, `host` |
+| `--save FILE` | the results file (default `clavesight.jsonl`); `-` writes JSON Lines to standard output, and cannot be used with `--full` or another `--format` | `scan`, `listen`, `host` |
 | `--no-save` | save nothing | `scan`, `listen`, `host` |
 | `--machine NAME` | the name to save for this machine | `scan`, `listen`, `host` |
 | `--site NAME` | the network scanned; with `report` and `policy check`, use that site's results only | `scan`, `listen`, `host`, `report`, `policy check` |

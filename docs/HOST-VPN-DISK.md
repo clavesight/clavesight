@@ -17,7 +17,7 @@ encrypted disk cannot be seen at all. Both are easy to overlook, and this page h
 Both need administrator rights for a full answer:
 
 ```sh
-sudo clavesight host --format text
+sudo clavesight host --full
 ```
 
 ```text

@@ -18,12 +18,11 @@ organisation's standard.
 
 ```sh
 clavesight policy write > my-policy.json                           # copy the built-in policy
-clavesight example.com 443 --policy my-policy.json --format text   # scan with yours
+clavesight example.com 443 --policy my-policy.json --full   # scan with yours
 ```
 
 Policies change only the verdicts, never the facts. You can judge saved results
-again, such as `clavesight report --policy my-policy.json --name web01
---format text`.
+again, such as `clavesight report --policy my-policy.json --name web01`.
 
 ## What the built-in policy says
 
