@@ -3,12 +3,15 @@
 package results
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"os/user"
 	"slices"
 	"strconv"
 	"syscall"
+
+	"github.com/clavesight/clavesight/internal/util/privatefile"
 )
 
 // openForAppend opens the results file for adding to, creating it if it is
@@ -44,13 +47,17 @@ func trustedOwners() []uint32 {
 	return owners
 }
 
-// openGuarded is openForAppend for root: the name must not be a link, and the
-// file must belong to one of owners and have no other name. What is checked
+// openGuarded is openForAppend for root. A new file goes to the user who ran
+// sudo or doas (package privatefile). For one that is there already, the name
+// must not be a link, and the file must belong to one of owners and have no other name. What is checked
 // is the file that was opened, so it cannot be changed in between.
 func openGuarded(path string, owners []uint32) (*os.File, error) {
+	if file, err := privatefile.Create(path); !errors.Is(err, fs.ErrExist) {
+		return file, err
+	}
 	// O_NONBLOCK so that a named pipe with nobody reading it is an error,
 	// not a wait for ever. It changes nothing for an ordinary file.
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o600)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		// The error for a link differs between systems, so look.
 		if info, lstatErr := os.Lstat(path); lstatErr == nil && info.Mode()&fs.ModeSymlink != 0 {

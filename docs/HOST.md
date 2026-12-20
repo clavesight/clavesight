@@ -93,8 +93,8 @@ still works, but it sees less:
 | Linux cannot list closed encrypted disks | the disk answer is "unknown" |
 | VPN settings are usually closed to you | the VPN answer is "unknown" |
 
-If `sudo` creates the results file, it belongs to root. Use `sudo` to read it
-and to add to it later.
+If `sudo` or `doas` creates the results file, it belongs to you, so you can read
+it without them. Only you and root can.
 
 ## Scan many machines
 
@@ -113,7 +113,7 @@ time can damage lines in it. Join the files afterwards, then ask for the
 readiness report, which covers them all:
 
 ```sh
-cat *.jsonl > ../all.jsonl       # sudo cat, for files made with sudo
+cat *.jsonl > ../all.jsonl
 clavesight report ../all.jsonl --format html > readiness.html
 ```
 
