@@ -1,24 +1,19 @@
 package main
 
-// This file runs "clavesight host": a scan of the machine clavesight runs
-// on (see package hostscan).
+// "clavesight host": a scan of the machine clavesight runs on (see package
+// hostscan).
 //
 //	clavesight host                          save to clavesight.jsonl, print a summary
-//	clavesight host -report text             also print the full report (or markdown,
+//	clavesight host --format text            also print the full report (or markdown,
 //	                                         html, json, cbom)
-//	clavesight host -save results.jsonl      save to another results file
-//	clavesight host -save none               save nothing
-//	clavesight host -skip-path /srv/share    leave a folder out of the search
-//	clavesight host -include-caches          search caches too
-//	clavesight host -probe-services          also connect to listening services
-//
-// The flags it shares with the network scan (-report, -save and the older
-// options they replaced, -compact, -policy, -save, -site, -machine) mean the same in
-// both (formatflag.go).
+//	clavesight host --save results.jsonl     save to another results file
+//	clavesight host --no-save                save nothing
+//	clavesight host --skip-path /srv/share   leave a folder out of the search
+//	clavesight host --include-caches         search caches too
+//	clavesight host --probe-services         also connect to listening services
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -27,9 +22,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spf13/cobra"
+
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/results"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 	"github.com/clavesight/clavesight/internal/scan/machineid"
@@ -49,107 +45,84 @@ func setMemoryTarget() {
 	}
 }
 
-// hostCommand runs the host scan with the command-line arguments after
-// "host", and returns the exit code: 0 if all went well, 1 if the report
-// could not be printed or saved, 2 for a mistake on the command line or
-// in the policy file.
-func hostCommand(args []string) int {
-	flags := flag.NewFlagSet("clavesight host", flag.ContinueOnError)
-	reportTyped := flags.String("report", "", "print the full report instead of a summary: text, json, markdown (for a ticket or a wiki), html (one web page) or cbom (a CycloneDX 1.7 Cryptography Bill of Materials)")
-	compact := flags.Bool("compact", false, "with -report json or cbom: print the JSON on one line instead of indented")
-	policyFile := flags.String("policy", "", "security policy file (JSON) used to classify the results (default: the built-in policy)")
-	saveTyped := flags.String("save", defaultSaveFile, "the results file (JSON Lines) the report is added to; build an environment-wide CBOM from it with \"clavesight -from file -report cbom\". \"none\" saves nothing; \"-\" writes the result to standard output instead")
-	site := flags.String("site", "", "the name of the network this machine is in (for example london), saved with the result")
-	searchPath := flags.String("search-path", "", "search only these folders for bundled copies and programs, separated by commas (for example /opt,/srv), instead of the whole machine")
-	skipPath := flags.String("skip-path", "", "do not search these folders, separated by commas (for example a file server's storage area)")
-	includeCaches := flags.Bool("include-caches", false, "search caches too (~/.cache, Go's module cache, ~/Library/Caches, Windows temporary folders), which are left out by default")
-	probeServices := flags.Bool("probe-services", false, "also connect to the services listening on this machine, to see whether they accept post-quantum key exchange (the connections show in their logs)")
-	machine := flags.String("machine", "", "the name to give this machine, instead of its host name and detected machine ID (for cloned virtual machines, which can share an ID)")
-	flags.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: clavesight host [flags]")
-		fmt.Fprintln(stderr)
-		fmt.Fprintln(stderr, "Reports on the machine Clavesight runs on: its cryptographic libraries,")
-		fmt.Fprintln(stderr, "packages, FIPS mode, crypto policy, OpenSSL settings and Java; on Windows also")
-		fmt.Fprintln(stderr, "SChannel's settings, Windows' cryptography and installed programs. It")
-		fmt.Fprintln(stderr, "also searches all local disks for bundled copies and programs, which can take")
-		fmt.Fprintln(stderr, "minutes: leave large data folders out with -skip-path FOLDER.")
-		fmt.Fprintln(stderr)
-		fmt.Fprintln(stderr, "Flags:")
-		flags.PrintDefaults()
-	}
-	if err := checkRetiredFlags(args); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 2
-	}
-	if err := flags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2 // the flag package has already said what was wrong
-	}
+// hostOptions are the options of "clavesight host".
+type hostOptions struct {
+	printOptions
+	saveOptions
 
-	if flags.NArg() > 0 {
-		fmt.Fprintf(stderr, "error: clavesight host scans this machine and takes no host or port (got %q)\n", flags.Arg(0))
-		return 2
+	searchPath, skipPath         string
+	includeCaches, probeServices bool
+}
+
+// hostCommand makes "clavesight host".
+func hostCommand() *cobra.Command {
+	o := &hostOptions{}
+	command := &cobra.Command{
+		Use:   "host",
+		Short: "Scan this machine",
+		Long: "Report on the machine Clavesight runs on: its cryptographic libraries,\n" +
+			"packages, FIPS mode, crypto policy, OpenSSL settings and Java; on Windows also\n" +
+			"SChannel's settings, Windows' cryptography and installed programs. It also\n" +
+			"searches all local disks for bundled copies and programs, which can take\n" +
+			"minutes: leave large data folders out with --skip-path FOLDER.",
+		Example: "  clavesight host\n" +
+			"  clavesight host --format html > web01.html",
+		Args: noArguments("host scans this machine and takes no host or port"),
 	}
+	command.RunE = func(command *cobra.Command, _ []string) error { return o.run(command) }
+
+	flags := newFlags(command)
+	o.printOptions.addTo(flags, "print the full report: `FORMAT` is text, json, markdown, html or cbom")
+	o.saveOptions.addTo(flags, "the `NAME` of the network this machine is in, saved with the result",
+		"the `NAME` to give this machine, not its host name (for cloned virtual machines)")
+	flags.StringVar(&o.searchPath, "search-path", "", "search only these `FOLDERS` (separated by commas), not the whole machine")
+	flags.StringVar(&o.skipPath, "skip-path", "", "do not search these `FOLDERS` (separated by commas)")
+	flags.BoolVar(&o.includeCaches, "include-caches", false, "search caches too, which are left out by default")
+	flags.BoolVar(&o.probeServices, "probe-services", false, "also connect to the services listening here, to see what they accept (shows in their logs)")
+	return command
+}
+
+// run checks the options and scans this machine.
+func (o *hostOptions) run(command *cobra.Command) error {
 	setMemoryTarget()
-	searchPaths := pathList(*searchPath)
-	skipPaths := pathList(*skipPath)
-	format, err := chooseFormat(*reportTyped, "clavesight host", scanFormats)
+	searchPaths := pathList(o.searchPath)
+	skipPaths := pathList(o.skipPath)
+	if err := o.printOptions.check("clavesight host", scanFormats); err != nil {
+		return err
+	}
+	securityPolicy, err := o.loadPolicy()
 	if err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 2
-	}
-	wantReport := *reportTyped != ""
-	if err := checkFlagUse(flagUse{given: flagsGiven(flags), format: format, report: wantReport}); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 2
-	}
-	dest := chooseDestination(*saveTyped, flagsGiven(flags)["save"])
-	if err := checkReportAndSave(wantReport, dest); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 2
+		return err
 	}
 	// Find a results file that cannot be written now, not after the
 	// minutes a disk search can take.
-	if err := dest.check(); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 2
-	}
-	securityPolicy := policy.Default(subjects)
-	if *policyFile != "" {
-		var err error
-		securityPolicy, err = policy.Load(*policyFile, subjects)
-		if err != nil {
-			fmt.Fprintln(stderr, "error:", err)
-			return 2
-		}
-		printPolicyWarnings(securityPolicy)
+	dest, err := o.destination(o.wanted(), command.Flags().Changed("save"))
+	if err != nil {
+		return err
 	}
 
 	// The same machine identity as the results file uses, so the report
 	// and the saved record agree.
-	origin := machineid.ThisMachine(*machine)
+	origin := machineid.ThisMachine(o.machine)
 	options := hostscan.Options{
 		Policy:          securityPolicy,
-		MachineName:     *machine,
+		MachineName:     o.machine,
 		MachineID:       origin.ID,
 		MachineIDSource: origin.IDSource,
 		SearchPaths:     searchPaths,
 		SkipPaths:       skipPaths,
-		IncludeCaches:   *includeCaches,
-		ProbeServices:   *probeServices,
+		IncludeCaches:   o.includeCaches,
+		ProbeServices:   o.probeServices,
 	}
 	report := scanShowingProgress(options)
 
-	exitCode := 0
+	var failed error
 	notes := dest.messages()
-	if wantReport {
-		w := newReportWriter(format, report.Machine.HostName)
-		err = errors.Join(writeHost(w, report, format, *compact), w.Close())
-		if err != nil {
+	if o.wanted() {
+		w := newReportWriter(o.format, report.Machine.HostName)
+		if err := errors.Join(writeHost(w, report, o.format, o.compact), w.Close()); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
-			exitCode = 1
+			failed = errReported
 		}
 		notes = stderr // standard output holds the report
 	} else {
@@ -158,11 +131,11 @@ func hostCommand(args []string) int {
 	if report.Machine.Administrator.IsNo() {
 		fmt.Fprintln(notes, notAdministrator(runtime.GOOS))
 	}
-	if err := dest.save(results.NewHostRecord(report, origin, *site)); err != nil {
-		exitCode = 1
+	if err := dest.save(results.NewHostRecord(report, origin, o.site)); err != nil {
+		failed = errReported
 	}
-	dest.afterScan(notes, 1, report.Machine.HostName, *site)
-	return exitCode
+	dest.afterScan(notes, 1, report.Machine.HostName, o.site)
+	return failed
 }
 
 // scanShowingProgress scans the machine, showing how far it has got if a

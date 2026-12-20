@@ -20,18 +20,18 @@ func scanArgs(t *testing.T, extra ...string) (args []string, address string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	args = append([]string{"-protocol", "tls", "-redirect-check", "off", "-quic-check", "off"}, extra...)
+	args = append([]string{"--protocol", "tls", "--redirect-check", "off", "--quic-check", "off"}, extra...)
 	return append(args, host, port), address
 }
 
-// A scan with no -save keeps its result in clavesight.jsonl in the current
+// A scan with no --save keeps its result in clavesight.jsonl in the current
 // folder and prints a summary that says so, and how to read the report.
 func TestScanSavesToTheDefaultFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	args, address := scanArgs(t)
-	printed := runNet(t, args...)
+	printed := runClavesight(t, args...)
 	wantAll(t, "the summary", printed, "Harvest now, decrypt later:", "Certificate:", "Overall:",
-		"Saved to clavesight.jsonl", "-target "+address+" -report text")
+		"Saved to clavesight.jsonl", " report --name "+address+"\n", " report --name "+address+" --format html")
 	if strings.Contains(printed, "CLAVESIGHT REPORT") || strings.Contains(printed, "TLS 1.3") {
 		t.Errorf("a plain scan printed the full report:\n%s", printed)
 	}
@@ -40,54 +40,39 @@ func TestScanSavesToTheDefaultFile(t *testing.T) {
 		t.Fatalf("clavesight.jsonl: %v, %s", err, data)
 	}
 	// The hint works: the named result is shown in full.
-	wantAll(t, "the hint", runNet(t, "-from", "clavesight.jsonl", "-target", address), "TLS 1.3")
+	wantAll(t, "the hint", runClavesight(t, "report", "--name", address), "TLS 1.3")
 }
 
-// -report prints the full report and still saves; -save none saves nothing.
-func TestReportAndSaveNone(t *testing.T) {
+// --format prints the full report and still saves; --no-save saves nothing.
+func TestReportAndNoSave(t *testing.T) {
 	t.Chdir(t.TempDir())
-	args, _ := scanArgs(t, "-report", "text")
-	wantAll(t, "-report text", runNet(t, args...), "TLS 1.3")
+	args, _ := scanArgs(t, "--format", "text")
+	wantAll(t, "--format text", runClavesight(t, args...), "TLS 1.3")
 	if _, err := os.Stat("clavesight.jsonl"); err != nil {
-		t.Errorf("-report did not save: %v", err)
+		t.Errorf("--format did not save: %v", err)
 	}
 
 	if err := os.Remove("clavesight.jsonl"); err != nil {
 		t.Fatal(err)
 	}
-	args, _ = scanArgs(t, "-save", "none")
-	wantAll(t, "-save none", runNet(t, args...), "Nothing was saved", "-report text")
+	args, _ = scanArgs(t, "--no-save")
+	wantAll(t, "--no-save", runClavesight(t, args...), "Nothing was saved", "--format text")
 	if _, err := os.Stat("clavesight.jsonl"); err == nil {
-		t.Error("-save none still wrote clavesight.jsonl")
+		t.Error("--no-save still wrote clavesight.jsonl")
 	}
 }
 
-// -save - writes the records to standard output, one line each, and the
+// --save - writes the records to standard output, one line each, and the
 // summary goes elsewhere.
 func TestSaveToStandardOutput(t *testing.T) {
 	t.Chdir(t.TempDir())
-	args, _ := scanArgs(t, "-save", "-")
-	printed := runNet(t, args...)
+	args, _ := scanArgs(t, "--save", "-")
+	printed := runClavesight(t, args...)
 	if lines := strings.Split(strings.TrimSpace(printed), "\n"); len(lines) != 1 || !strings.HasPrefix(lines[0], "{") {
 		t.Errorf("want one JSON line, got:\n%s", printed)
 	}
 	if _, err := os.Stat("clavesight.jsonl"); err == nil {
-		t.Error("-save - also wrote clavesight.jsonl")
-	}
-}
-
-func TestRetiredAndConflictingFlags(t *testing.T) {
-	for _, args := range [][]string{{"-format", "json"}, {"--format=json"}} {
-		err := checkRetiredFlags(append(args, "example.com", "443"))
-		if err == nil || !strings.Contains(err.Error(), "-report") {
-			t.Errorf("%v: %v", args, err)
-		}
-	}
-	if err := checkRetiredFlags([]string{"-sni", "format.example", "example.com", "443"}); err != nil {
-		t.Error(err)
-	}
-	if err := checkReportAndSave(true, destination{stdout: true}); err == nil {
-		t.Error("-report with -save - was accepted")
+		t.Error("--save - also wrote clavesight.jsonl")
 	}
 }
 
@@ -99,11 +84,13 @@ func TestUnwritableDefaultFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(folder)
-	err := chooseDestination("", false).check()
-	if err == nil || !strings.Contains(err.Error(), "-save PATH") || !strings.Contains(err.Error(), "-save none") {
+	defaults := saveOptions{path: defaultSaveFile}
+	_, err := defaults.destination(false, false)
+	if err == nil || !strings.Contains(err.Error(), "--save FILE") || !strings.Contains(err.Error(), "--no-save") {
 		t.Errorf("got %v", err)
 	}
-	if err := chooseDestination("none", true).check(); err != nil {
+	nothing := saveOptions{path: defaultSaveFile, nothing: true}
+	if _, err := nothing.destination(false, false); err != nil {
 		t.Error(err)
 	}
 }
@@ -112,7 +99,7 @@ func TestUnwritableDefaultFile(t *testing.T) {
 func TestHostSummaryNamesTheMachine(t *testing.T) {
 	t.Chdir(t.TempDir())
 	var status int
-	printed := printedBy(t, func() { status = hostCommand([]string{"-search-path", t.TempDir()}) })
+	printed := printedBy(t, func() { status = run([]string{"host", "--search-path", t.TempDir()}) })
 	if status != 0 {
 		t.Fatalf("exit status %d", status)
 	}

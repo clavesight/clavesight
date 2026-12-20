@@ -94,7 +94,7 @@ func TestHostScanProgressOnlyWhenWatched(t *testing.T) {
 		var written string
 		printed := printedBy(t, func() {
 			written = errorOutput(t, func() {
-				code = hostCommand([]string{"-search-path", folder, "-save", "none"})
+				code = run([]string{"host", "--search-path", folder, "--no-save"})
 			})
 		})
 		if code != 0 {
