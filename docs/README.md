@@ -111,11 +111,11 @@ CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -o clavesight-mac ./cmd/clavesi
 `CGO_ENABLED=0` stops a Linux build depending on the C library of the machine
 that built it, so it runs on any distribution. Such a build does not find names
 known only through LDAP/SSSD or mDNS (`.local`): scan those by IP address, with
-`-sni NAME`.
+`--sni NAME`.
 
 ### Running it
 
-`clavesight -version` says which release you have; your own build says `dev`.
+`clavesight version` says which release you have; your own build says `dev`.
 The examples say `clavesight`: on Windows type `clavesight.exe`, and on Linux or
 macOS `./clavesight` from the current folder.
 
@@ -139,8 +139,8 @@ Clavesight finds out what a server does by trying things. Most servers answer pl
 
 | Cause | What to do |
 | --- | --- |
-| The server wants a particular name (the report says "unrecognized name") | add `-sni NAME` |
-| It is very slow (Clavesight waits up to 30 seconds for a slow reply) | add `-timeout 30s` |
+| The server wants a particular name (the report says "unrecognized name") | add `--sni NAME` |
+| It is very slow (Clavesight waits up to 30 seconds for a slow reply) | add `--timeout 30s` |
 | It wants a login first, as some VPN servers do on UDP | scan its TCP port |
 | It refuses clients that keep connecting (MySQL, OpenSSH, strongSwan, VNC) | wait a few minutes, and scan less often |
 | It serves one client at a time, as `openssl s_server` does | check it another way |
@@ -166,57 +166,63 @@ welcome.
 
 ## All options
 
-These are the options of the network scan (`clavesight net`, or just
-`clavesight`). `clavesight host` has [its own list](HOST.md#reference).
-`clavesight -h` prints this list too. Options may go before or after the host
-and port: `clavesight example.com 443 -report html` works.
+Clavesight has a command for each job, and each command has its own options.
 
-### What to scan
+| Command | What it does |
+| --- | --- |
+| `clavesight host` | scan the machine Clavesight runs on ([guide](HOST.md)) |
+| `clavesight scan HOST PORT` | [scan a server](SERVERS.md), or a list of them |
+| `clavesight HOST PORT` | the same as `clavesight scan HOST PORT` |
+| `clavesight listen ADDRESS:PORT` | [wait for clients](LISTENING.md) and report what they offer |
+| `clavesight report [FILE]` | [report on saved results](REPORTS.md) (`clavesight.jsonl` if no file is given) |
+| `clavesight policy write` | print the built-in [policy](POLICIES.md) |
+| `clavesight policy check POLICY FILE` | list the rules of a policy that decided nothing |
+| `clavesight nmap-to-list FILE` | turn [nmap's output](SERVERS.md#from-nmap) into a list of targets |
+| `clavesight version` | print the version |
+
+Add `--help` to any command to see its options, as in `clavesight scan --help`.
+Options start with two dashes, and may go before or after the host and port.
+`-h`, for help, is the only one-letter form.
+
+### Options for scanning a server
 
 | Option | What it does |
 | --- | --- |
-| `-protocol NAME` | the [protocol](SERVERS.md#protocols) (default `auto`) |
-| `-sni NAME` | TLS: the server name to send, and the domain for XMPP |
-| `-timeout TIME` | how long to wait for each reply (default `5s`) |
-| `-targets FILE` | scan every target in a list; `-` reads standard input |
-| `-parallel N` | with `-targets`: how many at once (default 4) |
-| `-listen ADDRESS:PORT` | [listening mode](LISTENING.md): wait for clients |
-| `-count N` | with `-listen`: how many clients (default 1; `0` for no limit) |
-| `-openvpn-key FILE` | an OpenVPN server's `tls-auth` or `tls-crypt` key |
+| `--targets FILE` | scan every target in a list; `-` reads standard input |
+| `--parallel N` | with `--targets`: how many at once (default 4) |
+| `--protocol NAME` | the [protocol](SERVERS.md#protocols) (default `auto`) |
+| `--sni NAME` | TLS: the server name to send, and the domain for XMPP |
+| `--timeout TIME` | how long to wait for each reply (default `5s`) |
+| `--redirect-check MODE` | make the [redirect request](SERVERS.md#https-redirects): `auto` (default), `on` or `off` |
+| `--follow-redirects` | also scan where the server redirects, within its domain |
+| `--quic-check MODE` | scan an advertised [HTTP/3](SERVERS.md#http3) service: `on` (default) or `off` |
+| `--openvpn-key FILE` | an OpenVPN server's `tls-auth` or `tls-crypt` key |
 
-### Web redirects and HTTP/3
+The pages on [listening](LISTENING.md#reference) and on
+[scanning a machine](HOST.md#reference) list those commands' options.
 
-| Option | What it does |
-| --- | --- |
-| `-redirect-check MODE` | make the [redirect request](SERVERS.md#https-redirects): `auto` (default), `on` or `off` |
-| `-follow-redirects` | also scan where the server redirects, within its domain |
-| `-quic-check MODE` | scan an advertised [HTTP/3](SERVERS.md#http3) service: `on` (default) or `off` |
+### Options for results and reports
 
-### Results and reports
+| Option | What it does | Commands |
+| --- | --- | --- |
+| `--format FORMAT` | print the full report: `text`, `markdown`, `html`, `json`, `cbom`; `report` also has `csv`. At the screen, `html` and `markdown` are [saved to a file](REPORTS.md#choosing-the-output) | `scan`, `listen`, `host`, `report` |
+| `--compact` | with `json` or `cbom`: one line | `scan`, `listen`, `host`, `report` |
+| `--policy FILE` | judge with your own [policy](POLICIES.md) | `scan`, `listen`, `host`, `report` |
+| `--save FILE` | the results file (default `clavesight.jsonl`); `-` writes JSON Lines to standard output, and cannot be used with `--format` | `scan`, `listen`, `host` |
+| `--no-save` | save nothing | `scan`, `listen`, `host` |
+| `--machine NAME` | the name to save for this machine | `scan`, `listen`, `host` |
+| `--site NAME` | the network scanned; with `report` and `policy check`, use that site's results only | `scan`, `listen`, `host`, `report`, `policy check` |
+| `--name NAME` | the full report of one server, client or machine | `report` |
 
-| Option | What it does |
-| --- | --- |
-| `-save FILE` | the results file (default `clavesight.jsonl`); `none` saves nothing; `-` writes JSON Lines to standard output, and cannot be used with `-report` |
-| `-report FORMAT` | print the full report: `text`, `markdown`, `html`, `json`, `cbom`; with `-from` also `csv`. At the screen, `html` and `markdown` are [saved to a file](REPORTS.md#choosing-the-output) |
-| `-compact` | with `json` or `cbom`: one line |
-| `-from FILE` | scan nothing; report on a results file |
-| `-target NAME` | with `-from`: the full report of one server, client or machine |
-| `-site NAME` | the network scanned; with `-from`, report on that site only |
-| `-machine NAME` | the name to save for this machine |
+A command refuses an option it does not have. An option that would do nothing
+is also a mistake, such as `--compact` without `json` or `cbom`, or
+`--parallel` without `--targets`. So is a results file that cannot be written.
 
-### Policy and version
+### Tab completion
 
-| Option | What it does |
-| --- | --- |
-| `-policy FILE` | judge with your own [policy](POLICIES.md) |
-| `-write-policy` | print the built-in policy |
-| `-check-policy FILE` | with `-policy`: list its rules that decided nothing for this results file |
-| `-version` | print the version (must be the only option) |
-
-An option that would do nothing is a mistake: `-compact` without `json` or
-`cbom`, `-count` without `-listen`, or `-parallel` without `-targets`. A results
-file that cannot be written is also a mistake. `-format`, the old name of
-`-report`, says so.
+Clavesight can complete commands and options when you press Tab.
+`clavesight completion bash --help` says how to set it up; `zsh`, `fish` and
+`powershell` work the same way.
 
 ### Exit codes
 

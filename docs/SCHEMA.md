@@ -61,7 +61,7 @@ Every record starts with the same few fields, followed by the report itself:
 | `run_targets` | how many targets the run had, each making one record; `null` for a listening session, which has no number known in advance |
 | `saved_at` | when it was written, in UTC (this is the clock of the machine that scanned) |
 | `scanned_from`, `machine_id`, `machine_id_source` | the machine Clavesight ran on, and where its identifier came from (`system`, `mac`, `hostname` or `option`; the first is the most dependable) |
-| `site` | the network the scan was made in, if the person scanning said (`-site`) |
+| `site` | the network the scan was made in, if the person scanning said (`--site`) |
 
 The report is in a field named for the kind: `server_report`, `client_report`
 or `host_report`.
@@ -72,7 +72,7 @@ or `host_report`.
 
 | Kind | What it is | Holds |
 | --- | --- | --- |
-| `server` | a scan of one server over the network | `server_report`: the same facts as `-report json` for a server, without its `verdicts` |
+| `server` | a scan of one server over the network | `server_report`: the same facts as `--format json` for a server, without its `verdicts` |
 | `client` | a client seen in listening mode | `client_report` |
 | `host` | a scan of the machine Clavesight ran on (`clavesight host`) | `host_report` |
 | `error` | a target that could not be scanned | `target` (its `host`, and its `port` as a number) and `error` |
@@ -144,7 +144,7 @@ object:
 | --- | --- |
 | `complete` | `true` if nothing stopped the scan from checking what it set out to check |
 | `incomplete` | why not, in fixed words such as `"no answer"`, `"blocked"` or `"not administrator"` |
-| `not_looked_at` | parts left out, such as `"service_check"` when you did not use `-probe-services` (not for clients) |
+| `not_looked_at` | parts left out, such as `"service_check"` when you did not use `--probe-services` (not for clients) |
 | `options` | the options that change what a scan looks at, such as the timeout |
 
 The report's `problems` and `notes` still explain, in sentences, what
@@ -182,7 +182,7 @@ A few things to know when using it:
   An empty string can also appear, meaning not set or not known.
 - **Text without a list is for people to read,** or comes from the thing
   scanned, such as a name or a version. Do not rely on its wording.
-- **It does not cover `-report json`,** which is a report with its `verdicts`,
+- **It does not cover `--format json`,** which is a report with its `verdicts`,
   not a record.
 
 The schema is made from the program's own types. Clavesight's tests fail if
@@ -208,7 +208,7 @@ times by different versions of Clavesight. If each record carried its own
 judgement, the judgements would disagree, and an improved rule could not be
 applied to an old scan. Kept as facts, a record can be judged again whenever
 the policy or the rules improve, with no new scan. Clavesight itself does this
-every time it reads a results file (`-from`).
+every time it reads a results file (`clavesight report`).
 
 ### 2. What can be worked out is not saved
 

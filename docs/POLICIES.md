@@ -17,13 +17,13 @@ organisation's standard.
 ## Quick start
 
 ```sh
-clavesight -write-policy > my-policy.json                  # copy the built-in policy
-clavesight -policy my-policy.json -report text example.com 443    # scan with yours
+clavesight policy write > my-policy.json                           # copy the built-in policy
+clavesight example.com 443 --policy my-policy.json --format text   # scan with yours
 ```
 
 Policies change only the verdicts, never the facts. You can judge saved results
-again, such as `clavesight -policy my-policy.json -from clavesight.jsonl -target
-web01 -report text`.
+again, such as `clavesight report --policy my-policy.json --name web01
+--format text`.
 
 ## What the built-in policy says
 
@@ -213,7 +213,7 @@ warning: policy file my-policy.json: tls algorithm "TLS_AES_128_GCM_SHA25" under
 
 An algorithm name that is not close to any known one gets no warning, as a
 server can offer something new. `host` names are not checked when the file is
-loaded. `clavesight -write-policy` lists every primitive.
+loaded. `clavesight policy write` lists every primitive.
 
 ## How certificates are judged
 
@@ -243,13 +243,13 @@ The JSON report and CBOM also keep
 To find rules that do nothing, check your policy against saved results:
 
 ```sh
-clavesight -policy my-policy.json -check-policy results.jsonl
+clavesight policy check my-policy.json results.jsonl
 ```
 
 It judges the newest result of every server, client and machine again, and lists
 the rules in your file that decided nothing. Either no result used that name, or
 a more specific rule always won. It is a prompt to look, not a list of
-mistakes. Add `-site NAME` to use one site only.
+mistakes. Add `--site NAME` to use one site only.
 
 ## Next
 

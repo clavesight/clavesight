@@ -15,7 +15,7 @@ SSH is how most servers are managed. This page explains what `clavesight host` r
 ## Quick start
 
 ```sh
-clavesight host -report text
+clavesight host --format text
 ```
 
 Look for **SSH SERVER SETTINGS**:

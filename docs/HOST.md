@@ -6,7 +6,7 @@ certificates and its disks. It tells you what is ready for post-quantum
 cryptography (encryption that a quantum computer cannot break) and what is not.
 
 It runs on Linux, Windows, FreeBSD and macOS. On macOS it does not read libraries or packages. It only reads: apart from writing its results file, it changes nothing on the machine, so you can run it on a live server. It makes no network connections unless
-you ask for them with [`-probe-services`](HOST-SERVICES.md).
+you ask for them with [`--probe-services`](HOST-SERVICES.md).
 
 ## Contents
 
@@ -51,15 +51,15 @@ web01 (this machine)
   Overall:                    not yet
 
 Saved to clavesight.jsonl. To read the full report:
-  clavesight -from clavesight.jsonl -target web01 -report text
+  clavesight report --name web01
 or, as a web page:
-  clavesight -from clavesight.jsonl -target web01 -report html
+  clavesight report --name web01 --format html
 ```
 
 The full report is in the results file. A web page is the easiest to read:
 
 ```sh
-clavesight -from clavesight.jsonl -target web01 -report html > web01.html
+clavesight report --name web01 --format html > web01.html
 ```
 
 This works as an ordinary user, and the summary then says that some things
@@ -101,11 +101,11 @@ and to add to it later.
 Run Clavesight on each machine, from a USB stick or a file share. There is
 nothing to install.
 
-Use `-site NAME` to say which network a machine is on, and `-save FILE` to
+Use `--site NAME` to say which network a machine is on, and `--save FILE` to
 choose where its result goes:
 
 ```sh
-clavesight host -site london -save web01.jsonl
+clavesight host --site london --save web01.jsonl
 ```
 
 Give each machine its own file. Two machines writing to one file at the same
@@ -114,13 +114,13 @@ readiness report, which covers them all:
 
 ```sh
 cat *.jsonl > ../all.jsonl       # sudo cat, for files made with sudo
-clavesight -from ../all.jsonl -report html > readiness.html
+clavesight report ../all.jsonl --format html > readiness.html
 ```
 
 On Windows, use `type *.jsonl > ..\all.jsonl` to join them.
 
 Cloned virtual machines can share a machine ID. Give each its own name with
-`-machine NAME`.
+`--machine NAME`.
 
 ## Choose what is searched
 
@@ -129,15 +129,15 @@ software that brings its own cryptography.
 
 | To | Use |
 | --- | --- |
-| leave folders out, such as a file server's storage | `-skip-path /srv/share,/var/lib/mysql` |
-| search only certain folders | `-search-path /opt,/srv` |
-| search caches too | `-include-caches` |
+| leave folders out, such as a file server's storage | `--skip-path /srv/share,/var/lib/mysql` |
+| search only certain folders | `--search-path /opt,/srv` |
+| search caches too | `--include-caches` |
 
-On Windows, quote the list: `-skip-path "D:\Shares,E:\Data"`.
+On Windows, quote the list: `--skip-path "D:\Shares,E:\Data"`.
 
 **What you leave out is not covered by the answers.** The report lists it, and
 notes any folder you named that does not exist. If you give both options,
-`-skip-path` wins.
+`--skip-path` wins.
 
 These are left out without being asked:
 
@@ -146,7 +146,7 @@ These are left out without being asked:
 - **Folders that are not on a local disk**, such as `/proc`, network shares,
   folders shared into a virtual machine, and removable drives.
 - **`C:\Windows.old`**, the previous Windows after an upgrade. Name it with
-  `-search-path C:\Windows.old` to search it.
+  `--search-path C:\Windows.old` to search it.
 - **Symbolic links**, which are not followed.
 
 ## Containers
@@ -156,7 +156,7 @@ and labelled with their image or container. Each image also gets its own
 answer. "None found" means that no TLS or SSH software was recognised.
 
 As administrator, Clavesight also reads running containers'
-[certificates](HOST-CERTIFICATES.md), and with `-probe-services` connects to
+[certificates](HOST-CERTIFICATES.md), and with `--probe-services` connects to
 their [services](HOST-SERVICES.md).
 
 | Incus, by state and storage | What happens |
@@ -269,16 +269,17 @@ loaded.
 
 | Option | What it does |
 | --- | --- |
-| `-report FORMAT` | print the full report: `text`, `markdown`, `html`, `json` or `cbom` (a [CBOM](CBOM.md), a standard list of your cryptography) |
-| `-compact` | with `json` or `cbom`: no indentation |
-| `-save FILE` | the results file (default `clavesight.jsonl`); `none` saves nothing |
-| `-site NAME` | the network the machine is on |
-| `-machine NAME` | the name to give the machine |
-| `-policy FILE` | judge with your own policy |
-| `-probe-services` | also connect to the [listening services](HOST-SERVICES.md) |
-| `-skip-path FOLDERS` | do not search these |
-| `-search-path FOLDERS` | search only these |
-| `-include-caches` | search caches too |
+| `--format FORMAT` | print the full report: `text`, `markdown`, `html`, `json` or `cbom` (a [CBOM](CBOM.md), a standard list of your cryptography) |
+| `--compact` | with `json` or `cbom`: no indentation |
+| `--save FILE` | the results file (default `clavesight.jsonl`) |
+| `--no-save` | save nothing |
+| `--site NAME` | the network the machine is on |
+| `--machine NAME` | the name to give the machine |
+| `--policy FILE` | judge with your own policy |
+| `--probe-services` | also connect to the [listening services](HOST-SERVICES.md) |
+| `--skip-path FOLDERS` | do not search these |
+| `--search-path FOLDERS` | search only these |
+| `--include-caches` | search caches too |
 
 Results name this machine's users, paths and weak points. Store them with the
 same care as other security records. Clavesight does not record passwords or

@@ -72,8 +72,8 @@ in for the other.
    own: it may lack ML-KEM while the file on disk has it.
 
 3. **The link check does not cover everything.** It reads only what the disk
-   search reached, so folders left out with `-skip-path`, outside
-   `-search-path`, or in caches are not read. Snap and Flatpak packages are
+   search reached, so folders left out with `--skip-path`, outside
+   `--search-path`, or in caches are not read. Snap and Flatpak packages are
    skipped on purpose, as they carry their own libraries. A running program
    is seen wherever it came from.
 
@@ -118,7 +118,7 @@ assemblies. Those are the cases the running check exists to cover.
 
 ## Connecting to the listening services
 
-`clavesight host -probe-services` connects to the machine's own services
+`clavesight host --probe-services` connects to the machine's own services
 with the network scanner. Asking a service is the one way to learn what it
 accepts that needs no knowledge of its configuration files: it covers
 services built on Java, GnuTLS or NSS and ones Clavesight has never heard of,
@@ -178,5 +178,5 @@ and covers a service that is stopped.
 ## Next
 
 - [How a host scan works](INTERNALS-HOST.md): what is read on a machine.
-- [Services](HOST-SERVICES.md): how to use `-probe-services`, and its limits.
+- [Services](HOST-SERVICES.md): how to use `--probe-services`, and its limits.
 - [How Clavesight works](INTERNALS.md): the ideas behind every scan.

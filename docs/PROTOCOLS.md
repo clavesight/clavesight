@@ -15,7 +15,7 @@ products were tried, and what each test showed, read
 
 ## Scanned and tested
 
-Tried against at least one real product. `-protocol NAME` picks one yourself;
+Tried against at least one real product. `--protocol NAME` picks one yourself;
 see [when you need to](SERVERS.md#protocols).
 
 | Protocol | NAME | Tried with |
@@ -95,7 +95,7 @@ tested TLS scan.
 | XMPP over direct TLS | 5223 |
 | MQTT, AMQPS, RadSec, Kubernetes API | 8883, 5671, 2083, 6443 |
 | Redis, MongoDB (with TLS on) | 6379 or 6380, 27017 |
-| PostgreSQL 17+ with direct TLS (`-protocol tls`) | 5432 |
+| PostgreSQL 17+ with direct TLS (`--protocol tls`) | 5432 |
 
 ## Listening mode
 

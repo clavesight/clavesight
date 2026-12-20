@@ -319,7 +319,7 @@
           "type": "boolean"
         },
         "probe_services": {
-          "description": "Whether -probe-services was given.",
+          "description": "Whether --probe-services was given.",
           "type": "boolean"
         }
       },
@@ -2055,7 +2055,7 @@
           "type": "string"
         },
         "host_name": {
-          "description": "The machine's name, or the one you gave with -machine.",
+          "description": "The machine's name, or the one you gave with --machine.",
           "type": "string"
         },
         "internal_addresses": {
@@ -6811,7 +6811,7 @@
       "description": "The report of a server scan (record \"server\")."
     },
     "site": {
-      "description": "The network you scanned from, as you named it with -site.",
+      "description": "The network you scanned from, as you named it with --site.",
       "type": "string"
     },
     "target": {

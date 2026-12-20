@@ -27,7 +27,7 @@ services speak first (SSH, SMTP, IMAP, POP3, FTP, MySQL), so Clavesight
 waits two seconds for a greeting and recognises it. A silent service is
 judged by its port number, and otherwise treated as TLS. Labels such as
 "LDAPS" that come only from the port number are guesses, and the report
-says so. `-protocol` overrides all of this.
+says so. `--protocol` overrides all of this.
 
 ---
 
@@ -124,7 +124,7 @@ These are TLS carried over UDP.
 
 ## Lists of servers and nmap
 
-`-targets` reads a plain list of servers. Clavesight does not scan nmap's
+`--targets` reads a plain list of servers. Clavesight does not scan nmap's
 output directly: "scan every open port" would probe printers and
 industrial or medical equipment, which can misbehave. Instead
 `clavesight nmap-to-list` turns nmap's XML into a list for a person to read
@@ -135,7 +135,7 @@ scope of the scan, and can be kept as its record.
 
 ## Listening mode: scanning clients
 
-`-listen` turns the scan round. Clavesight waits for a client to connect,
+`clavesight listen` turns the scan round. Clavesight waits for a client to connect,
 reads its first message (the TLS ClientHello, SSH's algorithm list or IKE's
 first proposal), records what it offers, and then refuses politely. For
 STARTTLS protocols it plays the server only as far as the start of TLS.

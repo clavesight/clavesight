@@ -17,7 +17,7 @@ first step.
 | Subject | Command | What Clavesight reports |
 | --- | --- | --- |
 | A server | `clavesight example.com 443` | the protocol versions, key exchanges, ciphers, certificates and host keys it accepts |
-| A client | `clavesight -listen :8443` | what the client offers when it connects |
+| A client | `clavesight listen :8443` | what the client offers when it connects |
 | The machine it runs on | `clavesight host` | its cryptographic libraries, settings, certificates, keys, services, containers, VPNs and disk encryption |
 
 Servers may use TLS, SSH, QUIC, IPsec, OpenVPN, RDP, VNC and
@@ -97,9 +97,9 @@ chmod +x clavesight
 Then:
 
 ```sh
-./clavesight example.com 443                # scan a server
-sudo ./clavesight host                      # scan this machine
-./clavesight -from clavesight.jsonl         # report on readiness
+./clavesight example.com 443   # scan a server
+sudo ./clavesight host         # scan this machine
+./clavesight report            # report on readiness
 ```
 
 On Windows, type `.\clavesight-windows-amd64.exe` in place of `./clavesight`,
@@ -122,8 +122,8 @@ On the network, the three kinds of scan behave differently:
 | Scan | Connections Clavesight makes |
 | --- | --- |
 | A server | to the server you name |
-| A client (`-listen`) | none: it waits for the client to connect |
-| The machine it runs on (`clavesight host`) | none, unless you add `-probe-services`, which connects to that machine's own services |
+| A client (`clavesight listen`) | none: it waits for the client to connect |
+| The machine it runs on (`clavesight host`) | none, unless you add `--probe-services`, which connects to that machine's own services |
 
 A scan of the machine changes nothing on it apart from writing report files.
 

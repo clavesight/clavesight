@@ -19,7 +19,7 @@ computer cannot break) if the client connecting to it offers it too. Listening m
 Start Clavesight on a free port:
 
 ```sh
-clavesight -listen :8443
+clavesight listen :8443
 ```
 
 Then connect your client to that machine and port, for example by browsing to
@@ -40,12 +40,12 @@ no password is recorded.
 
 ## Check several clients
 
-Use `-count` to say how many clients to wait for. `0` means carry on until you
+Use `--count` to say how many clients to wait for. `0` means carry on until you
 press Ctrl-C.
 
 ```sh
-clavesight -listen :8443 -count 3       # three clients, then stop
-clavesight -listen :8443 -count 0       # every client, until Ctrl-C
+clavesight listen :8443 --count 3   # three clients, then stop
+clavesight listen :8443 --count 0   # every client, until Ctrl-C
 ```
 
 Here each client gets one line, so that the list stays easy to scan:
@@ -57,7 +57,7 @@ Here each client gets one line, so that the list stays easy to scan:
 To make one web page with an overview table and then each client's report:
 
 ```sh
-clavesight -listen :8443 -count 0 -report html > clients.html   # press Ctrl-C when done
+clavesight listen :8443 --count 0 --format html > clients.html   # press Ctrl-C when done
 ```
 
 ## Check a mail, database or VPN client
@@ -69,16 +69,16 @@ Clavesight usually works out what a client speaks. Some clients need a hint:
 | TLS, such as a browser | nothing |
 | SSH | nothing |
 | LDAP, RDP, PostgreSQL, SQL Server, XMPP | nothing |
-| SMTP, IMAP, POP3, FTP, MySQL | listen on the usual port (25 or 587, 143, 110, 21, 3306), or add `-protocol` and its name, such as `-protocol smtp` |
-| IKE (IPsec VPN), over UDP | listen on port 500 or 4500, or add `-protocol ike` |
+| SMTP, IMAP, POP3, FTP, MySQL | listen on the usual port (25 or 587, 143, 110, 21, 3306), or add `--protocol` and its name, such as `--protocol smtp` |
+| IKE (IPsec VPN), over UDP | listen on port 500 or 4500, or add `--protocol ike` |
 
 **Some clients wait for the server to speak first,** such as mail, FTP and
 MySQL clients. Clavesight recognises them by the usual port. On any other port
-it assumes SSH, so say what the client is, for example `-protocol smtp`.
+it assumes SSH, so say what the client is, for example `--protocol smtp`.
 
 ```sh
-clavesight -listen :2525 -protocol smtp     # a mail client on an unusual port
-sudo clavesight -listen :500                # an IPsec VPN client
+clavesight listen :2525 --protocol smtp   # a mail client on an unusual port
+sudo clavesight listen :500               # an IPsec VPN client
 ```
 
 Ports below 1024 need administrator (root) rights, or the
@@ -95,17 +95,17 @@ Every client is added to the results file, `clavesight.jsonl`, in the folder
 you run Clavesight from. To see a client's full report, give its address:
 
 ```sh
-clavesight -from clavesight.jsonl -target 192.0.2.10
+clavesight report --name 192.0.2.10
 ```
 
 If several clients came from that address, such as a browser and an SSH
 client, you get each one's report.
 
-Leave out `-target` for a readiness report: a table of every server, machine
+Leave out `--name` for a readiness report: a table of every server, machine
 and client in the file. If the file holds only one result, you get its full
 report.
 
-To label the clients with the network they are on, add `-site london`. They
+To label the clients with the network they are on, add `--site london`. They
 then appear beside your servers in the environment CBOM (a Cryptography Bill
 of Materials: a standard list of the cryptography you use).
 
@@ -157,10 +157,10 @@ These are worth knowing before you rely on an answer.
   another server, or retry with older settings after a failure.
 - **Certificate checking is not tested.** Clavesight sends no certificate.
 - **Clients are handled one at a time.** Others wait their turn, and a silent
-  one can hold them up for a few seconds longer than `-timeout`.
+  one can hold them up for a few seconds longer than `--timeout`.
 - **Anyone who can reach the port adds results.** Each connection, or UDP
-  packet, becomes a record. With `-count 0` the results file grows for as long
-  as they keep coming, and with a set `-count` strangers use it up. Listen only
+  packet, becomes a record. With `--count 0` the results file grows for as long
+  as they keep coming, and with a set `--count` strangers use it up. Listen only
   where you trust the network.
 - **Some clients cannot be read:** QUIC, DTLS, OpenVPN, VNC, NNTP,
   ManageSieve, IRC, LMTP and XMPP server-to-server.
@@ -174,17 +174,21 @@ These are worth knowing before you rely on an answer.
 
 ## Reference
 
+Give the address to wait on after the command, as in `clavesight listen :8443`.
+An address of `127.0.0.1:8443` accepts only this machine.
+
 | Option | What it does | Default |
 | --- | --- | --- |
-| `-listen ADDRESS:PORT` | where to wait; `127.0.0.1:8443` accepts only this machine | |
-| `-count N` | stop after N clients; `0` for no limit | `1` |
-| `-protocol NAME` | `tls`, `ssh`, `ike`, `smtp`, `imap`, `pop3`, `ftp`, `ldap`, `rdp`, `postgres`, `mysql`, `mssql` or `xmpp` | `auto` |
-| `-timeout TIME` | how long to wait for a client's messages | `5s` |
-| `-report FORMAT` | print full reports: `text`, `markdown`, `html`, `json` or `cbom` | summary only |
-| `-compact` | with `json` or `cbom`: no indentation | |
-| `-save FILE` | the results file; `none` saves nothing | `clavesight.jsonl` |
-| `-site NAME` | label the network the clients are on | |
-| `-policy FILE` | judge with your own policy | built-in |
+| `--count N` | stop after N clients; `0` for no limit | `1` |
+| `--protocol NAME` | `tls`, `ssh`, `ike`, `smtp`, `imap`, `pop3`, `ftp`, `ldap`, `rdp`, `postgres`, `mysql`, `mssql` or `xmpp` | `auto` |
+| `--timeout TIME` | how long to wait for a client's messages | `5s` |
+| `--format FORMAT` | print full reports: `text`, `markdown`, `html`, `json` or `cbom` | summary only |
+| `--compact` | with `json` or `cbom`: no indentation | |
+| `--save FILE` | the results file | `clavesight.jsonl` |
+| `--no-save` | save nothing | |
+| `--machine NAME` | the name to save for the listening machine | its host name |
+| `--site NAME` | label the network the clients are on | |
+| `--policy FILE` | judge with your own policy | built-in |
 
 ## Next
 
