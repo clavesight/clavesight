@@ -191,8 +191,9 @@ roots instead, so that a root you cannot change does not count as a finding:
 }
 ```
 
-The built-in policy also uses `software-signing` to accept RSA 2048 bits or
-more and elliptic curves, as only the publisher can replace those keys.
+The built-in policy treats `software-signing` keys the same way: classical keys
+are non-compliant, with the reason that only the publisher can replace the key.
+A rule for `software-signing` can accept the ones you choose.
 
 ### Names
 
