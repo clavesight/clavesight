@@ -45,7 +45,7 @@ Get the file for your system from the
 | --- | --- |
 | `clavesight-linux-amd64`, `clavesight-linux-arm64` | Linux |
 | `clavesight-windows-amd64.exe` | Windows |
-| `clavesight-darwin-arm64`, `clavesight-darwin-amd64` | macOS (Apple silicon, Intel) |
+| `clavesight-darwin-arm64`, `clavesight-darwin-amd64` | macOS (Apple silicon, Intel): built, but not yet run on a Mac |
 | `clavesight-freebsd-amd64` | FreeBSD |
 
 `SHA256SUMS` on the same page lists each file's checksum. Check your download:
