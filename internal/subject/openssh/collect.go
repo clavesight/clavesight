@@ -133,9 +133,6 @@ func clientParts(report *hostreport.Report) []hostreport.PQPart {
 			part.What = hostreport.VersionText("Windows OpenSSH client", client.Version)
 			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)
 		}
-		if part.PostQuantum == hostreport.ReadyNo {
-			part.Fix = kexFix(client.Version, client.WindowsBuild)
-		}
 		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")
 		if client.KexSetIn != "" {
 			part.Why += " (set in " + client.KexSetIn + ")"

@@ -59,6 +59,7 @@ import (
 	"net/netip"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -87,6 +88,8 @@ const (
 // renamed, and what its value means never changes. A new field is added
 // instead. results/testdata holds a file from each release, and the tests
 // read every one.
+//
+//	(fix is the other exception: see retired.)
 //
 //	1  the first format, which every release up to v0.4.0 wrote without
 //	   saying so: a record with no format is format 1
@@ -360,6 +363,13 @@ func (r Record) FormatOf() int {
 	return r.Format
 }
 
+// retired are fields that an earlier release saved and this one has no
+// place for: "fix", which v0.6.0 and v0.6.1 saved on each IPsec connection
+// (what it would take to make it ready). Meeting one says nothing about how
+// new a file is. It went with no new format, as an older release reads a
+// record without it.
+var retired = []string{"fix"}
+
 // decodeRecord reads one line of a results file. With lookForUnknown it also
 // gives the name of a field this version has no place for, "" if it knows
 // them all. A newer version adds fields without changing the format (see
@@ -381,10 +391,46 @@ func decodeRecord(line []byte, lookForUnknown bool) (record Record, unknown stri
 			if name, found := strings.CutPrefix(strictErr.Error(), "json: unknown field "); found {
 				unknown = strings.Trim(name, `"`)
 			}
+			// Look again without the retired fields, for a newer one behind them.
+			if slices.Contains(retired, unknown) && json.Valid(line) {
+				return decodeRecord(withoutRetired(line), true)
+			}
 		}
 	}
 	err = json.Unmarshal(line, &record)
 	return record, unknown, err
+}
+
+// withoutRetired is a line of valid JSON without the retired fields.
+func withoutRetired(line []byte) []byte {
+	decoder := json.NewDecoder(bytes.NewReader(line))
+	decoder.UseNumber() // keep every number as written
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return line
+	}
+	var drop func(any)
+	drop = func(value any) {
+		switch v := value.(type) {
+		case map[string]any:
+			for _, name := range retired {
+				delete(v, name)
+			}
+			for _, inner := range v {
+				drop(inner)
+			}
+		case []any:
+			for _, inner := range v {
+				drop(inner)
+			}
+		}
+	}
+	drop(value)
+	stripped, err := json.Marshal(value)
+	if err != nil {
+		return line
+	}
+	return stripped
 }
 
 // knownKind says whether this version knows the record's kind.

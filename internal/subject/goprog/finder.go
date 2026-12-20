@@ -151,9 +151,13 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case slices.Contains(g.Primitives, mlkemPrimitive):
 			part.Ready("offers X25519MLKEM768 by default")
 		case slices.Contains(g.Primitives, kyberPrimitive):
-			part.NotReady("offers only the pre-standard Kyber draft", hostreport.FixSoftware)
+			part.NotReady("offers only the pre-standard Kyber draft")
 		default:
-			part.NotReady(noPostQuantum(g.GoVersion))
+			if reason, bySettings := noPostQuantum(g.GoVersion); bySettings {
+				part.NotReadyBySettings(reason)
+			} else {
+				part.NotReady(reason)
+			}
 		}
 		parts = append(parts, part)
 	}
@@ -269,18 +273,18 @@ func (Finder) Crowd() (prefix string, limit int, plural string) {
 }
 
 // noPostQuantum says why a program offers no post-quantum key exchange, and
-// what it takes for it to offer one. Go has it on by default from 1.24, so
+// whether that is how it was set up. Go has it on by default from 1.24, so
 // such a program was built with it switched off (GODEBUG tlsmlkem=0), which
 // the environment can switch back on. An older one has to be built again.
 // For a version that cannot be read, neither can be said.
-func noPostQuantum(goVersion string) (reason, fix string) {
+func noPostQuantum(goVersion string) (reason string, bySettings bool) {
 	minor, known := minorVersion(goVersion)
 	if !known {
-		return "offers no post-quantum key exchange by default", ""
+		return "offers no post-quantum key exchange by default", false
 	}
 	// The version itself is not repeated: the part's name already gives it.
 	if minor >= 24 {
-		return "built with ML-KEM switched off", hostreport.FixSettings
+		return "built with ML-KEM switched off", true
 	}
-	return "built with a Go version that has no ML-KEM", hostreport.FixSoftware
+	return "built with a Go version that has no ML-KEM", false
 }

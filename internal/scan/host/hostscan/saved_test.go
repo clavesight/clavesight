@@ -31,7 +31,7 @@ func TestSavedAnswersAreWorkedOutAgain(t *testing.T) {
 		},
 	}
 	report.PQReadiness = readiness.Assess(list.All(), report)
-	for _, answer := range []string{report.Certificates[0].PostQuantum, report.VPN.IPsec[0].Why, report.VPN.IPsec[1].Fix, report.VPN.WireGuard[0].Why} {
+	for _, answer := range []string{report.Certificates[0].PostQuantum, report.VPN.IPsec[0].Why, report.VPN.IPsec[1].Why, report.VPN.WireGuard[0].Why} {
 		if answer == "" {
 			t.Fatal("the assessment left an answer empty")
 		}
@@ -42,7 +42,7 @@ func TestSavedAnswersAreWorkedOutAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{`"post_quantum"`, `"why"`, `"fix"`, `"pq_readiness"`} {
+	for _, field := range []string{`"post_quantum"`, `"why"`, `"pq_readiness"`} {
 		if strings.Contains(string(data), field) {
 			t.Errorf("the record holds %s", field)
 		}
@@ -78,9 +78,9 @@ func TestNoNewAnswerFields(t *testing.T) {
 	allowed := map[string]bool{
 		// Left out of records.
 		"MachineCertificate.PostQuantum": true, "MachineCertificate.Why": true,
-		"IPsecConnection.PostQuantum": true, "IPsecConnection.Why": true, "IPsecConnection.Fix": true,
+		"IPsecConnection.PostQuantum": true, "IPsecConnection.Why": true,
 		"WireGuardTunnel.PostQuantum": true, "WireGuardTunnel.Why": true,
-		"PQPart.PostQuantum": true, "PQPart.Why": true, "PQPart.Fix": true, // inside pq_readiness
+		"PQPart.PostQuantum": true, "PQPart.Why": true, // inside pq_readiness
 		// Facts.
 		"SSHClientOverride.PostQuantum": true, // the setting names a post-quantum exchange
 		"DotNetProgram.Why":             true, // what the program's own files say
@@ -102,7 +102,7 @@ func TestNoNewAnswerFields(t *testing.T) {
 				if !field.IsExported() || name == "-" {
 					continue
 				}
-				if (name == "post_quantum" || name == "why" || name == "fix") && !allowed[t_.Name()+"."+field.Name] {
+				if (name == "post_quantum" || name == "why") && !allowed[t_.Name()+"."+field.Name] {
 					t.Errorf("%s.%s looks like an answer: records hold facts only", t_.Name(), field.Name)
 				}
 				walk(field.Type)

@@ -93,11 +93,6 @@ type Item struct {
 	// ready (or all of them, if it is ready).
 	Reasons []string `json:"reasons"`
 
-	// Fixes says what it takes to make a machine or image ready: see
-	// hostreport.PQReadiness.Fixes. Empty for a server or client, where it
-	// cannot be told from outside.
-	Fixes []string `json:"fixes,omitempty"`
-
 	// RunsOn names the machine a server or client is on, with that
 	// machine's answer; NotLinked says why it could not be told.
 	RunsOn       string `json:"runs_on,omitempty"`
@@ -144,20 +139,6 @@ func CountItems(items []Item) Count {
 		}
 	}
 	return count
-}
-
-// fixNote ends the reason for a part that is not ready with what it takes to
-// change that, where known.
-func fixNote(part hostreport.PQPart) string {
-	switch {
-	case part.PostQuantum != No:
-		return ""
-	case part.Fix == hostreport.FixSettings:
-		return " [needs a settings change]"
-	case part.Fix == hostreport.FixSoftware:
-		return " [needs newer software]"
-	}
-	return ""
 }
 
 // Build makes the report from the newest records (results.Latest).
@@ -303,10 +284,10 @@ func imageItems(record results.Record) []Item {
 	for _, image := range record.Host.PQReadiness.Images {
 		item := Item{Name: image.Name, Site: record.Site, Service: "on " + results.HostLabel(record),
 			TLS: image.TLS, SSH: image.SSH, Answer: combine(image.TLS, image.SSH),
-			Reasons: []string{}, Checked: record.SavedAt, Fixes: hostreport.FixKinds(image.Parts)}
+			Reasons: []string{}, Checked: record.SavedAt}
 		for _, part := range hostreport.GroupParts(image.Parts) {
 			if item.Answer == Yes || part.PostQuantum != Yes {
-				item.Reasons = append(item.Reasons, part.Protocol+": "+part.What+": "+part.Why+" ("+part.Path+")"+part.Copies()+fixNote(part.PQPart))
+				item.Reasons = append(item.Reasons, part.Protocol+": "+part.What+": "+part.Why+" ("+part.Path+")"+part.Copies())
 			}
 		}
 		items = append(items, item)
@@ -350,7 +331,6 @@ func machineItem(harvestNow, answers []subject.MachineAnswer, record results.Rec
 		}
 	}
 	item.Answer = combine(counted...)
-	item.Fixes = readiness.Fixes
 
 	// What is in use first, listening before the rest; unused finds last.
 	rank := map[string]int{hostreport.UseListening: 0, hostreport.UseRunning: 1, hostreport.UseLinked: 2, "": 3, hostreport.UseNotSeen: 4}
@@ -383,7 +363,6 @@ func machineItem(harvestNow, answers []subject.MachineAnswer, record results.Rec
 			case hostreport.UseNotSeen:
 				reason += " [on disk, " + record.Host.Running.Idle() + "]"
 			}
-			reason += fixNote(part.PQPart)
 			item.Reasons = append(item.Reasons, reason)
 		}
 	}

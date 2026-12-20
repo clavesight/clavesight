@@ -31,21 +31,24 @@ func TestStacks(t *testing.T) {
 }
 
 // The reason for a program that is not ready says which of the two cases it
-// is, as they are put right in different ways.
+// is, and whether that is how it was set up.
 func TestNotReadyReason(t *testing.T) {
-	for _, test := range []struct{ version, reason, fix string }{
-		{"go1.22.1", "built with a Go version that has no ML-KEM", hostreport.FixSoftware},
-		{"go1.23.4", "built with a Go version that has no ML-KEM", hostreport.FixSoftware},
-		{"go1.25.3 X:boringcrypto", "built with ML-KEM switched off", hostreport.FixSettings},
-		{"devel +0123abc", "offers no post-quantum key exchange by default", ""},
-		{"", "offers no post-quantum key exchange by default", ""},
+	for _, test := range []struct {
+		version, reason string
+		bySettings      bool
+	}{
+		{"go1.22.1", "built with a Go version that has no ML-KEM", false},
+		{"go1.23.4", "built with a Go version that has no ML-KEM", false},
+		{"go1.25.3 X:boringcrypto", "built with ML-KEM switched off", true},
+		{"devel +0123abc", "offers no post-quantum key exchange by default", false},
+		{"", "offers no post-quantum key exchange by default", false},
 	} {
 		report := sample()
 		report.GoPrograms[0].GoVersion = test.version
 		report.GoPrograms[0].Primitives = []string{"Go-TLS-no-post-quantum"}
 		part := goprog.Finder{}.Stacks(report)[0]
-		if part.PostQuantum != hostreport.ReadyNo || part.Why != test.reason || part.Fix != test.fix {
-			t.Errorf("%q: %q, fix %q", test.version, part.Why, part.Fix)
+		if part.PostQuantum != hostreport.ReadyNo || part.Why != test.reason || part.BySettings != test.bySettings {
+			t.Errorf("%q: %q, by settings %v", test.version, part.Why, part.BySettings)
 		}
 	}
 }

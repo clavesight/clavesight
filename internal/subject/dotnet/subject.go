@@ -68,11 +68,11 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 	}
 	if len(off) > 0 {
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework " + d.Version, PostQuantum: hostreport.ReadyNo, Fix: hostreport.FixSettings,
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework " + d.Version, PostQuantum: hostreport.ReadyNo, BySettings: true,
 			Why: "SystemDefaultTlsVersions is 0 for " + strings.Join(off, " and ") + " programs, so they do not use TLS 1.3"})
 	}
 	if d.Version35 {
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo, Fix: hostreport.FixSoftware,
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo,
 			Why: "its programs have no TLS 1.3"})
 	}
 	return subject.Settings(parts)

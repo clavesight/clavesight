@@ -27,10 +27,6 @@ type service struct {
 	// change it; "" for a setting that does not. all is every setting in
 	// the report, for a program whose settings are judged together.
 	restriction func(s hostreport.ServiceSetting, all []hostreport.ServiceSetting) (why, fix string)
-	// needsUpgrade says, of a setting that rules ML-KEM out, whether only a
-	// newer version of the service can change that; nil if a setting always
-	// can.
-	needsUpgrade func(s hostreport.ServiceSetting) bool
 	// versions are the TLS versions a setting switches on by name, as
 	// written.
 	versions func(s hostreport.ServiceSetting) []string
@@ -69,8 +65,6 @@ type Restriction struct {
 	Setting hostreport.ServiceSetting
 	Why     string // what it does
 	Fix     string // what to change
-	// NeedsUpgrade says no setting of this version of the service will do.
-	NeedsUpgrade bool
 }
 
 // Counts says whether it counts against the machine: a service that takes
@@ -87,8 +81,7 @@ func Restrictions(report *hostreport.Report) []Restriction {
 			continue
 		}
 		if why, fix := of.restriction(s, report.ServiceSettings); why != "" {
-			upgrade := of.needsUpgrade != nil && of.needsUpgrade(s)
-			found = append(found, Restriction{Setting: s, Why: why, Fix: fix, NeedsUpgrade: upgrade})
+			found = append(found, Restriction{Setting: s, Why: why, Fix: fix})
 		}
 	}
 	return found

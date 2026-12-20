@@ -60,21 +60,18 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case !vercmp.Readable(library.UpstreamVersion) && !hostreport.JudgedByFile[library.Name]:
 			part.NotKnown("version not known")
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
-			part.NotReady(noMLKEMWhy(library), hostreport.FixSoftware)
+			part.NotReady(noMLKEMWhy(library))
 		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).allowed:
-			part.NotReady(libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why, hostreport.FixSettings)
+			part.NotReadyBySettings(libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why)
 		case inLibraryFolder && library.Name == "OpenSSL" && fipsOn && usesFIPSProvider(report, library):
 			part.PostQuantum, part.Why = fipsProviderAnswer(report, library)
-			if part.PostQuantum == hostreport.ReadyNo {
-				part.Fix = hostreport.FixSoftware
-			}
 		case library.Name == "GnuTLS" && !(inLibraryFolder && followsPolicy(report, library)):
 			// GnuTLS has its ML-KEM groups but none in its default
 			// priorities, so without a crypto policy that adds them it
 			// offers none (tried with Arch's 3.8.14, December 2026; the
 			// lists in GnuTLS 3.8.8 to 3.8.14's lib/priority.c agree).
 			if inLibraryFolder {
-				part.NotReady("has ML-KEM, but offers it only when a setting asks for it (its own config file is not read)", hostreport.FixSettings)
+				part.NotReadyBySettings("has ML-KEM, but offers it only when a setting asks for it (its own config file is not read)")
 			} else {
 				part.NotKnown("has ML-KEM, but offers it only when a setting asks for it; this copy's settings are not read")
 			}
@@ -117,7 +114,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", Path: library.Path, PostQuantum: hostreport.ReadyNo,
 			What: hostreport.VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
-			Why:  "this client has no post-quantum key exchange", Fix: hostreport.FixSoftware}, File: library.Path}
+			Why:  "this client has no post-quantum key exchange"}, File: library.Path}
 		if len(library.Capabilities) > 0 {
 			part.Ready("has " + strings.Join(library.Capabilities, " and ") + " key exchange")
 		}
@@ -134,7 +131,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		case slices.Contains(library.Capabilities, "ML-KEM"):
 			part.Ready("has ML-KEM" + rustlsProvider(library, ", through "))
 		case len(library.Primitives) > 0:
-			part.NotReady(noMLKEM(library), hostreport.FixSoftware)
+			part.NotReady(noMLKEM(library))
 		default:
 			part.NotKnown("cannot tell" + rustlsProvider(library, ": built "))
 		}
@@ -155,9 +152,9 @@ func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("libssh", library.UpstreamVersion), Path: library.Path}, File: library.Path}
 		switch {
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
-			part.NotReady("libssh has post-quantum key exchange only from 0.12", hostreport.FixSoftware)
+			part.NotReady("libssh has post-quantum key exchange only from 0.12")
 		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).allowed:
-			part.NotReady(libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why, hostreport.FixSettings)
+			part.NotReadyBySettings(libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why)
 		case report.CryptoPolicy != nil && report.CryptoPolicy.LibsshSet && library.Package != nil:
 			part.Ready(libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why)
 		default:

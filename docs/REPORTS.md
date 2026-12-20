@@ -386,17 +386,6 @@ read, so an improved rule in a newer Clavesight reaches old scans. Answers for
 VPN connections, encrypted volumes and certificates stay as the scan found
 them, as do all answers from version 0.4.0 or earlier.
 
-### What it takes to fix
-
-Each reason ends with `[needs a settings change]` or `[needs newer software]`
-where known. "Needs a settings change" means that the software can do it but is
-set not to, or needs a restart after an update. Test a change before you rely on
-it, and restart the services it affects.
-
-Servers and clients seen over the network have no such note: look at the machine
-they run on. For scripts, CSV (`fix`) and JSON (`fixes`) also give the kinds of
-change for each machine and container image.
-
 ### Finding your way around
 
 | Format | What to expect |

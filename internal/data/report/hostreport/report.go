@@ -935,7 +935,7 @@ func (r *Report) Facts() *Report {
 			vpn.IPsec = slices.Clone(vpn.IPsec)
 			for i := range vpn.IPsec {
 				c := &vpn.IPsec[i]
-				c.PostQuantum, c.Why, c.Fix = "", "", ""
+				c.PostQuantum, c.Why = "", ""
 			}
 			vpn.WireGuard = slices.Clone(vpn.WireGuard)
 			for i := range vpn.WireGuard {

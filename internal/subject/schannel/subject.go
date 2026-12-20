@@ -69,7 +69,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 // part judges Windows' SChannel by its TLS groups.
 func part(s *hostreport.SChannel) hostreport.PQPart {
 	part := hostreport.PQPart{Protocol: "TLS", What: "Windows SChannel (build " + strconv.Itoa(s.WindowsBuild) + ")",
-		PostQuantum: hostreport.ReadyNo, Why: "SChannel's group list has no ML-KEM group", Fix: hostreport.FixSoftware}
+		PostQuantum: hostreport.ReadyNo, Why: "SChannel's group list has no ML-KEM group"}
 	for _, g := range s.Groups {
 		mlkem := false
 		for _, primitive := range g.Primitives {
@@ -82,7 +82,7 @@ func part(s *hostreport.SChannel) hostreport.PQPart {
 			part.Ready(g.Name + " is switched on")
 			return part
 		}
-		part.Fix = hostreport.FixSettings
+		part.BySettings = true
 		part.Why = "the ML-KEM groups are not switched on (" + g.Name + ": " + g.Status + ")"
 	}
 	return part

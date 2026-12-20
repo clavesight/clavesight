@@ -30,7 +30,6 @@ var mySQL = service{
 		}
 		return "", ""
 	},
-	needsUpgrade: func(s hostreport.ServiceSetting) bool { return s.Name == builtInGroups },
 	versions: func(s hostreport.ServiceSetting) []string {
 		if s.Name == "tls_version" {
 			return strings.Split(s.Value, ",")

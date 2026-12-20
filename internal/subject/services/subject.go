@@ -136,35 +136,27 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			continue
 		}
 		answer := tlsanswer.Answer(s.TLS)
-		why, fix := answer.Why, ""
+		why := answer.Why
 		if answer.Answer == hostreport.ReadyNo && s.Container != "" {
 			// The libraries and settings compared are the machine's own.
 			why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared"
 		} else if answer.Answer == hostreport.ReadyNo {
-			reason, kind := cause(report, s.service, parts)
-			why, fix = why+". "+reason, kind
-			if lines, upgrade := settingLines(report, s.service); lines != "" {
+			why += ". " + cause(report, s.service, parts)
+			if lines := settingLines(report, s.service); lines != "" {
 				// A setting stops it, whether or not the library can do it.
-				switch {
-				case upgrade:
-					fix = hostreport.FixSoftware
-				case fix != hostreport.FixSoftware:
-					fix = hostreport.FixSettings
-				}
 				why += ". Settings of this program that rule ML-KEM out (some may belong to its other ports): " + lines
 			}
 		}
-		found = append(found, hostreport.PQPart{Protocol: "TLS", What: title(s), PostQuantum: answer.Answer, Why: why, Fix: fix,
+		found = append(found, hostreport.PQPart{Protocol: "TLS", What: title(s), PostQuantum: answer.Answer, Why: why,
 			Use: hostreport.UseListening, UsedBy: strings.Join(s.Programs, ", ") + "; listening on " + strconv.Itoa(s.Port)})
 	}
 	return found
 }
 
 // cause says what stops a service that is not ready, as far as the library
-// it uses tells, and the kind of fix where that can be told: changing a
-// setting and upgrading software are very different jobs. The settings that
-// rule it out, where they are read, are named after it (settingLines).
-func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) (why, fix string) {
+// it uses tells. The settings that rule it out, where they are read, are
+// named after it (settingLines).
+func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) string {
 	used := librariesOf(report, s, parts)
 	if s.Application != "" {
 		// A Java program does its own TLS. Libraries it has loaded besides
@@ -182,7 +174,7 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 			ready++
 		case hostreport.ReadyNo:
 			notReady++
-			if part.Fix == hostreport.FixSettings {
+			if part.BySettings {
 				settings++
 			}
 		}
@@ -190,19 +182,19 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 	list := strings.Join(names, ", ")
 	switch {
 	case len(used) == 0:
-		return "Cause unknown: the TLS library it uses was not identified", ""
+		return "Cause unknown: the TLS library it uses was not identified"
 	case ready == len(used):
 		// It may be a setting that is not read, or the service's own limit.
-		return "Cause: its settings or the service itself, not the library (" + list + " can do ML-KEM)", ""
+		return "Cause: its settings or the service itself, not the library (" + list + " can do ML-KEM)"
 	case settings == len(used):
-		return "Cause: the library's settings (" + list + " does not offer ML-KEM as set up)", hostreport.FixSettings
+		return "Cause: the library's settings (" + list + " does not offer ML-KEM as set up)"
 	case notReady == len(used) && s.Application != "" && len(used) == 1 && used[0].Why != "":
 		// A Java installation says why in its own words (too old, FIPS mode).
-		return "Cause: the Java installation (" + list + "): " + used[0].Why, hostreport.FixSoftware
+		return "Cause: the Java installation (" + list + "): " + used[0].Why
 	case notReady == len(used):
-		return "Cause: the library (" + list + " cannot do ML-KEM here)", hostreport.FixSoftware
+		return "Cause: the library (" + list + " cannot do ML-KEM here)"
 	}
-	return "Cause unknown: it has loaded " + list + ", and not all of them can do ML-KEM", ""
+	return "Cause unknown: it has loaded " + list + ", and not all of them can do ML-KEM"
 }
 
 // javaParts are the readiness parts of Java installations among parts.
@@ -218,19 +210,17 @@ func javaParts(parts []hostreport.PQPart) []hostreport.PQPart {
 
 // settingLines names the settings of the service's programs that rule
 // post-quantum key exchange out. Which server or virtual host block belongs
-// to the port is not worked out, so all of them are named. upgrade says that
-// one of them can only be changed by a newer version of the service.
-func settingLines(report *hostreport.Report, s hostreport.Service) (text string, upgrade bool) {
+// to the port is not worked out, so all of them are named.
+func settingLines(report *hostreport.Report, s hostreport.Service) string {
 	lines := []string{}
 	for _, r := range servicesettings.Restrictions(report) {
 		// A layout may give a program with its folder ("postfix/master");
 		// a running one is named by its file alone.
 		if r.Counts() && slices.ContainsFunc(r.Setting.Programs, func(p string) bool { return slices.Contains(s.Programs, path.Base(p)) }) {
 			lines = append(lines, servicesettings.SettingName(r.Setting)+" at "+servicesettings.Where(r.Setting)+": to fix, "+r.Fix)
-			upgrade = upgrade || r.NeedsUpgrade
 		}
 	}
-	return strings.Join(lines, "; "), upgrade
+	return strings.Join(lines, "; ")
 }
 
 // librariesOf are the parts for the TLS libraries a service's programs have

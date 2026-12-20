@@ -106,7 +106,6 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 			part.In = is // not for a certificate in a running container, which has its own
 		}
 	}
-	r.Fixes = fixes(subjects, r.Parts, complete)
 	if report.ReadinessFacts != nil {
 		r.Images = ImageAnswers(r.Parts, report.ReadinessFacts.Images)
 	}
@@ -201,17 +200,6 @@ func counted(parts []hostreport.PQPart, protocol string, complete bool) []hostre
 		}
 	}
 	return result
-}
-
-// fixes gathers the kinds of change the parts that are not ready need, of
-// the parts that count towards "harvest now, decrypt later" (see
-// subject.Set.HarvestNowAnswers). complete is as for overall.
-func fixes(subjects subject.Set, parts []hostreport.PQPart, complete bool) []string {
-	needed := []hostreport.PQPart{}
-	for _, answer := range subjects.HarvestNowAnswers() {
-		needed = append(needed, counted(parts, answer.Protocol, complete)...)
-	}
-	return hostreport.FixKinds(needed)
 }
 
 // stacks gives the readiness parts of a host subject or finder that is

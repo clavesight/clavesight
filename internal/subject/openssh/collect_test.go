@@ -95,8 +95,8 @@ func TestWindowsSSHClientParts(t *testing.T) {
 	// No setting gives 9.5 a post-quantum key exchange, whatever is set now.
 	for _, setting := range []string{"", "curve25519-sha256"} {
 		report.SSHClients[0].KexSetting = setting
-		if part := clientParts(report)[0]; part.Fix != hostreport.FixSoftware {
-			t.Errorf("9.5 with KexAlgorithms %q: fix %q", setting, part.Fix)
+		if part := clientParts(report)[0]; part.PostQuantum != hostreport.ReadyNo {
+			t.Errorf("9.5 with KexAlgorithms %q: %+v", setting, part)
 		}
 	}
 	report.SSHClients[0].Version, report.SSHClients[0].KexSetting = "10.0", ""

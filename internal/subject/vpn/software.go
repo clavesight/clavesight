@@ -107,13 +107,13 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 		case program.Version == "":
 			part.NotKnown("version not known")
 		case program.Name == "strongSwan" && versionBelow(program.Version, 6, 0, 0):
-			part.NotReady("strongSwan has ML-KEM only from 6.0", hostreport.FixSoftware)
+			part.NotReady("strongSwan has ML-KEM only from 6.0")
 		case program.Name == "Libreswan" && versionBelow(program.Version, 5, 4, 0):
-			part.NotReady("Libreswan has ML-KEM only from 5.4", hostreport.FixSoftware)
+			part.NotReady("Libreswan has ML-KEM only from 5.4")
 		case program.Name == "Libreswan" && versionBelow(program.Version, 5, 4, 2):
-			part.NotReady("this Libreswan lets a peer skip an additional key exchange (CVE-2026-115846, fixed in 5.4.2)", hostreport.FixSoftware)
+			part.NotReady("this Libreswan lets a peer skip an additional key exchange (CVE-2026-115846, fixed in 5.4.2)")
 		case program.Name == "Libreswan" && fips:
-			part.NotReady("in FIPS mode Libreswan refuses ML-KEM", "") // no fix: FIPS mode is wanted
+			part.NotReady("in FIPS mode Libreswan refuses ML-KEM")
 		default:
 			part.Ready("has ML-KEM")
 		}

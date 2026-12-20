@@ -51,7 +51,6 @@ var notInRecords = map[string]bool{
 	"hostreport.MachineCertificate.Why":         true,
 	"hostreport.IPsecConnection.PostQuantum":    true,
 	"hostreport.IPsecConnection.Why":            true,
-	"hostreport.IPsecConnection.Fix":            true,
 	"hostreport.WireGuardTunnel.PostQuantum":    true,
 	"hostreport.WireGuardTunnel.Why":            true,
 	"hostreport.SSHClientOverride.PostQuantum":  true,

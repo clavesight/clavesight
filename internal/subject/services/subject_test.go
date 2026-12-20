@@ -109,7 +109,9 @@ func TestCause(t *testing.T) {
 	library := func(path, answer string) hostreport.PQPart {
 		return hostreport.PQPart{Protocol: "TLS", What: "lib " + path, Path: path, PostQuantum: answer}
 	}
-	parts := []hostreport.PQPart{library("/new", hostreport.ReadyYes), library("/old", hostreport.ReadyNo)}
+	off := library("/off", "")
+	off.NotReadyBySettings("why")
+	parts := []hostreport.PQPart{library("/new", hostreport.ReadyYes), library("/old", hostreport.ReadyNo), off}
 	for _, test := range []struct {
 		name  string
 		files []string // the libraries the program has loaded
@@ -117,6 +119,7 @@ func TestCause(t *testing.T) {
 	}{
 		{"setting", []string{"/new"}, "not the library (lib /new can do ML-KEM)"},
 		{"library", []string{"/old"}, "Cause: the library (lib /old cannot"},
+		{"library's settings", []string{"/off"}, "Cause: the library's settings (lib /off does not offer"},
 		{"both", []string{"/new", "/old"}, "not all of them"},
 		{"none", nil, "was not identified"},
 	} {
@@ -156,7 +159,7 @@ func TestCauseOfJavaServer(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %+v", got)
 	}
-	if !strings.Contains(got[0].Why, "Cause: the Java installation (Java 21.0.13): X25519MLKEM768 is not in") || got[0].Fix != hostreport.FixSoftware {
+	if !strings.Contains(got[0].Why, "Cause: the Java installation (Java 21.0.13): X25519MLKEM768 is not in") {
 		t.Errorf("recognised: %+v", got[0])
 	}
 	if !strings.Contains(got[1].Why, "not all of them") {
@@ -183,7 +186,7 @@ func TestSettingLinesProgramInFolder(t *testing.T) {
 	report := &hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{
 		{Service: "HAProxy", Programs: []string{"postfix/master"}, File: "/etc/x", Line: 3, Name: "bind curves", Value: "prime256v1"},
 	}}
-	got, _ := settingLines(report, hostreport.Service{Programs: []string{"master"}})
+	got := settingLines(report, hostreport.Service{Programs: []string{"master"}})
 	if !strings.Contains(got, "bind curves at /etc/x line 3") {
 		t.Errorf("got %q", got)
 	}

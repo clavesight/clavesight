@@ -142,24 +142,6 @@ func kexAnswer(setting, version string) (string, string) {
 	return hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
 }
 
-// kexFix says what it takes for an OpenSSH that offers no post-quantum key
-// exchange to offer one: a setting, if it has one that could be named
-// (sntrup761 came in 8.5; Microsoft's build got them in 10.0), else a newer
-// version. "" if the version is not known.
-func kexFix(version string, windowsBuild bool) string {
-	major, minor := 8, 5
-	if windowsBuild {
-		major, minor = 10, 0
-	}
-	switch {
-	case !vercmp.Readable(version):
-		return ""
-	case vercmp.AtLeast(version, major, minor):
-		return hostreport.FixSettings
-	}
-	return hostreport.FixSoftware
-}
-
 // windowsKexAnswer judges Microsoft's build, which got post-quantum key
 // exchange later than other OpenSSH: 9.5, as shipped with Windows Server
 // 2025, offers none (checked with a network scan, although the program

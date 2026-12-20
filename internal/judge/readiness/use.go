@@ -81,7 +81,7 @@ func replacedParts(subjects subject.Set, replaced []hostreport.ReplacedLibrary) 
 					part.Ready("the running copy (read from the programs' memory) has ML-KEM, but its file was replaced: restart the programs using it")
 				} else {
 					// The fix is a restart, with nothing to install.
-					part.NotReady("the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk", hostreport.FixSettings)
+					part.NotReadyBySettings("the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk")
 				}
 			}
 			if u.listening() {

@@ -121,37 +121,3 @@ func everyKind() []hostreport.ServiceSetting {
 	}
 	return found
 }
-
-// A restriction is marked as needing newer software exactly when its advice
-// is to get newer software.
-func TestNeedsUpgradeAgreesWithAdvice(t *testing.T) {
-	settings := []hostreport.ServiceSetting{
-		{Service: "MySQL", Name: builtInGroups, Value: "P-256", Version: "8.4.13"},
-		{Service: "MySQL", Name: "tls_version", Value: "TLSv1.2", Version: "8.4.13"},
-	}
-	for _, version := range []string{"", "16", "18"} {
-		settings = append(settings,
-			hostreport.ServiceSetting{Service: "PostgreSQL", Name: "ssl_ecdh_curve", Value: "prime256v1", Version: version},
-			hostreport.ServiceSetting{Service: "PostgreSQL", Name: "ssl_groups", Value: "prime256v1", Version: version})
-	}
-	for _, version := range []string{"", "3.5.1", "3.8.5", "3.8.8", "3.10.1"} {
-		for _, value := range []string{"", "prime256v1"} {
-			settings = append(settings, hostreport.ServiceSetting{Service: "Postfix", Name: postfixCurves, Value: value, Version: version})
-		}
-	}
-	upgrades := 0
-	for _, s := range settings {
-		for _, r := range Restrictions(&hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{s}}) {
-			advised := strings.HasPrefix(r.Fix, "upgrade") || strings.HasPrefix(r.Fix, "use a release")
-			if r.NeedsUpgrade != advised {
-				t.Errorf("%s %s %s %q: NeedsUpgrade %v, advice %q", s.Service, s.Version, s.Name, s.Value, r.NeedsUpgrade, r.Fix)
-			}
-			if r.NeedsUpgrade {
-				upgrades++
-			}
-		}
-	}
-	if upgrades < 3 {
-		t.Errorf("only %d of the settings need newer software: the test no longer covers them", upgrades)
-	}
-}

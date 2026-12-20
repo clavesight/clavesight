@@ -15,17 +15,16 @@ func TestSoftwareParts(t *testing.T) {
 	tests := []struct {
 		name, version, answer string
 		fips                  bool
-		fix                   string
 	}{
-		{"strongSwan", "5.9.14", hostreport.ReadyNo, false, hostreport.FixSoftware},
-		{"strongSwan", "6.0.0", hostreport.ReadyYes, false, ""},
-		{"strongSwan", "6.0.6", hostreport.ReadyYes, true, ""}, // strongSwan accepts ML-KEM in FIPS mode
-		{"strongSwan", "", hostreport.ReadyUnknown, false, ""},
-		{"Libreswan", "4.12", hostreport.ReadyNo, false, hostreport.FixSoftware},
-		{"Libreswan", "5.4.1", hostreport.ReadyNo, false, hostreport.FixSoftware},
-		{"Libreswan", "5.4.2", hostreport.ReadyYes, false, ""},
-		{"Libreswan", "5.4.2", hostreport.ReadyNo, true, ""}, // FIPS mode is wanted: no fix to offer
-		{"Libreswan", "", hostreport.ReadyUnknown, false, ""},
+		{"strongSwan", "5.9.14", hostreport.ReadyNo, false},
+		{"strongSwan", "6.0.0", hostreport.ReadyYes, false},
+		{"strongSwan", "6.0.6", hostreport.ReadyYes, true}, // strongSwan accepts ML-KEM in FIPS mode
+		{"strongSwan", "", hostreport.ReadyUnknown, false},
+		{"Libreswan", "4.12", hostreport.ReadyNo, false},
+		{"Libreswan", "5.4.1", hostreport.ReadyNo, false},
+		{"Libreswan", "5.4.2", hostreport.ReadyYes, false},
+		{"Libreswan", "5.4.2", hostreport.ReadyNo, true}, // FIPS mode rules it out
+		{"Libreswan", "", hostreport.ReadyUnknown, false},
 	}
 	for _, test := range tests {
 		mode := sysconfig.FIPSOff
@@ -38,8 +37,8 @@ func TestSoftwareParts(t *testing.T) {
 			t.Fatalf("%s %s: %d parts", test.name, test.version, len(parts))
 		}
 		part := parts[0]
-		if part.Protocol != "VPN" || part.PostQuantum != test.answer || part.Fix != test.fix || part.File != "/usr/lib/ipsec/x" {
-			t.Errorf("%s %s (FIPS %v): %+v, want %s fixed by %q", test.name, test.version, test.fips, part, test.answer, test.fix)
+		if part.Protocol != "VPN" || part.PostQuantum != test.answer || part.File != "/usr/lib/ipsec/x" {
+			t.Errorf("%s %s (FIPS %v): %+v, want %s", test.name, test.version, test.fips, part, test.answer)
 		}
 	}
 }

@@ -81,11 +81,11 @@ func diskParts(d *hostreport.DiskEncryption) []hostreport.PQPart {
 		}
 		switch {
 		case v.Unprotected:
-			part.NotReady("protection is switched off, so the key is on the disk for anyone to read", "")
+			part.NotReady("protection is switched off, so the key is on the disk for anyone to read")
 		case v.Unread != "":
 			part.NotKnown(v.Unread)
 		case len(exposed) > 0:
-			part.NotReady("can be unlocked using public-key cryptography: "+strings.Join(exposed, ", "), "")
+			part.NotReady("can be unlocked using public-key cryptography: " + strings.Join(exposed, ", "))
 		case len(unknown) > 0:
 			part.NotKnown(strings.Join(unknown, "; "))
 		default:

@@ -45,11 +45,10 @@ type IPsecConnection struct {
 	// KeyExchange are the key exchanges the proposals name, classified, as
 	// a network scan of IKE reports them (with their IANA number).
 	KeyExchange []ikereport.AlgorithmReport `json:"key_exchange"`
-	// PostQuantum, Why and Fix (as PQPart.Fix) are worked out from the
+	// PostQuantum and Why are worked out from the
 	// fields above, and records leave them out (Report.Facts).
 	PostQuantum string `json:"post_quantum,omitempty"` // "yes", "no"
 	Why         string `json:"why,omitempty"`
-	Fix         string `json:"fix,omitempty"`
 }
 
 // WireGuardTunnel is one WireGuard tunnel.

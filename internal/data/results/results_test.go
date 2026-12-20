@@ -497,3 +497,27 @@ func TestDecodeRecord(t *testing.T) {
 		}
 	}
 }
+
+// v0.6.0 and v0.6.1 saved what it would take to make an IPsec connection
+// ready. The field is gone, and finding it does not mean the file is a newer
+// one's; a field this version has never had still does, wherever it comes.
+func TestRetiredFields(t *testing.T) {
+	const old = `{"record":"host","format":3,"host_report":{"vpn":{"ipsec":[{"software":"strongSwan","name":"office","fix":"settings","proposals":"aes256"}]}}}`
+	for _, test := range []struct{ line, warning string }{
+		{old, ""},
+		{strings.Replace(old, `"aes256"`, `"aes256","brand_new":1`, 1), "brand_new"},
+	} {
+		path := filepath.Join(t.TempDir(), "old.jsonl")
+		if err := os.WriteFile(path, []byte(test.line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		records, warnings, err := Read(path)
+		if err != nil || len(records) != 1 || records[0].Host.VPN.IPsec[0].Proposals != "aes256" {
+			t.Fatalf("got %+v, %v, %v", records, warnings, err)
+		}
+		got := strings.Join(warnings, "; ")
+		if (test.warning == "") != (got == "") || !strings.Contains(got, test.warning) {
+			t.Errorf("warnings %q, want one naming %q", got, test.warning)
+		}
+	}
+}

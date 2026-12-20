@@ -146,31 +146,3 @@ func TestQUICScannedTwiceHasOneLine(t *testing.T) {
 		t.Errorf("%d lines, want 3 when the separate scan is of another site", count)
 	}
 }
-
-// A machine says what it takes to fix it (in CSV and JSON), from the parts
-// that count towards its answer.
-func TestFixes(t *testing.T) {
-	part := func(answer, fix, use string) hostreport.PQPart {
-		return hostreport.PQPart{Protocol: "TLS", What: "library", PostQuantum: answer, Why: "why", Fix: fix, Use: use}
-	}
-	for _, test := range []struct {
-		name  string
-		parts []hostreport.PQPart
-		want  string
-	}{
-		{"setting", []hostreport.PQPart{part(Yes, "", ""), part(No, hostreport.FixSettings, "")}, "settings changes only"},
-		{"upgrade", []hostreport.PQPart{part(No, hostreport.FixSoftware, "")}, "newer software"},
-		{"both", []hostreport.PQPart{part(No, hostreport.FixSoftware, ""), part(No, hostreport.FixSettings, "")}, "settings changes and newer software"},
-		{"partly told", []hostreport.PQPart{part(No, hostreport.FixSettings, ""), part(No, "", "")}, "settings changes, and more that cannot be told"},
-		{"not told", []hostreport.PQPart{part(No, "", "")}, "cannot be told"},
-		{"ready", []hostreport.PQPart{part(Yes, "", "")}, ""},
-	} {
-		report := &hostreport.Report{Machine: hostreport.Machine{HostName: "box"}}
-		report.PQReadiness = &hostreport.PQReadiness{TLS: No, Parts: test.parts, Fixes: hostreport.FixKinds(test.parts)}
-		got := Build(list.All(), nil, nil, []results.Record{{Kind: results.KindHost, MachineID: "one", Host: report}}, nil, "r")
-		machine := got.Machines[0]
-		if fix := hostreport.FixText(machine.Fixes); fix != test.want {
-			t.Errorf("%s: %q, want %q", test.name, fix, test.want)
-		}
-	}
-}

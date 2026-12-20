@@ -241,8 +241,8 @@ func TestReadinessGnuTLSWithoutPolicy(t *testing.T) {
 	report.PQReadiness = Assess(list.All(), report)
 	r := report.PQReadiness
 	want := "GnuTLS 3.8.14=no; GnuTLS 3.8.14 (bundled copy)=unknown"
-	if got := answers(r); got != want || r.Parts[0].Fix != hostreport.FixSettings {
-		t.Errorf("got %s (fix %q), want %s", got, r.Parts[0].Fix, want)
+	if got := answers(r); got != want || !r.Parts[0].BySettings {
+		t.Errorf("got %s (by settings %v), want %s", got, r.Parts[0].BySettings, want)
 	}
 }
 
