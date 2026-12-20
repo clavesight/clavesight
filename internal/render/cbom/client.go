@@ -1,7 +1,7 @@
 package cbom
 
 // This file builds a CBOM from a client report, from listening mode
-// (clavesight -listen). It is laid out like the server CBOM (see
+// (clavesight listen). It is laid out like the server CBOM (see
 // build.go): one protocol component per TLS version the client offered,
 // or one for SSH, pointing by bom-ref at the algorithm components it
 // offered. Clients have no certificates or keys to list.

@@ -14,7 +14,7 @@ func (madeUpUDP) Name() string        { return "tinc" }
 func (madeUpUDP) UDPPorts() []string  { return []string{"655"} }
 func (madeUpUDP) ClientsName() string { return "tinc" }
 
-// TestAddedProtocolIsOffered: a protocol in the list is offered by -protocol
+// TestAddedProtocolIsOffered: a protocol in the list is offered by --protocol
 // and chosen by its port without a change to this package.
 func TestAddedProtocolIsOffered(t *testing.T) {
 	old := subjects
@@ -22,7 +22,7 @@ func TestAddedProtocolIsOffered(t *testing.T) {
 	subjects.Clients = append(slices.Clone(old.Clients), subject.Client(madeUpUDP{}))
 
 	if !slices.Contains(AllProtocols(), "tinc") {
-		t.Errorf("-protocol does not offer it: %v", AllProtocols())
+		t.Errorf("--protocol does not offer it: %v", AllProtocols())
 	}
 	if !UsesUDP(ProtocolAuto, "655") || !UsesUDP("tinc", "1234") || UsesUDP("ssh", "655") {
 		t.Error("it is not chosen by its name and port alone")

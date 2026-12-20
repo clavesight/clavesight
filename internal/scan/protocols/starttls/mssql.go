@@ -19,7 +19,7 @@ package starttls
 //
 // This is TDS 7.x, which every SQL Server version uses by default. SQL
 // Server 2022 can also be set to "strict" encryption (TDS 8.0), which
-// starts with TLS straight away; scan those with -protocol tls.
+// starts with TLS straight away; scan those with --protocol tls.
 
 import (
 	"bufio"

@@ -93,7 +93,7 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 // listen runs listening mode: it waits for clients on address and prints
 // a report (or, without --format, a summary line) on each one as soon as
 // it is ready, in the chosen format, and saves each to dest. With
-// --format json or cbom each client gets its own JSON document; with -compact
+// --format json or cbom each client gets its own JSON document; with --compact
 // that is one line per client (JSON Lines). With html or markdown and
 // more than one client (--count other than 1), the reports are kept and
 // printed together as one page or document when the last client is done,

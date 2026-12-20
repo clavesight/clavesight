@@ -1,6 +1,6 @@
 package output
 
-// These tests check the readiness report (-from) in text and Markdown.
+// These tests check the readiness report (clavesight report) in text and Markdown.
 
 import (
 	"regexp"
@@ -73,7 +73,7 @@ func TestReadinessEmpty(t *testing.T) {
 	var out strings.Builder
 	_ = WriteReadinessText(list.All(), &out, &estate.Report{Source: "empty.jsonl"})
 	text := out.String()
-	for _, want := range []string{"SERVERS\n-------\n  Every server", "(none found)", "No server scans in the results file.", "Run \"clavesight host -save ...\""} {
+	for _, want := range []string{"SERVERS\n-------\n  Every server", "(none found)", "No server scans in the results file.", "Run \"clavesight host\""} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the text lacks %q:\n%s", want, text)
 		}

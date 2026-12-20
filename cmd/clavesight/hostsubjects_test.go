@@ -216,7 +216,7 @@ func TestHostSubjectsReachEveryReport(t *testing.T) {
 		t.Run(sample.subject, func(t *testing.T) {
 			report := emptyHost()
 			sample.fill(report)
-			// Judge and assess first, as a scan and -from do.
+			// Judge and assess first, as a scan and clavesight report do.
 			report.PQReadiness = readiness.Assess(list.All(), report)
 			report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 			bare := emptyHost()

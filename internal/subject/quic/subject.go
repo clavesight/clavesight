@@ -1,7 +1,7 @@
 package quic
 
 // This file makes QUIC a carrier (see package subject): it says how QUIC is
-// found with -protocol and scanned. The scan itself is in scan.go. QUIC has
+// found with --protocol and scanned. The scan itself is in scan.go. QUIC has
 // no part of the report of its own, because the report it gives is a TLS
 // one: the TLS subject judges, summarises and draws it.
 
@@ -17,7 +17,7 @@ type Carrier struct{}
 
 var _ subject.Carrier = Carrier{}
 
-// Protocol is the name given with -protocol, which the report keeps.
+// Protocol is the name given with --protocol, which the report keeps.
 func (Carrier) Protocol() string { return netreport.ProtocolQUIC }
 
 // Service is a general name: Scan replaces it with what actually answered.

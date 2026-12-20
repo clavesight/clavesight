@@ -44,7 +44,7 @@ func (set Set) Standalone(report *netreport.Server) []Server {
 }
 
 // Scannable gives the network subject that scans the protocol with this
-// name (-protocol), or nil if there is none.
+// name (--protocol), or nil if there is none.
 func (set Set) Scannable(protocol string) Scannable {
 	for _, s := range set.Servers {
 		if scannable, ok := s.(Scannable); ok && scannable.Protocol() == protocol {
@@ -100,7 +100,7 @@ func (set Set) Scannables() []Scannable {
 }
 
 // Carrier gives the carrier that scans the protocol with this name
-// (-protocol), or nil if there is none.
+// (--protocol), or nil if there is none.
 func (set Set) Carrier(protocol string) Carrier {
 	for _, c := range set.Carriers {
 		if c.Protocol() == protocol {

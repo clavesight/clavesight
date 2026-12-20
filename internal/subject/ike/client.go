@@ -2,7 +2,7 @@ package ike
 
 // This file is the client side of the IKE scanner: it reads the first
 // message an IPsec VPN client (an IKE "initiator") sends when it connects
-// to clavesight in listening mode (clavesight -listen ... -protocol ike),
+// to clavesight in listening mode (clavesight listen ... --protocol ike),
 // and describes what it offers.
 //
 // As with TLS and SSH, the client lists everything in its first message:

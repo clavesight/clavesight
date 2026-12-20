@@ -42,7 +42,7 @@ func connectClients(address string, count int) {
 }
 
 // Listening mode, from the socket to what is printed and saved. Without
-// -report, one client gets the summary a scan of one server gets, and each of
+// --format, one client gets the summary a scan of one server gets, and each of
 // several gets a line; with it, several make one page.
 func TestListenCommand(t *testing.T) {
 	for _, c := range []struct {

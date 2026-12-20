@@ -6,7 +6,7 @@
 // web site or SSL VPN portal often sends its visitors on to another server
 // (for example vpn.example.com to gw2.example.com), and that server may
 // offer different cryptography. The scanner package uses this check to
-// report where the redirect points, and, with -follow-redirects, to scan
+// report where the redirect points, and, with --follow-redirects, to scan
 // that server too.
 //
 // The request is "GET /" over HTTP/1.1. The redirect itself is never

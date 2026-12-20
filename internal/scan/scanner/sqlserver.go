@@ -79,7 +79,7 @@ func scanSQLServer(report *netreport.Server, template *tlsscan.Scanner, pol *pol
 
 // firstProblem returns the first useful problem in a report as
 // " (problem)", or "" if there is none, to explain a refusal in a note.
-// The general "did not accept any TLS handshake ... choose -protocol"
+// The general "did not accept any TLS handshake ... choose --protocol"
 // problem is skipped: the note already says that, and the advice does not
 // apply here.
 func firstProblem(report *tlsreport.Report) string {

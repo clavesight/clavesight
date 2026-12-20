@@ -12,7 +12,7 @@
 //     installed: /etc/machine-id on Linux, the MachineGuid registry value
 //     on Windows, the IOPlatformUUID on macOS. It survives reboots and
 //     hardware changes. (Virtual machines cloned without being
-//     "generalised" share it; use -machine for those.)
+//     "generalised" share it; use --machine for those.)
 //  2. If that cannot be read: the lowest hardware (MAC) address of the
 //     machine's network cards, leaving out loopback, virtual and randomised
 //     addresses (those marked "locally administered"). This changes if
@@ -24,7 +24,7 @@
 // hardware addresses. (systemd's documentation asks for the same with
 // /etc/machine-id.)
 //
-// The -machine option replaces all of this with a name you choose.
+// The --machine option replaces all of this with a name you choose.
 
 package machineid
 
@@ -41,7 +41,7 @@ import (
 )
 
 // ThisMachine works out the identity of the machine clavesight is running
-// on. If chosen is not empty (the -machine option), it is used as both the
+// on. If chosen is not empty (the --machine option), it is used as both the
 // name and the ID instead.
 func ThisMachine(chosen string) results.Origin {
 	if chosen = strings.TrimSpace(chosen); chosen != "" {

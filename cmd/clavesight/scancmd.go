@@ -114,7 +114,7 @@ func (o *scanOptions) run(command *cobra.Command, args []string) error {
 }
 
 // sharedScanOptions are the settings every server is scanned with (a line of
-// -targets may change some of them).
+// --targets may change some of them).
 func sharedScanOptions(o *scanOptions, securityPolicy *policy.Policy) (scanner.Options, error) {
 	var openVPNKey *openvpn.Key
 	if o.openVPNKeyFile != "" {

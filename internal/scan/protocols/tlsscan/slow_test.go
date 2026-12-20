@@ -74,8 +74,8 @@ func TestScanSilentServer(t *testing.T) {
 	if time.Since(started) > 8*time.Second {
 		t.Errorf("took %v", time.Since(started))
 	}
-	if !strings.Contains(strings.Join(report.Problems, "\n"), "-timeout") {
-		t.Errorf("problems %v, want a suggestion of -timeout", report.Problems)
+	if !strings.Contains(strings.Join(report.Problems, "\n"), "--timeout") {
+		t.Errorf("problems %v, want a suggestion of --timeout", report.Problems)
 	}
 }
 

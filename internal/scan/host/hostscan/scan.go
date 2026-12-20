@@ -29,7 +29,7 @@ type Options struct {
 	Policy *policy.Policy
 
 	// MachineName, if not empty, replaces the machine's host name (the
-	// -machine option). MachineID and MachineIDSource are the machine's
+	// --machine option). MachineID and MachineIDSource are the machine's
 	// identity as worked out by machineid.ThisMachine, so the report and
 	// the results file agree.
 	MachineName     string
@@ -38,16 +38,16 @@ type Options struct {
 
 	// The disk search walks the machine for bundled libraries, Go
 	// programs, Java installations and libraries inside Java archives.
-	// SearchPaths (-search-path), if given, are the only folders searched;
-	// SkipPaths (-skip-path) are left out.
+	// SearchPaths (--search-path), if given, are the only folders searched;
+	// SkipPaths (--skip-path) are left out.
 	SearchPaths []string
 	SkipPaths   []string
 
-	// IncludeCaches (-include-caches) searches caches too, which the disk
+	// IncludeCaches (--include-caches) searches caches too, which the disk
 	// search otherwise leaves out (disksearch/cache.go).
 	IncludeCaches bool
 
-	// ProbeServices (-probe-services) connects to the services listening on
+	// ProbeServices (--probe-services) connects to the services listening on
 	// this machine, to see what they accept (services.go).
 	ProbeServices bool
 

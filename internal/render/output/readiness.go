@@ -1,7 +1,7 @@
 package output
 
 // This file writes the post-quantum readiness report of a whole
-// environment (clavesight -from results.jsonl) as plain text or Markdown,
+// environment (clavesight report results.jsonl) as plain text or Markdown,
 // with the same layout helpers as every other report. The report itself is
 // built by package estate (estate.Build). The web page with its site filter
 // (readiness_html.go) and the CSV (readiness_csv.go) are laid out
@@ -78,7 +78,7 @@ func writeReadiness(text *document, report *estate.Report) {
 	explain(text, "Every machine scanned with \"clavesight host\": can its TLS and SSH software use post-quantum key exchange?")
 	if len(report.Machines) == 0 {
 		note(text, "(none found)")
-		note(text, "Run \"clavesight host -save ...\" on each machine to see why its servers are not ready.")
+		note(text, "Run \"clavesight host\" on each machine to see why its servers are not ready.")
 	}
 	for _, item := range report.Machines {
 		writeReadinessMachine(text, item, report.Answers)
@@ -182,7 +182,7 @@ func firstFewCertificates(lines []string) []string {
 		return lines
 	}
 	kept := slices.Clone(lines[:maxCertificateLines])
-	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with -report csv, html or json)", len(lines)-maxCertificateLines))
+	return append(kept, fmt.Sprintf("... and %d more certificates (all are listed with --format csv, html or json)", len(lines)-maxCertificateLines))
 }
 
 // shortenedReasons leaves out all but the first few of a kind the finders
@@ -214,7 +214,7 @@ func shortenCrowd(reasons []string, crowded subject.Crowded) []string {
 		kept = append(kept, reason)
 	}
 	if more := count - limit; more > 0 {
-		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more %s (all are listed with -report csv, html or json)", more, plural))
+		kept = slices.Insert(kept, after, fmt.Sprintf("... and %d more %s (all are listed with --format csv, html or json)", more, plural))
 	}
 	return kept
 }

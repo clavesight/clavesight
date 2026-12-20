@@ -50,8 +50,8 @@ func TestHTTP3NotScanned(t *testing.T) {
 		options Options
 		note    string
 	}{
-		{`h3=":443"`, Options{Host: "www.example.com", Port: "443", QUICCheck: QUICCheckOff}, "-quic-check off"},
-		{`h3="quic.example.com:443"`, Options{Host: "www.example.com", Port: "443"}, "use -follow-redirects"},
+		{`h3=":443"`, Options{Host: "www.example.com", Port: "443", QUICCheck: QUICCheckOff}, "--quic-check off"},
+		{`h3="quic.example.com:443"`, Options{Host: "www.example.com", Port: "443"}, "use --follow-redirects"},
 		{`h3="quic.example.net:443"`, Options{Host: "www.example.com", Port: "443", FollowRedirects: true}, "outside the domain example.com"},
 		{`h3="nonsense"`, Options{Host: "www.example.com", Port: "443"}, "could not be read"},
 	}
@@ -98,7 +98,7 @@ func startQUICServer(t *testing.T, accepted []tls.CurveID) string {
 
 // TestHTTP3Scanned: a web server that advertises HTTP/3 on this machine
 // has its QUIC service scanned as part of the same scan, and with
-// -quic-check off it is not.
+// --quic-check off it is not.
 func TestHTTP3Scanned(t *testing.T) {
 	quicPort := startQUICServer(t, []tls.CurveID{tls.CurveP256})
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -134,7 +134,7 @@ func TestHTTP3Scanned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.QUICScan != nil || !strings.Contains(report.HTTPS.HTTP3Note, "-quic-check off") {
-		t.Errorf("with -quic-check off: scanned %v, note %q", report.QUICScan != nil, report.HTTPS.HTTP3Note)
+	if report.QUICScan != nil || !strings.Contains(report.HTTPS.HTTP3Note, "--quic-check off") {
+		t.Errorf("with --quic-check off: scanned %v, note %q", report.QUICScan != nil, report.HTTPS.HTTP3Note)
 	}
 }

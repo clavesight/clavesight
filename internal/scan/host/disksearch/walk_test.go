@@ -46,7 +46,7 @@ func TestWalk(t *testing.T) {
 	if strings.Join(visited, " ") != "/opt/app/bin/tool" {
 		t.Errorf("with folders left out: %v", visited)
 	}
-	if got := strings.Join(summary.Skipped, "; "); !strings.Contains(got, "/home (left out with -skip-path)") {
+	if got := strings.Join(summary.Skipped, "; "); !strings.Contains(got, "/home (left out with --skip-path)") {
 		t.Errorf("skipped: %s", got)
 	}
 
@@ -79,7 +79,7 @@ func TestWalkLeavesOutCaches(t *testing.T) {
 	if got := strings.Join(visited, " "); got != "/home/user/bin/tool /home/user/go/bin/gopls" {
 		t.Errorf("visited %s", got)
 	}
-	want := "/home/user/.cache (a cache: -include-caches searches it); /home/user/go/pkg/mod (Go's module cache: -include-caches searches it)"
+	want := "/home/user/.cache (a cache: --include-caches searches it); /home/user/go/pkg/mod (Go's module cache: --include-caches searches it)"
 	if got := strings.Join(summary.Skipped, "; "); got != want {
 		t.Errorf("skipped %s", got)
 	}
@@ -87,6 +87,6 @@ func TestWalkLeavesOutCaches(t *testing.T) {
 	visited = nil
 	Walk(root, []string{"/home"}, nil, true, func(path string, entry fs.DirEntry) { visited = append(visited, path) })
 	if len(visited) != 4 {
-		t.Errorf("with -include-caches: %v", visited)
+		t.Errorf("with --include-caches: %v", visited)
 	}
 }

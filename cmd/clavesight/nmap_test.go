@@ -98,7 +98,7 @@ func TestParseNmapXMLMistakes(t *testing.T) {
 	}
 }
 
-// TestTargetsRefusesNmapXML: -targets no longer scans nmap's output
+// TestTargetsRefusesNmapXML: --targets no longer scans nmap's output
 // directly, and says what to do instead.
 func TestTargetsRefusesNmapXML(t *testing.T) {
 	for _, input := range []string{nmapSample, byteOrderMark + "\n  " + nmapSample, "<html>"} {

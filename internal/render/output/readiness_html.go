@@ -107,7 +107,7 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 			{"Servers", "Server", "Service", "No server scans in the results file.", report.Servers, estate.CountItems(report.Servers), "S"},
 			{"Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not ready.", report.Machines, estate.CountItems(report.Machines), "M"},
 			{"Container images", "Image", "Machine", "No container images found by the host scans.", report.Images, estate.CountItems(report.Images), "I"},
-			{"Clients", "Client", "Protocol", "No clients in the results file (listening mode, -listen, records them).", report.Clients, estate.CountItems(report.Clients), "C"},
+			{"Clients", "Client", "Protocol", "No clients in the results file (clavesight listen records them).", report.Clients, estate.CountItems(report.Clients), "C"},
 		},
 	})
 	if err != nil {

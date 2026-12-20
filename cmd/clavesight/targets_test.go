@@ -233,7 +233,7 @@ func TestParseTimeoutAndRedirectCheckMistakes(t *testing.T) {
 	}
 }
 
-// quic-check= on a line overrides -quic-check for that target only, and
+// quic-check= on a line overrides --quic-check for that target only, and
 // takes only on or off.
 func TestParseQUICCheck(t *testing.T) {
 	list := "www.example.com 443 quic-check=off\nshop.example.com 443\n"

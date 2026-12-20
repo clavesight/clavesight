@@ -122,7 +122,7 @@ func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
 // listing them again here only repeated them (the user's choice,
 // 2026-12-11), so the section is written only when something is left: a
 // kind of finding added later, until its section shows it. The full list
-// is in the JSON report and the readiness report made with -from.
+// is in the JSON report and the readiness report made by clavesight report.
 // NOT COVERED BY POLICY follows in the same way.
 func writeOtherFindings(text *document, report *hostreport.Report) {
 	other := func(lines []string) []string {

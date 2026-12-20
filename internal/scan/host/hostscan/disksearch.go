@@ -41,7 +41,7 @@ import (
 func collectDisk(report *hostreport.Report, found *collection, root string, starts, exclude []string, includeCaches, wholeDisk bool, progress Progress) {
 	for _, path := range exclude {
 		if _, err := os.Stat(inRoot(root, path)); errors.Is(err, fs.ErrNotExist) {
-			report.Notes = append(report.Notes, "-skip-path: "+path+" does not exist on this machine.")
+			report.Notes = append(report.Notes, "--skip-path: "+path+" does not exist on this machine.")
 		}
 	}
 

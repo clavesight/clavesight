@@ -28,7 +28,7 @@ var (
 
 // chooseFormat gives the format asked for with --format (text if typed is
 // empty), checking that it is one of allowed. what names the kind of report
-// in a mistake's message, such as "a scan or -listen".
+// in a mistake's message, such as "a scan".
 func chooseFormat(typed, what string, allowed []string) (string, error) {
 	// Capitals are allowed ("--format JSON"), as format names are often
 	// written that way.

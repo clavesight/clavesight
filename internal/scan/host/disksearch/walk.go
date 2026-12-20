@@ -9,10 +9,10 @@
 //   - on Windows, drives other than fixed local disks, the WinSxS
 //     store of Windows' own component copies, and Windows.old (the
 //     previous system kept after an upgrade);
-//   - caches, unless the user asks for them (-include-caches): files a
+//   - caches, unless the user asks for them (--include-caches): files a
 //     program keeps to save time, which are not installed software
 //     (cache.go);
-//   - whatever the user asks to leave out (-skip-path), such as a file
+//   - whatever the user asks to leave out (--skip-path), such as a file
 //     server's storage area.
 //
 // On Linux the file system types come from /proc/self/mountinfo
@@ -65,7 +65,7 @@ func Walk(root string, starts, exclude []string, includeCaches bool, visit Visit
 
 	for _, start := range starts {
 		if parent, inside := excludedParent(excluded, start); inside {
-			summary.Skipped = append(summary.Skipped, start+" (inside "+parent+", left out with -skip-path)")
+			summary.Skipped = append(summary.Skipped, start+" (inside "+parent+", left out with --skip-path)")
 			continue
 		}
 		summary.Started = append(summary.Started, start)
@@ -83,7 +83,7 @@ func Walk(root string, starts, exclude []string, includeCaches bool, visit Visit
 			if excluded[comparable(path)] {
 				if !skipped[path] {
 					skipped[path] = true
-					summary.Skipped = append(summary.Skipped, path+" (left out with -skip-path)")
+					summary.Skipped = append(summary.Skipped, path+" (left out with --skip-path)")
 				}
 				if entry.IsDir() {
 					return fs.SkipDir

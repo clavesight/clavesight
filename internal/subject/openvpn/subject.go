@@ -16,7 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-// Name is the name given with -protocol.
+// Name is the name given with --protocol.
 const Name = "openvpn"
 
 // port is OpenVPN's registered port.

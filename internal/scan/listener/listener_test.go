@@ -157,7 +157,7 @@ func TestServeRejectsOtherProtocols(t *testing.T) {
 // (starttls.Negotiate, tested against real servers) for each protocol, and
 // checks that the listener plays the server and reads the ClientHello.
 // Protocols whose clients speak first are detected automatically; the
-// others are given with Protocol, as -protocol would.
+// others are given with Protocol, as --protocol would.
 func TestServeSTARTTLSClients(t *testing.T) {
 	detectionWait = 200 * time.Millisecond
 	detectedFromBytes := map[string]bool{

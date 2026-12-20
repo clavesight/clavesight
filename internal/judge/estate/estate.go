@@ -188,7 +188,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 	}
 
 	for _, record := range servers {
-		// A server that redirected to another (-follow-redirects) has the
+		// A server that redirected to another (--follow-redirects) has the
 		// other's scan inside its report, and a web server the scan of the
 		// QUIC (HTTP/3) service it advertised: each gets its own line, so
 		// the readiness report shows which of them needs work.

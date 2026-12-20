@@ -158,7 +158,7 @@ func TestServerProtocolsReachEveryReport(t *testing.T) {
 			// CBOM.
 			checkMarker(t, "CBOM", sample.marker, asJSON(t, cbom.Build(list.All(), emptyServer())), asJSON(t, cbom.Build(list.All(), report)))
 
-			// Judging it (as -check-policy does) gives it a verdict.
+			// Judging it (as policy check does) gives it a verdict.
 			policy.Default(list.All()).JudgeSavedServer(report)
 			if !strings.Contains(asJSON(t, report.Verdicts), `classification":"`) {
 				t.Error("JudgeSavedServer: nothing was judged")

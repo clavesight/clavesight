@@ -6,7 +6,7 @@ package main
 //
 // results/testdata holds one small file from each release (see the README
 // there). These tests read every one with today's code, in every format
-// -from offers, and check the answers. A file with no expected answers here
+// clavesight report offers, and check the answers. A file with no expected answers here
 // fails the test, so a new release's file cannot be added without saying
 // what it must give.
 //
@@ -114,7 +114,7 @@ func TestOldResultsFiles(t *testing.T) {
 }
 
 // checkOldFile reads one release's file and checks the readiness answers,
-// then that every -from format can be written from it.
+// then that every format of clavesight report can be written from it.
 func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 	records, warnings, err := results.Read(path)
 	if err != nil || len(warnings) > 0 {
@@ -126,7 +126,7 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 		}
 	}
 	servers, clients, hosts, failed := results.Latest(records)
-	judgeRecords(servers, clients, hosts, policy.Default(list.All())) // as -from does
+	judgeRecords(servers, clients, hosts, policy.Default(list.All())) // as clavesight report does
 	report := estate.Build(list.All(), servers, clients, hosts, failed, path)
 
 	checkAnswers(t, "server", report.Servers, want.servers)
@@ -261,7 +261,7 @@ func TestFromJudgesEveryRecord(t *testing.T) {
 	}
 }
 
-// TestFromOneResult checks "-from file -target name" on every release
+// TestFromOneResult checks "report file --name name" on every release
 // file: each server, client and machine in it can be asked for by name, in
 // every format a scan has, and the answer is well formed and names it.
 func TestFromOneResult(t *testing.T) {

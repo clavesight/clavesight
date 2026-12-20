@@ -3,7 +3,7 @@
 // libraries say what the machine's software can do; a service can still
 // switch post-quantum key exchange off, and only asking it shows that.
 //
-// It is filled only when asked for (-probe-services): the host scan connects
+// It is filled only when asked for (--probe-services): the host scan connects
 // to the ports this package chooses (targets.go; hostscan/services.go).
 // Here the results are turned into readiness parts, each saying what stops a
 // service that is not ready, judged by the policy, and drawn.
