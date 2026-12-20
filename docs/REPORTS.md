@@ -388,21 +388,14 @@ them, as do all answers from version 0.4.0 or earlier.
 
 ### What it takes to fix
 
-Each machine or container image that is not ready, or partly, says what it
-takes ("To fix"; `fix` in CSV, `fixes` in JSON). The report also counts the
-machines that need only settings changed.
-
-| To fix | Meaning |
-| --- | --- |
-| settings changes only | the software can do it but is set not to, or needs a restart after an update |
-| newer software | the library or program has no post-quantum key exchange |
-| settings changes and newer software | some parts need one, some the other |
-| cannot be told | for example, a service refused ML-KEM although its library has it |
-
 Each reason ends with `[needs a settings change]` or `[needs newer software]`
-where known. Test a change before you rely on it, and restart the services it
-affects. Servers and clients seen over the network have no "To fix"; look at
-the machine they run on.
+where known. "Needs a settings change" means that the software can do it but is
+set not to, or needs a restart after an update. Test a change before you rely on
+it, and restart the services it affects.
+
+Servers and clients seen over the network have no such note: look at the machine
+they run on. For scripts, CSV (`fix`) and JSON (`fixes`) also give the kinds of
+change for each machine and container image.
 
 ### Finding your way around
 

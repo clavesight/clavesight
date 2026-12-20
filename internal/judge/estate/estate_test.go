@@ -147,8 +147,8 @@ func TestQUICScannedTwiceHasOneLine(t *testing.T) {
 	}
 }
 
-// A machine says what it takes to fix it, from the parts that count towards
-// its answer, and the report counts those that need only settings changed.
+// A machine says what it takes to fix it (in CSV and JSON), from the parts
+// that count towards its answer.
 func TestFixes(t *testing.T) {
 	part := func(answer, fix, use string) hostreport.PQPart {
 		return hostreport.PQPart{Protocol: "TLS", What: "library", PostQuantum: answer, Why: "why", Fix: fix, Use: use}
@@ -171,9 +171,6 @@ func TestFixes(t *testing.T) {
 		machine := got.Machines[0]
 		if fix := hostreport.FixText(machine.Fixes); fix != test.want {
 			t.Errorf("%s: %q, want %q", test.name, fix, test.want)
-		}
-		if only := SettingsOnly(got.Machines); (only == 1) != (test.name == "setting") {
-			t.Errorf("%s: counted %d as settings only", test.name, only)
 		}
 	}
 }

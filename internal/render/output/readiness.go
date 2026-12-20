@@ -65,9 +65,6 @@ func writeReadiness(text *document, report *estate.Report) {
 	if none := estate.CountItems(report.Machines).None; none > 0 {
 		noteAt(text, 0, fmt.Sprintf("Machines with no TLS or SSH software found: %d.", none))
 	}
-	if only := estate.SettingsOnly(report.Machines); only > 0 {
-		noteAt(text, 0, fmt.Sprintf("Machines that need only settings changed, with no newer software: %d.", only))
-	}
 
 	heading(text, "SERVERS")
 	explain(text, "Every server in the results file: can a client use post-quantum key exchange with it?")
@@ -144,9 +141,6 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 	}
 	subheading(text, name)
 	rows := [][]string{{"Post-quantum:", answerText(item.Answer)}}
-	if fix := hostreport.FixText(item.Fixes); fix != "" {
-		rows = append(rows, []string{"To fix:", fix})
-	}
 	if item.TLS != "" {
 		rows = append(rows, []string{"TLS:", answerText(item.TLS)}, []string{"SSH:", answerText(item.SSH)})
 	}

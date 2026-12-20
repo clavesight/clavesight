@@ -146,18 +146,6 @@ func CountItems(items []Item) Count {
 	return count
 }
 
-// SettingsOnly counts the items that changes of settings would make ready,
-// with no newer software.
-func SettingsOnly(items []Item) int {
-	count := 0
-	for _, item := range items {
-		if slices.Equal(item.Fixes, []string{hostreport.FixSettings}) {
-			count++
-		}
-	}
-	return count
-}
-
 // fixNote ends the reason for a part that is not ready with what it takes to
 // change that, where known.
 func fixNote(part hostreport.PQPart) string {
