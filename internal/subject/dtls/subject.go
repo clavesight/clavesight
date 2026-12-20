@@ -47,7 +47,7 @@ func (Carrier) ProbePorts() []string { return nil }
 // Scan scans the DTLS server. DTLS is always asked for by name or by port,
 // so "nothing answered" gives no reason to try another protocol.
 func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool, err error) {
-	s := &Scanner{Address: target.Address, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
+	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.TLS = s.Scan()
 	return false, nil
 }
@@ -65,7 +65,7 @@ func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnsw
 // their keys are agreed there, so a scan of the TCP port covers them. They
 // do not answer a scanner's DTLS hello, and the report says so.
 func (c Carrier) Instead(report *netreport.Server, target subject.ScanTarget) bool {
-	s := &Scanner{Address: target.Address, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
+	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	if !s.Answers() {
 		report.TLS.Problems = append(report.TLS.Problems,
 			"no DTLS answer either (DTLS was tried because UDP ports such as 443 are also used for DTLS). "+

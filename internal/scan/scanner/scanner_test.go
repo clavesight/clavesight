@@ -93,7 +93,7 @@ func TestDetectProtocol(t *testing.T) {
 
 	for _, test := range tests {
 		address := startListener(t, test.greeting)
-		protocol, startTLS, _, err := detectProtocol(address, test.port, 500*time.Millisecond)
+		protocol, startTLS, _, err := detectProtocol(nil, address, test.port, 500*time.Millisecond)
 		if test.wantError {
 			if err == nil {
 				t.Errorf("%s: expected an error, got %q/%q", test.name, protocol, startTLS)

@@ -57,7 +57,7 @@ func checkHTTPS(report *netreport.Server, options Options, address string) {
 		return
 	}
 	name := scannedName(options)
-	check := httpcheck.Checker{Address: address, Name: name, Port: options.Port, Timeout: options.Timeout}.Check()
+	check := httpcheck.Checker{Address: address, Name: name, Port: options.Port, Timeout: options.Timeout, Via: options.Via}.Check()
 	report.HTTPS = check
 	if check.Location == "" {
 		return // not a redirect

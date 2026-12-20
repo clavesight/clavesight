@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Server is a network protocol, one part of a server's report
@@ -148,6 +149,9 @@ type ScanTarget struct {
 	ServerName string
 	// Timeout is how long to wait for each step.
 	Timeout time.Duration
+	// Via is how the connections are to be opened (package connect): nil
+	// for the ordinary way, from this machine's own network.
+	Via connect.Way
 	// Chosen is true when the user named the protocol (--protocol), false
 	// when it was tried because of the port number.
 	Chosen bool
@@ -481,6 +485,11 @@ type ProbeTarget struct {
 	// Home is the folder the configuration of a Java application server is
 	// under, where it could be told (see Service.Application).
 	Home string
+
+	// Via is how to connect to the port (package connect): from inside its
+	// container's network for a service in a container, and nil, the
+	// ordinary way, for one of the machine's own.
+	Via connect.Way
 
 	// IsMySQLServer is set when the listener is the MySQL or MariaDB server
 	// itself, on loopback, where it does not count connections. Any other

@@ -50,7 +50,7 @@ func (Subject) Greeting() string         { return "SSH-" }
 func (Subject) AlgorithmNames() []string { return sshreport.AllAlgorithmNames() }
 
 func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Timeout: target.Timeout}
+	s := &Scanner{Address: target.Address, Via: target.Via, Timeout: target.Timeout}
 	report.SSH = s.Scan()
 }
 

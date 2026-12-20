@@ -34,6 +34,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Scanner holds the settings for checking one Oracle listener.
@@ -43,6 +44,10 @@ type Scanner struct {
 
 	// Timeout is how long to wait for the connection and the reply.
 	Timeout time.Duration
+
+	// Via is how the connections are opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
 }
 
 // Scan checks the server and returns the report. Problems are listed in
@@ -107,7 +112,7 @@ type tnsReply struct {
 // exchange connects, sends the CONNECT packet and reads the listener's
 // answer. If the listener asks us to send it again (RESEND), we do.
 func (s *Scanner) exchange() (*tnsReply, error) {
-	conn, err := net.DialTimeout("tcp", s.Address, s.Timeout)
+	conn, err := connect.Dial(s.Via, "tcp", s.Address, s.Timeout)
 	if err != nil {
 		return nil, err
 	}

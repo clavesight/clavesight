@@ -20,6 +20,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Scanner holds the settings for scanning one SSH server.
@@ -29,6 +30,10 @@ type Scanner struct {
 
 	// Timeout is how long to wait for each connection and reply.
 	Timeout time.Duration
+
+	// Via is how the connections are opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
 
 	// problems collects things that went wrong, for the report.
 	problems []string
@@ -58,7 +63,7 @@ func (s *Scanner) Scan() *sshreport.Report {
 	}
 
 	// Step 1: the server's algorithm lists.
-	banner, kex, err := readServerHello(s.Address, s.Timeout)
+	banner, kex, err := readServerHello(s.Via, s.Address, s.Timeout)
 	report.ServerBanner = banner
 	if err != nil {
 		problem := err.Error()
@@ -138,7 +143,7 @@ func (s *Scanner) collectHostKeys(algorithms []string) []sshreport.HostKeyReport
 			continue
 		}
 
-		key, err := fetchHostKey(s.Address, algorithm, s.Timeout)
+		key, err := fetchHostKey(s.Via, s.Address, algorithm, s.Timeout)
 		if dropped(err) {
 			cutOff = append(cutOff, algorithm)
 			continue

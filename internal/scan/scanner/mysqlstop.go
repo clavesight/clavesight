@@ -14,8 +14,9 @@ package scanner
 
 import (
 	"errors"
-	"net"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // ErrMySQLLeftAlone is returned, instead of a scan, when Options.StopAtMySQL
@@ -36,8 +37,8 @@ func greetingWait(timeout time.Duration) time.Duration {
 // if it is MySQL's. A server that cannot be connected to, or that says
 // nothing (a TLS server waits for the client), gives nil: the scan goes on
 // and reports that itself.
-func stopAtMySQL(address string, timeout time.Duration) error {
-	conn, err := net.DialTimeout("tcp", address, timeout)
+func stopAtMySQL(via connect.Way, address string, timeout time.Duration) error {
+	conn, err := connect.Dial(via, "tcp", address, timeout)
 	if err != nil {
 		return nil
 	}

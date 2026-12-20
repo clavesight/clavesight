@@ -19,11 +19,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // clientBanner is the banner we send. Servers expect one before they reply.
@@ -49,8 +49,8 @@ type kexInit struct {
 
 // readServerHello connects to the server, swaps banners and reads the
 // server's KEXINIT message. It returns the server's banner too.
-func readServerHello(address string, timeout time.Duration) (string, *kexInit, error) {
-	conn, err := net.DialTimeout("tcp", address, timeout)
+func readServerHello(via connect.Way, address string, timeout time.Duration) (string, *kexInit, error) {
+	conn, err := connect.Dial(via, "tcp", address, timeout)
 	if err != nil {
 		return "", nil, err
 	}

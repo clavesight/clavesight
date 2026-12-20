@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // errGotHostKey is how we stop a connection once we have the host key. It
@@ -22,7 +24,7 @@ var errGotHostKey = errors.New("host key received")
 
 // fetchHostKey connects using only the given host key algorithm and returns
 // the key the server presents.
-func fetchHostKey(address string, algorithm string, timeout time.Duration) (ssh.PublicKey, error) {
+func fetchHostKey(via connect.Way, address string, algorithm string, timeout time.Duration) (ssh.PublicKey, error) {
 	var hostKey ssh.PublicKey
 
 	// Allow every key exchange, cipher and MAC the library has, even
@@ -46,7 +48,7 @@ func fetchHostKey(address string, algorithm string, timeout time.Duration) (ssh.
 		},
 	}
 
-	conn, err := net.DialTimeout("tcp", address, timeout)
+	conn, err := connect.Dial(via, "tcp", address, timeout)
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Name is the name given with --protocol.
@@ -41,7 +42,7 @@ func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (bool, 
 	address := target.Address
 	dialer := func(network string, protect *Protection, wait time.Duration) func() (net.Conn, error) {
 		return func() (net.Conn, error) {
-			conn, err := net.DialTimeout(network, address, target.Timeout)
+			conn, err := connect.Dial(target.Via, network, address, target.Timeout)
 			if err != nil {
 				return nil, err
 			}
