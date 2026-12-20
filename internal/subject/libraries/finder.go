@@ -166,6 +166,9 @@ func (Finder) Others(report *hostreport.Report, counted map[string]bool) []subje
 		if l.TLSUnused {
 			about = []string{"the programs that need it use its cryptography, not its TLS"}
 		}
+		if len(l.OtherPaths) > 0 {
+			about = append(about, "the file has other names too (see the JSON report)")
+		}
 		others = append(others, subject.OtherLibrary{
 			Name: title(l), About: strings.Join(about, "; "), Where: l.Path, NotFromPackage: l.NotFromPackage,
 			Part: hostreport.PartLibrary, Item: l.Path,
@@ -240,6 +243,9 @@ func linkedByText(paths []string) string {
 func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 	for _, l := range report.Libraries {
 		properties := []subject.Property{{Name: "clavesight:path", Value: l.Path}, {Name: "clavesight:found-by", Value: l.FoundBy}}
+		for _, path := range l.OtherPaths {
+			properties = append(properties, subject.Property{Name: "clavesight:other-path", Value: path})
+		}
 		purl := ""
 		if l.Package != nil {
 			purl = l.Package.PURL

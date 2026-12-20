@@ -221,6 +221,10 @@ type Library struct {
 	// Path is where the library file is.
 	Path string `json:"path,omitempty"`
 
+	// OtherPaths are further names of the same file (hard links), which is
+	// listed once.
+	OtherPaths []string `json:"other_paths"`
+
 	// Description is extra text from the file, such as "Red Hat
 	// Enterprise Linux 9 - OpenSSL FIPS Provider" or "FIPS build".
 	Description string `json:"description,omitempty"`
@@ -791,10 +795,12 @@ type JavaCheck struct {
 // package host/goprog). Its TLS is built in, so the system's settings do
 // not apply to it.
 type GoProgram struct {
-	Path       string `json:"path"`
-	GoVersion  string `json:"go_version"`
-	MainModule string `json:"main_module,omitempty"`
-	Version    string `json:"version,omitempty"`
+	Path string `json:"path"`
+	// OtherPaths are further names of the same file (see Library.OtherPaths).
+	OtherPaths []string `json:"other_paths"`
+	GoVersion  string   `json:"go_version"`
+	MainModule string   `json:"main_module,omitempty"`
+	Version    string   `json:"version,omitempty"`
 
 	Package *Package `json:"package"`
 

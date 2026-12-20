@@ -16,15 +16,24 @@ type PartGroup struct {
 	Others []string
 }
 
-// Copies is " (and 3 more copies)", or "" for a part on its own.
+// Copies is what else the part stands for: " (and 3 more copies)",
+// " (and 148 more names)", both, or "" for a part on its own.
 func (g PartGroup) Copies() string {
-	switch len(g.Others) {
-	case 0:
-		return ""
-	case 1:
-		return " (and 1 more copy)"
+	more := []string{}
+	add := func(count int, one, several string) {
+		switch {
+		case count == 1:
+			more = append(more, "1 more "+one)
+		case count > 1:
+			more = append(more, fmt.Sprintf("%d more %s", count, several))
+		}
 	}
-	return fmt.Sprintf(" (and %d more copies)", len(g.Others))
+	add(len(g.Others), "copy", "copies")
+	add(g.OtherNames, "name", "names")
+	if len(more) == 0 {
+		return ""
+	}
+	return " (and " + strings.Join(more, " and ") + ")"
 }
 
 // GroupParts merges parts that differ only in the folder they are in: the
