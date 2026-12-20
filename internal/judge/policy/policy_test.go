@@ -833,9 +833,15 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		}
 	}
 
-	// A root CA's key is acceptable; an intermediate's and a server's are not.
-	if got := classify(UseCertificateAuthorityRoot, "ECDSA", "P-384"); got != Acceptable {
-		t.Errorf("root CA key = %q, want acceptable", got)
+	// A root CA's key is quantum-vulnerable like any other, with a reason of
+	// its own, so that the summary lists root CA keys apart from the keys
+	// you can replace yourself.
+	if got := classify(UseCertificateAuthorityRoot, "ECDSA", "P-384"); got != NonCompliant {
+		t.Errorf("root CA key = %q, want non-compliant", got)
+	}
+	root := p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"ECDSA", "P-384"})
+	if want := judgement.RootKeyReason; !strings.HasSuffix(root.Reason, want) {
+		t.Errorf("root CA key reason = %q, want it to end %q", root.Reason, want)
 	}
 	if got := classify(UseCertificateAuthorityIntermediate, "ECDSA", "P-384"); got != NonCompliant {
 		t.Errorf("intermediate CA key = %q, want non-compliant", got)

@@ -100,11 +100,19 @@ func (*search) Finish() {}
 // roots, as a root in a server's chain is classified. (A root's own signature
 // is never classified: nothing relies on it.) The same root is often in
 // several stores; it gets one finding, naming them all.
+//
+// A root from the distribution's own list that fails only because its key is
+// quantum-vulnerable (judgement.RootKeyReason) is counted, not listed: a
+// machine trusts over a hundred of them, only the CA can replace any, and
+// the same ones are on every machine. Every other root, a root added locally
+// above all, has its own finding.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	order := []string{}
 	stores := map[string][]string{}
 	verdicts := map[string]judgement.Verdict{}
 	names := map[string]string{}
+	counted := map[string]bool{} // fingerprints of the roots to be counted
+	countedStores := []string{}
 	for i := range report.TrustStores {
 		store := &report.TrustStores[i]
 		for k := range store.Roots {
@@ -120,13 +128,39 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 				order = append(order, fingerprint)
 				verdicts[fingerprint] = verdict
 				names[fingerprint] = hostreport.RootName(*root) + " (" + hostreport.KeyText(*key) + " key)"
+				if root.Source == hostreport.SourceDistribution && quantumRootOnly(verdict) {
+					counted[fingerprint] = true
+				}
+			}
+			if counted[fingerprint] && !slices.Contains(countedStores, store.Path) {
+				countedStores = append(countedStores, store.Path)
 			}
 			stores[fingerprint] = append(stores[fingerprint], store.Path)
 		}
 	}
+	// A single root is named, as there is nothing to count.
+	if len(counted) == 1 {
+		counted = nil
+	}
 	for _, fingerprint := range order {
+		if counted[fingerprint] {
+			continue
+		}
 		f.NoteItem("Trusted root CA "+names[fingerprint]+" in "+strings.Join(stores[fingerprint], ", "), verdicts[fingerprint])
 	}
+	if len(counted) > 0 {
+		f.NoteItem(fmt.Sprintf("%d trusted root CAs from the distribution in %s", len(counted), strings.Join(countedStores, ", ")),
+			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.RootKeyReason})
+	}
+}
+
+// quantumRootOnly says whether a root's key fails for no reason but being
+// quantum-vulnerable: its reason is the built-in policy's, with no other
+// reason beside it. (A policy of the user's own, with another wording, gives
+// every root its own finding.)
+func quantumRootOnly(verdict judgement.Verdict) bool {
+	return verdict.Classification == judgement.NonCompliant &&
+		strings.HasSuffix(verdict.Reason, judgement.RootKeyReason) && !strings.Contains(verdict.Reason, "; ")
 }
 
 // Draw shows the trust stores in three tables rather than a

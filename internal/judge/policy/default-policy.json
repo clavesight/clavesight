@@ -201,16 +201,16 @@
       "CTR":             { "classification": "non-compliant", "reason": "a weak MAC can be chosen with it" }
     },
     "certificate-authority-root": {
-      "RSA":             { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "RSA-2048":        { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "RSA-3072":        { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "RSA-4096":        { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "ECDSA":           { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "P-256":           { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "P-384":           { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "P-521":           { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "Ed25519":         { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" },
-      "Ed448":           { "classification": "acceptable", "reason": "no post-quantum root CA exists yet in public trust stores, so the CA must migrate, not you" }
+      "RSA":             { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "RSA-2048":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "RSA-3072":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "RSA-4096":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "ECDSA":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "P-256":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "P-384":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "P-521":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "Ed25519":         { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "Ed448":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" }
     },
     "hybrid-classical": {
       "X25519":          { "classification": "recommended" },

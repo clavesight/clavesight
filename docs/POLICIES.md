@@ -36,7 +36,7 @@ computer?" as well as "is this still considered sound?".
 | ML-KEM, ML-DSA, SLH-DSA | recommended; ML-DSA-44 and 128-bit SLH-DSA are acceptable |
 | TLS 1.2 and DTLS 1.2 | **non-compliant**: no post-quantum key exchange |
 | Software with no ML-KEM (host scan) | **non-compliant** |
-| Root certificate keys of a sound size (RSA 2048 bits or more, or an ordinary curve) | acceptable |
+| Root certificate keys (RSA, ECDSA, Ed25519): quantum-vulnerable like any other, with the reason "only the CA can replace the key" | **non-compliant** |
 | AES-128 | acceptable; AES-256 is preferred |
 | Deprecated or weak: SHA-1, 3DES, TLS 1.0, RSA key transport, RSA 1024 bits | **non-compliant** |
 
@@ -174,15 +174,18 @@ The most specific rule wins: a root rule, then a `certificate-authority` rule,
 then the general one. Cipher suites, protocol versions and libraries have no
 use, so only general rules apply to them.
 
-This refuses P-256 roots, which the built-in policy accepts:
+The built-in policy marks every classical root key as non-compliant, as any
+other key would be, but says only the CA can replace it. This rule accepts P-384
+roots instead, so that a root you cannot change does not count as a finding:
 
 ```json
 {
-  "name": "Built-in policy, also refusing P-256 roots",
+  "name": "Built-in policy, accepting P-384 roots",
   "extends_default": true,
   "uses": {
     "certificate-authority-root": {
-      "P-256": { "classification": "non-compliant", "reason": "P-256 root keys are being phased out" }
+      "ECDSA": { "classification": "acceptable", "reason": "the CA must move to a post-quantum key, not you" },
+      "P-384": { "classification": "acceptable", "reason": "the CA must move to a post-quantum key, not you" }
     }
   }
 }
