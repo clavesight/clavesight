@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"golang.org/x/term"
+
+	"github.com/clavesight/clavesight/internal/util/privatefile"
 )
 
 // onScreen says whether standard output is a terminal. It is a variable so
@@ -72,7 +74,8 @@ func (w *reportWriter) Close() error {
 
 // createNew makes a file in the current folder named after name, adding a
 // number rather than writing over a file that is there. Only its owner can
-// read it, as it says what is weak about a machine.
+// read it, as it says what is weak about a machine (package privatefile: on
+// Windows, a file made the ordinary way would take its folder's permissions).
 func createNew(name, extension string) (*os.File, error) {
 	base := fileName(name)
 	for number := 1; number <= 1000; number++ {
@@ -80,8 +83,8 @@ func createNew(name, extension string) (*os.File, error) {
 		if number > 1 {
 			path = base + "-" + strconv.Itoa(number) + extension
 		}
-		// O_EXCL also refuses a link left under this name.
-		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		// A link left under this name is refused too.
+		file, err := privatefile.Create(path)
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		}

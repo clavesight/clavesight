@@ -63,7 +63,8 @@ Reports go to standard output; progress messages and errors to standard error.
 
 On screen, with no `>` or `|`, a web page or Markdown is saved in the current
 folder instead, such as `example.com-443.html`. Clavesight never
-writes over a file, and only you can read it (also after `sudo`).
+writes over a file, and only you can read it, as with
+[a new results file](#keep-it-private) (also after `sudo`).
 
 **The text report is for reading,** and may change. For scripts and searches,
 use [the JSON report in a script](SCRIPTS.md).
