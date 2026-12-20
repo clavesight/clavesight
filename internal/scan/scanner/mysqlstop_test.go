@@ -66,11 +66,11 @@ func TestStopAtMySQLLeavesOthersAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	if err := stopAtMySQL(listener.Addr().String(), time.Second); err != nil {
+	if err := stopAtMySQL(nil, listener.Addr().String(), time.Second); err != nil {
 		t.Errorf("a silent server: %v", err)
 	}
 	// And one with nothing listening is left for the scan to report.
-	if err := stopAtMySQL("127.0.0.1:1", time.Second); err != nil {
+	if err := stopAtMySQL(nil, "127.0.0.1:1", time.Second); err != nil {
 		t.Errorf("a closed port: %v", err)
 	}
 }

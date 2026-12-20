@@ -38,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Protocol names, as used on the command line and in the report. The
@@ -141,6 +142,12 @@ type Options struct {
 	// pointer, where there is none.
 	OpenVPNKey any
 
+	// Via is how every connection of the scan is opened (package connect):
+	// nil for the ordinary way, from this machine's own network. The host
+	// scan gives the way into a container's network, for a service there;
+	// Host must then be an IP address.
+	Via connect.Way
+
 	// StopAtMySQL makes the scan stop, with ErrMySQLLeftAlone, if the server
 	// greets as MySQL or MariaDB (see mysqlstop.go). The host scan sets it
 	// for the ports it connects to, as one of them may be a proxy for a
@@ -182,7 +189,7 @@ func Scan(options Options) (*netreport.Server, error) {
 	}
 
 	if options.StopAtMySQL {
-		if err := stopAtMySQL(address, options.Timeout); err != nil {
+		if err := stopAtMySQL(options.Via, address, options.Timeout); err != nil {
 			return nil, err
 		}
 	}
@@ -233,7 +240,7 @@ func chooseProtocol(report *netreport.Server, options Options, address string) e
 		report.Protocol = subjects.ScannableOnUDPPort(options.Port).Protocol()
 		report.ProtocolDetection = "guessed from the port number (" + strings.ToUpper(report.Protocol) + " uses UDP); use --protocol NAME to override"
 	case options.Protocol == ProtocolAuto || options.Protocol == "":
-		protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
+		protocol, startTLS, how, err := detectProtocol(options.Via, address, options.Port, options.Timeout)
 		switch {
 		case err != nil && subjects.CarrierOnFallbackPort(options.Port) != nil && errors.Is(err, errCannotConnect):
 			// Nothing answers over TCP, and this is a port that a
@@ -278,7 +285,7 @@ func scanWithoutGuess(report *netreport.Server, options Options, address string,
 	tried := subjects.CarrierOnProbePort(options.Port).Protocol()
 	const hint = "an OpenVPN server that uses tls-auth or tls-crypt answers only when given its key (--openvpn-key FILE)"
 
-	protocol, startTLS, how, err := detectProtocol(address, options.Port, options.Timeout)
+	protocol, startTLS, how, err := detectProtocol(options.Via, address, options.Port, options.Timeout)
 	if err != nil {
 		return fmt.Errorf("%w. Nothing else was recognised either (%v). Note that %s", first, err, hint)
 	}
@@ -306,6 +313,7 @@ func runScan(report *netreport.Server, options Options, address string) error {
 			Host:       options.Host,
 			ServerName: options.ServerName,
 			Timeout:    options.Timeout,
+			Via:        options.Via,
 		}
 		if report.StartTLS == starttls.MSSQL {
 			// SQL Server: scan both ways of starting TLS.
@@ -333,7 +341,7 @@ func runScan(report *netreport.Server, options Options, address string) error {
 		}
 	default:
 		target := subject.ScanTarget{Address: address, Port: options.Port, Host: options.Host, ServerName: options.ServerName,
-			Timeout: options.Timeout, Chosen: options.Protocol == report.Protocol, Key: options.OpenVPNKey}
+			Timeout: options.Timeout, Via: options.Via, Chosen: options.Protocol == report.Protocol, Key: options.OpenVPNKey}
 		// A protocol that is a subject scans itself.
 		if scannable := subjects.Scannable(report.Protocol); scannable != nil {
 			scannable.Scan(report, target)
@@ -426,8 +434,8 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 //     nothing. For these we go by the port number: 389 is LDAP, 3389 is
 //     RDP, 1521 is Oracle Net, 1723 is PPTP, and so on. Any other silent server is assumed to be plain
 //     TLS.
-func detectProtocol(address string, port string, timeout time.Duration) (string, string, string, error) {
-	conn, err := net.DialTimeout("tcp", address, timeout)
+func detectProtocol(via connect.Way, address string, port string, timeout time.Duration) (string, string, string, error) {
+	conn, err := connect.Dial(via, "tcp", address, timeout)
 	if err != nil {
 		return "", "", "", fmt.Errorf("%w to %s: %w", errCannotConnect, address, err)
 	}
@@ -556,7 +564,7 @@ func retryOnLateGreeting(report *netreport.Server, options Options, address stri
 	// The TLS probes may have been answered with the greeting already.
 	buffer, waited := report.TLS.PlainTextStart, time.Duration(0)
 	if len(buffer) == 0 {
-		buffer, waited = waitForGreeting(address, options.Timeout)
+		buffer, waited = waitForGreeting(options.Via, address, options.Timeout)
 	}
 	if len(buffer) == 0 || buffer[0] == 0x15 || buffer[0] == 0x16 { // nothing, or TLS
 		return nil
@@ -577,8 +585,8 @@ func retryOnLateGreeting(report *netreport.Server, options Options, address stri
 
 // waitForGreeting connects and waits up to lateGreetingWait for the server
 // to speak first, returning what it sent and how long that took.
-func waitForGreeting(address string, timeout time.Duration) ([]byte, time.Duration) {
-	conn, err := net.DialTimeout("tcp", address, timeout)
+func waitForGreeting(via connect.Way, address string, timeout time.Duration) ([]byte, time.Duration) {
+	conn, err := connect.Dial(via, "tcp", address, timeout)
 	if err != nil {
 		return nil, 0
 	}

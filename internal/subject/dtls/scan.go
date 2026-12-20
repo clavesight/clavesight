@@ -25,6 +25,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Scanner holds the settings for scanning one DTLS server.
@@ -39,6 +40,10 @@ type Scanner struct {
 
 	// Timeout is how long to wait for each answer.
 	Timeout time.Duration
+
+	// Via is how the connections are opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
 }
 
 // Scan scans the server and returns the report. Problems are listed in the
@@ -56,7 +61,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		Timeout:    s.Timeout,
 		Datagram:   true,
 		Dial: func() (net.Conn, error) {
-			udp, err := net.DialTimeout("udp", s.Address, s.Timeout)
+			udp, err := connect.Dial(s.Via, "udp", s.Address, s.Timeout)
 			if err != nil {
 				return nil, err
 			}
@@ -99,7 +104,7 @@ func (s *Scanner) Answers() bool {
 	if s.Timeout == 0 {
 		s.Timeout = 5 * time.Second
 	}
-	udp, err := net.DialTimeout("udp", s.Address, s.Timeout)
+	udp, err := connect.Dial(s.Via, "udp", s.Address, s.Timeout)
 	if err != nil {
 		return false
 	}

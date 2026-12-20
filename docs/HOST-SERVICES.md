@@ -102,12 +102,25 @@ variables and IP addresses cannot be sent, and are listed as skipped.
 
 ### Services in containers
 
-On Linux, as root, services in running containers are checked too, at the
-container's own address, with its own settings files. They are marked "in
-*container*". The cause of a problem is not worked out for them.
+On Linux, as root, Clavesight checks the services in running containers too,
+with their own settings files. They are marked "in *container*". The cause of
+a problem is not worked out for them.
 
-A container the machine cannot reach, such as Podman's without root, is listed
-as not checked.
+A container usually has a network of its own. Clavesight connects to its
+services from inside that network, not from the machine's own:
+
+- The scan can only reach what the container itself can reach. A container
+  cannot point the scan at another machine by showing that machine's address.
+- Containers the machine has no route to are checked too, such as Podman's
+  without root.
+- For a service open on every address, the address shown is `127.0.0.1`: the
+  container's own loopback, not the machine's.
+
+Clavesight enters the container's network only. It runs nothing in the
+container, and changes nothing there.
+
+Without root, Clavesight cannot enter a container's network, and lists its
+services as not checked.
 
 ### Java servers
 

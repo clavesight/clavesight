@@ -9,10 +9,10 @@ package scanner
 
 import (
 	"crypto/tls"
-	"net"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/tlsport"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // webService is the name of a web server, as for port 443.
@@ -39,7 +39,7 @@ func picksHTTP(address, name string, options Options) bool {
 	// read is which protocol the server chose.
 	config := &tls.Config{ServerName: name, NextProtos: []string{"h2", "http/1.1"},
 		InsecureSkipVerify: true, MinVersion: tls.VersionTLS10}
-	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: options.Timeout}, "tcp", address, config)
+	conn, err := connect.DialTLS(options.Via, address, options.Timeout, config)
 	if err != nil {
 		return false
 	}

@@ -19,8 +19,9 @@ type Service struct {
 	Programs  []string `json:"programs"` // who listens ("System" is Windows' own)
 
 	// Container names the running container the service is in ("Docker
-	// container web"), "" for one of the machine's own. Address is then the
-	// container's own network address.
+	// container web"), "" for one of the machine's own. Address is then an
+	// address in the container's own network, connected to from inside it:
+	// 127.0.0.1, its loopback, for a service open on every address.
 	Container string `json:"container,omitempty"`
 
 	// Application is the kind of Java server the program is ("Tomcat"), where

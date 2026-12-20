@@ -47,6 +47,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Scanner holds the settings for scanning one IKE server.
@@ -57,6 +58,10 @@ type Scanner struct {
 	// Timeout is how long to wait for each answer, in total, including
 	// re-sends (UDP messages can be lost).
 	Timeout time.Duration
+
+	// Via is how the connections are opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
 
 	// NATTraversal must be true for port 4500. Messages on that port start
 	// with four zero bytes (the "non-ESP marker", RFC 3948).
@@ -660,7 +665,7 @@ func (s *Scanner) checkIKEv1() (description string, enabled bool) {
 // (identified by our SPI in its first 8 bytes). UDP messages can be lost,
 // so it sends up to three times within the timeout.
 func (s *Scanner) exchange(message []byte, spi []byte) ([]byte, error) {
-	conn, err := net.DialTimeout("udp", s.Address, s.Timeout)
+	conn, err := connect.Dial(s.Via, "udp", s.Address, s.Timeout)
 	if err != nil {
 		return nil, err
 	}

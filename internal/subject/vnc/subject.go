@@ -61,7 +61,7 @@ func (Subject) Ports() []string {
 }
 
 func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
+	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.VNC, report.TLS = s.Scan()
 }
 

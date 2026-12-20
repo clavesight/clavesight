@@ -36,12 +36,17 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Scanner holds the settings for scanning one VNC server.
 type Scanner struct {
 	Address string        // "ip:port"
 	Timeout time.Duration // for each connection
+
+	// Via is how the connections are opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
 
 	// Host and ServerName are for the certificate (see tlsscan.Scanner).
 	Host       string
@@ -104,7 +109,7 @@ func (s *Scanner) open(conn net.Conn) (types []byte, version string, err error) 
 
 // choose connects and picks one security type.
 func (s *Scanner) choose(securityType byte) (net.Conn, error) {
-	conn, err := net.DialTimeout("tcp", s.Address, s.Timeout)
+	conn, err := connect.Dial(s.Via, "tcp", s.Address, s.Timeout)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +171,7 @@ func (s *Scanner) Scan() (*vncreport.Report, *tlsreport.Report) {
 		report.Problems = append(report.Problems, text)
 	}
 
-	conn, err := net.DialTimeout("tcp", s.Address, s.Timeout)
+	conn, err := connect.Dial(s.Via, "tcp", s.Address, s.Timeout)
 	if err != nil {
 		problem(err.Error())
 		return report, nil

@@ -55,7 +55,7 @@ func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return ikereport.AllAlgorithmNames() }
 
 func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Timeout: target.Timeout, NATTraversal: strings.HasSuffix(target.Address, ":4500")}
+	s := &Scanner{Address: target.Address, Via: target.Via, Timeout: target.Timeout, NATTraversal: strings.HasSuffix(target.Address, ":4500")}
 	report.IKE = s.Scan()
 }
 

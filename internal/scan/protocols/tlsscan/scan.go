@@ -35,6 +35,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // PlainHTTPProblem is the problem listed for a port that speaks plain HTTP.
@@ -68,8 +69,12 @@ type Scanner struct {
 	// needs a wrapper (see protocols/starttls/mssql.go).
 	Prepare func(conn net.Conn) (net.Conn, error)
 
-	// Dial, if set, opens each connection instead of an ordinary TCP one
-	// (OpenVPN, see protocols/openvpn).
+	// Via is how the TCP connections are opened (package connect): nil for
+	// the ordinary way, from this machine's own network.
+	Via connect.Way
+
+	// Dial, if set, opens each connection instead of a TCP one made by Via
+	// (OpenVPN, see protocols/openvpn). It chooses its own way to connect.
 	Dial func() (net.Conn, error)
 
 	// Datagram is set for DTLS (TLS over UDP, see dtls.go). The ordinary
@@ -1228,7 +1233,7 @@ func (s *Scanner) connect() (net.Conn, error) {
 	for attempt := 0; ; attempt++ {
 		dial := s.Dial
 		if dial == nil {
-			dial = func() (net.Conn, error) { return net.DialTimeout("tcp", s.Address, s.Timeout) }
+			dial = func() (net.Conn, error) { return connect.Dial(s.Via, "tcp", s.Address, s.Timeout) }
 		}
 		conn, err := dial()
 		if err != nil {

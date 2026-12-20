@@ -1,12 +1,14 @@
 package hostscan
 
-// This file connects to the services listening on this machine, with the
-// network scanner, for the subjects that ask (subject.Probing). Which ports,
-// and what to make of the results, is the subject's business.
+// This file connects to the services listening on this machine and in its
+// running containers, with the network scanner, for the subjects that ask
+// (subject.Probing). Which ports, and what to make of the results, is the
+// subject's business.
 
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net"
 	"runtime"
 	"slices"
@@ -24,6 +26,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // probeTimeout is how long each connection and reply may take. The services
@@ -43,21 +46,27 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 	check := &hostreport.ServiceCheck{Services: []hostreport.Service{}}
 	roots := []string{}
 	targets := []subject.ProbeTarget{}
-	add := func(found []subject.ProbeTarget, container, folder string) {
+	// shared is set for a container on this machine's network: its ports
+	// are the machine's too, and one already in the list is not done twice.
+	// (In a network of its own, the same address and port is another
+	// service.)
+	add := func(found []subject.ProbeTarget, container, folder string, shared bool) {
 		for _, service := range found {
-			if container != "" && slices.ContainsFunc(targets, func(other subject.ProbeTarget) bool {
-				return other.Address == service.Address && other.Port == service.Port
+			if shared && slices.ContainsFunc(targets, func(other subject.ProbeTarget) bool {
+				return other.Via == nil && other.Address == service.Address && other.Port == service.Port
 			}) {
-				continue // a container on this machine's network: already there
+				continue
 			}
 			service.Container = container
 			targets = append(targets, service)
 			roots = append(roots, folder)
 		}
 	}
-	add(targetsOf(*processes), "", root)
-	for _, container := range containerTargets(root, report) {
-		add(container.services, container.name, container.root)
+	add(targetsOf(*processes), "", root, false)
+	inContainers, leave := containerTargets(root, report)
+	defer leave()
+	for _, container := range inContainers {
+		add(container.services, container.name, container.root, container.shared)
 	}
 	// Each folder's names are read once.
 	names := map[string]map[int]*serviceconf.WebPort{}
@@ -126,20 +135,41 @@ type containerServices struct {
 	name     string
 	root     string
 	services []subject.ProbeTarget
+
+	// shared is true if the container uses this machine's own network
+	// (--network host), so that its ports are the machine's.
+	shared bool
 }
 
 // containerTargets finds the services in the running containers (the
-// machine's own scan only). The container's network is its own, so its
-// services are connected to at its own address: reachable from this machine
-// for Docker's bridge, Podman's network (as root) and a Kubernetes pod's
-// address. One that cannot be reached says so. A service already connected
-// to at the same address and port (a container on this machine's network)
-// is not done twice.
-func containerTargets(root string, report *hostreport.Report) []containerServices {
-	if runtime.GOOS != "linux" || (root != "/" && root != "") {
-		return nil
+// machine's own scan only), and how to connect to each.
+//
+// A container usually has a network of its own, and its services are
+// connected to from inside it (connect.Namespace): at its loopback for one
+// open on every address, and at the address it listens on otherwise. They
+// are not connected to from this machine, because the addresses in that
+// network are the container's to choose: one that showed another machine's
+// address would have the scan connect there, with this machine's reach, and
+// record the answer as its own. From inside, a connection goes only where
+// the container's own can. It also reaches containers this machine has no
+// route to (Podman's without root, a network plugin's).
+//
+// A container whose network cannot be entered (which needs root) has its
+// services listed as not checked. One on this machine's own network is
+// connected to in the ordinary way.
+//
+// leave closes the networks that were opened; call it when the connecting
+// is over.
+func containerTargets(root string, report *hostreport.Report) (found []containerServices, leave func()) {
+	opened := []*connect.Namespace{}
+	leave = func() {
+		for _, network := range opened {
+			network.Close()
+		}
 	}
-	found := []containerServices{}
+	if runtime.GOOS != "linux" || (root != "/" && root != "") {
+		return nil, leave
+	}
 	for _, container := range containers.FindRunning() {
 		processes, err := running.ReadContainer(container.Pid)
 		if err != nil {
@@ -147,23 +177,41 @@ func containerTargets(root string, report *hostreport.Report) []containerService
 				" were not checked: its programs could not be read: "+err.Error())
 			continue
 		}
-		address, shared := running.ContainerAddress(container.Pid)
 		services := targetsOf(processes)
-		for i := range services {
-			switch {
-			case shared: // this machine's network: the addresses are ours
-			case address == "":
-				services[i].NotChecked = "the container's network address could not be found"
-			case services[i].Address == "127.0.0.1" || services[i].Address == "::1":
-				services[i].Address = address // open on every address: reached on its own
+		if len(services) == 0 {
+			continue
+		}
+		// A port open to the container only (127.0.0.1) is not in the list.
+		inContainer := containerServices{name: container.Name, root: container.Root, services: services}
+		network, err := connect.OpenNamespace("/proc/" + strconv.Itoa(container.Pid) + "/ns/net")
+		switch {
+		case err != nil:
+			for i := range services {
+				if services[i].NotChecked == "" { // a reason of the port's own says more
+					services[i].NotChecked = notEntered(err)
+				}
 			}
-			// A port open to the container only (127.0.0.1) is not in the list.
+		case network.IsOurs():
+			network.Close()
+			inContainer.shared = true
+		default:
+			opened = append(opened, network)
+			for i := range services {
+				services[i].Via = network
+			}
 		}
-		if len(services) > 0 {
-			found = append(found, containerServices{name: container.Name, root: container.Root, services: services})
-		}
+		found = append(found, inContainer)
 	}
-	return found
+	return found, leave
+}
+
+// notEntered says why a container's services were not connected to, given
+// the error from opening its network.
+func notEntered(err error) string {
+	if errors.Is(err, fs.ErrPermission) {
+		return "the container's network can only be entered as root"
+	}
+	return "the container's network could not be entered: " + err.Error()
 }
 
 // webNames gives what the configuration and the certificates say about each
@@ -317,7 +365,7 @@ func probeNamed(service *subject.ProbeTarget, name string, pol *policy.Policy) {
 func attempt(service *subject.ProbeTarget, name string, pol *policy.Policy) (done bool, failure string) {
 	result, err := scanner.Scan(scanner.Options{
 		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: service.Protocol, ServerName: name,
-		Timeout: probeTimeout, Policy: pol,
+		Timeout: probeTimeout, Policy: pol, Via: service.Via,
 		// Only this port: no web request, and no QUIC.
 		RedirectCheck: scanner.RedirectOff, QUICCheck: scanner.QUICCheckOff,
 		// Anything that greets as MySQL is left alone, unless it is

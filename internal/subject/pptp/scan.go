@@ -27,12 +27,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Scanner holds the settings for checking one PPTP server.
@@ -42,6 +42,10 @@ type Scanner struct {
 
 	// Timeout is how long to wait for the connection and the reply.
 	Timeout time.Duration
+
+	// Via is how the connections are opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
 }
 
 // Scan checks the server and returns the report. Problems are listed in
@@ -111,7 +115,7 @@ type startReplyFields struct {
 // exchange connects, sends the start request, reads the reply and then
 // sends a stop request so the server can tidy up.
 func (s *Scanner) exchange() (*startReplyFields, error) {
-	conn, err := net.DialTimeout("tcp", s.Address, s.Timeout)
+	conn, err := connect.Dial(s.Via, "tcp", s.Address, s.Timeout)
 	if err != nil {
 		return nil, err
 	}

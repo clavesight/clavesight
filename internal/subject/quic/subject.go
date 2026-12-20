@@ -43,7 +43,7 @@ var labels = map[string]string{
 // Scan scans the QUIC server and says, in the report's service name, what
 // actually answered rather than guessing from the port.
 func (Carrier) Scan(report *netreport.Server, target subject.ScanTarget) (noAnswer bool, err error) {
-	s := &Scanner{Address: target.Address, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
+	s := &Scanner{Address: target.Address, Via: target.Via, Host: target.Host, ServerName: target.ServerName, Timeout: target.Timeout}
 	report.TLS = s.Scan()
 	names := []string{}
 	for _, application := range s.Applications {

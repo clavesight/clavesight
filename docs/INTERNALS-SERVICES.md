@@ -144,8 +144,17 @@ site names. The settings of Jetty (`start.d`), Tomcat (`server.xml`), WildFly (`
 it, which opens that keystore for the names in it (the one place a password is
 used, and never kept). 
 
-A running container's services are connected to at its own network address (found from
-its routing table), with its names read from its own files. The
+A running container's services are connected to from inside its own network,
+with its names read from its own files. The addresses in that network are the
+container's to choose, so a connection made from the machine, to an address the
+container shows, could be sent to any other machine. Every scanner therefore
+opens its connections through one small package, `internal/util/connect`, by
+the way it is given: the ordinary way, or from inside a network namespace. For
+the second, a thread enters the namespace, opens the socket there and is then
+ended, so that no later connection is made from the container's network by
+mistake. A test reads the scanners' code for connections opened any other way.
+
+The
 first answer stays in the service's `tls`; an answer that differs is added to
 its `sites`, and the readiness parts, table rows and CBOM entries treat each
 site as a service of its own. A results file without `sites` reads as before.

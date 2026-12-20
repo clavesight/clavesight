@@ -28,6 +28,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // Checker says which server to check.
@@ -46,6 +47,10 @@ type Checker struct {
 
 	// Timeout is how long to wait for the connection and the answer.
 	Timeout time.Duration
+
+	// Via is how the connection is opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
 }
 
 // Check makes the request and reports the answer.
@@ -71,9 +76,8 @@ func (c Checker) Check() *httpreport.Report {
 		Transport: &http.Transport{
 			// Always connect to the address the scanner looked up, whatever
 			// name is in the URL.
-			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				dialer := &tls.Dialer{NetDialer: &net.Dialer{Timeout: c.Timeout}, Config: tlsConfig}
-				return dialer.DialContext(ctx, "tcp", c.Address)
+			DialTLSContext: func(context.Context, string, string) (net.Conn, error) {
+				return connect.DialTLS(c.Via, c.Address, c.Timeout, tlsConfig)
 			},
 			DisableKeepAlives: true,
 		},

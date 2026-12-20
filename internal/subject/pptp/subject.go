@@ -42,7 +42,7 @@ func (Subject) Greeting() string         { return "" }
 func (Subject) AlgorithmNames() []string { return []string{algorithmName} }
 
 func (Subject) Scan(report *netreport.Server, target subject.ScanTarget) {
-	s := &Scanner{Address: target.Address, Timeout: target.Timeout}
+	s := &Scanner{Address: target.Address, Via: target.Via, Timeout: target.Timeout}
 	report.PPTP = s.Scan()
 }
 

@@ -38,6 +38,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
+	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
 // applications are the protocols offered inside QUIC (the "ALPN" names). A
@@ -69,6 +70,10 @@ type Scanner struct {
 	// Timeout is how long to wait for each handshake.
 	Timeout time.Duration
 
+	// Via is how the connections are opened (package connect): nil for the
+	// ordinary way, from this machine's own network.
+	Via connect.Way
+
 	// Applications is filled in by Scan: the protocols the server speaks
 	// inside QUIC ("h3", "doq", "smb"). Empty if there was no handshake.
 	Applications []string
@@ -88,7 +93,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		s.ServerName = s.Host
 	}
 
-	endpoint, err := quic.Listen("udp", ":0", nil)
+	endpoint, err := s.listen()
 	if err != nil {
 		report := tlsscan.NewTLS13Report(s.ServerName, false)
 		report.Incomplete = coverage.Add(report.Incomplete, coverage.ConnectionFailed)
@@ -182,6 +187,22 @@ func (s *Scanner) Scan() *tlsreport.Report {
 		"QUIC always uses TLS 1.3.",
 		"A QUIC scan tests only the key exchange groups listed in the documentation, shows only the cipher suite the server picked, and does not list signature schemes.")
 	return report
+}
+
+// listen opens the UDP socket every handshake of the scan is sent from, by
+// the scanner's way to connect, and makes it a QUIC endpoint. (quic.Listen
+// would always open it on this machine's own network.)
+func (s *Scanner) listen() (*quic.Endpoint, error) {
+	socket, err := connect.ListenPacket(s.Via)
+	if err != nil {
+		return nil, err
+	}
+	endpoint, err := quic.NewEndpoint(socket, nil)
+	if err != nil {
+		socket.Close()
+		return nil, err
+	}
+	return endpoint, nil
 }
 
 // handshake makes one QUIC connection offering the given application
