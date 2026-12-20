@@ -372,7 +372,9 @@ func TestWriteHostText(t *testing.T) {
 			[4]string{hostreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"},
 			[4]string{hostreport.PartPolicyTLSScheme, "rsa_pkcs1_sha1 (legacy)", "non-compliant", "SHA-1"},
 			[4]string{hostreport.PartTrustedRoot, "fine", "recommended"},
-			[4]string{hostreport.PartTrustedRoot, "p256", "non-compliant", "P-256 CA"}),
+			[4]string{hostreport.PartTrustedRoot, "p256", "non-compliant", "P-256 CA"},
+			[4]string{hostreport.PartTrustedRoot, "public1", "non-compliant", "ECDSA: " + judgement.RootKeyReason},
+			[4]string{hostreport.PartTrustedRoot, "public2", "non-compliant", "RSA: " + judgement.RootKeyReason}),
 		Notes: []string{"a note"}, Problems: []string{},
 		FIPSMode: scalar.No, PackageManager: "rpm",
 		Packages: []hostreport.Package{{Manager: "rpm", Name: "crypto-policies", Version: "20260714-1.git65b74f7.el9"}},
@@ -386,7 +388,9 @@ func TestWriteHostText(t *testing.T) {
 			AlsoAt: []string{"/etc/pki/tls/cert.pem"}, UsedBy: []string{"/usr/lib64/libcrypto.so.3"}, ExpiredLeftOut: 2,
 			Roots: []hostreport.TrustedRoot{
 				{Subject: "CN=Fine Root", SHA256Fingerprint: "fine", PublicKey: certinfo.PublicKeyReport{Algorithm: "Ed25519"}},
-				{Subject: "CN=P-256 Root", SHA256Fingerprint: "p256", PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}}}}},
+				{Subject: "CN=P-256 Root", SHA256Fingerprint: "p256", PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 256, Curve: "P-256"}},
+				{Subject: "CN=Public One", SHA256Fingerprint: "public1", Source: hostreport.SourceDistribution, PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"}},
+				{Subject: "CN=Public Two", SHA256Fingerprint: "public2", Source: hostreport.SourceDistribution, PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}}}}},
 		RefusedCAs: []hostreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
 	var text strings.Builder
 	if err := WriteHostText(list.All(), &text, report); err != nil {
@@ -414,6 +418,11 @@ func TestWriteHostText(t *testing.T) {
 	}
 	if strings.Contains(text.String(), "CN=Fine Root") {
 		t.Error("a root needing no attention is listed in the text")
+	}
+	// Roots that fail only for a quantum-vulnerable key are counted, not listed.
+	if strings.Contains(text.String(), "CN=Public One") || strings.Contains(text.String(), "CN=Public Two") ||
+		!strings.Contains(text.String(), "2 root certificates from the distribution have quantum-vulnerable keys") {
+		t.Errorf("distribution roots are listed, or not counted, in:\n%s", text.String())
 	}
 }
 
