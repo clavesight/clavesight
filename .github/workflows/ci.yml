@@ -54,8 +54,22 @@ jobs:
             exit 1
           fi
       - run: go vet ./...
+      # One test (internal/util/connect) makes network namespaces as an
+      # ordinary user, which Ubuntu does not allow by default. It is allowed
+      # here, on a machine that is thrown away afterwards.
+      - name: Let the tests make namespaces
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The tests start local TLS and SSH servers; they need no network.
       - run: go test ./...
+      # That test skips where it is not allowed, and "go test" does not say
+      # so: check here that it ran.
+      - name: Check the namespace test ran
+        if: runner.os == 'Linux'
+        run: |
+          go test -count=1 -v -run '^TestNamespace$' ./internal/util/connect |
+            tee namespace.log
+          grep -q -- '--- PASS: TestNamespace' namespace.log
 
   # "go test" gives a fuzz test only its starting inputs. This runs each one
   # on 500 inputs of its own making, about a minute in all: not to search
