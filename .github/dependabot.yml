@@ -1,6 +1,14 @@
-# Dependabot opens a pull request when an action used by the workflows has a
-# newer version, changing both its commit ID and the version comment. The
-# tests run on the pull request; nothing changes until it is merged.
+# Dependabot opens a pull request when an action used by the workflows, or a
+# Go library the program is built from, has a newer version. For an action it
+# changes both its commit ID and the version comment; for a library, go.mod and
+# go.sum. The tests run on the pull request; nothing changes until it is
+# merged.
+#
+# A library update passes the licences test unless the library's licence has
+# changed, or the update brings in a library the program did not have: then
+# the test fails and says what to do. Read the change before running
+# "go test ./internal/licences -update", and talk about any new library first,
+# as for any library added by hand.
 
 version: 2
 updates:
@@ -15,4 +23,16 @@ updates:
     # One pull request for all of them, not one each.
     groups:
       actions:
+        patterns: ["*"]
+
+  # The Go libraries (go.mod): Cobra, pflag and golang.org/x/crypto, net, sys
+  # and term. The same wait, and one pull request for all of them.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      go-libraries:
         patterns: ["*"]
