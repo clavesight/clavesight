@@ -146,7 +146,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !g.UsesTLS {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path}, File: g.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path, OtherNames: len(g.OtherPaths)}, File: g.Path}
 		switch {
 		case slices.Contains(g.Primitives, mlkemPrimitive):
 			part.Ready("offers X25519MLKEM768 by default")
@@ -209,6 +209,9 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			{Name: "clavesight:path", Value: g.Path},
 			{Name: "clavesight:go-version", Value: g.GoVersion},
 			{Name: "clavesight:uses-crypto-tls", Value: boolText(g.UsesTLS)},
+		}
+		for _, path := range g.OtherPaths {
+			properties = append(properties, subject.Property{Name: "clavesight:other-path", Value: path})
 		}
 		if g.MainModule != "" {
 			properties = append(properties, subject.Property{Name: "clavesight:main-module", Value: strings.TrimSpace(g.MainModule + " " + g.Version)})

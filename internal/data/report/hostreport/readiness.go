@@ -103,9 +103,11 @@ func (r *PQReadiness) Answer(protocol string) string {
 // PQPart is one TLS or SSH stack and whether it can use post-quantum key
 // exchange.
 type PQPart struct {
-	Protocol    string `json:"protocol"` // "TLS", "SSH", "VPN", "Disk" or "Certificate"
-	What        string `json:"what"`     // for example "OpenSSL 3.5.9"
-	Path        string `json:"path,omitempty"`
+	Protocol string `json:"protocol"` // "TLS", "SSH", "VPN", "Disk" or "Certificate"
+	What     string `json:"what"`     // for example "OpenSSL 3.5.9"
+	Path     string `json:"path,omitempty"`
+	// OtherNames is how many further names the file at Path has.
+	OtherNames  int    `json:"other_names"`
 	PostQuantum string `json:"post_quantum"` // ReadyYes, ReadyNo or ReadyUnknown
 	Why         string `json:"why"`
 

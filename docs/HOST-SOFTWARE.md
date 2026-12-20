@@ -103,6 +103,11 @@ says what else is allowed, such as old SHA-1 signatures.
 | `(bundled copy)` | it came with other software, so system updates do not update it |
 | `in chrome` | the library is built into that program's file |
 | `(not from a package)` | installed by hand or by other software; system updates miss it |
+| `(and 148 more names)` | one file with several names (hard links), listed once |
+
+One program can have many names. FreeBSD's recovery tools in `/rescue` are a
+single file, so Clavesight lists it once. The JSON report has every name, in
+`other_paths`. Files inside containers and images are listed by each name.
 
 ### The order, and the second table
 

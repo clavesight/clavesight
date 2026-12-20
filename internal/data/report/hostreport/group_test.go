@@ -14,3 +14,21 @@ func TestGroupParts(t *testing.T) {
 		t.Errorf("%+v", groups)
 	}
 }
+
+// TestCopiesText checks the words for what else a part stands for.
+func TestCopiesText(t *testing.T) {
+	for _, test := range []struct {
+		copies, names int
+		want          string
+	}{
+		{0, 0, ""},
+		{1, 0, " (and 1 more copy)"},
+		{0, 148, " (and 148 more names)"},
+		{2, 1, " (and 2 more copies and 1 more name)"},
+	} {
+		group := PartGroup{PQPart: PQPart{OtherNames: test.names}, Others: make([]string, test.copies)}
+		if got := group.Copies(); got != test.want {
+			t.Errorf("%d copies and %d names = %q, want %q", test.copies, test.names, got, test.want)
+		}
+	}
+}

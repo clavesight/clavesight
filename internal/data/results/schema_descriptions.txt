@@ -425,6 +425,7 @@ administrator: Whether the scan ran with administrator (root) rights; null if no
 name: The library's usual name, such as "OpenSSL".
 upstream_version: The version its authors gave it, read from the file.
 path: Where the library file is.
+other_paths: Further names of the same file (hard links), which is listed once.
 description: Extra text from the file.
 found_by: How it was found. {library folder|disk search|package}
 no_tls: Whether this copy of a TLS library has only its cryptography, without TLS.
@@ -769,6 +770,7 @@ detail: More about it, in words.
 
 == hostreport.GoProgram: A Go program.
 path: The program.
+other_paths: Further names of the same file (hard links), which is listed once.
 go_version: The Go version it was built with.
 main_module: Its main module.
 version: The module's version.
