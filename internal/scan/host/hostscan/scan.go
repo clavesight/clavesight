@@ -50,6 +50,9 @@ type Options struct {
 	// ProbeServices (-probe-services) connects to the services listening on
 	// this machine, to see what they accept (services.go).
 	ProbeServices bool
+
+	// Progress, if set, is told how far the scan has got (progress.go).
+	Progress Progress
 }
 
 // subjects are the checks a scan makes: all there are. Only a test changes
@@ -104,6 +107,8 @@ func Scan(options Options) *hostreport.Report {
 	collect := func(name string, c subject.Collecting) {
 		step("collecting "+name, func() { c.Collect(report, options.root, found) })
 	}
+	progress := options.progress()
+	progress.Stage("Reading libraries and settings")
 	step("reading the FIPS mode", func() { collectFIPS(report, options.root) })
 	// The finders that look in the usual places (the libraries, with their
 	// OpenSSL configuration).
@@ -124,9 +129,17 @@ func Scan(options Options) *hostreport.Report {
 	if options.root == "/" && len(starts) == 0 {
 		starts, mounted, release = mountContainers(report)
 	}
-	defer func() { release() }()                                                                                              // also if the scan fails part-way
-	collectDisk(report, found, options.root, starts, options.SkipPaths, options.IncludeCaches, len(options.SearchPaths) == 0) // disksearch.go
+	defer func() { release() }() // also if the scan fails part-way
+	wholeDisk := len(options.SearchPaths) == 0
+	if wholeDisk {
+		progress.Stage("Searching the disks")
+	} else {
+		progress.Stage("Searching the folders")
+	}
+	collectDisk(report, found, options.root, starts, options.SkipPaths, options.IncludeCaches, wholeDisk, progress) // disksearch.go
+	progress.Stage("Asking the package manager")
 	step("asking the package manager", func() { collectPackages(report) })
+	progress.Stage("Reading more settings")
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
 	for _, s := range subjects.Hosts {
@@ -139,6 +152,7 @@ func Scan(options Options) *hostreport.Report {
 		step("reading the security chip", func() { report.TPM = tpm.Read(options.root) })
 	}
 	// What is running (inuse.go). Not when the tests scan sample files.
+	progress.Stage("Checking running programs")
 	var processes *running.Result
 	if options.root == "/" || options.root == "" {
 		step("reading the running programs", func() { processes = collectRunning(report) })
@@ -149,8 +163,10 @@ func Scan(options Options) *hostreport.Report {
 		}
 	}
 	if options.ProbeServices {
+		progress.Stage("Connecting to listening services")
 		step("checking the listening services", func() { probeServices(report, options.root, processes, options.Policy) }) // services.go
 	}
+	progress.Stage("Putting the report together")
 	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
 	if processes != nil {
 		step("recording what is in use", func() { recordUse(report, watchedFiles(report), *processes) }) // inuse.go
