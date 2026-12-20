@@ -423,15 +423,17 @@ func TestWriteHostText(t *testing.T) {
 // near the end, and only when some are not shown in their own section.
 func TestHostReportLayout(t *testing.T) {
 	report := &hostreport.Report{Mode: "host",
-		Machine:     hostreport.Machine{HostName: "web01"},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNo, Certificates: hostreport.ReadyNo},
-		Problems:    []string{}}
+		Machine: hostreport.Machine{HostName: "web01"},
+		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNo, Certificates: hostreport.ReadyNo,
+			Fixes: []string{hostreport.FixSoftware}},
+		Problems: []string{}}
 	var out strings.Builder
 	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
 	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS ready, SSH not ready, VPN none found)",
+		"To fix:                      newer software",
 		"Certificates:                not post-quantum",
 		"Overall:                     not yet",
 		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
@@ -445,6 +447,15 @@ func TestHostReportLayout(t *testing.T) {
 			t.Errorf("%q is out of order in:\n%s", want, text)
 		}
 		last = at
+	}
+	// With nothing to fix there is no line for it.
+	report.PQReadiness.Fixes = []string{}
+	out.Reset()
+	if err := WriteHostText(list.All(), &out, report); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "To fix:") {
+		t.Errorf("a line with nothing to fix in:\n%s", out.String())
 	}
 }
 
