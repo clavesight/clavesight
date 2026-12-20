@@ -1015,7 +1015,7 @@
       "description": "The disk search's coverage.",
       "properties": {
         "archives_not_read": {
-          "description": "Archives that could not be read.",
+          "description": "Archives that could not be read, or were read only in part because more is packed inside them than Clavesight unpacks.",
           "type": "integer"
         },
         "files": {

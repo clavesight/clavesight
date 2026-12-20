@@ -863,7 +863,9 @@ type DiskSearch struct {
 	Files   int     `json:"files"`
 	Seconds float64 `json:"seconds"`
 
-	// Folders and archives that could not be read, with some examples.
+	// Folders and archives that could not be read, with some examples. An
+	// archive read only in part (more packed inside it than is unpacked)
+	// counts as not read.
 	FoldersNotRead  int      `json:"folders_not_read"`
 	NotReadExamples []string `json:"not_read_examples"`
 	ArchivesNotRead int      `json:"archives_not_read"`

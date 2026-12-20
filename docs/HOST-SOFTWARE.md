@@ -363,6 +363,11 @@ which slows the scan.
 - **Packed programs hide their contents,** such as KiTTY's main program.
 - **A renamed ("shaded") library** in a Java archive is found only if it keeps
   its original package path.
+- **A Java archive with far more packed inside it than its own size** is read
+  only in part, and counted under "Not readable" in DISK SEARCH. Clavesight
+  unpacks at most 16 times an archive's size (plus 4 MB) from it, so that a
+  file made to unpack to gigabytes cannot hold up the scan. Ordinary archives
+  unpack to little more than their own size.
 - **Windows users who are not logged on** are not looked at.
 - **macOS libraries and packages** are not read.
 - **FIPS mode inside a container** is the host machine's setting.

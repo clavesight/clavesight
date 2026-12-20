@@ -8,6 +8,7 @@ package java
 // the table of other libraries.
 
 import (
+	"errors"
 	"io/fs"
 	"slices"
 	"strings"
@@ -49,10 +50,14 @@ func (LibraryFinder) Wants(path string, entry fs.DirEntry) bool { return IsArchi
 // Recognise lists the libraries inside an archive. An archive that cannot
 // be read (damaged, or not really an archive) is counted and taken, so the
 // search does not look at it further; one that can be read is not taken,
-// as the file may still be something else too.
+// as the file may still be something else too. One read only in part (too
+// much packed inside it) is counted too, and what was found in it is kept.
 func (LibraryFinder) Recognise(report *hostreport.Report, path, full string, found subject.Found) bool {
 	libraries, err := ScanArchive(path, full)
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrReadInPart):
+		found.Unreadable()
+	case err != nil:
 		found.Unreadable()
 		return true
 	}
