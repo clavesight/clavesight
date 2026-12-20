@@ -48,6 +48,10 @@ Get the file for your system from the
 | `clavesight-darwin-arm64`, `clavesight-darwin-amd64` | macOS (Apple silicon, Intel): built, but not yet run on a Mac |
 | `clavesight-freebsd-amd64` | FreeBSD |
 
+The page also has `clavesight-licences.txt`: the licences of Clavesight and of
+the libraries built into it. The program prints the same with
+`clavesight licences`. Keep it with any copy you pass on.
+
 `SHA256SUMS` on the same page lists each file's checksum. Check your download:
 
 | System | Command |
@@ -179,6 +183,7 @@ Clavesight has a command for each job, and each command has its own options.
 | `clavesight policy check POLICY FILE` | list the rules of a policy that decided nothing |
 | `clavesight nmap-to-list FILE` | turn [nmap's output](SERVERS.md#from-nmap) into a list of targets |
 | `clavesight version` | print the version |
+| `clavesight licences` | print the licences of Clavesight and the libraries in it |
 
 Add `--help` to any command to see its options, as in `clavesight scan --help`.
 Options start with two dashes, and may go before or after the host and port.

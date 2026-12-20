@@ -113,7 +113,7 @@ func newRootCommand() *cobra.Command {
 	root.Flags().Bool("version", false, "which version this is")
 
 	root.AddCommand(hostCommand(), scanCommand("scan HOST PORT"), listenCommand(), reportCommand(),
-		policyCommand(), nmapToListCommand(), versionCommand())
+		policyCommand(), nmapToListCommand(), versionCommand(), licencesCommand())
 	return root
 }
 
