@@ -17,6 +17,9 @@ curl -sk https://127.0.0.1:8443/                          # a TLS client
 sudo clavesight host -search-path /etc -save vX.Y.Z.jsonl
 ```
 
+Any free port will do for listening: v0.7.0 and v0.7.1 used 18443, as nginx on
+the test machine by then held 8443.
+
 v0.5.0 also scanned the Windows server's HTTP/3, so its file has a second
 answer for that server.
 
