@@ -83,7 +83,7 @@ sudo clavesight listen :500               # an IPsec VPN client
 
 Ports below 1024 need administrator (root) rights, or the
 `CAP_NET_BIND_SERVICE` capability. A results file that `sudo`
-creates can be read only with `sudo`.
+creates belongs to you.
 
 Mail, database and similar clients often start in plain text and then switch
 to TLS (called STARTTLS). Clavesight plays the server's part until that

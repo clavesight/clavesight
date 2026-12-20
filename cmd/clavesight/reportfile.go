@@ -88,26 +88,9 @@ func createNew(name, extension string) (*os.File, error) {
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		}
-		if err == nil {
-			giveToSudoUser(file)
-		}
 		return file, err
 	}
 	return nil, fmt.Errorf("there are already 1000 files named %s*%s", base, extension)
-}
-
-// giveToSudoUser hands a file made under sudo to the person who ran it, who
-// could not otherwise open their own web page. It is left to root if that
-// cannot be done.
-func giveToSudoUser(file *os.File) {
-	if os.Geteuid() != 0 {
-		return
-	}
-	user, userErr := strconv.Atoi(os.Getenv("SUDO_UID"))
-	group, groupErr := strconv.Atoi(os.Getenv("SUDO_GID"))
-	if userErr == nil && groupErr == nil {
-		_ = file.Chown(user, group)
-	}
 }
 
 // fileName makes a safe file name from what a report is of. That can come

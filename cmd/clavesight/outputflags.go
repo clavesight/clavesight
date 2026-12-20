@@ -14,6 +14,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/render/output"
+	"github.com/clavesight/clavesight/internal/util/privatefile"
 )
 
 // The results file used when --save is not given, and the value of --save
@@ -143,10 +144,10 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string, full bo
 	if d.path != defaultSaveFile {
 		read += " " + quoted(d.path)
 	}
-	// A results file made under sudo belongs to root, so reading it needs
-	// sudo too.
-	if os.Geteuid() == 0 && os.Getenv("SUDO_USER") != "" {
-		read = "sudo " + read
+	// A results file that was there before may be root's, so that reading it
+	// needs sudo or doas again.
+	if elevation := privatefile.ElevationFor(d.path); elevation != "" {
+		read = elevation + " " + read
 	}
 	if site != "" {
 		read += " --site " + quoted(site)

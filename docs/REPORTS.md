@@ -64,7 +64,7 @@ Reports go to standard output; progress messages and errors to standard error.
 On screen, with no `>` or `|`, a web page or Markdown is saved in the current
 folder instead, such as `example.com-443.html`. Clavesight never
 writes over a file, and only you can read it, as with
-[a new results file](#keep-it-private) (also after `sudo`).
+[a new results file](#keep-it-private).
 
 **The text report is for reading,** and may change. For scripts and searches,
 use [the JSON report in a script](SCRIPTS.md).
@@ -220,10 +220,10 @@ Clavesight makes a **new** file private:
 
 | System | Who can read a new results file |
 | --- | --- |
-| Linux, FreeBSD, macOS | its owner only (0600); after `sudo`, that is root |
+| Linux, FreeBSD, macOS | its owner only (0600); after `sudo` or `doas`, that is you |
 | Windows | you, administrators and Windows itself |
 
-It leaves an existing file's permissions alone. FAT and exFAT drives, such as
+It leaves an existing file's owner and permissions alone. FAT and exFAT drives, such as
 many USB sticks, have none. Others may be able to read what your shell creates,
 such as redirected reports.
 

@@ -10,5 +10,8 @@
 //     folder's permissions (often readable by every user), with a permission
 //     list of its own (create_windows.go).
 //
+// Under sudo or doas, a new file belongs to the person who ran it
+// (invoker_other.go), who could not otherwise open their own report.
+//
 // To let others read such a file, change its permissions afterwards.
 package privatefile
