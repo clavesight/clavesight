@@ -4,7 +4,8 @@ package connect
 // the test starts itself again as root of a new user namespace, where it
 // may make and enter network namespaces of its own (TestNamespace starts
 // TestInsideNamespaces). Where the system does not let a user do that, the
-// test is skipped.
+// test is skipped. Some refuse at the start; Ubuntu lets the user namespace
+// be made and then refuses everything it was made for.
 //
 // The second copy then has two networks, each with nothing but a loopback:
 //
@@ -49,6 +50,8 @@ func TestNamespace(t *testing.T) {
 		t.Skipf("this system does not let the test make namespaces: %v", err)
 	case err != nil:
 		t.Fatalf("the test inside the namespaces failed:\n%s", out)
+	case strings.Contains(string(out), "--- SKIP: TestInsideNamespaces"):
+		t.Skipf("this system does not let the test use namespaces:\n%s", out)
 	case !strings.Contains(string(out), "--- PASS: TestInsideNamespaces"):
 		t.Fatalf("the test inside the namespaces did not run:\n%s", out)
 	}
@@ -170,6 +173,9 @@ func otherNetwork(t *testing.T) (path, tcp, udp string) {
 		packets.Close()
 	}()
 	result := <-ready
+	if errors.Is(result.err, unix.EPERM) {
+		t.Skipf("making the other network: %v", result.err)
+	}
 	if result.err != nil {
 		t.Fatalf("making the other network: %v", result.err)
 	}
