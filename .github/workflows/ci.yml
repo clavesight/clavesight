@@ -113,6 +113,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # The licences of what the program is built from ask that their text
+      # goes with it: the program prints it ("clavesight licences"), and the
+      # release offers the same file.
+      - name: Licences
+        run: cp internal/licences/licences.txt dist/clavesight-licences.txt
       - name: Checksums
         run: cd dist && sha256sum clavesight-* > SHA256SUMS
       # A signed record, kept by GitHub, that each of these files was built by

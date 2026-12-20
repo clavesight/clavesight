@@ -141,3 +141,6 @@ A scan of the machine changes nothing on it apart from writing report files.
 ## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+The program also contains libraries from other projects. `clavesight licences`
+prints their licences.
