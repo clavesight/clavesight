@@ -23,7 +23,13 @@ package containers
 //	                     start of the element.
 //
 // A file that is being written to while it is read can be inconsistent; any
-// problem found (page out of range, a loop) ends the read with an error.
+// problem found (a page out of range, too deep a tree) ends the read with an
+// error. A damaged file can also name the same pages, or the same bytes,
+// again and again, which no depth limit stops: a file of 17 pages can ask for
+// 255^15 page visits, and a bucket held inside its parent's page can hold
+// itself many times over. So every page and every key visited in one
+// database counts as a step, and the read stops when the steps run out (see
+// step).
 
 import (
 	"encoding/binary"
@@ -40,13 +46,21 @@ const (
 	boltBucketBit = 0x01
 	boltMaxDepth  = 16
 	boltMaxSize   = 512 << 20 // larger files are not read
+
+	// The steps one database may take are its size in bytes plus
+	// stepsAtLeast. Every key takes at least 16 bytes of the file, so that
+	// allows each key about 16 visits. Reading containerd's records visits
+	// each key a few times (a bucket is walked once for each value looked up
+	// in it), so this is generous.
+	stepsAtLeast = 4096
 )
 
 // bolt is one open database, held in memory.
 type bolt struct {
-	data     []byte
-	pageSize int
-	root     bucket
+	data      []byte
+	pageSize  int
+	root      bucket
+	stepsLeft int // pages and keys that may still be visited (see step)
 }
 
 // bucket is a place in the database: a tree of pages, or an inline page.
@@ -109,11 +123,26 @@ func parseBolt(data []byte) (*bolt, error) {
 	if !found {
 		return nil, errBolt
 	}
+	db.stepsLeft = stepsAtLeast + len(data)
 	return db, nil
 }
 
-// pageAt returns the bytes of a page and its overflow pages.
+// step counts one page or key visited, and says whether the database still
+// had a step left. Once none is left, every walk of it ends with errBolt.
+func (db *bolt) step() bool {
+	if db.stepsLeft <= 0 {
+		return false
+	}
+	db.stepsLeft--
+	return true
+}
+
+// pageAt returns the bytes of a page and its overflow pages. Every page
+// visited is fetched here, so this is where pages are counted.
 func (db *bolt) pageAt(id uint64) ([]byte, bool) {
+	if !db.step() {
+		return nil, false
+	}
 	if id > uint64(len(db.data)/db.pageSize) {
 		return nil, false
 	}
@@ -167,7 +196,7 @@ func walkPage(db *bolt, page []byte, depth int, fn func(key, value []byte, isBuc
 	case flags&boltLeaf != 0:
 		for i := 0; i < count; i++ {
 			at := 16 + i*16
-			if at+16 > len(page) {
+			if at+16 > len(page) || !db.step() {
 				return errBolt
 			}
 			elementFlags := binary.LittleEndian.Uint32(page[at:])

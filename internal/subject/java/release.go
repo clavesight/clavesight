@@ -14,6 +14,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -105,7 +106,7 @@ func readManifest(path string) (map[string]string, bool) {
 
 // openZip opens a jar as a zip archive, if it is an ordinary file. Close the
 // file when done with the archive.
-func openZip(path string) (*zip.Reader, io.Closer, error) {
+func openZip(path string) (*zip.Reader, *os.File, error) {
 	file, err := regularfile.Open(path)
 	if err != nil {
 		return nil, nil, err

@@ -10,7 +10,7 @@ import (
 )
 
 // makeZip builds a zip file in memory from name→contents.
-func makeZip(t *testing.T, files map[string][]byte) []byte {
+func makeZip(t testing.TB, files map[string][]byte) []byte {
 	t.Helper()
 	var buffer bytes.Buffer
 	w := zip.NewWriter(&buffer)

@@ -20,6 +20,8 @@ func FuzzBolt(f *testing.F) {
 		"k8s.io":    map[string]any{"containers": map[string]any{"web": map[string]any{"image": "nginx"}}},
 		"snapshots": map[string]any{"k8s.io/1/sha256:aa": map[string]any{"id": "\x05"}},
 	}}))
+	f.Add(branchChain(f))  // pages named again and again (TestBoltPagesVisitedAgain)
+	f.Add(nestedInline(f)) // buckets inside themselves (TestBoltBucketsInsideThemselves)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		db, err := parseBolt(data)
 		if err != nil {

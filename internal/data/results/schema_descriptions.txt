@@ -802,7 +802,7 @@ files: Files read.
 seconds: How long the search took.
 folders_not_read: Folders that could not be read.
 not_read_examples: Some of what could not be read.
-archives_not_read: Archives that could not be read.
+archives_not_read: Archives that could not be read, or were read only in part because more is packed inside them than Clavesight unpacks.
 link_files: Programs and libraries read for the libraries they need.
 link_seconds: How long working that out took.
 whole_disk: Whether Clavesight searched the whole machine.

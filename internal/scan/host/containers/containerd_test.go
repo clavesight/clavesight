@@ -4,11 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // boltFile builds a small bbolt database for tests: a tree of
@@ -167,5 +169,128 @@ func TestContainerdNames(t *testing.T) {
 	}
 	if len(names.Images) != 1 || len(names.Images[0].Layers) != 2 || names.Images[0].Name != "containerd image docker.io/library/nginx:alpine" {
 		t.Errorf("images = %+v", names.Images)
+	}
+}
+
+// branchChain builds the damaged file of the security review: pages 1 to 15
+// are branch pages, each naming the next page 255 times, and page 16 is an
+// empty leaf. Its tree is only 16 deep, but a walk would visit 255^15 pages.
+func branchChain(t testing.TB) []byte {
+	t.Helper()
+	const pageSize, levels = 4096, 16
+	data := make([]byte, pageSize*(levels+1))
+	meta := data[16:]
+	binary.LittleEndian.PutUint32(meta, boltMagic)
+	binary.LittleEndian.PutUint32(meta[4:], 2)
+	binary.LittleEndian.PutUint32(meta[8:], pageSize)
+	binary.LittleEndian.PutUint64(meta[16:], 1) // the root bucket is page 1
+	for level := 1; level < levels; level++ {
+		page := data[level*pageSize:]
+		binary.LittleEndian.PutUint16(page[8:], boltBranch)
+		binary.LittleEndian.PutUint16(page[10:], 255)
+		for i := 0; i < 255; i++ {
+			binary.LittleEndian.PutUint64(page[16+i*16+8:], uint64(level+1))
+		}
+	}
+	binary.LittleEndian.PutUint16(data[levels*pageSize+8:], boltLeaf)
+	return data
+}
+
+// TestBoltPagesVisitedAgain checks that a file naming the same pages again
+// and again ends the read at once, with an error, instead of hanging the
+// host scan.
+func TestBoltPagesVisitedAgain(t *testing.T) {
+	db, err := parseBolt(branchChain(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- db.root.each(func(key, value []byte, isBucket bool) {}) }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, errBolt) {
+			t.Errorf("error %v, want errBolt", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the walk did not end")
+	}
+	if _, ok := db.root.path("v1"); ok {
+		t.Error("a bucket was found after the visits ran out")
+	}
+}
+
+// nestedInline builds a database whose root holds one bucket "v1", kept
+// inside the root's page, which holds 40 buckets that are all the same bytes,
+// each again holding 40 that are the same, five levels down: a file of 8 KB
+// that names 40^5 buckets.
+func nestedInline(t testing.TB) []byte {
+	t.Helper()
+	const pageSize, many, levels = 4096, 40, 5
+	// An inline bucket's page: a leaf whose many keys all have the same
+	// value, the next level's bucket (16 bytes, root 0, then its page).
+	inner := make([]byte, 16)
+	binary.LittleEndian.PutUint16(inner[8:], boltLeaf) // the last level: empty
+	for level := 0; level < levels; level++ {
+		value := append(make([]byte, 16), inner...)
+		page := make([]byte, 16+16*many, 16+16*many+len(value))
+		binary.LittleEndian.PutUint16(page[8:], boltLeaf)
+		binary.LittleEndian.PutUint16(page[10:], many)
+		for i := 0; i < many; i++ {
+			at := 16 + 16*i
+			binary.LittleEndian.PutUint32(page[at:], boltBucketBit)
+			binary.LittleEndian.PutUint32(page[at+4:], uint32(16*many-16*i)) // from the key to the value
+			binary.LittleEndian.PutUint32(page[at+12:], uint32(len(value)))
+		}
+		inner = append(page, value...)
+	}
+	data := make([]byte, 2*pageSize)
+	meta := data[16:]
+	binary.LittleEndian.PutUint32(meta, boltMagic)
+	binary.LittleEndian.PutUint32(meta[4:], 2)
+	binary.LittleEndian.PutUint32(meta[8:], pageSize)
+	binary.LittleEndian.PutUint64(meta[16:], 1)
+	root := make([]byte, 32)
+	binary.LittleEndian.PutUint16(root[8:], boltLeaf)
+	binary.LittleEndian.PutUint16(root[10:], 1)
+	binary.LittleEndian.PutUint32(root[16:], boltBucketBit)
+	binary.LittleEndian.PutUint32(root[20:], 16) // the key follows the element
+	binary.LittleEndian.PutUint32(root[24:], 2)  // "v1"
+	binary.LittleEndian.PutUint32(root[28:], uint32(16+len(inner)))
+	root = append(root, "v1"...)
+	root = append(append(root, make([]byte, 16)...), inner...)
+	if len(root) > pageSize {
+		t.Fatalf("root page of %d bytes", len(root))
+	}
+	copy(data[pageSize:], root)
+	return data
+}
+
+// TestBoltBucketsInsideThemselves checks that buckets naming the same bytes
+// again and again are stopped by the count of keys visited, as no page is
+// visited twice.
+func TestBoltBucketsInsideThemselves(t *testing.T) {
+	db, err := parseBolt(nestedInline(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visited := 0
+	var walkAll func(b bucket, depth int)
+	walkAll = func(b bucket, depth int) {
+		b.buckets(func(name string, inside bucket) {
+			visited++
+			if depth < 6 {
+				walkAll(inside, depth+1)
+			}
+		})
+	}
+	done := make(chan struct{})
+	go func() { walkAll(db.root, 0); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the walk did not end")
+	}
+	if visited < 40 || visited > stepsAtLeast+len(nestedInline(t)) {
+		t.Errorf("visited %d buckets", visited)
 	}
 }

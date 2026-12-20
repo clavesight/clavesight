@@ -7,7 +7,8 @@ package java
 // application (WAR) has them in WEB-INF/lib, a Spring Boot application
 // (JAR) in BOOT-INF/lib, an enterprise application (EAR) holds whole WARs.
 // So an archive inside an archive is opened too, up to maxArchiveDepth
-// levels, in memory (nothing is unpacked to disk).
+// levels, in memory (nothing is unpacked to disk). How much is unpacked from
+// one archive on disk has a limit (unpack.go).
 //
 // A library is recognised, in order, by:
 //   - META-INF/maven/<group>/<artifact>/pom.properties, which Maven
@@ -128,15 +129,24 @@ func IsArchive(name string) bool {
 
 // ScanArchive lists the cryptography libraries in a Java archive on disk
 // (path as reported; file is where to open it, which differs only in the
-// tests).
+// tests). An archive with more packed inside it than its limit (unpack.go)
+// gives what was found and ErrReadInPart.
 func ScanArchive(reportPath, file string) ([]ArchiveLibrary, error) {
 	archive, opened, err := openZip(file)
 	if err != nil {
 		return nil, err
 	}
 	defer opened.Close()
-	found := scanZip(archive, reportPath, "", path.Base(reportPath), 1)
+	info, err := opened.Stat()
+	if err != nil {
+		return nil, err
+	}
+	budget := newUnpackBudget(info.Size())
+	found := scanZip(archive, budget, reportPath, "", path.Base(reportPath), 1)
 	sort.SliceStable(found, func(i, j int) bool { return found[i].Inside < found[j].Inside })
+	if budget.reached {
+		return found, ErrReadInPart
+	}
 	return found, nil
 }
 
@@ -151,24 +161,25 @@ type archiveFacts struct {
 	nested       []*zip.File     // archives inside it
 }
 
-// scanZip looks at one archive (on disk or read from another one).
-func scanZip(r *zip.Reader, archivePath, inside, fileName string, depth int) []ArchiveLibrary {
+// scanZip looks at one archive (on disk or read from another one). What it
+// unpacks is taken from budget, the archive on disk's.
+func scanZip(r *zip.Reader, budget *unpackBudget, archivePath, inside, fileName string, depth int) []ArchiveLibrary {
 	facts := archiveFacts{manifest: map[string]string{}, classFolders: map[string]bool{}, topLevel: map[string]bool{}, capabilities: map[string]bool{}}
 	for _, f := range r.File {
 		name := f.Name
 		switch {
 		case strings.HasPrefix(name, "META-INF/maven/") && strings.HasSuffix(name, "/pom.properties"):
-			if values := readSmallEntry(f, propertiesValues); values != nil {
+			if values := readSmallEntry(f, budget, propertiesValues); values != nil {
 				facts.poms = append(facts.poms, values)
 			}
 		case name == "META-INF/MANIFEST.MF":
-			if values := readSmallEntry(f, manifestValues); values != nil {
+			if values := readSmallEntry(f, budget, manifestValues); values != nil {
 				facts.manifest = values
 			}
 		case IsArchive(name) && depth < maxArchiveDepth:
 			facts.nested = append(facts.nested, f)
 		case strings.HasSuffix(name, ".class"):
-			readBCTLSClass(f, name, &facts.bcTLS) // only two of Bouncy Castle's classes are read
+			readBCTLSClass(f, budget, name, &facts.bcTLS) // only two of Bouncy Castle's classes are read
 			for i, library := range javaLibraries {
 				if strings.Contains(name, library.classes) {
 					facts.classFolders[javaLibraries[i].name] = true
@@ -190,18 +201,14 @@ func scanZip(r *zip.Reader, archivePath, inside, fileName string, depth int) []A
 
 	found := identify(facts, archivePath, inside, fileName)
 
-	// Archives inside this one.
+	// Archives inside this one. One too large for what is left of the
+	// budget is not unpacked at all: half an archive cannot be read.
 	for _, f := range facts.nested {
-		if f.UncompressedSize64 > maxNestedSize {
+		if f.UncompressedSize64 > maxNestedSize || !budget.fits(f) {
 			continue
 		}
-		reader, err := f.Open()
-		if err != nil {
-			continue
-		}
-		data, err := io.ReadAll(io.LimitReader(reader, maxNestedSize))
-		reader.Close()
-		if err != nil {
+		data := budget.read(f, maxNestedSize)
+		if data == nil {
 			continue
 		}
 		nested, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -212,7 +219,7 @@ func scanZip(r *zip.Reader, archivePath, inside, fileName string, depth int) []A
 		if inside != "" {
 			where = inside + "!" + f.Name
 		}
-		found = append(found, scanZip(nested, archivePath, where, path.Base(f.Name), depth+1)...)
+		found = append(found, scanZip(nested, budget, archivePath, where, path.Base(f.Name), depth+1)...)
 	}
 	return found
 }
@@ -296,14 +303,14 @@ func nameAndVersion(fileName string) (string, string) {
 	return strings.TrimSuffix(fileName, path.Ext(fileName)), ""
 }
 
-// readSmallEntry reads a small text entry (up to 64 KiB) with a parser.
-func readSmallEntry(f *zip.File, parse func(io.Reader) map[string]string) map[string]string {
-	reader, err := f.Open()
-	if err != nil {
+// readSmallEntry reads the start (up to 64 KiB) of a small text entry with a
+// parser. What it unpacks is taken from budget.
+func readSmallEntry(f *zip.File, budget *unpackBudget, parse func(io.Reader) map[string]string) map[string]string {
+	data := budget.read(f, 64*1024)
+	if data == nil {
 		return nil
 	}
-	defer reader.Close()
-	return parse(io.LimitReader(reader, 64*1024))
+	return parse(bytes.NewReader(data))
 }
 
 // propertiesValues reads key=value lines (pom.properties).

@@ -39,7 +39,6 @@ package java
 import (
 	"archive/zip"
 	"bytes"
-	"io"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -82,20 +81,15 @@ type bcTLSFacts struct {
 }
 
 // readBCTLSClass reads one of the two classes, if name is one of them,
-// and adds what it says to facts.
-func readBCTLSClass(f *zip.File, name string, facts *bcTLSFacts) {
+// and adds what it says to facts. What it unpacks is taken from budget.
+func readBCTLSClass(f *zip.File, budget *unpackBudget, name string, facts *bcTLSFacts) {
 	isGroup := strings.HasSuffix(name, bcNamedGroupClass)
 	isInfo := strings.HasSuffix(name, bcNamedGroupInfoClass)
 	if !isGroup && !isInfo {
 		return
 	}
-	reader, err := f.Open()
-	if err != nil {
-		return
-	}
-	defer reader.Close()
-	content, err := io.ReadAll(io.LimitReader(reader, 1<<20))
-	if err != nil {
+	content := budget.read(f, 1<<20)
+	if content == nil {
 		return
 	}
 	if isGroup {
