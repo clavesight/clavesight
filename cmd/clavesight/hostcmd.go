@@ -134,7 +134,7 @@ func (o *hostOptions) run(command *cobra.Command) error {
 	if err := dest.save(results.NewHostRecord(report, origin, o.site)); err != nil {
 		failed = errReported
 	}
-	dest.afterScan(notes, 1, report.Machine.HostName, o.site)
+	dest.afterScan(notes, 1, report.Machine.HostName, o.site, o.wanted())
 	return failed
 }
 

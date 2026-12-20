@@ -253,7 +253,7 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 	if o.wanted() {
 		messages = stderr // stdout holds the report
 	}
-	dest.afterScan(messages, len(targets), one, o.site)
+	dest.afterScan(messages, len(targets), one, o.site, o.wanted())
 	if failures > 0 {
 		return errReported
 	}

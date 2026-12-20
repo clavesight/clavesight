@@ -102,16 +102,23 @@ func TestHints(t *testing.T) {
 	defer func() { os.Args = old }()
 	os.Args = []string{"./clavesight-linux-amd64"}
 	var out strings.Builder
-	destination{path: "my results.jsonl"}.afterScan(&out, 1, "web01", "")
+	destination{path: "my results.jsonl"}.afterScan(&out, 1, "web01", "", false)
 	wantAll(t, "hint", out.String(),
 		`  ./clavesight-linux-amd64 report "my results.jsonl" --name web01`+"\n",
 		`  ./clavesight-linux-amd64 report "my results.jsonl" --name web01 --format html`)
 
 	// The default file need not be named, and a list is compared.
 	out.Reset()
-	destination{path: defaultSaveFile}.afterScan(&out, 3, "", "london")
+	destination{path: defaultSaveFile}.afterScan(&out, 3, "", "london", false)
 	wantAll(t, "hint for a list", out.String(), "To compare them:\n  ./clavesight-linux-amd64 report --site london\n",
 		"  ./clavesight-linux-amd64 report --site london --format html")
+	// With nothing saved there is only the scan to run again, and no need
+	// if the full report has been printed.
+	out.Reset()
+	destination{}.afterScan(&out, 1, "web01", "", true)
+	if out.Len() != 0 {
+		t.Errorf("after a full report that was not saved: %q", out.String())
+	}
 	for system, want := range map[string]string{"linux": "as root.", "freebsd": "as root.", "darwin": "as root.", "windows": "as administrator."} {
 		if got := notAdministrator(system); !strings.HasSuffix(got, want) || strings.Contains(got, "sudo") {
 			t.Errorf("advice on %s: %q", system, got)

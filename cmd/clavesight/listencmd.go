@@ -175,7 +175,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 		if printed == 1 {
 			one = lastClient
 		}
-		dest.afterScan(notes, printed, one, site)
+		dest.afterScan(notes, printed, one, site, wantReport)
 	}
 	if !combine {
 		err := serve()

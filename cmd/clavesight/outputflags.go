@@ -124,7 +124,8 @@ func asClient(b output.Brief) output.Brief {
 // afterScan tells the reader where the results are and how to read them.
 // one is the name that --name takes for the single result of the scan, or
 // "" when there were several results (or none). site is --site, if given.
-func (d destination) afterScan(w io.Writer, saved int, one, site string) {
+// full says that the full report has been printed already.
+func (d destination) afterScan(w io.Writer, saved int, one, site string, full bool) {
 	if saved == 0 {
 		return
 	}
@@ -132,6 +133,9 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string) {
 	case d.stdout:
 		return
 	case d.path == "":
+		if full {
+			return // there is nothing more to read, and nowhere to read it
+		}
 		fmt.Fprintln(w, "\nNothing was saved (--no-save). To see the full report, scan again with --format text.")
 		return
 	}
