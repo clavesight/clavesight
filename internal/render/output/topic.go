@@ -33,8 +33,8 @@ var topicTitles = map[subject.Section]string{
 }
 
 var topicSentences = map[subject.Section]string{
-	subject.SectionTLS:          "Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its settings and what the crypto policy allows it.",
-	subject.SectionSSH:          "Everything on this machine that makes or sets up SSH connections: the software, its settings and what the crypto policy allows it.",
+	subject.SectionTLS:          "Everything on this machine that makes or sets up TLS (the encryption behind HTTPS): the software, its settings, and the crypto policy that limits which algorithms that software may use.",
+	subject.SectionSSH:          "Everything on this machine that makes or sets up SSH connections: the software, its settings, and the crypto policy that limits which algorithms that software may use.",
 	subject.SectionVPN:          "The VPN software on this machine and the connections and tunnels it is set up with.",
 	subject.SectionPlatforms:    "What is particular to a runtime or an operating system's cryptography, whatever the programs using it do. Clavesight lists a runtime here only when it has settings or behaviour of its own that change an answer, such as Java's FIPS mode or the .NET Framework's TLS defaults. If a language is not here, its programs follow the system's libraries or have nothing to configure, and they are in the TLS, SSH and VPN tables as usual.",
 	subject.SectionCertificates: "The certificates, keys and signing keys on this machine, and the trust stores that decide which certificates it believes.",
