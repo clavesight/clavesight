@@ -1,0 +1,91 @@
+package output
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject/list"
+)
+
+// TestSoftwareTablesByKind checks that TLS AND SSH SOFTWARE has a table for
+// each kind of software, each headed with how many of its rows are ready,
+// and each with its best rows first.
+func TestSoftwareTablesByKind(t *testing.T) {
+	part := func(protocol, kind, what, answer string) hostreport.PQPart {
+		return hostreport.PQPart{Protocol: protocol, Kind: kind, What: what, PostQuantum: answer, Why: "because", Path: "/p/" + what}
+	}
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
+			part("SSH", "", "OpenSSH server 9.9", hostreport.ReadyYes),
+			part("TLS", hostreport.KindSetting, "nginx setting ssl_protocols", hostreport.ReadyNo),
+			part("TLS", "", "OpenSSL 3.0.7", hostreport.ReadyNo),
+			part("TLS", hostreport.KindProgram, "Go program web", hostreport.ReadyYes),
+			part("TLS", "", "OpenSSL 3.5.9", hostreport.ReadyYes),
+		}},
+		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+	var out strings.Builder
+	if err := WriteHostText(list.All(), &out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	order := []string{"TLS libraries (1 of 2 ready)", "OpenSSL 3.5.9", "OpenSSL 3.0.7",
+		"TLS programs and runtimes (1 of 1 ready)", "Go program web",
+		"TLS settings (0 of 1 ready)", "nginx setting ssl_protocols",
+		"SSH software (1 of 1 ready)", "OpenSSH server 9.9"}
+	last := -1
+	for _, want := range order {
+		at := strings.Index(text[last+1:], want)
+		if at < 0 {
+			t.Fatalf("missing %q (in this order) in:\n%s", want, text)
+		}
+		last += 1 + at
+	}
+	if strings.Contains(text, "TLS services") || strings.Contains(text, "Other software") {
+		t.Errorf("a table with no rows is written:\n%s", text)
+	}
+}
+
+// TestReasonsStartWithACapital checks the capital letter of a reason, and
+// that a name written in lower case keeps it.
+func TestReasonsStartWithACapital(t *testing.T) {
+	for reason, want := range map[string]string{
+		"supports ML-KEM":                     "Supports ML-KEM",
+		"has ML-KEM, but not by default":      "Has ML-KEM, but not by default",
+		"libssh allows mlkem768x25519-sha256": "libssh allows mlkem768x25519-sha256",
+		"ssl_ecdh_curve is not set":           "ssl_ecdh_curve is not set",
+		"jdk.tls.namedGroups needs a value":   "jdk.tls.namedGroups needs a value",
+		"line 12 (ssl_ecdh_curve x)":          "Line 12 (ssl_ecdh_curve x)",
+		"strongSwan has ML-KEM only from 6.0": "strongSwan has ML-KEM only from 6.0",
+		"":                                    "",
+		"élan":                                "Élan",
+	} {
+		if got := capitalReason(reason); got != want {
+			t.Errorf("capitalReason(%q) = %q, want %q", reason, got, want)
+		}
+	}
+}
+
+// TestHelpAtTheEndOfACell checks the explanations of a whole cell: one "?"
+// at its end, the cell's words unchanged, and only the most particular
+// explanation when several would apply.
+func TestHelpAtTheEndOfACell(t *testing.T) {
+	cell := htmlCell("Supports ML-KEM, and the crypto policy allows it")
+	if !strings.HasPrefix(cell, "Supports ML-KEM, and the crypto policy allows it<button") {
+		t.Errorf("the cell's words changed, or the button is not at the end: %s", cell)
+	}
+	if strings.Count(cell, `class="help"`) != 1 || !strings.Contains(cell, "update-crypto-policies") {
+		t.Errorf("want one button, with the crypto policy's explanation: %s", cell)
+	}
+	for said, want := range map[string]string{
+		"FIPS mode: its FIPS provider 3.0.7 has no ML-KEM (added in 3.5)": "FIPS provider module",
+		"supports ML-KEM":                                           "post-quantum key exchange ML-KEM",
+		"Offers X25519MLKEM768 by default":                          "carries its own TLS",
+		"supports ML-KEM, and it does not follow the crypto policy": "openssl.cnf",
+	} {
+		got := htmlCell(said)
+		if strings.Count(got, `class="help"`) != 1 || !strings.Contains(got, want) || !strings.HasPrefix(got, said) {
+			t.Errorf("%q: want one button at the end explaining %q, got %s", said, want, got)
+		}
+	}
+}

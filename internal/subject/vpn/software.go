@@ -115,7 +115,7 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 		case program.Name == "Libreswan" && fips:
 			part.NotReady("in FIPS mode Libreswan refuses ML-KEM")
 		default:
-			part.Ready("has ML-KEM")
+			part.Ready("supports ML-KEM")
 		}
 		parts = append(parts, part)
 	}

@@ -32,6 +32,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -117,7 +119,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			}
 		}
 		for _, part := range hostreport.GroupParts(shown) {
-			rows = append(rows, row{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
+			rows = append(rows, row{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
 				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
@@ -205,6 +207,29 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		headedTable(text, 4, rows)
 	}
 	return others
+}
+
+// capitalReason gives a reason a capital first letter, as a sentence has. A
+// reason that starts with a name that is written in lower case (libssh) or
+// a setting (ssl_ecdh_curve, jdk.tls.namedGroups) is left as it is.
+func capitalReason(reason string) string {
+	word, _, _ := strings.Cut(reason, " ")
+	if strings.ContainsAny(word, "_./") || word != strings.ToLower(word) || slices.Contains(lowerCaseNames, word) {
+		return reason
+	}
+	return capitalise(reason)
+}
+
+// lowerCaseNames are names that start a reason and are never capitalised.
+var lowerCaseNames = []string{"libssh", "nginx", "sshd", "httpd", "systemd"}
+
+// capitalise gives text a capital first letter.
+func capitalise(text string) string {
+	if text == "" {
+		return ""
+	}
+	first, size := utf8.DecodeRuneInString(text)
+	return string(unicode.ToUpper(first)) + text[size:]
 }
 
 // stackGroups are the tables of the TLS AND SSH SOFTWARE section, in

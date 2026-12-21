@@ -28,16 +28,20 @@ clavesight report --name web01 --format html > web01.html
 
 For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).
 
-Look for the **TLS and SSH software** table. It lists each library and program
-that makes TLS (the encryption behind HTTPS) or SSH connections:
+Look for the **TLS and SSH software** section. It lists each library and program
+that makes TLS (the encryption behind HTTPS) or SSH connections, in a table for
+each kind (TLS libraries, TLS programs and runtimes, TLS services, TLS
+settings, SSH software). Each table starts with how many of its rows are ready,
+and lists the best first:
 
 | Name | Post-quantum | Reason | In use by |
 | --- | --- | --- | --- |
-| OpenSSL 3.5.10 | ready | has ML-KEM | code, gnome-calendar, and others |
-| BoringSSL in chrome | ready | has ML-KEM | not seen running |
+| OpenSSL 3.5.10 | ready | Supports ML-KEM | code, gnome-calendar, and others |
+| BoringSSL in chrome | ready | Supports ML-KEM | not seen running |
 | Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | not seen running |
 
-The full table also shows what each is for, the policy's verdict and where the
+In the web page a "?" beside a reason explains it: what "supports" means for a
+library, how the crypto policy or FIPS mode affects it. The full tables also show what each is for, the policy's verdict and where the
 file is.
 
 ## What is found
