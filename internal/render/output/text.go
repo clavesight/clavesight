@@ -68,6 +68,17 @@ type document struct {
 	contentsAt int
 	sections   []string
 
+	// For a web page: the accordion of sections (see openSection in
+	// html.go). inSection says a section is open in the markup, sectionGroup
+	// numbers the report the sections belong to (only one section of a
+	// group is open at a time), sectionsInGroup counts the sections written
+	// in it so far, and showAllWritten whether the "Show all" control is
+	// already on the page.
+	inSection       bool
+	sectionGroup    int
+	sectionsInGroup int
+	showAllWritten  bool
+
 	// For Markdown: the link target of each section in sections, and how
 	// often each link target has been used so far, as a repeated heading
 	// gets "-1", "-2" and so on added (see markdown.go).
@@ -560,8 +571,8 @@ func markFindingVerdict(level, line string) string {
 // (verdict.go).
 func printable(text string) string {
 	return strings.Map(func(r rune) rune {
-		if r >= 0xE000 && r <= 0xE002 {
-			return -1 // a verdict mark (verdictStart, verdictSplit, verdictEnd)
+		if r >= 0xE000 && r <= 0xE007 {
+			return -1 // a verdict mark (verdictStart, ...) or a popup mark (popup.go)
 		}
 		if r != '\n' && (r < ' ' || (r >= 0x7f && r < 0xa0)) {
 			return ' '

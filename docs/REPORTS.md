@@ -71,32 +71,9 @@ use [the JSON report in a script](SCRIPTS.md).
 
 ### Web pages and Markdown
 
-Both mark each verdict, and keep the word beside the mark:
-
-| Verdict | Web page | Markdown |
-| --- | --- | --- |
-| recommended or protected | green | ✅ |
-| acceptable or partly protected | amber | ⚠️ |
-| **non-compliant** or **exposed** | red | ❌ |
-| **unclassified** or **unknown** | red | ❓ |
-
-The **report page** (`--format html`) is a single file with no scripts and no links elsewhere, so it
-opens without a server or an internet connection. It also helps you talk about
-and print results:
-
-- Every section has a number, and every row has a reference that starts with
-  it: row 7 of section 4 is 4.7. With several targets, the target's number
-  comes first: 2.4.7.
-- It prints landscape, in colour, with column names repeated on each page.
-- Long paths wrap at their folders, so tables fit the window.
-
-In **Markdown**, everything taken from a server is escaped, so it cannot add
-links, images or HTML.
-
-The host report starts with a table of contents in both. With several targets
-(`scan --targets`) or clients (`listen --count 0`), you get one document: an overview
-first, then each report. See
-[Scanning many servers](SERVERS.md#scanning-many-servers).
+Both mark each verdict with a colour or a symbol, and a web page folds its
+sections away so a long report is easy to read. See
+[Web pages and Markdown reports](WEB-REPORTS.md).
 
 ### The JSON report: facts and verdicts
 

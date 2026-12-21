@@ -191,18 +191,37 @@ func writeDiskSearch(text *document, d *hostreport.DiskSearch) {
 	}
 	table(text, 2, [][]string{
 		{"Searched:", fmt.Sprintf("%s (%d folders, %d files, in %.1f seconds)", strings.Join(d.Started, ", "), d.Folders, d.Files, d.Seconds)},
-		{"Ignored:", noneIfEmpty(skippedText(d.Skipped))},
+		{"Ignored:", noneIfEmpty(popupList(text, strconv.Itoa(len(d.Skipped))+" folders left out", d.Skipped, false, skippedText(d.Skipped)))},
 		{"Not readable:", notRead},
 	})
 }
 
-// placeText is a part's path, with its container or image and any copies.
-func placeText(part hostreport.PartGroup) string {
-	text := part.Path + part.Copies()
-	if part.In != "" {
-		text = "[" + part.In + "] " + text
+// moreCopies is "1 more copy" or "3 more copies".
+func moreCopies(n int) string { return plural(n, "more copy", "more copies") }
+
+// plural is "1 name" or "3 names", with the plural given.
+func plural(n int, one, several string) string {
+	if n == 1 {
+		return "1 " + one
 	}
-	return text
+	return strconv.Itoa(n) + " " + several
+}
+
+// placeText is a part's path, with its container or image and any copies.
+// A web page has a button after the path that opens the copies' paths.
+func placeText(text *document, part hostreport.PartGroup) string {
+	more := part.Copies()
+	if text.html && len(part.Others) > 0 {
+		more = " " + popupList(text, moreCopies(len(part.Others)), part.Others, true, "")
+		if part.OtherNames > 0 {
+			more += " (and " + plural(part.OtherNames, "more name", "more names") + ")"
+		}
+	}
+	path := part.Path + more
+	if part.In != "" {
+		path = "[" + part.In + "] " + path
+	}
+	return path
 }
 
 // addressText lists the machine's addresses, marking those on networks

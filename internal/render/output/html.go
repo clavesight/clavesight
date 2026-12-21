@@ -14,6 +14,14 @@ package output
 // Content-Security-Policy line forbids everything but those styles, so even
 // a mistake in the escaping below could not run a script or load anything.
 //
+// The page stays short by folding things away, still with no script:
+// each section is a <details> element, and the sections of a report share
+// a name, so the browser opens only one at a time (an accordion); and a
+// long list (popup.go) is behind a button that opens a popover. Both are
+// built into current browsers (Chrome and Edge 120, Safari 17.2, Firefox
+// 130; the popover needs Chrome 114, Safari 17, Firefox 125). An older
+// browser shows every section and list, as a plain page.
+//
 // Everything that comes from the machine scanned goes through
 // html.EscapeString. Verdicts (verdict.go) are coloured, but never by colour
 // alone: the word is still there for anyone who cannot see the colour.
@@ -69,6 +77,20 @@ td.mark-good, td.mark-fair, td.mark-bad { font-weight: 600; }
 td.mark-good { color: #1a7f37; }
 td.mark-fair { color: #9a6700; }
 td.mark-bad { color: #cf222e; }
+details.section { border-bottom: 1px solid #c8ccd0; }
+details.section > summary { cursor: pointer; padding: 0.55rem 0; }
+details.section > summary h2 { display: inline; margin: 0; padding: 0; border: 0; font-size: 1.15rem; }
+div.section-body { padding: 0 0 0.8rem 1.3rem; }
+div.section-body > :first-child { margin-top: 0; }
+p.showall { margin: 1rem 0 0.3rem; font-size: 0.9rem; }
+body:has(#showall:checked) details.section::details-content { content-visibility: visible; }
+button.more { font: inherit; font-size: 0.8rem; margin-left: 0.3rem; padding: 0 0.55rem; border: 1px solid #c8ccd0; border-radius: 1rem; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
+button.more:hover, button.close:hover { background: #eef0f2; }
+[popover].popup { width: min(60rem, 90vw); max-height: 75vh; overflow: auto; padding: 1rem 1.2rem; border: 1px solid #8c959f; border-radius: 0.5rem; color: #1b1f24; background: #fff; }
+[popover].popup::backdrop { background: rgba(0, 0, 0, 0.35); }
+[popover].popup h3 { margin: 0 0 0.5rem; }
+[popover].popup ul { margin: 0 0 1rem; padding-left: 1.2rem; font-size: 0.9rem; columns: 3 14rem; }
+button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
 nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
@@ -84,6 +106,9 @@ nav.contents a { color: inherit; }
   td.mark-good { color: #3fb950; }
   td.mark-fair { color: #d29922; }
   td.mark-bad { color: #f85149; }
+  details.section, button.more, [popover].popup, button.close { border-color: #30363d; }
+  [popover].popup { color: #e6edf3; background: #161b22; }
+  button.more:hover, button.close:hover { background: #21262d; }
 }
 @media print {
   @page { size: landscape; margin: 12mm; }
@@ -95,6 +120,8 @@ nav.contents a { color: inherit; }
   td { overflow-wrap: anywhere; }
   p.note { color: #333; }
   nav.contents a { text-decoration: none; }
+  p.showall { display: none; }
+  button.more { border: 0; padding: 0; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 </style>
@@ -109,7 +136,7 @@ const pageEnd = `</body>
 // writeHTMLPage writes the finished report between the start and end of
 // the page.
 func writeHTMLPage(w io.Writer, text *document) error {
-	closeList(text)
+	closeSection(text)
 	title := text.pageTitle
 	if title == "" {
 		title = "Clavesight report"
@@ -118,7 +145,7 @@ func writeHTMLPage(w io.Writer, text *document) error {
 	if text.contents && text.contentsAt >= 0 && len(text.sections) > 1 {
 		body = body[:text.contentsAt] + contentsList(text.sections) + body[text.contentsAt:]
 	}
-	page := fmt.Sprintf(pageStart, html.EscapeString(title)) + body + pageEnd
+	page := fmt.Sprintf(pageStart, html.EscapeString(title)) + numberPopups(body) + pageEnd
 	_, err := io.WriteString(w, printable(page))
 	return err
 }
@@ -129,22 +156,26 @@ func writeHTMLPage(w io.Writer, text *document) error {
 func htmlText(value string) string {
 	// oneLine is applied to the pieces, not the whole value, as it would
 	// remove the marks.
-	return drawVerdicts(value,
-		func(text string, _ bool) string { return html.EscapeString(oneLine(text)) },
-		func(level, word string) string {
-			return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
-		})
+	return drawPopups(value, func(value string) string {
+		return drawVerdicts(value,
+			func(text string, _ bool) string { return html.EscapeString(oneLine(text)) },
+			func(level, word string) string {
+				return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
+			})
+	})
 }
 
 // htmlCell is htmlText for a table cell, with one addition: it marks the
 // places where a long value may wrap (see breakable), so a wide table
 // still fits the window instead of running off the right edge.
 func htmlCell(value string) string {
-	return drawVerdicts(value,
-		func(text string, _ bool) string { return breakable(oneLine(text)) },
-		func(level, word string) string {
-			return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
-		})
+	return drawPopups(value, func(value string) string {
+		return drawVerdicts(value,
+			func(text string, _ bool) string { return breakable(oneLine(text)) },
+			func(level, word string) string {
+				return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
+			})
+	})
 }
 
 // longestUnbroken is how many characters in a row may go without a place
@@ -223,20 +254,74 @@ func sectionRef(text *document) string {
 func htmlHeading(text *document, level int, title string) {
 	closeList(text)
 	numbered := oneLine(title) // a section's heading starts with its number
-	if level == 2 {            // a new section: its rows are numbered afresh
+	if level == 1 {            // a new report: its sections are a group of their own
+		startGroup(text)
+	}
+	if level == 2 { // a new section: its rows are numbered afresh
+		closeSection(text)
 		text.refSection++
 		text.refItem = 0
 		numbered = sectionRef(text) + ". " + oneLine(title)
-	}
-	if text.contents && level == 2 {
-		if text.contentsAt < 0 {
-			text.contentsAt = text.Len()
+		if text.contents {
+			if text.contentsAt < 0 {
+				text.contentsAt = text.Len()
+			}
+			text.sections = append(text.sections, title)
 		}
-		text.sections = append(text.sections, title)
-		fmt.Fprintf(text, "<h2 id=\"section-%d\">%s</h2>\n", len(text.sections), html.EscapeString(numbered))
+		openSection(text, html.EscapeString(numbered), len(text.sections))
 		return
 	}
 	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, html.EscapeString(numbered), level)
+}
+
+// startGroup ends the sections of the report before, so that the next
+// sections are a group of their own: the browser keeps one open at a time
+// per group.
+func startGroup(text *document) {
+	closeSection(text)
+	text.sectionGroup++
+	text.sectionsInGroup = 0
+}
+
+// openSection starts a section: a <details> element whose summary is the
+// heading. The first section of a report starts open, except on a page
+// with a table of contents (the host report), where the contents is the
+// way in and every section starts closed. The sections of a group have one name, so opening one closes the others.
+//
+// The body is a <div>, which carries the id the table of contents links to
+// (when the page has one: number is then the section's place in it, else
+// 0). The id is not on the heading: a link to something in a closed
+// <details> opens it, but a link to its summary does not. The first
+// section also brings the "Show all sections" box, which opens every
+// section (the CSS does it, when the box is ticked).
+func openSection(text *document, numbered string, number int) {
+	if text.sectionGroup == 0 {
+		text.sectionGroup = 1
+	}
+	if !text.showAllWritten {
+		text.showAllWritten = true
+		fmt.Fprintln(text, "<p class=\"showall\"><label><input type=\"checkbox\" id=\"showall\"> Show all sections</label></p>")
+	}
+	open := ""
+	if text.sectionsInGroup == 0 && !text.contents {
+		open = " open"
+	}
+	text.sectionsInGroup++
+	id := ""
+	if number > 0 {
+		id = fmt.Sprintf(" id=\"section-%d\"", number)
+	}
+	fmt.Fprintf(text, "<details class=\"section\" name=\"sections-%d\"%s>\n<summary><h2>%s</h2></summary>\n<div class=\"section-body\"%s>\n", text.sectionGroup, open, numbered, id)
+	text.inSection = true
+}
+
+// closeSection ends the open section, if there is one.
+func closeSection(text *document) {
+	closeList(text)
+	if text.inSection {
+		fmt.Fprintln(text, "</div>\n</details>")
+		text.inSection = false
+	}
 }
 
 // contentsList is the table of contents: a link to each section, in the

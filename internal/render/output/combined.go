@@ -155,7 +155,7 @@ func clientSummary(subjects subject.Set, report *netreport.Client) overview {
 // overview table can link to it.
 func partHeading(text *document, number int, name string) {
 	if text.html {
-		closeList(text)
+		startGroup(text)
 		text.refPart, text.refSection, text.refItem = number, 0, 0
 		fmt.Fprintf(text, "<h1 id=\"part-%d\">%s</h1>\n", number, html.EscapeString(oneLine(name)))
 		return

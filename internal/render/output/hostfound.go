@@ -116,7 +116,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 		for _, part := range hostreport.GroupParts(shown) {
 			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
-				classification(part.Path), usedByText(part.PQPart, report.Running, report.DiskSearch), placeText(part) + markIf(notFromPackage[part.Path])}})
+				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
 
@@ -228,10 +228,11 @@ func writeOtherLibraries(text *document, others [][]string) {
 // is said only when the whole disk was searched for programs. After a scan
 // that could not see every program it says "seen", as it may be in use where
 // the scan could not look.
-func usedByText(part hostreport.PQPart, running *hostreport.RunningPrograms, search *hostreport.DiskSearch) string {
+func usedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
+	running, search := report.Running, report.DiskSearch
 	switch part.Use {
 	case hostreport.UseLinked:
-		return running.NoUser() + "; installed software that does: " + part.UsedBy
+		return running.NoUser() + "; installed software that does: " + linkedByText(text, report, part)
 	case hostreport.UseNotSeen:
 		if !isLibraryPart(part) {
 			return running.Idle() // a program, a folder or settings
@@ -242,6 +243,27 @@ func usedByText(part hostreport.PQPart, running *hostreport.RunningPrograms, sea
 		return running.NoUser()
 	}
 	return part.UsedBy
+}
+
+// linkedByText names the installed software that needs a library. The
+// part's own UsedBy has only the first few ("curl, wget and 40 more"); a
+// web page shows those with a button that opens every name.
+func linkedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
+	names := []string{}
+	for _, library := range report.Libraries {
+		if library.Path != part.Path {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, path := range library.LinkedBy {
+			if name := filepath.Base(path); !seen[name] {
+				seen[name] = true
+				names = append(names, name)
+			}
+		}
+	}
+	sort.Strings(names)
+	return popupList(text, wording.Count(len(names), "program"), names, false, part.UsedBy)
 }
 
 // isLibraryPart says whether a part is a library file, which programs can
@@ -281,7 +303,7 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 		label(text, 2, "Updated on disk but still running the old copy (restart these):")
 		rows := [][]string{}
 		for _, library := range running.Replaced {
-			rows = append(rows, []string{library.Path, strings.Join(library.Programs, ", ")})
+			rows = append(rows, []string{library.Path, popupList(text, wording.Count(len(library.Programs), "program"), library.Programs, false, strings.Join(library.Programs, ", "))})
 		}
 		namedTable(text, 4, []string{"LIBRARY", "STILL USED BY"}, rows)
 	}
