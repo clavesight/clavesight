@@ -118,7 +118,7 @@ func contentsList(entries []contentsEntry) string {
 }
 
 // shareWithCare warns that a report lists weaknesses.
-const shareWithCare = "This report describes weaknesses in the systems it covers, so think who you send it to."
+const shareWithCare = "This report describes weaknesses in the systems it covers, so think before sharing or saving."
 
 // writeWarning writes the warning to share a report with care, as a yellow
 // box with an icon, under the report's title. A report in a card has none:
