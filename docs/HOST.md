@@ -221,8 +221,8 @@ other machines:
 | program names, "listening on ..." | a program other machines can reach is using it |
 | program names with ports in brackets, such as nginx (80, 443) | the same, in the web page: each program shows the ports it listens on (results saved by older versions give the ports of all the programs together) |
 | program names | running programs are using it |
-| no running program uses it; installed software that does: ... | nothing is using it now, but the software named would |
-| no running program uses it; no installed software found that does | nothing found uses it |
+| no running program uses it, but installed software is linked to it: ... | nothing is using it now, but the software named is built to load it |
+| no running program uses it, and no installed software linked to it was found | nothing found uses it |
 | no running program seen using it; ... | the same, but the scan could not see every program (it was not run as root) |
 | not running, or not seen running | the same, for a program or a setting rather than a library |
 

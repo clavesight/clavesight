@@ -43,6 +43,14 @@ func (r *RunningPrograms) NoUser() string {
 	return "no running program uses it"
 }
 
+// What the IN USE BY cell of a library says after NoUser: that installed
+// software is linked to it (named after it), or that none was found. The web
+// page explains both behind a "?" button.
+const (
+	LinkedPhrase   = ", but installed software is linked to it: "
+	NoLinkedPhrase = ", and no installed software linked to it was found"
+)
+
 // ReplacedLibrary is an updated library whose old copy is still loaded.
 type ReplacedLibrary struct {
 	Path     string   `json:"path"`

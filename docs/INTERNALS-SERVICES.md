@@ -26,7 +26,7 @@ and runtime is therefore marked with how it is used, from two separate checks:
 | --- | --- |
 | **listening** | a running program that has it loaded is listening for network connections |
 | **running** | a running program has it loaded |
-| **linked** (installed software that does) | nothing running has it loaded, but programs installed on the disk are built to load it |
+| **linked** (installed software is linked to it) | nothing running has it loaded, but programs installed on the disk are built to load it |
 | **not seen** | neither check found a user |
 
 ### The running-programs check
@@ -104,7 +104,7 @@ installed program **counts as in use**.
 - A library marked **not seen** stops counting towards the readiness answer
   only when the scan could see every program (it was run as root or
   administrator) **and** something else for the same protocol is in use.
-- "no installed software found that does" is shown only after a search of
+- "no installed software linked to it was found" is shown only after a search of
   the whole disk, as a partial search could have missed the program.
 - Parts that are settings rather than files (the SSH server's settings,
   .NET Framework) are always counted, and so are libraries in containers, as

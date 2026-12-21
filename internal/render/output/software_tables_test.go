@@ -82,6 +82,8 @@ func TestHelpAtTheEndOfACell(t *testing.T) {
 		"supports ML-KEM":                                           "post-quantum key exchange ML-KEM",
 		"Offers X25519MLKEM768 by default":                          "carries its own TLS",
 		"supports ML-KEM, and it does not follow the crypto policy": "openssl.cnf",
+		"No running program uses it, but installed software is linked to it: curl, wget": "built to load it",
+		"No running program uses it, and no installed software linked to it was found":   "found no installed program",
 	} {
 		got := htmlCell(said)
 		if strings.Count(got, `class="help"`) != 1 || !strings.Contains(got, want) || !strings.HasPrefix(got, said) {

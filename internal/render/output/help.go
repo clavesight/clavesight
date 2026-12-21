@@ -46,6 +46,19 @@ var helpEntries = []helpEntry{
 			"As such, Java programs on this machine are treated as unable to take part in post-quantum key exchange.",
 	},
 	{
+		shown: ", but installed software is linked to it",
+		atEnd: true,
+		help: "No running program had loaded this library when the scan ran, but programs installed on this machine are built to load it (they are \u201clinked\u201d to it) and will do so whenever they start. " +
+			"A library like that still counts towards the overall answer at the top of the report, because those programs can start at any time. " +
+			"The button names them.",
+	},
+	{
+		shown: ", and no installed software linked to it was found",
+		atEnd: true,
+		help: "No running program had loaded this library, and the scan found no installed program built to load it. " +
+			"When the scan saw every running program and some other software was in use, an unused library like this does not count towards the overall answer at the top of the report.",
+	},
+	{
 		shown: notFromPackageMark,
 		help: "The package manager (rpm, dpkg and so on) did not install this file, so system updates will not replace it. " +
 			"It may have come with another program, been put there by another installer such as pip or a vendor's setup program, or been installed by hand. " +
