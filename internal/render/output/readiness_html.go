@@ -22,14 +22,13 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-//go:embed readiness.html
-var readinessPage string
-
-// The overview of the readiness page is written apart from the page, so
-// that the web page of "report --full" has the same boxes, filters and
-// sorting (see overviewHTML): overviewPage is its template, overviewCSS its
-// styles, every rule of which starts with ".overview" so that they cannot
-// change the rest of a page, and overviewScript its script.
+// The overview of the readiness report is written apart from its page, so
+// that every page that has one (the readiness page, "report --full" and the
+// page of several targets) has the same boxes, filters and sorting (see
+// overviewHTML): overviewPage is its template, overviewCSS its styles, every
+// rule of which starts with ".overview" so that they cannot change the rest
+// of a page, and overviewScript its script. The page around it is the one
+// every web report has (html.go).
 //
 //go:embed overview.html
 var overviewPage string
@@ -171,8 +170,8 @@ func overviewData(report *estate.Report, parts map[string][]int) map[string]any 
 	}
 }
 
-// overviewTemplate parses the page's template, which holds the overview
-// ("overview") and the page around it.
+// overviewTemplate parses the overview's template, with the template of a
+// piece of page to put it in.
 func overviewTemplate(report *estate.Report, page string) (*template.Template, error) {
 	return template.New("report").Funcs(template.FuncMap{
 		"word":  hostreport.AnswerWord,
@@ -214,23 +213,14 @@ func overviewHTML(report *estate.Report, parts map[string][]int) (string, error)
 	return piece.String(), nil
 }
 
-// WriteReadinessHTML writes the readiness report as a web page.
+// WriteReadinessHTML writes the readiness report as a web page: the page
+// every report has, with the overview in it.
 func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
-	parsed, err := overviewTemplate(report, readinessPage)
+	overview, err := overviewHTML(report, nil)
 	if err != nil {
 		return err
 	}
-	data := overviewData(report, nil)
-	data["CSS"] = template.CSS(overviewCSS)
-	data["Script"] = template.JS(overviewScript)
-
-	var page strings.Builder
-	if err := parsed.ExecuteTemplate(&page, "report", data); err != nil {
-		return err
-	}
-	// html/template stops a name being read as HTML, but passes control
-	// codes through, which matter if the file is shown in a terminal. They
-	// are taken out of the whole page, keeping its line breaks.
-	_, err = io.WriteString(w, printable(page.String()))
-	return err
+	text := &document{html: true}
+	writeReadiness(text, report, overview)
+	return writeOut(w, text)
 }
