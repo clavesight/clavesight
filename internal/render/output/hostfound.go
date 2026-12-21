@@ -62,27 +62,6 @@ type softwareRow struct {
 	answer string
 	group  int // which table: an index into stackGroups
 	cells  []string
-	// key is subject.RowKey of the row, so that a table elsewhere can point
-	// to it ("see 2.20"); empty for a row nothing points to.
-	key string
-}
-
-// rememberRows records the references of the rows a table has just been
-// drawn with, the first of which came after reference number first, for
-// the cells that point to them. Only a web page has references; if the
-// table did not number its rows one each, nothing is recorded.
-func rememberRows(text *document, first int, keys []string) {
-	if !text.html || text.refItem-first != len(keys) {
-		return
-	}
-	if text.rowRefs == nil {
-		text.rowRefs = map[string]string{}
-	}
-	for i, key := range keys {
-		if key != "" {
-			text.rowRefs[key] = refText(text, first+i+1)
-		}
-	}
 }
 
 // software is the TLS and SSH software found, gathered once and written in
@@ -151,8 +130,7 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		}
 		for _, part := range hostreport.GroupParts(shown) {
 			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
-				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])},
-				subject.RowKey(part.What, part.Path)})
+				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
 
@@ -162,7 +140,7 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		if unanswered, ok := finder.(subject.Unanswered); ok {
 			for _, l := range unanswered.Unanswered(report) {
 				rows = append(rows, softwareRow{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
-					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}, ""})
+					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}})
 			}
 		}
 	}
@@ -210,11 +188,10 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	mine := func(group int) bool { return (group == sshGroup) == (section == subject.SectionSSH) }
 	written, any := 0, false
 	for group, title := range stackGroups {
-		table, keys, readyCount := [][]string{}, []string{}, 0
+		table, readyCount := [][]string{}, 0
 		for _, r := range sw.rows {
 			if r.group == group {
 				table = append(table, r.cells)
-				keys = append(keys, r.key)
 				if r.answer == hostreport.ReadyYes {
 					readyCount++
 				}
@@ -233,9 +210,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		}
 		written++
 		subheading(text, fmt.Sprintf("%s (%d of %d ready)", title, readyCount, len(table)))
-		first := text.refItem
 		briefTable(text, 2, names, table, func(row []string) bool { return row[2] == ready })
-		rememberRows(text, first, keys)
 		if group == runtimeGroup {
 			note(text, "Each runtime's own settings, trust store and security providers are in Platforms.")
 		}

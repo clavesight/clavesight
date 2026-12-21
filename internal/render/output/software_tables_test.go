@@ -1,7 +1,6 @@
 package output
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 
@@ -190,43 +189,5 @@ func TestReplacedLibraryListedOnce(t *testing.T) {
 	}
 	if strings.Count(text, "libcrypto.so.3.5.9") != 1 { // its row's PATH column only
 		t.Errorf("libcrypto should appear once, in its own row:\n%s", text)
-	}
-}
-
-// TestSettingRowsPointToTheSettingsTable checks that a setting listed in
-// SERVICE TLS SETTINGS that holds post-quantum key exchange back points to
-// its own row of the Settings table: by number on a web page, by the
-// table's name in the other formats. A harmless setting points nowhere.
-func TestSettingRowsPointToTheSettingsTable(t *testing.T) {
-	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
-		ServiceSettings: []hostreport.ServiceSetting{
-			{Service: "nginx", Name: "ssl_protocols", Value: "TLSv1.2", File: "/etc/nginx/nginx.conf", Line: 19},
-			{Service: "Dovecot", Name: "ssl_cipher_list", Value: "PROFILE=SYSTEM", File: "/etc/dovecot/10-ssl.conf", Line: 3}},
-		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
-	report.PQReadiness = &hostreport.PQReadiness{Parts: []hostreport.PQPart{{Protocol: "TLS", Kind: hostreport.KindSetting,
-		What: "nginx setting `ssl_protocols`", PostQuantum: hostreport.ReadyNo, Why: "because", Path: "/etc/nginx/nginx.conf"}}}
-
-	var plain strings.Builder
-	if err := WriteHostText(list.All(), &plain, report); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(plain.String(), "holds it back: see the Settings table above") || strings.Contains(plain.String(), "\uE0F4") {
-		t.Errorf("plain text should name the table:\n%s", plain.String())
-	}
-
-	var page strings.Builder
-	if err := WriteHostHTML(list.All(), &page, report); err != nil {
-		t.Fatal(err)
-	}
-	// The row of the Settings table, and the number the inventory gives.
-	row := regexp.MustCompile(`<td class="ref">(\d+\.\d+)</td><td>nginx setting`).FindStringSubmatch(page.String())
-	if row == nil {
-		t.Fatalf("no row for the nginx setting:\n%s", page.String())
-	}
-	if !strings.Contains(page.String(), "holds it back: see "+row[1]) {
-		t.Errorf("the inventory should say see %s:\n%s", row[1], page.String())
-	}
-	if strings.Count(page.String(), "holds it back") != 1 {
-		t.Errorf("only the setting with a row should point to it")
 	}
 }

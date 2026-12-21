@@ -69,24 +69,16 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		if s.Default {
 			where = "`" + s.Name + "` is not set (`" + s.Value + "`)"
 		}
-		what := rowName(s)
+		service := strings.TrimSpace(s.Service + " " + s.Version)
+		what := service + " setting `" + s.Name + "`"
 		if isBuiltIn(s) {
+			what = service + " key exchange groups"
 			where = "its own list (`" + s.Value + "`)"
 		}
 		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: what, Path: s.File,
 			PostQuantum: hostreport.ReadyNo, Why: where + " " + r.Why + ". To fix: " + r.Fix})
 	}
 	return subject.Settings(parts)
-}
-
-// rowName is how a setting that rules out post-quantum key exchange is named
-// in the software tables.
-func rowName(s hostreport.ServiceSetting) string {
-	service := strings.TrimSpace(s.Service + " " + s.Version)
-	if isBuiltIn(s) {
-		return service + " key exchange groups"
-	}
-	return service + " setting `" + s.Name + "`"
 }
 
 // titleStart is how the findings about a setting begin.
@@ -149,15 +141,12 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	}
 	d.Heading("SERVICE TLS SETTINGS")
 	d.Explain("What the configuration of installed services says about TLS. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
-	d.Note("A setting that holds back post-quantum key exchange is also a row of the Settings table in the TLS software above, which gives the reason and how to fix it: the row here points to it. " +
-		"A setting that holds nothing back (\u201cnone seen\u201d) is listed only here.")
 	effects := map[string]string{}
 	key := func(s hostreport.ServiceSetting) string { return Where(s) + " " + s.Name }
 	for _, r := range Restrictions(report) {
-		if r.Counts() {
-			effects[key(r.Setting)] = "holds it back: see " + subject.SeeRow(subject.RowKey(rowName(r.Setting), r.Setting.File))
-		} else {
-			effects[key(r.Setting)] = r.Why + " (local connections only, so not counted)"
+		effects[key(r.Setting)] = r.Why
+		if !r.Counts() {
+			effects[key(r.Setting)] += " (local connections only, so not counted)"
 		}
 	}
 	rows := [][]string{{"SERVICE", "SETTING", "VALUE", "EFFECT ON POST-QUANTUM", "WHERE"}}

@@ -28,34 +28,10 @@ func (d drawing) Banner(capitals, title string) { banner(d.text, capitals, title
 func (d drawing) Subheading(title string)       { subheading(d.text, title) }
 func (d drawing) Explain(sentence string)       { explain(d.text, sentence) }
 
-func (d drawing) Table(indent int, rows [][]string) {
-	table(d.text, indent, seeRows(d.text, rows))
-}
-func (d drawing) HeadedTable(indent int, rows [][]string) {
-	headedTable(d.text, indent, seeRows(d.text, rows))
-}
+func (d drawing) Table(indent int, rows [][]string)       { table(d.text, indent, rows) }
+func (d drawing) HeadedTable(indent int, rows [][]string) { headedTable(d.text, indent, rows) }
 func (d drawing) NamedTable(indent int, names []string, rows [][]string) {
-	namedTable(d.text, indent, names, seeRows(d.text, rows))
-}
-
-// seeRows fills in the cells that point at a row of another table
-// (subject.SeeRow): with the row's reference on a web page, and with the
-// table's name in the other formats, which have no references.
-func seeRows(text *document, rows [][]string) [][]string {
-	resolve := func(key string) string {
-		if ref := text.rowRefs[key]; ref != "" && text.html {
-			return ref
-		}
-		return "the Settings table above"
-	}
-	filled := make([][]string, len(rows))
-	for i, row := range rows {
-		filled[i] = make([]string, len(row))
-		for j, cell := range row {
-			filled[i][j] = subject.ResolveSeeRows(cell, resolve)
-		}
-	}
-	return filled
+	namedTable(d.text, indent, names, rows)
 }
 
 // List is a titled list: a section of the report, or a part of the topic
