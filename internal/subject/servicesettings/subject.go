@@ -64,27 +64,63 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !r.Counts() {
 			continue
 		}
-		s := r.Setting
-		where := "line " + strconv.Itoa(s.Line) + " (`" + s.Name + " " + shownValue(s) + "`)"
-		if s.Default {
-			where = "`" + s.Name + "` is not set (`" + s.Value + "`)"
-		}
-		service := strings.TrimSpace(s.Service + " " + s.Version)
-		what := service + " setting `" + s.Name + "`"
-		if isBuiltIn(s) {
-			what = service + " key exchange groups"
-			where = "its own list (`" + s.Value + "`)"
-		}
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: what, Path: s.File,
-			PostQuantum: hostreport.ReadyNo, Why: where + " " + r.Why + ". To fix: " + r.Fix})
+		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: rowName(r.Setting), Path: r.Setting.File,
+			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + ". To fix: " + r.Fix})
 	}
 	return subject.Settings(parts)
+}
+
+// ExtraRows gives a row for each other setting read: those that hold nothing
+// back, and those that would but only for connections from the machine
+// itself, which cannot be recorded on the way (see Restriction.Counts).
+func (Subject) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
+	ruledOut := map[string]Restriction{}
+	for _, r := range Restrictions(report) {
+		ruledOut[settingKey(r.Setting)] = r
+	}
+	rows := []subject.ExtraRow{}
+	for _, s := range report.ServiceSettings {
+		r, restricted := ruledOut[settingKey(s)]
+		reason := settingWhere(s) + ": nothing seen that holds it back"
+		switch {
+		case restricted && r.Counts():
+			continue // a part of the answer: Stacks has it
+		case restricted:
+			reason = settingWhere(s) + " " + r.Why + " (local connections only, so not counted)"
+		}
+		rows = append(rows, subject.ExtraRow{Name: rowName(s), Kind: hostreport.KindSetting, Reason: reason, Path: s.File})
+	}
+	return rows
+}
+
+// settingKey tells one setting from another: its place in a file.
+func settingKey(s hostreport.ServiceSetting) string { return Where(s) + " " + s.Name }
+
+// rowName is how a setting is named in the software tables.
+func rowName(s hostreport.ServiceSetting) string {
+	service := strings.TrimSpace(s.Service + " " + s.Version)
+	if isBuiltIn(s) {
+		return service + " key exchange groups"
+	}
+	return service + " setting `" + s.Name + "`"
+}
+
+// settingWhere says where a setting is, and what it says, as the start of
+// a sentence about it.
+func settingWhere(s hostreport.ServiceSetting) string {
+	switch {
+	case isBuiltIn(s):
+		return "its own list (`" + s.Value + "`)"
+	case s.Default:
+		return "`" + s.Name + "` is not set (`" + s.Value + "`)"
+	}
+	return "line " + strconv.Itoa(s.Line) + " (`" + s.Name + " " + shownValue(s) + "`)"
 }
 
 // titleStart is how the findings about a setting begin.
 const titleStart = "setting of "
 
-// Shown says those findings are listed in this section.
+// Shown says those findings are in the rows of the Settings table (PolicyReasons).
 func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{titleStart}} }
 
 // Judge classifies the TLS versions the settings switch on by name. Cipher
@@ -134,50 +170,34 @@ func Where(s hostreport.ServiceSetting) string {
 // partVersion names the verdicts on the versions in the report's verdicts.
 const partVersion = "service_setting_version"
 
-// Draw writes a row for each setting, then the findings about them.
-func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
-	if len(report.ServiceSettings) == 0 {
-		return
-	}
-	d.Heading("SERVICE TLS SETTINGS")
-	d.Explain("What the configuration of installed services says about TLS. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
-	effects := map[string]string{}
-	key := func(s hostreport.ServiceSetting) string { return Where(s) + " " + s.Name }
-	for _, r := range Restrictions(report) {
-		effects[key(r.Setting)] = r.Why
-		if !r.Counts() {
-			effects[key(r.Setting)] += " (local connections only, so not counted)"
-		}
-	}
-	rows := [][]string{{"SERVICE", "SETTING", "VALUE", "EFFECT ON POST-QUANTUM", "WHERE"}}
+// PolicyReasons says, for each setting that names a TLS version the policy
+// finds non-compliant, so in its row of the Settings table.
+func (Subject) PolicyReasons(report *hostreport.Report, v *judgement.Report) map[string]string {
+	reasons := map[string]string{}
 	for _, s := range report.ServiceSettings {
-		effect := effects[key(s)]
-		if effect == "" {
-			effect = "none seen"
-		}
-		service := s.Service
-		if s.Version != "" {
-			service += " " + s.Version
-		}
-		name, value := s.Name, shownValue(s)
-		switch {
-		case isBuiltIn(s):
-			name, value = "(none: built in)", s.Value
-		case s.Default:
-			value = "(not set) " + value
-		}
-		rows = append(rows, []string{service, name, value, effect, Where(s)})
-	}
-	d.HeadedTable(2, rows)
-	ours := []string{}
-	for _, line := range v.NonCompliant {
-		if strings.HasPrefix(line, titleStart) {
-			ours = append(ours, line)
+		start := titleStart + s.Service + " at " + Where(s) + ": "
+		for _, line := range v.NonCompliant {
+			if finding, found := strings.CutPrefix(line, start); found {
+				key := subject.RowKey(rowName(s), s.File)
+				reasons[key] = strings.TrimSpace(reasons[key] + " Non-compliant by the policy: " + lowerFirst(finding) + ".")
+			}
 		}
 	}
-	if len(ours) > 0 {
-		d.List("Non-compliant:", ours)
+	return reasons
+}
+
+// lowerFirst makes the first letter of a finding lower case, to follow a
+// colon.
+func lowerFirst(text string) string {
+	if text == "" {
+		return text
 	}
+	return strings.ToLower(text[:1]) + text[1:]
+}
+
+// Draw writes nothing: the settings are rows of the Settings table in the
+// TLS software (Stacks, ExtraRows and PolicyReasons).
+func (Subject) Draw(*hostreport.Report, *judgement.Report, *hostreport.PQReadiness, subject.Drawing) {
 }
 
 // componentPrefix starts the references of the services' components.

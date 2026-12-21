@@ -806,6 +806,33 @@ type Tabled interface {
 	TableItems(report *hostreport.Report) []string
 }
 
+// ExtraRow is a row of a software table that is not a part of the answer:
+// something read and found to hold nothing back, shown so that a reader
+// can see it was looked at. It is not counted in the table's "N of M
+// ready", and the answers at the top of the report ignore it.
+type ExtraRow struct {
+	// Name is the row's NAME cell, Kind its table (hostreport.KindSetting
+	// ...), Reason what was seen and Path the file.
+	Name, Kind, Reason, Path string
+}
+
+// Extra is implemented by a host subject that adds rows to the software
+// tables beyond its readiness parts.
+type Extra interface {
+	ExtraRows(report *hostreport.Report) []ExtraRow
+}
+
+// RowKey names a row of the software tables by what it is and its file.
+func RowKey(what, path string) string { return what + "\x1f" + path }
+
+// Policied is implemented by a host subject whose rows of the software
+// tables have findings from the policy, which the rows say in their REASON
+// cell (the readiness parts do not depend on the policy).
+type Policied interface {
+	// PolicyReasons gives the sentence to add to a row's reason, by RowKey.
+	PolicyReasons(report *hostreport.Report, v *judgement.Report) map[string]string
+}
+
 // Replacing is implemented by a finder that knows TLS or SSH libraries by
 // their file names, so that the scan can report an old copy that programs
 // still run after its file was replaced on disk.

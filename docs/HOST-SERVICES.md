@@ -171,6 +171,11 @@ These are read on Linux and FreeBSD, whether or not the service is running:
 A setting that switches TLS 1.3 off, or leaves no ML-KEM group, counts against
 the machine. The report names the file and line, and what to change.
 
+Every setting that is read has a row in the **Settings** table under **TLS**.
+The ones that count against the machine come first, with the reason and the
+fix. The rest say "no effect seen" and are not counted: they show that
+Clavesight read the setting and found nothing wrong.
+
 **Adding an ML-KEM name needs OpenSSL 3.5 or later.** An older library does not
 know the name, and some servers then do not start. Where the fix offers to
 remove the line instead, that is the safe choice.

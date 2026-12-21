@@ -43,7 +43,12 @@ import (
 
 // answerOrder sorts the rows best first, as every report lists the best
 // first (the user's choice, 2026-12-11).
-var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3}
+var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3, noEffect: 4}
+
+// noEffect is the answer of a row that is not a part of the answer: a setting
+// read and found to hold nothing back (subject.ExtraRow). It sorts last, so
+// the rows that do something come first.
+const noEffect = "no effect seen"
 
 // policyOrder sorts a COMPLIANCE cell best first: recommended, acceptable,
 // non-compliant, unclassified, then not assessed.
@@ -62,6 +67,7 @@ type softwareRow struct {
 	answer string
 	group  int // which table: an index into stackGroups
 	cells  []string
+	key    string // subject.RowKey: what the row is and its file
 }
 
 // software is the TLS and SSH software found, gathered once and written in
@@ -130,7 +136,33 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		}
 		for _, part := range hostreport.GroupParts(shown) {
 			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
-				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
+				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])},
+				subject.RowKey(part.What, part.Path)})
+		}
+	}
+
+	// Rows that are not parts of the answer: settings read that hold nothing
+	// back. They are in their kind's table, after the rows that do something.
+	for _, host := range text.subjects.Hosts {
+		if extra, ok := host.(subject.Extra); ok {
+			for _, row := range extra.ExtraRows(report) {
+				group := stackGroupOf(hostreport.PQPart{Protocol: "TLS", Kind: row.Kind})
+				rows = append(rows, softwareRow{noEffect, group, []string{row.Name, "TLS", noEffect, capitalReason(row.Reason),
+					classification(row.Path), "", pathText(row.Path)}, subject.RowKey(row.Name, row.Path)})
+			}
+		}
+	}
+
+	// What the policy finds in a row is said in its reason.
+	for _, host := range text.subjects.Hosts {
+		if policied, ok := host.(subject.Policied); ok {
+			for key, reason := range policied.PolicyReasons(report, orNotJudged(v)) {
+				for i := range rows {
+					if rows[i].key == key {
+						rows[i].cells[3] = addBeforeFix(rows[i].cells[3], reason)
+					}
+				}
+			}
 		}
 	}
 
@@ -140,7 +172,7 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		if unanswered, ok := finder.(subject.Unanswered); ok {
 			for _, l := range unanswered.Unanswered(report) {
 				rows = append(rows, softwareRow{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
-					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}})
+					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}, ""})
 			}
 		}
 	}
@@ -188,10 +220,14 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	mine := func(group int) bool { return (group == sshGroup) == (section == subject.SectionSSH) }
 	written, any := 0, false
 	for group, title := range stackGroups {
-		table, readyCount := [][]string{}, 0
+		table, readyCount, answered := [][]string{}, 0, 0
+		columns := names
 		for _, r := range sw.rows {
 			if r.group == group {
 				table = append(table, r.cells)
+				if r.answer != noEffect {
+					answered++
+				}
 				if r.answer == hostreport.ReadyYes {
 					readyCount++
 				}
@@ -199,6 +235,11 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		}
 		if len(table) == 0 || !mine(group) {
 			continue
+		}
+		if group == settingGroup {
+			// A setting is not in use or classified by the policy, so its
+			// table leaves out those two columns.
+			columns, table = withoutColumns(names, 4, 5), withoutColumnsIn(table, 4, 5)
 		}
 		if !any {
 			any = true
@@ -209,10 +250,13 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 			fmt.Fprintln(text) // a blank line between the tables, in plain text
 		}
 		written++
-		subheading(text, fmt.Sprintf("%s (%d of %d ready)", title, readyCount, len(table)))
-		briefTable(text, 2, names, table, func(row []string) bool { return row[2] == ready })
-		if group == runtimeGroup {
+		subheading(text, tableTitle(title, readyCount, answered, len(table)-answered))
+		briefTable(text, 2, columns, table, func(row []string) bool { return row[2] == ready })
+		switch group {
+		case runtimeGroup:
 			note(text, "Each runtime's own settings, trust store and security providers are in Platforms.")
+		case settingGroup:
+			note(text, "Every setting read from the configuration of an installed service. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
 		}
 	}
 	if !any {
@@ -237,6 +281,47 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		}
 		headedTable(text, 4, rows)
 	}
+}
+
+// addBeforeFix adds a sentence to a reason, before the "To fix:" part if it
+// has one, so that the advice stays last.
+func addBeforeFix(reason, sentence string) string {
+	if before, fix, found := strings.Cut(reason, ". To fix: "); found {
+		return before + ". " + sentence + " To fix: " + fix
+	}
+	return reason + " " + sentence
+}
+
+// tableTitle is a table's heading with how many of its rows are ready, out
+// of those that have an answer, and how many more are only listed.
+func tableTitle(title string, ready, answered, listed int) string {
+	switch {
+	case listed == 0:
+		return fmt.Sprintf("%s (%d of %d ready)", title, ready, answered)
+	case answered == 0:
+		return fmt.Sprintf("%s (%d with no effect seen)", title, listed)
+	}
+	return fmt.Sprintf("%s (%d of %d ready, %d more with no effect seen)", title, ready, answered, listed)
+}
+
+// withoutColumns is names without the columns at the given indexes.
+func withoutColumns(names []string, drop ...int) []string {
+	kept := []string{}
+	for i, name := range names {
+		if !slices.Contains(drop, i) {
+			kept = append(kept, name)
+		}
+	}
+	return kept
+}
+
+// withoutColumnsIn is withoutColumns for every row of a table.
+func withoutColumnsIn(rows [][]string, drop ...int) [][]string {
+	kept := make([][]string, len(rows))
+	for i, row := range rows {
+		kept[i] = withoutColumns(row, drop...)
+	}
+	return kept
 }
 
 // capitalReason gives a reason a capital first letter, as a sentence has. A
@@ -274,6 +359,9 @@ const (
 	sshGroup     = 5
 )
 
+// settingGroup is the index of the Settings table in stackGroups.
+const settingGroup = 4
+
 // stackGroupOf says which table a part belongs in: every SSH part together,
 // and the TLS parts by their kind.
 func stackGroupOf(part hostreport.PQPart) int {
@@ -288,7 +376,7 @@ func stackGroupOf(part hostreport.PQPart) int {
 	case hostreport.KindService:
 		return 3
 	case hostreport.KindSetting:
-		return 4
+		return settingGroup
 	}
 	return 0
 }

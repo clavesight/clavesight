@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -189,5 +190,54 @@ func TestReplacedLibraryListedOnce(t *testing.T) {
 	}
 	if strings.Count(text, "libcrypto.so.3.5.9") != 1 { // its row's PATH column only
 		t.Errorf("libcrypto should appear once, in its own row:\n%s", text)
+	}
+}
+
+// TestSettingsTableListsEverySetting checks that the Settings table holds
+// every setting read from a service's configuration: those that hold
+// post-quantum back with their reason and the policy's finding, and the rest
+// as "no effect seen", after them and out of the count. It has no IN USE BY
+// or COMPLIANCE column, and there is no section of its own.
+func TestSettingsTableListsEverySetting(t *testing.T) {
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		ServiceSettings: []hostreport.ServiceSetting{
+			{Service: "Dovecot", Name: "ssl_cipher_list", Value: "PROFILE=SYSTEM", File: "/etc/dovecot/10-ssl.conf", Line: 3},
+			{Service: "nginx", Name: "ssl_protocols", Value: "TLSv1.2", File: "/etc/nginx/nginx.conf", Line: 19}},
+		Verdicts: &judgement.Report{NonCompliant: []string{
+			"setting of nginx at /etc/nginx/nginx.conf line 19: Protocol version TLS 1.2 (TLS-1.2: no post-quantum key exchange)"}},
+		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+	report.PQReadiness = &hostreport.PQReadiness{Parts: []hostreport.PQPart{{Protocol: "TLS", Kind: hostreport.KindSetting,
+		What: "nginx setting `ssl_protocols`", PostQuantum: hostreport.ReadyNo,
+		Why: "line 19 (`ssl_protocols TLSv1.2`) switches TLS 1.3 off. To fix: allow TLSv1.3", Path: "/etc/nginx/nginx.conf"}}}
+
+	var page strings.Builder
+	if err := WriteHostHTML(list.All(), &page, report); err != nil {
+		t.Fatal(err)
+	}
+	text := page.String()
+	start := strings.Index(text, "Settings (0 of 1 ready, 1 more with no effect seen)")
+	if start < 0 {
+		t.Fatalf("no Settings table with that heading:\n%s", text)
+	}
+	table := text[start : start+strings.Index(text[start:], "</table>")]
+	for _, want := range []string{"nginx setting", "Dovecot setting", "no effect seen", "Non-compliant by the policy: protocol version TLS 1.2"} {
+		if !strings.Contains(table, want) {
+			t.Errorf("the Settings table lacks %q:\n%s", want, table)
+		}
+	}
+	for _, unwanted := range []string{"IN USE BY", "COMPLIANCE"} {
+		if strings.Contains(table, unwanted) {
+			t.Errorf("the Settings table has a %s column", unwanted)
+		}
+	}
+	if strings.Index(table, "nginx setting") > strings.Index(table, "Dovecot setting") {
+		t.Error("the row that holds post-quantum back should come before the harmless one")
+	}
+	if strings.Contains(text, "SERVICE TLS SETTINGS") {
+		t.Error("the section of its own is still there")
+	}
+	// The advice stays last in the reason.
+	if strings.Index(table, "Non-compliant by the policy") > strings.Index(table, "To fix:") {
+		t.Error("the policy's finding should come before the advice")
 	}
 }
