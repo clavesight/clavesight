@@ -69,6 +69,11 @@ The server is judged by the policy rules `SSH-server-post-quantum` and
 | host certificates, with names and dates | `HostCertificate` |
 | authorities whose user certificates are accepted | `TrustedUserCAKeys` |
 
+Each of these has a heading of its own under **Server settings**: **Host keys**,
+**Host certificates**, **Trusted user certificate authorities** and **Keys that
+can log in**. If the machine has more than one `sshd`, each heading names its
+configuration file.
+
 A key that `HostKeyAlgorithms` cannot use is marked "not offered".
 
 OpenSSH's post-quantum key type, `ssh-mldsa44-ed25519`, is read in all three

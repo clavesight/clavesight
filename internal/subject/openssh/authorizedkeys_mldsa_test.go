@@ -54,3 +54,15 @@ func TestUsersByKind(t *testing.T) {
 		t.Errorf("users by kind: %v", got)
 	}
 }
+
+// TestPartTitleNamesTheServerOnlyWhenThereAreSeveral.
+func TestPartTitleNamesTheServerOnlyWhenThereAreSeveral(t *testing.T) {
+	one := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config"}}}
+	if got := openssh.PartTitle(one, one.SSHServers[0], "Host keys"); got != "Host keys" {
+		t.Errorf("one server: %q", got)
+	}
+	two := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config"}, {Path: "/opt/ssh/sshd_config"}}}
+	if got := openssh.PartTitle(two, two.SSHServers[1], "Host keys"); got != "Host keys (/opt/ssh/sshd_config)" {
+		t.Errorf("two servers: %q", got)
+	}
+}

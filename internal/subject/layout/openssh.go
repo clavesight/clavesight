@@ -58,12 +58,17 @@ func SymmetricRows(d subject.Drawing, v *judgement.Report, cipherPart string, ci
 }
 
 // AuthorityKeys lists the certificate authority keys a server or client
-// trusts, each with its classification.
+// trusts, each with its classification. With no heading, the caller has
+// written one of its own (a part heading), and the table goes under it.
 func AuthorityKeys(d subject.Drawing, heading string, keys []hostreport.SSHAuthorityKey, v *judgement.Report, part string) {
 	if len(keys) == 0 {
 		return
 	}
-	d.Label(4, heading)
+	tableAt := 4
+	if heading != "" {
+		d.Label(4, heading)
+		tableAt = 6
+	}
 	rows := [][]string{}
 	for _, key := range keys {
 		if key.Note != "" {
@@ -77,5 +82,5 @@ func AuthorityKeys(d subject.Drawing, heading string, keys []hostreport.SSHAutho
 		rows = append(rows, []string{who, certinfo.KeyText(key.Kind, int(key.Bits), "") + ", " + key.SHA256Fingerprint,
 			d.VerdictCell(v.Of(part, hostreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve))))})
 	}
-	d.NamedTable(6, []string{"FOR", "KEY", d.VerdictColumn()}, rows)
+	d.NamedTable(tableAt, []string{"FOR", "KEY", d.VerdictColumn()}, rows)
 }
