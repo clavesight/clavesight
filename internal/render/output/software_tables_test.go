@@ -359,3 +359,38 @@ func TestInUseByStartsWithACapital(t *testing.T) {
 		}
 	}
 }
+
+// TestContainerImagesSentence checks that the note on the IN USE BY column
+// says that libraries in container images count, only when the report has
+// some, and that the report has no table of images of its own.
+func TestContainerImagesSentence(t *testing.T) {
+	parts := []hostreport.PQPart{{Protocol: "TLS", What: "OpenSSL 3.5.9", PostQuantum: hostreport.ReadyYes, Why: "because", Path: "/lib/libssl.so.3"}}
+	report := func(folders []hostreport.ContainerFolder, running *hostreport.RunningPrograms) string {
+		r := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"}, Running: running,
+			ContainerFolders: folders, PQReadiness: &hostreport.PQReadiness{Parts: parts,
+				Images: []hostreport.ImageReadiness{{Name: "Podman image nginx:alpine", TLS: "yes", SSH: "none"}}},
+			DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+		var out strings.Builder
+		if err := WriteHostText(list.All(), &out, r); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	folders := []hostreport.ContainerFolder{{Folder: "/var/lib/containers/x/diff", Is: "Podman image nginx:alpine"}}
+	const sentence = "Libraries inside container images are marked with their image in the PATH column, and always count."
+
+	withRunning := report(folders, &hostreport.RunningPrograms{Complete: true, Seen: 5})
+	if strings.Count(withRunning, sentence) != 1 || !strings.Contains(withRunning, "so it counts. "+strings.Fields(sentence)[0]) {
+		t.Errorf("the sentence should end the IN USE BY note, once:\n%s", withRunning)
+	}
+	if strings.Contains(withRunning, "own answer") || strings.Contains(withRunning, "IMAGE") {
+		t.Errorf("there should be no table of images:\n%s", withRunning)
+	}
+	withoutRunning := report(folders, nil)
+	if !strings.Contains(withoutRunning, "Note: libraries inside container images are marked") {
+		t.Errorf("the sentence should be a note of its own when programs were not read:\n%s", withoutRunning)
+	}
+	if none := report(nil, &hostreport.RunningPrograms{Complete: true, Seen: 5}); strings.Contains(none, "container images") {
+		t.Errorf("a machine with no images should not mention them:\n%s", none)
+	}
+}

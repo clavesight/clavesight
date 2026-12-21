@@ -248,7 +248,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 			explain(text, "Whether each can use post-quantum key exchange, and whether it meets the policy.")
 			if !sw.wroteInUse {
 				sw.wroteInUse = true
-				writeInUseNote(text, report.Running)
+				writeInUseNote(text, report)
 			}
 			if slices.ContainsFunc(sw.rows, func(r softwareRow) bool {
 				return mine(r.group) && strings.HasSuffix(r.cells[6], notFromPackageMark)
@@ -278,15 +278,6 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	}
 	sw.wroteNotes = true
 	writeReplaced(text, report)
-	if r := report.PQReadiness; r != nil && len(r.Images) > 0 {
-		fmt.Fprintln(text) // a blank line between the parts, in plain text
-		label(text, 2, "Each container image's own answer, from the libraries within it:")
-		rows := [][]string{{"TLS", "SSH", "IMAGE"}}
-		for _, image := range r.Images {
-			rows = append(rows, []string{image.TLS, image.SSH, image.Name})
-		}
-		headedTable(text, 4, rows)
-	}
 }
 
 // addBeforeFix adds a sentence to a reason, before the "To fix:" part if it
@@ -600,26 +591,40 @@ func isLibraryPart(part hostreport.PQPart) bool {
 	return strings.Contains(name, ".so") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, ".dylib")
 }
 
+// containerImagesSentence says what the reader wants to know about the
+// libraries inside container images, which are rows of the software tables
+// like the others.
+const containerImagesSentence = "Libraries inside container images are marked with their image in the PATH column, and always count."
+
 // writeInUseNote says, at the top of the software, how complete the IN USE BY
-// column of its tables is.
-func writeInUseNote(text *document, running *hostreport.RunningPrograms) {
+// column of its tables is, and that libraries in container images count.
+func writeInUseNote(text *document, report *hostreport.Report) {
+	images := len(report.ContainerFolders) > 0
+	running := report.Running
 	if running == nil {
+		if images {
+			note(text, "Note: "+strings.ToLower(containerImagesSentence[:1])+containerImagesSentence[1:])
+		}
 		return
 	}
 	// Seen counts the processes that could be looked into; Hidden those
 	// that could not (they need root or administrator rights).
 	total := running.Seen + running.Hidden
+	more := ""
+	if images {
+		more = " " + containerImagesSentence
+	}
 	if running.Complete {
 		note(text, fmt.Sprintf("Note: the IN USE BY column covers all %s that were running during the scan. "+
 			"Software that nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count towards the overall answer at the top of the report. "+
-			"The exception is software that programs on the disk need (\"installed software links to it\"): they can start at any time, so it counts.",
-			wording.Count(total, "process")))
+			"The exception is software that programs on the disk need (\"installed software links to it\"): they can start at any time, so it counts.%s",
+			wording.Count(total, "process"), more))
 	} else {
 		note(text, fmt.Sprintf("Note: the IN USE BY column covers only %d of the %s that were running during the scan. "+
 			"Clavesight could not look into the other %d, because it was not run as root or administrator, so it cannot tell which software is unused. "+
 			"To be safe, all the software listed counts towards the overall answer at the top of the report. "+
-			"Scan as root or administrator to see every process.",
-			running.Seen, wording.Count(total, "process"), running.Hidden))
+			"Scan as root or administrator to see every process.%s",
+			running.Seen, wording.Count(total, "process"), running.Hidden, more))
 	}
 	if running.Containers > 0 {
 		note(text, fmt.Sprintf("Note: %s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "process"), wording.Were(running.Containers)))
