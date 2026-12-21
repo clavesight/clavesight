@@ -475,3 +475,31 @@ func TestProgramsAndPortsShareAPopup(t *testing.T) {
 		}
 	}
 }
+
+// TestHelpButton checks that a message with an explanation gets a "?"
+// button and popover in a web page, that results saved with an older
+// wording get the short one, and that the explanation is escaped.
+func TestHelpButton(t *testing.T) {
+	entry := helpEntries[0]
+	for _, said := range append([]string{entry.shown}, entry.older...) {
+		cell := htmlCell("it says: " + said + " (end)")
+		for _, want := range []string{"it says: " + entry.shown + `<button type="button" class="help"`, `class="popup tip"`, "NSS library", " (end)"} {
+			if !strings.Contains(cell, want) {
+				t.Errorf("for %q the cell lacks %q: %s", said, want, cell)
+			}
+		}
+		if strings.Contains(cell, "SunPKCS11): no") {
+			t.Errorf("the older wording is still shown: %s", cell)
+		}
+	}
+	if strings.Contains(htmlCell("nothing to explain"), "help") {
+		t.Error("a button on a message with no explanation")
+	}
+	if got := helpHTML("a", `<b>"x"</b>`); strings.Contains(got, "<b>") {
+		t.Errorf("the explanation is not escaped: %s", got)
+	}
+	// Other formats show the short message, unmarked.
+	if strings.ContainsAny(plainVerdicts(entry.shown), helpStart+helpEnd) {
+		t.Error("marks in plain text")
+	}
+}

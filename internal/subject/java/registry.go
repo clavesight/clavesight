@@ -158,8 +158,9 @@ func details(v version) (capabilities, primitives []string) {
 // NSS client, December 2026).
 var notInNSSFIPS = map[string]bool{"EdDSA": true, "ML-KEM": true, "ML-DSA": true, CapabilityTLSMLKEM: true, CapabilityTLSMLKEMBackport: true}
 
-// fipsNote explains the shortened capabilities.
-const fipsNote = "FIPS mode is on, so Java gets its cryptography from the system's NSS library, and Java's link to NSS cannot use EdDSA, X25519, ML-KEM or ML-DSA"
+// fipsNote says briefly why the capabilities are shortened. The web page
+// adds a longer explanation to it (render/output/help.go).
+const fipsNote = "FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519"
 
 // limitToNSSFIPS takes away what the NSS FIPS module cannot do, and adds
 // the FIPS primitive.
