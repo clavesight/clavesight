@@ -20,6 +20,7 @@ package output
 import (
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 )
 
@@ -43,6 +44,12 @@ var helpEntries = []helpEntry{
 			"In the versions tested (Java 21 and 25 with NSS 3.124) that link could not use EdDSA, X25519, ML-KEM or ML-DSA, and Clavesight assumes the same of other versions. " +
 			"Whether NSS itself supports them depends on its version: see the NSS row in the table, if there is one. " +
 			"As such, Java programs on this machine are treated as unable to take part in post-quantum key exchange.",
+	},
+	{
+		shown: notFromPackageMark,
+		help: "The package manager (rpm, dpkg and so on) did not install this file, so system updates will not replace it. " +
+			"It may have come with another program, been put there by another installer such as pip or a vendor's setup program, or been installed by hand. " +
+			"Whoever installed it has to update it.",
 	},
 	{
 		shown: "FIPS mode: its FIPS provider",
@@ -133,7 +140,12 @@ func addHelp(value string) string {
 func phrases(entry helpEntry) []string {
 	found := []string{}
 	for _, phrase := range append([]string{entry.shown}, entry.older...) {
-		found = append(found, phrase, capitalise(phrase))
+		for _, wording := range []string{phrase, capitalise(phrase)} {
+			// Once each: a phrase replaced twice would be marked inside its own mark.
+			if !slices.Contains(found, wording) {
+				found = append(found, wording)
+			}
+		}
 	}
 	return found
 }

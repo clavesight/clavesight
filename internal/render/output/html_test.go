@@ -488,6 +488,9 @@ func TestHelpButton(t *testing.T) {
 				t.Errorf("for %q the cell lacks %q: %s", said, want, cell)
 			}
 		}
+		if strings.Count(cell, "As such, Java programs") != 2 {
+			t.Errorf("the explanation is written %d times, want 2 (tooltip and popup): %s", strings.Count(cell, "As such, Java programs"), cell)
+		}
 		if strings.Contains(cell, "SunPKCS11): no") {
 			t.Errorf("the older wording is still shown: %s", cell)
 		}

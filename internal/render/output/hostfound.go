@@ -218,7 +218,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	if slices.ContainsFunc(sw.rows, func(r softwareRow) bool {
 		return mine(r.group) && strings.HasSuffix(r.cells[6], notFromPackageMark)
 	}) {
-		note(text, notFromPackageLine)
+		notFromPackageNote(text)
 	}
 	if sw.wroteNotes {
 		return
@@ -295,6 +295,14 @@ const (
 	notFromPackageLine = "Note: where \"(not from a package)\" is shown after a path, that file was not installed by the system's package manager, so system updates will not change it. It may have come with another program or from another installer (such as pip or a vendor's setup program), or been installed manually."
 )
 
+// notFromPackageNote explains the mark under the table. A web page explains it
+// beside each mark instead, behind a "?" button (help.go).
+func notFromPackageNote(text *document) {
+	if !text.html {
+		note(text, notFromPackageLine)
+	}
+}
+
 // markIf gives notFromPackageMark when the file is not from a package.
 func markIf(notFromPackage bool) string {
 	if notFromPackage {
@@ -318,7 +326,7 @@ func writeOtherLibraries(text *document, others [][]string) {
 	sort.SliceStable(others, func(i, j int) bool { return policyOrder(others[i][2]) < policyOrder(others[j][2]) })
 	headedTable(text, 2, append([][]string{{"NAME", "WHAT IT IS", verdictColumn, "PATH"}}, others...))
 	if slices.ContainsFunc(others, func(cells []string) bool { return strings.HasSuffix(cells[3], notFromPackageMark) }) {
-		note(text, notFromPackageLine)
+		notFromPackageNote(text)
 	}
 }
 
@@ -489,15 +497,15 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 	// that could not (they need root or administrator rights).
 	total := running.Seen + running.Hidden
 	if running.Complete {
-		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running at the time of the scan. "+
-			"TLS software that no process was using is still listed, but is left out of the overall answer at the top of the report, "+
-			"unless no TLS software was in use at all, or programs on the disk need it (\"installed software that does\"): "+
-			"they can be started at any time. The same applies to SSH software.",
+		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running during the scan. "+
+			"Software that nothing was using is still listed, but it does not count towards the overall answer at the top of the report. "+
+			"Two kinds of software count anyway: software that programs on the disk need (\"installed software that does\"), because they can start at any time, "+
+			"and all the software, if none of it was in use.",
 			wording.Count(total, "process")))
 	} else {
-		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running at the time of the scan. "+
-			"Clavesight could not look into the other %d because it was not run as root or administrator. "+
-			"Without them, it cannot tell which software is unused, and to be safe, everything listed counts in the overall answer at the top of the report. "+
+		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running during the scan. "+
+			"Clavesight could not look into the other %d, because it was not run as root or administrator, so it cannot tell which software is unused. "+
+			"To be safe, all the software listed counts towards the overall answer at the top of the report. "+
 			"Scan as root or administrator to see every process.",
 			running.Seen, wording.Count(total, "process"), running.Hidden))
 	}

@@ -89,3 +89,29 @@ func TestHelpAtTheEndOfACell(t *testing.T) {
 		}
 	}
 }
+
+// TestNotFromPackageHasAHelpButton checks that a web page explains "(not from
+// a package)" beside each mark, with no note under the table, while the other
+// formats keep the note.
+func TestNotFromPackageHasAHelpButton(t *testing.T) {
+	cell := htmlCell("/opt/app/lib.so" + notFromPackageMark)
+	if !strings.Contains(cell, "lib.so (not from a package)<button") || !strings.Contains(cell, "Whoever installed it") {
+		t.Errorf("no help beside the mark: %s", cell)
+	}
+	// The explanation is in the button's tooltip and in its popup, and nowhere else.
+	if got := strings.Count(cell, "Whoever installed it"); got != 2 {
+		t.Errorf("the explanation is written %d times, want 2 (tooltip and popup): %s", got, cell)
+	}
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
+			{Protocol: "TLS", What: "OpenSSL 3.5.9", Path: "/opt/app/libcrypto.so.3", PostQuantum: hostreport.ReadyYes, Why: "x"}}},
+		Libraries:  []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/opt/app/libcrypto.so.3"}},
+		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+	var page strings.Builder
+	if err := WriteHostHTML(list.All(), &page, report); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(page.String(), "is shown after a path") {
+		t.Error("the web page has the note under the table as well as the button")
+	}
+}
