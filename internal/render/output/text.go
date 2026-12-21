@@ -571,7 +571,7 @@ func markFindingVerdict(level, line string) string {
 // (verdict.go).
 func printable(text string) string {
 	return strings.Map(func(r rune) rune {
-		if r >= 0xE000 && r <= 0xE007 {
+		if r >= 0xE000 && r <= 0xE008 {
 			return -1 // a verdict mark (verdictStart, ...) or a popup mark (popup.go)
 		}
 		if r != '\n' && (r < ' ' || (r >= 0x7f && r < 0xa0)) {

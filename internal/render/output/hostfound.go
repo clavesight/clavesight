@@ -272,19 +272,29 @@ func runningByText(text *document, report *hostreport.Report, part hostreport.PQ
 	}
 	names := uniqueSorted(use.Programs)
 	programs, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
+	items := portItems(use)
+	// A long list of each is one button with both lists in it.
+	if len(names) > popupMin && len(items) > maxPorts && hasPorts {
+		both := append([]string{popupHead + "Programs:"}, names...)
+		both = append(both, popupHead+"Listening on:")
+		both = append(both, items...)
+		return popupList(text, wording.Count(len(names), "program")+", "+wording.Count(len(items), "port"), both, true, "")
+	}
 	if list := popupList(text, wording.Count(len(names), "program"), names, false, ""); list != "" {
 		programs = list
 	}
 	if !hasPorts {
 		return programs
 	}
-	return programs + "; listening on " + portsText(text, use, ports)
+	return programs + "; listening on " + portsText(text, items, ports)
 }
 
-// portsText is the ports a program listens on. The saved text gives the
-// first eight, then "..."; if there are more than eight a web page has all
-// of them behind a button, TCP ports in order and then the UDP ones.
-func portsText(text *document, use hostreport.FileUse, saved string) string {
+// maxPorts is how many ports the saved text gives before "...".
+const maxPorts = 8
+
+// portItems are the ports a program listens on, the TCP ports in order and
+// then the UDP ones ("UDP 500").
+func portItems(use hostreport.FileUse) []string {
 	items := []string{}
 	for _, port := range sortedInts(use.Ports) {
 		items = append(items, strconv.Itoa(port))
@@ -292,7 +302,14 @@ func portsText(text *document, use hostreport.FileUse, saved string) string {
 	for _, port := range sortedInts(use.UDPPorts) {
 		items = append(items, "UDP "+strconv.Itoa(port))
 	}
-	if len(items) <= 8 {
+	return items
+}
+
+// portsText is the ports a program listens on. The saved text gives the
+// first eight, then "..."; if there are more a web page has all of them
+// behind a button.
+func portsText(text *document, items []string, saved string) string {
+	if len(items) <= maxPorts {
 		return saved
 	}
 	return popupList(text, wording.Count(len(items), "port"), items, false, saved)

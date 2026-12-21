@@ -95,11 +95,15 @@ body:has(#showall:checked) [popover].popup:not(.fromcell) { display: block; posi
 body:has(#showall:checked) [popover].popup:not(.fromcell) ul { display: inline; margin: 0; padding: 0; columns: auto; }
 body:has(#showall:checked) [popover].popup:not(.fromcell) li { display: inline; margin: 0; }
 body:has(#showall:checked) [popover].popup:not(.fromcell) li + li::before { content: ", "; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) h4 { display: inline; margin: 0; font-size: inherit; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) h4::after { content: " "; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) ul + h4::before { content: "; "; }
 button.more { font: inherit; font-size: 0.8rem; margin-left: 0.3rem; padding: 0 0.55rem; border: 1px solid #c8ccd0; border-radius: 1rem; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
 button.more:hover, button.close:hover { background: #eef0f2; }
 [popover].popup { width: min(60rem, 90vw); max-height: 75vh; overflow: auto; padding: 1rem 1.2rem; border: 1px solid #8c959f; border-radius: 0.5rem; color: #1b1f24; background: #fff; }
 [popover].popup::backdrop { background: rgba(0, 0, 0, 0.35); }
 [popover].popup h3 { margin: 0 0 0.5rem; }
+[popover].popup h4 { margin: 0.8rem 0 0.3rem; font-size: 0.95rem; }
 [popover].popup ul { margin: 0 0 1rem; padding-left: 1.2rem; font-size: 0.9rem; columns: 3 14rem; }
 button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
 nav.contents { margin: 1rem 0 1.5rem; }

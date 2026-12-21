@@ -24,7 +24,7 @@ import (
 var (
 	allowedElements = map[string]bool{
 		"html": true, "head": true, "meta": true, "title": true, "style": true, "body": true,
-		"h1": true, "h2": true, "h3": true, "p": true, "strong": true, "ul": true, "li": true,
+		"h1": true, "h2": true, "h3": true, "h4": true, "p": true, "strong": true, "ul": true, "li": true,
 		"table": true, "thead": true, "tbody": true, "tr": true, "th": true, "td": true, "span": true,
 		"nav": true, "a": true, // the host report's table of contents
 		"wbr": true, // where a path in a table may wrap
@@ -455,5 +455,23 @@ func TestManyPortsAreListedInFull(t *testing.T) {
 	}
 	if strings.Contains(cell, "...") {
 		t.Error("the web page still has \"...\"")
+	}
+}
+
+// TestProgramsAndPortsShareAPopup checks that when both lists are long they
+// are one button with two lists in it, and that the page stays safe.
+func TestProgramsAndPortsShareAPopup(t *testing.T) {
+	programs := []string{"a", "b", "c", "d", "e", "f"}
+	ports := []int{25, 80, 110, 143, 443, 465, 587, 993, 995}
+	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: programs, Ports: ports}}}}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a, b, c, d, e and 1 more; listening on 25, 80, 110, 143, 443, 465, 587, 993, ..."}
+	cell := htmlCell(runningByText(&document{html: true}, report, part))
+	if strings.Count(cell, `class="more"`) != 1 {
+		t.Errorf("want one button: %s", cell)
+	}
+	for _, want := range []string{"6 programs, 9 ports", "<h4>Programs:</h4><ul><li>a</li>", "<h4>Listening on:</h4><ul><li>25</li>", "<li>995</li>"} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the popup lacks %q: %s", want, cell)
+		}
 	}
 }

@@ -30,6 +30,9 @@ const (
 	popupEnd   = "\uE005"
 	popupHere  = "\uE006"
 	popupSame  = "\uE007"
+	// popupHead starts an item that is not an item but the title of the
+	// group of items after it, for a popup with two lists in it.
+	popupHead = "\uE008"
 )
 
 // popupMin is how many items a list needs to be put in a popover.
@@ -77,11 +80,27 @@ func popupHTML(label string, items []string) string {
 	var out strings.Builder
 	title := html.EscapeString(label)
 	fmt.Fprintf(&out, `<button type="button" class="more" popovertarget="list-%[1]s" aria-label="Show: %[2]s" title="Show: %[2]s">&#8801; %[2]s</button>`, popupHere, title)
-	fmt.Fprintf(&out, `<div popover id="list-%s" class="popup"><h3>%s</h3><ul>`, popupSame, title)
+	fmt.Fprintf(&out, `<div popover id="list-%s" class="popup"><h3>%s</h3>`, popupSame, title)
+	open := false // whether a <ul> is open
 	for _, item := range items {
+		if heading, isHead := strings.CutPrefix(item, popupHead); isHead {
+			if open {
+				out.WriteString("</ul>")
+			}
+			fmt.Fprintf(&out, "<h4>%s</h4><ul>", html.EscapeString(oneLine(heading)))
+			open = true
+			continue
+		}
+		if !open {
+			out.WriteString("<ul>")
+			open = true
+		}
 		fmt.Fprintf(&out, "<li>%s</li>", breakable(oneLine(item)))
 	}
-	fmt.Fprintf(&out, `</ul><button type="button" class="close" popovertarget="list-%s" popovertargetaction="hide">Close</button></div>`, popupSame)
+	if open {
+		out.WriteString("</ul>")
+	}
+	fmt.Fprintf(&out, `<button type="button" class="close" popovertarget="list-%s" popovertargetaction="hide">Close</button></div>`, popupSame)
 	return out.String()
 }
 
