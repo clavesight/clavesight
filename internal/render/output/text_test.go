@@ -402,7 +402,7 @@ func TestWriteHostText(t *testing.T) {
 		"FIPS mode:", "Packages from:",
 		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with `update-crypto-policies`)", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "Not set by the policy: OpenSSL's own default groups apply.",
 		"rsa_pkcs1_sha1 (legacy)", "non-compliant (SHA-1)",
-		"\n  OPENSSL CONFIGURATION\n  The settings file OpenSSL reads, which can change what programs using OpenSSL offer.\n  /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
+		"\n  OPENSSL CONFIGURATION\n    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.\n\n    /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
 		"TRUST STORES", "STORE", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "system", "IDENTICAL COPIES", "/etc/pki/tls/cert.pem", "2 expired",
 		"Non-compliant root certificates", "CN=P-256 Root", "non-compliant (P-256 CA)",
 		"Disabled root certificates", "/etc/pki/ca-trust/source/blocklist:  1",

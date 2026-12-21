@@ -350,6 +350,7 @@ func table(text *document, indent int, rows [][]string) {
 // line width, and otherwise laid out by wideTable, which says what headed
 // and brief are.
 func plainTable(text *document, indent int, rows [][]string, headed bool, brief func(row []string) bool) {
+	indent = text.topic.indented(indent)
 	padding := strings.Repeat(" ", indent)
 	if len(rows) == 0 {
 		fmt.Fprintf(text, "%s(none found)\n", padding)
@@ -470,7 +471,7 @@ func noteAt(text *document, indent int, line string) {
 		fmt.Fprintf(text, "\n%s\n", markdownEscape(line))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+line)
 }
 
 // label writes a line that introduces the table or list below it, indented
@@ -484,7 +485,7 @@ func label(text *document, indent int, line string) {
 		fmt.Fprintf(text, "\n**%s**\n", markdownEscape(line))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+line)
 }
 
 // line writes one line of ordinary text, indented by the given number of
@@ -498,7 +499,7 @@ func line(text *document, indent int, words string) {
 		fmt.Fprintf(text, "\n%s\n", markdownVerdicts(words))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", indent)+words)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+words)
 }
 
 // bullet writes one bullet point of a list.
@@ -517,7 +518,7 @@ func bulletAt(text *document, indent int, line string) {
 		fmt.Fprintln(text, "- "+markdownVerdicts(line))
 		return
 	}
-	fmt.Fprintf(text, "%s* %s\n", strings.Repeat(" ", indent), oneLine(plainVerdicts(line)))
+	fmt.Fprintf(text, "%s* %s\n", strings.Repeat(" ", text.topic.indented(indent)), oneLine(plainVerdicts(line)))
 }
 
 // findingBullet writes one line of the findings lists, showing its level

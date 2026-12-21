@@ -8,6 +8,7 @@ package output
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -17,6 +18,23 @@ type topicState struct {
 	section subject.Section
 	drawing bool // a topic is being drawn
 	written bool // its own heading has been written
+
+	// Plain text shows how deep a line is by how far it is indented: the
+	// topic's heading is at the left margin, a sub-section's two spaces in,
+	// a part's four. shift is how far the lines under the current heading
+	// are moved right of what the subjects ask for (they ask for the indent
+	// of an unnested report), and floor is the least indent they are given
+	// before that, so that what follows a part's heading is deeper than it.
+	shift, floor int
+}
+
+// indented is the indent for a line of plain text that a subject asked to
+// be indented by n spaces.
+func (t topicState) indented(n int) int {
+	if !t.drawing || t.shift == 0 {
+		return n
+	}
+	return max(n, t.floor) + t.shift
 }
 
 // open says whether headings drawn now belong in a topic.
@@ -59,6 +77,7 @@ func nestedHeading(text *document, title string, level int) {
 		text.topic.written = true
 		topLevelHeading(text, topicTitles[text.topic.section])
 		explain(text, topicSentences[text.topic.section])
+		text.topic.shift = 2
 	}
 	switch {
 	case text.html:
@@ -66,8 +85,20 @@ func nestedHeading(text *document, title string, level int) {
 	case text.markdown:
 		mdHeading(text, level, title)
 	case level == 3: // plain text: a sub-section is in capitals, a part of one is not
-		fmt.Fprintf(text, "\n  %s\n", title)
-	default:
+		text.topic.floor = 0
+		blankLine(text)
 		fmt.Fprintf(text, "  %s\n", title)
+	default:
+		text.topic.floor = 4
+		blankLine(text)
+		fmt.Fprintf(text, "    %s\n", title)
+	}
+}
+
+// blankLine writes an empty line in plain text, unless the last line is
+// already empty, as it is after a table.
+func blankLine(text *document) {
+	if !strings.HasSuffix(text.String(), "\n\n") {
+		fmt.Fprintln(text)
 	}
 }
