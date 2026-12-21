@@ -336,6 +336,7 @@ func TestSentenceCase(t *testing.T) {
 		"CONVERSATION BEFORE TLS (SMTP)": "Conversation before TLS (SMTP)",
 		"SERVER'S CHOICE":                "Server's choice",
 		"TLS 1.3 groups":                 "TLS 1.3 groups",
+		"QUIC (HTTP/3)":                  "QUIC (HTTP/3)",
 	} {
 		if got := sentenceCase(title); got != want {
 			t.Errorf("sentenceCase(%q) = %q, want %q", title, got, want)
