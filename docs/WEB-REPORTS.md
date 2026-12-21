@@ -30,7 +30,7 @@ and print results:
 - Every section folds away, and opening one closes the others, so you read a
   section at a time. A report starts with its first section open (the host
   report, which has a contents list, starts with all of them closed, and the
-  contents links open the section they point to). Tick **Show all
+  contents links open the section they point to). Tick **Expand all
   sections and lists** to open every section, show every cut cell in full and
   write every list out in place.
 - A long list, such as the other copies of a file or the programs that use a
