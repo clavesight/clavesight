@@ -36,6 +36,10 @@ and print results:
 - A long list, such as the other copies of a file or the programs that use a
   library, is behind a button with the list's size. Click it to read the list
   in a window; click outside it, press Esc or choose **Close** to put it away.
+- A message that needs more than a few words to explain has a small **?**
+  button after it. Hover over it to read the explanation as a tooltip, or
+  click it to read the explanation in a window. Text, Markdown and JSON
+  reports give the short message alone.
 - A table cell that wraps to more than four lines is cut to four, with a
   **≡ more** button that opens the whole text. The button appears and goes
   as you resize the window or open a section.

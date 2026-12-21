@@ -90,8 +90,8 @@ div.section-body > :first-child { margin-top: 0; }
 p.showall { margin: 1rem 0 0.3rem; font-size: 0.9rem; }
 body:has(#showall:checked) details.section::details-content { content-visibility: visible; }
 body:has(#showall:checked) div.cell.clamped { display: block; overflow: visible; }
-body:has(#showall:checked) td > button.more, body:has(#showall:checked) [popover].popup > h3, body:has(#showall:checked) [popover].popup > button.close, body:has(#showall:checked) [popover].fromcell { display: none; }
-body:has(#showall:checked) [popover].popup:not(.fromcell) { display: block; position: static; inset: auto; width: auto; max-height: none; margin: 0.3rem 0 0; padding: 0; border: 0; overflow: visible; background: none; }
+body:has(#showall:checked) td > button.more, body:has(#showall:checked) [popover].popup:not(.tip) > h3, body:has(#showall:checked) [popover].popup:not(.tip) > button.close, body:has(#showall:checked) [popover].fromcell { display: none; }
+body:has(#showall:checked) [popover].popup:not(.fromcell):not(.tip) { display: block; position: static; inset: auto; width: auto; max-height: none; margin: 0.3rem 0 0; padding: 0; border: 0; overflow: visible; background: none; }
 body:has(#showall:checked) [popover].popup:not(.fromcell) ul { display: inline; margin: 0; padding: 0; columns: auto; }
 body:has(#showall:checked) [popover].popup:not(.fromcell) li { display: inline; margin: 0; }
 body:has(#showall:checked) [popover].popup:not(.fromcell) li + li::before { content: ", "; }
@@ -105,6 +105,10 @@ button.more:hover, button.close:hover { background: #eef0f2; }
 [popover].popup h3 { margin: 0 0 0.5rem; }
 [popover].popup h4 { margin: 0.8rem 0 0.3rem; font-size: 0.95rem; }
 [popover].popup ul { margin: 0 0 1rem; padding-left: 1.2rem; font-size: 0.9rem; columns: 3 14rem; }
+button.help { font: inherit; font-size: 0.75rem; width: 1.3rem; height: 1.3rem; margin-left: 0.35rem; padding: 0; border: 1px solid #8c959f; border-radius: 50%%; background: transparent; color: inherit; cursor: help; vertical-align: baseline; }
+button.help:hover { background: #eef0f2; }
+[popover].tip { width: min(30rem, 90vw); }
+[popover].tip p { margin: 0 0 1rem; }
 button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
@@ -121,9 +125,9 @@ nav.contents a { color: inherit; }
   td.mark-good { color: #3fb950; }
   td.mark-fair { color: #d29922; }
   td.mark-bad { color: #f85149; }
-  details.section, button.more, [popover].popup, button.close { border-color: #30363d; }
+  details.section, button.more, button.help, [popover].popup, button.close { border-color: #30363d; }
   [popover].popup { color: #e6edf3; background: #161b22; }
-  button.more:hover, button.close:hover { background: #21262d; }
+  button.more:hover, button.close:hover, button.help:hover { background: #21262d; }
 }
 @media print {
   @page { size: landscape; margin: 12mm; }
@@ -169,12 +173,14 @@ func writeHTMLPage(w io.Writer, text *document) error {
 func htmlText(value string) string {
 	// oneLine is applied to the pieces, not the whole value, as it would
 	// remove the marks.
-	return drawPopups(value, func(value string) string {
-		return drawVerdicts(value,
-			func(text string, _ bool) string { return html.EscapeString(oneLine(text)) },
-			func(level, word string) string {
-				return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
-			})
+	return drawPopups(addHelp(value), func(value string) string {
+		return drawHelp(value, func(value string) string {
+			return drawVerdicts(value,
+				func(text string, _ bool) string { return html.EscapeString(oneLine(text)) },
+				func(level, word string) string {
+					return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
+				})
+		})
 	})
 }
 
@@ -182,12 +188,14 @@ func htmlText(value string) string {
 // places where a long value may wrap (see breakable), so a wide table
 // still fits the window instead of running off the right edge.
 func htmlCell(value string) string {
-	return drawPopups(value, func(value string) string {
-		return drawVerdicts(value,
-			func(text string, _ bool) string { return breakable(oneLine(text)) },
-			func(level, word string) string {
-				return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
-			})
+	return drawPopups(addHelp(value), func(value string) string {
+		return drawHelp(value, func(value string) string {
+			return drawVerdicts(value,
+				func(text string, _ bool) string { return breakable(oneLine(text)) },
+				func(level, word string) string {
+					return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
+				})
+		})
 	})
 }
 

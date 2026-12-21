@@ -1253,6 +1253,13 @@
           },
           "type": "array"
         },
+        "program_ports": {
+          "description": "Which of those ports each program listens on; absent in results saved before Clavesight recorded it, and lists only programs that listen.",
+          "items": {
+            "$ref": "#/$defs/hostreport.ProgramPorts"
+          },
+          "type": "array"
+        },
         "programs": {
           "description": "The programs using it.",
           "items": {
@@ -2379,6 +2386,35 @@
       ],
       "type": "object"
     },
+    "hostreport.ProgramPorts": {
+      "description": "What one program listens on.",
+      "properties": {
+        "ports": {
+          "description": "The TCP ports it listens on.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "program": {
+          "description": "The program.",
+          "type": "string"
+        },
+        "udp_ports": {
+          "description": "The UDP ports it receives on.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ports",
+        "program",
+        "udp_ports"
+      ],
+      "type": "object"
+    },
     "hostreport.ReadinessFacts": {
       "description": "Facts only the machine could give.",
       "properties": {
@@ -2447,6 +2483,13 @@
           "description": "The TCP ports those programs listen on.",
           "items": {
             "type": "integer"
+          },
+          "type": "array"
+        },
+        "program_ports": {
+          "description": "Which of those ports each program listens on; absent in results saved before Clavesight recorded it.",
+          "items": {
+            "$ref": "#/$defs/hostreport.ProgramPorts"
           },
           "type": "array"
         },

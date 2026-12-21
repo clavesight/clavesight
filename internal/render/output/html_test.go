@@ -475,3 +475,59 @@ func TestProgramsAndPortsShareAPopup(t *testing.T) {
 		}
 	}
 }
+
+// TestHelpButton checks that a message with an explanation gets a "?"
+// button and popover in a web page, that results saved with an older
+// wording get the short one, and that the explanation is escaped.
+func TestHelpButton(t *testing.T) {
+	entry := helpEntries[0]
+	for _, said := range append([]string{entry.shown}, entry.older...) {
+		cell := htmlCell("it says: " + said + " (end)")
+		for _, want := range []string{"it says: " + entry.shown + `<button type="button" class="help"`, `class="popup tip"`, "NSS library", " (end)"} {
+			if !strings.Contains(cell, want) {
+				t.Errorf("for %q the cell lacks %q: %s", said, want, cell)
+			}
+		}
+		if strings.Contains(cell, "SunPKCS11): no") {
+			t.Errorf("the older wording is still shown: %s", cell)
+		}
+	}
+	if strings.Contains(htmlCell("nothing to explain"), "help") {
+		t.Error("a button on a message with no explanation")
+	}
+	if got := helpHTML("a", `<b>"x"</b>`); strings.Contains(got, "<b>") {
+		t.Errorf("the explanation is not escaped: %s", got)
+	}
+	// Other formats show the short message, unmarked.
+	if strings.ContainsAny(plainVerdicts(entry.shown), helpStart+helpEnd) {
+		t.Error("marks in plain text")
+	}
+}
+
+// TestPortsBesideTheirPrograms checks that, where the scan recorded which
+// program listens on which port, the web page gives each program its own
+// ports, and the short lists are written out without a button.
+func TestPortsBesideTheirPrograms(t *testing.T) {
+	listening := []hostreport.ProgramPorts{{Program: "nginx", Ports: []int{80, 443}}, {Program: "charon", UDPPorts: []int{500, 4500}}}
+	report := func(programs []string) *hostreport.Report {
+		return &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{
+			Path: "/lib/libssl.so", Programs: programs, Ports: []int{80, 443}, UDPPorts: []int{500, 4500}, ProgramPorts: listening}}}}
+	}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "charon, nginx, sshd; listening on 80, 443, UDP 500, 4500"}
+
+	short := runningByText(&document{html: true}, report([]string{"sshd", "nginx", "charon"}), part)
+	if want := "charon (UDP 500, UDP 4500), nginx (80, 443), sshd"; short != want {
+		t.Errorf("short list: got %q, want %q", short, want)
+	}
+
+	many := []string{"a", "b", "c", "d", "sshd", "nginx", "charon"}
+	cell := htmlCell(runningByText(&document{html: true}, report(many), part))
+	for _, want := range []string{"7 programs", "<li>nginx (80, 443)</li>", "<li>sshd</li>"} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the popup lacks %q: %s", want, cell)
+		}
+	}
+	if strings.Contains(cell, "listening on") {
+		t.Error("the separate ports text is still there")
+	}
+}
