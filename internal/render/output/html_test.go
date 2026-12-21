@@ -47,8 +47,8 @@ var (
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true,
 		"section":  true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
-		"path": true,                    // a cell of a column of paths
-		"help": true, "popup tip": true, // a "?" button and its explanation
+		"path": true,                                   // a cell of a column of paths
+		"help": true, "popup tip": true, "prose": true, // a "?" button and its explanation
 		// The reference at the start of each row of a list or table, coloured
 		// by level in a list of findings.
 		"list": true, "ref": true, "ref mark-good": true, "ref mark-fair": true, "ref mark-bad": true,
@@ -552,5 +552,21 @@ func TestCryptoPolicySentenceHelp(t *testing.T) {
 	ssh := htmlText("The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.")
 	if strings.Contains(ssh, "help") {
 		t.Errorf("the SSH sentence has a help button: %s", ssh)
+	}
+}
+
+// TestPathColumnMessagesAreNotMonospace checks that in a column of paths,
+// which is drawn in a fixed font, the "(not from a package)" message and its
+// help button are marked as ordinary text, and the path is not.
+func TestPathColumnMessagesAreNotMonospace(t *testing.T) {
+	text := &document{html: true}
+	namedTable(text, 2, []string{"NAME", "PATH"}, [][]string{{"OpenSSL 3.5.9" + notFromPackageMark, "/opt/vendor/lib/libcrypto.so.4" + notFromPackageMark}})
+	page := text.String()
+	if !strings.Contains(page, `<td class="path">/<wbr>opt/`) || !strings.Contains(page, `<span class="prose"> (not from a package)</span><button`) {
+		t.Errorf("the message in the path column should be prose:\n%s", page)
+	}
+	// The same message in another column is not wrapped.
+	if strings.Count(page, `class="prose"`) != 1 {
+		t.Errorf("only the path column's message is prose:\n%s", page)
 	}
 }

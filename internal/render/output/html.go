@@ -73,6 +73,7 @@ p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%%; }
 code, td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
 code { background: #eff1f3; padding: 0 0.2em; border-radius: 3px; }
 td.path { background: none; }
 td.ref, th.ref { width: 1%%; white-space: nowrap; color: #57606a; font-variant-numeric: tabular-nums; }
@@ -193,9 +194,13 @@ func htmlText(value string) string {
 // htmlCell is htmlText for a table cell, with one addition: it marks the
 // places where a long value may wrap (see breakable), so a wide table
 // still fits the window instead of running off the right edge.
-func htmlCell(value string) string {
+func htmlCell(value string) string { return htmlCellIn(value, false) }
+
+// htmlCellIn is htmlCell; in a column of paths (monospace) prose is true, and
+// the messages Clavesight adds beside a path are drawn in the ordinary font.
+func htmlCellIn(value string, prose bool) string {
 	return drawPopups(addHelp(value), func(value string) string {
-		return drawHelp(value, func(value string) string {
+		return drawHelpIn(value, func(value string) string {
 			return drawVerdicts(value,
 				func(text string, _ bool) string {
 					return codeSpans(text, func(piece string) string { return breakable(oneLine(piece)) })
@@ -203,7 +208,7 @@ func htmlCell(value string) string {
 				func(level, word string) string {
 					return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
 				})
-		})
+		}, prose)
 	})
 }
 
@@ -472,7 +477,7 @@ func htmlLinkedTable(text *document, rows [][]string, headed bool, links []int) 
 				fmt.Fprintf(text, "<td><a href=\"#part-%d\">%s</a></td>", links[i], htmlCell(cell))
 				continue
 			}
-			fmt.Fprintf(text, "%s%s</td>", cellStart(column), htmlCell(cell))
+			fmt.Fprintf(text, "%s%s</td>", cellStart(column), htmlCellIn(cell, column < len(codeColumn) && codeColumn[column]))
 		}
 		fmt.Fprintln(text, "</tr>")
 	}

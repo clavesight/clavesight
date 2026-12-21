@@ -191,6 +191,13 @@ func phrases(entry helpEntry) []string {
 // followed by a "?" button and its popover, and gives everything else to
 // plain.
 func drawHelp(value string, plain func(string) string) string {
+	return drawHelpIn(value, plain, false)
+}
+
+// drawHelpIn is drawHelp that can put the message in a span of class
+// "prose", which a column of paths (monospace) draws in the ordinary font:
+// the message is Clavesight's own words, not a path.
+func drawHelpIn(value string, plain func(string) string, prose bool) string {
 	var out strings.Builder
 	for {
 		before, rest, found := strings.Cut(value, helpStart)
@@ -204,7 +211,11 @@ func drawHelp(value string, plain func(string) string) string {
 			return out.String()
 		}
 		shown, help, _ := strings.Cut(inside, popupSplit)
-		out.WriteString(plain(shown))
+		if prose && shown != "" {
+			out.WriteString(`<span class="prose">` + plain(shown) + `</span>`)
+		} else {
+			out.WriteString(plain(shown))
+		}
 		out.WriteString(helpHTML(oneLine(shown), oneLine(help)))
 		value = after
 	}
