@@ -150,3 +150,39 @@ func TestReadinessHostileNames(t *testing.T) {
 		}
 	}
 }
+
+// TestFullPageOverviewCanBeSearchedAndSorted: the overview at the top of
+// "report --full" as a web page has a search box, sortable headings and a
+// block for each machine the search can hide; the overview's plain page
+// and the other formats have none of these.
+func TestFullPageOverviewCanBeSearchedAndSorted(t *testing.T) {
+	var full, plain, text strings.Builder
+	if err := WriteReadinessFullHTML(list.All(), &full, readinessReport()); err != nil {
+		t.Fatal(err)
+	}
+	_ = WriteReadinessHTML(&plain, readinessReport())
+	_ = WriteReadinessFullText(list.All(), &text, readinessReport())
+
+	page := full.String()
+	for _, want := range []string{
+		`id="overview-search"`,
+		`<table data-overview>`,
+		`<button type="button" class="sort">SERVER</button>`,
+		`<div class="machine">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the full page lacks %q", want)
+		}
+	}
+	// The script is the page's only one, so it must be the one the page's
+	// policy names (see scriptHash) and must know the search box.
+	if !strings.Contains(page, "sha256-"+scriptHash) || !strings.Contains(pageScript, "overview-search") {
+		t.Error("the page script does not handle the overview's search box")
+	}
+	if strings.Count(page, "<div")-strings.Count(page, "</div>") != 0 {
+		t.Error("the full page's divs are not balanced")
+	}
+	if strings.Contains(plain.String(), "overview-search") || strings.Contains(text.String(), "overview-search") {
+		t.Error("only the full web page has the overview's search box")
+	}
+}

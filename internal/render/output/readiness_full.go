@@ -29,7 +29,8 @@ func WriteReadinessFullMarkdown(subjects subject.Set, w io.Writer, report *estat
 
 // WriteReadinessFullHTML writes the overview and every report as one web
 // page. It is drawn like the other reports, not like the overview's own page
-// (readiness_html.go), so it has no search box, and only the small script that shortens long cells.
+// (readiness_html.go); the page's script gives its overview a search box and
+// sortable headings, and shortens long cells.
 func WriteReadinessFullHTML(subjects subject.Set, w io.Writer, report *estate.Report) error {
 	return writeReadinessFull(w, report, &document{subjects: subjects, html: true})
 }

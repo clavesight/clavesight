@@ -71,23 +71,30 @@ const pageScript = `
     box.more = more;
     return box;
   }
-  function fit(box) {
-    box.classList.remove('clamped');
-    var tall = box.offsetHeight > limit(box);
-    box.classList.toggle('clamped', tall);
-    box.more.hidden = !tall;
-  }
+  // run measures every cell, then changes the page, then measures again,
+  // and so on. Reading a size after a change makes the browser lay the
+  // whole page out again, so a read and a change for each cell in turn took
+  // seconds on a big report; in batches the browser lays out once a batch.
   function run() {
-    var cells = document.querySelectorAll('table td:not(.ref)');
-    for (var i = 0; i < cells.length; i++) {
-      var td = cells[i];
+    var cells = document.querySelectorAll('table td:not(.ref)'), tall = [], boxes = [], i, td;
+    for (i = 0; i < cells.length; i++) {
+      td = cells[i];
       if (td.box === undefined) {
         if (td.querySelector('.more, [popover]')) { td.box = null; continue; }
         var style = getComputedStyle(td), inner = td.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        if (inner <= limit(td)) { continue; }
-        td.box = wrap(td);
-      }
-      if (td.box) { fit(td.box); }
+        if (inner > limit(td)) { tall.push(td); }
+      } else if (td.box) { boxes.push(td.box); }
+    }
+    for (i = 0; i < tall.length; i++) {
+      tall[i].box = wrap(tall[i]);
+      boxes.push(tall[i].box);
+    }
+    for (i = 0; i < boxes.length; i++) { boxes[i].classList.remove('clamped'); }
+    var clamp = [];
+    for (i = 0; i < boxes.length; i++) { clamp.push(boxes[i].offsetHeight > limit(boxes[i])); }
+    for (i = 0; i < boxes.length; i++) {
+      boxes[i].classList.toggle('clamped', clamp[i]);
+      boxes[i].more.hidden = !clamp[i];
     }
   }
   function later() { clearTimeout(timer); timer = setTimeout(run, 150); }
@@ -96,6 +103,36 @@ const pageScript = `
   window.addEventListener('load', run);
   window.addEventListener('resize', later);
   document.addEventListener('toggle', soon, true);
+  // The overview of a page that has the reports after it: the search box
+  // hides the rows and machines that do not hold what is typed, and a click
+  // on a heading sorts a table by its column, a second click reverses it.
+  var search = document.getElementById('overview-search');
+  if (search) {
+    search.addEventListener('input', function () {
+      var text = search.value.toLowerCase(), blocks = document.querySelectorAll('table[data-overview] tbody tr, div.machine');
+      for (var i = 0; i < blocks.length; i++) {
+        blocks[i].hidden = !blocks[i].textContent.toLowerCase().includes(text);
+      }
+    });
+  }
+  var sorts = document.querySelectorAll('table[data-overview] th button.sort');
+  for (var s = 0; s < sorts.length; s++) {
+    sorts[s].addEventListener('click', function (event) {
+      var heading = event.currentTarget.parentNode, table = heading.closest('table'), column = heading.cellIndex,
+          down = heading.getAttribute('aria-sort') === 'ascending', body = table.tBodies[0], heads = table.querySelectorAll('th');
+      for (var h = 0; h < heads.length; h++) { heads[h].removeAttribute('aria-sort'); }
+      heading.setAttribute('aria-sort', down ? 'descending' : 'ascending');
+      // A cell shortened by this script holds its text in a box; the rest
+      // is its button and popover.
+      var key = function (row) {
+        var cell = row.cells[column], box = cell.querySelector(':scope > div.cell');
+        return (box || cell).textContent.trim();
+      };
+      Array.from(body.rows).sort(function (a, b) {
+        return key(a).localeCompare(key(b), undefined, { numeric: true }) * (down ? -1 : 1);
+      }).forEach(function (row) { body.appendChild(row); });
+    });
+  }
   var all = document.getElementById('showall');
   if (all) { all.addEventListener('change', soon); }
 })();
