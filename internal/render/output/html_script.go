@@ -15,7 +15,7 @@ package output
 // this one blocked) the page still shows every cell in full.
 //
 // A cell is measured when it is on screen, so the script runs again when a
-// section opens (a closed one has no layout), when "Show all sections and lists" is
+// section opens (a closed one has no layout), when "Expand all sections and lists" is
 // ticked and when the window changes size.
 
 import (

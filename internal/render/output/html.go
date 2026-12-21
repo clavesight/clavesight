@@ -301,7 +301,7 @@ func startGroup(text *document) {
 // (when the page has one: number is then the section's place in it, else
 // 0). The id is not on the heading: a link to something in a closed
 // <details> opens it, but a link to its summary does not. The first
-// section also brings the "Show all sections and lists" box (the CSS does
+// section also brings the "Expand all sections and lists" box (the CSS does
 // the work, when the box is ticked): it opens every section, shows every cut
 // cell in full and writes every popup list out in place, to read, copy or print.
 func openSection(text *document, numbered string, number int) {
@@ -310,7 +310,7 @@ func openSection(text *document, numbered string, number int) {
 	}
 	if !text.showAllWritten {
 		text.showAllWritten = true
-		fmt.Fprintln(text, "<p class=\"showall\"><label><input type=\"checkbox\" id=\"showall\"> Show all sections and lists</label></p>")
+		fmt.Fprintln(text, "<p class=\"showall\"><label><input type=\"checkbox\" id=\"showall\"> Expand all sections and lists</label></p>")
 	}
 	open := ""
 	if text.sectionsInGroup == 0 && !text.contents {

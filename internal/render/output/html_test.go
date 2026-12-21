@@ -366,7 +366,7 @@ func TestSectionsFoldAway(t *testing.T) {
 		t.Error("only the first section should start open")
 	}
 	if strings.Count(text, `id="showall"`) != 1 {
-		t.Error("there should be one Show all box")
+		t.Error("there should be one Expand all box")
 	}
 
 	page.Reset()

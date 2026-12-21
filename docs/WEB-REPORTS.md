@@ -39,7 +39,7 @@ and print results:
 - A table cell that wraps to more than four lines is cut to four, with a
   **≡ more** button that opens the whole text. The button appears and goes
   as you resize the window or open a section.
-- Printing, and copying, give what is on screen, so tick **Show all sections
+- Printing, and copying, give what is on screen, so tick **Expand all sections
   and lists** first to print or copy everything. Without it, a long list or
   cut cell prints as it appears, with its button.
 

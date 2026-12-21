@@ -72,7 +72,7 @@ type document struct {
 	// html.go). inSection says a section is open in the markup, sectionGroup
 	// numbers the report the sections belong to (only one section of a
 	// group is open at a time), sectionsInGroup counts the sections written
-	// in it so far, and showAllWritten whether the "Show all" control is
+	// in it so far, and showAllWritten whether the "Expand all" control is
 	// already on the page.
 	inSection       bool
 	sectionGroup    int
