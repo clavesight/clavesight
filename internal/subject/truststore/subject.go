@@ -249,7 +249,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 					row.stores = append(row.stores, store.Path)
 					continue
 				}
-				name := root.Subject
+				name := certinfo.FriendlyNames(root.Subject)
 				if root.NotACA {
 					name += " (not a CA certificate: trusted only as itself)"
 				}
