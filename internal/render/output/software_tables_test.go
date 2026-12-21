@@ -291,3 +291,71 @@ func TestNotesComeBeforeTheirTables(t *testing.T) {
 		}
 	}
 }
+
+// TestToFixStartsALine checks that a reason's advice is drawn on a line of its
+// own: a paragraph with a gap on the web page, a new line under the reason's
+// words in plain text, and still inline in Markdown, whose table cells have
+// no line breaks.
+func TestToFixStartsALine(t *testing.T) {
+	atRealWidth(t)
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{{Protocol: "TLS", Kind: hostreport.KindSetting,
+			What: "nginx setting `ssl_protocols`", PostQuantum: hostreport.ReadyNo,
+			Why: "line 19 (`ssl_protocols TLSv1.2`) switches TLS 1.3 off. To fix: allow TLSv1.3, or remove the line (an older " +
+				"OpenSSL does not know the name, and the server may not start, so check the library's version first)", Path: "/etc/nginx/nginx.conf"}}},
+		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+
+	var page strings.Builder
+	if err := WriteHostHTML(list.All(), &page, report); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(page.String(), `switches TLS 1.3 off.<span class="fix">To fix: allow`) {
+		t.Errorf("the web page should put the advice in its own block:\n%s", page.String())
+	}
+
+	var plain strings.Builder
+	if err := WriteHostText(list.All(), &plain, report); err != nil {
+		t.Fatal(err)
+	}
+	var reasonAt, fixAt = -1, -1
+	for n, line := range strings.Split(plain.String(), "\n") {
+		if strings.Contains(line, "Reason:") {
+			reasonAt = n
+		}
+		if strings.HasPrefix(strings.TrimSpace(line), "To fix: allow") {
+			fixAt = n
+			if !strings.HasPrefix(line, "               ") {
+				t.Errorf("the advice should be indented under the reason's words: %q", line)
+			}
+		}
+	}
+	if reasonAt < 0 || fixAt <= reasonAt {
+		t.Errorf("the advice should start a line after the reason (lines %d and %d):\n%s", reasonAt, fixAt, plain.String())
+	}
+
+	var markdown strings.Builder
+	if err := WriteHostMarkdown(list.All(), &markdown, report); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(markdown.String(), "off. To fix: allow") {
+		t.Errorf("Markdown keeps the advice inline:\n%s", markdown.String())
+	}
+}
+
+// TestInUseByStartsWithACapital checks that Clavesight's own phrases in the
+// IN USE BY column start with a capital, and a list of programs does not.
+func TestInUseByStartsWithACapital(t *testing.T) {
+	report := &hostreport.Report{Running: &hostreport.RunningPrograms{Complete: true, Seen: 5}, DiskSearch: &hostreport.DiskSearch{WholeDisk: true, LinkFiles: 3}}
+	for _, c := range []struct {
+		part hostreport.PQPart
+		want string
+	}{
+		{hostreport.PQPart{Use: hostreport.UseNotSeen, Path: "/usr/bin/prog", What: "Go program prog"}, "Not running"},
+		{hostreport.PQPart{Use: hostreport.UseNotSeen, Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "No running program uses it, and no installed software was found that links to it"},
+		{hostreport.PQPart{Use: hostreport.UseRunning, UsedBy: "nginx, sshd", Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "nginx, sshd"},
+	} {
+		if got := usedByText(&document{}, report, c.part); got != c.want {
+			t.Errorf("IN USE BY = %q, want %q", got, c.want)
+		}
+	}
+}

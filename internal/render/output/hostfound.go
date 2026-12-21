@@ -448,17 +448,20 @@ func writeOtherLibraries(text *document, others [][]string) {
 // the scan could not look.
 func usedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
 	running, search := report.Running, report.DiskSearch
+	// Clavesight's own phrases start with a capital, as a sentence does; a
+	// list of programs (below) is not capitalised, as their names are not
+	// ours to change.
 	switch part.Use {
 	case hostreport.UseLinked:
-		return running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, report, part)
+		return capitalise(running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, report, part))
 	case hostreport.UseNotSeen:
 		if !isLibraryPart(part) {
-			return running.Idle() // a program, a folder or settings
+			return capitalise(running.Idle()) // a program, a folder or settings
 		}
 		if search != nil && search.WholeDisk && search.LinkFiles > 0 {
-			return running.NoUser() + hostreport.NoLinkedPhrase
+			return capitalise(running.NoUser() + hostreport.NoLinkedPhrase)
 		}
-		return running.NoUser() + hostreport.PartlySearchedPhrase
+		return capitalise(running.NoUser() + hostreport.PartlySearchedPhrase)
 	}
 	return runningByText(text, report, part)
 }

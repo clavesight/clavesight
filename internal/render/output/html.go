@@ -74,6 +74,7 @@ p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%%; }
 code, td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+.fix { display: block; margin-top: 0.4em; }
 td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
 code { background: #eff1f3; padding: 0 0.2em; border-radius: 3px; }
 td.path { background: none; }
@@ -200,6 +201,11 @@ func htmlCell(value string) string { return htmlCellIn(value, false) }
 // htmlCellIn is htmlCell; in a column of paths (monospace) prose is true, and
 // the messages Clavesight adds beside a path are drawn in the ordinary font.
 func htmlCellIn(value string, prose bool) string {
+	// A reason's advice ("To fix: ...") is a paragraph of its own, with a
+	// small gap above it.
+	if before, fix, found := strings.Cut(value, fixSeparator); found {
+		return htmlCellIn(before+".", prose) + `<span class="fix">` + htmlCellIn("To fix: "+fix, prose) + `</span>`
+	}
 	return drawPopups(addHelp(value), func(value string) string {
 		return drawHelpIn(value, func(value string) string {
 			return drawVerdicts(value,

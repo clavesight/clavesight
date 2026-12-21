@@ -47,8 +47,8 @@ var (
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true,
 		"section":  true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
-		"path": true,                                   // a cell of a column of paths
-		"help": true, "popup tip": true, "prose": true, // a "?" button and its explanation
+		"path": true,                                                // a cell of a column of paths
+		"help": true, "popup tip": true, "prose": true, "fix": true, // a "?" button and its explanation
 		// The reference at the start of each row of a list or table, coloured
 		// by level in a list of findings.
 		"list": true, "ref": true, "ref mark-good": true, "ref mark-fair": true, "ref mark-bad": true,

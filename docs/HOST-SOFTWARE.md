@@ -36,8 +36,8 @@ Java, services, settings), best first:
 | Name | Post-quantum | Reason | In use by |
 | --- | --- | --- | --- |
 | OpenSSL 3.5.10 | ready | Supports ML-KEM | code, gnome-calendar, and others |
-| BoringSSL in chrome | ready | Supports ML-KEM | not seen running |
-| Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | not seen running |
+| BoringSSL in chrome | ready | Supports ML-KEM | Not seen running |
+| Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | Not seen running |
 
 In the web page, a "?" beside a reason explains it. The full tables also show what each is for, the policy's verdict and where the
 file is.
