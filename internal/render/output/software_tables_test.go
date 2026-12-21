@@ -34,7 +34,7 @@ func TestSoftwareTablesByKind(t *testing.T) {
 	order := []string{"TLS\n---", "Libraries (1 of 2 ready)", "OpenSSL 3.5.9", "OpenSSL 3.0.7",
 		"Programs (1 of 1 ready)", "Go program web",
 		"Runtimes (0 of 1 ready)", "Java 21.0.1", "are in Platforms.",
-		"Settings (0 of 1 ready)", "nginx setting ssl_protocols",
+		"Settings (1 holding back post-quantum key exchange)", "nginx setting ssl_protocols",
 		"SSH\n---", "Programs and libraries (1 of 1 ready)", "OpenSSH server 9.9"}
 	last := -1
 	for _, want := range order {
@@ -215,7 +215,7 @@ func TestSettingsTableListsEverySetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := page.String()
-	start := strings.Index(text, "Settings (0 of 1 ready, 1 more with no post-quantum effect seen)")
+	start := strings.Index(text, "Settings (1 holding back post-quantum key exchange, 1 with no effect seen)")
 	if start < 0 {
 		t.Fatalf("no Settings table with that heading:\n%s", text)
 	}
@@ -239,5 +239,30 @@ func TestSettingsTableListsEverySetting(t *testing.T) {
 	// The advice stays last in the reason.
 	if strings.Index(table, "Non-compliant by the policy") > strings.Index(table, "To fix:") {
 		t.Error("the policy's finding should come before the advice")
+	}
+}
+
+// TestInUseNoteComesFirst checks that the note on the IN USE BY column is
+// written once, straight after the SOFTWARE heading and before the tables
+// that have the column, and starts with "Note:".
+func TestInUseNoteComesFirst(t *testing.T) {
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		Running: &hostreport.RunningPrograms{Complete: true, Seen: 40},
+		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
+			{Protocol: "TLS", What: "OpenSSL 3.5.9", PostQuantum: hostreport.ReadyYes, Why: "because", Path: "/lib/libssl.so.3"},
+			{Protocol: "SSH", What: "OpenSSH server 9.9", PostQuantum: hostreport.ReadyYes, Why: "because", Path: "/usr/sbin/sshd"}}},
+		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+	var out strings.Builder
+	if err := WriteHostText(list.All(), &out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	const note = "Note: the IN USE BY column covers all 40 processes"
+	if strings.Count(text, note) != 1 {
+		t.Fatalf("the note should be written once, not %d times:\n%s", strings.Count(text, note), text)
+	}
+	heading, at := strings.Index(text, "SOFTWARE\n"), strings.Index(text, note)
+	if !(heading >= 0 && heading < at && at < strings.Index(text, "Libraries (")) {
+		t.Errorf("the note should come after the SOFTWARE heading and before the first table:\n%s", text)
 	}
 }

@@ -86,10 +86,10 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 		}
 		// The findings come straight after the summary lines, the good
 		// ones first. The host report is the one exception (DESIGN: its
-		// findings are shown in each section, and DISK SEARCH comes first).
+		// findings are shown in each section, and WHAT WAS SEARCHED comes first).
 		first := "COMPLIANT FINDINGS"
 		if name == "host" {
-			first = "DISK SEARCH"
+			first = "WHAT WAS SEARCHED"
 		}
 		if found[0] != first {
 			t.Errorf("%s: the first section is %q, want %q (sections: %v)", name, found[0], first, found)

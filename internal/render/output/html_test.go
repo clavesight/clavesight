@@ -237,11 +237,11 @@ func TestHostPageHasContents(t *testing.T) {
 	text := page.String()
 	checkHTMLIsSafe(t, text)
 	contents := strings.Index(text, `<nav class="contents">`)
-	first := strings.Index(text, `<summary><h2>1. DISK SEARCH</h2></summary>`)
+	first := strings.Index(text, `<summary><h2>1. WHAT WAS SEARCHED</h2></summary>`)
 	if contents < 0 || first < 0 || contents > first {
 		t.Errorf("the contents should come just before the first section:\n%s", text)
 	}
-	for _, want := range []string{`<a href="#section-1">1. Disk search</a>`, `<a href="#section-2">`, `<div class="section-body" id="section-2">`} {
+	for _, want := range []string{`<a href="#section-1">1. What was searched</a>`, `<a href="#section-2">`, `<div class="section-body" id="section-2">`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page lacks %q:\n%s", want, text)
 		}

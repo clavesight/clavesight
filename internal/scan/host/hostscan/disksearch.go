@@ -67,7 +67,7 @@ func collectDisk(report *hostreport.Report, found *collection, root string, star
 	}
 	if summary.NotRead > 0 {
 		report.Notes = append(report.Notes,
-			"The disk search could not read some folders (see DISK SEARCH); run as administrator (root) for a complete search.")
+			"The disk search could not read some folders (see WHAT WAS SEARCHED); run as administrator (root) for a complete search.")
 	}
 }
 

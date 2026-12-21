@@ -4,7 +4,7 @@
 // and whether each offers a post-quantum key exchange.
 //
 // Everything about the client is here: reading its settings (collect.go),
-// judging them, its readiness part, the SSH CLIENT SETTINGS section of the
+// judging them, its readiness part, the CLIENT SETTINGS section of the
 // report and its CBOM component (this file). The server's is in
 // server.go (reading), authorizedkeys.go (the keys that can log in) and
 // server_subject.go (judging, the section, the CBOM component). shared.go
@@ -133,7 +133,7 @@ func primitiveOf(report *hostreport.Report, path, pq, noPQ string) string {
 // Draw shows each client's key exchange setting, the ciphers and MACs, the
 // authorities it trusts, and the settings that apply only to some hosts.
 func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
-	d.Heading("SSH CLIENT SETTINGS")
+	d.Heading("CLIENT SETTINGS")
 	d.Explain("How this machine's SSH client is set up: the key exchanges it offers when it connects to a server.")
 	for _, client := range report.SSHClients {
 		d.Subheading(client.Path)

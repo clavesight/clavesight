@@ -197,7 +197,7 @@ func writeDiskSearch(text *document, d *hostreport.DiskSearch) {
 	if d == nil {
 		return
 	}
-	heading(text, "DISK SEARCH")
+	heading(text, "WHAT WAS SEARCHED")
 	explain(text, "Where the scan looked for cryptography on this machine's disks.")
 	notRead := fmt.Sprintf("%d folders, %d archives", d.FoldersNotRead, d.ArchivesNotRead)
 	if len(d.NotReadExamples) > 0 {

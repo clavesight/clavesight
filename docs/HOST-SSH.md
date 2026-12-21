@@ -18,7 +18,7 @@ SSH is how most servers are managed. This page explains what `clavesight host` r
 clavesight host --full
 ```
 
-Look for **SSH server settings** in the **SSH** section:
+Look for **Server settings** in the **SSH** section:
 
 ```text
 /etc/ssh/sshd_config

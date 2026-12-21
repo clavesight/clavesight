@@ -355,7 +355,7 @@ func closeSection(text *document) {
 }
 
 // contentsList is the table of contents: a link to each section, in the
-// order they come, with their names in sentence case ("Disk search") so
+// order they come, with their names in sentence case ("What was searched") so
 // the list is easy to read.
 func contentsList(sections []string) string {
 	var list strings.Builder

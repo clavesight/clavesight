@@ -389,11 +389,11 @@ func TestHostMarkdownHasContents(t *testing.T) {
 	markdown := out.String()
 	checkMarkdownIsSafe(t, markdown)
 	contents := strings.Index(markdown, "**Contents**")
-	first := strings.Index(markdown, "## Disk search\n")
+	first := strings.Index(markdown, "## What was searched\n")
 	if contents < 0 || first < 0 || contents > first {
 		t.Errorf("the contents should come just before the first section:\n%s", markdown)
 	}
-	for _, want := range []string{"- [Disk search](#disk-search)\n", "- [Problems](#problems)\n"} {
+	for _, want := range []string{"- [What was searched](#what-was-searched)\n", "- [Problems](#problems)\n"} {
 		if !strings.Contains(markdown, want) {
 			t.Errorf("the contents do not have %q:\n%s", want, markdown)
 		}

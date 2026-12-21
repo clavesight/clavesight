@@ -5,7 +5,7 @@
 //
 // Everything about it is here: finding the software (software.go), reading
 // the settings (vpnconfig/ and collect.go), judging them, the readiness
-// answer, the VPN SETTINGS section of the report and its CBOM components
+// answer, the CONNECTIONS section of the report and its CBOM components
 // (this file).
 package vpn
 
@@ -133,7 +133,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 // machine's VPN settings, and whether each protects recorded traffic.
 func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d subject.Drawing) {
 	vpn := report.VPN
-	d.Heading("VPN SETTINGS")
+	d.Heading("CONNECTIONS")
 	d.Explain("The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would keep recorded traffic secret from a quantum computer.")
 	if r != nil && r.VPN != "" {
 		d.Table(2, [][]string{{"Post-quantum (VPN):", d.AnswerText(r.VPN)}})

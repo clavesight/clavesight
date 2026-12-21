@@ -78,10 +78,11 @@ type software struct {
 	// COMPLIANCE, PATH), which writeOtherLibraries writes as a section of their
 	// own near the end.
 	others [][]string
-	// wroteNotes is set once what is known about the programs running
-	// during the scan (writeRunning) and the container images are written,
-	// which is after the first section's tables.
-	wroteNotes bool
+	// wroteInUse is set once the note on the IN USE BY column is written,
+	// at the top of the first section that has software. wroteNotes is set
+	// once the libraries updated on disk (writeReplaced) and the container
+	// images are written, which is after that section's tables.
+	wroteInUse, wroteNotes bool
 }
 
 // gatherSoftware collects the rows of the software tables, best first.
@@ -245,12 +246,16 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 			any = true
 			heading(text, "SOFTWARE")
 			explain(text, "Whether each can use post-quantum key exchange, and whether it meets the policy.")
+			if !sw.wroteInUse {
+				sw.wroteInUse = true
+				writeInUseNote(text, report.Running)
+			}
 		}
 		if written > 0 && !text.html && !text.markdown {
 			fmt.Fprintln(text) // a blank line between the tables, in plain text
 		}
 		written++
-		subheading(text, tableTitle(title, readyCount, answered, len(table)-answered))
+		subheading(text, tableTitle(group, title, readyCount, answered, len(table)-answered))
 		briefTable(text, 2, columns, table, func(row []string) bool { return row[2] == ready })
 		switch group {
 		case runtimeGroup:
@@ -271,7 +276,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		return
 	}
 	sw.wroteNotes = true
-	writeRunning(text, report)
+	writeReplaced(text, report)
 	if r := report.PQReadiness; r != nil && len(r.Images) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
 		label(text, 2, "Each container image's own answer, from the libraries within it:")
@@ -293,9 +298,17 @@ func addBeforeFix(reason, sentence string) string {
 }
 
 // tableTitle is a table's heading with how many of its rows are ready, out
-// of those that have an answer, and how many more are only listed.
-func tableTitle(title string, ready, answered, listed int) string {
+// of those that have an answer, and how many more are only listed. A setting
+// is never ready: it holds post-quantum key exchange back or it does not, so
+// the Settings table counts those that do.
+func tableTitle(group int, title string, ready, answered, listed int) string {
 	switch {
+	case group == settingGroup && listed == 0:
+		return fmt.Sprintf("%s (%d holding back post-quantum key exchange)", title, answered)
+	case group == settingGroup && answered == 0:
+		return fmt.Sprintf("%s (%d with no effect seen)", title, listed)
+	case group == settingGroup:
+		return fmt.Sprintf("%s (%d holding back post-quantum key exchange, %d with no effect seen)", title, answered, listed)
 	case listed == 0:
 		return fmt.Sprintf("%s (%d of %d ready)", title, ready, answered)
 	case answered == 0:
@@ -583,11 +596,9 @@ func isLibraryPart(part hostreport.PQPart) bool {
 	return strings.Contains(name, ".so") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, ".dylib")
 }
 
-// writeRunning says how complete the IN USE BY column is, and lists the
-// libraries updated on disk whose old copy is still running, except those
-// that already have a row of their own in the software tables.
-func writeRunning(text *document, report *hostreport.Report) {
-	running := report.Running
+// writeInUseNote says, at the top of the software, how complete the IN USE BY
+// column of its tables is.
+func writeInUseNote(text *document, running *hostreport.RunningPrograms) {
 	if running == nil {
 		return
 	}
@@ -595,19 +606,28 @@ func writeRunning(text *document, report *hostreport.Report) {
 	// that could not (they need root or administrator rights).
 	total := running.Seen + running.Hidden
 	if running.Complete {
-		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running during the scan. "+
+		note(text, fmt.Sprintf("Note: the IN USE BY column covers all %s that were running during the scan. "+
 			"Software that nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count towards the overall answer at the top of the report. "+
 			"The exception is software that programs on the disk need (\"installed software links to it\"): they can start at any time, so it counts.",
 			wording.Count(total, "process")))
 	} else {
-		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running during the scan. "+
+		note(text, fmt.Sprintf("Note: the IN USE BY column covers only %d of the %s that were running during the scan. "+
 			"Clavesight could not look into the other %d, because it was not run as root or administrator, so it cannot tell which software is unused. "+
 			"To be safe, all the software listed counts towards the overall answer at the top of the report. "+
 			"Scan as root or administrator to see every process.",
 			running.Seen, wording.Count(total, "process"), running.Hidden))
 	}
 	if running.Containers > 0 {
-		note(text, fmt.Sprintf("%s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "process"), wording.Were(running.Containers)))
+		note(text, fmt.Sprintf("Note: %s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "process"), wording.Were(running.Containers)))
+	}
+}
+
+// writeReplaced lists the libraries updated on disk whose old copy is still
+// running, except those that already have a row of their own in the
+// software tables.
+func writeReplaced(text *document, report *hostreport.Report) {
+	if report.Running == nil {
+		return
 	}
 	if replaced := replacedWithoutRow(report); len(replaced) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text

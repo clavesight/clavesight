@@ -267,7 +267,7 @@ func isPoorKey(verdict judgement.Verdict) bool {
 // Draw shows each server's key exchange setting, host keys, trusted
 // authorities, the keys that can log in and the host certificates.
 func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
-	d.Heading("SSH SERVER SETTINGS")
+	d.Heading("SERVER SETTINGS")
 	d.Explain("How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove its identity.")
 	for _, server := range report.SSHServers {
 		d.Subheading(server.Path)

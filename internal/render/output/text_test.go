@@ -527,7 +527,7 @@ func TestWriteTextDTLS(t *testing.T) {
 // LIBRARIES, best first by the policy's verdict. A library inside a Java archive is named with its part
 // ("bcprov", also from "org.bouncycastle:bcpkix-jdk18on"), with what the
 // part is; Bouncy Castle's TLS part is a TLS stack, in the table, not
-// among the others. DISK SEARCH comes
+// among the others. WHAT WAS SEARCHED comes
 // straight after the summary lines, and the other findings near the end.
 // It also checks that a Linux machine's locally added roots are not said
 // to come from group policy.
@@ -564,7 +564,7 @@ func TestHostCryptographyFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Overall:", "DISK SEARCH", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
+	order := []string{"Policy:", "Overall:", "WHAT WAS SEARCHED", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
 		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "recommended", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
 		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.\n", "NAME", "WHAT IT IS",
@@ -597,7 +597,7 @@ func TestHostCryptographyFound(t *testing.T) {
 // instead (the policy's reason where it says more than "no post-quantum key
 // exchange", and what else the program allows), and that the findings
 // section at the end keeps only what no section shows with its verdict
-// (an SSH host key is shown under SSH SERVER SETTINGS).
+// (an SSH host key is shown under SERVER SETTINGS).
 func TestHostFindingsInTable(t *testing.T) {
 	java := hostreport.Java{Path: "/usr/lib/jvm/java-17", Version: "17.0.19",
 		Checks: []hostreport.JavaCheck{
