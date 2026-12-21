@@ -20,6 +20,7 @@ package output
 import (
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 )
 
@@ -133,7 +134,12 @@ func addHelp(value string) string {
 func phrases(entry helpEntry) []string {
 	found := []string{}
 	for _, phrase := range append([]string{entry.shown}, entry.older...) {
-		found = append(found, phrase, capitalise(phrase))
+		for _, wording := range []string{phrase, capitalise(phrase)} {
+			// Once each: a phrase replaced twice would be marked inside its own mark.
+			if !slices.Contains(found, wording) {
+				found = append(found, wording)
+			}
+		}
 	}
 	return found
 }
