@@ -140,15 +140,14 @@ func TestCodeSpans(t *testing.T) {
 	if got := htmlText("`<script>alert(1)</script>`"); strings.Contains(got, "<script>") || !strings.Contains(got, "<code>&lt;script&gt;") {
 		t.Errorf("markup in a span: %s", got)
 	}
-	// Markdown has no code spans, as scanned text there must always be
-	// escaped: the backticks go, and the rest is escaped as ever.
-	if got := markdownVerdicts("set `a|b` and [x](y)"); got != "set a\\|b and \\[x\\](y)" {
+	// Markdown has a code span for tame text, and escapes the rest as ever.
+	if got := markdownVerdicts("set `ssl_ecdh_curve` and `a|b` and [x](y)"); got != "set `ssl_ecdh_curve` and \\`a\\|b\\` and \\[x\\](y)" {
 		t.Errorf("Markdown value: %s", got)
 	}
 	var md document
 	md.markdown = true
 	explain(&md, "Run `update-crypto-policies` or <b>.")
-	if got := md.String(); !strings.Contains(got, "Run update-crypto-policies or \\<b\\>.") {
+	if got := md.String(); !strings.Contains(got, "Run `update-crypto-policies` or \\<b\\>.") {
 		t.Errorf("Markdown sentence: %q", got)
 	}
 }

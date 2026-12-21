@@ -330,13 +330,11 @@ var markdownSymbols = map[string]string{
 }
 
 // markdownEscape is mdtext.Escape for text that has backticks round the
-// commands, settings and files it names (code.go). Markdown has them go,
-// not become code spans: the text may hold scanned words, which must reach the
-// file escaped (package mdtext), and a backtick in one must not pair with
-// another and leave what is between unescaped. Only the web page, which
-// escapes everything, draws code.
+// commands, settings and files it names (code.go): a pair round tame text is a
+// code span, and the rest is escaped, so scanned words still reach the file
+// escaped.
 func markdownEscape(text string) string {
-	return mdtext.Escape(strings.ReplaceAll(text, "`", ""))
+	return mdtext.EscapeWithCode(text)
 }
 
 // markdownVerdicts escapes a value for Markdown and draws its verdicts

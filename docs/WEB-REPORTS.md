@@ -55,7 +55,8 @@ The folding needs a recent browser (Chrome or Edge 120, Safari 17.2 or Firefox
 which is longer but complete. With scripts turned off, long cells show in full. Text, Markdown and JSON reports are not folded.
 
 In **Markdown**, everything taken from a server is escaped, so it cannot add
-links, images or HTML.
+links, images or HTML. Commands, settings and files that Clavesight names are
+in code spans, as on the web page.
 
 The host report starts with a table of contents in both. With several targets
 (`scan --targets`) or clients (`listen --count 0`), you get one document: an overview

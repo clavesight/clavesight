@@ -4,9 +4,9 @@ import "strings"
 
 // Commands, settings and files named in our own messages are written in
 // backticks ("run `update-crypto-policies`") and drawn as code, so they do
-// not blur into the words around them: <code> in a web page. Markdown drops
-// the backticks (markdownEscape), and plain text and JSON keep them, which
-// read well there too.
+// not blur into the words around them: <code> in a web page, and a code span
+// in Markdown (mdtext.EscapeWithCode, which accepts only tame text in one).
+// Plain text and JSON have no code, and keep the backticks, which read well.
 //
 // Scanned text goes through the same cells, so a pair of backticks in it
 // also becomes code. That is all it can do: code is shown as text, never
