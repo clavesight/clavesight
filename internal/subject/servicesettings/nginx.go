@@ -32,9 +32,9 @@ var nginx = service{
 			}
 			if s.Default {
 				return "leaves TLS 1.3 out, which post-quantum key exchange needs, as nginx does before 1.23.4",
-					"add the line ssl_protocols TLSv1.2 TLSv1.3;"
+					"add the line `ssl_protocols TLSv1.2 TLSv1.3;`"
 			}
-			return noTLS13, "allow TLSv1.3, or remove the line"
+			return noTLS13, "allow `TLSv1.3`, or remove the line"
 		}
 		return "", ""
 	},

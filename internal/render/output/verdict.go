@@ -329,6 +329,14 @@ var markdownSymbols = map[string]string{
 	levelUnknown: "❓",
 }
 
+// markdownEscape is mdtext.Escape for text that has backticks round the
+// commands, settings and files it names (code.go): a pair round tame text is a
+// code span, and the rest is escaped, so scanned words still reach the file
+// escaped.
+func markdownEscape(text string) string {
+	return mdtext.EscapeWithCode(text)
+}
+
 // markdownVerdicts escapes a value for Markdown and draws its verdicts
 // with a symbol, in bold where they need attention. Only the very start
 // of a value can start a Markdown line, so only there are leading spaces
@@ -338,10 +346,10 @@ func markdownVerdicts(value string) string {
 	return drawVerdicts(value,
 		func(text string, first bool) string {
 			if first {
-				return mdtext.Escape(text)
+				return markdownEscape(text)
 			}
 			trimmed := strings.TrimLeft(text, " ")
-			return text[:len(text)-len(trimmed)] + mdtext.Escape(trimmed)
+			return text[:len(text)-len(trimmed)] + markdownEscape(trimmed)
 		},
 		func(level, word string) string {
 			word = mdtext.Escape(word)

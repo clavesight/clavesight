@@ -31,3 +31,16 @@ func TestBestFirstHasEachNameOnce(t *testing.T) {
 		seen[name] = true
 	}
 }
+
+// TestMLDSAKeyType: the post-quantum host key type has its certificate name
+// (without "-v01@openssh.com") and its answer is the ML-DSA half's.
+func TestMLDSAKeyType(t *testing.T) {
+	for _, name := range []string{"ssh-mldsa44-ed25519", "ssh-mldsa44-ed25519-cert"} {
+		if got := HostKeyAlgorithmPrimitives(name); len(got) != 1 || got[0] != "ML-DSA-44" {
+			t.Errorf("primitives of %q = %v", name, got)
+		}
+		if !slices.Contains(AllAlgorithmNames(), name) {
+			t.Errorf("%q is not among the algorithm names", name)
+		}
+	}
+}

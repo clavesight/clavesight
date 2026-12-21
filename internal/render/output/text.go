@@ -44,6 +44,11 @@ type document struct {
 	markdown bool // draw Markdown (markdown.go)
 	html     bool // draw a web page (html.go)
 
+	// The host report is drawn a topic at a time (topic.go): while a topic is
+	// open, the headings the subjects draw are sub-headings of it, and the
+	// topic's own heading is written when the first of them is.
+	topic topicState
+
 	// For a web page: whether a <ul> is open (bullets are grouped into one
 	// list), and the title of the page, taken from the report's title.
 	inList    bool
@@ -288,6 +293,15 @@ func banner(text *document, capitals, title string) {
 
 // heading starts a new section.
 func heading(text *document, title string) {
+	if text.topic.open() {
+		nestedHeading(text, title, 3)
+		return
+	}
+	topLevelHeading(text, title)
+}
+
+// topLevelHeading starts a section of the report.
+func topLevelHeading(text *document, title string) {
 	if text.html {
 		htmlHeading(text, 2, title)
 		return
@@ -303,6 +317,10 @@ func heading(text *document, title string) {
 
 // subheading starts a part of a section.
 func subheading(text *document, title string) {
+	if text.topic.open() {
+		nestedHeading(text, title, 4)
+		return
+	}
 	if text.html {
 		htmlHeading(text, 3, title)
 		return
@@ -332,6 +350,7 @@ func table(text *document, indent int, rows [][]string) {
 // line width, and otherwise laid out by wideTable, which says what headed
 // and brief are.
 func plainTable(text *document, indent int, rows [][]string, headed bool, brief func(row []string) bool) {
+	indent = text.topic.indented(indent)
 	padding := strings.Repeat(" ", indent)
 	if len(rows) == 0 {
 		fmt.Fprintf(text, "%s(none found)\n", padding)
@@ -430,7 +449,7 @@ func explain(text *document, sentence string) {
 	if text.markdown {
 		// A blank line after it too, so a list that follows starts on
 		// its own, as after a heading.
-		fmt.Fprintf(text, "\n%s\n\n", mdtext.Escape(sentence))
+		fmt.Fprintf(text, "\n%s\n\n", markdownEscape(sentence))
 		return
 	}
 	note(text, sentence)
@@ -449,10 +468,10 @@ func noteAt(text *document, indent int, line string) {
 		return
 	}
 	if text.markdown {
-		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(line))
+		fmt.Fprintf(text, "\n%s\n", markdownEscape(line))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+line)
 }
 
 // label writes a line that introduces the table or list below it, indented
@@ -463,10 +482,10 @@ func label(text *document, indent int, line string) {
 		return
 	}
 	if text.markdown {
-		fmt.Fprintf(text, "\n**%s**\n", mdtext.Escape(line))
+		fmt.Fprintf(text, "\n**%s**\n", markdownEscape(line))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+line)
 }
 
 // line writes one line of ordinary text, indented by the given number of
@@ -480,7 +499,7 @@ func line(text *document, indent int, words string) {
 		fmt.Fprintf(text, "\n%s\n", markdownVerdicts(words))
 		return
 	}
-	fmt.Fprintln(text, strings.Repeat(" ", indent)+words)
+	fmt.Fprintln(text, strings.Repeat(" ", text.topic.indented(indent))+words)
 }
 
 // bullet writes one bullet point of a list.
@@ -499,7 +518,7 @@ func bulletAt(text *document, indent int, line string) {
 		fmt.Fprintln(text, "- "+markdownVerdicts(line))
 		return
 	}
-	fmt.Fprintf(text, "%s* %s\n", strings.Repeat(" ", indent), oneLine(plainVerdicts(line)))
+	fmt.Fprintf(text, "%s* %s\n", strings.Repeat(" ", text.topic.indented(indent)), oneLine(plainVerdicts(line)))
 }
 
 // findingBullet writes one line of the findings lists, showing its level

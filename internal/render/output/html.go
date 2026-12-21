@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -72,6 +73,11 @@ table.details th { font-weight: 600; white-space: nowrap; }
 p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%%; }
+code, td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+.fix { display: block; margin-top: 0.4em; }
+td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
+code { background: #eff1f3; padding: 0 0.2em; border-radius: 3px; }
+td.path { background: none; }
 td.ref, th.ref { width: 1%%; white-space: nowrap; color: #57606a; font-variant-numeric: tabular-nums; }
 .good { color: #1a7f37; font-weight: 600; }
 .fair { color: #9a6700; font-weight: 600; }
@@ -122,6 +128,7 @@ nav.contents a { color: inherit; }
   .fair { color: #d29922; }
   .bad, .unknown { color: #f85149; }
   td.ref, th.ref { color: #8b949e; }
+  code { background: #262c36; }
   td.mark-good { color: #3fb950; }
   td.mark-fair { color: #d29922; }
   td.mark-bad { color: #f85149; }
@@ -176,7 +183,9 @@ func htmlText(value string) string {
 	return drawPopups(addHelp(value), func(value string) string {
 		return drawHelp(value, func(value string) string {
 			return drawVerdicts(value,
-				func(text string, _ bool) string { return html.EscapeString(oneLine(text)) },
+				func(text string, _ bool) string {
+					return codeSpans(text, func(piece string) string { return html.EscapeString(oneLine(piece)) })
+				},
 				func(level, word string) string {
 					return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
 				})
@@ -187,15 +196,26 @@ func htmlText(value string) string {
 // htmlCell is htmlText for a table cell, with one addition: it marks the
 // places where a long value may wrap (see breakable), so a wide table
 // still fits the window instead of running off the right edge.
-func htmlCell(value string) string {
+func htmlCell(value string) string { return htmlCellIn(value, false) }
+
+// htmlCellIn is htmlCell; in a column of paths (monospace) prose is true, and
+// the messages Clavesight adds beside a path are drawn in the ordinary font.
+func htmlCellIn(value string, prose bool) string {
+	// A reason's advice ("To fix: ...") is a paragraph of its own, with a
+	// small gap above it.
+	if before, fix, found := strings.Cut(value, fixSeparator); found {
+		return htmlCellIn(before+".", prose) + `<span class="fix">` + htmlCellIn("To fix: "+fix, prose) + `</span>`
+	}
 	return drawPopups(addHelp(value), func(value string) string {
-		return drawHelp(value, func(value string) string {
+		return drawHelpIn(value, func(value string) string {
 			return drawVerdicts(value,
-				func(text string, _ bool) string { return breakable(oneLine(text)) },
+				func(text string, _ bool) string {
+					return codeSpans(text, func(piece string) string { return breakable(oneLine(piece)) })
+				},
 				func(level, word string) string {
 					return `<span class="` + htmlClasses[level] + `">` + html.EscapeString(oneLine(word)) + `</span>`
 				})
-		})
+		}, prose)
 	})
 }
 
@@ -347,7 +367,7 @@ func closeSection(text *document) {
 }
 
 // contentsList is the table of contents: a link to each section, in the
-// order they come, with their names in sentence case ("Disk search") so
+// order they come, with their names in sentence case ("What was searched") so
 // the list is easy to read.
 func contentsList(sections []string) string {
 	var list strings.Builder
@@ -367,10 +387,30 @@ func htmlParagraph(text *document, class, words string) {
 	case "label":
 		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n", html.EscapeString(oneLine(words)))
 	case "note":
-		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n", html.EscapeString(oneLine(words)))
+		inline, popups := hoistPopups(htmlText(words))
+		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n%s", inline, popups)
 	default:
-		fmt.Fprintf(text, "<p>%s</p>\n", htmlText(words))
+		inline, popups := hoistPopups(htmlText(words))
+		fmt.Fprintf(text, "<p>%s</p>\n%s", inline, popups)
 	}
+}
+
+// popoverBlock is a popover (a help message or a list behind a button)
+// as drawHelp and drawPopups write it.
+var popoverBlock = regexp.MustCompile(`<div popover .*?</div>`)
+
+// hoistPopups takes the popovers out of a line of text, to be written after
+// the paragraph. A popover is a <div>, which a browser does not allow inside
+// a <p>: it ends the paragraph there, and the rest of the sentence starts a
+// new block. A button finds its popover by id, wherever it is, so nothing
+// changes for the reader. (A table cell can hold a <div>, so its popovers
+// stay where they are.)
+func hoistPopups(line string) (inline, popups string) {
+	found := popoverBlock.FindAllString(line, -1)
+	if len(found) == 0 {
+		return line, ""
+	}
+	return popoverBlock.ReplaceAllString(line, ""), strings.Join(found, "\n") + "\n"
 }
 
 // openList starts the table a list is written as, if it is not open.
@@ -403,6 +443,13 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 	htmlLinkedTable(text, rows, headed, nil)
 }
 
+// codeColumns are the columns of a table whose cells are paths, files or
+// settings, and codeLabels the labels of a list of facts whose values are:
+// they are drawn in monospace, which is easier to read than a path in the
+// proportional type of the words around it.
+var codeColumns = map[string]bool{"PATH": true, "FILE": true, "STORE": true, "LIBRARY": true, "WHERE": true, "IMAGE": true, "SETTING": true, "TRUST STORE": true}
+var codeLabels = map[string]bool{"Path:": true, "File:": true, "Read from:": true, "Used by:": true, "Trust store:": true}
+
 // htmlLinkedTable is htmlTable where the first cell of a row may link to a
 // report further down a combined page: links has the report's number for
 // each row after the heading, 0 for none.
@@ -416,12 +463,30 @@ func htmlLinkedTable(text *document, rows [][]string, headed bool, links []int) 
 	if !headed && isLabelled(rows) {
 		fmt.Fprintln(text, `<table class="details">`)
 		for _, row := range rows {
-			fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th><td>%s</td></tr>\n", html.EscapeString(oneLine(row[0])), htmlText(row[1]))
+			start := "<td>"
+			if codeLabels[row[0]] {
+				start = `<td class="path">`
+			}
+			fmt.Fprintf(text, "<tr><th scope=\"row\">%s</th>%s%s</td></tr>\n", html.EscapeString(oneLine(row[0])), start, htmlText(row[1]))
 		}
 		fmt.Fprintln(text, "</table>")
 		return
 	}
 
+	// The columns of paths and settings are in monospace, as are the
+	// values of the same kind in a table of labels.
+	var codeColumn []bool
+	if headed {
+		for _, name := range rows[0] {
+			codeColumn = append(codeColumn, codeColumns[name])
+		}
+	}
+	cellStart := func(column int) string {
+		if column < len(codeColumn) && codeColumn[column] {
+			return `<td class="path">`
+		}
+		return "<td>"
+	}
 	fmt.Fprintln(text, "<table>")
 	if headed {
 		fmt.Fprint(text, "<thead><tr><th scope=\"col\" class=\"ref\">Ref</th>")
@@ -439,7 +504,7 @@ func htmlLinkedTable(text *document, rows [][]string, headed bool, links []int) 
 				fmt.Fprintf(text, "<td><a href=\"#part-%d\">%s</a></td>", links[i], htmlCell(cell))
 				continue
 			}
-			fmt.Fprintf(text, "<td>%s</td>", htmlCell(cell))
+			fmt.Fprintf(text, "%s%s</td>", cellStart(column), htmlCellIn(cell, column < len(codeColumn) && codeColumn[column]))
 		}
 		fmt.Fprintln(text, "</tr>")
 	}

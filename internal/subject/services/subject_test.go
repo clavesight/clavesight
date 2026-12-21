@@ -187,7 +187,7 @@ func TestSettingLinesProgramInFolder(t *testing.T) {
 		{Service: "HAProxy", Programs: []string{"postfix/master"}, File: "/etc/x", Line: 3, Name: "bind curves", Value: "prime256v1"},
 	}}
 	got := settingLines(report, hostreport.Service{Programs: []string{"master"}})
-	if !strings.Contains(got, "bind curves at /etc/x line 3") {
+	if !strings.Contains(got, "`bind curves` at /etc/x line 3") {
 		t.Errorf("got %q", got)
 	}
 }

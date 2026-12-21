@@ -19,7 +19,7 @@ func TestNoUser(t *testing.T) {
 	if got := complete.NoUser(); got != "no running program uses it" {
 		t.Errorf("complete: %q", got)
 	}
-	if got := partial.NoUser(); got != "no running program seen using it" {
+	if got := partial.NoUser(); got != "no running program was seen using it" {
 		t.Errorf("partial: %q", got)
 	}
 }

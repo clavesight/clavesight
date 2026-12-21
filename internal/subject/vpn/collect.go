@@ -144,7 +144,7 @@ func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer
 	case isLibreswan && requires && needsAdditional && versionBelow(libreswan, 5, 4, 2):
 		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " lets a peer skip the additional key exchange (CVE-2026-115846, fixed in 5.4.2)"
 	case requires && c.AddsDefault:
-		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " in its own proposals, but strongSwan adds its default ones (without ML-KEM) because the ike= list does not end with \"!\""
+		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " in its own proposals, but strongSwan adds its default ones (without ML-KEM) because the `ike=` list does not end with \"!\""
 	case requires && c.IKEVersion == "IKEv1 or IKEv2":
 		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " with IKEv2, but also accepts IKEv1, which has none"
 	case requires:

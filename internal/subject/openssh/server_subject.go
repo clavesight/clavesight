@@ -187,6 +187,20 @@ func judgeSymmetric(c subject.Classifier, f subject.Findings, who, use, ciphersS
 	}
 }
 
+// hostKeysSentence says what the host keys are for and why they are all
+// judged as they are.
+const hostKeysSentence = "These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are quantum-vulnerable; only a post-quantum type, such as OpenSSH's `ssh-mldsa44-ed25519`, is not."
+
+// addToVerdict adds a reason to a verdict cell: inside its brackets if it
+// has them ("non-compliant (RSA: quantum-vulnerable; not offered)"), and in
+// new ones if not ("recommended (not offered)").
+func addToVerdict(verdict, reason string) string {
+	if rest, ok := strings.CutSuffix(verdict, ")"); ok {
+		return rest + "; " + reason + ")"
+	}
+	return verdict + " (" + reason + ")"
+}
+
 // cipherUse gives the use to judge the Ciphers under (subject.CipherUse),
 // from the MACs setting. When the setting is absent, or only adds to the
 // default list or reorders it, the default's hmac-sha1 can be chosen too.
@@ -267,7 +281,7 @@ func isPoorKey(verdict judgement.Verdict) bool {
 // Draw shows each server's key exchange setting, host keys, trusted
 // authorities, the keys that can log in and the host certificates.
 func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
-	d.Heading("SSH SERVER SETTINGS")
+	d.Heading("SERVER SETTINGS")
 	d.Explain("How this machine's SSH server is set up: the key exchanges it offers, and the host keys that prove its identity.")
 	for _, server := range report.SSHServers {
 		d.Subheading(server.Path)
@@ -308,6 +322,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		}
 		rows = append(rows, layout.SymmetricRows(d, v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
 		if len(rows) > 0 {
+			d.Label(4, layout.AlgorithmsLabel(len(server.KeyExchange)+len(server.HostKeyAlgorithms) > 0))
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 
@@ -318,44 +333,70 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 				rows = append(rows, []string{key.Path, key.Note})
 				continue
 			}
-			description := certinfo.KeyText(key.Kind, int(key.Bits), "")
 			verdict := d.VerdictCell(v.Of(hostreport.PartSSHDHostKey, key.Path))
 			if key.NotOffered {
-				verdict += " (not offered: HostKeyAlgorithms leaves it out)"
+				verdict = addToVerdict(verdict, "not offered, because `HostKeyAlgorithms` leaves it out")
 			}
-			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
+			rows = append(rows, []string{key.Path, certinfo.KeyText(key.Kind, int(key.Bits), ""), verdict, key.SHA256Fingerprint})
+		}
+		// What the list is, and what it lacks, is said above it, to be read
+		// before it.
+		if len(rows) > 0 || server.HostKeysUnreadable != "" {
+			d.Subheading(partTitle(report, server, "Host keys"))
 		}
 		if len(rows) > 0 {
-			d.Label(4, "Host keys:")
-			d.NamedTable(6, []string{"FILE", "KEY", d.VerdictColumn()}, rows)
+			d.NoteAt(4, hostKeysSentence)
 		}
 		if server.HostKeysUnreadable != "" {
 			d.NoteAt(4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
 		}
-
-		layout.AuthorityKeys(d, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
-		drawAuthorizedKeys(d, server.AuthorizedKeys, v)
-
-		// The host certificates (HostCertificate lines).
-		for _, cert := range server.HostCertificates {
-			if cert.Note != "" {
-				d.Line(4, fmt.Sprintf("Host certificate %s: %s", cert.Path, cert.Note))
-				continue
-			}
-			valid := cert.ValidAfter + " to " + cert.ValidBefore
-			if cert.Expired {
-				valid += " (expired)"
-			}
-			d.Label(4, "Host certificate: "+cert.Path)
-			d.Table(6, [][]string{
-				{"Key:", certinfo.KeyText(cert.KeyKind, int(cert.Bits), "") + d.VerdictSuffix(v.Of(hostreport.PartHostCertKey, cert.Path))},
-				{"Certificate ID:", cert.KeyID},
-				{"Valid for names:", d.NoneIfEmpty(strings.Join(cert.Principals, ", "))},
-				{"Valid:", valid},
-				{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), "") + ", " + cert.AuthoritySHA256 +
-					d.VerdictSuffix(v.Of(hostreport.PartHostCertAuthority, cert.Path))},
-			})
+		if len(rows) > 0 {
+			d.NamedTable(4, []string{"FILE", "KEY", d.VerdictColumn(), "FINGERPRINT"}, rows)
 		}
+
+		drawHostCertificates(d, v, report, server)
+		if len(server.UserCAKeys) > 0 {
+			d.Subheading(partTitle(report, server, "Trusted user certificate authorities (TrustedUserCAKeys)"))
+			layout.AuthorityKeys(d, "", server.UserCAKeys, v, hostreport.PartUserCA)
+		}
+		drawAuthorizedKeys(d, report, server, v)
+	}
+}
+
+// partTitle is the heading of a part of a server's settings. With more than
+// one server the file is named, so that a reader knows whose host keys or
+// authorized keys they are.
+func partTitle(report *hostreport.Report, server hostreport.SSHServer, name string) string {
+	if len(report.SSHServers) > 1 {
+		return name + " (" + server.Path + ")"
+	}
+	return name
+}
+
+// drawHostCertificates shows the certificates the HostCertificate lines name.
+func drawHostCertificates(d subject.Drawing, v *judgement.Report, report *hostreport.Report, server hostreport.SSHServer) {
+	if len(server.HostCertificates) == 0 {
+		return
+	}
+	d.Subheading(partTitle(report, server, "Host certificates (HostCertificate)"))
+	for _, cert := range server.HostCertificates {
+		if cert.Note != "" {
+			d.Line(4, fmt.Sprintf("Host certificate %s: %s", cert.Path, cert.Note))
+			continue
+		}
+		valid := cert.ValidAfter + " to " + cert.ValidBefore
+		if cert.Expired {
+			valid += " (expired)"
+		}
+		d.Label(4, cert.Path)
+		d.Table(6, [][]string{
+			{"Key:", certinfo.KeyText(cert.KeyKind, int(cert.Bits), "") + d.VerdictSuffix(v.Of(hostreport.PartHostCertKey, cert.Path))},
+			{"Certificate ID:", cert.KeyID},
+			{"Valid for names:", d.NoneIfEmpty(strings.Join(cert.Principals, ", "))},
+			{"Valid:", valid},
+			{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), "") + ", " + cert.AuthoritySHA256 +
+				d.VerdictSuffix(v.Of(hostreport.PartHostCertAuthority, cert.Path))},
+		})
 	}
 }
 
@@ -369,20 +410,25 @@ func versionedProgram(server hostreport.SSHServer) string {
 
 // drawAuthorizedKeys shows the keys that can log in to an SSH server: the
 // poor ones by user, the rest only counted.
-func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judgement.Report) {
+func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server hostreport.SSHServer, v *judgement.Report) {
+	a := server.AuthorizedKeys
 	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
 		return
 	}
-	d.Label(4, "Keys that can log in (authorized keys):")
-	counts := []string{}
-	for _, kind := range a.Kinds {
-		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
+	d.Subheading(partTitle(report, server, "Keys that can log in (authorized keys)"))
+	d.Line(4, wording.Count(a.Keys, "key")+" for "+wording.Count(a.Users, "user")+". Files: "+a.Files+".")
+	// What the tables below leave out, said before them.
+	notes := []string{"Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every key. Only keys the policy rejects for another reason are listed by user"}
+	if a.NotRead > 0 {
+		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
 	}
-	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
-	if len(counts) > 0 {
-		summary += ": " + strings.Join(counts, ", ")
+	if a.Command != "" {
+		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
 	}
-	d.Line(6, summary+". Files: "+a.Files+".")
+	d.NoteAt(4, strings.Join(notes, "; ")+".")
+	if len(a.Kinds) > 0 {
+		d.NamedTable(4, []string{"KEY", "KEYS", "USERS", d.VerdictColumn()}, authorizedKindRows(d, a, v))
+	}
 	if poor := a.PoorKeys(v); len(poor) > 0 {
 		rows := [][]string{}
 		for _, k := range poor {
@@ -394,6 +440,7 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 			rows = append(rows, []string{k.User, fmt.Sprintf("%d × %s", len(k.Lines), k.Key),
 				k.File + " (line " + strings.Join(lines, ", ") + ")", d.ExtraReasonsCell(judged)})
 		}
+		d.Label(4, "Keys the policy rejects for another reason, by user:")
 		d.NamedTable(6, []string{"USER", "POOR KEYS", "WHERE", d.VerdictColumn()}, rows)
 	}
 	if len(a.Authorities) > 0 {
@@ -402,18 +449,39 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 			judged := v.Of(hostreport.PartAuthorizedAuthority, k.Key)
 			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), d.RootVerdict(judged)})
 		}
-		d.Label(6, "Certificate authorities trusted for logging in (cert-authority lines):")
-		d.NamedTable(8, []string{"USER", "AUTHORITY KEY", "WHERE", d.VerdictColumn()}, rows)
+		d.Label(4, "Certificate authorities trusted for logging in (cert-authority lines):")
+		d.NamedTable(6, []string{"USER", "AUTHORITY KEY", "WHERE", d.VerdictColumn()}, rows)
 	}
-	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
-		"every SSH key in use today is quantum-vulnerable, and OpenSSH has no post-quantum key type for logging in yet"}
-	if a.NotRead > 0 {
-		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
+}
+
+// authorizedKindRows are the rows of the table of authorized keys by kind:
+// how many keys of the kind, for how many users, and the policy's verdict. A
+// result saved before every key was recorded by user has no count of users,
+// which is then left empty.
+func authorizedKindRows(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judgement.Report) [][]string {
+	users := usersByKind(a)
+	rows := [][]string{}
+	for _, kind := range a.Kinds {
+		count := ""
+		if a.UserKeys != nil {
+			count = strconv.Itoa(users[kind.Key])
+		}
+		rows = append(rows, []string{kind.Key, strconv.Itoa(kind.Count), count, d.VerdictCell(v.Of(hostreport.PartAuthorizedKind, kind.Key))})
 	}
-	if a.Command != "" {
-		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
+	return rows
+}
+
+// usersByKind counts the users that have a key of each kind.
+func usersByKind(a *hostreport.AuthorizedKeys) map[string]int {
+	seen := map[[2]string]bool{}
+	count := map[string]int{}
+	for _, k := range a.UserKeys {
+		if !seen[[2]string{k.Key, k.User}] {
+			seen[[2]string{k.Key, k.User}] = true
+			count[k.Key]++
+		}
 	}
-	d.NoteAt(6, strings.Join(notes, "; ")+".")
+	return count
 }
 
 // AddToCBOM adds, for each server, a protocol component pointing at the
@@ -532,3 +600,6 @@ func (Server) TableItems(report *hostreport.Report) []string {
 	}
 	return items
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Server) Section() subject.Section { return subject.SectionSSH }

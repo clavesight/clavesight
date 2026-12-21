@@ -27,7 +27,8 @@ var (
 		"h1": true, "h2": true, "h3": true, "h4": true, "p": true, "strong": true, "ul": true, "li": true,
 		"table": true, "thead": true, "tbody": true, "tr": true, "th": true, "td": true, "span": true,
 		"nav": true, "a": true, // the host report's table of contents
-		"wbr": true, // where a path in a table may wrap
+		"wbr":  true, // where a path in a table may wrap
+		"code": true, // a command, a setting or a file named in our own text (code.go)
 		// Sections that fold away, and lists that open in a popover.
 		"script": true, "details": true, "summary": true, "div": true, "button": true, "label": true, "input": true,
 	}
@@ -46,6 +47,8 @@ var (
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true,
 		"section":  true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
+		"path": true,                                                // a cell of a column of paths
+		"help": true, "popup tip": true, "prose": true, "fix": true, // a "?" button and its explanation
 		// The reference at the start of each row of a list or table, coloured
 		// by level in a list of findings.
 		"list": true, "ref": true, "ref mark-good": true, "ref mark-fair": true, "ref mark-bad": true,
@@ -234,11 +237,11 @@ func TestHostPageHasContents(t *testing.T) {
 	text := page.String()
 	checkHTMLIsSafe(t, text)
 	contents := strings.Index(text, `<nav class="contents">`)
-	first := strings.Index(text, `<summary><h2>1. DISK SEARCH</h2></summary>`)
+	first := strings.Index(text, `<summary><h2>1. WHAT WAS SEARCHED</h2></summary>`)
 	if contents < 0 || first < 0 || contents > first {
 		t.Errorf("the contents should come just before the first section:\n%s", text)
 	}
-	for _, want := range []string{`<a href="#section-1">1. Disk search</a>`, `<a href="#section-2">`, `<div class="section-body" id="section-2">`} {
+	for _, want := range []string{`<a href="#section-1">1. What was searched</a>`, `<a href="#section-2">`, `<div class="section-body" id="section-2">`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page lacks %q:\n%s", want, text)
 		}
@@ -532,5 +535,79 @@ func TestPortsBesideTheirPrograms(t *testing.T) {
 	}
 	if strings.Contains(cell, "listening on") {
 		t.Error("the separate ports text is still there")
+	}
+}
+
+// TestCryptoPolicySentenceHelp checks that the TLS sentence at the top of the
+// CRYPTO POLICY section has a help button, the SSH one (which names its
+// libraries) has none, and the popover shows a setting as code while the
+// tooltip does not.
+func TestCryptoPolicySentenceHelp(t *testing.T) {
+	tls := htmlText("The system-wide setting that decides which TLS algorithms the system's own libraries allow.")
+	for _, want := range []string{`class="help"`, "the system&#39;s own libraries<button", "<code>ssl_protocols</code>", "nginx&#39;s ssl_protocols,"} {
+		if !strings.Contains(tls, want) {
+			t.Errorf("the TLS sentence lacks %q: %s", want, tls)
+		}
+	}
+	ssh := htmlText("The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.")
+	if strings.Contains(ssh, "help") {
+		t.Errorf("the SSH sentence has a help button: %s", ssh)
+	}
+}
+
+// TestPathColumnMessagesAreNotMonospace checks that in a column of paths,
+// which is drawn in a fixed font, the "(not from a package)" message and its
+// help button are marked as ordinary text, and the path is not.
+func TestPathColumnMessagesAreNotMonospace(t *testing.T) {
+	text := &document{html: true}
+	namedTable(text, 2, []string{"NAME", "PATH"}, [][]string{{"OpenSSL 3.5.9" + notFromPackageMark, "/opt/vendor/lib/libcrypto.so.4" + notFromPackageMark}})
+	page := text.String()
+	if !strings.Contains(page, `<td class="path">/<wbr>opt/`) || !strings.Contains(page, `<span class="prose"> (not from a package)</span><button`) {
+		t.Errorf("the message in the path column should be prose:\n%s", page)
+	}
+	// The same message in another column is not wrapped.
+	if strings.Count(page, `class="prose"`) != 1 {
+		t.Errorf("only the path column's message is prose:\n%s", page)
+	}
+}
+
+// TestHelpInASentenceDoesNotBreakIt checks that a sentence with a help button
+// in the middle stays one paragraph: the popover is a <div>, which a browser
+// does not allow inside a <p> and would end the paragraph at.
+func TestHelpInASentenceDoesNotBreakIt(t *testing.T) {
+	text := &document{html: true}
+	explain(text, "The system-wide setting that decides which TLS algorithms the system's own libraries allow.")
+	document, err := html.Parse(strings.NewReader(text.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paragraphs []string
+	var walk func(node *html.Node)
+	walk = func(node *html.Node) {
+		if node.Type == html.ElementNode && node.Data == "p" && len(node.Attr) > 0 && node.Attr[0].Val == "note" {
+			var words strings.Builder
+			var collect func(*html.Node)
+			collect = func(n *html.Node) {
+				if n.Type == html.TextNode && n.Parent.Data != "button" {
+					words.WriteString(n.Data)
+				}
+				for child := n.FirstChild; child != nil; child = child.NextSibling {
+					collect(child)
+				}
+			}
+			collect(node)
+			paragraphs = append(paragraphs, words.String())
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+	}
+	walk(document)
+	want := "The system-wide setting that decides which TLS algorithms the system's own libraries allow."
+	if len(paragraphs) != 1 || paragraphs[0] != want {
+		t.Errorf("the sentence should be one paragraph, got %q", paragraphs)
+	}
+	if !strings.Contains(text.String(), `class="popup tip"`) {
+		t.Error("the popover is missing")
 	}
 }

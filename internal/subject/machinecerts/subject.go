@@ -82,7 +82,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		if certificate.Expired {
 			continue
 		}
-		where := "certificate " + certificate.Subject + " (" + certificate.Store + ")"
+		where := "certificate " + certinfo.FriendlyNames(certificate.Subject) + " (" + certificate.Store + ")"
 
 		key := &certificate.PublicKey
 		verdict := c.ClassifyAs(subject.ProtocolTLS, subject.UseEndEntity, hostreport.KeyText(*key)+" in "+where,
@@ -103,7 +103,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			if link.Root {
 				use, role = subject.UseCertificateAuthorityRoot, "root CA certificate "
 			}
-			role += link.Subject
+			role += certinfo.FriendlyNames(link.Subject)
 			key := &link.PublicKey
 			verdict := c.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role,
 				certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
@@ -140,14 +140,14 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	d.Heading("MACHINE CERTIFICATES")
 	d.Explain("The certificates that identify this machine, such as those of its web, mail or remote desktop servers.")
 	for _, c := range report.Certificates {
-		title := c.Subject
+		title := certinfo.FriendlyNames(c.Subject) // saved by an earlier version, it may hold a long number
 		if c.FriendlyName != "" {
 			title += " (" + c.FriendlyName + ")"
 		}
 		d.Subheading(title)
 		rows := [][]string{
 			{"Store:", c.Store + " (" + owner(c) + ")"},
-			{"Issuer:", c.Issuer},
+			{"Issuer:", certinfo.FriendlyNames(c.Issuer)},
 			{"Valid:", formatDate(c.NotBefore) + " to " + formatDate(c.NotAfter)},
 		}
 		if c.Expired {
@@ -183,7 +183,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 				keyWords += d.VerdictSuffix(judged.Of(link.KeyPart(), link.SHA256Fingerprint))
 				signature += d.VerdictSuffix(judged.Of(hostreport.PartChainIntermediateSig, link.SHA256Fingerprint))
 			}
-			rows = append(rows, []string{"Issuer above:", link.Subject + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
+			rows = append(rows, []string{"Issuer above:", certinfo.FriendlyNames(link.Subject) + " (" + what + ", key " + keyWords + ", signature " + signature + ")"})
 		}
 		if !c.ChainComplete && !c.SelfSigned {
 			rows = append(rows, []string{"Chain:", "incomplete: the next issuer is not in this machine's stores"})
@@ -410,3 +410,6 @@ func (Subject) MarkUse(report *hostreport.Report, work subject.Workspace, hostPr
 		}
 	}
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionCertificates }

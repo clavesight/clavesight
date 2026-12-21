@@ -18,7 +18,7 @@ SSH is how most servers are managed. This page explains what `clavesight host` r
 clavesight host --full
 ```
 
-Look for **SSH SERVER SETTINGS**:
+Look for **Server settings** in the **SSH** section:
 
 ```text
 /etc/ssh/sshd_config
@@ -69,22 +69,36 @@ The server is judged by the policy rules `SSH-server-post-quantum` and
 | host certificates, with names and dates | `HostCertificate` |
 | authorities whose user certificates are accepted | `TrustedUserCAKeys` |
 
-A key that `HostKeyAlgorithms` cannot use is marked "not offered". Authority
+Each of these has a heading of its own under **Server settings**: **Host keys**,
+**Host certificates**, **Trusted user certificate authorities** and **Keys that
+can log in**. If the machine has more than one `sshd`, each heading names its
+configuration file.
+
+A key that `HostKeyAlgorithms` cannot use is marked "not offered".
+
+OpenSSH's post-quantum key type, `ssh-mldsa44-ed25519`, is read in all three
+places (host keys, `HostKeyAlgorithms` and `authorized_keys`). It pairs
+ML-DSA-44 with Ed25519, and the ML-DSA half decides the answer, so the policy
+calls it "acceptable": ML-DSA-44 is the smallest of the three ML-DSA sizes. Authority
 keys are judged like root certificates: whoever holds one can sign a
 certificate that lets someone in.
 
 ## Keys that can log in
 
 Clavesight reads every user's `authorized_keys` files, as `sshd` would, and on
-Windows the administrators' shared file. It counts the keys by kind:
+Windows the administrators' shared file. It counts the keys by kind, with how
+many users have each and the policy's verdict:
 
 ```text
-8 keys for 3 users: 3 ECDSA P-384, 2 RSA 1024 bits, 1 Ed25519, 1 DSA
+KEY            KEYS  USERS  COMPLIANCE
+ECDSA P-384    3     3      non-compliant (ECDSA, P-384: quantum-vulnerable)
+RSA 1024 bits  2     1      non-compliant (quantum-vulnerable; RSA key too small)
+Ed25519        1     1      non-compliant (Ed25519: quantum-vulnerable)
 ```
 
-It then lists only the **poor** keys, by user, file and line: those that are
-weak even today, such as RSA 1024 bits or DSA. Lines that trust a certificate
-authority are always listed.
+It then lists the **poor** keys by user, file and line: those the policy
+rejects for a reason other than being quantum-vulnerable, such as RSA 1024
+bits or DSA. Lines that trust a certificate authority are always listed.
 
 Reading other users' files needs root. Without it, the report says how many it
 could not read.

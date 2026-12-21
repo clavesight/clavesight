@@ -212,14 +212,14 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 			rows = append(rows, []string{store.Path, kind, roots, notInSystem, strings.Join(leftOut, ", "), strings.Join(store.UsedBy, ", "),
 				strings.Join(store.Links, ", "), strings.Join(copies, ", ")})
 		}
-		d.HeadedTable(2, rows)
-		// The column's explanation straight after the table, before the
-		// numbered notes, so it is read with the table.
+		// What a column says is explained above the table, to be read before
+		// it; the numbered notes, which are about particular rows, follow it.
 		if extra {
 			d.Note("The NOT IN SYSTEM STORE column is a count of the particular store's roots which " + systemStoreName(stores) + " does not trust. " +
 				"A program using this store trusts them anyway; often it is an old copy that still holds roots the system has since removed, " +
 				"and it will not receive post-quantum roots when the system does. The JSON report names them.")
 		}
+		d.HeadedTable(2, rows)
 		for i, noteText := range notes {
 			d.Note(fmt.Sprintf("Note %d: %s.", i+1, upperFirst(noteText)))
 		}
@@ -249,7 +249,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 					row.stores = append(row.stores, store.Path)
 					continue
 				}
-				name := root.Subject
+				name := certinfo.FriendlyNames(root.Subject)
 				if root.NotACA {
 					name += " (not a CA certificate: trusted only as itself)"
 				}
@@ -274,9 +274,14 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	}
 	// write writes one table of roots; missingFrom, if given, adds a
 	// last column naming the stores a root is missing from.
-	write := func(title string, columns []string, rows []*rootRow, missingFrom func(*rootRow) string) {
+	// write draws a label, then the note that explains the table if there is
+	// one (said above the table, to be read before it), then the table.
+	write := func(title string, columns []string, rows []*rootRow, missingFrom func(*rootRow) string, about string) {
 		d.Gap()
 		d.Label(2, title)
+		if len(rows) > 0 && about != "" {
+			d.NoteAt(4, about)
+		}
 		if len(rows) == 0 {
 			d.NoteAt(4, "(none found)")
 			return
@@ -312,13 +317,17 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		c := v.Of(hostreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
 		return (c == "non-compliant" || c == "unclassified") && !publicQuantum(root), ""
 	})
-	if len(weak) > 0 {
-		write("Non-compliant root certificates (a weak key, or one a policy rule refuses):",
-			[]string{"ROOT", "KEY", "UNTIL", d.VerdictColumn()}, weak, nil)
-	}
+	countedNote := ""
 	if counted := collect(func(root hostreport.TrustedRoot) (bool, string) { return publicQuantum(root), "" }); len(counted) > 0 {
+		countedNote = fmt.Sprintf("%d root certificates from the distribution have quantum-vulnerable keys, which only their CAs can replace. They are counted in the findings, not listed.", len(counted))
+	}
+	switch {
+	case len(weak) > 0:
+		write("Non-compliant root certificates (a weak key, or one a policy rule refuses):",
+			[]string{"ROOT", "KEY", "UNTIL", d.VerdictColumn()}, weak, nil, countedNote)
+	case countedNote != "":
 		d.Gap()
-		d.NoteAt(4, fmt.Sprintf("%d root certificates from the distribution have quantum-vulnerable keys, which only their CAs can replace. They are counted in the findings, not listed.", len(counted)))
+		d.NoteAt(4, countedNote)
 	}
 
 	local := collect(func(root hostreport.TrustedRoot) (bool, string) {
@@ -345,7 +354,9 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	if len(missing) > 0 {
 		missingFrom = func(row *rootRow) string { return strings.Join(missing[row.fingerprint], ", ") }
 	}
-	write(title, []string{"ROOT", "KEY", "UNTIL", d.VerdictColumn(), "FROM"}, local, missingFrom)
+	// A trust store that lacks a root added locally: the column that says
+	// which is explained above the table.
+	javaNote := ""
 	if len(missing) > 0 && len(local) > 0 {
 		hint := ""
 		if windows {
@@ -356,11 +367,12 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		// /etc/ssl/certs/java/cacerts, Red Hat's extracted java/cacerts),
 		// so it gets a root added locally; a Java installed by hand or
 		// bundled with a program has its own copy, which nothing updates.
-		d.NoteAt(4, "The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its own store (cacerts): "+
-			"a Java from the distribution uses one rebuilt from the system's root certificates, so it has the root, but a Java installed by hand "+
-			"or bundled with a program has its own copy, which nothing updates. Java programs using these stores will not trust the root: "+
-			"import it into them with keytool, or have the program use a store that has it"+hint+".")
+		javaNote = "The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its own store (`cacerts`): " +
+			"a Java from the distribution uses one rebuilt from the system's root certificates, so it has the root, but a Java installed by hand " +
+			"or bundled with a program has its own copy, which nothing updates. Java programs using these stores will not trust the root: " +
+			"import it into them with `keytool`, or have the program use a store that has it" + hint + "."
 	}
+	write(title, []string{"ROOT", "KEY", "UNTIL", d.VerdictColumn(), "FROM"}, local, missingFrom, javaNote)
 
 	if len(refused) > 0 {
 		d.Gap()
@@ -475,3 +487,6 @@ func (Subject) TrustedRoots(report *hostreport.Report) []hostreport.TrustedRoot 
 	}
 	return roots
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionCertificates }

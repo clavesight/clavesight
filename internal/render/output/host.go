@@ -92,31 +92,45 @@ func writeHostReport(text *document, report *hostreport.Report) {
 	// what the rest of the report covers before reading it.
 	writeDiskSearch(text, report.DiskSearch)
 
-	others := writeCryptographyFound(text, report)
-	drawHosts(text, report, subject.PlaceEarly)
-	drawHosts(text, report, subject.PlaceUsual)
-	drawHosts(text, report, subject.PlaceConfigs)
-	drawHosts(text, report, subject.PlaceAfterConfigs)
-	drawHosts(text, report, subject.PlaceLate)
-	drawHosts(text, report, subject.PlaceFinal)
+	// Then each topic, with everything about it: the TLS and SSH software is
+	// the first thing in its section.
+	found := gatherSoftware(text, report)
+	for _, section := range subject.Sections {
+		beginTopic(text, section)
+		if section == subject.SectionTLS || section == subject.SectionSSH {
+			found.write(text, report, section)
+		}
+		for _, place := range []subject.Place{subject.PlaceEarly, subject.PlaceUsual, subject.PlaceConfigs, subject.PlaceAfterConfigs, subject.PlaceLate, subject.PlaceFinal} {
+			drawHosts(text, report, section, place)
+		}
+		endTopic(text)
+	}
 	writeOtherFindings(text, report)
-	writeOtherLibraries(text, others)
+	writeOtherLibraries(text, found.others)
 	writeList(text, "NOTES", "", readableNotes(notesWith(report.Notes, report.Verdicts)))
 	writeList(text, "PROBLEMS", "What the scan could not do, so the report may be incomplete there.", report.Problems)
 }
 
-// drawHosts draws the sections of the subjects, and of the finders that have
-// one, that belong in one place. Most are drawn after the SSH clients; some
-// keep the place they always had among the others (subject.Placed).
-func drawHosts(text *document, report *hostreport.Report, place subject.Place) {
+// drawHosts draws what the subjects, and the finders that draw, have for one
+// section of the report, among those of one place in it (subject.Placed: the
+// order of the lists is not the order of the report, as the subjects are
+// collected and judged in an order of their own). A subject that belongs in
+// several sections (subject.Split) draws only its part of this one.
+func drawHosts(text *document, report *hostreport.Report, section subject.Section, place subject.Place) {
+	verdicts := orNotJudged(report.Verdicts)
 	for _, s := range text.subjects.Hosts {
-		if subject.PlaceOf(s) == place && s.Present(report) {
-			s.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
+		if subject.PlaceOf(s) != place || !slices.Contains(subject.SectionsOf(s), section) || !s.Present(report) {
+			continue
 		}
+		if split, ok := s.(subject.Split); ok {
+			split.DrawIn(section, report, verdicts, report.PQReadiness, drawing{text})
+			continue
+		}
+		s.Draw(report, verdicts, report.PQReadiness, drawing{text})
 	}
 	for _, finder := range text.subjects.Finders { // drawn whether or not anything was found
-		if drawn, ok := finder.(subject.Drawn); ok && subject.PlaceOf(finder) == place {
-			drawn.Draw(report, orNotJudged(report.Verdicts), report.PQReadiness, drawing{text})
+		if drawn, ok := finder.(subject.Drawn); ok && subject.PlaceOf(finder) == place && slices.Contains(subject.SectionsOf(finder), section) {
+			drawn.Draw(report, verdicts, report.PQReadiness, drawing{text})
 		}
 	}
 }
@@ -183,7 +197,7 @@ func writeDiskSearch(text *document, d *hostreport.DiskSearch) {
 	if d == nil {
 		return
 	}
-	heading(text, "DISK SEARCH")
+	heading(text, "WHAT WAS SEARCHED")
 	explain(text, "Where the scan looked for cryptography on this machine's disks.")
 	notRead := fmt.Sprintf("%d folders, %d archives", d.FoldersNotRead, d.ArchivesNotRead)
 	if len(d.NotReadExamples) > 0 {
@@ -256,7 +270,7 @@ func skippedText(skipped []string) string {
 	if len(caches) == 1 {
 		others = append(others, caches...) // one is worth naming
 	} else if len(caches) > 1 {
-		others = append(others, fmt.Sprintf("%d caches (--include-caches searches them)", len(caches)))
+		others = append(others, fmt.Sprintf("%d caches (`--include-caches` searches them)", len(caches)))
 	}
 	return strings.Join(others, "; ")
 }

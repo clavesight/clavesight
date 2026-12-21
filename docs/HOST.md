@@ -221,10 +221,11 @@ other machines:
 | program names, "listening on ..." | a program other machines can reach is using it |
 | program names with ports in brackets, such as nginx (80, 443) | the same, in the web page: each program shows the ports it listens on (results saved by older versions give the ports of all the programs together) |
 | program names | running programs are using it |
-| no running program uses it; installed software that does: ... | nothing is using it now, but the software named would |
-| no running program uses it; no installed software found that does | nothing found uses it |
-| no running program seen using it; ... | the same, but the scan could not see every program (it was not run as root) |
-| not running, or not seen running | the same, for a program or a setting rather than a library |
+| no running program uses it, but installed software links to it: ... | nothing is using it now, but the software named is built to load it |
+| no running program uses it, and no installed software was found that links to it | nothing found uses it |
+| no running program uses it, and the disk was not fully searched, so installed software may link to it | the search was limited to some folders |
+| no running program was seen using it; ... | the same, but the scan could not see every program (it was not run as root) |
+| Not running, or not seen running | the same, for a program or a setting rather than a library |
 
 When you run as administrator, software that nothing runs or needs does not
 count towards the TLS or SSH answer. An old library left on the disk then does

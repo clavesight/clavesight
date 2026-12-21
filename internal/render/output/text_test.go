@@ -398,11 +398,11 @@ func TestWriteHostText(t *testing.T) {
 	}
 	for _, want := range []string{"CLAVESIGHT HOST REPORT", "web01", "0123456789abcdef (from system)",
 		"Red Hat Enterprise Linux 9.9 (Plow) (rhel)", "10.0.0.5, 2001:db8::5", "Administrator:", "no",
-		"TLS AND SSH SOFTWARE", "OpenSSL 3.5.9", "recommended",
+		"TLS\n---", "SOFTWARE", "OpenSSL 3.5.9", "recommended",
 		"FIPS mode:", "Packages from:",
-		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with update-crypto-policies)", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "Not set by the policy: OpenSSL's own default groups apply.",
+		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with `update-crypto-policies`)", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "Not set by the policy: OpenSSL's own default groups apply.",
 		"rsa_pkcs1_sha1 (legacy)", "non-compliant (SHA-1)",
-		"OPENSSL CONFIGURATION\n---------------------\n  The settings file OpenSSL reads, which can change what the programs using OpenSSL offer.\n  /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
+		"\n  OPENSSL CONFIGURATION\n    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.\n\n    /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
 		"TRUST STORES", "STORE", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "system", "IDENTICAL COPIES", "/etc/pki/tls/cert.pem", "2 expired",
 		"Non-compliant root certificates", "CN=P-256 Root", "non-compliant (P-256 CA)",
 		"Disabled root certificates", "/etc/pki/ca-trust/source/blocklist:  1",
@@ -527,7 +527,7 @@ func TestWriteTextDTLS(t *testing.T) {
 // LIBRARIES, best first by the policy's verdict. A library inside a Java archive is named with its part
 // ("bcprov", also from "org.bouncycastle:bcpkix-jdk18on"), with what the
 // part is; Bouncy Castle's TLS part is a TLS stack, in the table, not
-// among the others. DISK SEARCH comes
+// among the others. WHAT WAS SEARCHED comes
 // straight after the summary lines, and the other findings near the end.
 // It also checks that a Linux machine's locally added roots are not said
 // to come from group policy.
@@ -564,7 +564,7 @@ func TestHostCryptographyFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Overall:", "DISK SEARCH", "Searched:", "TLS AND SSH SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
+	order := []string{"Policy:", "Overall:", "WHAT WAS SEARCHED", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
 		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "recommended", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
 		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.\n", "NAME", "WHAT IT IS",
@@ -588,7 +588,7 @@ func TestHostCryptographyFound(t *testing.T) {
 	// Bouncy Castle's TLS part is counted, so it is not repeated among the
 	// other libraries.
 	if strings.Count(text, "shop.war!WEB-INF/lib/bctls.jar") != 1 {
-		t.Errorf("bctls should be listed once, in TLS AND SSH SOFTWARE:\n%s", text)
+		t.Errorf("bctls should be listed once, in the TLS software:\n%s", text)
 	}
 }
 
@@ -597,7 +597,7 @@ func TestHostCryptographyFound(t *testing.T) {
 // instead (the policy's reason where it says more than "no post-quantum key
 // exchange", and what else the program allows), and that the findings
 // section at the end keeps only what no section shows with its verdict
-// (an SSH host key is shown under SSH SERVER SETTINGS).
+// (an SSH host key is shown under SERVER SETTINGS).
 func TestHostFindingsInTable(t *testing.T) {
 	java := hostreport.Java{Path: "/usr/lib/jvm/java-17", Version: "17.0.19",
 		Checks: []hostreport.JavaCheck{

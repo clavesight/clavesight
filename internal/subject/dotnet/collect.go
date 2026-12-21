@@ -40,11 +40,11 @@ func dotNetNotes(d *hostreport.DotNetFramework) []string {
 	}
 	notes := []string{}
 	if len(notSet) > 0 {
-		notes = append(notes, ".NET Framework: SystemDefaultTlsVersions is not set for "+strings.Join(notSet, " and ")+
+		notes = append(notes, ".NET Framework: `SystemDefaultTlsVersions` is not set for "+strings.Join(notSet, " and ")+
 			" programs, so those built for 4.6.2 or older stay below TLS 1.3 and cannot use ML-KEM. Which programs those are is not known from the registry.")
 	}
 	if len(weak) > 0 {
-		notes = append(notes, ".NET Framework: SchUseStrongCrypto is 0 for "+strings.Join(weak, " and ")+
+		notes = append(notes, ".NET Framework: `SchUseStrongCrypto` is 0 for "+strings.Join(weak, " and ")+
 			" programs, allowing weak cryptography in the connections they make.")
 	}
 	return notes

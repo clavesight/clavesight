@@ -233,7 +233,7 @@ func (p Program) StaysBelowTLS13(registryOn bool) (bool, string) {
 	case registryOn:
 		return false, ""
 	case Old(p.Target):
-		return true, "built for .NET Framework " + p.Target + ", and SystemDefaultTlsVersions is not 1"
+		return true, "built for .NET Framework " + p.Target + ", and `SystemDefaultTlsVersions` is not 1"
 	}
 	return false, ""
 }

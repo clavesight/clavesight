@@ -137,7 +137,7 @@ func DescribeIn(read *certificates.Result, now time.Time, container string) (des
 		// users'): list each place, as the thumbprint shows.
 		entry := hostreport.MachineCertificate{
 			Store: own.Store, Owner: own.Owner, Container: container,
-			Subject: c.Subject.String(), Issuer: c.Issuer.String(), FriendlyName: own.FriendlyName,
+			Subject: certinfo.DistinguishedName(c.Subject), Issuer: certinfo.DistinguishedName(c.Issuer), FriendlyName: own.FriendlyName,
 			Uses: certificateUses(c), NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
 			SelfSigned:        IsSelfSigned(c),
 			SHA256Fingerprint: certread.Fingerprint(c), SHA1Thumbprint: own.Thumbprint,
@@ -195,9 +195,9 @@ func followChain(c *x509.Certificate, pool []*x509.Certificate, selfSigned bool)
 		seen[fingerprint] = true
 		root := IsSelfSigned(issuer)
 		links = append(links, hostreport.CertificateLink{
-			Subject: issuer.Subject.String(), SHA256Fingerprint: fingerprint, Root: root,
+			Subject: certinfo.DistinguishedName(issuer.Subject), SHA256Fingerprint: fingerprint, Root: root,
 			PublicKey: certinfo.DescribePublicKey(issuer), SignatureAlgorithm: certinfo.SignatureAlgorithmName(issuer),
-			Issuer: issuer.Issuer.String(), SerialNumber: issuer.SerialNumber.Text(16),
+			Issuer: certinfo.DistinguishedName(issuer.Issuer), SerialNumber: issuer.SerialNumber.Text(16),
 			NotBefore: issuer.NotBefore, NotAfter: issuer.NotAfter,
 			SubjectKeyID: hex.EncodeToString(issuer.SubjectKeyId), AuthorityKeyID: hex.EncodeToString(issuer.AuthorityKeyId),
 			Details: certinfo.DescribeDetails(issuer),

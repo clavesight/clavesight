@@ -308,7 +308,7 @@ func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyTex
 	key := certinfo.DescribePublicKey(c)
 	return hostreport.CertificateFile{
 		Path: path, Owner: owner, Format: format,
-		Subject: c.Subject.String(), Issuer: c.Issuer.String(),
+		Subject: certinfo.DistinguishedName(c.Subject), Issuer: certinfo.DistinguishedName(c.Issuer),
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
 		SelfSigned: machinecerts.IsSelfSigned(c), CA: c.IsCA,
 		SHA256Fingerprint: certread.Fingerprint(c), SerialNumber: c.SerialNumber.Text(16),

@@ -53,7 +53,7 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
 
 // StackKind says these parts are not libraries (see subject.Kinded).
-func (Subject) StackKind() string { return hostreport.KindProgram }
+func (Subject) StackKind() string { return hostreport.KindRuntime }
 
 // Stacks gives the .NET Framework's entries in the readiness summary. .NET
 // programs use SChannel, which has its own entry, so only what stops them
@@ -72,7 +72,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	}
 	if len(off) > 0 {
 		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework " + d.Version, PostQuantum: hostreport.ReadyNo, BySettings: true,
-			Why: "SystemDefaultTlsVersions is 0 for " + strings.Join(off, " and ") + " programs, so they do not use TLS 1.3"})
+			Why: "`SystemDefaultTlsVersions` is 0 for " + strings.Join(off, " and ") + " programs, so they do not use TLS 1.3"})
 	}
 	if d.Version35 {
 		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo,
@@ -122,3 +122,6 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	}
 	return properties
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionPlatforms }

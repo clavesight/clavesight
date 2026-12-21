@@ -27,7 +27,7 @@ var vsftpd = service{
 	read:  readVsftpd,
 	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
 		if vsftpdVersions[s.Name] == "TLSv1.3" && !isOn(s.Value) {
-			return noTLS13, "set it to YES, or remove the line"
+			return noTLS13, "set it to `YES`, or remove the line"
 		}
 		return "", ""
 	},

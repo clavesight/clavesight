@@ -101,7 +101,7 @@ var hostSamples = []hostSample{
 			Capabilities:  []string{},
 		}
 	}},
-	{"service-settings", "/etc/nginx/sample.conf", func(r *hostreport.Report) {
+	{"service-settings", "sample.conf", func(r *hostreport.Report) {
 		r.ServiceSettings = []hostreport.ServiceSetting{{Service: "nginx", Programs: []string{"nginx"},
 			File: "/etc/nginx/sample.conf", Line: 3, Name: "ssl_protocols", Value: "TLSv1.1 TLSv1.2"}}
 	}},

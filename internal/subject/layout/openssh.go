@@ -32,6 +32,18 @@ func SymmetricSettingRows(ciphers, ciphersSetIn, macs, macsSetIn, program string
 	return rows
 }
 
+// AlgorithmsLabel heads the table of the algorithms the settings above it
+// allow: it comes after them, and a reader should not take it for part of
+// them. The table holds only ciphers and MACs (symmetric algorithms) unless
+// the file itself sets key exchange or host key algorithms, which the crypto
+// policy's lists otherwise cover; then it is headed more generally.
+func AlgorithmsLabel(withKeyExchange bool) string {
+	if withKeyExchange {
+		return "Algorithms the settings above allow:"
+	}
+	return "Symmetric algorithms (ciphers and MACs) the settings above allow:"
+}
+
 // SymmetricRows are the algorithm table's rows for the ciphers and MACs a
 // setting allows, with their verdicts from v.
 func SymmetricRows(d subject.Drawing, v *judgement.Report, cipherPart string, ciphers []hostreport.Algorithm, macPart string, macs []hostreport.Algorithm) [][]string {
@@ -46,12 +58,17 @@ func SymmetricRows(d subject.Drawing, v *judgement.Report, cipherPart string, ci
 }
 
 // AuthorityKeys lists the certificate authority keys a server or client
-// trusts, each with its classification.
+// trusts, each with its classification. With no heading, the caller has
+// written one of its own (a part heading), and the table goes under it.
 func AuthorityKeys(d subject.Drawing, heading string, keys []hostreport.SSHAuthorityKey, v *judgement.Report, part string) {
 	if len(keys) == 0 {
 		return
 	}
-	d.Label(4, heading)
+	tableAt := 4
+	if heading != "" {
+		d.Label(4, heading)
+		tableAt = 6
+	}
 	rows := [][]string{}
 	for _, key := range keys {
 		if key.Note != "" {
@@ -65,5 +82,5 @@ func AuthorityKeys(d subject.Drawing, heading string, keys []hostreport.SSHAutho
 		rows = append(rows, []string{who, certinfo.KeyText(key.Kind, int(key.Bits), "") + ", " + key.SHA256Fingerprint,
 			d.VerdictCell(v.Of(part, hostreport.AuthorityItem(key.File, certinfo.KeyText(key.Kind, int(key.Bits), key.Curve))))})
 	}
-	d.NamedTable(6, []string{"FOR", "KEY", d.VerdictColumn()}, rows)
+	d.NamedTable(tableAt, []string{"FOR", "KEY", d.VerdictColumn()}, rows)
 }

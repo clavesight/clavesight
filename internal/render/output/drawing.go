@@ -33,13 +33,28 @@ func (d drawing) HeadedTable(indent int, rows [][]string) { headedTable(d.text, 
 func (d drawing) NamedTable(indent int, names []string, rows [][]string) {
 	namedTable(d.text, indent, names, rows)
 }
-func (d drawing) List(title string, items []string) { writeList(d.text, title, "", items) }
-func (d drawing) Line(indent int, text string)      { line(d.text, indent, text) }
-func (d drawing) Gap()                              { fmt.Fprintln(d.text) }
-func (d drawing) Label(indent int, text string)     { label(d.text, indent, text) }
-func (d drawing) Note(text string)                  { note(d.text, text) }
-func (d drawing) NoteAt(indent int, text string)    { noteAt(d.text, indent, text) }
-func (d drawing) Bullet(text string)                { bullet(d.text, text) }
+
+// List is a titled list: a section of the report, or a part of the topic
+// being drawn.
+func (d drawing) List(title string, items []string) {
+	if !d.text.topic.open() {
+		writeList(d.text, title, "", items)
+		return
+	}
+	if len(items) == 0 {
+		return
+	}
+	subheading(d.text, title)
+	for _, item := range items {
+		bullet(d.text, item)
+	}
+}
+func (d drawing) Line(indent int, text string)   { line(d.text, indent, text) }
+func (d drawing) Gap()                           { fmt.Fprintln(d.text) }
+func (d drawing) Label(indent int, text string)  { label(d.text, indent, text) }
+func (d drawing) Note(text string)               { note(d.text, text) }
+func (d drawing) NoteAt(indent int, text string) { noteAt(d.text, indent, text) }
+func (d drawing) Bullet(text string)             { bullet(d.text, text) }
 
 func (d drawing) Summary(s subject.Summary) {
 	summaryLines(d.text, asOverview(s))

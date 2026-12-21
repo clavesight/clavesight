@@ -231,6 +231,9 @@ func hostKeyAlgorithmsFor(keyType string) []string {
 // "ssh-ed25519" gives "ssh-ed25519-cert-v01@openssh.com", and "sk-ssh-ed25519@
 // openssh.com" gives "sk-ssh-ed25519-cert-v01@openssh.com".
 func certificateForm(name string) string {
+	if name == sshkey.MLDSA44Ed25519 {
+		return name + "-cert" // the one type whose certificate has a name of its own
+	}
 	return strings.TrimSuffix(name, "@openssh.com") + "-cert-v01@openssh.com"
 }
 
@@ -283,7 +286,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 
 // defaultHostKeyFiles are the files sshd uses when the configuration has no
 // HostKey line.
-var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ssh_host_ed25519_key"}
+var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ssh_host_ed25519_key", "ssh_host_mldsa44_ed25519_key"}
 
 // readSSHHostKeys describes the server's host keys. configFolder is where
 // sshd_config is, which is also where the default key files are. Only the
@@ -352,7 +355,7 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 		if server.Unreadable != "" {
 			return nil, false
 		}
-		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
+		part := hostreport.PQPart{Protocol: "SSH", Kind: hostreport.KindProgram, What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
 		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
 			part.What = hostreport.VersionText("Windows OpenSSH server", version)
@@ -376,7 +379,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 	case report.CryptoPolicy != nil && len(report.CryptoPolicy.SSHServerKeyExchange) > 0 && (report.PackageManager == "" || hasPackage(report, "openssh-server")):
 		part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
 		allowed, why := policyAllowsKex(report.CryptoPolicy)
-		why += " (sshd_config not read)"
+		why += " (`sshd_config` not read)"
 		if allowed {
 			part.Ready(why)
 		} else {
@@ -391,9 +394,9 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 			version := upstreamOf(p.Version)
 			part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server " + version + " (package " + p.Name + ")"}
 			if !vercmp.Readable(version) {
-				part.NotKnown("sshd_config not read, and the package's version is not known")
+				part.NotKnown("`sshd_config` not read, and the package's version is not known")
 			} else if vercmp.AtLeast(version, 9, 0) {
-				part.Ready("post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)")
+				part.Ready("post-quantum key exchange on by default from OpenSSH 9.0 (`sshd_config` not read)")
 			} else {
 				part.NotReady("post-quantum key exchange on by default only from OpenSSH 9.0")
 			}

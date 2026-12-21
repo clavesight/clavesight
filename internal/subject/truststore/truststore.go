@@ -110,8 +110,8 @@ func (r *Result) AddNodeLists(root string, paths []string) {
 			continue
 		}
 		r.addStore(Store{Kind: KindApplicationBundle, Path: path, Certificates: certificates,
-			Note: "built into Node.js (tls.rootCertificates): used by Node.js programs instead of the system's list, " +
-				"unless started with --use-system-ca or --use-openssl-ca; NODE_EXTRA_CA_CERTS adds to it"})
+			Note: "built into Node.js (`tls.rootCertificates`): used by Node.js programs instead of the system's list, " +
+				"unless started with `--use-system-ca` or `--use-openssl-ca`; `NODE_EXTRA_CA_CERTS` adds to it"})
 	}
 }
 
@@ -320,7 +320,7 @@ func (r *Result) AddRubyGems(root string, paths []string) {
 	}
 	for _, folder := range folders {
 		r.addStore(Store{Kind: KindApplicationBundle, Path: folder, Certificates: unique(byFolder[folder]),
-			Note: "RubyGems' own certificates for its servers (rubygems.org): trusted by gem and bundler in " +
+			Note: "RubyGems' own certificates for its servers (rubygems.org): trusted by `gem` and `bundler` in " +
 				"addition to the system's list"})
 	}
 }

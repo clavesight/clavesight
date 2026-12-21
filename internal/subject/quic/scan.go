@@ -123,7 +123,7 @@ func (s *Scanner) Scan() *tlsreport.Report {
 			report.Incomplete = coverage.Add(report.Incomplete, coverage.NoHandshake)
 			problem := "the server answered but the QUIC handshake failed: " + err.Error()
 			if s.ServerName == "" {
-				problem += ". Many servers need a host name: give it with --sni NAME"
+				problem += ". Many servers need a host name: give it with `--sni NAME`"
 			}
 			report.Problems = append(report.Problems, problem)
 		}

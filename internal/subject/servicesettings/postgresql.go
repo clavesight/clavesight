@@ -21,7 +21,7 @@ var postgreSQL = service{
 	names: []string{serviceconf.PostgreSQL.Name},
 	read:  readPostgreSQL,
 	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
-		const set18 = "set ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'"
+		const set18 = "set `ssl_groups = 'X25519MLKEM768:SecP256r1MLKEM768:prime256v1'`"
 		const only35 = " (OpenSSL before 3.5 does not know ML-KEM, and PostgreSQL will not start)"
 		switch s.Name {
 		case "ssl_ecdh_curve":
@@ -38,7 +38,7 @@ var postgreSQL = service{
 			}
 		case "ssl_max_protocol_version":
 			if slices.Contains(belowTLS13, strings.ToLower(s.Value)) {
-				return noTLS13, "set it to TLSv1.3, or remove the line"
+				return noTLS13, "set it to `TLSv1.3`, or remove the line"
 			}
 		}
 		return "", ""

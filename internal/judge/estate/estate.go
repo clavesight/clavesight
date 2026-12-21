@@ -441,7 +441,7 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 			case hostreport.UseListening, hostreport.UseRunning:
 				reason += " [in use: " + part.UsedBy + "]"
 			case hostreport.UseLinked:
-				reason += " [" + record.Host.Running.NoUser() + "; installed software that does: " + part.UsedBy + "]"
+				reason += " [" + record.Host.Running.NoUser() + hostreport.LinkedPhrase + part.UsedBy + "]"
 			case hostreport.UseNotSeen:
 				reason += " [on disk, " + record.Host.Running.Idle() + "]"
 			}

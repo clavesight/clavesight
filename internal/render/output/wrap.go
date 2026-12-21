@@ -150,6 +150,21 @@ func wideTable(text *document, indent int, rows [][]string, headed bool, brief f
 	records(text, indent, rows, headed, brief)
 }
 
+// fixSeparator is what comes between a reason and its advice, as the
+// settings' reasons are written ("... switches TLS 1.3 off. To fix: ...").
+// The reason is drawn with the advice on a line of its own.
+const fixSeparator = ". To fix: "
+
+// wrapFix is wrap, with the advice ("To fix: ...") starting a new line under
+// the reason's words.
+func wrapFix(line, hang string) []string {
+	before, fix, found := strings.Cut(line, fixSeparator)
+	if !found {
+		return wrap(line, hang)
+	}
+	return append(wrap(before+".", hang), wrap(hang+"To fix: "+fix, hang)...)
+}
+
 // wrapLastColumn lines up the columns and wraps the last one under itself.
 func wrapLastColumn(text *document, indent int, rows [][]string, widths []int, before int) {
 	for _, row := range rows {
@@ -282,7 +297,7 @@ func records(text *document, indent int, rows [][]string, headed bool, brief fun
 				together = append(together, values[n])
 			}
 			hang := strings.Repeat(" ", width(margin+label))
-			alone = append(alone, wrap(margin+label+values[n], hang)...)
+			alone = append(alone, wrapFix(margin+label+values[n], hang)...)
 		}
 		if one := margin + strings.Join(together, "   "); len(cells) > 1 && width(one) <= lineWidth {
 			alone = []string{one}

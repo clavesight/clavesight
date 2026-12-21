@@ -134,7 +134,7 @@ func TestHostCommand(t *testing.T) {
 		t.Fatalf("exit status %d, printed %.500s", status, report)
 	}
 	// One result is given in full; the formats scripts read do not change.
-	wantAll(t, "the saved result", runClavesight(t, "report", saved), "CLAVESIGHT HOST REPORT", "DISK SEARCH")
+	wantAll(t, "the saved result", runClavesight(t, "report", saved), "CLAVESIGHT HOST REPORT", "WHAT WAS SEARCHED")
 	wantAll(t, "the saved result as csv", runClavesight(t, "report", saved, "--format", "csv"), "kind,answer,name")
 }
 

@@ -205,7 +205,7 @@ func secureBootKey(variable string, entry SignatureEntry, now time.Time) hostrep
 	}
 	described := certinfo.DescribePublicKey(certificate)
 	sum := sha256.Sum256(certificate.Raw)
-	key.Subject, key.Issuer = certificate.Subject.String(), certificate.Issuer.String()
+	key.Subject, key.Issuer = certinfo.DistinguishedName(certificate.Subject), certinfo.DistinguishedName(certificate.Issuer)
 	key.NotBefore, key.NotAfter = certificate.NotBefore, certificate.NotAfter
 	key.PastNotAfter = now.After(certificate.NotAfter)
 	key.SHA256Fingerprint = hex.EncodeToString(sum[:])

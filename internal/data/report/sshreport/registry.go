@@ -79,6 +79,13 @@ func KeyExchangeType(name string) string {
 	return TypeUnknown
 }
 
+// mldsaCertificate is the certificate form of "ssh-mldsa44-ed25519", which,
+// unlike the others, has no "-v01@openssh.com" in it.
+const (
+	mldsaKeyType     = "ssh-mldsa44-ed25519"
+	mldsaCertificate = mldsaKeyType + "-cert"
+)
+
 // certificateSuffix marks OpenSSH certificate versions of host key types.
 const certificateSuffix = "-cert-v01@openssh.com"
 
@@ -94,6 +101,7 @@ var hostKeyAlgorithmDetails = map[string]string{
 	"rsa-sha2-512":                       "RSA with SHA-512",
 	"ssh-rsa":                            "RSA with SHA-1 (legacy)",
 	"ssh-dss":                            "DSA (legacy, weak)",
+	"ssh-mldsa44-ed25519":                "ML-DSA-44 with Ed25519 (post-quantum, hybrid)",
 	"sk-ssh-ed25519@openssh.com":         "Ed25519 on a hardware security key",
 	"sk-ecdsa-sha2-nistp256@openssh.com": "ECDSA P-256 on a hardware security key",
 }
@@ -104,6 +112,9 @@ var hostKeyAlgorithmDetails = map[string]string{
 // is "sk-ssh-ed25519-cert-v01@openssh.com", so after removing the suffix
 // the "@openssh.com" has to be put back.
 func hostKeyBaseName(name string) string {
+	if name == mldsaCertificate {
+		return strings.TrimSuffix(name, "-cert") // the one name with its own form
+	}
 	base := strings.TrimSuffix(name, certificateSuffix)
 	if base != name && strings.HasPrefix(base, "sk-") {
 		base += "@openssh.com"
@@ -167,6 +178,7 @@ var keyExchangePrimitives = map[string][]string{
 var hostKeyAlgorithmPrimitives = map[string][]string{
 	"ssh-ed25519":                        {"Ed25519"},
 	"ssh-ed448":                          {"Ed448"},
+	"ssh-mldsa44-ed25519":                {"ML-DSA-44"}, // with Ed25519: the classical half is not judged, as for a hybrid key exchange
 	"ecdsa-sha2-nistp256":                {"ECDSA", "P-256", "SHA-256"},
 	"ecdsa-sha2-nistp384":                {"ECDSA", "P-384", "SHA-384"},
 	"ecdsa-sha2-nistp521":                {"ECDSA", "P-521", "SHA-512"},
@@ -223,8 +235,8 @@ func AllAlgorithmNames() []string {
 	}
 	for name := range hostKeyAlgorithmPrimitives {
 		names = append(names, name)
-		if !strings.HasSuffix(name, "-cert-v01@openssh.com") {
-			names = append(names, strings.TrimSuffix(name, "@openssh.com")+"-cert-v01@openssh.com")
+		if !strings.HasSuffix(name, certificateSuffix) && name != mldsaCertificate {
+			names = append(names, certificateName(name))
 		}
 	}
 	return append(names, symmetricNames()...)

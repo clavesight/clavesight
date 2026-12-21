@@ -41,6 +41,7 @@ var bestFirstKeyExchange = []string{
 // form ("...-cert-v01@openssh.com") is ranked as the algorithm it is a
 // certificate for (see hostKeyBaseName).
 var bestFirstHostKey = []string{
+	"ssh-mldsa44-ed25519", // the post-quantum type
 	"ssh-ed25519",
 	"sk-ssh-ed25519@openssh.com",
 	"ssh-ed448",
@@ -154,5 +155,8 @@ func BestFirst() []string {
 // "ssh-ed25519-cert-v01@openssh.com", "sk-ssh-ed25519@openssh.com"
 // becomes "sk-ssh-ed25519-cert-v01@openssh.com".
 func certificateName(name string) string {
+	if name == mldsaKeyType {
+		return mldsaCertificate
+	}
 	return strings.TrimSuffix(name, "@openssh.com") + certificateSuffix
 }

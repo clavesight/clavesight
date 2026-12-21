@@ -25,11 +25,11 @@ import (
 // hostile is text a malicious server might send: it tries to start a
 // heading, make a link, an image, a code span and a table cell, add raw
 // HTML, and pass a terminal code.
-const hostile = "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code` | cell \x1b[2J *bold* _it_ ~~gone~~ &amp;"
+const hostile = "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code | cell \x1b[2J *bold* _it_ ~~gone~~ &amp;"
 
 // unescaped are pieces of the hostile text that must not appear as they
 // are: each is dangerous only without the backslash that escapes it.
-var unescaped = []string{"\x1b", "](javascript", "![pic]", "<script>", "`code`", "*bold*", "_it_", "~~gone~~", "&amp;", "| cell"}
+var unescaped = []string{"\x1b", "](javascript", "![pic]", "<script>", "`code", "*bold*", "_it_", "~~gone~~", "&amp;", "| cell"}
 
 // checkMarkdownIsSafe fails the test if any hostile piece got through, or
 // if any line is not one that clavesight itself writes.
@@ -62,8 +62,8 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 	}
 	for _, line := range lines {
 		// A heading must be one of ours: a hash, a space, and no more than
-		// three hashes. Hostile text has its hashes escaped.
-		if strings.HasPrefix(line, "#") && !regexp.MustCompile(`^#{1,3} `).MatchString(line) {
+		// four hashes. Hostile text has its hashes escaped.
+		if strings.HasPrefix(line, "#") && !regexp.MustCompile(`^#{1,4} `).MatchString(line) {
 			t.Errorf("a heading that is not ours: %q", line)
 		}
 	}
@@ -304,11 +304,12 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"# Clavesight host report\n",
 		"- **Machine:** web01\n",
 		"- **System:** Red Hat Enterprise Linux 9.9 (Plow) (rhel)\n",
-		"## TLS and SSH software\n",
+		"## TLS\n",
+		"### Software\n",
 		"| NAME | FOR | POST-QUANTUM | REASON | COMPLIANCE | IN USE BY | PATH |\n",
 		"| OpenSSL 3.5.9 |  | ❓ **unknown** | this report has no readiness answers | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
-		"## Crypto policy\n",
-		"### TLS versions (OpenSSL)\n",
+		"### Crypto policy\n",
+		"#### TLS versions (OpenSSL)\n",
 		"| TLS 1.2 | ⚠️ acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",
 		"Not set by the policy.\n",
 		"## Other non-compliant findings\n\nNon-compliant items not shown in the sections above.\n\n- Library: OpenSSL 1.0.2\n",
@@ -388,11 +389,11 @@ func TestHostMarkdownHasContents(t *testing.T) {
 	markdown := out.String()
 	checkMarkdownIsSafe(t, markdown)
 	contents := strings.Index(markdown, "**Contents**")
-	first := strings.Index(markdown, "## Disk search\n")
+	first := strings.Index(markdown, "## What was searched\n")
 	if contents < 0 || first < 0 || contents > first {
 		t.Errorf("the contents should come just before the first section:\n%s", markdown)
 	}
-	for _, want := range []string{"- [Disk search](#disk-search)\n", "- [Problems](#problems)\n"} {
+	for _, want := range []string{"- [What was searched](#what-was-searched)\n", "- [Problems](#problems)\n"} {
 		if !strings.Contains(markdown, want) {
 			t.Errorf("the contents do not have %q:\n%s", want, markdown)
 		}

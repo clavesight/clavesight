@@ -43,7 +43,12 @@ import (
 
 // answerOrder sorts the rows best first, as every report lists the best
 // first (the user's choice, 2026-12-11).
-var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3}
+var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3, noEffect: 4}
+
+// noEffect is the answer of a row that is not a part of the answer: a setting
+// read and found to hold nothing back (subject.ExtraRow). It sorts last, so
+// the rows that do something come first.
+const noEffect = "no effect seen"
 
 // policyOrder sorts a COMPLIANCE cell best first: recommended, acceptable,
 // non-compliant, unclassified, then not assessed.
@@ -57,14 +62,31 @@ func policyOrder(cell string) int {
 	return 4
 }
 
-// writeCryptographyFound writes the table, then what is known about the
-// programs running during the scan.
-//
-// It returns the rows of the libraries not counted in the answers, which
-// writeOtherLibraries writes as a section of their own near the end.
-func writeCryptographyFound(text *document, report *hostreport.Report) [][]string {
-	heading(text, "TLS AND SSH SOFTWARE")
-	explain(text, "The software on this machine that makes TLS or SSH connections: whether each can use post-quantum key exchange, and whether it meets the policy.")
+// softwareRow is one row of the software tables.
+type softwareRow struct {
+	answer string
+	group  int // which table: an index into stackGroups
+	cells  []string
+	key    string // subject.RowKey: what the row is and its file
+}
+
+// software is the TLS and SSH software found, gathered once and written in
+// two places: the TLS section and the SSH section.
+type software struct {
+	rows []softwareRow
+	// others are the libraries not counted in the answers (NAME, WHAT IT IS,
+	// COMPLIANCE, PATH), which writeOtherLibraries writes as a section of their
+	// own near the end.
+	others [][]string
+	// wroteInUse is set once the note on the IN USE BY column is written,
+	// at the top of the first section that has software. wroteNotes is set
+	// once the libraries updated on disk (writeReplaced) and the container
+	// images are written, which is after that section's tables.
+	wroteInUse, wroteNotes bool
+}
+
+// gatherSoftware collects the rows of the software tables, best first.
+func gatherSoftware(text *document, report *hostreport.Report) *software {
 
 	// Files no package owns: installed by hand or by other software, so
 	// not updated with the system. Said in the PATH column, with one line
@@ -99,12 +121,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		return notAssessed("")
 	}
 
-	type row struct {
-		answer string
-		group  int // which table: an index into stackGroups
-		cells  []string
-	}
-	rows := []row{}
+	rows := []softwareRow{}
 	others := [][]string{} // the libraries not counted: NAME, WHAT IT IS, POLICY, PATH
 
 	// The stacks counted in the TLS and SSH answers. The machine's own
@@ -119,8 +136,34 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			}
 		}
 		for _, part := range hostreport.GroupParts(shown) {
-			rows = append(rows, row{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
-				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
+			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
+				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])},
+				subject.RowKey(part.What, part.Path)})
+		}
+	}
+
+	// Rows that are not parts of the answer: settings read that hold nothing
+	// back. They are in their kind's table, after the rows that do something.
+	for _, host := range text.subjects.Hosts {
+		if extra, ok := host.(subject.Extra); ok {
+			for _, row := range extra.ExtraRows(report) {
+				group := stackGroupOf(hostreport.PQPart{Protocol: "TLS", Kind: row.Kind})
+				rows = append(rows, softwareRow{noEffect, group, []string{row.Name, "TLS", noEffect, capitalReason(row.Reason),
+					classification(row.Path), "", pathText(row.Path)}, subject.RowKey(row.Name, row.Path)})
+			}
+		}
+	}
+
+	// What the policy finds in a row is said in its reason.
+	for _, host := range text.subjects.Hosts {
+		if policied, ok := host.(subject.Policied); ok {
+			for key, reason := range policied.PolicyReasons(report, orNotJudged(v)) {
+				for i := range rows {
+					if rows[i].key == key {
+						rows[i].cells[3] = addBeforeFix(rows[i].cells[3], reason)
+					}
+				}
+			}
 		}
 	}
 
@@ -129,8 +172,8 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	for _, finder := range text.subjects.Finders {
 		if unanswered, ok := finder.(subject.Unanswered); ok {
 			for _, l := range unanswered.Unanswered(report) {
-				rows = append(rows, row{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
-					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}})
+				rows = append(rows, softwareRow{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
+					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}, ""})
 			}
 		}
 	}
@@ -151,9 +194,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 	}
 
-	if len(rows) == 0 {
-		note(text, "(none found)")
-	}
 	// One table for each kind of software, each best first: by the answer,
 	// then by the policy's verdict. A reader looks for one thing at a time
 	// ("is SSH ready?"), and libraries, programs and settings answer for
@@ -168,16 +208,29 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 		return policyOrder(rows[i].cells[4]) < policyOrder(rows[j].cells[4])
 	})
+	return &software{rows: rows, others: others}
+}
+
+// write writes the tables of one section: the TLS tables, or the SSH one.
+// It writes nothing, not even a heading, if the section has no software.
+func (sw *software) write(text *document, report *hostreport.Report, section subject.Section) {
 	names := []string{"NAME", "FOR", "POST-QUANTUM", "REASON", verdictColumn, "IN USE BY", "PATH"}
 	// In plain text the details are given where something is to be
 	// done. A ready item is one line.
 	ready := plainVerdicts(answerText(hostreport.ReadyYes)) // as a plain cell reads
-	written := 0
+	// A row is in the SSH section if it is about SSH, and in the TLS section
+	// otherwise. Both sections have the same tables, by kind.
+	mine := func(r softwareRow) bool { return (r.cells[1] == "SSH") == (section == subject.SectionSSH) }
+	written, any := 0, false
 	for group, title := range stackGroups {
-		table, readyCount := [][]string{}, 0
-		for _, r := range rows {
-			if r.group == group {
+		table, readyCount, answered := [][]string{}, 0, 0
+		columns := names
+		for _, r := range sw.rows {
+			if r.group == group && mine(r) {
 				table = append(table, r.cells)
+				if r.answer != noEffect {
+					answered++
+				}
 				if r.answer == hostreport.ReadyYes {
 					readyCount++
 				}
@@ -186,27 +239,107 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		if len(table) == 0 {
 			continue
 		}
+		if group == settingGroup {
+			// A setting is not in use or classified by the policy, so its
+			// table leaves out those two columns.
+			columns, table = withoutColumns(names, 4, 5), withoutColumnsIn(table, 4, 5)
+		}
+		if !any {
+			any = true
+			heading(text, "SOFTWARE")
+			explain(text, softwareSentence(section))
+			if !sw.wroteInUse {
+				sw.wroteInUse = true
+				writeInUseNote(text, report)
+			}
+			if slices.ContainsFunc(sw.rows, func(r softwareRow) bool {
+				return mine(r) && strings.HasSuffix(r.cells[6], notFromPackageMark)
+			}) {
+				notFromPackageNote(text)
+			}
+		}
 		if written > 0 && !text.html && !text.markdown {
 			fmt.Fprintln(text) // a blank line between the tables, in plain text
 		}
 		written++
-		subheading(text, fmt.Sprintf("%s (%d of %d ready)", title, readyCount, len(table)))
-		briefTable(text, 2, names, table, func(row []string) bool { return row[2] == ready })
-	}
-	if slices.ContainsFunc(rows, func(r row) bool { return strings.HasSuffix(r.cells[6], notFromPackageMark) }) {
-		note(text, notFromPackageLine)
-	}
-	writeRunning(text, report.Running, report.DiskSearch)
-	if r := report.PQReadiness; r != nil && len(r.Images) > 0 {
-		fmt.Fprintln(text) // a blank line between the parts, in plain text
-		label(text, 2, "Container images, each on its own:")
-		rows := [][]string{{"TLS", "SSH", "IMAGE"}}
-		for _, image := range r.Images {
-			rows = append(rows, []string{image.TLS, image.SSH, image.Name})
+		subheading(text, tableTitle(group, title, readyCount, answered, len(table)-answered))
+		// What a table is about is said above it, before it is read.
+		switch group {
+		case runtimeGroup:
+			note(text, "Each runtime's own settings, trust store and security providers are in Platforms.")
+		case settingGroup:
+			note(text, "Every setting read from the configuration of an installed service. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
 		}
-		headedTable(text, 4, rows)
+		briefTable(text, 2, columns, table, func(row []string) bool { return row[2] == ready })
 	}
-	return others
+	if !any {
+		return
+	}
+	if sw.wroteNotes {
+		return
+	}
+	sw.wroteNotes = true
+	writeReplaced(text, report)
+}
+
+// softwareSentence says what the software tables of a section show. It also
+// says what they leave out: the answer is about key exchange, and what proves
+// who a server is (a certificate, a host key) is judged elsewhere.
+func softwareSentence(section subject.Section) string {
+	const answer = "Whether each can use post-quantum key exchange, and whether it meets the policy. "
+	if section == subject.SectionSSH {
+		return answer + "Host keys, which prove who the server is, are under SERVER SETTINGS."
+	}
+	return answer + "Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS."
+}
+
+// addBeforeFix adds a sentence to a reason, before the "To fix:" part if it
+// has one, so that the advice stays last.
+func addBeforeFix(reason, sentence string) string {
+	if before, fix, found := strings.Cut(reason, ". To fix: "); found {
+		return before + ". " + sentence + " To fix: " + fix
+	}
+	return reason + " " + sentence
+}
+
+// tableTitle is a table's heading with how many of its rows are ready, out
+// of those that have an answer, and how many more are only listed. A setting
+// is never ready: it holds post-quantum key exchange back or it does not, so
+// the Settings table counts those that do.
+func tableTitle(group int, title string, ready, answered, listed int) string {
+	switch {
+	case group == settingGroup && listed == 0:
+		return fmt.Sprintf("%s (%d holding back post-quantum key exchange)", title, answered)
+	case group == settingGroup && answered == 0:
+		return fmt.Sprintf("%s (%d with no effect seen)", title, listed)
+	case group == settingGroup:
+		return fmt.Sprintf("%s (%d holding back post-quantum key exchange, %d with no effect seen)", title, answered, listed)
+	case listed == 0:
+		return fmt.Sprintf("%s (%d of %d ready)", title, ready, answered)
+	case answered == 0:
+		return fmt.Sprintf("%s (%d with no post-quantum effect seen)", title, listed)
+	}
+	return fmt.Sprintf("%s (%d of %d ready, %d more with no post-quantum effect seen)", title, ready, answered, listed)
+}
+
+// withoutColumns is names without the columns at the given indexes.
+func withoutColumns(names []string, drop ...int) []string {
+	kept := []string{}
+	for i, name := range names {
+		if !slices.Contains(drop, i) {
+			kept = append(kept, name)
+		}
+	}
+	return kept
+}
+
+// withoutColumnsIn is withoutColumns for every row of a table.
+func withoutColumnsIn(rows [][]string, drop ...int) [][]string {
+	kept := make([][]string, len(rows))
+	for i, row := range rows {
+		kept[i] = withoutColumns(row, drop...)
+	}
+	return kept
 }
 
 // capitalReason gives a reason a capital first letter, as a sentence has. A
@@ -232,24 +365,32 @@ func capitalise(text string) string {
 	return string(unicode.ToUpper(first)) + text[size:]
 }
 
-// stackGroups are the tables of the TLS AND SSH SOFTWARE section, in
-// order. The last holds rows with no protocol or kind (a report saved before
-// the readiness answers existed).
-var stackGroups = []string{"TLS libraries", "TLS programs and runtimes", "TLS services", "TLS settings", "SSH software", "Other software"}
+// stackGroups are the tables of the software, in order: libraries first, then
+// the programs that bring their own cryptography, and on to what is set up
+// above them. The TLS and SSH sections each draw those that have rows. The
+// last holds rows with no protocol or kind (a report saved before the
+// readiness answers existed), which the TLS section shows.
+var stackGroups = []string{"Libraries", "Programs", "Runtimes", "Services", "Settings", "Other software"}
 
-// stackGroupOf says which table a part belongs in: every SSH part together,
-// and the TLS parts by their kind.
+// The tables in stackGroups that are written differently.
+const (
+	runtimeGroup = 2
+)
+
+// settingGroup is the index of the Settings table in stackGroups.
+const settingGroup = 4
+
+// stackGroupOf says which table a part belongs in, by its kind.
 func stackGroupOf(part hostreport.PQPart) int {
-	if part.Protocol == "SSH" {
-		return 4
-	}
 	switch part.Kind {
 	case hostreport.KindProgram:
 		return 1
+	case hostreport.KindRuntime:
+		return runtimeGroup
 	case hostreport.KindService:
-		return 2
-	case hostreport.KindSetting:
 		return 3
+	case hostreport.KindSetting:
+		return settingGroup
 	}
 	return 0
 }
@@ -263,6 +404,14 @@ const (
 	notFromPackageMark = " (not from a package)"
 	notFromPackageLine = "Note: where \"(not from a package)\" is shown after a path, that file was not installed by the system's package manager, so system updates will not change it. It may have come with another program or from another installer (such as pip or a vendor's setup program), or been installed manually."
 )
+
+// notFromPackageNote explains the mark under the table. A web page explains it
+// beside each mark instead, behind a "?" button (help.go).
+func notFromPackageNote(text *document) {
+	if !text.html {
+		note(text, notFromPackageLine)
+	}
+}
 
 // markIf gives notFromPackageMark when the file is not from a package.
 func markIf(notFromPackage bool) string {
@@ -287,29 +436,32 @@ func writeOtherLibraries(text *document, others [][]string) {
 	sort.SliceStable(others, func(i, j int) bool { return policyOrder(others[i][2]) < policyOrder(others[j][2]) })
 	headedTable(text, 2, append([][]string{{"NAME", "WHAT IT IS", verdictColumn, "PATH"}}, others...))
 	if slices.ContainsFunc(others, func(cells []string) bool { return strings.HasSuffix(cells[3], notFromPackageMark) }) {
-		note(text, notFromPackageLine)
+		notFromPackageNote(text)
 	}
 }
 
 // usedByText is the IN USE BY cell of one part: the programs running it
 // (and the ports they listen on), or for a library nothing was running,
-// the installed software that does. "no installed software found that does"
+// the installed software that links to it. "no installed software was found that links to it"
 // is said only when the whole disk was searched for programs. After a scan
 // that could not see every program it says "seen", as it may be in use where
 // the scan could not look.
 func usedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
 	running, search := report.Running, report.DiskSearch
+	// Clavesight's own phrases start with a capital, as a sentence does; a
+	// list of programs (below) is not capitalised, as their names are not
+	// ours to change.
 	switch part.Use {
 	case hostreport.UseLinked:
-		return running.NoUser() + "; installed software that does: " + linkedByText(text, report, part)
+		return capitalise(running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, report, part))
 	case hostreport.UseNotSeen:
 		if !isLibraryPart(part) {
-			return running.Idle() // a program, a folder or settings
+			return capitalise(running.Idle()) // a program, a folder or settings
 		}
 		if search != nil && search.WholeDisk && search.LinkFiles > 0 {
-			return running.NoUser() + "; no installed software found that does"
+			return capitalise(running.NoUser() + hostreport.NoLinkedPhrase)
 		}
-		return running.NoUser()
+		return capitalise(running.NoUser() + hostreport.PartlySearchedPhrase)
 	}
 	return runningByText(text, report, part)
 }
@@ -448,40 +600,87 @@ func isLibraryPart(part hostreport.PQPart) bool {
 	return strings.Contains(name, ".so") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, ".dylib")
 }
 
-// writeRunning says how complete the IN USE BY column is, and lists the
-// libraries updated on disk whose old copy is still running.
-func writeRunning(text *document, running *hostreport.RunningPrograms, search *hostreport.DiskSearch) {
+// containerImagesSentence says what the reader wants to know about the
+// libraries inside container images, which are rows of the software tables
+// like the others.
+const containerImagesSentence = "Libraries inside container images are marked with their image in the PATH column, and always count."
+
+// writeInUseNote says, at the top of the software, how complete the IN USE BY
+// column of its tables is, and that libraries in container images count.
+func writeInUseNote(text *document, report *hostreport.Report) {
+	images := len(report.ContainerFolders) > 0
+	running := report.Running
 	if running == nil {
+		if images {
+			note(text, "Note: "+strings.ToLower(containerImagesSentence[:1])+containerImagesSentence[1:])
+		}
 		return
 	}
 	// Seen counts the processes that could be looked into; Hidden those
 	// that could not (they need root or administrator rights).
 	total := running.Seen + running.Hidden
+	more := ""
+	if images {
+		more = " " + containerImagesSentence
+	}
 	if running.Complete {
-		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running at the time of the scan. "+
-			"TLS software that no process was using is still listed, but is left out of the overall answer at the top of the report, "+
-			"unless no TLS software was in use at all, or programs on the disk need it (\"installed software that does\"): "+
-			"they can be started at any time. The same applies to SSH software.",
-			wording.Count(total, "process")))
+		note(text, fmt.Sprintf("Note: the IN USE BY column covers all %s that were running during the scan. "+
+			"Software that nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count towards the overall answer at the top of the report. "+
+			"The exception is software that programs on the disk need (\"installed software links to it\"): they can start at any time, so it counts.%s",
+			wording.Count(total, "process"), more))
 	} else {
-		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running at the time of the scan. "+
-			"Clavesight could not look into the other %d because it was not run as root or administrator. "+
-			"Without them, it cannot tell which software is unused, and to be safe, everything listed counts in the overall answer at the top of the report. "+
-			"Scan as root or administrator to see every process.",
-			running.Seen, wording.Count(total, "process"), running.Hidden))
+		note(text, fmt.Sprintf("Note: the IN USE BY column covers only %d of the %s that were running during the scan. "+
+			"Clavesight could not look into the other %d, because it was not run as root or administrator, so it cannot tell which software is unused. "+
+			"To be safe, all the software listed counts towards the overall answer at the top of the report. "+
+			"Scan as root or administrator to see every process.%s",
+			running.Seen, wording.Count(total, "process"), running.Hidden, more))
 	}
 	if running.Containers > 0 {
-		note(text, fmt.Sprintf("%s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "process"), wording.Were(running.Containers)))
+		note(text, fmt.Sprintf("Note: %s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "process"), wording.Were(running.Containers)))
 	}
-	if len(running.Replaced) > 0 {
+}
+
+// writeReplaced lists the libraries updated on disk whose old copy is still
+// running, except those that already have a row of their own in the
+// software tables.
+func writeReplaced(text *document, report *hostreport.Report) {
+	if report.Running == nil {
+		return
+	}
+	if replaced := replacedWithoutRow(report); len(replaced) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
 		label(text, 2, "Updated on disk but still running the old copy (restart these):")
 		rows := [][]string{}
-		for _, library := range running.Replaced {
+		for _, library := range replaced {
 			rows = append(rows, []string{library.Path, popupList(text, wording.Count(len(library.Programs), "program"), library.Programs, false, strings.Join(library.Programs, ", "))})
 		}
 		namedTable(text, 4, []string{"LIBRARY", "STILL USED BY"}, rows)
 	}
+}
+
+// replacedWithoutRow returns the libraries updated on disk but still running
+// in their old copy, leaving out those with a row of their own ("old OpenSSL
+// 3.5.9 still running"), which says the same and more. What is left is a
+// library no finder names, and every library in a report saved before the
+// readiness answers existed.
+func replacedWithoutRow(report *hostreport.Report) []hostreport.ReplacedLibrary {
+	left := []hostreport.ReplacedLibrary{}
+	for _, library := range report.Running.Replaced {
+		if !hasRow(report, library.Path) {
+			left = append(left, library)
+		}
+	}
+	return left
+}
+
+// hasRow says whether the readiness answers hold a part for the file.
+func hasRow(report *hostreport.Report, path string) bool {
+	if report.PQReadiness == nil {
+		return false
+	}
+	return slices.ContainsFunc(report.PQReadiness.Parts, func(part hostreport.PQPart) bool {
+		return part.Path == path
+	})
 }
 
 // tabledSubjects are the finders and host subjects whose items are rows of

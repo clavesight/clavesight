@@ -28,15 +28,16 @@ clavesight report --name web01 --format html > web01.html
 
 For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).
 
-Look for the **TLS and SSH software** section. It lists each library and program
-that makes TLS (the encryption behind HTTPS) or SSH connections, in a table for
-each kind (libraries, programs, services, settings, SSH), best first:
+Look for **Software** in the **TLS** section and the **SSH** section. They list
+each library and program that makes TLS (the encryption behind HTTPS) or SSH
+connections, in a table for each kind (libraries, programs, runtimes such as
+Java, services, settings), best first:
 
 | Name | Post-quantum | Reason | In use by |
 | --- | --- | --- | --- |
 | OpenSSL 3.5.10 | ready | Supports ML-KEM | code, gnome-calendar, and others |
-| BoringSSL in chrome | ready | Supports ML-KEM | not seen running |
-| Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | not seen running |
+| BoringSSL in chrome | ready | Supports ML-KEM | Not seen running |
+| Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | Not seen running |
 
 In the web page, a "?" beside a reason explains it. The full tables also show what each is for, the policy's verdict and where the
 file is.
@@ -365,7 +366,7 @@ which slows the scan.
 - **A renamed ("shaded") library** in a Java archive is found only if it keeps
   its original package path.
 - **A Java archive with far more packed inside it than its own size** is read
-  only in part, and counted under "Not readable" in DISK SEARCH. Clavesight
+  only in part, and counted under "Not readable" in WHAT WAS SEARCHED. Clavesight
   unpacks at most 16 times an archive's size (plus 4 MB) from it, so that a
   file made to unpack to gigabytes cannot hold up the scan. Ordinary archives
   unpack to little more than their own size.
