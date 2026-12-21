@@ -26,6 +26,13 @@ type Process struct {
 	Application string
 	Home        string
 
+	// JavaName is what a person would call a Java program ("Apache Kafka",
+	// "payroll-service"), for every Java program, not only the servers
+	// Application knows; JavaNameFrom says where it came from (the
+	// NameFrom... constants of the running package) and JavaPath is the file
+	// or folder that gave it. "" if the program is not Java.
+	JavaName, JavaNameFrom, JavaPath string
+
 	// Ports are the TCP ports it listens on for other machines (not those
 	// listening only on 127.0.0.1 or ::1).
 	Ports []int

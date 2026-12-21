@@ -43,6 +43,7 @@ var (
 )
 
 var _ subject.Referring = InstallationFinder{}
+var _ subject.Extra = InstallationFinder{}
 
 // MachineRefs says a machine depends on these components (subject.Referring).
 func (InstallationFinder) MachineRefs() []subject.MachineRef {
@@ -558,3 +559,66 @@ func policyWord(follows scalar.Tri) string {
 
 // Section says where in the host report the part is drawn (see subject.Sectioned).
 func (InstallationFinder) Section() subject.Section { return subject.SectionPlatforms }
+
+// ExtraRows gives a row for each Java program that was running: a program
+// has the answer of the Java installation it runs on, which is in the
+// Runtimes table and already counts, so the program's row shows that answer
+// and is not counted again (subject.Extra). Programs that listen are in the
+// Services table too.
+func (f InstallationFinder) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
+	if report.Running == nil {
+		return nil
+	}
+	answers := map[string]hostreport.PQPart{}
+	for _, part := range f.Stacks(report) {
+		answers[part.File] = part.PQPart
+	}
+	rows := []subject.ExtraRow{}
+	for _, program := range report.Running.JavaPrograms {
+		row := subject.ExtraRow{Kind: hostreport.KindProgram, Path: program.Path, Use: javaProgramUse(program)}
+		if installation, found := answers[program.Installation]; found {
+			row.Name = "Java program " + program.Name + " (on " + installation.What + ")"
+			row.Ready = installation.PostQuantum
+			row.Reason = "Runs on " + installation.What + ", so its post-quantum answer is that Java's (see Runtimes), and is not counted again. " + nameSource(program)
+		} else {
+			row.Name = "Java program " + program.Name
+			row.Ready = hostreport.ReadyUnknown
+			row.Reason = "The Java installation it runs on was not found, so its answer is not known. " + nameSource(program)
+		}
+		if row.Path == "" {
+			row.Path = program.Installation
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// javaProgramUse is the IN USE BY cell of a Java program: that it was
+// running, and the ports it listens on.
+func javaProgramUse(program hostreport.JavaProgram) string {
+	use := "Running"
+	if len(program.Ports) > 0 {
+		ports := []string{}
+		for _, port := range program.Ports {
+			ports = append(ports, strconv.Itoa(port))
+		}
+		use += ", listening on " + strings.Join(ports, ", ")
+	}
+	return use
+}
+
+// nameSource says where a program's name came from, so that a reader can
+// judge it.
+func nameSource(program hostreport.JavaProgram) string {
+	switch program.NameFrom {
+	case "known server":
+		return "Clavesight recognises it as " + program.Name + " from how it was started."
+	case "jar manifest":
+		return "The name is from the manifest of its jar."
+	case "jar file name":
+		return "The name is from the file name of its jar."
+	case "main class":
+		return "The name is the class it starts from."
+	}
+	return ""
+}

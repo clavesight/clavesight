@@ -22,6 +22,29 @@ type RunningPrograms struct {
 	// Replaced lists cryptography libraries replaced on disk that programs
 	// still run the old copy of.
 	Replaced []ReplacedLibrary `json:"replaced"`
+
+	// JavaPrograms are the Java programs that were running, each named as a
+	// person would (see running.nameJavaProgram) and the Java installation
+	// it ran on. Several processes of one program are one entry.
+	JavaPrograms []JavaProgram `json:"java_programs"`
+}
+
+// JavaProgram is a Java program that was running.
+type JavaProgram struct {
+	// Name is what the program is called ("Apache Kafka"), NameFrom where
+	// that came from ("known server", "jar manifest", "jar file name" or
+	// "main class"), and Path the file or folder that gave it: the jar, or a
+	// server's home folder. Path may be "".
+	Name     string `json:"name"`
+	NameFrom string `json:"name_from"`
+	Path     string `json:"path,omitempty"`
+	// Installation is the Java installation (folder) it ran on, "" if that
+	// is not one the scan found. Its answer is the program's.
+	Installation string `json:"installation,omitempty"`
+	// Ports are the TCP ports it listens on, and Processes how many
+	// processes of it ran.
+	Ports     []int `json:"ports"`
+	Processes int   `json:"processes"`
 }
 
 // Idle says in words that something was not found running: "not running"

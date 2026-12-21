@@ -43,12 +43,17 @@ import (
 
 // answerOrder sorts the rows best first, as every report lists the best
 // first (the user's choice, 2026-12-11).
-var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3, noEffect: 4}
+var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3, noEffect: 4, sharesAnswer: 4}
 
 // noEffect is the answer of a row that is not a part of the answer: a setting
 // read and found to hold nothing back (subject.ExtraRow). It sorts last, so
 // the rows that do something come first.
 const noEffect = "no effect seen"
+
+// sharesAnswer is the answer of a row that has another row's answer (a Java
+// program has that of the Java it runs on): shown, but not counted again. It
+// sorts with noEffect, after the rows that have an answer of their own.
+const sharesAnswer = "shares another row's answer"
 
 // policyOrder sorts a COMPLIANCE cell best first: recommended, acceptable,
 // non-compliant, unclassified, then not assessed.
@@ -143,13 +148,26 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 	}
 
 	// Rows that are not parts of the answer: settings read that hold nothing
-	// back. They are in their kind's table, after the rows that do something.
+	// back, and programs that have their runtime's answer. They are in their
+	// kind's table, after the rows that do something.
+	extras := []any{}
 	for _, host := range text.subjects.Hosts {
-		if extra, ok := host.(subject.Extra); ok {
+		extras = append(extras, host)
+	}
+	for _, finder := range text.subjects.Finders {
+		extras = append(extras, finder)
+	}
+	for _, source := range extras {
+		if extra, ok := source.(subject.Extra); ok {
 			for _, row := range extra.ExtraRows(report) {
 				group := stackGroupOf(hostreport.PQPart{Protocol: "TLS", Kind: row.Kind})
-				rows = append(rows, softwareRow{noEffect, group, []string{row.Name, "TLS", noEffect, capitalReason(row.Reason),
-					classification(row.Path), "", pathText(row.Path)}, subject.RowKey(row.Name, row.Path)})
+				answer, shown, verdict := noEffect, noEffect, classification(row.Path)
+				if row.Ready != "" {
+					// The runtime's row has the verdict, and says it once.
+					answer, shown, verdict = sharesAnswer, answerText(row.Ready), ""
+				}
+				rows = append(rows, softwareRow{answer, group, []string{row.Name, "TLS", shown, capitalReason(row.Reason),
+					verdict, row.Use, pathText(row.Path)}, subject.RowKey(row.Name, row.Path)})
 			}
 		}
 	}
@@ -223,12 +241,16 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	mine := func(r softwareRow) bool { return (r.cells[1] == "SSH") == (section == subject.SectionSSH) }
 	written, any := 0, false
 	for group, title := range stackGroups {
-		table, readyCount, answered := [][]string{}, 0, 0
+		table, readyCount, answered, shared := [][]string{}, 0, 0, 0
 		columns := names
 		for _, r := range sw.rows {
 			if r.group == group && mine(r) {
 				table = append(table, r.cells)
-				if r.answer != noEffect {
+				switch r.answer {
+				case sharesAnswer:
+					shared++
+				case noEffect:
+				default:
 					answered++
 				}
 				if r.answer == hostreport.ReadyYes {
@@ -262,7 +284,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 			fmt.Fprintln(text) // a blank line between the tables, in plain text
 		}
 		written++
-		subheading(text, tableTitle(group, title, readyCount, answered, len(table)-answered))
+		subheading(text, tableTitle(group, title, readyCount, answered, len(table)-answered-shared, shared))
 		// What a table is about is said above it, before it is read.
 		switch group {
 		case runtimeGroup:
@@ -306,7 +328,20 @@ func addBeforeFix(reason, sentence string) string {
 // of those that have an answer, and how many more are only listed. A setting
 // is never ready: it holds post-quantum key exchange back or it does not, so
 // the Settings table counts those that do.
-func tableTitle(group int, title string, ready, answered, listed int) string {
+func tableTitle(group int, title string, ready, answered, listed, shared int) string {
+	heading := tableTitleCounts(group, title, ready, answered, listed)
+	if shared == 0 {
+		return heading
+	}
+	// Programs that have their runtime's answer are listed, not counted.
+	if answered == 0 && listed == 0 {
+		return fmt.Sprintf("%s (%d, answered by the Java they run on)", title, shared)
+	}
+	return strings.TrimSuffix(heading, ")") + fmt.Sprintf(", %d more, answered by the Java they run on)", shared)
+}
+
+// tableTitleCounts is tableTitle without the rows that share an answer.
+func tableTitleCounts(group int, title string, ready, answered, listed int) string {
 	switch {
 	case group == settingGroup && listed == 0:
 		return fmt.Sprintf("%s (%d holding back post-quantum key exchange)", title, answered)
