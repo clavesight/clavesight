@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -116,7 +117,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 		for _, part := range hostreport.GroupParts(shown) {
 			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
-				classification(part.Path), usedByText(part.PQPart, report.Running, report.DiskSearch), placeText(part) + markIf(notFromPackage[part.Path])}})
+				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
 
@@ -228,10 +229,11 @@ func writeOtherLibraries(text *document, others [][]string) {
 // is said only when the whole disk was searched for programs. After a scan
 // that could not see every program it says "seen", as it may be in use where
 // the scan could not look.
-func usedByText(part hostreport.PQPart, running *hostreport.RunningPrograms, search *hostreport.DiskSearch) string {
+func usedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
+	running, search := report.Running, report.DiskSearch
 	switch part.Use {
 	case hostreport.UseLinked:
-		return running.NoUser() + "; installed software that does: " + part.UsedBy
+		return running.NoUser() + "; installed software that does: " + linkedByText(text, report, part)
 	case hostreport.UseNotSeen:
 		if !isLibraryPart(part) {
 			return running.Idle() // a program, a folder or settings
@@ -241,7 +243,111 @@ func usedByText(part hostreport.PQPart, running *hostreport.RunningPrograms, sea
 		}
 		return running.NoUser()
 	}
-	return part.UsedBy
+	return runningByText(text, report, part)
+}
+
+// runningByText is the IN USE BY cell of a part that programs were running.
+// The part's own UsedBy is cut short ("nginx, sshd and 21 more; listening on
+// 25, 443, 993, ..."); a web page names a long list of programs, and a long
+// list of ports, in full, each behind a button. Other formats keep the
+// short form.
+func runningByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
+	if !text.html || part.UsedBy == "" {
+		return part.UsedBy
+	}
+	var use hostreport.FileUse
+	if facts := report.ReadinessFacts; facts != nil {
+		for _, file := range facts.Files {
+			if file.Path == part.Path {
+				use = file
+			}
+		}
+	}
+	if running := report.Running; running != nil && len(use.Programs) == 0 {
+		for _, library := range running.Replaced {
+			if library.Path == part.Path {
+				use = hostreport.FileUse{Path: library.Path, Programs: library.Programs, Ports: library.Ports, UDPPorts: library.UDPPorts}
+			}
+		}
+	}
+	names := uniqueSorted(use.Programs)
+	programs, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
+	items := portItems(use)
+	// A long list of each is one button with both lists in it.
+	if len(names) > popupMin && len(items) > maxPorts && hasPorts {
+		both := append([]string{popupHead + "Programs:"}, names...)
+		both = append(both, popupHead+"Listening on:")
+		both = append(both, items...)
+		return popupList(text, wording.Count(len(names), "program")+", "+wording.Count(len(items), "port"), both, true, "")
+	}
+	if list := popupList(text, wording.Count(len(names), "program"), names, false, ""); list != "" {
+		programs = list
+	}
+	if !hasPorts {
+		return programs
+	}
+	return programs + "; listening on " + portsText(text, items, ports)
+}
+
+// maxPorts is how many ports the saved text gives before "...".
+const maxPorts = 8
+
+// portItems are the ports a program listens on, the TCP ports in order and
+// then the UDP ones ("UDP 500").
+func portItems(use hostreport.FileUse) []string {
+	items := []string{}
+	for _, port := range sortedInts(use.Ports) {
+		items = append(items, strconv.Itoa(port))
+	}
+	for _, port := range sortedInts(use.UDPPorts) {
+		items = append(items, "UDP "+strconv.Itoa(port))
+	}
+	return items
+}
+
+// portsText is the ports a program listens on. The saved text gives the
+// first eight, then "..."; if there are more a web page has all of them
+// behind a button.
+func portsText(text *document, items []string, saved string) string {
+	if len(items) <= maxPorts {
+		return saved
+	}
+	return popupList(text, wording.Count(len(items), "port"), items, false, saved)
+}
+
+// sortedInts is the numbers without repeats, in order.
+func sortedInts(numbers []int) []int {
+	sorted := slices.Clone(numbers)
+	slices.Sort(sorted)
+	return slices.Compact(sorted)
+}
+
+// uniqueSorted is the names without repeats, in order.
+func uniqueSorted(names []string) []string {
+	unique := slices.Clone(names)
+	sort.Strings(unique)
+	return slices.Compact(unique)
+}
+
+// linkedByText names the installed software that needs a library. The
+// part's own UsedBy has only the first few ("curl, wget and 40 more"); a
+// web page shows those with a button that opens every name.
+func linkedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
+	names := []string{}
+	for _, library := range report.Libraries {
+		if library.Path != part.Path {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, path := range library.LinkedBy {
+			if name := filepath.Base(path); !seen[name] {
+				seen[name] = true
+				names = append(names, name)
+			}
+		}
+	}
+	sort.Strings(names)
+	return popupList(text, wording.Count(len(names), "program"), names, false, part.UsedBy)
 }
 
 // isLibraryPart says whether a part is a library file, which programs can
@@ -281,7 +387,7 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 		label(text, 2, "Updated on disk but still running the old copy (restart these):")
 		rows := [][]string{}
 		for _, library := range running.Replaced {
-			rows = append(rows, []string{library.Path, strings.Join(library.Programs, ", ")})
+			rows = append(rows, []string{library.Path, popupList(text, wording.Count(len(library.Programs), "program"), library.Programs, false, strings.Join(library.Programs, ", "))})
 		}
 		namedTable(text, 4, []string{"LIBRARY", "STILL USED BY"}, rows)
 	}

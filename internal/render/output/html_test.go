@@ -24,22 +24,28 @@ import (
 var (
 	allowedElements = map[string]bool{
 		"html": true, "head": true, "meta": true, "title": true, "style": true, "body": true,
-		"h1": true, "h2": true, "h3": true, "p": true, "strong": true, "ul": true, "li": true,
+		"h1": true, "h2": true, "h3": true, "h4": true, "p": true, "strong": true, "ul": true, "li": true,
 		"table": true, "thead": true, "tbody": true, "tr": true, "th": true, "td": true, "span": true,
 		"nav": true, "a": true, // the host report's table of contents
 		"wbr": true, // where a path in a table may wrap
+		// Sections that fold away, and lists that open in a popover.
+		"script": true, "details": true, "summary": true, "div": true, "button": true, "label": true, "input": true,
 	}
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
 		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
-		"h1": {"id"}, // the reports of a combined page
+		"h1":      {"id"}, // the reports of a combined page
+		"details": {"class", "name", "open"}, "div": {"class", "id", "popover"},
+		"button": {"type", "class", "popovertarget", "popovertargetaction", "aria-label", "title"},
+		"input":  {"type", "id"},
 	}
 	allowedClasses = map[string]bool{
 		"label": true, "note": true, "details": true,
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true,
+		"section":  true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		// The reference at the start of each row of a list or table, coloured
 		// by level in a list of findings.
 		"list": true, "ref": true, "ref mark-good": true, "ref mark-fair": true, "ref mark-bad": true,
@@ -48,6 +54,9 @@ var (
 	// contents) or a report of the same page (a combined page), and their
 	// ids are only ever a number.
 	ownSection = regexp.MustCompile(`^(section|part)-[0-9]+$`)
+	// The popover of a long list, the button that opens it, and the box
+	// that opens every section.
+	ownList = regexp.MustCompile(`^(list-[0-9]+|showall)$`)
 )
 
 // checkHTMLIsSafe fails the test if the page holds anything clavesight did
@@ -81,7 +90,10 @@ func checkHTMLIsSafe(t *testing.T, page string) string {
 				if attribute.Key == "href" && !(strings.HasPrefix(attribute.Val, "#") && ownSection.MatchString(attribute.Val[1:])) {
 					t.Errorf("a link that is not to one of the page's sections: %q", attribute.Val)
 				}
-				if attribute.Key == "id" && !ownSection.MatchString(attribute.Val) {
+				if attribute.Key == "popovertarget" && !ownList.MatchString(attribute.Val) {
+					t.Errorf("a button for something that is not one of the page's lists: %q", attribute.Val)
+				}
+				if attribute.Key == "id" && !ownSection.MatchString(attribute.Val) && !ownList.MatchString(attribute.Val) {
 					t.Errorf("an id clavesight does not write: %q", attribute.Val)
 				}
 				if attribute.Key == "class" && !allowedClasses[attribute.Val] {
@@ -104,8 +116,12 @@ func checkHTMLIsSafe(t *testing.T, page string) string {
 	if styles != 1 {
 		t.Errorf("the page has %d <style> elements, want 1", styles)
 	}
-	if !strings.Contains(page, "Content-Security-Policy") || strings.Contains(page, "<script") {
-		t.Error("the page should forbid scripts and have none")
+	// The one script is the fixed one (html_script.go), and the page's
+	// policy allows that script by its hash and nothing else.
+	policy := "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + scriptHash + "'"
+	if !strings.Contains(page, `content="`+policy+`"`) || strings.Count(page, "<script") != 1 ||
+		!strings.Contains(page, "<script>"+pageScript+"</script>") {
+		t.Error("the page should allow its one fixed script, by hash, and have no other")
 	}
 	if strings.ContainsAny(page, "\x1b\x00") {
 		t.Error("the page contains control characters")
@@ -123,7 +139,7 @@ func TestWriteHTMLTLS(t *testing.T) {
 	for _, want := range []string{
 		"<!DOCTYPE html>", "<title>Clavesight report</title>", "<h1>Clavesight report</h1>",
 		`<tr><th scope="row">Target:</th><td>example.test port 443 (IP address 192.0.2.1)</td></tr>`,
-		"<h2>2. NON-COMPLIANT FINDINGS</h2>\n<p class=\"note\">Everything the policy classifies as non-compliant, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
+		"<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>\n<div class=\"section-body\">\n<p class=\"note\">Everything the policy classifies as non-compliant, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
 		`<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">acceptable</span></td></tr>`,
 		`<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>`,
 		`<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
@@ -218,11 +234,11 @@ func TestHostPageHasContents(t *testing.T) {
 	text := page.String()
 	checkHTMLIsSafe(t, text)
 	contents := strings.Index(text, `<nav class="contents">`)
-	first := strings.Index(text, `<h2 id="section-1">1. DISK SEARCH</h2>`)
+	first := strings.Index(text, `<summary><h2>1. DISK SEARCH</h2></summary>`)
 	if contents < 0 || first < 0 || contents > first {
 		t.Errorf("the contents should come just before the first section:\n%s", text)
 	}
-	for _, want := range []string{`<a href="#section-1">1. Disk search</a>`, `<a href="#section-2">`, `<h2 id="section-2">`} {
+	for _, want := range []string{`<a href="#section-1">1. Disk search</a>`, `<a href="#section-2">`, `<div class="section-body" id="section-2">`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page lacks %q:\n%s", want, text)
 		}
@@ -232,7 +248,7 @@ func TestHostPageHasContents(t *testing.T) {
 	if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(page.String(), "<nav") || strings.Contains(page.String(), "<h2 id=") {
+	if strings.Contains(page.String(), "<nav") || strings.Contains(page.String(), `id="section-`) {
 		t.Error("a server report should have no table of contents")
 	}
 }
@@ -324,6 +340,138 @@ func TestRowsHaveReferences(t *testing.T) {
 	for _, want := range []string{`<td class="ref">1.3.1</td>`, `<td class="ref">2.3.1</td>`, `<h2>2.3. `} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the combined page lacks %s", want)
+		}
+	}
+}
+
+// TestSectionsFoldAway checks the accordion: each section is a <details>
+// element, the sections of a report share a name so that one opens at a
+// time, the first is open (but none on a page with a table of contents),
+// and a combined page gives each report a group of its own.
+func TestSectionsFoldAway(t *testing.T) {
+	var page strings.Builder
+	if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	text := page.String()
+	checkHTMLIsSafe(t, text)
+	opens := strings.Count(text, "<details")
+	if opens < 3 || opens != strings.Count(text, "</details>") {
+		t.Errorf("%d <details> opened, %d closed", opens, strings.Count(text, "</details>"))
+	}
+	if strings.Count(text, `name="sections-1"`) != opens {
+		t.Error("the sections of one report should share a name")
+	}
+	if strings.Count(text, "<details class=\"section\" name=\"sections-1\" open>") != 1 {
+		t.Error("only the first section should start open")
+	}
+	if strings.Count(text, `id="showall"`) != 1 {
+		t.Error("there should be one Expand all box")
+	}
+
+	page.Reset()
+	if err := WriteHostHTML(list.All(), &page, &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(page.String(), " open>") {
+		t.Error("a page with a table of contents should start with every section closed")
+	}
+}
+
+// TestLongListsOpenInAPopover checks that a list over popupMin items is a
+// button and a popover in a web page, shorter ones and other formats are
+// plain, and that the numbers are given out in order.
+func TestLongListsOpenInAPopover(t *testing.T) {
+	web, plain := &document{html: true}, &document{}
+	items := []string{"a", "b", "c", "d", "e", "f", "<script>"}
+	if got := popupList(plain, "7 programs", items, false, "a, b, ..."); got != "a, b, ..." {
+		t.Errorf("plain text: %q", got)
+	}
+	if got := popupList(web, "5 programs", items[:5], false, "a, b, c, d, e"); got != "a, b, c, d, e" {
+		t.Errorf("a short list in a web page: %q", got)
+	}
+	if got := popupList(web, "1 more copy", items[:1], true, ""); got == "" {
+		t.Error("a list that is always a popup was written plain")
+	}
+	cell := htmlCell("see " + popupList(web, "7 programs", items, false, "") + " and " + popupList(web, "1 more copy", items[:1], true, ""))
+	for _, want := range []string{`popovertarget="list-` + popupHere, `<li>&lt;script&gt;</li>`, `7 programs</button>`} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the popup lacks %q:\n%s", want, cell)
+		}
+	}
+	numbered := numberPopups(cell)
+	if strings.ContainsAny(numbered, popupHere+popupSame) || !strings.Contains(numbered, `id="list-1"`) || !strings.Contains(numbered, `id="list-2"`) {
+		t.Errorf("the popups were not numbered:\n%s", numbered)
+	}
+}
+
+// TestPageScriptIsFixed checks that the script holds nothing that could
+// write scanned text into the page as markup, and that its hash is the one
+// of the Content-Security-Policy standard: SHA-256, in base64.
+func TestPageScriptIsFixed(t *testing.T) {
+	for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "fetch(", "XMLHttpRequest", "src="} {
+		if strings.Contains(pageScript, bad) {
+			t.Errorf("the script uses %s", bad)
+		}
+	}
+	if len(scriptHash) != 44 || !strings.HasSuffix(scriptHash, "=") {
+		t.Errorf("odd hash %q", scriptHash)
+	}
+}
+
+// TestRunningByIsListedInFull checks that a web page names every program
+// using a library behind a button, where the saved text stops at five
+// ("and 21 more"), and keeps the ports; other formats keep the short form.
+func TestRunningByIsListedInFull(t *testing.T) {
+	programs := []string{"d", "a", "b", "c", "e", "f", "g"}
+	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: programs}}}}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a, b, c, d, e and 2 more; listening on 25, 443"}
+
+	web := runningByText(&document{html: true}, report, part)
+	for _, want := range []string{"7 programs", "<li>g</li>", "; listening on 25, 443"} {
+		if !strings.Contains(htmlCell(web), want) {
+			t.Errorf("the cell lacks %q: %s", want, htmlCell(web))
+		}
+	}
+	if strings.Contains(htmlCell(web), "and 2 more") {
+		t.Error("the web page still says \"and 2 more\"")
+	}
+	if got := runningByText(&document{}, report, part); got != part.UsedBy {
+		t.Errorf("plain text changed: %q", got)
+	}
+}
+
+// TestManyPortsAreListedInFull checks that the ports the saved text cuts
+// off with "..." are all in the web page, behind a button.
+func TestManyPortsAreListedInFull(t *testing.T) {
+	ports := []int{25, 80, 110, 143, 443, 465, 587, 993, 995, 8080}
+	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: []string{"a"}, Ports: ports, UDPPorts: []int{500}}}}}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a; listening on 25, 80, 110, 143, 443, 465, 587, 993, ..."}
+	cell := htmlCell(runningByText(&document{html: true}, report, part))
+	for _, want := range []string{"11 ports", "<li>8080</li>", "<li>UDP 500</li>"} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the cell lacks %q: %s", want, cell)
+		}
+	}
+	if strings.Contains(cell, "...") {
+		t.Error("the web page still has \"...\"")
+	}
+}
+
+// TestProgramsAndPortsShareAPopup checks that when both lists are long they
+// are one button with two lists in it, and that the page stays safe.
+func TestProgramsAndPortsShareAPopup(t *testing.T) {
+	programs := []string{"a", "b", "c", "d", "e", "f"}
+	ports := []int{25, 80, 110, 143, 443, 465, 587, 993, 995}
+	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: programs, Ports: ports}}}}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a, b, c, d, e and 1 more; listening on 25, 80, 110, 143, 443, 465, 587, 993, ..."}
+	cell := htmlCell(runningByText(&document{html: true}, report, part))
+	if strings.Count(cell, `class="more"`) != 1 {
+		t.Errorf("want one button: %s", cell)
+	}
+	for _, want := range []string{"6 programs, 9 ports", "<h4>Programs:</h4><ul><li>a</li>", "<h4>Listening on:</h4><ul><li>25</li>", "<li>995</li>"} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the popup lacks %q: %s", want, cell)
 		}
 	}
 }
