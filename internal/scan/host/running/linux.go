@@ -155,8 +155,8 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 	maps.Close()
 	process.Program = strings.TrimSuffix(program, deleted)
 	process.Ports, process.Addresses, process.UDPPorts = portsOf(folder+"/fd", listening, receiving)
-	if len(process.Ports) > 0 && strings.HasPrefix(filepath.Base(process.Program), "java") {
-		// Only a Java program that listens is worth reading the command line of.
+	if strings.HasPrefix(filepath.Base(process.Program), "java") {
+		// A Java program is told apart, and named, by its command line.
 		command := readCommand(folder + "/cmdline")
 		if process.Application, process.Home = javaApplication(command); process.Application == "" {
 			// "java -jar app.jar": the jar's manifest says what it is.
@@ -176,8 +176,29 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 				process.Home = jarHome(process.Application, command, cwd)
 			}
 		}
+		name := nameJavaProgram(command, process.Application, process.Home, procFiles(folder))
+		if name.path != "" && !strings.HasPrefix(name.path, "/") {
+			// A path the program was started with, from the folder it ran
+			// in: given in full, so that it can be found.
+			if cwd, err := os.Readlink(folder + "/cwd"); err == nil && strings.HasPrefix(cwd, "/") {
+				name.path = filepath.Join(cwd, name.path)
+			}
+		}
+		process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
 	}
 	result.Processes = append(result.Processes, process)
+}
+
+// procFiles reads the files of a process as it sees them, through its /proc
+// folder: a full path in its own file system, and a relative one from the
+// folder it was started in.
+func procFiles(folder string) javaFiles {
+	return func(name string) string {
+		if strings.HasPrefix(name, "/") {
+			return folder + "/root" + filepath.Clean(name)
+		}
+		return folder + "/cwd" + filepath.Clean("/"+name)
+	}
 }
 
 // readCommand gives a process's command line as its arguments, or nil if it

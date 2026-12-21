@@ -137,7 +137,32 @@ of server and its folder, as a command line can hold passwords.
 | Quarkus, including Keycloak | yes | `application.properties`, `keycloak.conf` |
 | Elasticsearch, OpenSearch | yes | none yet |
 
-Other Java programs, such as Kafka, are not connected to.
+Other Java programs, such as Kafka, are not connected to, but they are
+listed (see below).
+
+### Java programs in the software tables
+
+Every running Java program has a row in the **Programs** table, not only the
+servers above. A Java program has no TLS code of its own: it uses the Java it
+runs on. Its row shows that Java's answer and says so, and Clavesight does not
+count it again, so three programs on one old Java are one finding, not four.
+The Java's own row, in **Runtimes**, names the programs in its IN USE BY
+column.
+
+Clavesight names a program the way a person would, using the first of these
+that works:
+
+| Name from | Example |
+| --- | --- |
+| a server it knows (the table above) | Tomcat |
+| the product name in the manifest of the program's own jar | Apache Kafka |
+| the jar's file name, without its version | payroll-service |
+| the class it starts from | com.example.App |
+
+The row's reason says which gave the name, and its PATH column shows the jar.
+It never uses the title of a library on the class path: `ant-jsch.jar` is
+titled "Apache Ant", which names the library, not the program. Reading other
+users' programs needs root, as for every running program.
 
 **Keystore passwords.** To read the site names in a server's certificates,
 Clavesight opens the keystore with the password written in that server's own

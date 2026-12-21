@@ -21,6 +21,7 @@ package hostscan
 import (
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -101,6 +102,8 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		Containers: result.Containers,
 		Complete:   report.Machine.Administrator.IsYes() && result.Hidden == 0,
 		Replaced:   []hostreport.ReplacedLibrary{},
+
+		JavaPrograms: []hostreport.JavaProgram{},
 	}
 	report.Running = info
 
@@ -124,6 +127,11 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 	}
 	for _, process := range result.Processes {
 		name := filepath.Base(process.Program)
+		if process.JavaName != "" {
+			// Every Java program is "java"; what it is called says more.
+			name = process.JavaName
+			info.JavaPrograms = addJavaProgram(info.JavaPrograms, process, installationOf(same(process.Program), report.Java, same))
+		}
 		for _, file := range append([]string{process.Program}, process.Files...) {
 			record(users, same(file), name, process)
 		}
@@ -177,4 +185,42 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 				hostreport.FileUse{Path: file.path, Programs: total.Programs(), Ports: total.Ports(), UDPPorts: total.UDPPorts(), ProgramPorts: total.ByProgram()})
 		}
 	}
+}
+
+// installationOf gives the Java installation (its folder) that a program file
+// is in, "" if it is in none of them. program has been through same.
+func installationOf(program string, installations []hostreport.Java, same func(string) string) string {
+	for _, j := range installations {
+		if folder := same(j.Path); strings.HasPrefix(program, folder+string(filepath.Separator)) {
+			return j.Path
+		}
+	}
+	return ""
+}
+
+// addJavaProgram adds a running Java program to the list, or counts one more
+// process of it, and the ports it listens on, if it is there already.
+func addJavaProgram(programs []hostreport.JavaProgram, process running.Process, installation string) []hostreport.JavaProgram {
+	for i := range programs {
+		p := &programs[i]
+		if p.Name == process.JavaName && p.Path == process.JavaPath && p.Installation == installation {
+			p.Processes++
+			p.Ports = mergePorts(p.Ports, process.Ports)
+			return programs
+		}
+	}
+	return append(programs, hostreport.JavaProgram{Name: process.JavaName, NameFrom: process.JavaNameFrom, Path: process.JavaPath,
+		Installation: installation, Ports: mergePorts(nil, process.Ports), Processes: 1})
+}
+
+// mergePorts adds ports to a sorted list of them, without repeats.
+func mergePorts(have, more []int) []int {
+	ports := append([]int{}, have...)
+	for _, port := range more {
+		if !slices.Contains(ports, port) {
+			ports = append(ports, port)
+		}
+	}
+	slices.Sort(ports)
+	return ports
 }

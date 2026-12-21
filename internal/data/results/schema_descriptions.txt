@@ -469,6 +469,15 @@ protected: Windows protected processes.
 containers: Programs in containers, which Clavesight leaves out.
 complete: Whether Clavesight could see every program, so that "not seen" means something.
 replaced: Libraries replaced on disk whose old copy programs still run.
+java_programs: The Java programs that were running, each with the name a person would give it.
+
+== hostreport.JavaProgram: A Java program that was running.
+name: What the program is called, such as "Apache Kafka" or "Tomcat".
+name_from: Where the name came from {known server|jar manifest|jar file name|main class}.
+path: The jar or server folder that gave the name; empty if none.
+installation: The Java installation folder it ran on; empty if Clavesight did not find that installation.
+ports: The TCP ports it listens on.
+processes: How many processes of it ran.
 
 == hostreport.ReplacedLibrary: A library replaced on disk but still running.
 path: The file that an update or change replaced.

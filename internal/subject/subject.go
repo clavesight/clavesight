@@ -814,6 +814,13 @@ type ExtraRow struct {
 	// Name is the row's NAME cell, Kind its table (hostreport.KindSetting
 	// ...), Reason what was seen and Path the file.
 	Name, Kind, Reason, Path string
+
+	// Ready, if not "", is a readiness answer the row shows
+	// (hostreport.ReadyYes...) because it is another row's: a Java program
+	// has the answer of the Java it runs on. The row is still not counted.
+	// Use is its IN USE BY cell. Both are for such rows; a setting has
+	// neither.
+	Ready, Use string
 }
 
 // Extra is implemented by a host subject that adds rows to the software

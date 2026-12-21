@@ -60,9 +60,7 @@ func Read() (Result, error) {
 		}
 		// The first module is the program itself.
 		process := Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
-		if len(process.Ports) > 0 {
-			process.Application, process.Home = javaProgram(pid, files[0])
-		}
+		process.Application, process.Home, process.JavaName, process.JavaNameFrom, process.JavaPath = javaProgram(pid, files[0])
 		result.Processes = append(result.Processes, process)
 	}
 	return result, nil
@@ -195,7 +193,7 @@ func ReadContainer(init int) (Result, error) { return Result{}, ErrNotSupported 
 // Java program (java.exe) or Tomcat's service wrapper (tomcat10.exe) has its
 // command line read, and only the kind and home folder are kept: the line
 // can hold passwords.
-func javaProgram(pid uint32, program string) (application, home string) {
+func javaProgram(pid uint32, program string) (application, home, javaName, javaSource, javaPath string) {
 	name := strings.ToLower(filepath.Base(program))
 	switch {
 	case isTomcatProgram(name):
@@ -207,24 +205,24 @@ func javaProgram(pid uint32, program string) (application, home string) {
 				home = base
 			}
 		}
-		return "Tomcat", home
+		return "Tomcat", home, "Tomcat", NameFromServer, home
 	case name == "java.exe" || name == "javaw.exe":
 		command := commandLine(pid)
-		if application, home = javaApplication(command); application != "" {
-			return application, home
-		}
-		// "java -jar app.jar": the jar's manifest says what it is. A jar
-		// named by a relative path is not followed, as the program's
-		// current folder is not read.
-		if jar := jarArgument(command); filepath.IsAbs(jar) {
-			application, home = applicationOfClasses(readJarClasses(filepath.Clean(jar)))
-			if home == "" && startsFromJar(application) {
-				home = jarHome(application, command, "")
+		if application, home = javaApplication(command); application == "" {
+			// "java -jar app.jar": the jar's manifest says what it is. A jar
+			// named by a relative path is not followed, as the program's
+			// current folder is not read.
+			if jar := jarArgument(command); filepath.IsAbs(jar) {
+				application, home = applicationOfClasses(readJarClasses(filepath.Clean(jar)))
+				if home == "" && startsFromJar(application) {
+					home = jarHome(application, command, "")
+				}
 			}
-			return application, home
 		}
+		named := nameJavaProgram(command, application, home, sameFile)
+		return application, home, named.name, named.source, named.path
 	}
-	return "", ""
+	return "", "", "", "", ""
 }
 
 // commandLine gives a process's command line as its arguments, or nil if it

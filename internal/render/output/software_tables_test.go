@@ -413,3 +413,35 @@ func TestSoftwareSentenceSaysWhereIdentityIs(t *testing.T) {
 		}
 	}
 }
+
+// TestJavaProgramsShareTheirJavasAnswer: a running Java program has a row in
+// the Programs table with the answer of the Java it runs on, and is not
+// counted again; the Java's own row stays in the Runtimes table.
+func TestJavaProgramsShareTheirJavasAnswer(t *testing.T) {
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		Java: []hostreport.Java{{Path: "/usr/lib/jvm/jre-21", Version: "21.0.13.1"}},
+		Running: &hostreport.RunningPrograms{Complete: true, JavaPrograms: []hostreport.JavaProgram{
+			{Name: "Apache Kafka", NameFrom: "jar manifest", Path: "/opt/kafka/libs/kafka_2.13-3.9.0.jar", Installation: "/usr/lib/jvm/jre-21", Ports: []int{9092}, Processes: 1},
+			{Name: "payroll-service", NameFrom: "jar file name", Path: "/srv/payroll-service-2.4.1.jar", Installation: "/opt/gone", Processes: 2}}},
+		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
+			{Protocol: "TLS", Kind: hostreport.KindProgram, What: "Go program web", PostQuantum: hostreport.ReadyYes, Path: "/p/web"},
+			{Protocol: "TLS", Kind: hostreport.KindRuntime, What: "Java 21.0.13.1", PostQuantum: hostreport.ReadyNo, Path: "/usr/lib/jvm/jre-21"}}},
+		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+	var out strings.Builder
+	if err := WriteHostText(list.All(), &out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{
+		"Programs (1 of 1 ready, 2 more, answered by the Java they run on)",
+		"Java program Apache Kafka (on Java 21.0.13.1)", "Running, listening on 9092",
+		"Java program payroll-service", "not known",
+		"Runtimes (0 of 1 ready)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Programs (1 of 3 ready") {
+		t.Error("a Java program was counted in the table's answer")
+	}
+}

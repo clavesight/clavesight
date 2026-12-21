@@ -72,8 +72,10 @@ func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, ar
 		}
 		process := Process{
 			Program: strings.Join(fields[3:], " "), Files: files[pid], Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
-		if len(process.Ports) > 0 && strings.HasPrefix(path.Base(process.Program), "java") {
+		if strings.HasPrefix(path.Base(process.Program), "java") {
 			process.Application, process.Home = javaFromArguments(argumentsOf[pid], readJar)
+			name := nameJavaProgram(argumentsOf[pid], process.Application, process.Home, sameFile)
+			process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
 		}
 		result.Processes = append(result.Processes, process)
 		delete(commands, pid) // its ports are listed

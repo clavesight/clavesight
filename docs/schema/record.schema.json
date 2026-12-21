@@ -1747,6 +1747,45 @@
       ],
       "type": "object"
     },
+    "hostreport.JavaProgram": {
+      "description": "A Java program that was running.",
+      "properties": {
+        "installation": {
+          "description": "The Java installation folder it ran on; empty if Clavesight did not find that installation.",
+          "type": "string"
+        },
+        "name": {
+          "description": "What the program is called, such as \"Apache Kafka\" or \"Tomcat\".",
+          "type": "string"
+        },
+        "name_from": {
+          "description": "Where the name came from {known server|jar manifest|jar file name|main class}.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The jar or server folder that gave the name; empty if none.",
+          "type": "string"
+        },
+        "ports": {
+          "description": "The TCP ports it listens on.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "processes": {
+          "description": "How many processes of it ran.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "name_from",
+        "ports",
+        "processes"
+      ],
+      "type": "object"
+    },
     "hostreport.KernelKey": {
       "description": "A key in a kernel keyring.",
       "properties": {
@@ -2949,6 +2988,13 @@
           "description": "Programs that could not be read.",
           "type": "integer"
         },
+        "java_programs": {
+          "description": "The Java programs that were running, each with the name a person would give it.",
+          "items": {
+            "$ref": "#/$defs/hostreport.JavaProgram"
+          },
+          "type": "array"
+        },
         "protected": {
           "description": "Windows protected processes.",
           "type": "integer"
@@ -2969,6 +3015,7 @@
         "complete",
         "containers",
         "hidden",
+        "java_programs",
         "protected",
         "replaced",
         "seen"
