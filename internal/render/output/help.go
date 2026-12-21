@@ -111,6 +111,16 @@ var helpEntries = []helpEntry{
 			"\u201cOffers X25519MLKEM768\u201d means that in an ordinary connection, with no special settings, the program includes the hybrid key exchange X25519MLKEM768 (X25519 combined with ML-KEM-768) among the choices it gives the server, so a server that supports it can agree to it. " +
 			"A library, by contrast, is judged on what its code supports, because what it offers depends on the program using it.",
 	},
+	{
+		// The sentence at the top of the TLS part of the CRYPTO POLICY
+		// section (subject/cryptopolicy).
+		shown: "the system's own libraries",
+		help: "Red Hat's family of Linux systems (RHEL, AlmaLinux, Rocky Linux, Fedora) keeps one list of allowed algorithms. " +
+			"OpenSSL, GnuTLS, NSS, libssh, OpenSSH and Java follow it when they come from the distribution's packages, and so do programs that use those libraries. " +
+			"It does not cover a program that carries its own TLS (a Go or Rust program, or Node.js with its built-in OpenSSL), a library installed by hand or bundled with a program or container image, or a Java installed by hand. " +
+			"Clavesight judges those on their own, in the software tables. " +
+			"A program's own settings, such as nginx's `ssl_protocols`, are separate again: they are in the service settings.",
+	},
 }
 
 // The explanations of the Reason column's library messages (the phrases are
@@ -203,12 +213,15 @@ func drawHelp(value string, plain func(string) string) string {
 // helpHTML is the "?" button and the popover. The text is also the button's
 // tooltip, so it shows on hover. Its id is numbered with the popups'.
 func helpHTML(shown, help string) string {
-	text := html.EscapeString(help)
+	// The tooltip is plain text, so it has no code marks; the popover shows
+	// them as code.
+	text := html.EscapeString(strings.ReplaceAll(help, "`", ""))
+	body := codeSpans(help, html.EscapeString)
 	if shown == "" {
 		shown = "this message"
 	}
 	return fmt.Sprintf(`<button type="button" class="help" popovertarget="list-%[1]s" aria-label="Explain: %[3]s" title="%[2]s">?</button>`+
-		`<div popover id="list-%[4]s" class="popup tip"><p>%[2]s</p>`+
+		`<div popover id="list-%[4]s" class="popup tip"><p>%[5]s</p>`+
 		`<button type="button" class="close" popovertarget="list-%[4]s" popovertargetaction="hide">Close</button></div>`,
-		popupHere, text, html.EscapeString(shown), popupSame)
+		popupHere, text, html.EscapeString(shown), popupSame, body)
 }

@@ -536,3 +536,20 @@ func TestPortsBesideTheirPrograms(t *testing.T) {
 		t.Error("the separate ports text is still there")
 	}
 }
+
+// TestCryptoPolicySentenceHelp checks that the TLS sentence at the top of the
+// CRYPTO POLICY section has a help button, the SSH one (which names its
+// libraries) has none, and the popover shows a setting as code while the
+// tooltip does not.
+func TestCryptoPolicySentenceHelp(t *testing.T) {
+	tls := htmlText("The system-wide setting that decides which TLS algorithms the system's own libraries allow.")
+	for _, want := range []string{`class="help"`, "the system&#39;s own libraries<button", "<code>ssl_protocols</code>", "nginx&#39;s ssl_protocols,"} {
+		if !strings.Contains(tls, want) {
+			t.Errorf("the TLS sentence lacks %q: %s", want, tls)
+		}
+	}
+	ssh := htmlText("The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow.")
+	if strings.Contains(ssh, "help") {
+		t.Errorf("the SSH sentence has a help button: %s", ssh)
+	}
+}

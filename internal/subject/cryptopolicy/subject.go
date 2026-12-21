@@ -1,8 +1,10 @@
 // Package cryptopolicy is the crypto policy subject (see package subject):
 // Red Hat's system-wide crypto policy (RHEL 8 and later, Fedora and their
 // relatives), set with update-crypto-policies. One policy controls OpenSSL,
-// GnuTLS, NSS, OpenSSH, libssh and Java at once, so it decides which
-// algorithms most of the system's libraries and programs allow.
+// GnuTLS, NSS, OpenSSH, libssh and Java at once, when they come from the
+// distribution's packages. The report's help (package render/output) says
+// what it does not cover: programs with their own TLS, and libraries
+// installed by hand or bundled.
 //
 // Everything about it is here: reading the policy's files (reader.go),
 // putting it in the report's words (collect.go), judging it, the CRYPTO
@@ -112,7 +114,14 @@ func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *jud
 		protocol = subject.ProtocolSSH
 	}
 	d.Heading("CRYPTO POLICY")
-	d.Explain("The system-wide setting that decides which " + strings.ToUpper(protocol) + " algorithms most of the system's libraries and programs allow.")
+	// The TLS sentence has a help button on "the system's own libraries"
+	// (render/output/help.go) that says which they are; the SSH one names
+	// them.
+	intro := "The system-wide setting that decides which TLS algorithms the system's own libraries allow."
+	if protocol == subject.ProtocolSSH {
+		intro = "The system-wide setting that decides which SSH algorithms OpenSSH and libssh allow."
+	}
+	d.Explain(intro)
 	d.Table(2, [][]string{
 		{"Policy:", policy.Name + " (set with `update-crypto-policies`)"},
 		{"Read from:", d.NoneIfEmpty(strings.Join(policy.Files, ", "))},
