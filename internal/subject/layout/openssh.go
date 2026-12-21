@@ -32,6 +32,11 @@ func SymmetricSettingRows(ciphers, ciphersSetIn, macs, macsSetIn, program string
 	return rows
 }
 
+// AlgorithmsLabel heads the table of the algorithms the settings above it
+// allow: it comes after them, and a reader should not take it for part of
+// them.
+const AlgorithmsLabel = "Algorithms the settings above allow:"
+
 // SymmetricRows are the algorithm table's rows for the ciphers and MACs a
 // setting allows, with their verdicts from v.
 func SymmetricRows(d subject.Drawing, v *judgement.Report, cipherPart string, ciphers []hostreport.Algorithm, macPart string, macs []hostreport.Algorithm) [][]string {

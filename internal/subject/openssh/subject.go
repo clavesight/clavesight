@@ -160,6 +160,7 @@ func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		}
 		rows = append(rows, layout.SymmetricRows(d, v, hostreport.PartSSHCipher, client.Ciphers, hostreport.PartSSHMAC, client.MACs)...)
 		if len(rows) > 0 {
+			d.Label(4, layout.AlgorithmsLabel)
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 		layout.AuthorityKeys(d, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities, v, hostreport.PartHostCA)
