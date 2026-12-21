@@ -247,7 +247,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		if !any {
 			any = true
 			heading(text, "SOFTWARE")
-			explain(text, "Whether each can use post-quantum key exchange, and whether it meets the policy.")
+			explain(text, softwareSentence(section))
 			if !sw.wroteInUse {
 				sw.wroteInUse = true
 				writeInUseNote(text, report)
@@ -280,6 +280,17 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	}
 	sw.wroteNotes = true
 	writeReplaced(text, report)
+}
+
+// softwareSentence says what the software tables of a section show. It also
+// says what they leave out: the answer is about key exchange, and what proves
+// who a server is (a certificate, a host key) is judged elsewhere.
+func softwareSentence(section subject.Section) string {
+	const answer = "Whether each can use post-quantum key exchange, and whether it meets the policy. "
+	if section == subject.SectionSSH {
+		return answer + "Host keys, which prove who the server is, are under SERVER SETTINGS."
+	}
+	return answer + "Certificates, which prove who a server is, are judged separately in CERTIFICATES AND KEYS."
 }
 
 // addBeforeFix adds a sentence to a reason, before the "To fix:" part if it

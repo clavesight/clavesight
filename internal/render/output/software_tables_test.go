@@ -6,6 +6,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -393,5 +394,22 @@ func TestContainerImagesSentence(t *testing.T) {
 	}
 	if none := report(nil, &hostreport.RunningPrograms{Complete: true, Seen: 5}); strings.Contains(none, "container images") {
 		t.Errorf("a machine with no images should not mention them:\n%s", none)
+	}
+}
+
+// TestSoftwareSentenceSaysWhereIdentityIs: the software answer is about key
+// exchange, so each section says where what proves a server's identity is.
+func TestSoftwareSentenceSaysWhereIdentityIs(t *testing.T) {
+	tls := softwareSentence(subject.SectionTLS)
+	ssh := softwareSentence(subject.SectionSSH)
+	for _, want := range []string{"post-quantum key exchange", "CERTIFICATES AND KEYS"} {
+		if !strings.Contains(tls, want) {
+			t.Errorf("TLS sentence lacks %q: %s", want, tls)
+		}
+	}
+	for _, want := range []string{"post-quantum key exchange", "Host keys", "SERVER SETTINGS"} {
+		if !strings.Contains(ssh, want) {
+			t.Errorf("SSH sentence lacks %q: %s", want, ssh)
+		}
 	}
 }
