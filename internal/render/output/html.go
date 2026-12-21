@@ -116,6 +116,11 @@ button.help:hover { background: #eef0f2; }
 [popover].tip { width: min(30rem, 90vw); }
 [popover].tip p { margin: 0 0 1rem; }
 button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
+p.filter { margin: 1rem 0; }
+p.filter input { font: inherit; width: min(24rem, 100%%); padding: 0.3rem 0.5rem; border: 1px solid #8c959f; border-radius: 0.3rem; color: inherit; background: transparent; }
+th button.sort { font: inherit; font-weight: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+th[aria-sort=ascending] button.sort::after { content: " \25B2"; }
+th[aria-sort=descending] button.sort::after { content: " \25BC"; }
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
 nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
@@ -146,7 +151,7 @@ nav.contents a { color: inherit; }
   td { overflow-wrap: anywhere; }
   p.note { color: #333; }
   nav.contents a { text-decoration: none; }
-  p.showall { display: none; }
+  p.showall, p.filter { display: none; }
   button.more { border: 0; padding: 0; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
@@ -487,11 +492,22 @@ func htmlLinkedTable(text *document, rows [][]string, headed bool, links []int) 
 		}
 		return "<td>"
 	}
-	fmt.Fprintln(text, "<table>")
+	// A table whose rows link to reports is the overview's: its headings
+	// sort it, and the search box filters it (see pageScript).
+	overview := links != nil
+	if overview {
+		fmt.Fprintln(text, "<table data-overview>")
+	} else {
+		fmt.Fprintln(text, "<table>")
+	}
 	if headed {
 		fmt.Fprint(text, "<thead><tr><th scope=\"col\" class=\"ref\">Ref</th>")
 		for _, cell := range rows[0] {
-			fmt.Fprintf(text, "<th scope=\"col\">%s</th>", html.EscapeString(oneLine(cell)))
+			name := html.EscapeString(oneLine(cell))
+			if overview {
+				name = `<button type="button" class="sort">` + name + "</button>"
+			}
+			fmt.Fprintf(text, "<th scope=\"col\">%s</th>", name)
 		}
 		fmt.Fprintln(text, "</tr></thead>")
 		rows = rows[1:]

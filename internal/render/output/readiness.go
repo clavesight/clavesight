@@ -45,6 +45,7 @@ type readinessLinks struct{ servers, machines, clients []int }
 // writeReadiness writes every section of the readiness report. links is nil
 // when the reports do not follow.
 func writeReadiness(text *document, report *estate.Report, links *readinessLinks) {
+	full := links != nil // the reports follow: the page can search and sort the overview
 	if links == nil {
 		links = &readinessLinks{}
 	}
@@ -57,6 +58,9 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 	noteAt(text, 0, "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future "+
 		"quantum computer, which depends on the key exchange. \"Overall\" also counts the certificate or host "+
 		"key. Each answer is the one in that result's own summary.")
+	if full && text.html {
+		writeOverviewSearch(text)
+	}
 
 	// On a web page, the letters the references of its rows start with (see
 	// document.refLetter): T for the totals, then one for each section.
@@ -82,9 +86,16 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 		note(text, "Run \"clavesight host\" on each machine to see why its servers are not protected.")
 	}
 	for i, item := range report.Machines {
+		if text.html && full { // so that the overview's search can hide the whole block
+			fmt.Fprintln(text, `<div class="machine">`)
+		}
 		writeReadinessMachine(text, item, report.Answers)
 		if text.html && i < len(links.machines) && links.machines[i] > 0 {
 			fmt.Fprintf(text, "<p><a href=\"#part-%d\">Full report</a></p>\n", links.machines[i])
+		}
+		if text.html && full {
+			closeList(text)
+			fmt.Fprintln(text, "</div>")
 		}
 	}
 
@@ -114,6 +125,15 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 
 	text.refLetter = "N"
 	writeList(text, "NOT SCANNED", "The targets whose latest scan failed, so they have no answer.", report.NotScanned)
+}
+
+// writeOverviewSearch writes the search box of the overview on a web page
+// with the reports after it. The page's script (html_script.go) hides the
+// rows of the overview's tables and the machines that do not hold what is
+// typed; the reports themselves are not searched, as the browser's own
+// search does that.
+func writeOverviewSearch(text *document) {
+	fmt.Fprintln(text, `<p class="filter"><input id="overview-search" type="search" placeholder="Search the overview" aria-label="Search the overview"></p>`)
 }
 
 // writeReadinessCounts writes how many servers, machines, clients and images
