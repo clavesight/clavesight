@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -380,10 +381,30 @@ func htmlParagraph(text *document, class, words string) {
 	case "label":
 		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n", html.EscapeString(oneLine(words)))
 	case "note":
-		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n", htmlText(words))
+		inline, popups := hoistPopups(htmlText(words))
+		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n%s", inline, popups)
 	default:
-		fmt.Fprintf(text, "<p>%s</p>\n", htmlText(words))
+		inline, popups := hoistPopups(htmlText(words))
+		fmt.Fprintf(text, "<p>%s</p>\n%s", inline, popups)
 	}
+}
+
+// popoverBlock is a popover (a help message or a list behind a button)
+// as drawHelp and drawPopups write it.
+var popoverBlock = regexp.MustCompile(`<div popover .*?</div>`)
+
+// hoistPopups takes the popovers out of a line of text, to be written after
+// the paragraph. A popover is a <div>, which a browser does not allow inside
+// a <p>: it ends the paragraph there, and the rest of the sentence starts a
+// new block. A button finds its popover by id, wherever it is, so nothing
+// changes for the reader. (A table cell can hold a <div>, so its popovers
+// stay where they are.)
+func hoistPopups(line string) (inline, popups string) {
+	found := popoverBlock.FindAllString(line, -1)
+	if len(found) == 0 {
+		return line, ""
+	}
+	return popoverBlock.ReplaceAllString(line, ""), strings.Join(found, "\n") + "\n"
 }
 
 // openList starts the table a list is written as, if it is not open.

@@ -570,3 +570,44 @@ func TestPathColumnMessagesAreNotMonospace(t *testing.T) {
 		t.Errorf("only the path column's message is prose:\n%s", page)
 	}
 }
+
+// TestHelpInASentenceDoesNotBreakIt checks that a sentence with a help button
+// in the middle stays one paragraph: the popover is a <div>, which a browser
+// does not allow inside a <p> and would end the paragraph at.
+func TestHelpInASentenceDoesNotBreakIt(t *testing.T) {
+	text := &document{html: true}
+	explain(text, "The system-wide setting that decides which TLS algorithms the system's own libraries allow.")
+	document, err := html.Parse(strings.NewReader(text.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paragraphs []string
+	var walk func(node *html.Node)
+	walk = func(node *html.Node) {
+		if node.Type == html.ElementNode && node.Data == "p" && len(node.Attr) > 0 && node.Attr[0].Val == "note" {
+			var words strings.Builder
+			var collect func(*html.Node)
+			collect = func(n *html.Node) {
+				if n.Type == html.TextNode && n.Parent.Data != "button" {
+					words.WriteString(n.Data)
+				}
+				for child := n.FirstChild; child != nil; child = child.NextSibling {
+					collect(child)
+				}
+			}
+			collect(node)
+			paragraphs = append(paragraphs, words.String())
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+	}
+	walk(document)
+	want := "The system-wide setting that decides which TLS algorithms the system's own libraries allow."
+	if len(paragraphs) != 1 || paragraphs[0] != want {
+		t.Errorf("the sentence should be one paragraph, got %q", paragraphs)
+	}
+	if !strings.Contains(text.String(), `class="popup tip"`) {
+		t.Error("the popover is missing")
+	}
+}
