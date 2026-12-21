@@ -53,7 +53,7 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
 
 // StackKind says these parts are not libraries (see subject.Kinded).
-func (Subject) StackKind() string { return hostreport.KindProgram }
+func (Subject) StackKind() string { return hostreport.KindRuntime }
 
 // Stacks gives the .NET Framework's entries in the readiness summary. .NET
 // programs use SChannel, which has its own entry, so only what stops them

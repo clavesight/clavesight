@@ -244,7 +244,7 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 }
 
 // StackKind says these parts are not libraries (see subject.Kinded).
-func (InstallationFinder) StackKind() string { return hostreport.KindProgram }
+func (InstallationFinder) StackKind() string { return hostreport.KindRuntime }
 
 // Stacks gives a part for each installation: whether its TLS offers the
 // post-quantum key exchange.
@@ -401,7 +401,8 @@ func (InstallationFinder) Place() subject.Place { return subject.PlaceFinal }
 // in the COMPLIANCE column.
 func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, readiness *hostreport.PQReadiness, d subject.Drawing) {
 	d.Heading("JAVA")
-	d.Explain("Java has its own TLS code and its own list of trusted root certificate authorities, so each installation is assessed on its own.")
+	d.Explain("Java has its own TLS code and its own list of trusted root certificate authorities, so each installation is assessed on its own. " +
+		"A Java program follows the installation it runs on. The TLS section lists each installation's post-quantum answer as well.")
 	if len(report.Java) == 0 {
 		d.Note("(none found)")
 		return

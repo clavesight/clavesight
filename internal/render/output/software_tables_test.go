@@ -21,6 +21,7 @@ func TestSoftwareTablesByKind(t *testing.T) {
 			part("TLS", hostreport.KindSetting, "nginx setting ssl_protocols", hostreport.ReadyNo),
 			part("TLS", "", "OpenSSL 3.0.7", hostreport.ReadyNo),
 			part("TLS", hostreport.KindProgram, "Go program web", hostreport.ReadyYes),
+			part("TLS", hostreport.KindRuntime, "Java 21.0.1", hostreport.ReadyNo),
 			part("TLS", "", "OpenSSL 3.5.9", hostreport.ReadyYes),
 		}},
 		DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
@@ -30,7 +31,8 @@ func TestSoftwareTablesByKind(t *testing.T) {
 	}
 	text := out.String()
 	order := []string{"TLS\n---", "Libraries (1 of 2 ready)", "OpenSSL 3.5.9", "OpenSSL 3.0.7",
-		"Programs and runtimes (1 of 1 ready)", "Go program web",
+		"Programs (1 of 1 ready)", "Go program web",
+		"Runtimes (0 of 1 ready)", "Java 21.0.1", "are in Platforms.",
 		"Settings (0 of 1 ready)", "nginx setting ssl_protocols",
 		"SSH\n---", "Programs and libraries (1 of 1 ready)", "OpenSSH server 9.9"}
 	last := -1

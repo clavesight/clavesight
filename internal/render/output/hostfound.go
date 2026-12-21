@@ -211,6 +211,9 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		written++
 		subheading(text, fmt.Sprintf("%s (%d of %d ready)", title, readyCount, len(table)))
 		briefTable(text, 2, names, table, func(row []string) bool { return row[2] == ready })
+		if group == runtimeGroup {
+			note(text, "Each runtime's own settings, trust store and security providers are in Platforms.")
+		}
 	}
 	if !any {
 		return
@@ -263,10 +266,13 @@ func capitalise(text string) string {
 // the first four, the SSH section the next, and the last holds rows with no
 // protocol or kind (a report saved before the readiness answers existed),
 // which the TLS section shows.
-var stackGroups = []string{"Libraries", "Programs and runtimes", "Services", "Settings", "Programs and libraries", "Other software"}
+var stackGroups = []string{"Libraries", "Programs", "Runtimes", "Services", "Settings", "Programs and libraries", "Other software"}
 
-// sshGroup is the table of the SSH software, in stackGroups.
-const sshGroup = 4
+// The tables in stackGroups that are written differently.
+const (
+	runtimeGroup = 2
+	sshGroup     = 5
+)
 
 // stackGroupOf says which table a part belongs in: every SSH part together,
 // and the TLS parts by their kind.
@@ -277,10 +283,12 @@ func stackGroupOf(part hostreport.PQPart) int {
 	switch part.Kind {
 	case hostreport.KindProgram:
 		return 1
+	case hostreport.KindRuntime:
+		return runtimeGroup
 	case hostreport.KindService:
-		return 2
-	case hostreport.KindSetting:
 		return 3
+	case hostreport.KindSetting:
+		return 4
 	}
 	return 0
 }
