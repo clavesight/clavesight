@@ -16,3 +16,6 @@ func ReadAuthorizedKeys(root, setting, command string, sorted bool) *hostreport.
 
 // IsPoorKey is isPoorKey, for the tests.
 var IsPoorKey = isPoorKey
+
+// UsersByKind is usersByKind, for the tests.
+var UsersByKind = usersByKind

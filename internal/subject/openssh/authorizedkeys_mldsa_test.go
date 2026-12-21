@@ -44,3 +44,13 @@ func TestAuthorizedMLDSAKey(t *testing.T) {
 		t.Errorf("authorities: %+v", a.Authorities)
 	}
 }
+
+// TestUsersByKind: a user with several keys of a kind counts once.
+func TestUsersByKind(t *testing.T) {
+	a := &hostreport.AuthorizedKeys{UserKeys: []hostreport.UserKey{{User: "a", Key: "Ed25519"}, {User: "a", Key: "Ed25519"},
+		{User: "b", Key: "Ed25519"}, {User: "b", Key: "DSA"}}}
+	got := openssh.UsersByKind(a)
+	if got["Ed25519"] != 2 || got["DSA"] != 1 || len(got) != 2 {
+		t.Errorf("users by kind: %v", got)
+	}
+}

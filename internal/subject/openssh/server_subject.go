@@ -393,15 +393,7 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 		return
 	}
 	d.Label(4, "Keys that can log in (authorized keys):")
-	counts := []string{}
-	for _, kind := range a.Kinds {
-		counts = append(counts, fmt.Sprintf("%d %s", kind.Count, kind.Key))
-	}
-	summary := wording.Count(a.Keys, "key") + " for " + wording.Count(a.Users, "user")
-	if len(counts) > 0 {
-		summary += ": " + strings.Join(counts, ", ")
-	}
-	d.Line(6, summary+". Files: "+a.Files+".")
+	d.Line(6, wording.Count(a.Keys, "key")+" for "+wording.Count(a.Users, "user")+". Files: "+a.Files+".")
 	// What the tables below leave out, said before them.
 	notes := []string{"Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every key. Only keys the policy rejects for another reason are listed by user"}
 	if a.NotRead > 0 {
@@ -411,6 +403,9 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
 	}
 	d.NoteAt(6, strings.Join(notes, "; ")+".")
+	if len(a.Kinds) > 0 {
+		d.NamedTable(6, []string{"KEY", "KEYS", "USERS", d.VerdictColumn()}, authorizedKindRows(d, a, v))
+	}
 	if poor := a.PoorKeys(v); len(poor) > 0 {
 		rows := [][]string{}
 		for _, k := range poor {
@@ -422,7 +417,8 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 			rows = append(rows, []string{k.User, fmt.Sprintf("%d × %s", len(k.Lines), k.Key),
 				k.File + " (line " + strings.Join(lines, ", ") + ")", d.ExtraReasonsCell(judged)})
 		}
-		d.NamedTable(6, []string{"USER", "POOR KEYS", "WHERE", d.VerdictColumn()}, rows)
+		d.Label(6, "Keys the policy rejects for another reason, by user:")
+		d.NamedTable(8, []string{"USER", "POOR KEYS", "WHERE", d.VerdictColumn()}, rows)
 	}
 	if len(a.Authorities) > 0 {
 		rows := [][]string{}
@@ -433,6 +429,36 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 		d.Label(6, "Certificate authorities trusted for logging in (cert-authority lines):")
 		d.NamedTable(8, []string{"USER", "AUTHORITY KEY", "WHERE", d.VerdictColumn()}, rows)
 	}
+}
+
+// authorizedKindRows are the rows of the table of authorized keys by kind:
+// how many keys of the kind, for how many users, and the policy's verdict. A
+// result saved before every key was recorded by user has no count of users,
+// which is then left empty.
+func authorizedKindRows(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judgement.Report) [][]string {
+	users := usersByKind(a)
+	rows := [][]string{}
+	for _, kind := range a.Kinds {
+		count := ""
+		if a.UserKeys != nil {
+			count = strconv.Itoa(users[kind.Key])
+		}
+		rows = append(rows, []string{kind.Key, strconv.Itoa(kind.Count), count, d.VerdictCell(v.Of(hostreport.PartAuthorizedKind, kind.Key))})
+	}
+	return rows
+}
+
+// usersByKind counts the users that have a key of each kind.
+func usersByKind(a *hostreport.AuthorizedKeys) map[string]int {
+	seen := map[[2]string]bool{}
+	count := map[string]int{}
+	for _, k := range a.UserKeys {
+		if !seen[[2]string{k.Key, k.User}] {
+			seen[[2]string{k.Key, k.User}] = true
+			count[k.Key]++
+		}
+	}
+	return count
 }
 
 // AddToCBOM adds, for each server, a protocol component pointing at the

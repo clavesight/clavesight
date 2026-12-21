@@ -81,15 +81,19 @@ certificate that lets someone in.
 ## Keys that can log in
 
 Clavesight reads every user's `authorized_keys` files, as `sshd` would, and on
-Windows the administrators' shared file. It counts the keys by kind:
+Windows the administrators' shared file. It counts the keys by kind, with how
+many users have each and the policy's verdict:
 
 ```text
-8 keys for 3 users: 3 ECDSA P-384, 2 RSA 1024 bits, 1 Ed25519, 1 DSA
+KEY            KEYS  USERS  COMPLIANCE
+ECDSA P-384    3     3      non-compliant (ECDSA, P-384: quantum-vulnerable)
+RSA 1024 bits  2     1      non-compliant (quantum-vulnerable; RSA key too small)
+Ed25519        1     1      non-compliant (Ed25519: quantum-vulnerable)
 ```
 
-It then lists only the **poor** keys, by user, file and line: those that are
-weak even today, such as RSA 1024 bits or DSA. Lines that trust a certificate
-authority are always listed.
+It then lists the **poor** keys by user, file and line: those the policy
+rejects for a reason other than being quantum-vulnerable, such as RSA 1024
+bits or DSA. Lines that trust a certificate authority are always listed.
 
 Reading other users' files needs root. Without it, the report says how many it
 could not read.
