@@ -1,6 +1,7 @@
 package subject
 
 import (
+	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
@@ -427,5 +428,43 @@ func RootCertificate(root hostreport.TrustedRoot) CertificateComponent {
 		SerialNumber:       root.SerialNumber,
 		SubjectKeyID:       root.SubjectKeyID,
 		Details:            root.Details,
+	}
+}
+
+// A table cell can point at a row of another table in the same report: a
+// setting listed in full in one place says "see" and the row's number
+// (SeeRow). Only the web page has row numbers, so the page fills the number
+// in, and the other formats say which table instead (ResolveSeeRows). The
+// row is named by its RowKey.
+const (
+	seeStart = "\uE0F4"
+	seeEnd   = "\uE0F5"
+)
+
+// RowKey names a row of the software tables by what it is and the file it
+// is for.
+func RowKey(what, path string) string { return what + "\x1f" + path }
+
+// SeeRow is the text in a cell that stands for the number of the row with
+// the key.
+func SeeRow(key string) string { return seeStart + key + seeEnd }
+
+// ResolveSeeRows replaces each SeeRow in a cell with what resolve says for
+// its key.
+func ResolveSeeRows(cell string, resolve func(key string) string) string {
+	var out strings.Builder
+	for {
+		before, rest, found := strings.Cut(cell, seeStart)
+		out.WriteString(before)
+		if !found {
+			return out.String()
+		}
+		key, after, closed := strings.Cut(rest, seeEnd)
+		if !closed {
+			out.WriteString(rest)
+			return out.String()
+		}
+		out.WriteString(resolve(key))
+		cell = after
 	}
 }

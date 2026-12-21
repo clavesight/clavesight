@@ -60,6 +60,9 @@ type document struct {
 	// page). refPart is the report's number in a combined page, refSection
 	// the section's, and refItem the last row's within the section.
 	refPart, refSection, refItem int
+	// rowRefs gives the reference of rows of the software tables that
+	// another table points to (subject.SeeRow), by their subject.RowKey.
+	rowRefs map[string]string
 	// refLetter, if set, is used in place of those numbers: the overview
 	// above the full reports letters its sections (S, M, C), so that its
 	// rows cannot be taken for those of the first report.

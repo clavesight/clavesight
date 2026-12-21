@@ -252,7 +252,12 @@ func closeList(text *document) {
 // the row.
 func nextRef(text *document) string {
 	text.refItem++
-	ref := strconv.Itoa(text.refItem)
+	return refText(text, text.refItem)
+}
+
+// refText is the reference of the item-th row of the current section.
+func refText(text *document, item int) string {
+	ref := strconv.Itoa(item)
 	if section := sectionRef(text); section != "" {
 		ref = section + "." + ref
 	}
