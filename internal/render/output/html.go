@@ -7,17 +7,19 @@ package output
 // call the functions here when the document is set to html.
 //
 // The page is a single file. Its few styles are in the page itself, and it
-// has no script, no images and no links to anywhere else (the host
+// has one small script (html_script.go), no images and no links to anywhere else (the host
 // report's table of contents and a combined page's overview only link
 // within the page), so it opens
 // anywhere, with no server and no internet connection. It also says so to the browser: the
-// Content-Security-Policy line forbids everything but those styles, so even
-// a mistake in the escaping below could not run a script or load anything.
+// Content-Security-Policy line forbids everything but those styles and that
+// one script (named by its hash), so even a mistake in the escaping below
+// could not run another script or load anything.
 //
-// The page stays short by folding things away, still with no script:
+// The page stays short by folding things away, without script:
 // each section is a <details> element, and the sections of a report share
 // a name, so the browser opens only one at a time (an accordion); and a
-// long list (popup.go) is behind a button that opens a popover. Both are
+// long list (popup.go) is behind a button that opens a popover. The script
+// adds the same button to any table cell that wraps to more than four lines. Both are
 // built into current browsers (Chrome and Edge 120, Safari 17.2, Firefox
 // 130; the popover needs Chrome 114, Safari 17, Firefox 125). An older
 // browser shows every section and list, as a plain page.
@@ -44,8 +46,9 @@ func WriteHTML(subjects subject.Set, w io.Writer, report *netreport.Server) erro
 	return writeOut(w, &text)
 }
 
-// pageStart and pageEnd go around the report. %s in pageStart is the
-// page's title, already escaped.
+// pageStart and pageEnd go around the report. The two %s in pageStart are
+// the script's hash for the policy (html_script.go) and the page's title,
+// already escaped.
 //
 // On screen a long path or hash in a table wraps (see breakable). On
 // the narrower printed page "overflow-wrap: anywhere" also lets any long
@@ -55,7 +58,7 @@ const pageStart = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-%s'">
 <title>%s</title>
 <style>
 body { font-family: system-ui, sans-serif; line-height: 1.4; max-width: 70rem; margin: 1.5rem auto; padding: 0 1rem; color: #1b1f24; background: #fff; }
@@ -80,6 +83,8 @@ td.mark-bad { color: #cf222e; }
 details.section { border-bottom: 1px solid #c8ccd0; }
 details.section > summary { cursor: pointer; padding: 0.55rem 0; }
 details.section > summary h2 { display: inline; margin: 0; padding: 0; border: 0; font-size: 1.15rem; }
+div.cell.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+[popover].popup div.cell { margin: 0 0 1rem; font-size: 0.9rem; }
 div.section-body { padding: 0 0 0.8rem 1.3rem; }
 div.section-body > :first-child { margin-top: 0; }
 p.showall { margin: 1rem 0 0.3rem; font-size: 0.9rem; }
@@ -129,9 +134,7 @@ nav.contents a { color: inherit; }
 <body>
 `
 
-const pageEnd = `</body>
-</html>
-`
+const pageEnd = "<script>" + pageScript + "</script>\n</body>\n</html>\n"
 
 // writeHTMLPage writes the finished report between the start and end of
 // the page.
@@ -145,7 +148,7 @@ func writeHTMLPage(w io.Writer, text *document) error {
 	if text.contents && text.contentsAt >= 0 && len(text.sections) > 1 {
 		body = body[:text.contentsAt] + contentsList(text.sections) + body[text.contentsAt:]
 	}
-	page := fmt.Sprintf(pageStart, html.EscapeString(title)) + numberPopups(body) + pageEnd
+	page := fmt.Sprintf(pageStart, scriptHash, html.EscapeString(title)) + numberPopups(body) + pageEnd
 	_, err := io.WriteString(w, printable(page))
 	return err
 }

@@ -29,7 +29,7 @@ var (
 		"nav": true, "a": true, // the host report's table of contents
 		"wbr": true, // where a path in a table may wrap
 		// Sections that fold away, and lists that open in a popover.
-		"details": true, "summary": true, "div": true, "button": true, "label": true, "input": true,
+		"script": true, "details": true, "summary": true, "div": true, "button": true, "label": true, "input": true,
 	}
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
@@ -116,8 +116,12 @@ func checkHTMLIsSafe(t *testing.T, page string) string {
 	if styles != 1 {
 		t.Errorf("the page has %d <style> elements, want 1", styles)
 	}
-	if !strings.Contains(page, "Content-Security-Policy") || strings.Contains(page, "<script") {
-		t.Error("the page should forbid scripts and have none")
+	// The one script is the fixed one (html_script.go), and the page's
+	// policy allows that script by its hash and nothing else.
+	policy := "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + scriptHash + "'"
+	if !strings.Contains(page, `content="`+policy+`"`) || strings.Count(page, "<script") != 1 ||
+		!strings.Contains(page, "<script>"+pageScript+"</script>") {
+		t.Error("the page should allow its one fixed script, by hash, and have no other")
 	}
 	if strings.ContainsAny(page, "\x1b\x00") {
 		t.Error("the page contains control characters")
@@ -398,5 +402,19 @@ func TestLongListsOpenInAPopover(t *testing.T) {
 	numbered := numberPopups(cell)
 	if strings.ContainsAny(numbered, popupHere+popupSame) || !strings.Contains(numbered, `id="list-1"`) || !strings.Contains(numbered, `id="list-2"`) {
 		t.Errorf("the popups were not numbered:\n%s", numbered)
+	}
+}
+
+// TestPageScriptIsFixed checks that the script holds nothing that could
+// write scanned text into the page as markup, and that its hash is the one
+// of the Content-Security-Policy standard: SHA-256, in base64.
+func TestPageScriptIsFixed(t *testing.T) {
+	for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "fetch(", "XMLHttpRequest", "src="} {
+		if strings.Contains(pageScript, bad) {
+			t.Errorf("the script uses %s", bad)
+		}
+	}
+	if len(scriptHash) != 44 || !strings.HasSuffix(scriptHash, "=") {
+		t.Errorf("odd hash %q", scriptHash)
 	}
 }
