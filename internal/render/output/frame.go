@@ -37,6 +37,7 @@ func writeHeader(text *document, rows [][]string, line []headline, what string) 
 	}
 	closeList(text)
 	fmt.Fprintf(text, "<p class=\"meta\">%s</p>\n", strings.Join(parts, " · "))
+	writeWarning(text)
 	var rest [][]string
 	for _, row := range rows {
 		if !used[row[0]] {
@@ -114,4 +115,34 @@ func contentsList(entries []contentsEntry) string {
 	}
 	list.WriteString("</ul>\n</nav>\n")
 	return list.String()
+}
+
+// shareWithCare warns that a report lists weaknesses.
+const shareWithCare = "This report describes weaknesses in the systems it covers, so think who you send it to."
+
+// writeWarning writes the warning to share a report with care, as a yellow
+// box with an icon, under the report's title. A report in a card has none:
+// the page it is on has one.
+func writeWarning(text *document) {
+	if text.combined {
+		return
+	}
+	fmt.Fprintf(text, "<div class=\"warning\"><span class=\"icon\" aria-hidden=\"true\">⚠</span> <strong>Share with care.</strong> %s</div>\n", htmlText(shareWithCare))
+}
+
+// howToReadReport explains the answers at the top of a host, server or
+// client report. The readiness report has its own words (readiness.go).
+const howToReadReport = "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future " +
+	"quantum computer, which depends on the key exchange. The certificate or host key says whether its identity " +
+	"could be forged once such a computer exists. \"Overall\" counts both. Green means ready, amber partly ready, " +
+	"red not ready and grey unknown. The search box and the Show menu find rows, and the contents list jumps to a section."
+
+// writeHowToRead writes the folded explanation of how to read a report,
+// under its details, if the report is not in a card.
+func writeHowToRead(text *document, words string) {
+	if text.combined {
+		return
+	}
+	closeList(text)
+	fmt.Fprintf(text, "<details class=\"facts\"><summary>How to read this report</summary>\n<p class=\"note\">%s</p>\n</details>\n", htmlText(words))
 }
