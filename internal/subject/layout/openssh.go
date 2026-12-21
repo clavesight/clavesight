@@ -34,8 +34,15 @@ func SymmetricSettingRows(ciphers, ciphersSetIn, macs, macsSetIn, program string
 
 // AlgorithmsLabel heads the table of the algorithms the settings above it
 // allow: it comes after them, and a reader should not take it for part of
-// them.
-const AlgorithmsLabel = "Algorithms the settings above allow:"
+// them. The table holds only ciphers and MACs (symmetric algorithms) unless
+// the file itself sets key exchange or host key algorithms, which the crypto
+// policy's lists otherwise cover; then it is headed more generally.
+func AlgorithmsLabel(withKeyExchange bool) string {
+	if withKeyExchange {
+		return "Algorithms the settings above allow:"
+	}
+	return "Symmetric algorithms (ciphers and MACs) the settings above allow:"
+}
 
 // SymmetricRows are the algorithm table's rows for the ciphers and MACs a
 // setting allows, with their verdicts from v.

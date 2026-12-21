@@ -308,7 +308,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		}
 		rows = append(rows, layout.SymmetricRows(d, v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
 		if len(rows) > 0 {
-			d.Label(4, layout.AlgorithmsLabel)
+			d.Label(4, layout.AlgorithmsLabel(len(server.KeyExchange)+len(server.HostKeyAlgorithms) > 0))
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 
