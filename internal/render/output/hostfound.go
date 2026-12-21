@@ -498,9 +498,8 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 	total := running.Seen + running.Hidden
 	if running.Complete {
 		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running during the scan. "+
-			"Software that nothing was using is still listed, but it does not count towards the overall answer at the top of the report. "+
-			"Two kinds of software count anyway: software that programs on the disk need (\"installed software that does\"), because they can start at any time, "+
-			"and all the software, if none of it was in use.",
+			"Software that nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count towards the overall answer at the top of the report. "+
+			"The exception is software that programs on the disk need (\"installed software that does\"): they can start at any time, so it counts.",
 			wording.Count(total, "process")))
 	} else {
 		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running during the scan. "+
