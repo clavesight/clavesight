@@ -187,6 +187,20 @@ func judgeSymmetric(c subject.Classifier, f subject.Findings, who, use, ciphersS
 	}
 }
 
+// hostKeysSentence says what the host keys are for and why they are all
+// judged as they are.
+const hostKeysSentence = "These prove to a client which server it has reached. OpenSSH has no post-quantum host key type yet, so every key here is quantum-vulnerable for now."
+
+// addToVerdict adds a reason to a verdict cell: inside its brackets if it
+// has them ("non-compliant (RSA: quantum-vulnerable; not offered)"), and in
+// new ones if not ("recommended (not offered)").
+func addToVerdict(verdict, reason string) string {
+	if rest, ok := strings.CutSuffix(verdict, ")"); ok {
+		return rest + "; " + reason + ")"
+	}
+	return verdict + " (" + reason + ")"
+}
+
 // cipherUse gives the use to judge the Ciphers under (subject.CipherUse),
 // from the MACs setting. When the setting is absent, or only adds to the
 // default list or reorders it, the default's hmac-sha1 can be chosen too.
@@ -319,22 +333,23 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 				rows = append(rows, []string{key.Path, key.Note})
 				continue
 			}
-			description := certinfo.KeyText(key.Kind, int(key.Bits), "")
 			verdict := d.VerdictCell(v.Of(hostreport.PartSSHDHostKey, key.Path))
 			if key.NotOffered {
-				verdict += " (not offered: `HostKeyAlgorithms` leaves it out)"
+				verdict = addToVerdict(verdict, "not offered, because `HostKeyAlgorithms` leaves it out")
 			}
-			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
+			rows = append(rows, []string{key.Path, certinfo.KeyText(key.Kind, int(key.Bits), ""), verdict, key.SHA256Fingerprint})
 		}
-		// What the list lacks is said above it, to be read before it.
+		// What the list is, and what it lacks, is said above it, to be read
+		// before it.
 		if len(rows) > 0 {
 			d.Label(4, "Host keys:")
+			d.NoteAt(6, hostKeysSentence)
 		}
 		if server.HostKeysUnreadable != "" {
-			d.NoteAt(4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
+			d.NoteAt(6, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
 		}
 		if len(rows) > 0 {
-			d.NamedTable(6, []string{"FILE", "KEY", d.VerdictColumn()}, rows)
+			d.NamedTable(6, []string{"FILE", "KEY", d.VerdictColumn(), "FINGERPRINT"}, rows)
 		}
 
 		layout.AuthorityKeys(d, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
