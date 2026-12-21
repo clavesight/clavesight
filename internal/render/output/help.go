@@ -35,9 +35,9 @@ var helpEntries = []helpEntry{
 	{
 		shown: "FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519",
 		older: []string{"in FIPS mode only what Java can use through the NSS FIPS module (SunPKCS11): no EdDSA, X25519, ML-KEM or ML-DSA"},
-		help: "FIPS mode is on, so Java gets all its cryptography from the system's NSS library. " +
-			"Java's link to NSS (called SunPKCS11) cannot use EdDSA, X25519, ML-KEM or ML-DSA, so Java cannot use them either, " +
-			"although NSS itself can use ML-KEM. Java programs on this machine cannot do post-quantum key exchange while that is so.",
+		help: "FIPS mode is enabled on this machine, which means Java gets all its cryptography from the system's NSS library. " +
+			"Java's link to NSS (called SunPKCS11) cannot use EdDSA, X25519, ML-KEM or ML-DSA, therefore Java cannot use them either, " +
+			"even though NSS itself supports them. As such, Java programs on this machine cannot take part in post-quantum key exchange.",
 	},
 }
 
