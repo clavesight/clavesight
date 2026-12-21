@@ -389,9 +389,10 @@ at the end. You can pipe a list in: `cat servers.txt | clavesight scan --targets
 clavesight scan --targets servers.txt --format html > servers.html
 ```
 
-The page starts with an overview table, in the order of your list, with each
-server's answers and a link to its report. A server that could not be
-scanned has a row saying why. `--format markdown` does the same;
+The page starts with the [readiness report's](REPORTS.md#post-quantum-readiness-report)
+overview: totals, search and sorting, with a link to each
+server's report. The worst come first, and a server that could not be scanned
+is listed with the reason. `--format markdown` keeps the order of your list;
 `--full` prints each report as its scan finishes.
 
 To follow readiness over time, use the saved results instead:

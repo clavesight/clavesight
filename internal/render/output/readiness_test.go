@@ -151,11 +151,11 @@ func TestReadinessHostileNames(t *testing.T) {
 	}
 }
 
-// TestFullPageOverviewCanBeSearchedAndSorted: the overview at the top of
-// "report --full" as a web page has a search box, sortable headings and a
-// block for each machine the search can hide; the overview's plain page
-// and the other formats have none of these.
-func TestFullPageOverviewCanBeSearchedAndSorted(t *testing.T) {
+// TestFullPageHasTheReadinessOverview: the overview at the top of "report
+// --full" as a web page is the readiness page's own, with its boxes of
+// totals, search, menus and sortable headings, and its rows link to their
+// reports; the plain overview page and the text report share what they can.
+func TestFullPageHasTheReadinessOverview(t *testing.T) {
 	var full, plain, text strings.Builder
 	if err := WriteReadinessFullHTML(list.All(), &full, readinessReport()); err != nil {
 		t.Fatal(err)
@@ -165,24 +165,42 @@ func TestFullPageOverviewCanBeSearchedAndSorted(t *testing.T) {
 
 	page := full.String()
 	for _, want := range []string{
-		`id="overview-search"`,
-		`<table data-overview>`,
-		`<button type="button" class="sort">SERVER</button>`,
-		`<div class="machine">`,
+		`class="overview"`, `class="total"`, `id="search"`, `id="harvest"`, `id="overall"`,
+		`<button type="button">Ref</button>`, `<button type="button">Server</button>`, "old.example:443",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the full page lacks %q", want)
 		}
+		if !strings.Contains(plain.String(), want) {
+			t.Errorf("the readiness page lacks %q", want)
+		}
 	}
-	// The script is the page's only one, so it must be the one the page's
-	// policy names (see scriptHash) and must know the search box.
-	if !strings.Contains(page, "sha256-"+scriptHash) || !strings.Contains(pageScript, "overview-search") {
-		t.Error("the page script does not handle the overview's search box")
+	// The page has one script, the one its policy names (see scriptHash),
+	// and it holds the overview's.
+	if !strings.Contains(page, "sha256-"+scriptHash) || !strings.Contains(pageScript, overviewScript) {
+		t.Error("the page script does not include the overview's")
 	}
 	if strings.Count(page, "<div")-strings.Count(page, "</div>") != 0 {
 		t.Error("the full page's divs are not balanced")
 	}
-	if strings.Contains(plain.String(), "overview-search") || strings.Contains(text.String(), "overview-search") {
-		t.Error("only the full web page has the overview's search box")
+	if strings.Contains(text.String(), `id="search"`) {
+		t.Error("only the web page has a search box")
+	}
+}
+
+// TestOverviewRowsLinkToTheirReports: a row with a report is a link to it,
+// a row without one is only its name.
+func TestOverviewRowsLinkToTheirReports(t *testing.T) {
+	piece, err := overviewHTML(readinessReport(), map[string][]int{"S": {2, 0}, "M": {3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<a href="#part-2">old.example:443</a>`, `<a href="#part-3">box</a>`} {
+		if !strings.Contains(piece, want) {
+			t.Errorf("the overview lacks %q", want)
+		}
+	}
+	if strings.Contains(piece, "<a href=\"#part-0\"") || strings.Contains(piece, ">ready.example:443</a>") {
+		t.Error("a row with no report is linked")
 	}
 }

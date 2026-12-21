@@ -1,0 +1,94 @@
+{{define "lines"}}<table class="inner"><tbody>{{range .}}<tr><td class="ref">{{.Ref}}</td><td>{{.Text}}</td></tr>{{end}}</tbody></table>{{end}}
+{{define "overview"}}
+<div class="totals">
+{{- range .Sections}}
+  <div class="total"><b>{{.Title}}: {{len .Items}}</b>
+    <div>Harvest now:{{range .Harvest}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>
+    {{- if .Overall}}
+    <div>Overall:{{range .Overall}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>{{end}}
+    {{- if .NoSoftware}}
+    <div class="none">{{.NoSoftware}} with no TLS or SSH software</div>{{end}}
+  </div>
+{{- end}}
+</div>
+
+<div class="filters">
+  <input id="search" type="search" placeholder="Search" aria-label="Search">
+  <select id="harvest" aria-label="Harvest now, decrypt later">
+    <option value="">Harvest now: any</option>
+    {{- range .Harvest}}<option value="{{.}}">Harvest now: {{.}}</option>{{end}}
+  </select>
+  <select id="overall" aria-label="Overall">
+    <option value="">Overall: any</option>
+    {{- range .Overall}}<option value="{{.}}">Overall: {{.}}</option>{{end}}
+  </select>
+  {{- if .Sites}}
+  <select id="site" aria-label="Site">
+    <option value="">All sites</option>
+    {{- range .Sites}}<option>{{.}}</option>{{end}}
+  </select>
+  {{- end}}
+</div>
+{{range .Sections}}
+<h2>{{.Title}}</h2>
+{{- if .Items}}
+<div class="scroll"><table>
+<colgroup><col style="width:4%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:16%"><col style="width:4%"><col style="width:9%"><col style="width:29%"><col style="width:8%"><col style="width:7%"></colgroup>
+<thead><tr>
+  <th><button type="button">Ref</button></th>
+  <th><button type="button">Harvest now</button></th>
+  <th><button type="button">Certificate or host key</button></th>
+  <th><button type="button">Overall</button></th>
+  <th><button type="button">{{.NameHeading}}</button></th>
+  <th><button type="button">Site</button></th>
+  <th><button type="button">{{.ServiceHeading}}</button></th>
+  <th><button type="button">Why</button></th>
+  <th><button type="button">{{if eq .Title "Machines"}}Serves{{else}}Runs on{{end}}</button></th>
+  <th><button type="button">Checked</button></th>
+</tr></thead>
+<tbody>
+{{- $title := .Title}}
+{{- $prefix := .Prefix}}
+{{- range $i, $item := .Items}}
+{{- $ref := ref $prefix $i}}
+<tr data-harvest="{{.HarvestNow}}" data-overall="{{.Overall}}" data-site="{{.Site}}">
+  <td class="ref">{{$ref}}</td>
+  <td class="answer {{mark .HarvestNow}}" data-sort="{{harvestRank .HarvestNow}}">{{.HarvestNow}}</td>
+  <td class="{{with .Proof}}{{mark .}}{{end}}">{{.Proof}}</td>
+  <td class="answer {{if .Overall}}{{overall .}}{{end}}" data-sort="{{overallRank .Overall}}">{{.Overall}}</td>
+  <td>{{with part $.Parts $prefix $i}}<a href="#part-{{.}}">{{$item.Name}}</a>{{else}}{{.Name}}{{end}}</td>
+  <td>{{.Site}}</td>
+  <td>{{.Service}}</td>
+  <td>
+    {{- if .TLS}}<div>TLS: <span class="{{class .TLS}}">{{.TLS}}</span>, SSH: <span class="{{class .SSH}}">{{.SSH}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{.Answer}}</span>{{end}}</div>{{end}}
+    {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
+    {{- if .CertificateLines}}<details><summary>Certificates found</summary>{{template "lines" lines $ref "c" .CertificateLines}}</details>{{end}}
+    {{- /* A server's or client's one reason is said by its summary, in
+           fewer words than the machine's TLS and SSH line need: it takes the
+           place of the list, which is shown where it adds to it. */}}
+    {{- $summed := and .HarvestReason (not .TLS)}}
+    {{- if $summed}}<div>{{.HarvestReason}}</div>{{end}}
+    {{- if and $summed (le (len .Reasons) 1)}}
+    {{- else if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "r" .Reasons}}</details>
+    {{- else if .Reasons}}{{template "lines" lines $ref "r" .Reasons}}{{end}}
+  </td>
+  <td>
+    {{- if eq $title "Machines"}}<ul>{{range .Serves}}<li>{{.}}</li>{{end}}</ul>
+    {{- else if .RunsOn}}{{.RunsOn}} <span class="{{mark .RunsOnHarvestNow}}">({{.RunsOnHarvestNow}})</span>
+    {{- else if .NotLinked}}<span class="muted">not known: {{.NotLinked}}</span>{{end}}
+  </td>
+  <td class="date">{{.Checked.Format "2006-01-02"}}</td>
+</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- else}}
+<p class="muted">{{.Empty}}</p>
+{{- end}}
+{{end}}
+
+{{- if .Report.NotScanned}}
+<h2>Not scanned (the latest attempt failed)</h2>
+<ul>{{range .Report.NotScanned}}<li>{{.}}</li>{{end}}</ul>
+{{- end}}
+{{end}}

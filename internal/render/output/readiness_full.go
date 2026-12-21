@@ -28,9 +28,8 @@ func WriteReadinessFullMarkdown(subjects subject.Set, w io.Writer, report *estat
 }
 
 // WriteReadinessFullHTML writes the overview and every report as one web
-// page. It is drawn like the other reports, not like the overview's own page
-// (readiness_html.go); the page's script gives its overview a search box and
-// sortable headings, and shortens long cells.
+// page. The overview is the readiness page's own (readiness_html.go), with
+// its boxes, search, menus and sorting; each row links to its report.
 func WriteReadinessFullHTML(subjects subject.Set, w io.Writer, report *estate.Report) error {
 	return writeReadinessFull(w, report, &document{subjects: subjects, html: true})
 }
@@ -51,10 +50,24 @@ func writeReadinessFull(w io.Writer, report *estate.Report, text *document) erro
 		}
 		return parts
 	}
-	writeReadiness(text, report, &readinessLinks{
-		servers: linked(report.Servers), machines: linked(report.Machines), clients: linked(report.Clients)})
+	overview := ""
+	if text.html {
+		var err error
+		overview, err = overviewHTML(report, map[string][]int{
+			"S": linked(report.Servers), "M": linked(report.Machines), "C": linked(report.Clients)})
+		if err != nil {
+			return err
+		}
+	}
+	writeReadiness(text, report, overview)
 
 	for i, item := range items {
+		if text.html {
+			// Each report is in a box of its own, so that the overview's
+			// filters can hide the reports of the rows they hide.
+			closeSection(text)
+			fmt.Fprintf(text, "<div class=\"report\" data-part=\"%d\">\n", i+1)
+		}
 		if text.html || text.markdown {
 			partHeading(text, i+1, item.Name)
 			text.combined = true // the heading takes the place of the title
@@ -70,6 +83,10 @@ func writeReadinessFull(w io.Writer, report *estate.Report, text *document) erro
 			writeHostReport(text, record.Host)
 		}
 		text.combined = false
+		if text.html {
+			closeSection(text)
+			fmt.Fprintln(text, "</div>")
+		}
 	}
 	return writeOut(w, text)
 }

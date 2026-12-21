@@ -25,6 +25,21 @@ import (
 //go:embed readiness.html
 var readinessPage string
 
+// The overview of the readiness page is written apart from the page, so
+// that the web page of "report --full" has the same boxes, filters and
+// sorting (see overviewHTML): overviewPage is its template, overviewCSS its
+// styles, every rule of which starts with ".overview" so that they cannot
+// change the rest of a page, and overviewScript its script.
+//
+//go:embed overview.html
+var overviewPage string
+
+//go:embed overview.css
+var overviewCSS string
+
+//go:embed overview.js
+var overviewScript string
+
 // ownAnswer is one of a machine's answers beside TLS and SSH, as the page
 // writes it.
 type ownAnswer struct{ Name, Answer string }
@@ -123,25 +138,10 @@ func refLines(row, kind string, texts []string) []refLine {
 	return lines
 }
 
-// WriteReadinessHTML writes the readiness report as a web page.
-func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
-	parsed, err := template.New("report").Funcs(template.FuncMap{
-		"word":  hostreport.AnswerWord,
-		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
-		"ref":   func(prefix string, i int) string { return prefix + strconv.Itoa(i+1) },
-
-		"mark":        pageClass,
-		"overall":     overallClass,
-		"harvestRank": func(word string) int { return slices.Index(estate.HarvestWords, word) },
-		"overallRank": func(word string) int { return slices.Index(estate.OverallWords, word) },
-		"reason":      harvestReason,
-		"lines":       refLines,
-		"own":         func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
-	}).Parse(readinessPage)
-	if err != nil {
-		return err
-	}
-
+// overviewData is what the overview's template shows. parts has the number
+// of the report each row links to, by the letter its references start with
+// (S, M, C); it is nil on a page with no reports after it.
+func overviewData(report *estate.Report, parts map[string][]int) map[string]any {
 	// The sites, for the filter.
 	seen := map[string]bool{}
 	sites := []string{}
@@ -155,21 +155,77 @@ func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
 	}
 	sort.Strings(sites)
 
-	var page strings.Builder
-	err = parsed.Execute(&page, map[string]any{
+	return map[string]any{
 		"Report":  report,
 		"Made":    report.Made.Format("2006-01-02 15:04 UTC"),
 		"Sites":   sites,
 		"Harvest": estate.HarvestWords,
 		"Overall": estate.OverallWords,
+		"Parts":   parts,
 		"Sections": []readinessSection{
 			pageSection("Servers", "Server", "Service", "No server scans in the results file.", "S", report.Servers),
 			pageSection("Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not protected.", "M", report.Machines),
 			pageSection("Container images", "Image", "Machine", "No container images found by the host scans.", "I", report.Images),
 			pageSection("Clients", "Client", "Protocol", "No clients in the results file (clavesight listen records them).", "C", report.Clients),
 		},
-	})
+	}
+}
+
+// overviewTemplate parses the page's template, which holds the overview
+// ("overview") and the page around it.
+func overviewTemplate(report *estate.Report, page string) (*template.Template, error) {
+	return template.New("report").Funcs(template.FuncMap{
+		"word":  hostreport.AnswerWord,
+		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
+		"ref":   func(prefix string, i int) string { return prefix + strconv.Itoa(i+1) },
+
+		"mark":        pageClass,
+		"overall":     overallClass,
+		"harvestRank": func(word string) int { return slices.Index(estate.HarvestWords, word) },
+		"overallRank": func(word string) int { return slices.Index(estate.OverallWords, word) },
+		"reason":      harvestReason,
+		"lines":       refLines,
+		"own":         func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
+	}).Funcs(template.FuncMap{
+		// part is the number of the report that row i of a section links
+		// to, or 0 if it has none.
+		"part": func(parts map[string][]int, prefix string, i int) int {
+			if numbers := parts[prefix]; i < len(numbers) {
+				return numbers[i]
+			}
+			return 0
+		},
+	}).Parse(overviewPage + page)
+}
+
+// overviewHTML writes the overview of the readiness report as a piece of a
+// web page: the boxes of totals, the search and menus, and a table for each
+// kind of thing. The page it goes into has to hold overviewCSS and
+// overviewScript. A row links to its report with the number parts gives it.
+func overviewHTML(report *estate.Report, parts map[string][]int) (string, error) {
+	parsed, err := overviewTemplate(report, `{{define "piece"}}<div class="overview">{{template "overview" .}}</div>{{end}}`)
 	if err != nil {
+		return "", err
+	}
+	var piece strings.Builder
+	if err := parsed.ExecuteTemplate(&piece, "piece", overviewData(report, parts)); err != nil {
+		return "", err
+	}
+	return piece.String(), nil
+}
+
+// WriteReadinessHTML writes the readiness report as a web page.
+func WriteReadinessHTML(w io.Writer, report *estate.Report) error {
+	parsed, err := overviewTemplate(report, readinessPage)
+	if err != nil {
+		return err
+	}
+	data := overviewData(report, nil)
+	data["CSS"] = template.CSS(overviewCSS)
+	data["Script"] = template.JS(overviewScript)
+
+	var page strings.Builder
+	if err := parsed.ExecuteTemplate(&page, "report", data); err != nil {
 		return err
 	}
 	// html/template stops a name being read as HTML, but passes control
