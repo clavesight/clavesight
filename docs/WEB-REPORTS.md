@@ -36,6 +36,11 @@ and print results:
   contents links open the section they point to). Tick **Expand all
   sections and lists** to open every section, show every cut cell in full and
   write every list out in place.
+- The search box at the top of a report hides every row, heading and section
+  that does not hold the words you type, and opens the sections that do. A
+  heading that matches keeps its whole table. The explanations behind **?**
+  buttons are not searched, and clearing the box puts the page back as it was.
+  A page of several reports has no second box: its overview searches them.
 - A long list, such as the other copies of a file or the programs that use a
   library, is behind a button with the list's size. Click it to read the list
   in a window; click outside it, press Esc or choose **Close** to put it away.

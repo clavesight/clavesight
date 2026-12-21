@@ -116,6 +116,8 @@ button.help:hover { background: #eef0f2; }
 [popover].tip { width: min(30rem, 90vw); }
 [popover].tip p { margin: 0 0 1rem; }
 button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
+p.search { margin: 1rem 0 0.3rem; }
+p.search input { font: inherit; width: min(24rem, 100%%); padding: 0.3rem 0.5rem; border: 1px solid #8c959f; border-radius: 0.3rem; color: inherit; background: transparent; }
 /* overview */
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
@@ -147,7 +149,7 @@ nav.contents a { color: inherit; }
   td { overflow-wrap: anywhere; }
   p.note { color: #333; }
   nav.contents a { text-decoration: none; }
-  p.showall { display: none; }
+  p.showall, p.search { display: none; }
   button.more { border: 0; padding: 0; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
@@ -344,6 +346,10 @@ func openSection(text *document, numbered string, number int) {
 	}
 	if !text.showAllWritten {
 		text.showAllWritten = true
+		if !text.combined { // a page of several reports searches them by its overview
+			fmt.Fprintln(text, "<p class=\"search\"><input id=\"page-search\" type=\"search\" placeholder=\"Search this report\" aria-label=\"Search this report\"></p>")
+			fmt.Fprintln(text, "<p class=\"note\" id=\"no-match\" hidden>Nothing in this report matches.</p>")
+		}
 		fmt.Fprintln(text, "<p class=\"showall\"><label><input type=\"checkbox\" id=\"showall\"> Expand all sections and lists</label></p>")
 	}
 	open := ""
