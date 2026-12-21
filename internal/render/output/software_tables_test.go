@@ -18,7 +18,8 @@ func TestSoftwareTablesByKind(t *testing.T) {
 	}
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
 		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
-			part("SSH", "", "OpenSSH server 9.9", hostreport.ReadyYes),
+			part("SSH", hostreport.KindProgram, "OpenSSH server 9.9", hostreport.ReadyYes),
+			part("SSH", "", "libssh 0.12.2", hostreport.ReadyYes),
 			part("TLS", hostreport.KindSetting, "nginx setting ssl_protocols", hostreport.ReadyNo),
 			part("TLS", "", "OpenSSL 3.0.7", hostreport.ReadyNo),
 			part("TLS", hostreport.KindProgram, "Go program web", hostreport.ReadyYes),
@@ -35,7 +36,7 @@ func TestSoftwareTablesByKind(t *testing.T) {
 		"Programs (1 of 1 ready)", "Go program web",
 		"Runtimes (0 of 1 ready)", "are in Platforms.", "Java 21.0.1",
 		"Settings (1 holding back post-quantum key exchange)", "nginx setting ssl_protocols",
-		"SSH\n---", "Programs and libraries (1 of 1 ready)", "OpenSSH server 9.9"}
+		"SSH\n---", "Libraries (1 of 1 ready)", "libssh 0.12.2", "Programs (1 of 1 ready)", "OpenSSH server 9.9"}
 	last := -1
 	for _, want := range order {
 		at := strings.Index(text[last+1:], want)

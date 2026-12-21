@@ -133,9 +133,10 @@ type PQPart struct {
 }
 
 // The kinds of part. A library (OpenSSL, GnuTLS, SChannel, libssh) is the
-// empty kind, and the SSH parts are listed together whatever their kind.
+// empty kind.
 const (
-	// KindProgram is a program that has its own TLS: a Go program.
+	// KindProgram is a program that has its own TLS or SSH: a Go program, an
+	// OpenSSH server or client.
 	KindProgram = "program"
 	// KindRuntime is a runtime that programs run on and that has TLS settings
 	// of its own: a Java installation, the .NET Framework. Its details are in

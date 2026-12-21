@@ -127,7 +127,7 @@ func clientParts(report *hostreport.Report) []hostreport.PQPart {
 		if client.Unreadable != "" {
 			continue
 		}
-		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH client", client.Version), Path: client.Path}
+		part := hostreport.PQPart{Protocol: "SSH", Kind: hostreport.KindProgram, What: hostreport.VersionText("OpenSSH client", client.Version), Path: client.Path}
 		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
 		if client.WindowsBuild {
 			part.What = hostreport.VersionText("Windows OpenSSH client", client.Version)

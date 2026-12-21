@@ -218,13 +218,15 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	// In plain text the details are given where something is to be
 	// done. A ready item is one line.
 	ready := plainVerdicts(answerText(hostreport.ReadyYes)) // as a plain cell reads
-	mine := func(group int) bool { return (group == sshGroup) == (section == subject.SectionSSH) }
+	// A row is in the SSH section if it is about SSH, and in the TLS section
+	// otherwise. Both sections have the same tables, by kind.
+	mine := func(r softwareRow) bool { return (r.cells[1] == "SSH") == (section == subject.SectionSSH) }
 	written, any := 0, false
 	for group, title := range stackGroups {
 		table, readyCount, answered := [][]string{}, 0, 0
 		columns := names
 		for _, r := range sw.rows {
-			if r.group == group {
+			if r.group == group && mine(r) {
 				table = append(table, r.cells)
 				if r.answer != noEffect {
 					answered++
@@ -234,7 +236,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 				}
 			}
 		}
-		if len(table) == 0 || !mine(group) {
+		if len(table) == 0 {
 			continue
 		}
 		if group == settingGroup {
@@ -251,7 +253,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 				writeInUseNote(text, report)
 			}
 			if slices.ContainsFunc(sw.rows, func(r softwareRow) bool {
-				return mine(r.group) && strings.HasSuffix(r.cells[6], notFromPackageMark)
+				return mine(r) && strings.HasSuffix(r.cells[6], notFromPackageMark)
 			}) {
 				notFromPackageNote(text)
 			}
@@ -352,27 +354,23 @@ func capitalise(text string) string {
 	return string(unicode.ToUpper(first)) + text[size:]
 }
 
-// stackGroups are the tables of the software, in order: the TLS section has
-// the first four, the SSH section the next, and the last holds rows with no
-// protocol or kind (a report saved before the readiness answers existed),
-// which the TLS section shows.
-var stackGroups = []string{"Libraries", "Programs", "Runtimes", "Services", "Settings", "Programs and libraries", "Other software"}
+// stackGroups are the tables of the software, in order: libraries first, then
+// the programs that bring their own cryptography, and on to what is set up
+// above them. The TLS and SSH sections each draw those that have rows. The
+// last holds rows with no protocol or kind (a report saved before the
+// readiness answers existed), which the TLS section shows.
+var stackGroups = []string{"Libraries", "Programs", "Runtimes", "Services", "Settings", "Other software"}
 
 // The tables in stackGroups that are written differently.
 const (
 	runtimeGroup = 2
-	sshGroup     = 5
 )
 
 // settingGroup is the index of the Settings table in stackGroups.
 const settingGroup = 4
 
-// stackGroupOf says which table a part belongs in: every SSH part together,
-// and the TLS parts by their kind.
+// stackGroupOf says which table a part belongs in, by its kind.
 func stackGroupOf(part hostreport.PQPart) int {
-	if part.Protocol == "SSH" {
-		return sshGroup
-	}
 	switch part.Kind {
 	case hostreport.KindProgram:
 		return 1

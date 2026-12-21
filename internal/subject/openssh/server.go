@@ -352,7 +352,7 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 		if server.Unreadable != "" {
 			return nil, false
 		}
-		part := hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
+		part := hostreport.PQPart{Protocol: "SSH", Kind: hostreport.KindProgram, What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
 		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
 			part.What = hostreport.VersionText("Windows OpenSSH server", version)
