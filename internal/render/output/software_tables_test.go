@@ -215,7 +215,7 @@ func TestSettingsTableListsEverySetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := page.String()
-	start := strings.Index(text, "Settings (0 of 1 ready, 1 more with no effect seen)")
+	start := strings.Index(text, "Settings (0 of 1 ready, 1 more with no post-quantum effect seen)")
 	if start < 0 {
 		t.Fatalf("no Settings table with that heading:\n%s", text)
 	}

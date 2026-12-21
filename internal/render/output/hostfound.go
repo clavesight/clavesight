@@ -299,9 +299,9 @@ func tableTitle(title string, ready, answered, listed int) string {
 	case listed == 0:
 		return fmt.Sprintf("%s (%d of %d ready)", title, ready, answered)
 	case answered == 0:
-		return fmt.Sprintf("%s (%d with no effect seen)", title, listed)
+		return fmt.Sprintf("%s (%d with no post-quantum effect seen)", title, listed)
 	}
-	return fmt.Sprintf("%s (%d of %d ready, %d more with no effect seen)", title, ready, answered, listed)
+	return fmt.Sprintf("%s (%d of %d ready, %d more with no post-quantum effect seen)", title, ready, answered, listed)
 }
 
 // withoutColumns is names without the columns at the given indexes.
