@@ -65,15 +65,15 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 			continue
 		}
 		s := r.Setting
-		where := "line " + strconv.Itoa(s.Line) + " (" + s.Name + " " + shownValue(s) + ")"
+		where := "line " + strconv.Itoa(s.Line) + " (`" + s.Name + " " + shownValue(s) + "`)"
 		if s.Default {
-			where = s.Name + " is not set (" + s.Value + ")"
+			where = "`" + s.Name + "` is not set (`" + s.Value + "`)"
 		}
 		service := strings.TrimSpace(s.Service + " " + s.Version)
-		what := service + " setting " + s.Name
+		what := service + " setting `" + s.Name + "`"
 		if isBuiltIn(s) {
 			what = service + " key exchange groups"
-			where = "its own list (" + s.Value + ")"
+			where = "its own list (`" + s.Value + "`)"
 		}
 		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: what, Path: s.File,
 			PostQuantum: hostreport.ReadyNo, Why: where + " " + r.Why + ". To fix: " + r.Fix})
@@ -107,9 +107,9 @@ func SettingName(s hostreport.ServiceSetting) string {
 	case isBuiltIn(s):
 		return "its built-in key exchange groups"
 	case s.Default:
-		return s.Name + " (not set)"
+		return "`" + s.Name + "` (not set)"
 	}
-	return s.Name
+	return "`" + s.Name + "`"
 }
 
 // shownValue is a setting's value, saying so if it was set to nothing.

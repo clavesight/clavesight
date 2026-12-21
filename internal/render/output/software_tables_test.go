@@ -122,3 +122,33 @@ func TestNotFromPackageHasAHelpButton(t *testing.T) {
 		t.Error("the web page has the note under the table as well as the button")
 	}
 }
+
+// TestCodeSpans checks that our own messages can name a command, a setting
+// or a file in backticks: <code> in a web page, a code span in Markdown, and
+// nothing a scan could use to make more than monospace text.
+func TestCodeSpans(t *testing.T) {
+	cell := htmlCell("run `update-crypto-policies --check` or `ssl_ecdh_curve`, not ` `, a lone ` or <b>")
+	for _, want := range []string{"<code>update-crypto-policies --check</code>", "<code>ssl_ecdh_curve</code>", "&lt;b&gt;"} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the cell lacks %q: %s", want, cell)
+		}
+	}
+	if strings.Count(cell, "<code>") != 2 {
+		t.Errorf("want two code spans, as an empty pair and a lone backtick are not spans: %s", cell)
+	}
+	// Whatever is inside a span is escaped, so it cannot be markup.
+	if got := htmlText("`<script>alert(1)</script>`"); strings.Contains(got, "<script>") || !strings.Contains(got, "<code>&lt;script&gt;") {
+		t.Errorf("markup in a span: %s", got)
+	}
+	// Markdown has no code spans, as scanned text there must always be
+	// escaped: the backticks go, and the rest is escaped as ever.
+	if got := markdownVerdicts("set `a|b` and [x](y)"); got != "set a\\|b and \\[x\\](y)" {
+		t.Errorf("Markdown value: %s", got)
+	}
+	var md document
+	md.markdown = true
+	explain(&md, "Run `update-crypto-policies` or <b>.")
+	if got := md.String(); !strings.Contains(got, "Run update-crypto-policies or \\<b\\>.") {
+		t.Errorf("Markdown sentence: %q", got)
+	}
+}

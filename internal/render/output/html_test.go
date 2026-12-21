@@ -27,7 +27,8 @@ var (
 		"h1": true, "h2": true, "h3": true, "h4": true, "p": true, "strong": true, "ul": true, "li": true,
 		"table": true, "thead": true, "tbody": true, "tr": true, "th": true, "td": true, "span": true,
 		"nav": true, "a": true, // the host report's table of contents
-		"wbr": true, // where a path in a table may wrap
+		"wbr":  true, // where a path in a table may wrap
+		"code": true, // a command, a setting or a file named in our own text (code.go)
 		// Sections that fold away, and lists that open in a popover.
 		"script": true, "details": true, "summary": true, "div": true, "button": true, "label": true, "input": true,
 	}
@@ -46,6 +47,7 @@ var (
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true,
 		"section":  true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
+		"path": true, // a cell of a column of paths
 		// The reference at the start of each row of a list or table, coloured
 		// by level in a list of findings.
 		"list": true, "ref": true, "ref mark-good": true, "ref mark-fair": true, "ref mark-bad": true,

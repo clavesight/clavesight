@@ -10,7 +10,7 @@ import (
 func TestSkippedTextCountsCaches(t *testing.T) {
 	cache := func(path string) string { return path + " (a cache: --include-caches searches it)" }
 	got := skippedText([]string{cache("/a/.cache"), cache("/b/.cache"), cache("/c/.cache"), "/srv (left out with --skip-path)"})
-	want := "/srv (left out with --skip-path); 3 caches (--include-caches searches them)"
+	want := "/srv (left out with --skip-path); 3 caches (`--include-caches` searches them)"
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}

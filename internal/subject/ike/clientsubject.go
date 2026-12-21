@@ -34,7 +34,7 @@ func (ClientSubject) Name() string { return Name }
 func (ClientSubject) ClientsName() string { return "IKE (VPN)" }
 func (ClientSubject) UDPPorts() []string  { return []string{"500", "4500"} }
 func (ClientSubject) PortReason() string {
-	return "guessed from the port number (IKE uses UDP); use --protocol NAME to override"
+	return "guessed from the port number (IKE uses UDP); use `--protocol NAME` to override"
 }
 
 // Conversation is the number the client chose for the attempt, which it

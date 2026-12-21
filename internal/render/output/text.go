@@ -448,7 +448,7 @@ func explain(text *document, sentence string) {
 	if text.markdown {
 		// A blank line after it too, so a list that follows starts on
 		// its own, as after a heading.
-		fmt.Fprintf(text, "\n%s\n\n", mdtext.Escape(sentence))
+		fmt.Fprintf(text, "\n%s\n\n", markdownEscape(sentence))
 		return
 	}
 	note(text, sentence)
@@ -467,7 +467,7 @@ func noteAt(text *document, indent int, line string) {
 		return
 	}
 	if text.markdown {
-		fmt.Fprintf(text, "\n%s\n", mdtext.Escape(line))
+		fmt.Fprintf(text, "\n%s\n", markdownEscape(line))
 		return
 	}
 	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)
@@ -481,7 +481,7 @@ func label(text *document, indent int, line string) {
 		return
 	}
 	if text.markdown {
-		fmt.Fprintf(text, "\n**%s**\n", mdtext.Escape(line))
+		fmt.Fprintf(text, "\n**%s**\n", markdownEscape(line))
 		return
 	}
 	fmt.Fprintln(text, strings.Repeat(" ", indent)+line)

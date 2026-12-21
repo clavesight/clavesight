@@ -75,7 +75,7 @@ func commandRestriction(text string) (why, fix string) {
 		return groupList(value)
 	case "maxprotocol":
 		if slices.Contains(belowTLS13, strings.ToLower(value)) {
-			return noTLS13, "set it to TLSv1.3, or remove the line"
+			return noTLS13, "set it to `TLSv1.3`, or remove the line"
 		}
 	}
 	return "", ""

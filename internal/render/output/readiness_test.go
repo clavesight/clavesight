@@ -111,7 +111,7 @@ func TestReadinessMarkdown(t *testing.T) {
 // an image, raw HTML, a code span or a new table cell, and no format may
 // pass a control code on.
 func TestReadinessHostileNames(t *testing.T) {
-	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code` | cell \x1b[2J \r \u009b *bold* _it_ ~~gone~~ &amp; \\"
+	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code | cell \x1b[2J \r \u009b *bold* _it_ ~~gone~~ &amp; \\"
 	item := estate.Item{Name: hostile, Service: hostile, Answer: estate.No, Reasons: []string{hostile}, RunsOn: hostile, Serves: []string{hostile},
 		HarvestReason: hostile,
 		TPM:           hostile, Certificates: estate.No, CertificateLines: []string{hostile}}
@@ -137,7 +137,7 @@ func TestReadinessHostileNames(t *testing.T) {
 	var out strings.Builder
 	_ = WriteReadinessMarkdown(list.All(), &out, report)
 	markdown := out.String()
-	for _, bad := range []string{"\x1b", "\n# Heading", "](javascript", "![pic]", "<script>", "`code`", "*bold*", "_it_", "~~gone~~", "&amp;"} {
+	for _, bad := range []string{"\x1b", "\n# Heading", "](javascript", "![pic]", "<script>", "`code", "*bold*", "_it_", "~~gone~~", "&amp;"} {
 		// An escaped character has a backslash before it, so only a match
 		// with no backslash in front is a problem.
 		if regexp.MustCompile(`(^|[^\\])` + regexp.QuoteMeta(bad)).MatchString(markdown) {

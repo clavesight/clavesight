@@ -101,7 +101,7 @@ func readOpenSSLConfigs(report *hostreport.Report, root string, openSSL openSSLF
 	for _, folder := range folders {
 		config, err := sysconfig.ReadOpenSSLConfig(root, folder)
 		if err != nil {
-			report.Problems = append(report.Problems, "could not read openssl.cnf: "+err.Error())
+			report.Problems = append(report.Problems, "could not read `openssl.cnf`: "+err.Error())
 			continue
 		}
 		if config == nil {

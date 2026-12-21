@@ -38,7 +38,7 @@ func (ClientSubject) ClientStart() (start, detected string) {
 // SilentReason: some SSH clients, such as PuTTY, wait for the server's
 // banner first.
 func (ClientSubject) SilentReason() string {
-	return "the client sent nothing at first, as SSH clients that wait for the server's banner do; use --protocol for other clients that wait for a greeting (smtp, imap, pop3, ftp, mysql)"
+	return "the client sent nothing at first, as SSH clients that wait for the server's banner do; use `--protocol` for other clients that wait for a greeting (smtp, imap, pop3, ftp, mysql)"
 }
 
 // ReadClient reads what the client offers (client.go).

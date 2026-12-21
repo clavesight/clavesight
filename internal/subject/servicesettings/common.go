@@ -20,7 +20,7 @@ const (
 	// Naming a group the library does not know stops some servers from
 	// starting (nginx), so no fix says to add one without saying this.
 	needsNewSSL = "if its TLS library is OpenSSL 3.5 or later (an older one does not know the name, and the server may not start)"
-	addMLKEM    = "add X25519MLKEM768 (or SecP256r1MLKEM768) to it " + needsNewSSL
+	addMLKEM    = "add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it " + needsNewSSL
 	groupFix    = "remove the line, or " + addMLKEM
 )
 
@@ -40,7 +40,7 @@ func versionList(value string, versions func(string) []string) (why, fix string)
 	if strings.Contains(value, "$") || slices.Contains(versions(value), "TLSv1.3") {
 		return "", ""
 	}
-	return noTLS13, "allow TLSv1.3, or remove the line"
+	return noTLS13, "allow `TLSv1.3`, or remove the line"
 }
 
 // belowTLS13 are the names of the versions before TLS 1.3, for a setting that

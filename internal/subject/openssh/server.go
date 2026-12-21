@@ -376,7 +376,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 	case report.CryptoPolicy != nil && len(report.CryptoPolicy.SSHServerKeyExchange) > 0 && (report.PackageManager == "" || hasPackage(report, "openssh-server")):
 		part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
 		allowed, why := policyAllowsKex(report.CryptoPolicy)
-		why += " (sshd_config not read)"
+		why += " (`sshd_config` not read)"
 		if allowed {
 			part.Ready(why)
 		} else {
@@ -391,9 +391,9 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 			version := upstreamOf(p.Version)
 			part := hostreport.PQPart{Protocol: "SSH", What: "OpenSSH server " + version + " (package " + p.Name + ")"}
 			if !vercmp.Readable(version) {
-				part.NotKnown("sshd_config not read, and the package's version is not known")
+				part.NotKnown("`sshd_config` not read, and the package's version is not known")
 			} else if vercmp.AtLeast(version, 9, 0) {
-				part.Ready("post-quantum key exchange on by default from OpenSSH 9.0 (sshd_config not read)")
+				part.Ready("post-quantum key exchange on by default from OpenSSH 9.0 (`sshd_config` not read)")
 			} else {
 				part.NotReady("post-quantum key exchange on by default only from OpenSSH 9.0")
 			}

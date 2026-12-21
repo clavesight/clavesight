@@ -110,8 +110,8 @@ func (r *Result) AddNodeLists(root string, paths []string) {
 			continue
 		}
 		r.addStore(Store{Kind: KindApplicationBundle, Path: path, Certificates: certificates,
-			Note: "built into Node.js (tls.rootCertificates): used by Node.js programs instead of the system's list, " +
-				"unless started with --use-system-ca or --use-openssl-ca; NODE_EXTRA_CA_CERTS adds to it"})
+			Note: "built into Node.js (`tls.rootCertificates`): used by Node.js programs instead of the system's list, " +
+				"unless started with `--use-system-ca` or `--use-openssl-ca`; `NODE_EXTRA_CA_CERTS` adds to it"})
 	}
 }
 

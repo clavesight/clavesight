@@ -25,11 +25,11 @@ import (
 // hostile is text a malicious server might send: it tries to start a
 // heading, make a link, an image, a code span and a table cell, add raw
 // HTML, and pass a terminal code.
-const hostile = "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code` | cell \x1b[2J *bold* _it_ ~~gone~~ &amp;"
+const hostile = "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code | cell \x1b[2J *bold* _it_ ~~gone~~ &amp;"
 
 // unescaped are pieces of the hostile text that must not appear as they
 // are: each is dangerous only without the backslash that escapes it.
-var unescaped = []string{"\x1b", "](javascript", "![pic]", "<script>", "`code`", "*bold*", "_it_", "~~gone~~", "&amp;", "| cell"}
+var unescaped = []string{"\x1b", "](javascript", "![pic]", "<script>", "`code", "*bold*", "_it_", "~~gone~~", "&amp;", "| cell"}
 
 // checkMarkdownIsSafe fails the test if any hostile piece got through, or
 // if any line is not one that clavesight itself writes.

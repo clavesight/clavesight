@@ -88,7 +88,7 @@ func eximRestriction(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting)
 	case "tls_eccurve":
 		if !strings.EqualFold(s.Value, "auto") {
 			return noMLKEM + ": Exim takes elliptic curve names only, and an ML-KEM name stops TLS altogether",
-				"remove the line, or set tls_eccurve = auto"
+				"remove the line, or set `tls_eccurve = auto`"
 		}
 	case "openssl_options":
 		if slices.Contains(strings.Fields(strings.ToLower(s.Value)), "+no_tlsv1_3") {

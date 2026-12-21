@@ -40,7 +40,7 @@ var helpEntries = []helpEntry{
 	{
 		shown: "FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519",
 		older: []string{"in FIPS mode only what Java can use through the NSS FIPS module (SunPKCS11): no EdDSA, X25519, ML-KEM or ML-DSA"},
-		help: "FIPS mode is enabled on this machine, which means Java gets all its cryptography from the system's NSS library, through a link called SunPKCS11. " +
+		help: "FIPS mode is enabled on this machine, which means Java gets all its cryptography from the system's NSS library, through a link called `SunPKCS11`. " +
 			"In the versions tested (Java 21 and 25 with NSS 3.124) that link could not use EdDSA, X25519, ML-KEM or ML-DSA, and Clavesight assumes the same of other versions. " +
 			"Whether NSS itself supports them depends on its version: see the NSS row in the table, if there is one. " +
 			"As such, Java programs on this machine are treated as unable to take part in post-quantum key exchange.",
@@ -61,7 +61,7 @@ var helpEntries = []helpEntry{
 	{
 		shown: ", and the disk was not fully searched, so installed software may link to it",
 		atEnd: true,
-		help: "Only some of the disk was searched (a folder was left out with --skip-path or the search was limited with --search-path), so the scan cannot say whether installed software is built to load this library. " +
+		help: "Only some of the disk was searched (a folder was left out with `--skip-path` or the search was limited with `--search-path`), so the scan cannot say whether installed software is built to load this library. " +
 			"Search the whole disk to find out.",
 	},
 	{
@@ -74,8 +74,8 @@ var helpEntries = []helpEntry{
 	},
 	{
 		shown: notFromPackageMark,
-		help: "The package manager (rpm, dpkg and so on) did not install this file, so system updates will not replace it. " +
-			"It may have come with another program, been put there by another installer such as pip or a vendor's setup program, or been installed by hand. " +
+		help: "The package manager (`rpm`, `dpkg` and so on) did not install this file, so system updates will not replace it. " +
+			"It may have come with another program, been put there by another installer such as `pip` or a vendor's setup program, or been installed by hand. " +
 			"Whoever installed it has to update it.",
 	},
 	{
@@ -95,7 +95,7 @@ var helpEntries = []helpEntry{
 	{
 		shown: ", and it does not follow the crypto policy",
 		atEnd: true,
-		help: cryptoPolicyHelp + "This copy does not follow it: OpenSSL follows the policy only when its openssl.cnf brings the policy in, and a copy that came with another program or was built by hand reads its own configuration. " +
+		help: cryptoPolicyHelp + "This copy does not follow it: OpenSSL follows the policy only when its `openssl.cnf` brings the policy in, and a copy that came with another program or was built by hand reads its own configuration. " +
 			"The policy therefore neither allows nor blocks ML-KEM for this copy, and Clavesight judges it by what the library supports. " +
 			"Check the settings of the program that uses it if that matters.",
 	},
@@ -118,7 +118,7 @@ var helpEntries = []helpEntry{
 // knows what a TLS library is, but not what a crypto policy or a FIPS
 // provider does to one.
 const (
-	cryptoPolicyHelp = "A crypto policy is a system-wide list, set with update-crypto-policies on the Red Hat family (RHEL, AlmaLinux, Rocky Linux, Fedora), of the key exchanges and algorithms that the system's TLS and SSH libraries may use. " +
+	cryptoPolicyHelp = "A crypto policy is a system-wide list, set with `update-crypto-policies` on the Red Hat family (RHEL, AlmaLinux, Rocky Linux, Fedora), of the key exchanges and algorithms that the system's TLS and SSH libraries may use. " +
 		"It is separate from FIPS mode, although FIPS mode normally selects a stricter policy. " +
 		"OpenSSL, GnuTLS, NSS and libssh installed from the distribution's packages follow it, and a library that supports ML-KEM still cannot use it if the policy leaves ML-KEM out (RHEL 9's DEFAULT policy does). "
 

@@ -169,7 +169,7 @@ func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSet
 		if postfixLeavesTLS13(s.Value) {
 			return "", ""
 		}
-		return noTLS13, "allow TLSv1.3, or remove the line"
+		return noTLS13, "allow `TLSv1.3`, or remove the line"
 	}
 	if s.Name != postfixCurves {
 		return "", ""
@@ -184,16 +184,16 @@ func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSet
 	// Unset, the second list is empty from 3.10 and does not exist before
 	// 3.8.
 	bothEmpty := s.Value == "" && (ffdheSet && ffdhe == "" || !ffdheSet && known && (minor >= 10 || minor < 8))
-	const setEmpty = "set tls_eecdh_auto_curves and tls_ffdhe_auto_groups to nothing"
+	const setEmpty = "set `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing"
 	switch {
 	case !known:
 		if s.Value != "" && !allowsMLKEM(s.Value) {
-			return noMLKEM, "remove the line, or add X25519MLKEM768 to it (this needs Postfix 3.10 and OpenSSL 3.5, or later)"
+			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs Postfix 3.10 and OpenSSL 3.5, or later)"
 		}
 	case bothEmpty && emptyListsWork(minor, patch):
 	case minor >= 10:
 		if !allowsMLKEM(s.Value) {
-			return noMLKEM, "remove the line, or add X25519MLKEM768 to it (this needs OpenSSL 3.5 or later)"
+			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs OpenSSL 3.5 or later)"
 		}
 	case emptyListsWork(minor, patch):
 		return "allows no ML-KEM group, and Postfix before 3.10 cannot be given one by name", setEmpty

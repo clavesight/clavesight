@@ -26,7 +26,10 @@ and print results:
   it: row 7 of section 4 is 4.7. With several targets, the target's number
   comes first: 2.4.7.
 - It prints landscape, in colour, with column names repeated on each page.
-- Long paths wrap at their folders, so tables fit the window.
+- Long paths wrap at their folders, so tables fit the window. Paths, files and
+  settings are in a monospace font, as are the commands, settings and files that
+  Clavesight names in its own messages, so they stand out from the words
+  around them.
 - Every section folds away, and opening one closes the others, so you read a
   section at a time. A report starts with its first section open (the host
   report, which has a contents list, starts with all of them closed, and the

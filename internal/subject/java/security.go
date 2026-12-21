@@ -88,7 +88,7 @@ func readSettings(locate locator, home, securityFile string, fipsOn bool) (*sett
 			if err := s.load(locate, cryptoPolicyFile, variables, 0); err != nil {
 				return nil, err
 			}
-			s.policyHow = "security.useSystemPropertiesFile=true in java.security"
+			s.policyHow = "`security.useSystemPropertiesFile=true` in `java.security`"
 		}
 	}
 
@@ -97,7 +97,7 @@ func readSettings(locate locator, home, securityFile string, fipsOn bool) (*sett
 	case s.read(cryptoPolicyFile):
 		s.followsPolicy = "yes"
 		if s.policyHow == "" {
-			s.policyHow = "an include line in java.security"
+			s.policyHow = "an include line in `java.security`"
 		}
 	case policyErr == nil:
 		s.followsPolicy = "no"
@@ -111,7 +111,7 @@ func readSettings(locate locator, home, securityFile string, fipsOn bool) (*sett
 	s.providers = numberedList(s.values, "security.provider.")
 	if fips := numberedList(s.values, "fips.provider."); fipsOn && len(fips) > 0 {
 		s.providers = fips
-		s.providersNote = "the fips.provider list, because the system is in FIPS mode"
+		s.providersNote = "the `fips.provider` list, because the system is in FIPS mode"
 	}
 
 	// Red Hat's Java in FIPS mode puts the NSS FIPS module first (as

@@ -270,7 +270,7 @@ func skippedText(skipped []string) string {
 	if len(caches) == 1 {
 		others = append(others, caches...) // one is worth naming
 	} else if len(caches) > 1 {
-		others = append(others, fmt.Sprintf("%d caches (--include-caches searches them)", len(caches)))
+		others = append(others, fmt.Sprintf("%d caches (`--include-caches` searches them)", len(caches)))
 	}
 	return strings.Join(others, "; ")
 }

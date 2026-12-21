@@ -114,7 +114,7 @@ func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *jud
 	d.Heading("CRYPTO POLICY")
 	d.Explain("The system-wide setting that decides which " + strings.ToUpper(protocol) + " algorithms most of the system's libraries and programs allow.")
 	d.Table(2, [][]string{
-		{"Policy:", policy.Name + " (set with update-crypto-policies)"},
+		{"Policy:", policy.Name + " (set with `update-crypto-policies`)"},
 		{"Read from:", d.NoneIfEmpty(strings.Join(policy.Files, ", "))},
 	})
 	for _, l := range lists(policy) {
