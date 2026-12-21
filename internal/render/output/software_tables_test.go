@@ -79,11 +79,14 @@ func TestHelpAtTheEndOfACell(t *testing.T) {
 	}
 	for said, want := range map[string]string{
 		"FIPS mode: its FIPS provider 3.0.7 has no ML-KEM (added in 3.5)": "FIPS provider module",
-		"supports ML-KEM":                                           "post-quantum key exchange ML-KEM",
-		"Offers X25519MLKEM768 by default":                          "carries its own TLS",
-		"supports ML-KEM, and it does not follow the crypto policy": "openssl.cnf",
-		"No running program uses it, but installed software is linked to it: curl, wget": "built to load it",
-		"No running program uses it, and no installed software linked to it was found":   "found no installed program",
+		"supports ML-KEM":                                                                                       "post-quantum key exchange ML-KEM",
+		"Offers X25519MLKEM768 by default":                                                                      "carries its own TLS",
+		"supports ML-KEM, and it does not follow the crypto policy":                                             "openssl.cnf",
+		"No running program uses it, but installed software links to it: curl, wget":                            "built to load it",
+		"No running program uses it, and no installed software was found that links to it":                      "found no installed program",
+		"No running program uses it, and the disk was not fully searched, so installed software may link to it": "Search the whole disk",
+		"No running program was seen using it":                                                                  "not run as root or administrator",
+		"not seen running":                                                                                      "could look into only some",
 	} {
 		got := htmlCell(said)
 		if strings.Count(got, `class="help"`) != 1 || !strings.Contains(got, want) || !strings.HasPrefix(got, said) {

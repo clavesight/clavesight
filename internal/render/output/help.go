@@ -46,17 +46,31 @@ var helpEntries = []helpEntry{
 			"As such, Java programs on this machine are treated as unable to take part in post-quantum key exchange.",
 	},
 	{
-		shown: ", but installed software is linked to it",
+		shown: ", but installed software links to it",
 		atEnd: true,
-		help: "No running program had loaded this library when the scan ran, but programs installed on this machine are built to load it (they are \u201clinked\u201d to it) and will do so whenever they start. " +
+		help: "No running program had loaded this library when the scan ran, but programs installed on this machine are built to load it (they \u201clink\u201d to it) and will do so whenever they start. " +
 			"A library like that still counts towards the overall answer at the top of the report, because those programs can start at any time. " +
 			"The button names them.",
 	},
 	{
-		shown: ", and no installed software linked to it was found",
+		shown: ", and no installed software was found that links to it",
 		atEnd: true,
 		help: "No running program had loaded this library, and the scan found no installed program built to load it. " +
 			"When the scan saw every running program and some other software was in use, an unused library like this does not count towards the overall answer at the top of the report.",
+	},
+	{
+		shown: ", and the disk was not fully searched, so installed software may link to it",
+		atEnd: true,
+		help: "Only some of the disk was searched (a folder was left out with --skip-path or the search was limited with --search-path), so the scan cannot say whether installed software is built to load this library. " +
+			"Search the whole disk to find out.",
+	},
+	{
+		shown: "seen using it",
+		older: []string{"not seen running"},
+		atEnd: true,
+		help: "Clavesight was not run as root or administrator, so it could look into only some of the running programs. " +
+			"A program it could not look into may be using this, so \u201cnot seen\u201d does not mean \u201cnot used\u201d. " +
+			"To be safe, everything listed then counts towards the overall answer at the top of the report. Scan as root or administrator to see every process.",
 	},
 	{
 		shown: notFromPackageMark,

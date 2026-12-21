@@ -38,17 +38,19 @@ func (r *RunningPrograms) Idle() string {
 // that load it do.
 func (r *RunningPrograms) NoUser() string {
 	if r != nil && !r.Complete {
-		return "no running program seen using it"
+		return "no running program was seen using it"
 	}
 	return "no running program uses it"
 }
 
 // What the IN USE BY cell of a library says after NoUser: that installed
-// software is linked to it (named after it), or that none was found. The web
-// page explains both behind a "?" button.
+// software links to it (named after it), that none was found, or that the
+// disk was not searched fully enough to say. The web page explains each behind
+// a "?" button.
 const (
-	LinkedPhrase   = ", but installed software is linked to it: "
-	NoLinkedPhrase = ", and no installed software linked to it was found"
+	LinkedPhrase         = ", but installed software links to it: "
+	NoLinkedPhrase       = ", and no installed software was found that links to it"
+	PartlySearchedPhrase = ", and the disk was not fully searched, so installed software may link to it"
 )
 
 // ReplacedLibrary is an updated library whose old copy is still loaded.

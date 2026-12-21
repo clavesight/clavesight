@@ -332,7 +332,7 @@ func writeOtherLibraries(text *document, others [][]string) {
 
 // usedByText is the IN USE BY cell of one part: the programs running it
 // (and the ports they listen on), or for a library nothing was running,
-// the installed software linked to it. "no installed software linked to it was found"
+// the installed software that links to it. "no installed software was found that links to it"
 // is said only when the whole disk was searched for programs. After a scan
 // that could not see every program it says "seen", as it may be in use where
 // the scan could not look.
@@ -348,7 +348,7 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 		if search != nil && search.WholeDisk && search.LinkFiles > 0 {
 			return running.NoUser() + hostreport.NoLinkedPhrase
 		}
-		return running.NoUser()
+		return running.NoUser() + hostreport.PartlySearchedPhrase
 	}
 	return runningByText(text, report, part)
 }
@@ -499,7 +499,7 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 	if running.Complete {
 		note(text, fmt.Sprintf("The IN USE BY column covers all %s that were running during the scan. "+
 			"Software that nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count towards the overall answer at the top of the report. "+
-			"The exception is software that programs on the disk need (\"installed software is linked to it\"): they can start at any time, so it counts.",
+			"The exception is software that programs on the disk need (\"installed software links to it\"): they can start at any time, so it counts.",
 			wording.Count(total, "process")))
 	} else {
 		note(text, fmt.Sprintf("The IN USE BY column covers only %d of the %s that were running during the scan. "+
