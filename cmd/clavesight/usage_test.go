@@ -62,6 +62,8 @@ func TestRefusedCommandLines(t *testing.T) {
 		{"policy wrte", "use write or check"},
 		{"policy check only-one", "give the policy file"},
 		{"nmap-to-list", "give the nmap XML file"},
+		{"example.com nonsense-port", "not a port"},
+		{"example.com 99999", "not a port"},
 	} {
 		var code int
 		message := errorOutput(t, func() { code = run(strings.Fields(c.line)) })
@@ -84,7 +86,7 @@ func TestFailures(t *testing.T) {
 		{"report missing.jsonl", "missing.jsonl"},
 		{"nmap-to-list missing.xml", "missing.xml"},
 		{"report --name web01 x.json", "x.json"},
-		{"example.com nonsense-port", "example.com"},
+		{"127.0.0.1 1", "127.0.0.1"},
 	} {
 		line, want := c.line, c.want
 		var code int

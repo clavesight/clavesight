@@ -252,3 +252,18 @@ func TestParseQUICCheck(t *testing.T) {
 		t.Errorf("quic-check=auto: got %v", err)
 	}
 }
+
+// TestHostAndPortChecksThePort checks that a port that could never connect
+// is refused before anything is scanned or saved.
+func TestHostAndPortChecksThePort(t *testing.T) {
+	for _, args := range [][]string{{"example.com", "443"}, {"example.com:1"}, {"[::1]:65535"}} {
+		if _, _, err := hostAndPort(args); err != nil {
+			t.Errorf("%v refused: %v", args, err)
+		}
+	}
+	for _, args := range [][]string{{"example.com", "99999"}, {"example.com", "0"}, {"example.com:-1"}, {"example.com", "https"}, {"example.com:"}, {":443"}} {
+		if _, _, err := hostAndPort(args); err == nil {
+			t.Errorf("%v accepted", args)
+		}
+	}
+}

@@ -191,7 +191,7 @@ func writeDiskSearch(text *document, d *hostreport.DiskSearch) {
 	}
 	table(text, 2, [][]string{
 		{"Searched:", fmt.Sprintf("%s (%d folders, %d files, in %.1f seconds)", strings.Join(d.Started, ", "), d.Folders, d.Files, d.Seconds)},
-		{"Ignored:", noneIfEmpty(strings.Join(d.Skipped, "; "))},
+		{"Ignored:", noneIfEmpty(skippedText(d.Skipped))},
 		{"Not readable:", notRead},
 	})
 }
@@ -216,4 +216,28 @@ func addressText(m hostreport.Machine) string {
 		list = append(list, address)
 	}
 	return strings.Join(list, ", ")
+}
+
+// cacheSuffix ends the reason of every folder the disk search left out as a
+// cache (see disksearch.cacheReason).
+const cacheSuffix = ": --include-caches searches it)"
+
+// skippedText lists the folders left out of the disk search. Caches can be
+// dozens on a Windows machine (one temporary folder per user), so they are
+// counted, not named: the JSON report names each one.
+func skippedText(skipped []string) string {
+	others, caches := []string{}, []string{}
+	for _, folder := range skipped {
+		if strings.HasSuffix(folder, cacheSuffix) {
+			caches = append(caches, folder)
+		} else {
+			others = append(others, folder)
+		}
+	}
+	if len(caches) == 1 {
+		others = append(others, caches...) // one is worth naming
+	} else if len(caches) > 1 {
+		others = append(others, fmt.Sprintf("%d caches (--include-caches searches them)", len(caches)))
+	}
+	return strings.Join(others, "; ")
 }

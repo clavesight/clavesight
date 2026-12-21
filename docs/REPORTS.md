@@ -355,6 +355,9 @@ clavesight report results.jsonl --format csv > readiness.csv     # for a spreads
 A file with a single result gives that result's full report instead (except as
 `json` or `csv`). `markdown` and `json` work too.
 
+The CSV starts with a byte order mark, so Excel reads names that are not plain
+ASCII correctly. A program that reads the file may need to skip it.
+
 The report starts by counting the answers:
 
 ```text

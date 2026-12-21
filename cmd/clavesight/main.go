@@ -32,6 +32,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"strconv"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
@@ -150,17 +151,28 @@ func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) 
 }
 
 // hostAndPort works out the host and port from the command line, which may
-// be given as "host port" or "host:port".
+// be given as "host port" or "host:port". The port must be a number from 1
+// to 65535: anything else could never connect, and would otherwise be
+// scanned, and saved, as a failed target with no port.
 func hostAndPort(args []string) (string, string, error) {
+	var host, port string
 	switch len(args) {
 	case 1:
-		host, port, err := net.SplitHostPort(args[0])
+		var err error
+		host, port, err = net.SplitHostPort(args[0])
 		if err != nil {
 			return "", "", fmt.Errorf("could not read %q as host:port", args[0])
 		}
-		return host, port, nil
 	case 2:
-		return args[0], args[1], nil
+		host, port = args[0], args[1]
+	default:
+		return "", "", fmt.Errorf("please give a host and a port")
 	}
-	return "", "", fmt.Errorf("please give a host and a port")
+	if host == "" {
+		return "", "", fmt.Errorf("the host is empty")
+	}
+	if number, err := strconv.Atoi(port); err != nil || number < 1 || number > 65535 {
+		return "", "", fmt.Errorf("%q is not a port: use a number from 1 to 65535", port)
+	}
+	return host, port, nil
 }
