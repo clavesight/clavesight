@@ -144,7 +144,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 	sort.Strings(paths)
 	for _, path := range paths {
 		u := replaced[path]
-		old := hostreport.ReplacedLibrary{Path: path, Programs: u.Programs(), Ports: u.Ports(), UDPPorts: u.UDPPorts()}
+		old := hostreport.ReplacedLibrary{Path: path, Programs: u.Programs(), Ports: u.Ports(), UDPPorts: u.UDPPorts(), ProgramPorts: u.ByProgram()}
 		// The running copy may be older than the one now on disk, so it
 		// is read where that is still possible.
 		if readFrom := copies[path]; readFrom != "" {
@@ -174,7 +174,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		}
 		if len(total.Programs()) > 0 {
 			report.ReadinessFacts.Files = append(report.ReadinessFacts.Files,
-				hostreport.FileUse{Path: file.path, Programs: total.Programs(), Ports: total.Ports(), UDPPorts: total.UDPPorts()})
+				hostreport.FileUse{Path: file.path, Programs: total.Programs(), Ports: total.Ports(), UDPPorts: total.UDPPorts(), ProgramPorts: total.ByProgram()})
 		}
 	}
 }

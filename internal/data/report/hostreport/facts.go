@@ -25,6 +25,18 @@ type FileUse struct {
 	Programs []string `json:"programs"`
 	Ports    []int    `json:"ports"`     // the TCP ports the programs listen on
 	UDPPorts []int    `json:"udp_ports"` // the UDP ports they receive on
+
+	// ProgramPorts says which of those ports each program listens on. Only
+	// programs that listen are in it. Results saved by earlier versions
+	// have none: they give only the ports of the programs together.
+	ProgramPorts []ProgramPorts `json:"program_ports,omitempty"`
+}
+
+// ProgramPorts is what one program listens on.
+type ProgramPorts struct {
+	Program  string `json:"program"`
+	Ports    []int  `json:"ports"`
+	UDPPorts []int  `json:"udp_ports"`
 }
 
 // ContainerImage is one image's layer folders, the bottom one first.

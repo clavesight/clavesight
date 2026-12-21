@@ -5,6 +5,7 @@ package hostscan
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -151,4 +152,30 @@ func plain(parts []subject.StackPart) []hostreport.PQPart {
 		result = append(result, part.PQPart)
 	}
 	return result
+}
+
+// Each program's own ports are recorded, so a report can say which program
+// listens on which port: two programs sharing a library, one on TCP and one
+// on UDP, and a third that listens on nothing.
+func TestPortsAreRecordedForEachProgram(t *testing.T) {
+	parts := []subject.StackPart{{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyYes}, File: "/lib/libssl.so"}}
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}}
+	markUse(report, parts, running.Result{Processes: []running.Process{
+		{Program: "/usr/sbin/nginx", Files: []string{"/lib/libssl.so"}, Ports: []int{443, 80}},
+		{Program: "/usr/sbin/charon", Files: []string{"/lib/libssl.so"}, UDPPorts: []int{500}},
+		{Program: "/usr/bin/curl", Files: []string{"/lib/libssl.so"}},
+	}})
+	want := []hostreport.ProgramPorts{{Program: "charon", Ports: []int{}, UDPPorts: []int{500}}, {Program: "nginx", Ports: []int{80, 443}, UDPPorts: []int{}}}
+	for _, file := range report.ReadinessFacts.Files {
+		if file.Path == "/lib/libssl.so" {
+			if !reflect.DeepEqual(file.ProgramPorts, want) {
+				t.Errorf("program ports %+v, want %+v", file.ProgramPorts, want)
+			}
+			if !reflect.DeepEqual(file.Ports, []int{80, 443}) || len(file.Programs) != 3 {
+				t.Errorf("the totals changed: %+v", file)
+			}
+			return
+		}
+	}
+	t.Error("no record for the library")
 }

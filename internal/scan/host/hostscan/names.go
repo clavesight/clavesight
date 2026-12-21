@@ -127,7 +127,13 @@ func shareUse(report *hostreport.Report, kept string, others []string) {
 	for _, file := range report.ReadinessFacts.Files {
 		if file.Path == kept || slices.Contains(others, file.Path) {
 			for _, program := range file.Programs {
-				usage.Add(program, file.Ports, file.UDPPorts)
+				usage.Add(program, nil, nil)
+			}
+			if len(file.ProgramPorts) == 0 {
+				usage.AddPorts(file.Ports, file.UDPPorts) // an earlier version: no more is known
+			}
+			for _, own := range file.ProgramPorts {
+				usage.Add(own.Program, own.Ports, own.UDPPorts)
 			}
 		}
 		if file.Path != kept {
@@ -135,7 +141,7 @@ func shareUse(report *hostreport.Report, kept string, others []string) {
 		}
 	}
 	if programs := usage.Programs(); len(programs) > 0 {
-		files = append(files, hostreport.FileUse{Path: kept, Programs: programs, Ports: usage.Ports(), UDPPorts: usage.UDPPorts()})
+		files = append(files, hostreport.FileUse{Path: kept, Programs: programs, Ports: usage.Ports(), UDPPorts: usage.UDPPorts(), ProgramPorts: usage.ByProgram()})
 	}
 	report.ReadinessFacts.Files = files
 }

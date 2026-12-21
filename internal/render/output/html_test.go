@@ -503,3 +503,31 @@ func TestHelpButton(t *testing.T) {
 		t.Error("marks in plain text")
 	}
 }
+
+// TestPortsBesideTheirPrograms checks that, where the scan recorded which
+// program listens on which port, the web page gives each program its own
+// ports, and the short lists are written out without a button.
+func TestPortsBesideTheirPrograms(t *testing.T) {
+	listening := []hostreport.ProgramPorts{{Program: "nginx", Ports: []int{80, 443}}, {Program: "charon", UDPPorts: []int{500, 4500}}}
+	report := func(programs []string) *hostreport.Report {
+		return &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{
+			Path: "/lib/libssl.so", Programs: programs, Ports: []int{80, 443}, UDPPorts: []int{500, 4500}, ProgramPorts: listening}}}}
+	}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "charon, nginx, sshd; listening on 80, 443, UDP 500, 4500"}
+
+	short := runningByText(&document{html: true}, report([]string{"sshd", "nginx", "charon"}), part)
+	if want := "charon (UDP 500, UDP 4500), nginx (80, 443), sshd"; short != want {
+		t.Errorf("short list: got %q, want %q", short, want)
+	}
+
+	many := []string{"a", "b", "c", "d", "sshd", "nginx", "charon"}
+	cell := htmlCell(runningByText(&document{html: true}, report(many), part))
+	for _, want := range []string{"7 programs", "<li>nginx (80, 443)</li>", "<li>sshd</li>"} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the popup lacks %q: %s", want, cell)
+		}
+	}
+	if strings.Contains(cell, "listening on") {
+		t.Error("the separate ports text is still there")
+	}
+}
