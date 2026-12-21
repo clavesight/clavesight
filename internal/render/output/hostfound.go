@@ -230,7 +230,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 	writeRunning(text, report)
 	if r := report.PQReadiness; r != nil && len(r.Images) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
-		label(text, 2, "Container images, each on its own:")
+		label(text, 2, "Each container image's own answer, from the libraries within it:")
 		rows := [][]string{{"TLS", "SSH", "IMAGE"}}
 		for _, image := range r.Images {
 			rows = append(rows, []string{image.TLS, image.SSH, image.Name})
