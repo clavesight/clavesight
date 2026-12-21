@@ -93,9 +93,15 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			// one that allowed only ML-KEM.
 			part.NotKnown("has ML-KEM and lists it, but sends a classical key share first, so a server that accepts it (OpenSSL's default does) agrees no ML-KEM; it is used only with a server that insists, or a program that asks")
 		default:
-			part.Ready("has ML-KEM")
-			if inLibraryFolder && followsPolicy(report, library) {
-				part.Why += ", and the crypto policy allows it"
+			part.Ready("supports ML-KEM")
+			switch {
+			case inLibraryFolder && followsPolicy(report, library):
+				part.Why += policyAllowsPhrase
+			case report.CryptoPolicy != nil:
+				// A machine with a crypto policy: say that this copy does
+				// not follow it, so a reader does not take its silence for
+				// approval.
+				part.Why += policyIgnoredPhrase
 			}
 		}
 		switch {
@@ -131,7 +137,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", Path: library.Path, OtherNames: len(library.OtherPaths), What: builtInName(library)}, File: library.Path}
 		switch {
 		case slices.Contains(library.Capabilities, "ML-KEM"):
-			part.Ready("has ML-KEM" + rustlsProvider(library, ", through "))
+			part.Ready("supports ML-KEM" + rustlsProvider(library, ", through "))
 		case len(library.Primitives) > 0:
 			part.NotReady(noMLKEM(library))
 		default:
@@ -309,6 +315,16 @@ func followsPolicy(report *hostreport.Report, library hostreport.Library) bool {
 	return library.Package != nil
 }
 
+// The phrases the web page gives a "?" button to (output/help.go), and the
+// words that must match there. In FIPS mode the FIPS provider, which can be
+// older than OpenSSL, decides the answer; the crypto policy is said whether
+// or not a copy follows it.
+const (
+	fipsProviderPhrase  = "FIPS mode: its FIPS provider"
+	policyAllowsPhrase  = ", and the crypto policy allows it"
+	policyIgnoredPhrase = ", and it does not follow the crypto policy"
+)
+
 // usesFIPSProvider says whether an OpenSSL does its cryptography in its
 // FIPS provider in FIPS mode: Red Hat's does by itself, and any other
 // when its openssl.cnf switches the fips provider on.
@@ -332,14 +348,14 @@ func fipsProviderAnswer(report *hostreport.Report, openssl hostreport.Library) (
 			continue
 		}
 		if !vercmp.Readable(library.UpstreamVersion) {
-			return hostreport.ReadyUnknown, "in FIPS mode it uses its FIPS provider, whose version is not known"
+			return hostreport.ReadyUnknown, fipsProviderPhrase + "'s version is not known"
 		}
 		if vercmp.AtLeast(library.UpstreamVersion, 3, 5) {
-			return hostreport.ReadyYes, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has ML-KEM"
+			return hostreport.ReadyYes, fipsProviderPhrase + " " + library.UpstreamVersion + " supports ML-KEM"
 		}
-		return hostreport.ReadyNo, "in FIPS mode it uses its FIPS provider " + library.UpstreamVersion + ", which has no ML-KEM (added in 3.5)"
+		return hostreport.ReadyNo, fipsProviderPhrase + " " + library.UpstreamVersion + " has no ML-KEM (added in 3.5)"
 	}
-	return hostreport.ReadyNo, "in FIPS mode it uses a FIPS provider, and none was found in its provider folder"
+	return hostreport.ReadyNo, fipsProviderPhrase + " was not found in its provider folder"
 }
 
 // noMLKEMWhy says why a library version has no ML-KEM.

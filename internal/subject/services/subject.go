@@ -148,7 +148,8 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			}
 		}
 		found = append(found, hostreport.PQPart{Protocol: "TLS", What: title(s), PostQuantum: answer.Answer, Why: why,
-			Use: hostreport.UseListening, UsedBy: strings.Join(s.Programs, ", ") + "; listening on " + strconv.Itoa(s.Port)})
+			Use: hostreport.UseListening, UsedBy: strings.Join(s.Programs, ", ") + "; listening on " + strconv.Itoa(s.Port),
+			Kind: hostreport.KindService})
 	}
 	return found
 }

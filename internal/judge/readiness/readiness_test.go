@@ -221,8 +221,8 @@ func TestBuiltInNames(t *testing.T) {
 	want := []string{
 		"OpenSSL 3.0.16 in server (Node.js) | no ML-KEM before OpenSSL 3.5",
 		"OpenSSL 3.1.4 in code-tunnel | no ML-KEM before OpenSSL 3.5",
-		"BoringSSL in chrome | has ML-KEM",
-		"BoringSSL in claude-desktop (Electron 45.6.1) | has ML-KEM",
+		"BoringSSL in chrome | supports ML-KEM",
+		"BoringSSL in claude-desktop (Electron 45.6.1) | supports ML-KEM",
 		"rustls 0.23.42 in runtime.node | no ML-KEM: built with the ring cryptography library (0.17.14), which has none",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

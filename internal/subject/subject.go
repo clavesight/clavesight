@@ -586,6 +586,14 @@ type Trailing interface {
 	TrailingStacks(report *hostreport.Report) []StackPart
 }
 
+// Kinded is implemented by a Stacked subject or finder whose parts are not
+// libraries: it names their kind (hostreport.KindProgram or KindSetting), so
+// the host report lists them apart from the libraries. A part that already
+// has a kind keeps it.
+type Kinded interface {
+	StackKind() string
+}
+
 // Settings makes stack parts of parts that have no file to watch.
 func Settings(parts []hostreport.PQPart) []StackPart {
 	stack := make([]StackPart, 0, len(parts))

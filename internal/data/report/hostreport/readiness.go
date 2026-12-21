@@ -125,7 +125,26 @@ type PQPart struct {
 
 	// In is the container or image the file is in, if any.
 	In string `json:"in,omitempty"`
+
+	// Kind says what sort of thing the part is (KindProgram, KindSetting,
+	// KindService), so a report can list each sort in a table of its own.
+	// A library, and any part saved before kinds existed, has none.
+	Kind string `json:"kind,omitempty"`
 }
+
+// The kinds of part. A library (OpenSSL, GnuTLS, SChannel, libssh) is the
+// empty kind, and the SSH parts are listed together whatever their kind.
+const (
+	// KindProgram is a program or runtime that has its own TLS: a Go
+	// program, a Java installation, the .NET Framework.
+	KindProgram = "program"
+	// KindSetting is a setting of a service (an nginx directive) that
+	// rules post-quantum key exchange out.
+	KindSetting = "setting"
+	// KindService is a listening service that was connected to, to see
+	// what it accepts.
+	KindService = "service"
+)
 
 // Ready, NotReady, NotReadyBySettings and NotKnown give a part its answer.
 // They set the three fields together, so that a part never keeps the reason
