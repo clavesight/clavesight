@@ -1,19 +1,28 @@
-// Searching one report: the search box at the top of a report page hides the
-// table rows, headings and sections that do not hold what is typed, and
-// opens the sections that do. It only hides and shows what is already in the
-// page; nothing typed is written back into it.
+// Searching and filtering one report: the search box and the Show menu in the
+// toolbar at the top of a report page hide the table rows, headings and
+// sections that do not match, and open the sections that do. It only hides
+// and shows what is already in the page; nothing typed is written back into it.
+//
+// A row matches the search if it holds the words typed. Show picks the rows by
+// their verdicts: "needs attention" is any row with a verdict that is not green
+// (amber, red or unknown), "ready" any row whose verdicts are all green. A row
+// with no verdict is shown by neither.
 //
 // A section's body is a flat run of headings, notes and tables, so it is
 // cut into blocks, each starting at a heading (<h3> or <h4>). A block is
-// shown if its own words (heading and notes) match, in which case all its
-// rows are shown, or if any of its rows match. A heading of a higher level
-// stays when a block under it is shown, to say where the rows are.
+// shown if its own words (heading and notes) match the search, in which case
+// all its rows that suit Show are shown, or if any of its rows match. A
+// heading of a higher level stays when a block under it is shown, to say where
+// the rows are.
 (function () {
   var box = document.getElementById("page-search");
   if (!box) { return; }
+  var show = document.getElementById("page-show");
   var message = document.getElementById("no-match");
+  var count = document.querySelector(".toolbar .count");
   var sections = null;  // built on the first search: the page's sections and their blocks
   var saved = null;     // each section's open state and name before a search
+  var total = 0;        // how many rows the report has
 
   // wordsOf is the text of a node as a reader sees it, without the
   // explanations behind the "?" buttons, which would match nearly everything.
@@ -29,6 +38,17 @@
     return node.searchWords;
   }
 
+  // levelOf is the worst verdict a row shows: "attention" if any is not green,
+  // "ready" if all are green, "" if it has none.
+  function levelOf(row) {
+    if (row.verdictLevel === undefined) {
+      if (row.querySelector(".fair, .bad, .unknown, .mark-fair, .mark-bad, .mark-unknown")) { row.verdictLevel = "attention"; }
+      else if (row.querySelector(".good, .mark-good")) { row.verdictLevel = "ready"; }
+      else { row.verdictLevel = ""; }
+    }
+    return row.verdictLevel;
+  }
+
   function build() {
     sections = Array.from(document.querySelectorAll("details.section")).map(function (section) {
       var body = section.querySelector(":scope > div.section-body");
@@ -41,7 +61,9 @@
         block.items.push(item);
         if (item.tagName === "TABLE") {
           block.tables.push(item);
-          item.querySelectorAll("tr").forEach(function (row) { if (!row.closest("thead")) { block.rows.push(row); } });
+          item.querySelectorAll("tr").forEach(function (row) {
+            if (!row.closest("thead")) { block.rows.push(row); total++; }
+          });
         } else {
           block.notes.push(item);
         }
@@ -50,19 +72,21 @@
     });
   }
 
-  // search shows what holds the words, and says whether anything does.
-  function search(words) {
-    var any = false;
+  // search shows what suits the words and Show, and says how many rows.
+  function search(words, level) {
+    var rows = 0, any = false;
     sections.forEach(function (section) {
-      var wholeSection = wordsOf(section.title).includes(words);
+      var wholeSection = words !== "" && wordsOf(section.title).includes(words);
       section.blocks.forEach(function (block) {
-        var own = wholeSection || block.notes.some(function (note) { return wordsOf(note).includes(words); });
+        var own = wholeSection || words === "" || block.notes.some(function (note) { return wordsOf(note).includes(words); });
         var matched = false;
         block.rows.forEach(function (row) {
-          row.hidden = !(own || wordsOf(row).includes(words));
+          row.hidden = !((own || wordsOf(row).includes(words)) && (level === "" || levelOf(row) === level));
           matched = matched || !row.hidden;
+          if (!row.hidden) { rows++; }
         });
-        block.shown = own || matched;
+        // A block with no rows is only its words, which Show has nothing to say about.
+        block.shown = block.rows.length > 0 ? matched : (level === "" && own);
       });
       // A heading stays when a block of a lower level under it is shown.
       section.blocks.forEach(function (block, i) {
@@ -72,12 +96,12 @@
         block.items.forEach(function (item) { item.hidden = !block.shown; });
         block.tables.forEach(function (table) { table.hidden = !block.shown; });
       });
-      var shown = section.blocks.some(function (block) { return block.shown; }) || wholeSection;
+      var shown = section.blocks.some(function (block) { return block.shown; }) || (wholeSection && level === "");
       section.element.hidden = !shown;
       if (shown) { section.element.open = true; }
       any = any || shown;
     });
-    return any;
+    return { any: any, rows: rows };
   }
 
   // clear puts the page back as it was.
@@ -106,22 +130,27 @@
     });
   }
 
-  box.addEventListener("input", function () {
+  function apply() {
     var words = box.value.trim().toLowerCase();
+    var level = show ? show.value : "";
     if (sections === null) { build(); }
-    if (words === "") {
+    if (words === "" && level === "") {
       clear();
       if (message) { message.hidden = true; }
+      if (count) { count.textContent = ""; }
       updateContents();
       return;
     }
     if (saved === null) { remember(); }
-    var found = search(words);
-    if (message) { message.hidden = found; }
+    var found = search(words, level);
+    if (message) { message.hidden = found.any; }
+    if (count) { count.textContent = found.rows + " of " + total + " rows"; }
     updateContents();
-  });
+  }
+  box.addEventListener("input", apply);
+  if (show) { show.addEventListener("change", apply); }
 
-  // The contents list of the host report keeps only the sections shown.
+  // The contents list keeps only the sections shown.
   function updateContents() {
     document.querySelectorAll("nav.contents li").forEach(function (item) {
       var link = item.querySelector('a[href^="#section-"]');

@@ -37,6 +37,11 @@ func WriteReadinessMarkdown(subjects subject.Set, w io.Writer, report *estate.Re
 	return writeOut(w, &text)
 }
 
+// howToRead explains the answers of the readiness report.
+const howToRead = "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future " +
+	"quantum computer, which depends on the key exchange. \"Overall\" also counts the certificate or host " +
+	"key. Each answer is the one in that result's own summary."
+
 // writeReadiness writes every section of the readiness report as text or
 // Markdown. On the web page of "report --full" the sections are drawn by
 // the page of the readiness report itself (readiness_html.go), so that both
@@ -44,19 +49,18 @@ func WriteReadinessMarkdown(subjects subject.Set, w io.Writer, report *estate.Re
 // the page writes it, and is empty for the other formats.
 func writeReadiness(text *document, report *estate.Report, overview string) {
 	title(text, "CLAVESIGHT READINESS REPORT")
-	table(text, 0, [][]string{
-		{"Results file:", report.Source},
-		{"Made:", report.Made.UTC().Format("2006-01-02 15:04:05 UTC")},
-	})
-	fmt.Fprintln(text)
-	noteAt(text, 0, "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future "+
-		"quantum computer, which depends on the key exchange. \"Overall\" also counts the certificate or host "+
-		"key. Each answer is the one in that result's own summary. This report lists weak systems: share it with care.")
-	if overview != "" {
+	made := report.Made.UTC().Format("2006-01-02 15:04:05 UTC")
+	if overview != "" { // a web page: one line, and how to read it folded away (frame.go)
+		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}},
+			[]headline{{"Results file:", ""}, {"Made:", "made "}}, "")
+		writeHowToRead(text, howToRead+" The search box and the Show menu find rows, and the contents list jumps to a table.")
 		closeList(text)
 		fmt.Fprintln(text, overview)
 		return
 	}
+	table(text, 0, [][]string{{"Results file:", report.Source}, {"Made:", made}})
+	fmt.Fprintln(text)
+	noteAt(text, 0, howToRead+" This report lists weak systems: share it with care.")
 
 	// On a web page, the letters the references of its rows start with (see
 	// document.refLetter): T for the totals, then one for each section.

@@ -93,7 +93,6 @@ div.cell.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-l
 [popover].popup div.cell { margin: 0 0 1rem; font-size: 0.9rem; }
 div.section-body { padding: 0 0 0.8rem 1.3rem; }
 div.section-body > :first-child { margin-top: 0; }
-p.showall { margin: 1rem 0 0.3rem; font-size: 0.9rem; }
 body:has(#showall:checked) details.section::details-content { content-visibility: visible; }
 body:has(#showall:checked) div.cell.clamped { display: block; overflow: visible; }
 body:has(#showall:checked) td > button.more, body:has(#showall:checked) [popover].popup:not(.tip) > h3, body:has(#showall:checked) [popover].popup:not(.tip) > button.close, body:has(#showall:checked) [popover].fromcell { display: none; }
@@ -116,12 +115,25 @@ button.help:hover { background: #eef0f2; }
 [popover].tip { width: min(30rem, 90vw); }
 [popover].tip p { margin: 0 0 1rem; }
 button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
-p.search { margin: 1rem 0 0.3rem; }
-p.search input { font: inherit; width: min(24rem, 100%%); padding: 0.3rem 0.5rem; border: 1px solid #8c959f; border-radius: 0.3rem; color: inherit; background: transparent; }
 div.boxes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 div.box { flex: 1 1 14rem; border: 1px solid #c8ccd0; border-radius: 0.5rem; padding: 0.6rem 1rem; }
 div.box .what { font-size: 0.85rem; color: #57606a; }
+div.warning { margin: 0.6rem 0; padding: 0.5rem 1rem; background: #fff8c5; border: 1px solid #d4a72c; border-radius: 0.5rem; }
+div.warning .icon { font-size: 1.2em; }
 div.box .says { font-weight: 600; font-size: 1.05rem; }
+p.meta { color: #57606a; margin: 0 0 0.6rem; }
+details.facts { margin: 0 0 0.8rem; font-size: 0.9rem; }
+details.facts > summary { cursor: pointer; color: #57606a; }
+div.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; padding: 0.6rem 0; margin: 0.6rem 0; border-top: 1px solid #c8ccd0; border-bottom: 1px solid #c8ccd0; background: #fff; position: sticky; top: 0; z-index: 2; }
+div.toolbar input[type=search], div.toolbar select { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid #8c959f; border-radius: 0.3rem; color: inherit; background: transparent; }
+div.toolbar input[type=search] { width: min(22rem, 100%%); }
+div.toolbar label { font-size: 0.9rem; white-space: nowrap; }
+div.toolbar .count { margin-left: auto; color: #57606a; font-size: 0.85rem; }
+div.card { border: 1px solid #8c959f; border-left: 6px solid #57606a; border-radius: 0.6rem; padding: 0.2rem 1.2rem 0.8rem; margin: 1.6rem 0; }
+div.card.no { border-left-color: #cf222e; } div.card.partly { border-left-color: #9a6700; } div.card.yes { border-left-color: #1a7f37; }
+div.card > div.band { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #c8ccd0; margin-bottom: 0.6rem; }
+div.card > div.band h1 { margin: 0.5rem 0; font-size: 1.3rem; }
+div.card > div.band a { font-size: 0.85rem; color: inherit; white-space: nowrap; }
 /* overview */
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
@@ -129,7 +141,11 @@ nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
 nav.contents a { color: inherit; }
 @media screen and (prefers-color-scheme: dark) {
   body { color: #e6edf3; background: #0d1117; }
-  h2, th, td, thead th, div.box { border-color: #30363d; }
+  h2, th, td, thead th, div.box, div.toolbar, div.card, div.card > div.band { border-color: #30363d; }
+  div.toolbar { background: #0d1117; } div.card { border-left-color: #8b949e; }
+  div.card.no { border-left-color: #f85149; } div.card.partly { border-left-color: #d29922; } div.card.yes { border-left-color: #3fb950; }
+  p.meta, details.facts > summary, div.toolbar .count { color: #8b949e; }
+  div.warning { background: #3a2f0b; border-color: #8a6d1b; }
   div.box .what { color: #8b949e; }
   p.note { color: #8b949e; }
   .good { color: #3fb950; }
@@ -154,8 +170,7 @@ nav.contents a { color: inherit; }
   td { overflow-wrap: anywhere; }
   p.note { color: #333; }
   nav.contents a { text-decoration: none; }
-  p.showall, p.search { display: none; }
-  button.more { border: 0; padding: 0; }
+  p.showall,   button.more { border: 0; padding: 0; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 </style>
@@ -174,8 +189,11 @@ func writeHTMLPage(w io.Writer, text *document) error {
 		title = "Clavesight report"
 	}
 	body := text.String()
-	if text.contents && text.contentsAt >= 0 && len(text.sections) > 1 {
-		body = body[:text.contentsAt] + contentsList(text.sections) + body[text.contentsAt:]
+	// Each report's contents goes in, last first so the places stay right.
+	for i := len(text.blocks) - 1; i >= 0; i-- {
+		if block := text.blocks[i]; len(block.entries) > minContents {
+			body = body[:block.at] + contentsList(block.entries) + body[block.at:]
+		}
 	}
 	start := strings.Replace(fmt.Sprintf(pageStart, scriptHash, html.EscapeString(title)), "/* overview */", overviewCSS, 1)
 	page := start + numberPopups(body) + pageEnd
@@ -298,8 +316,8 @@ func sectionRef(text *document) string {
 }
 
 // htmlHeading writes a heading of the given level (1 is the largest).
-// On a page with a table of contents, each section heading (level 2) gets
-// an id for the contents to link to: "section-1", "section-2" and so on,
+// Each section heading (level 2) gets an id for the contents of its report
+// to link to: "section-1", "section-2" and so on, counted over the page,
 // numbers rather than words, so nothing from the scan goes into one.
 func htmlHeading(text *document, level int, title string) {
 	closeList(text)
@@ -311,14 +329,16 @@ func htmlHeading(text *document, level int, title string) {
 		closeSection(text)
 		text.refSection++
 		text.refItem = 0
-		numbered = sectionRef(text) + ". " + oneLine(title)
-		if text.contents {
-			if text.contentsAt < 0 {
-				text.contentsAt = text.Len()
-			}
-			text.sections = append(text.sections, title)
+		ref := sectionRef(text)
+		numbered = ref + ". " + oneLine(title)
+		if text.block == nil { // the first section of a report: its toolbar and contents come before it
+			writeToolbar(text)
+			text.block = &contentsBlock{at: text.Len()}
+			text.blocks = append(text.blocks, text.block)
 		}
-		openSection(text, html.EscapeString(numbered), len(text.sections))
+		text.sectionIDs++
+		text.block.entries = append(text.block.entries, contentsEntry{ref: ref, title: title, id: text.sectionIDs})
+		openSection(text, html.EscapeString(numbered), text.sectionIDs)
 		return
 	}
 	fmt.Fprintf(text, "<h%d>%s</h%d>\n", level, html.EscapeString(numbered), level)
@@ -329,6 +349,7 @@ func htmlHeading(text *document, level int, title string) {
 // per group.
 func startGroup(text *document) {
 	closeSection(text)
+	text.block = nil // the next section is the first of a new report
 	text.sectionGroup++
 	text.sectionsInGroup = 0
 }
@@ -349,16 +370,8 @@ func openSection(text *document, numbered string, number int) {
 	if text.sectionGroup == 0 {
 		text.sectionGroup = 1
 	}
-	if !text.showAllWritten {
-		text.showAllWritten = true
-		if !text.combined { // a page of several reports searches them by its overview
-			fmt.Fprintln(text, "<p class=\"search\"><input id=\"page-search\" type=\"search\" placeholder=\"Search this report\" aria-label=\"Search this report\"></p>")
-			fmt.Fprintln(text, "<p class=\"note\" id=\"no-match\" hidden>Nothing in this report matches.</p>")
-		}
-		fmt.Fprintln(text, "<p class=\"showall\"><label><input type=\"checkbox\" id=\"showall\"> Expand all sections and lists</label></p>")
-	}
 	open := ""
-	if text.sectionsInGroup == 0 && !text.contents {
+	if text.sectionsInGroup == 0 && !text.allClosed {
 		open = " open"
 	}
 	text.sectionsInGroup++
@@ -372,24 +385,12 @@ func openSection(text *document, numbered string, number int) {
 
 // closeSection ends the open section, if there is one.
 func closeSection(text *document) {
+	closeFacts(text)
 	closeList(text)
 	if text.inSection {
 		fmt.Fprintln(text, "</div>\n</details>")
 		text.inSection = false
 	}
-}
-
-// contentsList is the table of contents: a link to each section, in the
-// order they come, with their names in sentence case ("What was searched") so
-// the list is easy to read.
-func contentsList(sections []string) string {
-	var list strings.Builder
-	list.WriteString("<nav class=\"contents\">\n<p class=\"label\"><strong>Contents</strong></p>\n<ul>\n")
-	for i, title := range sections {
-		fmt.Fprintf(&list, "<li><a href=\"#section-%d\">%d. %s</a></li>\n", i+1, i+1, html.EscapeString(oneLine(sentenceCase(title))))
-	}
-	list.WriteString("</ul>\n</nav>\n")
-	return list.String()
 }
 
 // htmlParagraph writes a paragraph. The class is "label" (bold: it

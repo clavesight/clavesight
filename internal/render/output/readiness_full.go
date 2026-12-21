@@ -65,12 +65,17 @@ func writeReadinessFull(w io.Writer, report *estate.Report, text *document) erro
 		if text.html {
 			// Each report is in a box of its own, so that the overview's
 			// filters can hide the reports of the rows they hide.
+			// The box is a card with a stripe that says the overall answer
+			// and a band with its title, and a way back to the overview.
 			closeSection(text)
-			fmt.Fprintf(text, "<div class=\"report\" data-part=\"%d\">\n", i+1)
+			fmt.Fprintf(text, "<div class=\"report card %s\" data-part=\"%d\">\n<div class=\"band\">\n", overallClass(item), i+1)
 		}
 		if text.html || text.markdown {
 			partHeading(text, i+1, item.Name)
 			text.combined = true // the heading takes the place of the title
+			if text.html {
+				fmt.Fprintln(text, "<a href=\"#overview\">↑ Overview</a>\n</div>")
+			}
 		} else {
 			fmt.Fprintln(text)
 		}

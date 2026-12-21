@@ -65,24 +65,33 @@ type document struct {
 	// rows cannot be taken for those of the first report.
 	refLetter string
 
-	// For a web page with a table of contents (the long host report):
+	// For Markdown with a table of contents (the long host report):
 	// contents asks for one, contentsAt is where it goes (just before the
 	// first section, or -1 until that is written) and sections are the
-	// section headings, in order, for its links. See html.go.
+	// section headings, in order, for its links. See markdown.go.
 	contents   bool
 	contentsAt int
 	sections   []string
+
+	// For a web page: the contents of each report on it, and the one being
+	// written (nil before its first section), see frame.go. sectionIDs
+	// counts the sections of the page, for their ids. allClosed says that
+	// the sections of the report being written all start closed (the host
+	// report's do; another report's first section starts open).
+	blocks     []*contentsBlock
+	block      *contentsBlock
+	sectionIDs int
+	allClosed  bool
+	factsOpen  bool // the folded facts of a report's header are open in the markup (frame.go)
 
 	// For a web page: the accordion of sections (see openSection in
 	// html.go). inSection says a section is open in the markup, sectionGroup
 	// numbers the report the sections belong to (only one section of a
 	// group is open at a time), sectionsInGroup counts the sections written
-	// in it so far, and showAllWritten whether the "Expand all" control is
-	// already on the page.
+	// in it so far.
 	inSection       bool
 	sectionGroup    int
 	sectionsInGroup int
-	showAllWritten  bool
 
 	// For Markdown: the link target of each section in sections, and how
 	// often each link target has been used so far, as a repeated heading
@@ -192,13 +201,13 @@ func writeHTTPS(text *document, report *httpreport.Report) {
 // writeSummary writes the lines at the top: what was scanned, and when.
 func writeSummary(text *document, report *netreport.Server) {
 	title(text, "CLAVESIGHT REPORT")
-	table(text, 0, [][]string{
+	writeHeader(text, [][]string{
 		{"Target:", fmt.Sprintf("%s port %s (IP address %s)", report.Target.Host, report.Target.Port.String(), report.Target.IPAddress)},
 		{"Service:", report.Service},
 		{"Detection:", report.ProtocolDetection},
 		{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
 		{"Policy:", policyText(serverVerdicts(report).Policy)},
-	})
+	}, []headline{{"Target:", ""}, {"Service:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Scan details")
 }
 
 // ---------------------------------------------------------------------------

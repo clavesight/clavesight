@@ -40,14 +40,14 @@ func writeClient(w io.Writer, report *netreport.Client, doc *document) error {
 // own (writeClient), or as one of several (combined.go).
 func writeClientReport(text *document, report *netreport.Client) {
 	title(text, "CLAVESIGHT CLIENT REPORT")
-	table(text, 0, [][]string{
+	writeHeader(text, [][]string{
 		{"Client:", fmt.Sprintf("%s port %s", report.Client.IPAddress, report.Client.Port.String())},
 		{"Listening on:", report.ListeningOn},
 		{"Protocol:", clientProtocolText(report)},
 		{"Detection:", report.ProtocolDetection},
 		{"Connected:", report.ConnectedAt.Format("2006-01-02 15:04:05 MST")},
 		{"Policy:", policyText(clientVerdicts(report).Policy)},
-	})
+	}, []headline{{"Client:", ""}, {"Protocol:", ""}, {"Connected:", "connected "}, {"Policy:", "policy: "}}, "Client details")
 
 	// The protocols that are subjects draw themselves.
 	v := clientVerdicts(report)

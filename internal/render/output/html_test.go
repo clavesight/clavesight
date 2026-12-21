@@ -37,7 +37,7 @@ var (
 	}
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
-		"p": {"class", "id", "hidden"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
+		"p": {"class", "id", "hidden"}, "table": {"class"}, "span": {"class", "aria-hidden"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
 		"h1":      {"id"}, // the reports of a combined page
 		"details": {"class", "name", "open"}, "div": {"class", "id", "popover", "data-part"},
@@ -52,7 +52,9 @@ var (
 		"label": true, "note": true, "details": true,
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
-		"contents": true, "report": true, "search": true, "boxes": true, "box": true, "what": true, "says": true, // a report of a combined page
+		"contents": true, "report": true, "boxes": true, "box": true, "what": true, "says": true,
+		"meta": true, "facts": true, "toolbar": true, "count": true, "warning": true, "icon": true, // the top of every report (frame.go)
+		"band":    true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths
 		"help": true, "popup tip": true, "prose": true, "fix": true, // a "?" button and its explanation
@@ -66,18 +68,19 @@ var (
 		"overview": true, "totals": true, "total": true, "filters": true, "scroll": true, "inner": true,
 		"answer": true, "date": true, "muted": true, "none": true,
 		"yes": true, "no": true, "partly": true, "unknown": true, "ref": true,
+		"report": true, "card": true, // a report of a page of several, whose last word is its overall answer
 	}
 	// The width of a column of the overview.
 	columnWidth = regexp.MustCompile(`^width:[0-9]+%$`)
 	// A link may only go to a section of the same page (the host report's
 	// contents) or a report of the same page (a combined page), and their
 	// ids are only ever a number.
-	ownSection = regexp.MustCompile(`^(section|part)-[0-9]+$`)
+	ownSection = regexp.MustCompile(`^(section|part)-[0-9]+$|^overview(-[SMICN])?$`)
 	// The popover of a long list, the button that opens it, and the box
 	// that opens every section.
 	ownList = regexp.MustCompile(`^(list-[0-9]+|showall)$`)
 	// The overview's own ids.
-	overviewIDs = map[string]bool{"search": true, "harvest": true, "overall": true, "site": true, "page-search": true, "no-match": true}
+	overviewIDs = map[string]bool{"search": true, "harvest": true, "overall": true, "site": true, "page-search": true, "page-show": true, "no-match": true, "show": true}
 )
 
 // overviewClass says whether every word of a class is one of the overview's.
@@ -172,8 +175,8 @@ func TestWriteHTMLTLS(t *testing.T) {
 	page := out.String()
 	for _, want := range []string{
 		"<!DOCTYPE html>", "<title>Clavesight report</title>", "<h1>Clavesight report</h1>",
-		`<tr><th scope="row">Target:</th><td>example.test port 443 (IP address 192.0.2.1)</td></tr>`,
-		"<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>\n<div class=\"section-body\">\n<p class=\"note\">Everything the policy classifies as non-compliant, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
+		`<p class="meta">example.test port 443 (IP address 192.0.2.1) · `,
+		"<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>\n<div class=\"section-body\" id=\"section-2\">\n<p class=\"note\">Everything the policy classifies as non-compliant, with the reason.</p>\n<table class=\"list\">\n<tbody>\n<tr><td class=\"ref mark-bad\">2.1</td><td>Certificate key: ECDSA P-256 (moving away from P-256)</td></tr>\n</tbody>\n</table>",
 		`<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">acceptable</span></td></tr>`,
 		`<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>`,
 		`<thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th>`,
@@ -256,34 +259,40 @@ func TestHTMLClassificationColour(t *testing.T) {
 	}
 }
 
-// TestHostPageHasContents: the host report's page starts with a table of
-// contents that links to each section, placed before the first one; a
-// server report's page, which is short, has none.
-func TestHostPageHasContents(t *testing.T) {
+// TestPagesHaveContents: a report with more sections than minContents has a
+// table of contents that links to each section, placed after the toolbar
+// and just before the first section; a short one has none.
+func TestPagesHaveContents(t *testing.T) {
 	var page strings.Builder
-	report := &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{"something odd"}}
-	if err := WriteHostHTML(list.All(), &page, report); err != nil {
+	if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
 		t.Fatal(err)
 	}
 	text := page.String()
 	checkHTMLIsSafe(t, text)
+	toolbar := strings.Index(text, `<div class="toolbar">`)
 	contents := strings.Index(text, `<nav class="contents">`)
-	first := strings.Index(text, `<summary><h2>1. WHAT WAS SEARCHED</h2></summary>`)
-	if contents < 0 || first < 0 || contents > first {
-		t.Errorf("the contents should come just before the first section:\n%s", text)
+	first := strings.Index(text, `<summary><h2>1. COMPLIANT FINDINGS</h2></summary>`)
+	if toolbar < 0 || contents < toolbar || first < contents {
+		t.Errorf("the toolbar, the contents and the first section should come in that order:\n%s", text)
 	}
-	for _, want := range []string{`<a href="#section-1">1. What was searched</a>`, `<a href="#section-2">`, `<div class="section-body" id="section-2">`} {
+	for _, want := range []string{`<a href="#section-1">1. Compliant findings</a>`, `<a href="#section-2">`, `<div class="section-body" id="section-2">`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page lacks %q:\n%s", want, text)
 		}
 	}
 
+	// A host report with only a few sections needs no contents.
 	page.Reset()
-	if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
+	report := &hostreport.Report{Mode: "host", DiskSearch: &hostreport.DiskSearch{}, Problems: []string{"something odd"}}
+	if err := WriteHostHTML(list.All(), &page, report); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(page.String(), "<nav") || strings.Contains(page.String(), `id="section-`) {
-		t.Error("a server report should have no table of contents")
+	checkHTMLIsSafe(t, page.String())
+	if sections := strings.Count(page.String(), `<details class="section"`); sections > minContents || strings.Contains(page.String(), "<nav") {
+		t.Errorf("a short report (%d sections) should have no contents", sections)
+	}
+	if strings.Contains(page.String(), `<details class="section" name="sections-1" open>`) {
+		t.Error("the sections of a host report should all start closed")
 	}
 }
 
@@ -334,7 +343,7 @@ func TestCombinedPage(t *testing.T) {
 		`<h1 id="part-1">` + first.Target.Host + ` port 443</h1>`,
 		`<h1 id="part-2">second.example port 443</h1>`,
 		// Each report is in a box the overview's filters can hide.
-		`<div class="report" data-part="1">`, `<div class="report" data-part="2">`,
+		`data-part="1">`, `data-part="2">`, `<a href="#overview">↑ Overview</a>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not have %s", want)
@@ -363,7 +372,7 @@ func TestRowsHaveReferences(t *testing.T) {
 			t.Errorf("the page lacks %s", want)
 		}
 	}
-	if strings.Contains(page, `<td class="ref">3.3</td>`) || strings.Contains(page, "<ul>") {
+	if strings.Contains(page, `<td class="ref">3.3</td>`) || strings.Count(page, "<ul>") != strings.Count(page, `<nav class="contents">`) {
 		t.Error("a reference is repeated, or a bullet list is left")
 	}
 
@@ -391,9 +400,9 @@ func TestSectionsFoldAway(t *testing.T) {
 	}
 	text := page.String()
 	checkHTMLIsSafe(t, text)
-	opens := strings.Count(text, "<details")
-	if opens < 3 || opens != strings.Count(text, "</details>") {
-		t.Errorf("%d <details> opened, %d closed", opens, strings.Count(text, "</details>"))
+	opens := strings.Count(text, `<details class="section"`)
+	if opens < 3 || strings.Count(text, "<details") != strings.Count(text, "</details>") {
+		t.Errorf("%d sections opened, %d <details> opened, %d closed", opens, strings.Count(text, "<details"), strings.Count(text, "</details>"))
 	}
 	if strings.Count(text, `name="sections-1"`) != opens {
 		t.Error("the sections of one report should share a name")
@@ -669,5 +678,47 @@ func TestReportPageHasASearchBox(t *testing.T) {
 	}
 	if !strings.Contains(pageScript, searchScript) {
 		t.Error("the page script does not include the search")
+	}
+}
+
+// TestReportsHaveTheSameTop: every report page starts with its title, one
+// line that says what it is of, the other facts folded away, the answers in
+// boxes, and then a toolbar; the facts a report writes after its first
+// table are folded away with it, and nothing is left open.
+func TestReportsHaveTheSameTop(t *testing.T) {
+	var page strings.Builder
+	if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	text := page.String()
+	order := []string{"<h1>Clavesight report</h1>", `<p class="meta">`, `<div class="warning">`, `<details class="facts">`, `</details>`, "How to read this report", `<div class="boxes">`, `<div class="toolbar">`, `<nav class="contents">`, `<details class="section"`}
+	at := 0
+	for _, want := range order {
+		found := strings.Index(text[at:], want)
+		if found < 0 {
+			t.Fatalf("%q is missing or out of order:\n%s", want, text)
+		}
+		at += found + len(want)
+	}
+	for _, want := range []string{`<select id="page-show"`, `value="attention">Show: needs attention`, `value="ready">Show: ready`, `id="showall"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the toolbar lacks %s", want)
+		}
+	}
+	// A page of several reports has the warning and the explanation once, not in each card.
+	var many strings.Builder
+	if err := WriteCombinedHTML(list.All(), &many, []Part{{Server: tlsExample()}, {Server: tlsExample()}}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(many.String(), `<div class="warning">`) != 1 || strings.Count(many.String(), "How to read this report") != 1 {
+		t.Error("a page of several reports should have one warning and one explanation")
+	}
+	// Text and Markdown keep the table of facts, with nothing folded.
+	var plain strings.Builder
+	if err := WriteText(list.All(), &plain, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(plain.String(), "Detection:") || strings.Contains(plain.String(), "<details") {
+		t.Error("the text report should keep every fact in its table")
 	}
 }
