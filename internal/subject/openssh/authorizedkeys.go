@@ -9,12 +9,11 @@ package openssh
 // by user ("alice: 3 RSA keys of 1024 bits"), with the file and line
 // numbers so they can be found; every other key is only counted, by kind.
 // "Poor" means the policy rejects the key for a reason other than being
-// quantum-vulnerable: almost every SSH key in use today is that (post-quantum
-// key types are new in OpenSSH), so counting it would list everyone. With
-// the built-in policy that is RSA under 2048 bits, DSA, and kinds the policy
-// does not know. Lines that trust a certificate
-// authority ("cert-authority") are always listed. The comment at the end
-// of a line (often an e-mail address or a laptop's name) is never kept.
+// quantum-vulnerable: the common key types all are, so listing them would
+// list nearly every key. With the built-in policy that is RSA under 2048
+// bits, DSA, and kinds the policy does not know. Lines that trust a
+// certificate authority ("cert-authority") are always listed. The comment at
+// the end of a line (often an e-mail address or a laptop's name) is never kept.
 
 import (
 	"bufio"
@@ -171,7 +170,13 @@ func readAuthorizedKeysFile(root, user, path string) ([]authorizedKey, error) {
 		key := authorizedKey{user: user, file: path, line: number + 1}
 		publicKey, _, options, _, err := ssh.ParseAuthorizedKey([]byte(line))
 		if err != nil {
-			key.algorithm = keyTypeWord(line)
+			// A type Go's ssh package does not know: the post-quantum one.
+			if described, options, found := sshkey.ParseLine(line); found {
+				key.algorithm, key.bits, key.curve = described.Algorithm, int(described.Bits), described.Curve
+				key.authority = strings.Contains(strings.ToLower(options), "cert-authority")
+			} else {
+				key.algorithm = keyTypeWord(line)
+			}
 			keys = append(keys, key)
 			continue
 		}

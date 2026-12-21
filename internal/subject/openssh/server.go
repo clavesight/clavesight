@@ -231,6 +231,9 @@ func hostKeyAlgorithmsFor(keyType string) []string {
 // "ssh-ed25519" gives "ssh-ed25519-cert-v01@openssh.com", and "sk-ssh-ed25519@
 // openssh.com" gives "sk-ssh-ed25519-cert-v01@openssh.com".
 func certificateForm(name string) string {
+	if name == sshkey.MLDSA44Ed25519 {
+		return name + "-cert" // the one type whose certificate has a name of its own
+	}
 	return strings.TrimSuffix(name, "@openssh.com") + "-cert-v01@openssh.com"
 }
 
@@ -283,7 +286,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 
 // defaultHostKeyFiles are the files sshd uses when the configuration has no
 // HostKey line.
-var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ssh_host_ed25519_key"}
+var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ssh_host_ed25519_key", "ssh_host_mldsa44_ed25519_key"}
 
 // readSSHHostKeys describes the server's host keys. configFolder is where
 // sshd_config is, which is also where the default key files are. Only the

@@ -38,9 +38,9 @@ func KeyPrimitives(algorithm string, bits int, curve string) []string {
 		return []string{"DSA"}
 	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
 		return []string{algorithm} // post-quantum; also the TLS scheme primitives
-	case "ML-DSA-65+Ed25519", "ML-DSA-87+Ed448":
-		// OpenPGP's composite signing keys (the host scan's
-		// software-signing keys): a signature needs both halves, so it
+	case "ML-DSA-44+Ed25519", "ML-DSA-65+Ed25519", "ML-DSA-87+Ed448":
+		// Composite signing keys: OpenPGP's (the host scan's
+		// software-signing keys) and OpenSSH's (ssh-mldsa44-ed25519): a signature needs both halves, so it
 		// stays safe while ML-DSA holds; the classical half is not judged
 		// on its own, as in a hybrid key exchange.
 		before, _, _ := strings.Cut(algorithm, "+")

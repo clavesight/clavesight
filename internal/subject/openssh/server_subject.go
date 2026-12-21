@@ -189,7 +189,7 @@ func judgeSymmetric(c subject.Classifier, f subject.Findings, who, use, ciphersS
 
 // hostKeysSentence says what the host keys are for and why they are all
 // judged as they are.
-const hostKeysSentence = "These prove to a client which server it has reached. Most host keys in use today (RSA, ECDSA and Ed25519) are quantum-vulnerable; recent OpenSSH releases add a post-quantum type."
+const hostKeysSentence = "These prove to a client which server it has reached. RSA, ECDSA and Ed25519 keys are quantum-vulnerable; only a post-quantum type, such as OpenSSH's `ssh-mldsa44-ed25519`, is not."
 
 // addToVerdict adds a reason to a verdict cell: inside its brackets if it
 // has them ("non-compliant (RSA: quantum-vulnerable; not offered)"), and in
@@ -403,8 +403,7 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 	}
 	d.Line(6, summary+". Files: "+a.Files+".")
 	// What the tables below leave out, said before them.
-	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
-		"almost every SSH key in use today is quantum-vulnerable, as post-quantum key types are new in OpenSSH"}
+	notes := []string{"Quantum-vulnerable keys are counted by kind, not listed by user, as that would list nearly every key. Only keys the policy rejects for another reason are listed by user"}
 	if a.NotRead > 0 {
 		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
 	}
