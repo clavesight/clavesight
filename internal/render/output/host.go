@@ -28,9 +28,7 @@ func WriteHostMarkdown(subjects subject.Set, w io.Writer, report *hostreport.Rep
 
 // WriteHostHTML writes one host report as a web page.
 func WriteHostHTML(subjects subject.Set, w io.Writer, report *hostreport.Report) error {
-	// The host report is long, so its page starts with a table of
-	// contents.
-	return writeHost(w, report, &document{subjects: subjects, html: true, contents: true, contentsAt: -1})
+	return writeHost(w, report, &document{subjects: subjects, html: true})
 }
 
 // writeHost writes one host report into doc, which says whether it is to
@@ -45,6 +43,11 @@ func writeHost(w io.Writer, report *hostreport.Report, doc *document) error {
 // (writeHost), or as one of several (readiness_full.go).
 func writeHostReport(text *document, report *hostreport.Report) {
 	m := report.Machine
+
+	// The host report is long: all its sections start closed, and its
+	// contents is the way in (another report's first section starts open).
+	text.allClosed = true
+	defer func() { text.allClosed = false }()
 
 	title(text, "CLAVESIGHT HOST REPORT")
 	operatingSystem := m.OSName
@@ -83,7 +86,7 @@ func writeHostReport(text *document, report *hostreport.Report) {
 		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.UTC().Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
 		[]string{"Policy:", policyText(orNotJudged(report.Verdicts).Policy)},
 	)
-	table(text, 0, rows)
+	writeHeader(text, rows, []headline{{"Machine:", ""}, {"System:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Machine details")
 
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.

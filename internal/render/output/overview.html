@@ -1,6 +1,6 @@
 {{define "lines"}}<table class="inner"><tbody>{{range .}}<tr><td class="ref">{{.Ref}}</td><td>{{.Text}}</td></tr>{{end}}</tbody></table>{{end}}
 {{define "overview"}}
-<div class="totals">
+<div class="totals" id="overview">
 {{- range .Sections}}
   <div class="total"><b>{{.Title}}: {{len .Items}}</b>
     <div>Harvest now:{{range .Harvest}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>
@@ -12,8 +12,13 @@
 {{- end}}
 </div>
 
-<div class="filters">
+<div class="toolbar">
   <input id="search" type="search" placeholder="Search" aria-label="Search">
+  <select id="show" aria-label="Show">
+    <option value="">Show: everything</option>
+    <option value="attention">Show: needs attention</option>
+    <option value="ready">Show: ready</option>
+  </select>
   <select id="harvest" aria-label="Harvest now, decrypt later">
     <option value="">Harvest now: any</option>
     {{- range .Harvest}}<option value="{{.}}">Harvest now: {{.}}</option>{{end}}
@@ -28,9 +33,28 @@
     {{- range .Sites}}<option>{{.}}</option>{{end}}
   </select>
   {{- end}}
+  {{- if .Parts}}
+  <label><input type="checkbox" id="showall"> Expand all sections and lists</label>
+  {{- end}}
+  <span class="count"></span>
 </div>
+
+<nav class="contents">
+<p class="label"><strong>Contents</strong></p>
+<ul>
+{{- range .Sections}}
+<li><a href="#overview-{{.Prefix}}">{{.Title}} ({{len .Items}})</a></li>
+{{- end}}
+{{- if .Report.NotScanned}}
+<li><a href="#overview-N">Not scanned ({{len .Report.NotScanned}})</a></li>
+{{- end}}
+{{- if .Parts}}
+<li><a href="#part-1">The reports ({{.ReportCount}})</a></li>
+{{- end}}
+</ul>
+</nav>
 {{range .Sections}}
-<h2>{{.Title}}</h2>
+<h2 id="overview-{{.Prefix}}">{{.Title}}</h2>
 {{- if .Items}}
 <div class="scroll"><table>
 <colgroup><col style="width:5%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:15%"><col style="width:5%"><col style="width:9%"><col style="width:24%"><col style="width:7%"><col style="width:9%"></colgroup>
@@ -88,7 +112,7 @@
 {{end}}
 
 {{- if .Report.NotScanned}}
-<h2>Not scanned (the latest attempt failed)</h2>
+<h2 id="overview-N">Not scanned (the latest attempt failed)</h2>
 <ul>{{range .Report.NotScanned}}<li>{{.}}</li>{{end}}</ul>
 {{- end}}
 {{end}}

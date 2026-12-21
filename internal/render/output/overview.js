@@ -4,6 +4,13 @@
 (function () {
   var search = document.getElementById("search");
   if (!search) { return; }
+  // levelOf is what a row's answers say: "attention" if any is not green (the
+  // overview's yes), "ready" if all are, "" if it has none.
+  function levelOf(row) {
+    if (row.querySelector(".no, .partly, .unknown")) { return "attention"; }
+    return row.querySelector(".yes") ? "ready" : "";
+  }
+
   function filter() {
     var text = search.value.toLowerCase();
     var harvest = document.getElementById("harvest").value;
@@ -11,8 +18,10 @@
     var siteMenu = document.getElementById("site");
     var site = siteMenu ? siteMenu.value : "";
     var shown = {};  // the reports that a row still showing links to
+    var level = document.getElementById("show").value;
     document.querySelectorAll(".overview .scroll > table > tbody > tr").forEach(function (row) {
       row.hidden = !row.textContent.toLowerCase().includes(text) ||
+        (level !== "" && levelOf(row) !== level) ||
         (harvest !== "" && row.dataset.harvest !== harvest) ||
         (overall !== "" && row.dataset.overall !== overall) ||
         (site !== "" && row.dataset.site !== site);
@@ -24,7 +33,7 @@
       report.hidden = !shown[report.dataset.part];
     });
   }
-  document.querySelectorAll(".overview .filters input, .overview .filters select").forEach(function (box) {
+  document.querySelectorAll(".overview .toolbar input, .overview .toolbar select").forEach(function (box) {
     box.addEventListener("input", filter);
   });
 

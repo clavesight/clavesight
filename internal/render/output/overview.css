@@ -1,4 +1,7 @@
-/* The overview takes its type and colours from the page it is in (html.go). */
+/* The overview takes its type and colours from the page it is in (html.go).
+   It has no box of its own, so that its toolbar, which stays at the top of the window,
+   stays through the reports that follow it. */
+.overview { display: contents; }
 .overview { --text: #1b1f24; --muted: #57606a; --line: #e3e5e8; --head: #f3f4f6;
             --no: #cf222e; --partly: #9a6700; --unknown: #57606a; --yes: #1a7f37; }
 @media screen and (prefers-color-scheme: dark) {
@@ -11,8 +14,6 @@
 .overview .total { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
 .overview .total b { display: block; margin-bottom: 4px; }
 .overview .total span { margin-right: 12px; white-space: nowrap; }
-.overview .filters { display: flex; flex-wrap: wrap; gap: 12px; }
-.overview input, .overview select { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .overview .scroll { overflow-x: auto; }
 /* A fixed layout, so that opening a list does not change the columns. */
 .overview table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; margin: 0; font-size: 0.9rem; }
@@ -32,4 +33,4 @@
 .overview .no { color: var(--no); } .overview .partly { color: var(--partly); } .overview .unknown, .overview .none { color: var(--unknown); } .overview .yes { color: var(--yes); }
 .overview summary { cursor: pointer; }
 .overview .date { white-space: nowrap; }
-@media print { .overview .filters { display: none; } }
+.overview td a { color: inherit; }

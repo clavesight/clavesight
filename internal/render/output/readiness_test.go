@@ -165,7 +165,8 @@ func TestFullPageHasTheReadinessOverview(t *testing.T) {
 
 	page := full.String()
 	for _, want := range []string{
-		`class="overview"`, `class="total"`, `id="search"`, `id="harvest"`, `id="overall"`,
+		`class="overview"`, `class="total"`, `id="search"`, `id="show"`, `id="harvest"`, `id="overall"`,
+		`<a href="#overview-S">Servers (2)</a>`, `<details class="facts"><summary>How to read this report</summary>`,
 		`<button type="button">Ref</button>`, `<button type="button">Server</button>`, "old.example:443",
 	} {
 		if !strings.Contains(page, want) {

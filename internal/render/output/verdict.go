@@ -290,6 +290,7 @@ func summaryLines(text *document, sum overview) {
 // like the totals at the top of the readiness report: what each answer is
 // of, then the answer.
 func summaryBoxes(text *document, rows [][]string) {
+	closeFacts(text)
 	closeList(text)
 	fmt.Fprintln(text, `<div class="boxes">`)
 	for _, row := range rows {

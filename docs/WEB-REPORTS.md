@@ -32,19 +32,28 @@ and print results:
   around them.
 - Every section folds away, and opening one closes the others, so you read a
   section at a time. A report starts with its first section open (the host
-  report, which has a contents list, starts with all of them closed, and the
-  contents links open the section they point to). Tick **Expand all
+  report starts with all of them closed, and the contents links open the section
+  they point to). Tick **Expand all
   sections and lists** to open every section, show every cut cell in full and
   write every list out in place.
-- The answers at the top of a report (harvest now, decrypt later; the
-  certificate or host key; overall) are boxes side by side, in the same style as
-  the totals at the top of the readiness report, which uses the same page as
-  every other report.
-- The search box at the top of a report hides every row, heading and section
-  that does not hold the words you type, and opens the sections that do. A
-  heading that matches keeps its whole table. The explanations behind **?**
-  buttons are not searched, and clearing the box puts the page back as it was.
-  A page of several reports has no second box: its overview searches them.
+- Every report starts the same way: its title, one line that says what it is
+  of, when it was made and under which policy, and the other facts folded
+  away under **Machine details**, **Scan details** or **Client details**. The
+  answers (harvest now, decrypt later; the certificate or host key; overall)
+  are boxes side by side, in the style of the totals at the top of the
+  readiness report, which is the same page with its overview in it.
+- Below the boxes is a toolbar that stays at the top of the window as you
+  scroll. Its search box hides every row, heading and section that does not
+  hold the words you type, and opens the sections that do. A heading that
+  matches keeps its whole table. The explanations behind **?** buttons are not
+  searched. Its **Show** menu keeps the rows that need attention (any verdict
+  that is not green) or the rows that are ready. Clearing the box and the menu
+  puts the page back as it was.
+- A report with more than four sections has a contents list under the
+  toolbar. The readiness report's lists its tables.
+- A page of several reports has one toolbar, with its overview. Each report is
+  a card with a stripe on its left edge that gives its overall answer (red, amber
+  or green), a title and a link back to the overview, and its own contents.
 - A long list, such as the other copies of a file or the programs that use a
   library, is behind a button with the list's size. Click it to read the list
   in a window; click outside it, press Esc or choose **Close** to put it away.

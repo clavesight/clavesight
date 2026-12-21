@@ -161,6 +161,8 @@ func overviewData(report *estate.Report, parts map[string][]int) map[string]any 
 		"Harvest": estate.HarvestWords,
 		"Overall": estate.OverallWords,
 		"Parts":   parts,
+		// ReportCount is how many reports follow the overview, if any do.
+		"ReportCount": reportCount(parts),
 		"Sections": []readinessSection{
 			pageSection("Servers", "Server", "Service", "No server scans in the results file.", "S", report.Servers),
 			pageSection("Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not protected.", "M", report.Machines),
@@ -168,6 +170,18 @@ func overviewData(report *estate.Report, parts map[string][]int) map[string]any 
 			pageSection("Clients", "Client", "Protocol", "No clients in the results file (clavesight listen records them).", "C", report.Clients),
 		},
 	}
+}
+
+// reportCount is how many reports the parts say follow the overview: each
+// is linked from one or more rows, by its number.
+func reportCount(parts map[string][]int) int {
+	most := 0
+	for _, numbers := range parts {
+		for _, number := range numbers {
+			most = max(most, number)
+		}
+	}
+	return most
 }
 
 // overviewTemplate parses the overview's template, with the template of a
