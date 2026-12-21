@@ -40,7 +40,7 @@ var (
 		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
 		"h1":      {"id"}, // the reports of a combined page
-		"details": {"class", "name", "open"}, "div": {"class", "id", "popover"},
+		"details": {"class", "name", "open"}, "div": {"class", "id", "popover", "data-part"},
 		"button": {"type", "class", "popovertarget", "popovertargetaction", "aria-label", "title"},
 		"input":  {"type", "id", "placeholder", "aria-label"},
 		// The readiness overview: what a row says of itself, for the
@@ -52,8 +52,8 @@ var (
 		"label": true, "note": true, "details": true,
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
-		"contents": true,
-		"section":  true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
+		"contents": true, "report": true, // a report of a combined page
+		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths
 		"help": true, "popup tip": true, "prose": true, "fix": true, // a "?" button and its explanation
 		// The reference at the start of each row of a list or table, coloured
@@ -333,6 +333,8 @@ func TestCombinedPage(t *testing.T) {
 		`down.example port 443: connection refused`,
 		`<h1 id="part-1">` + first.Target.Host + ` port 443</h1>`,
 		`<h1 id="part-2">second.example port 443</h1>`,
+		// Each report is in a box the overview's filters can hide.
+		`<div class="report" data-part="1">`, `<div class="report" data-part="2">`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not have %s", want)
@@ -340,6 +342,9 @@ func TestCombinedPage(t *testing.T) {
 	}
 	if strings.Contains(page, `id="part-3"`) {
 		t.Error("the failed scan has a report heading")
+	}
+	if strings.Count(page, "<div")-strings.Count(page, "</div>") != 0 {
+		t.Error("the page's divs are not balanced")
 	}
 }
 

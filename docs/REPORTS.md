@@ -393,7 +393,8 @@ clavesight report results.jsonl --full --format html > everything.html
 
 The overview's rows link to their reports. On the web page it is the same
 overview as the readiness page, with its boxes of totals, a search box, menus
-that filter by answer and site, and headings that sort a table. `--full` works
+that filter by answer and site, and headings that sort a table. A report goes
+when its row does, so only what you filter for stays on the page. `--full` works
 with every format but `csv`.
 
 ### Finding your way around

@@ -62,6 +62,12 @@ func writeReadinessFull(w io.Writer, report *estate.Report, text *document) erro
 	writeReadiness(text, report, overview)
 
 	for i, item := range items {
+		if text.html {
+			// Each report is in a box of its own, so that the overview's
+			// filters can hide the reports of the rows they hide.
+			closeSection(text)
+			fmt.Fprintf(text, "<div class=\"report\" data-part=\"%d\">\n", i+1)
+		}
 		if text.html || text.markdown {
 			partHeading(text, i+1, item.Name)
 			text.combined = true // the heading takes the place of the title
@@ -77,6 +83,10 @@ func writeReadinessFull(w io.Writer, report *estate.Report, text *document) erro
 			writeHostReport(text, record.Host)
 		}
 		text.combined = false
+		if text.html {
+			closeSection(text)
+			fmt.Fprintln(text, "</div>")
+		}
 	}
 	return writeOut(w, text)
 }

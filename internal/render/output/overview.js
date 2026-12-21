@@ -10,11 +10,18 @@
     var overall = document.getElementById("overall").value;
     var siteMenu = document.getElementById("site");
     var site = siteMenu ? siteMenu.value : "";
+    var shown = {};  // the reports that a row still showing links to
     document.querySelectorAll(".overview .scroll > table > tbody > tr").forEach(function (row) {
       row.hidden = !row.textContent.toLowerCase().includes(text) ||
         (harvest !== "" && row.dataset.harvest !== harvest) ||
         (overall !== "" && row.dataset.overall !== overall) ||
         (site !== "" && row.dataset.site !== site);
+      var link = row.querySelector('a[href^="#part-"]');
+      if (link && !row.hidden) { shown[link.getAttribute("href").slice(6)] = true; }
+    });
+    // On a page with the reports after the overview, a report goes with its row.
+    document.querySelectorAll("div.report").forEach(function (report) {
+      report.hidden = !shown[report.dataset.part];
     });
   }
   document.querySelectorAll(".overview .filters input, .overview .filters select").forEach(function (box) {
