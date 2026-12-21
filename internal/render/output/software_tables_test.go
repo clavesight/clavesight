@@ -151,3 +151,43 @@ func TestCodeSpans(t *testing.T) {
 		t.Errorf("Markdown sentence: %q", got)
 	}
 }
+
+// TestReplacedLibraryListedOnce checks that a library updated on disk but
+// still running is listed in the "Updated on disk" table only when it has no
+// row of its own in the software tables, and in old results with no
+// readiness answers.
+func TestReplacedLibraryListedOnce(t *testing.T) {
+	running := &hostreport.RunningPrograms{Complete: true, Seen: 3, Replaced: []hostreport.ReplacedLibrary{
+		{Path: "/usr/lib64/libcrypto.so.3.5.9", Programs: []string{"sshd"}},
+		{Path: "/usr/lib64/libodd.so.1", Programs: []string{"odd"}}}}
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		Running: running, DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
+	render := func() string {
+		var out strings.Builder
+		if err := WriteHostText(list.All(), &out, report); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+
+	// An unrelated row, so that the software tables are drawn.
+	other := hostreport.PQPart{Protocol: "TLS", What: "OpenSSL 3.0.7", PostQuantum: hostreport.ReadyNo, Why: "because", Path: "/p/openssl"}
+	report.PQReadiness = &hostreport.PQReadiness{Parts: []hostreport.PQPart{other}}
+	text := render()
+	for _, want := range []string{"Updated on disk", "libcrypto.so.3.5.9", "libodd.so.1"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("with no row for either, %q is missing:\n%s", want, text)
+		}
+	}
+
+	// With a row for libcrypto, only the library with no row is listed.
+	report.PQReadiness.Parts = append(report.PQReadiness.Parts, hostreport.PQPart{Protocol: "TLS", What: "old OpenSSL 3.5.9 still running",
+		PostQuantum: hostreport.ReadyYes, Why: "because", Path: "/usr/lib64/libcrypto.so.3.5.9"})
+	text = render()
+	if !strings.Contains(text, "libodd.so.1") || !strings.Contains(text, "Updated on disk") {
+		t.Errorf("the library with no row is missing:\n%s", text)
+	}
+	if strings.Count(text, "libcrypto.so.3.5.9") != 1 { // its row's PATH column only
+		t.Errorf("libcrypto should appear once, in its own row:\n%s", text)
+	}
+}

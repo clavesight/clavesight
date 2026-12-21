@@ -227,7 +227,7 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 		return
 	}
 	sw.wroteNotes = true
-	writeRunning(text, report.Running, report.DiskSearch)
+	writeRunning(text, report)
 	if r := report.PQReadiness; r != nil && len(r.Images) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
 		label(text, 2, "Container images, each on its own:")
@@ -496,8 +496,10 @@ func isLibraryPart(part hostreport.PQPart) bool {
 }
 
 // writeRunning says how complete the IN USE BY column is, and lists the
-// libraries updated on disk whose old copy is still running.
-func writeRunning(text *document, running *hostreport.RunningPrograms, search *hostreport.DiskSearch) {
+// libraries updated on disk whose old copy is still running, except those
+// that already have a row of their own in the software tables.
+func writeRunning(text *document, report *hostreport.Report) {
+	running := report.Running
 	if running == nil {
 		return
 	}
@@ -519,15 +521,40 @@ func writeRunning(text *document, running *hostreport.RunningPrograms, search *h
 	if running.Containers > 0 {
 		note(text, fmt.Sprintf("%s in containers or sandboxes %s not looked into.", wording.Count(running.Containers, "process"), wording.Were(running.Containers)))
 	}
-	if len(running.Replaced) > 0 {
+	if replaced := replacedWithoutRow(report); len(replaced) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
 		label(text, 2, "Updated on disk but still running the old copy (restart these):")
 		rows := [][]string{}
-		for _, library := range running.Replaced {
+		for _, library := range replaced {
 			rows = append(rows, []string{library.Path, popupList(text, wording.Count(len(library.Programs), "program"), library.Programs, false, strings.Join(library.Programs, ", "))})
 		}
 		namedTable(text, 4, []string{"LIBRARY", "STILL USED BY"}, rows)
 	}
+}
+
+// replacedWithoutRow returns the libraries updated on disk but still running
+// in their old copy, leaving out those with a row of their own ("old OpenSSL
+// 3.5.9 still running"), which says the same and more. What is left is a
+// library no finder names, and every library in a report saved before the
+// readiness answers existed.
+func replacedWithoutRow(report *hostreport.Report) []hostreport.ReplacedLibrary {
+	left := []hostreport.ReplacedLibrary{}
+	for _, library := range report.Running.Replaced {
+		if !hasRow(report, library.Path) {
+			left = append(left, library)
+		}
+	}
+	return left
+}
+
+// hasRow says whether the readiness answers hold a part for the file.
+func hasRow(report *hostreport.Report, path string) bool {
+	if report.PQReadiness == nil {
+		return false
+	}
+	return slices.ContainsFunc(report.PQReadiness.Parts, func(part hostreport.PQPart) bool {
+		return part.Path == path
+	})
 }
 
 // tabledSubjects are the finders and host subjects whose items are rows of
