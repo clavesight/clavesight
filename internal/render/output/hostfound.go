@@ -266,11 +266,14 @@ func runningByText(text *document, report *hostreport.Report, part hostreport.PQ
 	if running := report.Running; running != nil && len(use.Programs) == 0 {
 		for _, library := range running.Replaced {
 			if library.Path == part.Path {
-				use = hostreport.FileUse{Path: library.Path, Programs: library.Programs, Ports: library.Ports, UDPPorts: library.UDPPorts}
+				use = hostreport.FileUse{Path: library.Path, Programs: library.Programs, Ports: library.Ports, UDPPorts: library.UDPPorts, ProgramPorts: library.ProgramPorts}
 			}
 		}
 	}
 	names := uniqueSorted(use.Programs)
+	if len(use.ProgramPorts) > 0 {
+		return programsWithPorts(text, names, use.ProgramPorts)
+	}
 	programs, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
 	items := portItems(use)
 	// A long list of each is one button with both lists in it.
@@ -287,6 +290,26 @@ func runningByText(text *document, report *hostreport.Report, part hostreport.PQ
 		return programs
 	}
 	return programs + "; listening on " + portsText(text, items, ports)
+}
+
+// programsWithPorts is the IN USE BY cell when the scan recorded which
+// program listens on which port: "nginx (80, 443), sshd (22)". A short list
+// is written out; a long one, or one with many ports, is a button that
+// opens it, each program with its ports beside it.
+func programsWithPorts(text *document, names []string, listening []hostreport.ProgramPorts) string {
+	ports := map[string]string{}
+	count := 0
+	for _, own := range listening {
+		items := portItems(hostreport.FileUse{Ports: own.Ports, UDPPorts: own.UDPPorts})
+		count += len(items)
+		ports[own.Program] = " (" + strings.Join(items, ", ") + ")"
+	}
+	items := []string{}
+	for _, name := range names {
+		items = append(items, name+ports[name])
+	}
+	plain := strings.Join(items, ", ")
+	return popupList(text, wording.Count(len(names), "program"), items, count > maxPorts, plain)
 }
 
 // maxPorts is how many ports the saved text gives before "...".

@@ -450,6 +450,12 @@ path: The file.
 programs: The programs using it.
 ports: The TCP ports those programs listen on.
 udp_ports: The UDP ports they receive on.
+program_ports: Which of those ports each program listens on; absent in results saved before Clavesight recorded it, and lists only programs that listen.
+
+== hostreport.ProgramPorts: What one program listens on.
+program: The program.
+ports: The TCP ports it listens on.
+udp_ports: The UDP ports it receives on.
 
 == hostreport.ContainerImage: A container image's files.
 name: The image or container.
@@ -469,6 +475,7 @@ path: The file that an update or change replaced.
 programs: The programs to restart.
 ports: The TCP ports those programs listen on.
 udp_ports: The UDP ports they receive on.
+program_ports: Which of those ports each program listens on; absent in results saved before Clavesight recorded it.
 name: The library the running copy holds, where it could be read; empty if not.
 version: The version of the running copy.
 

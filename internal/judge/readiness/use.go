@@ -117,7 +117,7 @@ func describeNames(paths []string) string {
 
 // NewUsage is a file nobody has been seen using yet.
 func NewUsage() *Usage {
-	return &Usage{programs: map[string]bool{}, ports: map[int]bool{}, udp: map[int]bool{}}
+	return &Usage{programs: map[string]bool{}, ports: map[int]bool{}, udp: map[int]bool{}, own: map[string]*Usage{}}
 }
 
 // usageOf is the use recorded in a report.
@@ -134,10 +134,29 @@ type Usage struct {
 	programs map[string]bool
 	ports    map[int]bool // TCP ports listened on
 	udp      map[int]bool // UDP ports received on
+
+	// own has the ports each program that listens listens on. It is part
+	// of ports and udp, which are all of them together.
+	own map[string]*Usage
 }
 
 func (u *Usage) Add(program string, ports, udp []int) {
 	u.programs[program] = true
+	u.AddPorts(ports, udp)
+	if len(ports)+len(udp) == 0 {
+		return
+	}
+	own := u.own[program]
+	if own == nil {
+		own = &Usage{ports: map[int]bool{}, udp: map[int]bool{}}
+		u.own[program] = own
+	}
+	own.AddPorts(ports, udp)
+}
+
+// AddPorts adds ports the programs together listen on, without saying which
+// program. A result saved by an earlier version has only these.
+func (u *Usage) AddPorts(ports, udp []int) {
 	for _, port := range ports {
 		u.ports[port] = true
 	}
@@ -159,6 +178,12 @@ func (u *Usage) Merge(other *Usage) {
 	}
 	for port := range other.udp {
 		u.udp[port] = true
+	}
+	for program, own := range other.own {
+		if u.own[program] == nil {
+			u.own[program] = &Usage{ports: map[int]bool{}, udp: map[int]bool{}}
+		}
+		u.own[program].Merge(own)
 	}
 }
 
@@ -220,3 +245,15 @@ func (u *Usage) Programs() []string { return sortedNames(u.programs) }
 // Ports and UDPPorts are what those programs listen on, in order.
 func (u *Usage) Ports() []int    { return sortedPorts(u.ports) }
 func (u *Usage) UDPPorts() []int { return sortedPorts(u.udp) }
+
+// ByProgram is what each program that listens listens on, in the order of
+// their names.
+func (u *Usage) ByProgram() []hostreport.ProgramPorts {
+	listening := []hostreport.ProgramPorts{}
+	for _, program := range sortedNames(u.programs) {
+		if own := u.own[program]; own != nil {
+			listening = append(listening, hostreport.ProgramPorts{Program: program, Ports: own.Ports(), UDPPorts: own.UDPPorts()})
+		}
+	}
+	return listening
+}

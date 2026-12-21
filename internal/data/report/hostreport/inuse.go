@@ -50,6 +50,10 @@ type ReplacedLibrary struct {
 	Ports    []int    `json:"ports"`
 	UDPPorts []int    `json:"udp_ports"`
 
+	// ProgramPorts says which program listens on which of those ports (see
+	// FileUse).
+	ProgramPorts []ProgramPorts `json:"program_ports,omitempty"`
+
 	// What the running copy holds, where it could still be read from the
 	// programs' memory; Name is "" where it could not.
 	Name         string   `json:"name,omitempty"`
