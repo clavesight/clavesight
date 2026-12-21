@@ -440,3 +440,20 @@ func TestRunningByIsListedInFull(t *testing.T) {
 		t.Errorf("plain text changed: %q", got)
 	}
 }
+
+// TestManyPortsAreListedInFull checks that the ports the saved text cuts
+// off with "..." are all in the web page, behind a button.
+func TestManyPortsAreListedInFull(t *testing.T) {
+	ports := []int{25, 80, 110, 143, 443, 465, 587, 993, 995, 8080}
+	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: []string{"a"}, Ports: ports, UDPPorts: []int{500}}}}}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a; listening on 25, 80, 110, 143, 443, 465, 587, 993, ..."}
+	cell := htmlCell(runningByText(&document{html: true}, report, part))
+	for _, want := range []string{"11 ports", "<li>8080</li>", "<li>UDP 500</li>"} {
+		if !strings.Contains(cell, want) {
+			t.Errorf("the cell lacks %q: %s", want, cell)
+		}
+	}
+	if strings.Contains(cell, "...") {
+		t.Error("the web page still has \"...\"")
+	}
+}

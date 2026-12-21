@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -246,39 +247,62 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 }
 
 // runningByText is the IN USE BY cell of a part that programs were running.
-// The part's own UsedBy names only the first five programs ("nginx, sshd
-// and 21 more; listening on 25, 443"); a web page names a longer list in
-// full behind a button, keeping the ports as they were. Other formats
-// keep the short form.
+// The part's own UsedBy is cut short ("nginx, sshd and 21 more; listening on
+// 25, 443, 993, ..."); a web page names a long list of programs, and a long
+// list of ports, in full, each behind a button. Other formats keep the
+// short form.
 func runningByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
 	if !text.html || part.UsedBy == "" {
 		return part.UsedBy
 	}
-	names := []string{}
+	var use hostreport.FileUse
 	if facts := report.ReadinessFacts; facts != nil {
 		for _, file := range facts.Files {
 			if file.Path == part.Path {
-				names = file.Programs
+				use = file
 			}
 		}
 	}
-	if running := report.Running; running != nil && len(names) == 0 {
+	if running := report.Running; running != nil && len(use.Programs) == 0 {
 		for _, library := range running.Replaced {
 			if library.Path == part.Path {
-				names = library.Programs
+				use = hostreport.FileUse{Path: library.Path, Programs: library.Programs, Ports: library.Ports, UDPPorts: library.UDPPorts}
 			}
 		}
 	}
-	names = uniqueSorted(names)
-	_, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
-	list := popupList(text, wording.Count(len(names), "program"), names, false, "")
-	if list == "" {
-		return part.UsedBy // five or fewer, or not known: as it was
+	names := uniqueSorted(use.Programs)
+	programs, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
+	if list := popupList(text, wording.Count(len(names), "program"), names, false, ""); list != "" {
+		programs = list
 	}
-	if hasPorts {
-		list += "; listening on " + ports
+	if !hasPorts {
+		return programs
 	}
-	return list
+	return programs + "; listening on " + portsText(text, use, ports)
+}
+
+// portsText is the ports a program listens on. The saved text gives the
+// first eight, then "..."; if there are more than eight a web page has all
+// of them behind a button, TCP ports in order and then the UDP ones.
+func portsText(text *document, use hostreport.FileUse, saved string) string {
+	items := []string{}
+	for _, port := range sortedInts(use.Ports) {
+		items = append(items, strconv.Itoa(port))
+	}
+	for _, port := range sortedInts(use.UDPPorts) {
+		items = append(items, "UDP "+strconv.Itoa(port))
+	}
+	if len(items) <= 8 {
+		return saved
+	}
+	return popupList(text, wording.Count(len(items), "port"), items, false, saved)
+}
+
+// sortedInts is the numbers without repeats, in order.
+func sortedInts(numbers []int) []int {
+	sorted := slices.Clone(numbers)
+	slices.Sort(sorted)
+	return slices.Compact(sorted)
 }
 
 // uniqueSorted is the names without repeats, in order.
