@@ -375,7 +375,7 @@ func htmlParagraph(text *document, class, words string) {
 	case "label":
 		fmt.Fprintf(text, "<p class=\"label\"><strong>%s</strong></p>\n", html.EscapeString(oneLine(words)))
 	case "note":
-		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n", html.EscapeString(oneLine(words)))
+		fmt.Fprintf(text, "<p class=\"note\">%s</p>\n", htmlText(words))
 	default:
 		fmt.Fprintf(text, "<p>%s</p>\n", htmlText(words))
 	}
