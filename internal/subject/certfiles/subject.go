@@ -224,7 +224,7 @@ func drawCertificateFiles(report *hostreport.Report, v *judgement.Report, d subj
 	for _, c := range report.CertificateFiles {
 		rows = append(rows, append([]string{c.Path, c.Owner}, certificateCells(c, v, d)...))
 	}
-	d.NamedTable(2, []string{"PATH", "OWNER", "SUBJECT", "KEY", "SIGNATURE", "VALID TO", "PRIVATE KEY", d.VerdictColumn()}, rows)
+	// What the table leaves out is said above it, to be read before it.
 	if len(report.FilesLeftOut) > 0 {
 		parts := []string{}
 		for _, left := range report.FilesLeftOut {
@@ -232,6 +232,7 @@ func drawCertificateFiles(report *hostreport.Report, v *judgement.Report, d subj
 		}
 		d.Note("Certificate and key files left out: " + strings.Join(parts, "; ") + ".")
 	}
+	d.NamedTable(2, []string{"PATH", "OWNER", "SUBJECT", "KEY", "SIGNATURE", "VALID TO", "PRIVATE KEY", d.VerdictColumn()}, rows)
 }
 
 // drawStoreCertificates lists the certificates in the machine's other
@@ -251,7 +252,7 @@ func drawStoreCertificates(report *hostreport.Report, v *judgement.Report, d sub
 		}
 		rows = append(rows, append([]string{c.Store}, cells...))
 	}
-	d.NamedTable(2, []string{"STORE", "SUBJECT", "KEY", "SIGNATURE", "VALID TO", "PRIVATE KEY", d.VerdictColumn()}, rows)
+	// What the table leaves out is said above it, to be read before it.
 	if len(report.StoreCertificatesLeftOut) > 0 {
 		parts := []string{}
 		for _, left := range report.StoreCertificatesLeftOut {
@@ -259,6 +260,7 @@ func drawStoreCertificates(report *hostreport.Report, v *judgement.Report, d sub
 		}
 		d.Note("Certificates left out: " + strings.Join(parts, "; ") + ".")
 	}
+	d.NamedTable(2, []string{"STORE", "SUBJECT", "KEY", "SIGNATURE", "VALID TO", "PRIVATE KEY", d.VerdictColumn()}, rows)
 }
 
 // certificateCells are a certificate's SUBJECT, KEY, SIGNATURE, VALID TO,

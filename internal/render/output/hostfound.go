@@ -250,27 +250,28 @@ func (sw *software) write(text *document, report *hostreport.Report, section sub
 				sw.wroteInUse = true
 				writeInUseNote(text, report.Running)
 			}
+			if slices.ContainsFunc(sw.rows, func(r softwareRow) bool {
+				return mine(r.group) && strings.HasSuffix(r.cells[6], notFromPackageMark)
+			}) {
+				notFromPackageNote(text)
+			}
 		}
 		if written > 0 && !text.html && !text.markdown {
 			fmt.Fprintln(text) // a blank line between the tables, in plain text
 		}
 		written++
 		subheading(text, tableTitle(group, title, readyCount, answered, len(table)-answered))
-		briefTable(text, 2, columns, table, func(row []string) bool { return row[2] == ready })
+		// What a table is about is said above it, before it is read.
 		switch group {
 		case runtimeGroup:
 			note(text, "Each runtime's own settings, trust store and security providers are in Platforms.")
 		case settingGroup:
 			note(text, "Every setting read from the configuration of an installed service. A setting that is not listed is left to the TLS library, unless a row says the service has its own default.")
 		}
+		briefTable(text, 2, columns, table, func(row []string) bool { return row[2] == ready })
 	}
 	if !any {
 		return
-	}
-	if slices.ContainsFunc(sw.rows, func(r softwareRow) bool {
-		return mine(r.group) && strings.HasSuffix(r.cells[6], notFromPackageMark)
-	}) {
-		notFromPackageNote(text)
 	}
 	if sw.wroteNotes {
 		return

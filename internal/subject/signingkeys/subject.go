@@ -277,11 +277,12 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 		}
 		rows = append(rows, []string{k.Manager, key, name, shortFingerprint(k.Fingerprint), expires, trustedByText(k.TrustedBy), verdict})
 	}
-	d.NamedTable(2, []string{"MANAGER", "KEY", "NAME", "KEY ID", "EXPIRES", "FOUND IN", d.VerdictColumn()}, rows)
+	// What the table leaves out is said above it, to be read before it.
 	if len(report.UnsignedRepositories) > 0 {
 		d.Note("Repositories whose packages are not checked at all (no `signature_type`): " +
 			strings.Join(report.UnsignedRepositories, ", ") + ".")
 	}
+	d.NamedTable(2, []string{"MANAGER", "KEY", "NAME", "KEY ID", "EXPIRES", "FOUND IN", d.VerdictColumn()}, rows)
 }
 
 // drawSecureBoot lists Secure Boot's state and keys.
@@ -298,6 +299,20 @@ func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subje
 		state += " (" + s.Note + ")"
 	}
 	d.Line(2, state)
+	// What the list leaves out is counted above it, to be read before it.
+	counts := []string{}
+	if s.AllowedHashes > 0 {
+		counts = append(counts, fmt.Sprintf("%d boot programs allowed by their hash (db)", s.AllowedHashes))
+	}
+	if s.RefusedHashes > 0 {
+		counts = append(counts, fmt.Sprintf("%d boot programs refused by their hash (dbx)", s.RefusedHashes))
+	}
+	if s.RefusedCertificates > 0 {
+		counts = append(counts, fmt.Sprintf("%d certificates refused (dbx)", s.RefusedCertificates))
+	}
+	if len(counts) > 0 {
+		d.Note(strings.Join(counts, "; ") + ".")
+	}
 	if len(s.Keys) > 0 {
 		rows := [][]string{}
 		for _, k := range s.Keys {
@@ -322,19 +337,6 @@ func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subje
 		}
 		d.NamedTable(2, []string{"LIST", "OWNER", "SUBJECT", "KEY", "VALID TO", d.VerdictColumn()}, rows)
 	}
-	counts := []string{}
-	if s.AllowedHashes > 0 {
-		counts = append(counts, fmt.Sprintf("%d boot programs allowed by their hash (db)", s.AllowedHashes))
-	}
-	if s.RefusedHashes > 0 {
-		counts = append(counts, fmt.Sprintf("%d boot programs refused by their hash (dbx)", s.RefusedHashes))
-	}
-	if s.RefusedCertificates > 0 {
-		counts = append(counts, fmt.Sprintf("%d certificates refused (dbx)", s.RefusedCertificates))
-	}
-	if len(counts) > 0 {
-		d.Note(strings.Join(counts, "; ") + ".")
-	}
 }
 
 // drawKernelKeys shows how the Linux kernel checks its modules, and the keys
@@ -356,6 +358,17 @@ func drawKernelKeys(k *hostreport.KernelKeysReport, v *judgement.Report, d subje
 		signatures += "; signed with " + k.Hash + ": " + d.ExtraReasonsCell(v.Of(hostreport.PartKernelHash, k.Hash))
 	}
 	d.Line(2, signatures+" (kernel "+k.Kernel+")")
+	// What the list leaves out is said above it, to be read before it.
+	notes := []string{}
+	if k.Refused > 0 {
+		notes = append(notes, fmt.Sprintf("%d keys or hashes refused (.blacklist)", k.Refused))
+	}
+	if k.Note != "" {
+		notes = append(notes, k.Note)
+	}
+	if len(notes) > 0 {
+		d.Note(strings.Join(notes, "; ") + ".")
+	}
 	if len(k.Keys) > 0 {
 		rows := [][]string{}
 		for _, key := range k.Keys {
@@ -367,16 +380,6 @@ func drawKernelKeys(k *hostreport.KernelKeysReport, v *judgement.Report, d subje
 			rows = append(rows, []string{key.Keyring, key.Name, algorithm, signingVerdict(d, judged)})
 		}
 		d.NamedTable(2, []string{"KEYRING", "NAME", "KEY", d.VerdictColumn()}, rows)
-	}
-	notes := []string{}
-	if k.Refused > 0 {
-		notes = append(notes, fmt.Sprintf("%d keys or hashes refused (.blacklist)", k.Refused))
-	}
-	if k.Note != "" {
-		notes = append(notes, k.Note)
-	}
-	if len(notes) > 0 {
-		d.Note(strings.Join(notes, "; ") + ".")
 	}
 }
 

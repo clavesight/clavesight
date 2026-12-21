@@ -33,7 +33,7 @@ func TestSoftwareTablesByKind(t *testing.T) {
 	text := out.String()
 	order := []string{"TLS\n---", "Libraries (1 of 2 ready)", "OpenSSL 3.5.9", "OpenSSL 3.0.7",
 		"Programs (1 of 1 ready)", "Go program web",
-		"Runtimes (0 of 1 ready)", "Java 21.0.1", "are in Platforms.",
+		"Runtimes (0 of 1 ready)", "are in Platforms.", "Java 21.0.1",
 		"Settings (1 holding back post-quantum key exchange)", "nginx setting ssl_protocols",
 		"SSH\n---", "Programs and libraries (1 of 1 ready)", "OpenSSH server 9.9"}
 	last := -1
@@ -264,5 +264,30 @@ func TestInUseNoteComesFirst(t *testing.T) {
 	heading, at := strings.Index(text, "SOFTWARE\n"), strings.Index(text, note)
 	if !(heading >= 0 && heading < at && at < strings.Index(text, "Libraries (")) {
 		t.Errorf("the note should come after the SOFTWARE heading and before the first table:\n%s", text)
+	}
+}
+
+// TestNotesComeBeforeTheirTables checks that what explains a table, or says
+// what it leaves out, is written above it: the reader reads the note first.
+func TestNotesComeBeforeTheirTables(t *testing.T) {
+	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"},
+		CertificateFiles:     []hostreport.CertificateFile{{Path: "/etc/ssl/a.pem", Owner: "machine"}},
+		FilesLeftOut:         []hostreport.FilesLeftOut{{Files: 3, Reason: "were expired"}},
+		SigningKeys:          []hostreport.SigningKey{{Manager: "apt", Algorithm: "RSA", Bits: 4096, Name: "Example"}},
+		UnsignedRepositories: []string{"http://repo.example/"},
+		DiskSearch:           &hostreport.DiskSearch{}, Problems: []string{}}
+	var out strings.Builder
+	if err := WriteHostText(list.All(), &out, report); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, c := range []struct{ note, table string }{
+		{"Certificate and key files left out:", "SUBJECT"},
+		{"Repositories whose packages are not checked at all", "MANAGER"},
+	} {
+		note, table := strings.Index(text, c.note), strings.Index(text, c.table)
+		if note < 0 || table < 0 || note > table {
+			t.Errorf("%q should come before the table with %q (at %d and %d):\n%s", c.note, c.table, note, table, text)
+		}
 	}
 }

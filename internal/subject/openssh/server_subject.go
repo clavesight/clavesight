@@ -325,12 +325,15 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 			}
 			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
 		}
+		// What the list lacks is said above it, to be read before it.
 		if len(rows) > 0 {
 			d.Label(4, "Host keys:")
-			d.NamedTable(6, []string{"FILE", "KEY", d.VerdictColumn()}, rows)
 		}
 		if server.HostKeysUnreadable != "" {
 			d.NoteAt(4, "Host keys may be incomplete: could not read "+server.HostKeysUnreadable+".")
+		}
+		if len(rows) > 0 {
+			d.NamedTable(6, []string{"FILE", "KEY", d.VerdictColumn()}, rows)
 		}
 
 		layout.AuthorityKeys(d, "Trusted user certificate authorities (TrustedUserCAKeys):", server.UserCAKeys, v, hostreport.PartUserCA)
@@ -383,6 +386,16 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 		summary += ": " + strings.Join(counts, ", ")
 	}
 	d.Line(6, summary+". Files: "+a.Files+".")
+	// What the tables below leave out, said before them.
+	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
+		"every SSH key in use today is quantum-vulnerable, and OpenSSH has no post-quantum key type for logging in yet"}
+	if a.NotRead > 0 {
+		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
+	}
+	if a.Command != "" {
+		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
+	}
+	d.NoteAt(6, strings.Join(notes, "; ")+".")
 	if poor := a.PoorKeys(v); len(poor) > 0 {
 		rows := [][]string{}
 		for _, k := range poor {
@@ -405,15 +418,6 @@ func drawAuthorizedKeys(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 		d.Label(6, "Certificate authorities trusted for logging in (cert-authority lines):")
 		d.NamedTable(8, []string{"USER", "AUTHORITY KEY", "WHERE", d.VerdictColumn()}, rows)
 	}
-	notes := []string{"Only keys the policy rejects for a reason other than being quantum-vulnerable are listed by user: " +
-		"every SSH key in use today is quantum-vulnerable, and OpenSSH has no post-quantum key type for logging in yet"}
-	if a.NotRead > 0 {
-		notes = append(notes, "the key files of "+wording.Count(a.NotRead, "user")+" could not be read (run as root)")
-	}
-	if a.Command != "" {
-		notes = append(notes, "more keys come from AuthorizedKeysCommand ("+a.Command+"), which is not run, so they are not known")
-	}
-	d.NoteAt(6, strings.Join(notes, "; ")+".")
 }
 
 // AddToCBOM adds, for each server, a protocol component pointing at the

@@ -141,6 +141,9 @@ func writeReadinessCounts(text *document, report *estate.Report) {
 		headedTable(text, 0, rows)
 	}
 	fmt.Fprintln(text)
+	if none := estate.NoSoftware(report.Machines); none > 0 {
+		noteAt(text, 0, fmt.Sprintf("Machines with no TLS or SSH software found: %d.", none))
+	}
 	withImages := groups
 	if len(report.Images) > 0 {
 		withImages = append(slices.Clone(groups), group{"Images", report.Images})
@@ -148,9 +151,6 @@ func writeReadinessCounts(text *document, report *estate.Report) {
 	counts("HARVEST NOW", estate.HarvestWords, estate.HarvestNowOf, withImages)
 	fmt.Fprintln(text)
 	counts("OVERALL", estate.OverallWords, estate.OverallOf, groups)
-	if none := estate.NoSoftware(report.Machines); none > 0 {
-		noteAt(text, 0, fmt.Sprintf("Machines with no TLS or SSH software found: %d.", none))
-	}
 }
 
 // itemAnswers gives an item's three answers, each marked with its level as

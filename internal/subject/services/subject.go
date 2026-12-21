@@ -318,11 +318,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		rows = append(rows, []string{port, program, s.Service, strings.Join(versions, ", "),
 			strings.Join(groups, ", "), tlsanswer.Answer(s.TLS).Answer})
 	}
-	if len(rows) > 1 {
-		d.HeadedTable(2, rows)
-	} else {
-		d.Note("(no service answered with TLS)")
-	}
+	// What the table leaves out is said above it, to be read before it.
 	for _, s := range check.Services {
 		if len(s.NamesSkipped) > 0 {
 			d.Note("Not tried as site names on port " + strconv.Itoa(s.Port) + ": " + strings.Join(s.NamesSkipped, "; ") + ".")
@@ -333,6 +329,11 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	}
 	if !report.Machine.Administrator.IsYes() && slices.ContainsFunc(check.Services, unnamed) {
 		d.Note("Run as root to name the unknown programs: without a name, only well-known port numbers are connected to.")
+	}
+	if len(rows) > 1 {
+		d.HeadedTable(2, rows)
+	} else {
+		d.Note("(no service answered with TLS)")
 	}
 	listFindings(d, "Non-compliant:", v.NonCompliant)
 	listFindings(d, "Not covered by the policy:", v.NotCovered)
