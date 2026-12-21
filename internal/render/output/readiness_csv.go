@@ -16,6 +16,11 @@ import (
 
 // WriteReadinessCSV writes the readiness report as CSV.
 func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
+	// A byte order mark first: without it Excel reads the file as the
+	// local code page and garbles any name that is not plain ASCII.
+	if _, err := io.WriteString(w, "\uFEFF"); err != nil {
+		return err
+	}
 	out := csv.NewWriter(w)
 	write := func(cells ...string) {
 		for i := range cells {
