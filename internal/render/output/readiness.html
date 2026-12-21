@@ -6,182 +6,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Post-quantum readiness</title>
 <style>
-  :root { --bg: #fff; --text: #1c1e21; --muted: #62666d; --line: #d8dbe0; --head: #f3f4f6;
-          --no: #b42318; --partly: #a15c00; --unknown: #5b616b; --yes: #1a7a3c; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #16181c; --text: #e7e8ea; --muted: #a0a4ab; --line: #353941; --head: #20232a;
-            --no: #ff8b7e; --partly: #f0b054; --unknown: #b4b9c2; --yes: #6fd08f; }
-  }
-  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; margin: 24px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  h2 { font-size: 17px; margin: 32px 0 8px; }
-  .muted { color: var(--muted); }
-  .totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
-  .total { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
-  .total b { display: block; margin-bottom: 4px; }
-  .total span { margin-right: 12px; white-space: nowrap; }
-  .filters { display: flex; flex-wrap: wrap; gap: 12px; }
-  input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
-  .scroll { overflow-x: auto; }
-  /* A fixed layout, so that opening a list does not change the columns. */
-  table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; }
-  td, th { overflow-wrap: anywhere; }
-  .ref { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  table.inner { min-width: 0; margin-top: 6px; }
-  table.inner td { padding: 4px 8px; border-bottom: 1px solid var(--line); }
-  table.inner tr:last-child td { border-bottom: 0; }
-  table.inner td.ref { width: 4.5em; }
-  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--head); }
-  th button { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-  th[aria-sort=ascending] button::after { content: " ▲"; }
-  th[aria-sort=descending] button::after { content: " ▼"; }
-  td ul { margin: 0; padding: 0; list-style: none; }
-  .answer { font-weight: 600; }
-  .no { color: var(--no); } .partly { color: var(--partly); } .unknown, .none { color: var(--unknown); } .yes { color: var(--yes); }
-  summary { cursor: pointer; }
-  .date { white-space: nowrap; }
+{{.CSS}}
+  body { margin: 0; }
+  main.overview { box-sizing: border-box; min-height: 100vh; padding: 24px; background: var(--bg); }
+  main.overview h1 { font-size: 22px; margin: 0 0 4px; }
 </style>
 </head>
 <body>
+<main class="overview">
 <h1>Post-quantum readiness</h1>
 <div class="muted">From {{.Report.Source}}, made {{.Made}}.
 "Harvest now" says whether traffic recorded today could be read by a future quantum computer, which depends
 on the key exchange. "Overall" also counts the certificate or host key.
 This page lists weak systems: share it with care.</div>
-
-<div class="totals">
-{{- range .Sections}}
-  <div class="total"><b>{{.Title}}: {{len .Items}}</b>
-    <div>Harvest now:{{range .Harvest}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>
-    {{- if .Overall}}
-    <div>Overall:{{range .Overall}} <span class="{{.Class}}">{{.Count}} {{.Word}}</span>{{end}}</div>{{end}}
-    {{- if .NoSoftware}}
-    <div class="none">{{.NoSoftware}} with no TLS or SSH software</div>{{end}}
-  </div>
-{{- end}}
-</div>
-
-<div class="filters">
-  <input id="search" type="search" placeholder="Search" aria-label="Search">
-  <select id="harvest" aria-label="Harvest now, decrypt later">
-    <option value="">Harvest now: any</option>
-    {{- range .Harvest}}<option value="{{.}}">Harvest now: {{.}}</option>{{end}}
-  </select>
-  <select id="overall" aria-label="Overall">
-    <option value="">Overall: any</option>
-    {{- range .Overall}}<option value="{{.}}">Overall: {{.}}</option>{{end}}
-  </select>
-  {{- if .Sites}}
-  <select id="site" aria-label="Site">
-    <option value="">All sites</option>
-    {{- range .Sites}}<option>{{.}}</option>{{end}}
-  </select>
-  {{- end}}
-</div>
-
-{{define "lines"}}<table class="inner"><tbody>{{range .}}<tr><td class="ref">{{.Ref}}</td><td>{{.Text}}</td></tr>{{end}}</tbody></table>{{end}}
-{{range .Sections}}
-<h2>{{.Title}}</h2>
-{{- if .Items}}
-<div class="scroll"><table>
-<colgroup><col style="width:4%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:16%"><col style="width:4%"><col style="width:9%"><col style="width:29%"><col style="width:8%"><col style="width:7%"></colgroup>
-<thead><tr>
-  <th>Ref</th>
-  <th><button type="button">Harvest now</button></th>
-  <th><button type="button">Certificate or host key</button></th>
-  <th><button type="button">Overall</button></th>
-  <th><button type="button">{{.NameHeading}}</button></th>
-  <th><button type="button">Site</button></th>
-  <th><button type="button">{{.ServiceHeading}}</button></th>
-  <th><button type="button">Why</button></th>
-  <th><button type="button">{{if eq .Title "Machines"}}Serves{{else}}Runs on{{end}}</button></th>
-  <th><button type="button">Checked</button></th>
-</tr></thead>
-<tbody>
-{{- $title := .Title}}
-{{- $prefix := .Prefix}}
-{{- range $i, $item := .Items}}
-{{- $ref := ref $prefix $i}}
-<tr data-harvest="{{.HarvestNow}}" data-overall="{{.Overall}}" data-site="{{.Site}}">
-  <td class="ref">{{$ref}}</td>
-  <td class="answer {{mark .HarvestNow}}" data-sort="{{harvestRank .HarvestNow}}">{{.HarvestNow}}</td>
-  <td class="{{with .Proof}}{{mark .}}{{end}}">{{.Proof}}</td>
-  <td class="answer {{if .Overall}}{{overall .}}{{end}}" data-sort="{{overallRank .Overall}}">{{.Overall}}</td>
-  <td>{{.Name}}</td>
-  <td>{{.Site}}</td>
-  <td>{{.Service}}</td>
-  <td>
-    {{- if .TLS}}<div>TLS: <span class="{{class .TLS}}">{{.TLS}}</span>, SSH: <span class="{{class .SSH}}">{{.SSH}}</span>{{range own .}}, {{.Name}}: <span class="{{class .Answer}}">{{.Answer}}</span>{{end}}</div>{{end}}
-    {{- if .TPM}}<div>{{.TPM}}</div>{{end}}
-    {{- if .CertificateLines}}<details><summary>Certificates found</summary>{{template "lines" lines $ref "c" .CertificateLines}}</details>{{end}}
-    {{- /* A server's or client's one reason is said by its summary, in
-           fewer words than the machine's TLS and SSH line need: it takes the
-           place of the list, which is shown where it adds to it. */}}
-    {{- $summed := and .HarvestReason (not .TLS)}}
-    {{- if $summed}}<div>{{.HarvestReason}}</div>{{end}}
-    {{- if and $summed (le (len .Reasons) 1)}}
-    {{- else if gt (len .Reasons) 3}}<details><summary>{{len .Reasons}} reasons</summary>{{template "lines" lines $ref "r" .Reasons}}</details>
-    {{- else if .Reasons}}{{template "lines" lines $ref "r" .Reasons}}{{end}}
-  </td>
-  <td>
-    {{- if eq $title "Machines"}}<ul>{{range .Serves}}<li>{{.}}</li>{{end}}</ul>
-    {{- else if .RunsOn}}{{.RunsOn}} <span class="{{mark .RunsOnHarvestNow}}">({{.RunsOnHarvestNow}})</span>
-    {{- else if .NotLinked}}<span class="muted">not known: {{.NotLinked}}</span>{{end}}
-  </td>
-  <td class="date">{{.Checked.Format "2006-01-02"}}</td>
-</tr>
-{{- end}}
-</tbody>
-</table></div>
-{{- else}}
-<p class="muted">{{.Empty}}</p>
-{{- end}}
-{{end}}
-
-{{- if .Report.NotScanned}}
-<h2>Not scanned (the latest attempt failed)</h2>
-<ul>{{range .Report.NotScanned}}<li>{{.}}</li>{{end}}</ul>
-{{- end}}
-
+{{template "overview" .}}
+</main>
 <script>
-  // Filtering: hide the rows that do not match the search box and menus.
-  function filter() {
-    var text = document.getElementById("search").value.toLowerCase();
-    var harvest = document.getElementById("harvest").value;
-    var overall = document.getElementById("overall").value;
-    var siteMenu = document.getElementById("site");
-    var site = siteMenu ? siteMenu.value : "";
-    document.querySelectorAll(".scroll > table > tbody > tr").forEach(function (row) {
-      row.hidden = !row.textContent.toLowerCase().includes(text) ||
-        (harvest !== "" && row.dataset.harvest !== harvest) ||
-        (overall !== "" && row.dataset.overall !== overall) ||
-        (site !== "" && row.dataset.site !== site);
-    });
-  }
-  document.querySelectorAll("input, select").forEach(function (box) {
-    box.addEventListener("input", filter);
-  });
-
-  // Sorting: click a column heading; click again to reverse.
-  document.querySelectorAll("th button").forEach(function (button) {
-    button.addEventListener("click", function () {
-      var heading = button.parentNode;
-      var table = heading.closest("table");
-      var column = heading.cellIndex;
-      var down = heading.getAttribute("aria-sort") === "ascending";
-      table.querySelectorAll("th").forEach(function (th) { th.removeAttribute("aria-sort"); });
-      heading.setAttribute("aria-sort", down ? "descending" : "ascending");
-      var body = table.tBodies[0];
-      var value = function (row) {
-        var cell = row.cells[column];
-        return cell.dataset.sort || cell.textContent.trim();
-      };
-      Array.from(body.rows)
-        .sort(function (a, b) { return value(a).localeCompare(value(b), undefined, { numeric: true }) * (down ? -1 : 1); })
-        .forEach(function (row) { body.appendChild(row); });
-    });
-  });
+{{.Script}}
 </script>
 </body>
 </html>

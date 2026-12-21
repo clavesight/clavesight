@@ -26,29 +26,23 @@ import (
 // WriteReadinessText writes the readiness report as plain text.
 func WriteReadinessText(subjects subject.Set, w io.Writer, report *estate.Report) error {
 	text := document{subjects: subjects}
-	writeReadiness(&text, report, nil)
+	writeReadiness(&text, report, "")
 	return writeOut(w, &text)
 }
 
 // WriteReadinessMarkdown writes the readiness report as Markdown.
 func WriteReadinessMarkdown(subjects subject.Set, w io.Writer, report *estate.Report) error {
 	text := document{subjects: subjects, markdown: true}
-	writeReadiness(&text, report, nil)
+	writeReadiness(&text, report, "")
 	return writeOut(w, &text)
 }
 
-// readinessLinks says which report of a combined page or document belongs
-// to each row, so that the overview can link to it (see WriteReadinessFull).
-// Parts are numbered from 1; 0 means none.
-type readinessLinks struct{ servers, machines, clients []int }
-
-// writeReadiness writes every section of the readiness report. links is nil
-// when the reports do not follow.
-func writeReadiness(text *document, report *estate.Report, links *readinessLinks) {
-	full := links != nil // the reports follow: the page can search and sort the overview
-	if links == nil {
-		links = &readinessLinks{}
-	}
+// writeReadiness writes every section of the readiness report as text or
+// Markdown. On the web page of "report --full" the sections are drawn by
+// the page of the readiness report itself (readiness_html.go), so that both
+// have the same boxes, filters and sorting: overview is that overview, as
+// the page writes it, and is empty for the other formats.
+func writeReadiness(text *document, report *estate.Report, overview string) {
 	title(text, "CLAVESIGHT READINESS REPORT")
 	table(text, 0, [][]string{
 		{"Results file:", report.Source},
@@ -58,8 +52,10 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 	noteAt(text, 0, "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future "+
 		"quantum computer, which depends on the key exchange. \"Overall\" also counts the certificate or host "+
 		"key. Each answer is the one in that result's own summary.")
-	if full && text.html {
-		writeOverviewSearch(text)
+	if overview != "" {
+		closeList(text)
+		fmt.Fprintln(text, overview)
+		return
 	}
 
 	// On a web page, the letters the references of its rows start with (see
@@ -76,7 +72,7 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 		harvest, proof, overall := itemAnswers(item)
 		rows = append(rows, []string{item.Name, item.Service, harvest, proof, overall, harvestReason(item), machineText(item)})
 	}
-	readinessTable(text, rows, links.servers, "No server scans in the results file.")
+	readinessTable(text, rows, "No server scans in the results file.")
 
 	text.refLetter = "M"
 	heading(text, "MACHINES")
@@ -85,18 +81,8 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 		note(text, "(none found)")
 		note(text, "Run \"clavesight host\" on each machine to see why its servers are not protected.")
 	}
-	for i, item := range report.Machines {
-		if text.html && full { // so that the overview's search can hide the whole block
-			fmt.Fprintln(text, `<div class="machine">`)
-		}
+	for _, item := range report.Machines {
 		writeReadinessMachine(text, item, report.Answers)
-		if text.html && i < len(links.machines) && links.machines[i] > 0 {
-			fmt.Fprintf(text, "<p><a href=\"#part-%d\">Full report</a></p>\n", links.machines[i])
-		}
-		if text.html && full {
-			closeList(text)
-			fmt.Fprintln(text, "</div>")
-		}
 	}
 
 	if len(report.Images) > 0 {
@@ -108,7 +94,7 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 			harvest, _, _ := itemAnswers(item)
 			rows = append(rows, []string{item.Name, strings.TrimPrefix(item.Service, "on "), harvest, strings.Join(item.Reasons, "; ")})
 		}
-		readinessTable(text, rows, nil, "")
+		readinessTable(text, rows, "")
 	}
 
 	if len(report.Clients) > 0 {
@@ -120,20 +106,11 @@ func writeReadiness(text *document, report *estate.Report, links *readinessLinks
 			harvest, proof, overall := itemAnswers(item)
 			rows = append(rows, []string{item.Name, item.Service, harvest, proof, overall, harvestReason(item), machineText(item)})
 		}
-		readinessTable(text, rows, links.clients, "")
+		readinessTable(text, rows, "")
 	}
 
 	text.refLetter = "N"
 	writeList(text, "NOT SCANNED", "The targets whose latest scan failed, so they have no answer.", report.NotScanned)
-}
-
-// writeOverviewSearch writes the search box of the overview on a web page
-// with the reports after it. The page's script (html_script.go) hides the
-// rows of the overview's tables and the machines that do not hold what is
-// typed; the reports themselves are not searched, as the browser's own
-// search does that.
-func writeOverviewSearch(text *document) {
-	fmt.Fprintln(text, `<p class="filter"><input id="overview-search" type="search" placeholder="Search the overview" aria-label="Search the overview"></p>`)
 }
 
 // writeReadinessCounts writes how many servers, machines, clients and images
@@ -190,18 +167,13 @@ func harvestReason(item estate.Item) string {
 }
 
 // readinessTable writes a section's table, or "(none found)" and a note
-// saying why when it has no rows (only the column names). links, if given,
-// has the part of a combined web page that each row's first cell links to.
-func readinessTable(text *document, rows [][]string, links []int, empty string) {
+// saying why when it has no rows (only the column names).
+func readinessTable(text *document, rows [][]string, empty string) {
 	if len(rows) == 1 {
 		table(text, 2, nil)
 		if empty != "" {
 			note(text, empty)
 		}
-		return
-	}
-	if text.html && links != nil {
-		htmlLinkedTable(text, rows, true, links)
 		return
 	}
 	// In plain text the three answers stay side by side, so that rows can

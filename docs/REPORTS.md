@@ -391,12 +391,10 @@ Add `--full` to have the overview and then the full report of everything in it:
 clavesight report results.jsonl --full --format html > everything.html
 ```
 
-The overview's rows link to their reports. On the web page, a search box above
-the overview hides the servers, clients and machines that do not match what you
-type, and a click on a column heading sorts a table (a second click reverses
-it). The filters by answer and site are on the readiness page only. Open a
-section of the overview to see its rows. `--full` works with every format but
-`csv`.
+The overview's rows link to their reports. On the web page it is the same
+overview as the readiness page, with its boxes of totals, a search box, menus
+that filter by answer and site, and headings that sort a table. `--full` works
+with every format but `csv`.
 
 ### Finding your way around
 

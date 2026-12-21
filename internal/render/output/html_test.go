@@ -31,15 +31,22 @@ var (
 		"code": true, // a command, a setting or a file named in our own text (code.go)
 		// Sections that fold away, and lists that open in a popover.
 		"script": true, "details": true, "summary": true, "div": true, "button": true, "label": true, "input": true,
+		// The readiness overview (overview.html): its boxes of totals, search
+		// and menus, and the widths of its columns.
+		"b": true, "select": true, "option": true, "colgroup": true, "col": true,
 	}
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
-		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class"}, "li": {"class"},
+		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
 		"h1":      {"id"}, // the reports of a combined page
 		"details": {"class", "name", "open"}, "div": {"class", "id", "popover"},
 		"button": {"type", "class", "popovertarget", "popovertargetaction", "aria-label", "title"},
-		"input":  {"type", "id"},
+		"input":  {"type", "id", "placeholder", "aria-label"},
+		// The readiness overview: what a row says of itself, for the
+		// filters and the sorting.
+		"select": {"id", "aria-label"}, "option": {"value"}, "col": {"style"},
+		"tr": {"data-harvest", "data-overall", "data-site"},
 	}
 	allowedClasses = map[string]bool{
 		"label": true, "note": true, "details": true,
@@ -53,6 +60,15 @@ var (
 		// by level in a list of findings.
 		"list": true, "ref": true, "ref mark-good": true, "ref mark-fair": true, "ref mark-bad": true,
 	}
+	// The classes of the readiness overview, which are only ever written
+	// together, as in class="answer partly".
+	overviewClasses = map[string]bool{
+		"overview": true, "totals": true, "total": true, "filters": true, "scroll": true, "inner": true,
+		"answer": true, "date": true, "muted": true, "none": true,
+		"yes": true, "no": true, "partly": true, "unknown": true, "ref": true,
+	}
+	// The width of a column of the overview.
+	columnWidth = regexp.MustCompile(`^width:[0-9]+%$`)
 	// A link may only go to a section of the same page (the host report's
 	// contents) or a report of the same page (a combined page), and their
 	// ids are only ever a number.
@@ -60,7 +76,19 @@ var (
 	// The popover of a long list, the button that opens it, and the box
 	// that opens every section.
 	ownList = regexp.MustCompile(`^(list-[0-9]+|showall)$`)
+	// The overview's own ids.
+	overviewIDs = map[string]bool{"search": true, "harvest": true, "overall": true, "site": true}
 )
+
+// overviewClass says whether every word of a class is one of the overview's.
+func overviewClass(value string) bool {
+	for _, word := range strings.Fields(value) {
+		if !overviewClasses[word] {
+			return false
+		}
+	}
+	return value != ""
+}
 
 // checkHTMLIsSafe fails the test if the page holds anything clavesight did
 // not write. It returns the text of the page, as a reader would see it.
@@ -96,11 +124,14 @@ func checkHTMLIsSafe(t *testing.T, page string) string {
 				if attribute.Key == "popovertarget" && !ownList.MatchString(attribute.Val) {
 					t.Errorf("a button for something that is not one of the page's lists: %q", attribute.Val)
 				}
-				if attribute.Key == "id" && !ownSection.MatchString(attribute.Val) && !ownList.MatchString(attribute.Val) {
+				if attribute.Key == "id" && !ownSection.MatchString(attribute.Val) && !ownList.MatchString(attribute.Val) && !overviewIDs[attribute.Val] {
 					t.Errorf("an id clavesight does not write: %q", attribute.Val)
 				}
-				if attribute.Key == "class" && !allowedClasses[attribute.Val] {
+				if attribute.Key == "class" && !allowedClasses[attribute.Val] && !overviewClass(attribute.Val) {
 					t.Errorf("<%s> has a class clavesight does not write: %q", node.Data, attribute.Val)
+				}
+				if attribute.Key == "style" && !columnWidth.MatchString(attribute.Val) {
+					t.Errorf("a style clavesight does not write: %q", attribute.Val)
 				}
 			}
 		case html.TextNode:
@@ -274,9 +305,9 @@ func TestBreakable(t *testing.T) {
 	}
 }
 
-// TestCombinedPage checks the page made for several targets: one title,
-// an overview row per target in the list's order, each linking to its
-// report, and a failed scan with a row but no link and no report.
+// TestCombinedPage checks the page made for several targets: the readiness
+// overview with a row for each server, linking to its report, a failed scan
+// listed as not scanned, with no report, and the reports after it.
 func TestCombinedPage(t *testing.T) {
 	first := tlsExample()
 	second := tlsExample()
@@ -292,26 +323,23 @@ func TestCombinedPage(t *testing.T) {
 	}
 	page := out.String()
 	checkHTMLIsSafe(t, page)
-	if strings.Count(page, "<h1>Clavesight report</h1>") != 1 {
-		t.Errorf("want one title, got %d:\n%s", strings.Count(page, "<h1>Clavesight report</h1>"), page)
+	if strings.Count(page, "<h1>Clavesight readiness report</h1>") != 1 {
+		t.Errorf("want one title, got %d", strings.Count(page, "<h1>Clavesight readiness report</h1>"))
 	}
 	for _, want := range []string{
-		"<th scope=\"row\">Targets:</th><td>2 scanned, 1 failed</td>",
-		`<td><a href="#part-1">` + first.Target.Host + ` port 443</a></td>`,
-		`<td>down.example port 443</td><td>scan failed: connection refused</td>`,
-		`<td><a href="#part-3">second.example port 443</a></td>`,
+		`id="search"`, // the overview's search box
+		`<a href="#part-1">` + first.Target.Host + ` port 443</a>`,
+		`<a href="#part-2">second.example port 443</a>`,
+		`down.example port 443: connection refused`,
 		`<h1 id="part-1">` + first.Target.Host + ` port 443</h1>`,
-		`<h1 id="part-3">second.example port 443</h1>`,
+		`<h1 id="part-2">second.example port 443</h1>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not have %s", want)
 		}
 	}
-	if strings.Contains(page, `id="part-2"`) {
+	if strings.Contains(page, `id="part-3"`) {
 		t.Error("the failed scan has a report heading")
-	}
-	if strings.Index(page, `id="part-1"`) > strings.Index(page, `id="part-3"`) {
-		t.Error("the reports are not in the list's order")
 	}
 }
 

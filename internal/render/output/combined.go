@@ -6,10 +6,10 @@ package output
 // only used for --format html and markdown; the text report just prints one
 // report after another, and JSON has one document per report.
 //
-// The document starts with a title and an overview table: one row per
-// server or client, with its summary lines (harvest now, decrypt later;
-// certificate or host key; overall). On the web page each row links down to
-// that report. Then come the full reports, one after another, each under
+// A Markdown document starts with a title and an overview table: one row
+// per server or client, with its summary lines (harvest now, decrypt later;
+// certificate or host key; overall). The web page is the readiness report's
+// (readiness_full.go). Then come the full reports, one after another, each under
 // a heading that names its server or client. A scan that failed has a
 // row in the table, saying why, and no report.
 
@@ -17,8 +17,11 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -32,11 +35,28 @@ type Part struct {
 	Failure string // only for a failed scan: the error
 }
 
-// WriteCombinedHTML writes several reports as one web page.
+// WriteCombinedHTML writes several reports as one web page: the readiness
+// report's overview of them, with its boxes, search and sorting, and then
+// each report (as "clavesight report --full" does for a results file). The
+// parts are judged as saved results would be, so the overview lists the
+// worst first, not in the order of the targets.
 func WriteCombinedHTML(subjects subject.Set, w io.Writer, parts []Part) error {
-	text := document{subjects: subjects, html: true}
-	writeCombined(&text, parts)
-	return writeOut(w, &text)
+	var servers, clients []results.Record
+	var failed []string
+	now := time.Now().UTC()
+	for _, part := range parts {
+		switch {
+		case part.Server != nil:
+			servers = append(servers, results.Record{Kind: results.KindServer, Server: part.Server, SavedAt: now})
+		case part.Client != nil:
+			clients = append(clients, results.Record{Kind: results.KindClient, Client: part.Client, SavedAt: now})
+		default:
+			failed = append(failed, part.Name+": "+part.Failure)
+		}
+	}
+	report := estate.Build(subjects, servers, clients, nil, failed, "this run")
+	nameByTarget(subjects, report, parts)
+	return writeReadinessFull(w, report, &document{subjects: subjects, html: true})
 }
 
 // WriteCombinedMarkdown writes several reports as one Markdown document.
@@ -92,7 +112,6 @@ func writeCombined(text *document, parts []Part) {
 	}
 	names := []string{first, second, "HARVEST NOW, DECRYPT LATER", proof, "OVERALL"}
 	var rows [][]string
-	var linked []bool // whether the row has a report to link to
 	for _, part := range parts {
 		name, kind, sum := partSummary(text.subjects, part)
 		certificate := "not used"
@@ -100,14 +119,9 @@ func writeCombined(text *document, parts []Part) {
 			certificate = summaryValue(sum.certificate)
 		}
 		rows = append(rows, []string{name, kind, summaryValue(sum.harvest), certificate, statusValue(sum)})
-		linked = append(linked, part.Server != nil || part.Client != nil)
 	}
 	heading(text, "OVERVIEW")
-	if text.html {
-		htmlOverview(text, names, rows, linked)
-	} else {
-		namedTable(text, 0, names, rows)
-	}
+	namedTable(text, 0, names, rows)
 
 	// Then each report in full. Its own title is left out (combined),
 	// as the heading above it names the server or client instead.
@@ -163,31 +177,29 @@ func partHeading(text *document, number int, name string) {
 	mdHeading(text, 1, name)
 }
 
-// htmlOverview writes the overview table of the web page. It is the
-// table namedTable would write, except that the first cell of each row is
-// a link to that report, if linked says it has one (a failed scan has
-// none). The rows are in the same order as the parts, so row 3 links to
-// "part-3".
-func htmlOverview(text *document, names []string, rows [][]string, linked []bool) {
-	closeList(text)
-	fmt.Fprintln(text, "<table>")
-	fmt.Fprint(text, "<thead><tr>")
-	for _, name := range names {
-		fmt.Fprintf(text, "<th scope=\"col\">%s</th>", html.EscapeString(oneLine(name)))
-	}
-	fmt.Fprintln(text, "</tr></thead>")
-	fmt.Fprintln(text, "<tbody>")
-	for i, row := range rows {
-		fmt.Fprint(text, "<tr>")
-		for column, cell := range row {
-			if column == 0 && linked[i] {
-				fmt.Fprintf(text, "<td><a href=\"#part-%d\">%s</a></td>", i+1, htmlCell(cell))
-			} else {
-				fmt.Fprintf(text, "<td>%s</td>", htmlCell(cell))
-			}
+// nameByTarget names each row of the overview by its target ("example.com
+// port 443"), as the Markdown overview does. A saved result is named with
+// the machine that scanned it too, which only tells two networks apart and
+// is noise in the results of one run. A row that is the redirect of another
+// keeps its longer name.
+func nameByTarget(subjects subject.Set, report *estate.Report, parts []Part) {
+	names := map[*netreport.Server]string{}
+	clients := map[*netreport.Client]string{}
+	for _, part := range parts {
+		name, _, _ := partSummary(subjects, part)
+		switch {
+		case part.Server != nil:
+			names[part.Server] = name
+		case part.Client != nil:
+			clients[part.Client] = name
 		}
-		fmt.Fprintln(text, "</tr>")
 	}
-	fmt.Fprintln(text, "</tbody>")
-	fmt.Fprintln(text, "</table>")
+	for i, item := range report.Servers {
+		if item.Name == results.ServerLabel(*item.Record) {
+			report.Servers[i].Name = names[item.Record.Server]
+		}
+	}
+	for i, item := range report.Clients {
+		report.Clients[i].Name = clients[item.Record.Client]
+	}
 }

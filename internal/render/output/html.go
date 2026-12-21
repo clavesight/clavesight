@@ -116,11 +116,7 @@ button.help:hover { background: #eef0f2; }
 [popover].tip { width: min(30rem, 90vw); }
 [popover].tip p { margin: 0 0 1rem; }
 button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
-p.filter { margin: 1rem 0; }
-p.filter input { font: inherit; width: min(24rem, 100%%); padding: 0.3rem 0.5rem; border: 1px solid #8c959f; border-radius: 0.3rem; color: inherit; background: transparent; }
-th button.sort { font: inherit; font-weight: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-th[aria-sort=ascending] button.sort::after { content: " \25B2"; }
-th[aria-sort=descending] button.sort::after { content: " \25BC"; }
+/* overview */
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
 nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
@@ -151,7 +147,7 @@ nav.contents a { color: inherit; }
   td { overflow-wrap: anywhere; }
   p.note { color: #333; }
   nav.contents a { text-decoration: none; }
-  p.showall, p.filter { display: none; }
+  p.showall { display: none; }
   button.more { border: 0; padding: 0; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
@@ -160,7 +156,7 @@ nav.contents a { color: inherit; }
 <body>
 `
 
-const pageEnd = "<script>" + pageScript + "</script>\n</body>\n</html>\n"
+var pageEnd = "<script>" + pageScript + "</script>\n</body>\n</html>\n"
 
 // writeHTMLPage writes the finished report between the start and end of
 // the page.
@@ -174,7 +170,8 @@ func writeHTMLPage(w io.Writer, text *document) error {
 	if text.contents && text.contentsAt >= 0 && len(text.sections) > 1 {
 		body = body[:text.contentsAt] + contentsList(text.sections) + body[text.contentsAt:]
 	}
-	page := fmt.Sprintf(pageStart, scriptHash, html.EscapeString(title)) + numberPopups(body) + pageEnd
+	start := strings.Replace(fmt.Sprintf(pageStart, scriptHash, html.EscapeString(title)), "/* overview */", overviewCSS, 1)
+	page := start + numberPopups(body) + pageEnd
 	_, err := io.WriteString(w, printable(page))
 	return err
 }
@@ -440,14 +437,6 @@ func htmlFindingBullet(text *document, level, line string) {
 	fmt.Fprintf(text, "<tr><td class=\"ref mark-%s\">%s</td><td>%s</td></tr>\n", htmlClasses[level], nextRef(text), htmlText(line))
 }
 
-// htmlTable writes rows as a table. A list of "label: value" rows becomes a
-// two-column table with the labels as row headings. Anything else is a
-// table whose heading row is the first row, if headed is true, and has no
-// heading row otherwise.
-func htmlTable(text *document, rows [][]string, headed bool) {
-	htmlLinkedTable(text, rows, headed, nil)
-}
-
 // codeColumns are the columns of a table whose cells are paths, files or
 // settings, and codeLabels the labels of a list of facts whose values are:
 // they are drawn in monospace, which is easier to read than a path in the
@@ -455,10 +444,11 @@ func htmlTable(text *document, rows [][]string, headed bool) {
 var codeColumns = map[string]bool{"PATH": true, "FILE": true, "STORE": true, "LIBRARY": true, "WHERE": true, "IMAGE": true, "SETTING": true, "TRUST STORE": true}
 var codeLabels = map[string]bool{"Path:": true, "File:": true, "Read from:": true, "Used by:": true, "Trust store:": true}
 
-// htmlLinkedTable is htmlTable where the first cell of a row may link to a
-// report further down a combined page: links has the report's number for
-// each row after the heading, 0 for none.
-func htmlLinkedTable(text *document, rows [][]string, headed bool, links []int) {
+// htmlTable writes rows as a table. A list of "label: value" rows becomes a
+// two-column table with the labels as row headings. Anything else is a
+// table whose heading row is the first row, if headed is true, and has no
+// heading row otherwise.
+func htmlTable(text *document, rows [][]string, headed bool) {
 	closeList(text)
 	if len(rows) == 0 {
 		htmlParagraph(text, "note", "(none found)")
@@ -492,34 +482,19 @@ func htmlLinkedTable(text *document, rows [][]string, headed bool, links []int) 
 		}
 		return "<td>"
 	}
-	// A table whose rows link to reports is the overview's: its headings
-	// sort it, and the search box filters it (see pageScript).
-	overview := links != nil
-	if overview {
-		fmt.Fprintln(text, "<table data-overview>")
-	} else {
-		fmt.Fprintln(text, "<table>")
-	}
+	fmt.Fprintln(text, "<table>")
 	if headed {
 		fmt.Fprint(text, "<thead><tr><th scope=\"col\" class=\"ref\">Ref</th>")
 		for _, cell := range rows[0] {
-			name := html.EscapeString(oneLine(cell))
-			if overview {
-				name = `<button type="button" class="sort">` + name + "</button>"
-			}
-			fmt.Fprintf(text, "<th scope=\"col\">%s</th>", name)
+			fmt.Fprintf(text, "<th scope=\"col\">%s</th>", html.EscapeString(oneLine(cell)))
 		}
 		fmt.Fprintln(text, "</tr></thead>")
 		rows = rows[1:]
 	}
 	fmt.Fprintln(text, "<tbody>")
-	for i, row := range rows {
+	for _, row := range rows {
 		fmt.Fprintf(text, "<tr><td class=\"ref\">%s</td>", nextRef(text))
 		for column, cell := range row {
-			if column == 0 && i < len(links) && links[i] > 0 {
-				fmt.Fprintf(text, "<td><a href=\"#part-%d\">%s</a></td>", links[i], htmlCell(cell))
-				continue
-			}
 			fmt.Fprintf(text, "%s%s</td>", cellStart(column), htmlCellIn(cell, column < len(codeColumn) && codeColumn[column]))
 		}
 		fmt.Fprintln(text, "</tr>")

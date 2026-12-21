@@ -54,7 +54,7 @@ Here each client gets one line, so that the list stays easy to scan:
 192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; overall PQC capable
 ```
 
-To make one web page with an overview table and then each client's report:
+To make one web page with the readiness overview (totals, search and sorting) and then each client's report:
 
 ```sh
 clavesight listen :8443 --count 0 --format html > clients.html   # press Ctrl-C when done

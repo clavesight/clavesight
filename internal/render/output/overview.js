@@ -1,0 +1,46 @@
+// Filtering: hide the rows that do not match the search box and menus.
+// Only the tables of the overview have a search box, so only they are
+// filtered.
+(function () {
+  var search = document.getElementById("search");
+  if (!search) { return; }
+  function filter() {
+    var text = search.value.toLowerCase();
+    var harvest = document.getElementById("harvest").value;
+    var overall = document.getElementById("overall").value;
+    var siteMenu = document.getElementById("site");
+    var site = siteMenu ? siteMenu.value : "";
+    document.querySelectorAll(".overview .scroll > table > tbody > tr").forEach(function (row) {
+      row.hidden = !row.textContent.toLowerCase().includes(text) ||
+        (harvest !== "" && row.dataset.harvest !== harvest) ||
+        (overall !== "" && row.dataset.overall !== overall) ||
+        (site !== "" && row.dataset.site !== site);
+    });
+  }
+  document.querySelectorAll(".overview .filters input, .overview .filters select").forEach(function (box) {
+    box.addEventListener("input", filter);
+  });
+
+  // Sorting: click a column heading; click again to reverse.
+  document.querySelectorAll(".overview th button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var heading = button.parentNode;
+      var table = heading.closest("table");
+      var column = heading.cellIndex;
+      var down = heading.getAttribute("aria-sort") === "ascending";
+      table.querySelectorAll("th").forEach(function (th) { th.removeAttribute("aria-sort"); });
+      heading.setAttribute("aria-sort", down ? "descending" : "ascending");
+      var body = table.tBodies[0];
+      // A cell that the page's other script has shortened keeps its text in
+      // a box; the rest is its button and popover.
+      var value = function (row) {
+        var cell = row.cells[column];
+        var box = cell.querySelector(":scope > div.cell");
+        return cell.dataset.sort || (box || cell).textContent.trim();
+      };
+      Array.from(body.rows)
+        .sort(function (a, b) { return value(a).localeCompare(value(b), undefined, { numeric: true }) * (down ? -1 : 1); })
+        .forEach(function (row) { body.appendChild(row); });
+    });
+  });
+})();
