@@ -9,10 +9,10 @@ package openssh
 // by user ("alice: 3 RSA keys of 1024 bits"), with the file and line
 // numbers so they can be found; every other key is only counted, by kind.
 // "Poor" means the policy rejects the key for a reason other than being
-// quantum-vulnerable: every SSH key in use today is that, and OpenSSH has
-// no post-quantum key type for logging in yet, so counting it would list
-// everyone. With the built-in policy that is RSA under 2048 bits, DSA,
-// and kinds the policy does not know. Lines that trust a certificate
+// quantum-vulnerable: almost every SSH key in use today is that (post-quantum
+// key types are new in OpenSSH), so counting it would list everyone. With
+// the built-in policy that is RSA under 2048 bits, DSA, and kinds the policy
+// does not know. Lines that trust a certificate
 // authority ("cert-authority") are always listed. The comment at the end
 // of a line (often an e-mail address or a laptop's name) is never kept.
 
