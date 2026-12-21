@@ -243,6 +243,9 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 	}
 }
 
+// StackKind says these parts are not libraries (see subject.Kinded).
+func (InstallationFinder) StackKind() string { return hostreport.KindProgram }
+
 // Stacks gives a part for each installation: whether its TLS offers the
 // post-quantum key exchange.
 func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart {

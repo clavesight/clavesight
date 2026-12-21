@@ -53,6 +53,9 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
+// StackKind says these parts are not libraries (see subject.Kinded).
+func (Subject) StackKind() string { return hostreport.KindSetting }
+
 // Stacks gives a part for each setting that rules post-quantum key exchange
 // out, saying what to change.
 func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {

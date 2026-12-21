@@ -99,6 +99,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 
 	type row struct {
 		answer string
+		group  int // which table: an index into stackGroups
 		cells  []string
 	}
 	rows := []row{}
@@ -116,7 +117,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			}
 		}
 		for _, part := range hostreport.GroupParts(shown) {
-			rows = append(rows, row{part.PostQuantum, []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
+			rows = append(rows, row{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), part.Why,
 				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
@@ -126,7 +127,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	for _, finder := range text.subjects.Finders {
 		if unanswered, ok := finder.(subject.Unanswered); ok {
 			for _, l := range unanswered.Unanswered(report) {
-				rows = append(rows, row{hostreport.ReadyUnknown, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
+				rows = append(rows, row{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
 					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}})
 			}
 		}
@@ -151,23 +152,43 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	if len(rows) == 0 {
 		note(text, "(none found)")
 	}
-	// Best first: by the answer, then by the policy's verdict.
+	// One table for each kind of software, each best first: by the answer,
+	// then by the policy's verdict. A reader looks for one thing at a time
+	// ("is SSH ready?"), and libraries, programs and settings answer for
+	// different reasons.
 	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].group != rows[j].group {
+			return rows[i].group < rows[j].group
+		}
 		a, b := answerOrder[rows[i].answer], answerOrder[rows[j].answer]
 		if a != b {
 			return a < b
 		}
 		return policyOrder(rows[i].cells[4]) < policyOrder(rows[j].cells[4])
 	})
-	if len(rows) > 0 {
-		names := []string{"NAME", "FOR", "POST-QUANTUM", "REASON", verdictColumn, "IN USE BY", "PATH"}
-		table := [][]string{}
+	names := []string{"NAME", "FOR", "POST-QUANTUM", "REASON", verdictColumn, "IN USE BY", "PATH"}
+	// In plain text the details are given where something is to be
+	// done. A ready item is one line.
+	ready := plainVerdicts(answerText(hostreport.ReadyYes)) // as a plain cell reads
+	written := 0
+	for group, title := range stackGroups {
+		table, readyCount := [][]string{}, 0
 		for _, r := range rows {
-			table = append(table, r.cells)
+			if r.group == group {
+				table = append(table, r.cells)
+				if r.answer == hostreport.ReadyYes {
+					readyCount++
+				}
+			}
 		}
-		// In plain text the details are given where something is to be
-		// done. A ready item is one line.
-		ready := plainVerdicts(answerText(hostreport.ReadyYes)) // as a plain cell reads
+		if len(table) == 0 {
+			continue
+		}
+		if written > 0 && !text.html && !text.markdown {
+			fmt.Fprintln(text) // a blank line between the tables, in plain text
+		}
+		written++
+		subheading(text, fmt.Sprintf("%s (%d of %d ready)", title, readyCount, len(table)))
 		briefTable(text, 2, names, table, func(row []string) bool { return row[2] == ready })
 	}
 	if slices.ContainsFunc(rows, func(r row) bool { return strings.HasSuffix(r.cells[6], notFromPackageMark) }) {
@@ -184,6 +205,28 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		headedTable(text, 4, rows)
 	}
 	return others
+}
+
+// stackGroups are the tables of the TLS AND SSH SOFTWARE section, in
+// order. The last holds rows with no protocol or kind (a report saved before
+// the readiness answers existed).
+var stackGroups = []string{"TLS libraries", "TLS programs and runtimes", "TLS services", "TLS settings", "SSH software", "Other software"}
+
+// stackGroupOf says which table a part belongs in: every SSH part together,
+// and the TLS parts by their kind.
+func stackGroupOf(part hostreport.PQPart) int {
+	if part.Protocol == "SSH" {
+		return 4
+	}
+	switch part.Kind {
+	case hostreport.KindProgram:
+		return 1
+	case hostreport.KindService:
+		return 2
+	case hostreport.KindSetting:
+		return 3
+	}
+	return 0
 }
 
 // notFromPackageMark follows the path of a file no package owns, and

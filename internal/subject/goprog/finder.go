@@ -138,6 +138,9 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	}
 }
 
+// StackKind says these parts are not libraries (see subject.Kinded).
+func (Finder) StackKind() string { return hostreport.KindProgram }
+
 // Stacks gives a part for each program that uses TLS: whether it offers
 // the post-quantum key exchange by default.
 func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {

@@ -205,8 +205,17 @@ func counted(parts []hostreport.PQPart, protocol string, complete bool) []hostre
 // stacks gives the readiness parts of a host subject or finder that is
 // Stacked (none for one that is not).
 func stacks(source any, report *hostreport.Report) []subject.StackPart {
-	if stacked, ok := source.(subject.Stacked); ok {
-		return stacked.Stacks(report)
+	stacked, ok := source.(subject.Stacked)
+	if !ok {
+		return nil
 	}
-	return nil
+	parts := stacked.Stacks(report)
+	if kinded, ok := source.(subject.Kinded); ok {
+		for i := range parts {
+			if parts[i].Kind == "" {
+				parts[i].Kind = kinded.StackKind()
+			}
+		}
+	}
+	return parts
 }
