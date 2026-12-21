@@ -418,3 +418,25 @@ func TestPageScriptIsFixed(t *testing.T) {
 		t.Errorf("odd hash %q", scriptHash)
 	}
 }
+
+// TestRunningByIsListedInFull checks that a web page names every program
+// using a library behind a button, where the saved text stops at five
+// ("and 21 more"), and keeps the ports; other formats keep the short form.
+func TestRunningByIsListedInFull(t *testing.T) {
+	programs := []string{"d", "a", "b", "c", "e", "f", "g"}
+	report := &hostreport.Report{ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{{Path: "/lib/libssl.so", Programs: programs}}}}
+	part := hostreport.PQPart{Path: "/lib/libssl.so", UsedBy: "a, b, c, d, e and 2 more; listening on 25, 443"}
+
+	web := runningByText(&document{html: true}, report, part)
+	for _, want := range []string{"7 programs", "<li>g</li>", "; listening on 25, 443"} {
+		if !strings.Contains(htmlCell(web), want) {
+			t.Errorf("the cell lacks %q: %s", want, htmlCell(web))
+		}
+	}
+	if strings.Contains(htmlCell(web), "and 2 more") {
+		t.Error("the web page still says \"and 2 more\"")
+	}
+	if got := runningByText(&document{}, report, part); got != part.UsedBy {
+		t.Errorf("plain text changed: %q", got)
+	}
+}

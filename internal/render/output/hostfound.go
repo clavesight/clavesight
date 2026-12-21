@@ -242,7 +242,50 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 		}
 		return running.NoUser()
 	}
-	return part.UsedBy
+	return runningByText(text, report, part)
+}
+
+// runningByText is the IN USE BY cell of a part that programs were running.
+// The part's own UsedBy names only the first five programs ("nginx, sshd
+// and 21 more; listening on 25, 443"); a web page names a longer list in
+// full behind a button, keeping the ports as they were. Other formats
+// keep the short form.
+func runningByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
+	if !text.html || part.UsedBy == "" {
+		return part.UsedBy
+	}
+	names := []string{}
+	if facts := report.ReadinessFacts; facts != nil {
+		for _, file := range facts.Files {
+			if file.Path == part.Path {
+				names = file.Programs
+			}
+		}
+	}
+	if running := report.Running; running != nil && len(names) == 0 {
+		for _, library := range running.Replaced {
+			if library.Path == part.Path {
+				names = library.Programs
+			}
+		}
+	}
+	names = uniqueSorted(names)
+	_, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
+	list := popupList(text, wording.Count(len(names), "program"), names, false, "")
+	if list == "" {
+		return part.UsedBy // five or fewer, or not known: as it was
+	}
+	if hasPorts {
+		list += "; listening on " + ports
+	}
+	return list
+}
+
+// uniqueSorted is the names without repeats, in order.
+func uniqueSorted(names []string) []string {
+	unique := slices.Clone(names)
+	sort.Strings(unique)
+	return slices.Compact(unique)
 }
 
 // linkedByText names the installed software that needs a library. The
