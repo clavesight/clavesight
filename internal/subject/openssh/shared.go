@@ -117,10 +117,10 @@ func kexAnswer(setting, version string) (string, string) {
 			}
 		}
 		if len(allowed) > 0 {
-			return hostreport.ReadyYes, "KexAlgorithms allows " + strings.Join(allowed, ", ")
+			return hostreport.ReadyYes, "`KexAlgorithms` allows " + strings.Join(allowed, ", ")
 		}
 		if operator == "" && len(names) > 0 {
-			return hostreport.ReadyNo, "KexAlgorithms lists no post-quantum key exchange"
+			return hostreport.ReadyNo, "`KexAlgorithms` lists no post-quantum key exchange"
 		}
 	}
 
@@ -137,7 +137,7 @@ func kexAnswer(setting, version string) (string, string) {
 	case len(left) > 0:
 		return hostreport.ReadyYes, "sshd's default key exchanges include " + strings.Join(left, ", ")
 	case operator == "-" && vercmp.AtLeast(version, 9, 0):
-		return hostreport.ReadyNo, "KexAlgorithms removes every post-quantum key exchange"
+		return hostreport.ReadyNo, "`KexAlgorithms` removes every post-quantum key exchange"
 	}
 	return hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
 }

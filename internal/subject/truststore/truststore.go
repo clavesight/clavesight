@@ -320,7 +320,7 @@ func (r *Result) AddRubyGems(root string, paths []string) {
 	}
 	for _, folder := range folders {
 		r.addStore(Store{Kind: KindApplicationBundle, Path: folder, Certificates: unique(byFolder[folder]),
-			Note: "RubyGems' own certificates for its servers (rubygems.org): trusted by gem and bundler in " +
+			Note: "RubyGems' own certificates for its servers (rubygems.org): trusted by `gem` and `bundler` in " +
 				"addition to the system's list"})
 	}
 }

@@ -279,7 +279,7 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 	}
 	d.NamedTable(2, []string{"MANAGER", "KEY", "NAME", "KEY ID", "EXPIRES", "FOUND IN", d.VerdictColumn()}, rows)
 	if len(report.UnsignedRepositories) > 0 {
-		d.Note("Repositories whose packages are not checked at all (no signature_type): " +
+		d.Note("Repositories whose packages are not checked at all (no `signature_type`): " +
 			strings.Join(report.UnsignedRepositories, ", ") + ".")
 	}
 }
@@ -292,7 +292,7 @@ func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subje
 	d.Heading("SECURE BOOT")
 	d.Explain("The keys the firmware trusts to start the machine: PK (the machine owner's, usually its maker), KEK " +
 		"(may change the lists), db (boot software must be signed by one of these) and, on Linux, shim's Machine Owner Keys " +
-		"(MokListRT). The firmware does not check end dates, so certificates past theirs still work, and are judged.")
+		"(`MokListRT`). The firmware does not check end dates, so certificates past theirs still work, and are judged.")
 	state := "Secure Boot: " + s.State
 	if s.Note != "" {
 		state += " (" + s.Note + ")"
@@ -345,8 +345,8 @@ func drawKernelKeys(k *hostreport.KernelKeysReport, v *judgement.Report, d subje
 	}
 	d.Heading("KERNEL MODULE SIGNING")
 	d.Explain("How the Linux kernel checks the modules (drivers) it loads, and the keys in its keyrings: built into " +
-		"the kernel, added later, the Machine Owner Keys (.machine), the firmware's (.platform) and those for file " +
-		"signatures (.ima). A key that signs modules can put code into the running kernel. The kernel does not show " +
+		"the kernel, added later, the Machine Owner Keys (`.machine`), the firmware's (`.platform`) and those for file " +
+		"signatures (`.ima`). A key that signs modules can put code into the running kernel. The kernel does not show " +
 		"the size of its RSA keys.")
 	signatures := "Module signatures: " + k.ModuleSignatures
 	if k.RequiredBy != "" {

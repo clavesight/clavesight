@@ -321,7 +321,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 			description := certinfo.KeyText(key.Kind, int(key.Bits), "")
 			verdict := d.VerdictCell(v.Of(hostreport.PartSSHDHostKey, key.Path))
 			if key.NotOffered {
-				verdict += " (not offered: HostKeyAlgorithms leaves it out)"
+				verdict += " (not offered: `HostKeyAlgorithms` leaves it out)"
 			}
 			rows = append(rows, []string{key.Path, description + " " + key.SHA256Fingerprint, verdict})
 		}

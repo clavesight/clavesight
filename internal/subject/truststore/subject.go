@@ -356,10 +356,10 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		// /etc/ssl/certs/java/cacerts, Red Hat's extracted java/cacerts),
 		// so it gets a root added locally; a Java installed by hand or
 		// bundled with a program has its own copy, which nothing updates.
-		d.NoteAt(4, "The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its own store (cacerts): "+
+		d.NoteAt(4, "The NOT IN JAVA STORES column lists the Java trust stores without the root. Java trusts only its own store (`cacerts`): "+
 			"a Java from the distribution uses one rebuilt from the system's root certificates, so it has the root, but a Java installed by hand "+
 			"or bundled with a program has its own copy, which nothing updates. Java programs using these stores will not trust the root: "+
-			"import it into them with keytool, or have the program use a store that has it"+hint+".")
+			"import it into them with `keytool`, or have the program use a store that has it"+hint+".")
 	}
 
 	if len(refused) > 0 {
