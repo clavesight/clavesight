@@ -20,6 +20,7 @@ package output
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/base64"
 )
 
@@ -109,12 +110,18 @@ const cellScript = `
 `
 
 // pageScript is the script, between its <script> tags exactly: the one that
-// shortens cells, then the overview's (overview.js), which only does
-// anything on a page that has an overview.
-var pageScript = cellScript + overviewScript
+// shortens cells, then the overview's (overview.js) and the search of one
+// report (search.js), each of which only does anything on a page that has
+// its search box.
+var pageScript = cellScript + overviewScript + searchScript
 
 // scriptHash is the page script's SHA-256 hash, as the policy writes it.
 var scriptHash = func() string {
 	sum := sha256.Sum256([]byte(pageScript))
 	return base64.StdEncoding.EncodeToString(sum[:])
 }()
+
+// searchScript is the search of one report (search.js).
+//
+//go:embed search.js
+var searchScript string

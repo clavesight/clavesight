@@ -37,7 +37,7 @@ var (
 	}
 	allowedAttributes = map[string][]string{
 		"html": {"lang"}, "meta": {"charset", "name", "content", "http-equiv"},
-		"p": {"class"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
+		"p": {"class", "id", "hidden"}, "table": {"class"}, "span": {"class"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
 		"h1":      {"id"}, // the reports of a combined page
 		"details": {"class", "name", "open"}, "div": {"class", "id", "popover", "data-part"},
@@ -52,7 +52,7 @@ var (
 		"label": true, "note": true, "details": true,
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
-		"contents": true, "report": true, // a report of a combined page
+		"contents": true, "report": true, "search": true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths
 		"help": true, "popup tip": true, "prose": true, "fix": true, // a "?" button and its explanation
@@ -77,7 +77,7 @@ var (
 	// that opens every section.
 	ownList = regexp.MustCompile(`^(list-[0-9]+|showall)$`)
 	// The overview's own ids.
-	overviewIDs = map[string]bool{"search": true, "harvest": true, "overall": true, "site": true}
+	overviewIDs = map[string]bool{"search": true, "harvest": true, "overall": true, "site": true, "page-search": true, "no-match": true}
 )
 
 // overviewClass says whether every word of a class is one of the overview's.
@@ -642,5 +642,32 @@ func TestHelpInASentenceDoesNotBreakIt(t *testing.T) {
 	}
 	if !strings.Contains(text.String(), `class="popup tip"`) {
 		t.Error("the popover is missing")
+	}
+}
+
+// TestReportPageHasASearchBox: the page of one report has a box that
+// searches it, with the message for when nothing matches. A page of
+// several reports searches them through its overview instead, so it has no
+// second box, and the script that does the work is the one the page's policy
+// names.
+func TestReportPageHasASearchBox(t *testing.T) {
+	var one, many strings.Builder
+	if err := WriteHTML(list.All(), &one, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteCombinedHTML(list.All(), &many, []Part{{Server: tlsExample()}, {Server: tlsExample()}}); err != nil {
+		t.Fatal(err)
+	}
+	checkHTMLIsSafe(t, one.String())
+	for _, want := range []string{`id="page-search"`, `id="no-match" hidden`} {
+		if !strings.Contains(one.String(), want) {
+			t.Errorf("the report page lacks %s", want)
+		}
+		if strings.Contains(many.String(), want) {
+			t.Errorf("the page of several reports has %s", want)
+		}
+	}
+	if !strings.Contains(pageScript, searchScript) {
+		t.Error("the page script does not include the search")
 	}
 }
