@@ -60,7 +60,7 @@ func TestNameJavaProgram(t *testing.T) {
 		"package title is no name": {[]string{"java", "-jar", packaged}, "", javaName{"tool", NameFromFile, packaged}},
 		"class path wildcard": {[]string{"java", "-Dx=y", "-cp", libs + "/*", "kafka.Kafka", "config/server.properties"}, "",
 			javaName{"Apache Kafka", NameFromManifest, libs + "/kafka_2.13-3.9.0.jar"}},
-		"a library's title is not used": {[]string{"java", "-classpath", libs + "/ant-jsch-1.10.15.jar:" + libs + "/plain-1.0.jar", "plain.Main"}, "",
+		"a library's title is not used": {[]string{"java", "-classpath", libs + "/ant-jsch-1.10.15.jar" + string(os.PathListSeparator) + libs + "/plain-1.0.jar", "plain.Main"}, "",
 			javaName{"plain", NameFromFile, libs + "/plain-1.0.jar"}},
 		"class in no jar": {[]string{"java", "-cp", dir, "com.example.App"}, "", javaName{"com.example.App", NameFromClass, ""}},
 		"module":          {[]string{"java", "--module-path", "mods", "-m", "app.main/app.Main"}, "", javaName{"app.main/app.Main", NameFromClass, ""}},
