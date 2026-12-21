@@ -30,16 +30,18 @@ and print results:
 - Every section folds away, and opening one closes the others, so you read a
   section at a time. A report starts with its first section open (the host
   report, which has a contents list, starts with all of them closed, and the
-  contents links open the section they point to). Tick **Show all sections**
-  to open every section at once.
+  contents links open the section they point to). Tick **Show all
+  sections and lists** to open every section, show every cut cell in full and
+  write every list out in place.
 - A long list, such as the other copies of a file or the programs that use a
   library, is behind a button with the list's size. Click it to read the list
   in a window; click outside it, press Esc or choose **Close** to put it away.
 - A table cell that wraps to more than four lines is cut to four, with a
   **≡ more** button that opens the whole text. The button appears and goes
   as you resize the window or open a section.
-- Printing gives what is open on screen, so tick **Show all sections** first
-  to print everything. A long list or cut cell prints as it appears, with its button.
+- Printing, and copying, give what is on screen, so tick **Show all sections
+  and lists** first to print or copy everything. Without it, a long list or
+  cut cell prints as it appears, with its button.
 
 The folding needs a recent browser (Chrome or Edge 120, Safari 17.2 or Firefox
 130 and newer). In an older one the page shows every section and list at once,

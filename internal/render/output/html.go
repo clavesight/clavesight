@@ -89,6 +89,12 @@ div.section-body { padding: 0 0 0.8rem 1.3rem; }
 div.section-body > :first-child { margin-top: 0; }
 p.showall { margin: 1rem 0 0.3rem; font-size: 0.9rem; }
 body:has(#showall:checked) details.section::details-content { content-visibility: visible; }
+body:has(#showall:checked) div.cell.clamped { display: block; overflow: visible; }
+body:has(#showall:checked) td > button.more, body:has(#showall:checked) [popover].popup > h3, body:has(#showall:checked) [popover].popup > button.close, body:has(#showall:checked) [popover].fromcell { display: none; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) { display: block; position: static; inset: auto; width: auto; max-height: none; margin: 0.3rem 0 0; padding: 0; border: 0; overflow: visible; background: none; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) ul { display: inline; margin: 0; padding: 0; columns: auto; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) li { display: inline; margin: 0; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) li + li::before { content: ", "; }
 button.more { font: inherit; font-size: 0.8rem; margin-left: 0.3rem; padding: 0 0.55rem; border: 1px solid #c8ccd0; border-radius: 1rem; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
 button.more:hover, button.close:hover { background: #eef0f2; }
 [popover].popup { width: min(60rem, 90vw); max-height: 75vh; overflow: auto; padding: 1rem 1.2rem; border: 1px solid #8c959f; border-radius: 0.5rem; color: #1b1f24; background: #fff; }
@@ -295,15 +301,16 @@ func startGroup(text *document) {
 // (when the page has one: number is then the section's place in it, else
 // 0). The id is not on the heading: a link to something in a closed
 // <details> opens it, but a link to its summary does not. The first
-// section also brings the "Show all sections" box, which opens every
-// section (the CSS does it, when the box is ticked).
+// section also brings the "Show all sections and lists" box (the CSS does
+// the work, when the box is ticked): it opens every section, shows every cut
+// cell in full and writes every popup list out in place, to read, copy or print.
 func openSection(text *document, numbered string, number int) {
 	if text.sectionGroup == 0 {
 		text.sectionGroup = 1
 	}
 	if !text.showAllWritten {
 		text.showAllWritten = true
-		fmt.Fprintln(text, "<p class=\"showall\"><label><input type=\"checkbox\" id=\"showall\"> Show all sections</label></p>")
+		fmt.Fprintln(text, "<p class=\"showall\"><label><input type=\"checkbox\" id=\"showall\"> Show all sections and lists</label></p>")
 	}
 	open := ""
 	if text.sectionsInGroup == 0 && !text.contents {
