@@ -166,7 +166,7 @@ func TestFullPageHasTheReadinessOverview(t *testing.T) {
 	page := full.String()
 	for _, want := range []string{
 		`class="overview"`, `class="total"`, `id="search"`, `id="harvest"`, `id="overall"`,
-		`<button type="button">Server</button>`, "old.example:443",
+		`<button type="button">Ref</button>`, `<button type="button">Server</button>`, "old.example:443",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the full page lacks %q", want)
