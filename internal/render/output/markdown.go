@@ -95,7 +95,7 @@ var headingWords = map[string]string{
 	"TLS": "TLS", "SSH": "SSH", "IKE": "IKE", "PPTP": "PPTP", "VPN": "VPN",
 	"HTTPS": "HTTPS", "PRF": "PRF", "CNG": "CNG", "IDS": "IDs",
 	".NET": ".NET", "NET": "Net", "ORACLE": "Oracle", "OPENSSL": "OpenSSL",
-	"SCHANNEL": "SChannel", "JAVA": "Java", "WINDOWS": "Windows",
+	"SCHANNEL": "SChannel", "JAVA": "Java", "WINDOWS": "Windows", "QUIC": "QUIC",
 }
 
 // sentenceCase turns a heading in capitals into sentence case: the first
