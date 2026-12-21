@@ -532,3 +532,6 @@ func (Server) TableItems(report *hostreport.Report) []string {
 	}
 	return items
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Server) Section() subject.Section { return subject.SectionSSH }

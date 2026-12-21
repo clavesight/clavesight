@@ -122,3 +122,6 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	}
 	return properties
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionPlatforms }

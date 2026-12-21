@@ -392,3 +392,6 @@ func labelled(label string, lines []string) []string {
 	}
 	return result
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionTLS }

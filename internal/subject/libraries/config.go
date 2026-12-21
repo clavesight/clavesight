@@ -80,3 +80,6 @@ func orNone(value string) string {
 	}
 	return value
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Finder) Section() subject.Section { return subject.SectionTLS }

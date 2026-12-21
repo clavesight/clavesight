@@ -105,7 +105,7 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 		}
 		for _, heading := range found {
 			for _, protocol := range []string{"VNC", "TLS ", "SSH ", "IKE "} {
-				if strings.HasPrefix(heading, protocol) && heading != "TLS AND SSH SOFTWARE" {
+				if strings.HasPrefix(heading, protocol) {
 					t.Errorf("%s: heading %q starts with a protocol's name", name, heading)
 				}
 			}

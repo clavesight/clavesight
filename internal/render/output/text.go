@@ -44,6 +44,11 @@ type document struct {
 	markdown bool // draw Markdown (markdown.go)
 	html     bool // draw a web page (html.go)
 
+	// The host report is drawn a topic at a time (topic.go): while a topic is
+	// open, the headings the subjects draw are sub-headings of it, and the
+	// topic's own heading is written when the first of them is.
+	topic topicState
+
 	// For a web page: whether a <ul> is open (bullets are grouped into one
 	// list), and the title of the page, taken from the report's title.
 	inList    bool
@@ -288,6 +293,15 @@ func banner(text *document, capitals, title string) {
 
 // heading starts a new section.
 func heading(text *document, title string) {
+	if text.topic.open() {
+		nestedHeading(text, title, 3)
+		return
+	}
+	topLevelHeading(text, title)
+}
+
+// topLevelHeading starts a section of the report.
+func topLevelHeading(text *document, title string) {
 	if text.html {
 		htmlHeading(text, 2, title)
 		return
@@ -303,6 +317,10 @@ func heading(text *document, title string) {
 
 // subheading starts a part of a section.
 func subheading(text *document, title string) {
+	if text.topic.open() {
+		nestedHeading(text, title, 4)
+		return
+	}
 	if text.html {
 		htmlHeading(text, 3, title)
 		return

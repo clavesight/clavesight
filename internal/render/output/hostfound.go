@@ -57,14 +57,29 @@ func policyOrder(cell string) int {
 	return 4
 }
 
-// writeCryptographyFound writes the table, then what is known about the
-// programs running during the scan.
-//
-// It returns the rows of the libraries not counted in the answers, which
-// writeOtherLibraries writes as a section of their own near the end.
-func writeCryptographyFound(text *document, report *hostreport.Report) [][]string {
-	heading(text, "TLS AND SSH SOFTWARE")
-	explain(text, "The software on this machine that makes TLS or SSH connections: whether each can use post-quantum key exchange, and whether it meets the policy.")
+// softwareRow is one row of the software tables.
+type softwareRow struct {
+	answer string
+	group  int // which table: an index into stackGroups
+	cells  []string
+}
+
+// software is the TLS and SSH software found, gathered once and written in
+// two places: the TLS section and the SSH section.
+type software struct {
+	rows []softwareRow
+	// others are the libraries not counted in the answers (NAME, WHAT IT IS,
+	// COMPLIANCE, PATH), which writeOtherLibraries writes as a section of their
+	// own near the end.
+	others [][]string
+	// wroteNotes is set once what is known about the programs running
+	// during the scan (writeRunning) and the container images are written,
+	// which is after the first section's tables.
+	wroteNotes bool
+}
+
+// gatherSoftware collects the rows of the software tables, best first.
+func gatherSoftware(text *document, report *hostreport.Report) *software {
 
 	// Files no package owns: installed by hand or by other software, so
 	// not updated with the system. Said in the PATH column, with one line
@@ -99,12 +114,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		return notAssessed("")
 	}
 
-	type row struct {
-		answer string
-		group  int // which table: an index into stackGroups
-		cells  []string
-	}
-	rows := []row{}
+	rows := []softwareRow{}
 	others := [][]string{} // the libraries not counted: NAME, WHAT IT IS, POLICY, PATH
 
 	// The stacks counted in the TLS and SSH answers. The machine's own
@@ -119,7 +129,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 			}
 		}
 		for _, part := range hostreport.GroupParts(shown) {
-			rows = append(rows, row{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
+			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
 				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])}})
 		}
 	}
@@ -129,7 +139,7 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 	for _, finder := range text.subjects.Finders {
 		if unanswered, ok := finder.(subject.Unanswered); ok {
 			for _, l := range unanswered.Unanswered(report) {
-				rows = append(rows, row{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
+				rows = append(rows, softwareRow{hostreport.ReadyUnknown, len(stackGroups) - 1, []string{l.Name, "", answerText(hostreport.ReadyUnknown),
 					"this report has no readiness answers", classification(l.Where), "", pathText(l.Where)}})
 			}
 		}
@@ -151,9 +161,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 	}
 
-	if len(rows) == 0 {
-		note(text, "(none found)")
-	}
 	// One table for each kind of software, each best first: by the answer,
 	// then by the policy's verdict. A reader looks for one thing at a time
 	// ("is SSH ready?"), and libraries, programs and settings answer for
@@ -168,14 +175,21 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 		return policyOrder(rows[i].cells[4]) < policyOrder(rows[j].cells[4])
 	})
+	return &software{rows: rows, others: others}
+}
+
+// write writes the tables of one section: the TLS tables, or the SSH one.
+// It writes nothing, not even a heading, if the section has no software.
+func (sw *software) write(text *document, report *hostreport.Report, section subject.Section) {
 	names := []string{"NAME", "FOR", "POST-QUANTUM", "REASON", verdictColumn, "IN USE BY", "PATH"}
 	// In plain text the details are given where something is to be
 	// done. A ready item is one line.
 	ready := plainVerdicts(answerText(hostreport.ReadyYes)) // as a plain cell reads
-	written := 0
+	mine := func(group int) bool { return (group == sshGroup) == (section == subject.SectionSSH) }
+	written, any := 0, false
 	for group, title := range stackGroups {
 		table, readyCount := [][]string{}, 0
-		for _, r := range rows {
+		for _, r := range sw.rows {
 			if r.group == group {
 				table = append(table, r.cells)
 				if r.answer == hostreport.ReadyYes {
@@ -183,8 +197,13 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 				}
 			}
 		}
-		if len(table) == 0 {
+		if len(table) == 0 || !mine(group) {
 			continue
+		}
+		if !any {
+			any = true
+			heading(text, "SOFTWARE")
+			explain(text, "Whether each can use post-quantum key exchange, and whether it meets the policy.")
 		}
 		if written > 0 && !text.html && !text.markdown {
 			fmt.Fprintln(text) // a blank line between the tables, in plain text
@@ -193,9 +212,18 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		subheading(text, fmt.Sprintf("%s (%d of %d ready)", title, readyCount, len(table)))
 		briefTable(text, 2, names, table, func(row []string) bool { return row[2] == ready })
 	}
-	if slices.ContainsFunc(rows, func(r row) bool { return strings.HasSuffix(r.cells[6], notFromPackageMark) }) {
+	if !any {
+		return
+	}
+	if slices.ContainsFunc(sw.rows, func(r softwareRow) bool {
+		return mine(r.group) && strings.HasSuffix(r.cells[6], notFromPackageMark)
+	}) {
 		note(text, notFromPackageLine)
 	}
+	if sw.wroteNotes {
+		return
+	}
+	sw.wroteNotes = true
 	writeRunning(text, report.Running, report.DiskSearch)
 	if r := report.PQReadiness; r != nil && len(r.Images) > 0 {
 		fmt.Fprintln(text) // a blank line between the parts, in plain text
@@ -206,7 +234,6 @@ func writeCryptographyFound(text *document, report *hostreport.Report) [][]strin
 		}
 		headedTable(text, 4, rows)
 	}
-	return others
 }
 
 // capitalReason gives a reason a capital first letter, as a sentence has. A
@@ -232,16 +259,20 @@ func capitalise(text string) string {
 	return string(unicode.ToUpper(first)) + text[size:]
 }
 
-// stackGroups are the tables of the TLS AND SSH SOFTWARE section, in
-// order. The last holds rows with no protocol or kind (a report saved before
-// the readiness answers existed).
-var stackGroups = []string{"TLS libraries", "TLS programs and runtimes", "TLS services", "TLS settings", "SSH software", "Other software"}
+// stackGroups are the tables of the software, in order: the TLS section has
+// the first four, the SSH section the next, and the last holds rows with no
+// protocol or kind (a report saved before the readiness answers existed),
+// which the TLS section shows.
+var stackGroups = []string{"Libraries", "Programs and runtimes", "Services", "Settings", "Programs and libraries", "Other software"}
+
+// sshGroup is the table of the SSH software, in stackGroups.
+const sshGroup = 4
 
 // stackGroupOf says which table a part belongs in: every SSH part together,
 // and the TLS parts by their kind.
 func stackGroupOf(part hostreport.PQPart) int {
 	if part.Protocol == "SSH" {
-		return 4
+		return sshGroup
 	}
 	switch part.Kind {
 	case hostreport.KindProgram:

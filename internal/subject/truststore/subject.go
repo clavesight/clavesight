@@ -475,3 +475,6 @@ func (Subject) TrustedRoots(report *hostreport.Report) []hostreport.TrustedRoot 
 	}
 	return roots
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionCertificates }

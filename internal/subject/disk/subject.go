@@ -186,3 +186,6 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		b.AddProtocol(component)
 	}
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionDiskBoot }

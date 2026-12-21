@@ -396,7 +396,63 @@ type Summary struct {
 	Status string
 }
 
-// Place is where a host subject's section is drawn in the text report.
+// Section is the topic of the host report that a subject's part is drawn
+// in. Everything about one topic is in one section: a reader looking for
+// "everything about SSH" finds it in one place, whichever subject found it.
+// The sections follow the topics of the report's summary (TLS, SSH, VPN,
+// certificates), and are drawn in the order of these constants.
+type Section int
+
+const (
+	// SectionTLS holds the TLS software, its settings and the crypto policy's
+	// TLS lists.
+	SectionTLS Section = iota
+	// SectionSSH holds the SSH software, its settings and the crypto policy's
+	// SSH lists.
+	SectionSSH
+	// SectionVPN holds the VPN connections and tunnels.
+	SectionVPN
+	// SectionPlatforms holds what is particular to a runtime or an operating
+	// system's cryptography (Java, the .NET Framework, Windows), whatever
+	// protocol its programs speak. It is where a subject goes that does not say.
+	SectionPlatforms
+	// SectionCertificates holds the trust stores, certificates, keys and
+	// signing keys.
+	SectionCertificates
+	// SectionDiskBoot holds disk encryption, secure boot and kernel module
+	// signing.
+	SectionDiskBoot
+)
+
+// Sections lists every section in the order they are drawn.
+var Sections = []Section{SectionTLS, SectionSSH, SectionVPN, SectionPlatforms, SectionCertificates, SectionDiskBoot}
+
+// Sectioned is implemented by a host subject, or a finder that is Drawn,
+// whose part of the report is not in SectionPlatforms.
+type Sectioned interface{ Section() Section }
+
+// Split is implemented by a host subject whose findings belong to more than
+// one section (the crypto policy's TLS and SSH lists). The report asks it to
+// draw once for each section it names, with DrawIn instead of Draw.
+type Split interface {
+	Sections() []Section
+	// DrawIn draws the part of the subject that belongs in the section.
+	DrawIn(section Section, report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d Drawing)
+}
+
+// SectionsOf says which sections a subject (or finder) is drawn in.
+func SectionsOf(h any) []Section {
+	if split, ok := h.(Split); ok {
+		return split.Sections()
+	}
+	if sectioned, ok := h.(Sectioned); ok {
+		return []Section{sectioned.Section()}
+	}
+	return []Section{SectionPlatforms}
+}
+
+// Place is where a host subject's section is drawn in the text report,
+// among the subjects of the same Section.
 type Place int
 
 const (

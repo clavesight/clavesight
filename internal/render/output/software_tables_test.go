@@ -8,8 +8,8 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
-// TestSoftwareTablesByKind checks that TLS AND SSH SOFTWARE has a table for
-// each kind of software, each headed with how many of its rows are ready,
+// TestSoftwareTablesByKind checks that the TLS section and the SSH section have
+// a table for each kind of software, each headed with how many of its rows are ready,
 // and each with its best rows first.
 func TestSoftwareTablesByKind(t *testing.T) {
 	part := func(protocol, kind, what, answer string) hostreport.PQPart {
@@ -29,10 +29,10 @@ func TestSoftwareTablesByKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"TLS libraries (1 of 2 ready)", "OpenSSL 3.5.9", "OpenSSL 3.0.7",
-		"TLS programs and runtimes (1 of 1 ready)", "Go program web",
-		"TLS settings (0 of 1 ready)", "nginx setting ssl_protocols",
-		"SSH software (1 of 1 ready)", "OpenSSH server 9.9"}
+	order := []string{"TLS\n---", "Libraries (1 of 2 ready)", "OpenSSL 3.5.9", "OpenSSL 3.0.7",
+		"Programs and runtimes (1 of 1 ready)", "Go program web",
+		"Settings (0 of 1 ready)", "nginx setting ssl_protocols",
+		"SSH\n---", "Programs and libraries (1 of 1 ready)", "OpenSSH server 9.9"}
 	last := -1
 	for _, want := range order {
 		at := strings.Index(text[last+1:], want)
@@ -41,7 +41,7 @@ func TestSoftwareTablesByKind(t *testing.T) {
 		}
 		last += 1 + at
 	}
-	if strings.Contains(text, "TLS services") || strings.Contains(text, "Other software") {
+	if strings.Contains(text, "Services (") || strings.Contains(text, "Other software") {
 		t.Errorf("a table with no rows is written:\n%s", text)
 	}
 }

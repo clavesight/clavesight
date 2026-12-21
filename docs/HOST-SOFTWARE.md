@@ -28,9 +28,10 @@ clavesight report --name web01 --format html > web01.html
 
 For a more thorough scan, [run it as administrator](HOST.md#run-it-as-administrator).
 
-Look for the **TLS and SSH software** section. It lists each library and program
-that makes TLS (the encryption behind HTTPS) or SSH connections, in a table for
-each kind (libraries, programs, services, settings, SSH), best first:
+Look for **Software** in the **TLS** section and the **SSH** section. They list
+each library and program that makes TLS (the encryption behind HTTPS) or SSH
+connections, in a table for each kind (libraries, programs, services,
+settings), best first:
 
 | Name | Post-quantum | Reason | In use by |
 | --- | --- | --- | --- |

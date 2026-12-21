@@ -554,3 +554,6 @@ func policyWord(follows scalar.Tri) string {
 	}
 	return "not applicable"
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (InstallationFinder) Section() subject.Section { return subject.SectionPlatforms }

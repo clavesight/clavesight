@@ -300,3 +300,6 @@ func dll(systemRoot string) string {
 	}
 	return filepath.Join(systemRoot, "System32", "schannel.dll")
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionPlatforms }

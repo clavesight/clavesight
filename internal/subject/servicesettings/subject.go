@@ -246,3 +246,6 @@ func settingFact(s hostreport.ServiceSetting, version string) string {
 func (Subject) MachineRefs() []subject.MachineRef {
 	return []subject.MachineRef{{Prefix: componentPrefix, PerMachine: true}}
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionTLS }

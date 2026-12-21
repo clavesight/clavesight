@@ -215,8 +215,24 @@ func secureBootKeyItem(k hostreport.SecureBootKey) string {
 
 // Draw writes the three sections: the package-signing keys, Secure Boot and
 // the kernel's module signing.
-func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
-	drawSigningKeys(report, v, d)
+func (s Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d subject.Drawing) {
+	for _, section := range s.Sections() {
+		s.DrawIn(section, report, v, r, d)
+	}
+}
+
+// Sections says that the package-signing keys are drawn with the other keys
+// and certificates, and secure boot and kernel module signing with the disk.
+func (Subject) Sections() []subject.Section {
+	return []subject.Section{subject.SectionCertificates, subject.SectionDiskBoot}
+}
+
+// DrawIn draws the part of the subject that belongs in a section.
+func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+	if section == subject.SectionCertificates {
+		drawSigningKeys(report, v, d)
+		return
+	}
 	drawSecureBoot(report.SecureBoot, v, d)
 	drawKernelKeys(report.KernelKeys, v, d)
 }

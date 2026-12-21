@@ -410,3 +410,6 @@ func (Subject) MarkUse(report *hostreport.Report, work subject.Workspace, hostPr
 		}
 	}
 }
+
+// Section says where in the host report the part is drawn (see subject.Sectioned).
+func (Subject) Section() subject.Section { return subject.SectionCertificates }

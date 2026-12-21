@@ -62,8 +62,8 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 	}
 	for _, line := range lines {
 		// A heading must be one of ours: a hash, a space, and no more than
-		// three hashes. Hostile text has its hashes escaped.
-		if strings.HasPrefix(line, "#") && !regexp.MustCompile(`^#{1,3} `).MatchString(line) {
+		// four hashes. Hostile text has its hashes escaped.
+		if strings.HasPrefix(line, "#") && !regexp.MustCompile(`^#{1,4} `).MatchString(line) {
 			t.Errorf("a heading that is not ours: %q", line)
 		}
 	}
@@ -304,11 +304,12 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"# Clavesight host report\n",
 		"- **Machine:** web01\n",
 		"- **System:** Red Hat Enterprise Linux 9.9 (Plow) (rhel)\n",
-		"## TLS and SSH software\n",
+		"## TLS\n",
+		"### Software\n",
 		"| NAME | FOR | POST-QUANTUM | REASON | COMPLIANCE | IN USE BY | PATH |\n",
 		"| OpenSSL 3.5.9 |  | ❓ **unknown** | this report has no readiness answers | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
-		"## Crypto policy\n",
-		"### TLS versions (OpenSSL)\n",
+		"### Crypto policy\n",
+		"#### TLS versions (OpenSSL)\n",
 		"| TLS 1.2 | ⚠️ acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",
 		"Not set by the policy.\n",
 		"## Other non-compliant findings\n\nNon-compliant items not shown in the sections above.\n\n- Library: OpenSSL 1.0.2\n",

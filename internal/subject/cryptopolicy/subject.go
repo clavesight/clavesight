@@ -90,12 +90,29 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	}
 }
 
-// Draw shows the system-wide crypto policy and every algorithm it allows,
-// classified.
-func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
+// Sections says that the policy's lists are drawn with the software they
+// rule over: the TLS lists in the TLS section, the SSH lists in the SSH one.
+func (Subject) Sections() []subject.Section {
+	return []subject.Section{subject.SectionTLS, subject.SectionSSH}
+}
+
+// Draw shows every list of the policy, as the report's own sections do.
+func (s Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d subject.Drawing) {
+	for _, section := range s.Sections() {
+		s.DrawIn(section, report, v, r, d)
+	}
+}
+
+// DrawIn shows the system-wide crypto policy and the algorithms it allows
+// for TLS or for SSH, classified.
+func (Subject) DrawIn(section subject.Section, report *hostreport.Report, v *judgement.Report, _ *hostreport.PQReadiness, d subject.Drawing) {
 	policy := report.CryptoPolicy
+	protocol := subject.ProtocolTLS
+	if section == subject.SectionSSH {
+		protocol = subject.ProtocolSSH
+	}
 	d.Heading("CRYPTO POLICY")
-	d.Explain("The system-wide setting that decides which algorithms most of the system's libraries and programs allow.")
+	d.Explain("The system-wide setting that decides which " + strings.ToUpper(protocol) + " algorithms most of the system's libraries and programs allow.")
 	d.Table(2, [][]string{
 		{"Policy:", policy.Name + " (set with update-crypto-policies)"},
 		{"Read from:", d.NoneIfEmpty(strings.Join(policy.Files, ", "))},
@@ -105,6 +122,9 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		// has a file for them (older releases have none).
 		if l.optional && len(l.algorithms) == 0 {
 			continue
+		}
+		if l.protocol != protocol {
+			continue // drawn in the other section
 		}
 		d.Subheading(l.title)
 		if l.note != "" {
