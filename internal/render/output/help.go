@@ -50,7 +50,7 @@ var helpEntries = []helpEntry{
 		atEnd: true,
 		help: "No running program had loaded this library when the scan ran, but programs installed on this machine are built to load it (they \u201clink\u201d to it) and will do so whenever they start. " +
 			"A library like that still counts towards the overall answer at the top of the report, because those programs can start at any time. " +
-			"The button names them.",
+			"The cell names them, behind a button when the list is long.",
 	},
 	{
 		shown: ", and no installed software was found that links to it",
