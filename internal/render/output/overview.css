@@ -1,11 +1,11 @@
-.overview { --bg: #fff; --text: #1c1e21; --muted: #62666d; --line: #d8dbe0; --head: #f3f4f6;
-            --no: #b42318; --partly: #a15c00; --unknown: #5b616b; --yes: #1a7a3c;
-            color: var(--text); font: 14px/1.45 system-ui, sans-serif; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) {
-  .overview { --bg: #16181c; --text: #e7e8ea; --muted: #a0a4ab; --line: #353941; --head: #20232a;
-              --no: #ff8b7e; --partly: #f0b054; --unknown: #b4b9c2; --yes: #6fd08f; }
+/* The overview takes its type and colours from the page it is in (html.go). */
+.overview { --text: #1b1f24; --muted: #57606a; --line: #e3e5e8; --head: #f3f4f6;
+            --no: #cf222e; --partly: #9a6700; --unknown: #57606a; --yes: #1a7f37; }
+@media screen and (prefers-color-scheme: dark) {
+  .overview { --text: #e6edf3; --muted: #8b949e; --line: #30363d; --head: #161b22;
+              --no: #f85149; --partly: #d29922; --unknown: #8b949e; --yes: #3fb950; }
 }
-.overview h2 { font-size: 17px; margin: 32px 0 8px; padding: 0; border: 0; }
+.overview h2 { font-size: 1.15rem; margin: 1.8rem 0 0.5rem; padding: 0; border: 0; }
 .overview .muted { color: var(--muted); }
 .overview .totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
 .overview .total { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
@@ -15,14 +15,14 @@
 .overview input, .overview select { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .overview .scroll { overflow-x: auto; }
 /* A fixed layout, so that opening a list does not change the columns. */
-.overview table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; margin: 0; font-size: inherit; }
+.overview table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; margin: 0; font-size: 0.9rem; }
 .overview td, .overview th { overflow-wrap: anywhere; }
 .overview .ref { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .overview table.inner { min-width: 0; margin-top: 6px; }
 .overview table.inner td { padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .overview table.inner tr:last-child td { border-bottom: 0; }
 .overview table.inner td.ref { width: 4.5em; }
-.overview th, .overview td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+.overview th, .overview td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; vertical-align: top; }
 .overview th { background: var(--head); }
 .overview th button { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .overview th[aria-sort=ascending] button::after { content: " ▲"; }

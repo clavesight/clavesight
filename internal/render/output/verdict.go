@@ -24,6 +24,7 @@ package output
 
 import (
 	"fmt"
+	"html"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -277,7 +278,25 @@ func summaryLines(text *document, sum overview) {
 	if sum.certificate != "" {
 		rows = append(rows, []string{sum.certificateLabel + ":", summaryValue(sum.certificate)})
 	}
-	table(text, 0, append(rows, []string{"Overall:", statusValue(sum)}))
+	rows = append(rows, []string{"Overall:", statusValue(sum)})
+	if text.html {
+		summaryBoxes(text, rows)
+		return
+	}
+	table(text, 0, rows)
+}
+
+// summaryBoxes draws the summary lines on a web page as boxes side by side,
+// like the totals at the top of the readiness report: what each answer is
+// of, then the answer.
+func summaryBoxes(text *document, rows [][]string) {
+	closeList(text)
+	fmt.Fprintln(text, `<div class="boxes">`)
+	for _, row := range rows {
+		fmt.Fprintf(text, "<div class=\"box\"><div class=\"what\">%s</div><div class=\"says\">%s</div></div>\n",
+			html.EscapeString(oneLine(strings.TrimSuffix(row[0], ":"))), htmlText(row[1]))
+	}
+	fmt.Fprintln(text, "</div>")
 }
 
 // ---------------------------------------------------------------------------

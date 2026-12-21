@@ -118,6 +118,10 @@ button.help:hover { background: #eef0f2; }
 button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
 p.search { margin: 1rem 0 0.3rem; }
 p.search input { font: inherit; width: min(24rem, 100%%); padding: 0.3rem 0.5rem; border: 1px solid #8c959f; border-radius: 0.3rem; color: inherit; background: transparent; }
+div.boxes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+div.box { flex: 1 1 14rem; border: 1px solid #c8ccd0; border-radius: 0.5rem; padding: 0.6rem 1rem; }
+div.box .what { font-size: 0.85rem; color: #57606a; }
+div.box .says { font-weight: 600; font-size: 1.05rem; }
 /* overview */
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
@@ -125,7 +129,8 @@ nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
 nav.contents a { color: inherit; }
 @media screen and (prefers-color-scheme: dark) {
   body { color: #e6edf3; background: #0d1117; }
-  h2, th, td, thead th { border-color: #30363d; }
+  h2, th, td, thead th, div.box { border-color: #30363d; }
+  div.box .what { color: #8b949e; }
   p.note { color: #8b949e; }
   .good { color: #3fb950; }
   .fair { color: #d29922; }

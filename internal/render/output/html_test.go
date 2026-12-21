@@ -52,7 +52,7 @@ var (
 		"label": true, "note": true, "details": true,
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
-		"contents": true, "report": true, "search": true, // a report of a combined page
+		"contents": true, "report": true, "search": true, "boxes": true, "box": true, "what": true, "says": true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths
 		"help": true, "popup tip": true, "prose": true, "fix": true, // a "?" button and its explanation

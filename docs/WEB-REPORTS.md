@@ -36,6 +36,10 @@ and print results:
   contents links open the section they point to). Tick **Expand all
   sections and lists** to open every section, show every cut cell in full and
   write every list out in place.
+- The answers at the top of a report (harvest now, decrypt later; the
+  certificate or host key; overall) are boxes side by side, in the same style as
+  the totals at the top of the readiness report, which uses the same page as
+  every other report.
 - The search box at the top of a report hides every row, heading and section
   that does not hold the words you type, and opens the sections that do. A
   heading that matches keeps its whole table. The explanations behind **?**

@@ -51,7 +51,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	fmt.Fprintln(text)
 	noteAt(text, 0, "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future "+
 		"quantum computer, which depends on the key exchange. \"Overall\" also counts the certificate or host "+
-		"key. Each answer is the one in that result's own summary.")
+		"key. Each answer is the one in that result's own summary. This report lists weak systems: share it with care.")
 	if overview != "" {
 		closeList(text)
 		fmt.Fprintln(text, overview)
