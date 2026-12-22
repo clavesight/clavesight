@@ -61,35 +61,44 @@ func Summarise(trust judgement.Trust, report *tlsreport.Report) subject.Summary 
 // which count as classical key exchange.
 func SummariseWith(trust judgement.Trust, report *tlsreport.Report, otherWays bool) subject.Summary {
 	groups := CountGroups(trust, report.KeyExchange.TLS13Groups)
+	order := orderOf(groups, report.KeyExchange)
 	if oldVersionAccepted(report.ProtocolVersions) || otherWays {
 		groups.AddOlder()
 	}
-	certificate := certificateKinds(trust, report)
-	// The answers for a server without post-quantum key exchange, which
-	// still has a certificate to speak of.
-	without := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status},
-			CertificateLabel: certificateLabel, Certificate: subject.Proof(certificate)}
-	}
+	return trust.Summarise(keyExchange(groups, order, report), certificateLabel, subject.Proof(certificateKinds(trust, report)))
+}
 
-	if !groups.Any() {
-		// The same cases the readiness answer calls unknown (see
-		// Answer), so the two never disagree.
-		for _, problem := range report.Problems {
-			if strings.Contains(problem, "SCAN STOPPED EARLY") {
-				return without(judgement.Unknown, "the scan stopped early", judgement.Unknown)
-			}
-			if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
-				return without(judgement.Unknown, "some offers got no answer", judgement.Unknown)
-			}
-		}
-		if !anyVersionAccepted(report.ProtocolVersions) {
-			return without(judgement.Unknown, "no TLS version was accepted", judgement.Unknown)
-		}
-		return without(judgement.Exposed, groups.Without("no post-quantum key exchange"), judgement.NotYet)
+// orderOf says whether a client that prefers a post-quantum group gets it. In
+// TLS 1.3 the server chooses the group, by its own order or by the client's.
+func orderOf(groups *subject.Tally, kex tlsreport.KeyExchangeReport) subject.Fallback {
+	switch {
+	case kex.TLS13GroupsPreference == tlsreport.PreferenceServer:
+		return groups.InOrder()
+	case kex.TLS13GroupsPreference == tlsreport.PreferenceClient, !groups.Classical: // with nothing classical, any order gives one
+		return groups.IfAny()
 	}
+	return subject.FallbackUnknown
+}
 
-	return subject.Decide(groups, certificate, certificateLabel)
+// keyExchange words the first line. Without a post-quantum group, it calls
+// unknown the same cases as the readiness answer (see Answer), so the two
+// never disagree.
+func keyExchange(groups *subject.Tally, order subject.Fallback, report *tlsreport.Report) judgement.Line {
+	if groups.Any() {
+		return subject.KeyExchangeLine(groups, order)
+	}
+	for _, problem := range report.Problems {
+		if strings.Contains(problem, "SCAN STOPPED EARLY") {
+			return judgement.Line{State: judgement.Unknown, Reason: "the scan stopped early"}
+		}
+		if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
+			return judgement.Line{State: judgement.Unknown, Reason: "some offers got no answer"}
+		}
+	}
+	if !anyVersionAccepted(report.ProtocolVersions) {
+		return judgement.Line{State: judgement.Unknown, Reason: "no TLS version was accepted"}
+	}
+	return judgement.Line{State: judgement.NoPQ, Reason: groups.Without("no post-quantum key exchange")}
 }
 
 const certificateLabel = "Certificate"
@@ -115,44 +124,28 @@ func keyPrimitives(key certinfo.PublicKeyReport) []string {
 }
 
 // WithQUIC combines a web server's summary lines with those of the QUIC
-// (HTTP/3) service it advertised. A browser may use either, so both
-// count: if the two agree, the TLS lines stay as they are; if not, each
-// line takes the weaker word and names both, as the host report does
-// ("partly protected (TLS protected, QUIC exposed)").
-//
-// "Harvest now, decrypt later" mixes as the host report's answers do:
-// protected only if both are, partly protected if either is protected
-// or partly, exposed if both are exposed (an unknown QUIC answer leaves
-// the TLS one partly standing: "partly protected (TLS protected, QUIC
-// unknown)"). The certificate and overall lines take the weaker of the two,
-// unknown counting as the weakest, as nothing can be claimed for it.
+// (HTTP/3) service it advertised. A browser may use either, so both count: a
+// line on which the two agree stays as the TLS one, and any other takes the
+// weaker word and names both: "No PQ (TLS PQ with fallback, QUIC No PQ)".
 func WithQUIC(tls, quic subject.Summary) subject.Summary {
-	// A line whose verdict is the same for both stays as the TLS one.
 	result := tls
-	both := func(state, tls, quic string) judgement.Line {
-		return judgement.Line{State: state, Reason: "TLS " + tls + ", QUIC " + quic}
-	}
-	if t, q := tls.Harvest.State, quic.Harvest.State; t != q {
-		state := judgement.PartlyProtected
-		if t == judgement.Exposed && q == judgement.Unknown || q == judgement.Exposed && t == judgement.Unknown {
-			state = judgement.Exposed
+	combine := func(line *judgement.Line, strength []string, quic judgement.Line) {
+		if line.State != quic.State {
+			*line = judgement.Line{State: weaker(strength, line.State, quic.State), Reason: "TLS " + line.State + ", QUIC " + quic.State}
 		}
-		result.Harvest = both(state, t, q)
 	}
-	if t, q := tls.Status.State, quic.Status.State; t != q {
-		result.Status = both(weaker(statusStrength, t, q), t, q)
-	}
-	if t, q := tls.Certificate.State, quic.Certificate.State; t != q {
-		result.Certificate = both(weaker(proofStrength, t, q), t, q)
-	}
+	combine(&result.KeyExchange, keyExchangeStrength, quic.KeyExchange)
+	combine(&result.Certificate, proofStrength, quic.Certificate)
+	combine(&result.Status, statusStrength, quic.Status)
 	return result
 }
 
-// How much each word of a summary line claims, the weakest first: nothing
-// can be claimed for one that is unknown.
+// How much each word of a summary line claims, the weakest first. One known to
+// be at fault comes before one that is unknown, whatever the other is.
 var (
-	statusStrength = []string{judgement.Unknown, judgement.NotYet, judgement.PQCCapable, judgement.PQCSafe}
-	proofStrength  = []string{judgement.Unknown, judgement.ProofClassical, judgement.ProofBoth, judgement.ProofPostQuantum}
+	keyExchangeStrength = []string{judgement.NoPQ, judgement.ClassicalPreferred, judgement.Unknown, judgement.PQWithFallback, judgement.PQOnly}
+	proofStrength       = []string{judgement.Unknown, judgement.ProofClassical, judgement.ProofBoth, judgement.ProofPostQuantum}
+	statusStrength      = []string{judgement.KeyExchangeNotReady, judgement.Unknown, judgement.CertificateNotReady, judgement.Ready}
 )
 
 // weaker gives the one of two words that claims less, by a list like those

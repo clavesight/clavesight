@@ -12,20 +12,21 @@ import (
 // advertised. When both agree, the TLS lines stay as they are; when not,
 // the weaker word wins and both are named.
 func TestWithQUIC(t *testing.T) {
-	protected := subject.Summary{Harvest: judgement.Line{State: "protected", Reason: "X25519MLKEM768"}, Certificate: judgement.Line{State: "post-quantum"}, Status: judgement.Line{State: "PQC safe"}}
-	partly := subject.Summary{Harvest: judgement.Line{State: "partly protected", Reason: "offers X25519MLKEM768; still accepts older key exchange"}, Certificate: judgement.Line{State: "not post-quantum"}, Status: judgement.Line{State: "not yet"}}
-	exposed := subject.Summary{Harvest: judgement.Line{State: "exposed", Reason: "no post-quantum key exchange"}, Certificate: judgement.Line{State: "not post-quantum"}, Status: judgement.Line{State: "not yet"}}
-	unknown := subject.Summary{Harvest: judgement.Line{State: "unknown", Reason: "no TLS version was accepted"}, Certificate: judgement.Line{State: "unknown"}, Status: judgement.Line{State: "unknown"}}
+	line := func(state, reason string) judgement.Line { return judgement.Line{State: state, Reason: reason} }
+	only := subject.Summary{KeyExchange: line("PQ only", "X25519MLKEM768"), Certificate: line("PQ", ""), Status: line("Ready", "")}
+	fallback := subject.Summary{KeyExchange: line("PQ with fallback", "X25519MLKEM768; also accepts classical key exchange"), Certificate: line("Classical", ""), Status: line("Ready", "")}
+	none := subject.Summary{KeyExchange: line("No PQ", "no post-quantum key exchange"), Certificate: line("Classical", ""), Status: line("Key exchange not ready", "")}
+	unknown := subject.Summary{KeyExchange: line("Unknown", "no TLS version was accepted"), Certificate: line("Unknown", ""), Status: line("Unknown", "")}
 	cases := []struct {
 		name      string
 		tls, quic subject.Summary
 		want      subject.Summary
 	}{
-		{"both the same", partly, partly, partly},
-		{"QUIC exposed", protected, exposed, subject.Summary{Harvest: judgement.Line{State: "partly protected", Reason: "TLS protected, QUIC exposed"}, Certificate: judgement.Line{State: "not post-quantum", Reason: "TLS post-quantum, QUIC not post-quantum"}, Status: judgement.Line{State: "not yet", Reason: "TLS PQC safe, QUIC not yet"}}},
-		{"TLS exposed", exposed, partly, subject.Summary{Harvest: judgement.Line{State: "partly protected", Reason: "TLS exposed, QUIC partly protected"}, Certificate: judgement.Line{State: "not post-quantum"}, Status: judgement.Line{State: "not yet"}}},
-		{"QUIC unknown", protected, unknown, subject.Summary{Harvest: judgement.Line{State: "partly protected", Reason: "TLS protected, QUIC unknown"}, Certificate: judgement.Line{State: "unknown", Reason: "TLS post-quantum, QUIC unknown"}, Status: judgement.Line{State: "unknown", Reason: "TLS PQC safe, QUIC unknown"}}},
-		{"exposed and unknown", exposed, unknown, subject.Summary{Harvest: judgement.Line{State: "exposed", Reason: "TLS exposed, QUIC unknown"}, Certificate: judgement.Line{State: "unknown", Reason: "TLS not post-quantum, QUIC unknown"}, Status: judgement.Line{State: "unknown", Reason: "TLS not yet, QUIC unknown"}}},
+		{"both the same", fallback, fallback, fallback},
+		{"QUIC without", only, none, subject.Summary{KeyExchange: line("No PQ", "TLS PQ only, QUIC No PQ"), Certificate: line("Classical", "TLS PQ, QUIC Classical"), Status: line("Key exchange not ready", "TLS Ready, QUIC Key exchange not ready")}},
+		{"TLS without", none, fallback, subject.Summary{KeyExchange: line("No PQ", "TLS No PQ, QUIC PQ with fallback"), Certificate: line("Classical", ""), Status: line("Key exchange not ready", "TLS Key exchange not ready, QUIC Ready")}},
+		{"QUIC unknown", only, unknown, subject.Summary{KeyExchange: line("Unknown", "TLS PQ only, QUIC Unknown"), Certificate: line("Unknown", "TLS PQ, QUIC Unknown"), Status: line("Unknown", "TLS Ready, QUIC Unknown")}},
+		{"one without, one unknown", none, unknown, subject.Summary{KeyExchange: line("No PQ", "TLS No PQ, QUIC Unknown"), Certificate: line("Unknown", "TLS Classical, QUIC Unknown"), Status: line("Key exchange not ready", "TLS Key exchange not ready, QUIC Unknown")}},
 	}
 	for _, c := range cases {
 		if got := tlsanswer.WithQUIC(c.tls, c.quic); got != c.want {

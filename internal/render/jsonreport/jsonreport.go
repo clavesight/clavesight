@@ -133,7 +133,7 @@ func judgedHost(subjects subject.Set, report *hostreport.Report) *Judged {
 	if v := report.Verdicts; v != nil {
 		verdicts = &judgement.Verdicts{Policy: v.Policy, Subjects: v.Subjects}
 	}
-	j := judged(hostanswer.Summarise(subjects, report.PQReadiness), verdicts)
+	j := judged(hostanswer.Summarise(subjects, report.Trust, report.PQReadiness), verdicts)
 	j.Readiness = report.PQReadiness
 	for _, finder := range subjects.Finders {
 		j.Software = append(j.Software, abilities(finder, report)...)

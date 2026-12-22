@@ -47,7 +47,7 @@ var (
 		// The readiness overview: what a row says of itself, for the
 		// filters and the sorting.
 		"select": {"id", "aria-label"}, "option": {"value"}, "col": {"style"},
-		"tr": {"data-harvest", "data-overall", "data-site"},
+		"tr": {"data-key-exchange", "data-overall", "data-site"},
 	}
 	allowedClasses = map[string]bool{
 		"label": true, "note": true, "details": true,
@@ -81,7 +81,7 @@ var (
 	// that opens every section.
 	ownList = regexp.MustCompile(`^(list-[0-9]+|showall)$`)
 	// The overview's own ids.
-	overviewIDs = map[string]bool{"search": true, "harvest": true, "overall": true, "site": true, "page-search": true, "page-show": true, "no-match": true, "show": true}
+	overviewIDs = map[string]bool{"search": true, "key-exchange": true, "overall": true, "site": true, "page-search": true, "page-show": true, "no-match": true, "show": true}
 )
 
 // overviewClass says whether every word of a class is one of the overview's.

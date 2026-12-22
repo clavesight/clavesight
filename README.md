@@ -27,12 +27,13 @@ mail systems.
 ## Example
 
 This excerpt is from the report on a web server that offers a post-quantum key
-exchange but still accepts older methods:
+exchange (PQ) and still accepts classical ones, for clients that have nothing
+else:
 
 ```text
-Harvest now, decrypt later:  partly protected (offers X25519MLKEM768; still accepts older key exchange)
-Certificate:                 not post-quantum
-Overall:                     not yet
+Key exchange:  PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
+Certificate:   Classical
+Overall:       Ready
 ...
 COMPLIANT FINDINGS
 ------------------
@@ -51,13 +52,23 @@ NON-COMPLIANT FINDINGS
     secrecy; quantum-vulnerable)
 ```
 
-"Harvest now, decrypt later" concerns traffic recorded today. "Certificate" is
-what proves who the server is, and "Overall" takes both into account.
+"Key exchange" says whether a client that prefers post-quantum cryptography
+gets it. If not, traffic recorded today can be decrypted by a future quantum
+computer. "Certificate" is what proves who the server is, and "Overall" takes
+both into account.
 
-Each finding is classed as **recommended**, **acceptable** or **non-compliant**
-according to a [security policy](docs/POLICIES.md), which you can change. The
-built-in policy rejects RSA and elliptic curves used on their own, and accepts
-hybrids that combine them with ML-KEM.
+Each finding is **compliant** or **non-compliant** with a
+[security policy](docs/POLICIES.md). Clavesight has two, and you can write your
+own:
+
+| Policy | The question it answers |
+| --- | --- |
+| **standard** (the default) | Is this as good as a well-run public system can be today? |
+| **strict** | Is this ready for the next step, which not everyone can take yet? |
+
+Today they differ in one thing. Post-quantum certificates are not yet widely
+available, so the standard policy allows classical ones, and the strict policy
+does not.
 
 You can also read a complete [example report](docs/examples/server-report.md),
 or download the [web page version](docs/examples/server-report.html) and open
@@ -66,10 +77,9 @@ it in a browser.
 ## The readiness report
 
 Each scan adds its results to a file. From that file, Clavesight produces a
-single report showing whether each system is exposed to "harvest now, decrypt
-later" (traffic recorded today and decrypted by a future quantum computer),
-and why. It also shows the certificate or host key, and an overall answer.
-Your security policy does not affect these.
+single report showing whether the key exchange of each system is ready for
+quantum computers, and why. It also shows the certificate or host key, and an
+overall answer.
 
 To scan many servers at once, give Clavesight a list of them. It can prepare
 the list from `nmap` results.

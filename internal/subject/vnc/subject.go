@@ -88,17 +88,17 @@ func usesScannedTLS(t vncreport.TypeReport) bool {
 	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
 }
 
-// Summary works out the two summary lines. Only the security types that
+// Summary works out the summary lines. Only the security types that
 // use TLS with a certificate (VeNCrypt's X509 types) go through the TLS the
 // scan examined; every other type (no encryption, a password, RSA-AES,
 // anonymous TLS) is a classical way in. A server with no TLS at all is
-// exposed.
+// "No PQ".
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if len(report.VNC.SecurityTypes) == 0 {
 		return judgement.UnknownSummary("no security types were read")
 	}
 	if report.TLS == nil {
-		return subject.Summary{Harvest: judgement.Line{State: judgement.Exposed, Reason: "no post-quantum key exchange"}, Status: judgement.Line{State: judgement.NotYet}}
+		return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "no post-quantum key exchange"}, "", judgement.Line{})
 	}
 	otherWays := false
 	for _, t := range report.VNC.SecurityTypes {

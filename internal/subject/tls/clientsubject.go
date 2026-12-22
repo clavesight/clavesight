@@ -74,27 +74,27 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 	}
 }
 
-// Summary works out the two summary lines for a TLS client.
+// Summary works out the summary lines for a TLS client.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	tls := report.TLS
 	groups := tlsanswer.CountGroups(report.Trust, tls.Groups)
 	const label = "Certificates accepted"
-	certificates := subject.SignatureKinds(report.Trust, tls.SignatureSchemes)
-	without := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(certificates)}
-	}
+	certificates := subject.Proof(subject.SignatureKinds(report.Trust, tls.SignatureSchemes))
 	for _, version := range tls.ProtocolVersions {
 		if !strings.HasSuffix(version.Version, " 1.3") {
 			groups.AddOlder() // TLS 1.2 and older have no post-quantum key exchange
 		}
 	}
-	if !groups.Any() {
-		if len(tls.Groups) == 0 && len(tls.ProtocolVersions) == 0 {
-			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
-		}
-		return without(judgement.Exposed, groups.Without("no post-quantum key exchange offered"), judgement.NotYet)
+	var line judgement.Line
+	switch {
+	case groups.Any():
+		line = subject.KeyExchangeLine(groups, groups.InOrder())
+	case len(tls.Groups) == 0 && len(tls.ProtocolVersions) == 0:
+		line = judgement.Line{State: judgement.Unknown, Reason: "no key exchange list was read"}
+	default:
+		line = judgement.Line{State: judgement.NoPQ, Reason: groups.Without("no post-quantum key exchange offered")}
 	}
-	return subject.Decide(groups, certificates, label)
+	return report.Trust.Summarise(line, label, certificates)
 }
 
 // Readiness looks for a post-quantum group in what the client offered.
@@ -200,7 +200,7 @@ func signatureNote(schemes []tlsreport.SchemeReport) string {
 	case kinds.Any():
 		return "Only post-quantum certificates accepted."
 	}
-	return "Only classical certificates accepted. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
+	return "Only classical certificates accepted. This does not put traffic recorded today at risk, which depends on the key exchange."
 }
 
 // drawTranscript writes, for a STARTTLS client, what was said before TLS

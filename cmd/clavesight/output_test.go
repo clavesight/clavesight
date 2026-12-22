@@ -30,7 +30,7 @@ func TestScanSavesToTheDefaultFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	args, address := scanArgs(t)
 	printed := runClavesight(t, args...)
-	wantAll(t, "the summary", printed, "Harvest now, decrypt later:", "Certificate:", "Overall:",
+	wantAll(t, "the summary", printed, "Key exchange:", "Certificate:", "Overall:",
 		"Saved to clavesight.jsonl", " report --name "+address+"\n", " report --name "+address+" --format html")
 	if strings.Contains(printed, "CLAVESIGHT REPORT") || strings.Contains(printed, "TLS 1.3") {
 		t.Errorf("a plain scan printed the full report:\n%s", printed)
@@ -110,5 +110,5 @@ func TestHostSummaryNamesTheMachine(t *testing.T) {
 	if status != 0 {
 		t.Fatalf("exit status %d", status)
 	}
-	wantAll(t, "the host summary", printed, " (this machine)\n", "Harvest now, decrypt later:")
+	wantAll(t, "the host summary", printed, " (this machine)\n", "Key exchange:")
 }

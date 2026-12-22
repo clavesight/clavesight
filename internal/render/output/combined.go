@@ -7,7 +7,7 @@ package output
 // report after another, and JSON has one document per report.
 //
 // A Markdown document starts with a title and an overview table: one row
-// per server or client, with its summary lines (harvest now, decrypt later;
+// per server or client, with its summary lines (key exchange;
 // certificate or host key; overall). The web page is the readiness report's
 // (readiness_full.go). Then come the full reports, one after another, each under
 // a heading that names its server or client. A scan that failed has a
@@ -21,6 +21,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -101,6 +102,14 @@ func writeCombined(text *document, parts []Part) {
 		table(text, 0, [][]string{{"Targets:", scanned}})
 	}
 
+	// One policy judges every report, so the first that has one names it.
+	for _, part := range parts {
+		if info := partPolicy(part); info != nil {
+			table(text, 0, [][]string{{"Policy:", policyText(info)}})
+			break
+		}
+	}
+
 	// The overview: one row per part, in order.
 	first := "TARGET"
 	second := "SERVICE"
@@ -111,15 +120,15 @@ func writeCombined(text *document, parts []Part) {
 	if clients {
 		proof = "CERTIFICATES ACCEPTED"
 	}
-	names := []string{first, second, "HARVEST NOW, DECRYPT LATER", proof, "OVERALL"}
+	names := []string{first, second, "KEY EXCHANGE", proof, "OVERALL"}
 	var rows [][]string
 	for _, part := range parts {
 		name, kind, sum := partSummary(text.subjects, part)
-		certificate := "not used"
+		certificate := "Not used"
 		if sum.Certificate.State != "" {
 			certificate = summaryValue(sum.Certificate)
 		}
-		rows = append(rows, []string{name, kind, summaryValue(sum.Harvest), certificate, statusValue(sum)})
+		rows = append(rows, []string{name, kind, summaryValue(sum.KeyExchange), certificate, statusValue(sum)})
 	}
 	heading(text, "OVERVIEW")
 	namedTable(text, 0, names, rows)
@@ -155,8 +164,19 @@ func partSummary(subjects subject.Set, part Part) (name, kind string, sum subjec
 	return part.Name, "scan failed: " + part.Failure, failedSummary
 }
 
+// partPolicy is the policy a part was judged with, nil if it was not.
+func partPolicy(part Part) *policyinfo.Info {
+	switch {
+	case part.Server != nil:
+		return serverVerdicts(part.Server).Policy
+	case part.Client != nil:
+		return clientVerdicts(part.Client).Policy
+	}
+	return nil
+}
+
 // failedSummary is the summary of a target whose scan failed.
-var failedSummary = subject.Summary{Harvest: judgement.Line{State: judgement.Unknown},
+var failedSummary = subject.Summary{KeyExchange: judgement.Line{State: judgement.Unknown},
 	Certificate: judgement.Line{State: judgement.Unknown}, Status: judgement.Line{State: judgement.Unknown}}
 
 // serverSummary gives the summary lines of a server's report.

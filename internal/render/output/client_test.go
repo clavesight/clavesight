@@ -67,9 +67,9 @@ func TestWriteClientTextTLS(t *testing.T) {
 		"GREASE",
 		"server_name (0), key_share (51)",
 		"client's order of preference",
-		"Harvest now, decrypt later:  protected (X25519MLKEM768)",
-		"Certificates accepted:       not post-quantum",
-		"Overall:                     not yet",
+		"Key exchange:           PQ only (X25519MLKEM768)",
+		"Certificates accepted:  Classical",
+		"Overall:                Ready",
 	} {
 		if !strings.Contains(output, want) {
 			t.Errorf("output lacks %q:\n%s", want, output)

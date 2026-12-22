@@ -13,7 +13,7 @@
 
   function filter() {
     var text = search.value.toLowerCase();
-    var harvest = document.getElementById("harvest").value;
+    var keyExchange = document.getElementById("key-exchange").value;
     var overall = document.getElementById("overall").value;
     var siteMenu = document.getElementById("site");
     var site = siteMenu ? siteMenu.value : "";
@@ -22,7 +22,7 @@
     document.querySelectorAll(".overview .scroll > table > tbody > tr").forEach(function (row) {
       row.hidden = !row.textContent.toLowerCase().includes(text) ||
         (level !== "" && levelOf(row) !== level) ||
-        (harvest !== "" && row.dataset.harvest !== harvest) ||
+        (keyExchange !== "" && row.dataset.keyExchange !== keyExchange) ||
         (overall !== "" && row.dataset.overall !== overall) ||
         (site !== "" && row.dataset.site !== site);
       var link = row.querySelector('a[href^="#part-"]');

@@ -247,7 +247,7 @@ func signatureNote(tls13 []tlsreport.SchemeReport) string {
 	case kinds.Any():
 		return "Post-quantum certificate presented."
 	}
-	return "No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents."
+	return "No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends on the key exchange."
 }
 
 // schemeRows makes the rows of a table of signature schemes, with their

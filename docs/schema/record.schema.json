@@ -1330,13 +1330,13 @@
           ],
           "type": "string"
         },
-        "runs_on_harvest_now": {
-          "description": "The state of that machine's harvest_now line.",
+        "runs_on_key_exchange": {
+          "description": "The state of that machine's key_exchange line.",
           "examples": [
-            "protected",
-            "partly protected",
-            "exposed",
-            "unknown"
+            "No PQ",
+            "PQ in some software",
+            "PQ in all software",
+            "Unknown"
           ],
           "type": "string"
         },
@@ -1420,6 +1420,10 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "policy": {
+          "$ref": "#/$defs/policyinfo.Info",
+          "description": "The policy the answers follow."
         },
         "servers": {
           "description": "The servers, those that need the most work first.",
@@ -3522,19 +3526,21 @@
         "state": {
           "description": "The answer.",
           "examples": [
-            "protected",
-            "partly protected",
-            "exposed",
-            "post-quantum",
-            "post-quantum and older",
-            "not post-quantum",
-            "not checked",
-            "none found",
-            "PQC safe",
-            "PQC capable",
-            "not yet",
-            "not assessed",
-            "unknown"
+            "No PQ",
+            "Classical preferred",
+            "PQ with fallback",
+            "PQ only",
+            "PQ in some software",
+            "PQ in all software",
+            "PQ",
+            "PQ in some",
+            "Classical",
+            "Not checked",
+            "None found",
+            "Key exchange not ready",
+            "Certificate not ready",
+            "Ready",
+            "Unknown"
           ],
           "type": "string"
         }
@@ -3633,25 +3639,34 @@
           "description": "What the readable report calls that line.",
           "type": "string"
         },
-        "harvest_now": {
+        "key_exchange": {
           "$ref": "#/$defs/judgement.Line",
-          "description": "\"Harvest now, decrypt later\": whether traffic recorded today is safe from a later quantum computer.",
+          "description": "Whether a client that prefers post-quantum key exchange gets it. If not, traffic recorded today can be decrypted once there is a quantum computer. A machine has words of its own, about its software.",
           "examples": [
-            "protected",
-            "partly protected",
-            "exposed",
-            "unknown"
+            "No PQ",
+            "Classical preferred",
+            "PQ with fallback",
+            "PQ only",
+            "PQ in some software",
+            "PQ in all software",
+            "Unknown"
           ]
         },
         "overall": {
           "$ref": "#/$defs/judgement.Line",
-          "description": "The two together."
+          "description": "The two together, under the policy, which says whether a classical certificate is allowed.",
+          "examples": [
+            "Key exchange not ready",
+            "Certificate not ready",
+            "Ready",
+            "Unknown"
+          ]
         }
       },
       "required": [
         "certificate",
         "certificate_label",
-        "harvest_now",
+        "key_exchange",
         "overall"
       ],
       "type": "object"

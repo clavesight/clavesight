@@ -263,10 +263,19 @@ func writeWarning(text *document) {
 
 // howToReadReport explains the answers at the top of a host, server or
 // client report. The readiness report has its own words (readiness.go).
-const howToReadReport = "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future " +
-	"quantum computer, which depends on the key exchange. The certificate or host key says whether its identity " +
-	"could be forged once such a computer exists. \"Overall\" counts both. Green means ready, amber partly ready, " +
-	"red not ready and grey unknown. The search box and the Show menu find rows, and the contents list jumps to a section."
+const howToReadReport = howToReadKeyExchange + " " + howToReadCertificate + " \"Overall\" is the two together, under the " +
+	"policy named above. Green means nothing more to do, amber and red that something needs changing, and grey that the scan could not tell. " +
+	"The search box and the Show menu find rows, and the contents list jumps to a section."
+
+// The parts of "how to read this report" that every kind of report shares.
+const (
+	howToReadKeyExchange = "\"Key exchange\" is how two computers agree their encryption keys. PQ means post-quantum: safe from a " +
+		"future quantum computer. Traffic protected only by classical key exchange can be recorded today and decrypted later " +
+		"(\"harvest now, decrypt later\"). \"PQ with fallback\" means that a client that prefers PQ gets it, and only others get " +
+		"classical. \"Classical preferred\" means that PQ is supported, but classical is chosen first."
+	howToReadCertificate = "The certificate or host key proves who the other end is. A classical one could be forged once there is " +
+		"a quantum computer, but does not put traffic recorded today at risk."
+)
 
 // writeHowToRead writes the folded explanation of how to read a report,
 // under its details, if the report is not in a card.

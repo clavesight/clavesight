@@ -30,7 +30,7 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 		}
 		out.Write(cells) // any error is returned by out.Error below
 	}
-	header := []string{"kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn", "harvest_now", "certificate_or_host_key", "overall"}
+	header := []string{"kind", "answer", "name", "site", "service", "tls", "ssh", "data_at_rest", "reasons", "runs_on", "runs_on_answer", "serves", "checked", "tpm", "certificates", "certificate_lines", "vpn", "key_exchange", "certificate_or_host_key", "overall"}
 	// A check added later gets a column of its own at the end, so that the
 	// columns programs already read stay where they are.
 	added := []string{}
@@ -47,7 +47,7 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 				strings.Join(item.Reasons, "; "), item.RunsOn, answerCell(item.RunsOnAnswer),
 				strings.Join(item.Serves, "; "), item.Checked.Format("2006-01-02T15:04:05Z07:00"), item.TPM,
 				answerCell(item.AnswerFor(hostreport.AnswerCertificate)), strings.Join(item.CertificateLines, "; "), answerCell(item.AnswerFor(hostreport.AnswerVPN)),
-				item.HarvestNow(), item.Proof(), item.Overall()}
+				item.KeyExchange(), item.Proof(), item.Overall()}
 			for _, protocol := range added {
 				cells = append(cells, answerCell(item.AnswerFor(protocol)))
 			}

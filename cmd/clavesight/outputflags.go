@@ -84,7 +84,7 @@ func briefLine(name string, b output.Brief) string {
 	if b.Protocol != "" {
 		what += " (" + b.Service() + ")"
 	}
-	return fmt.Sprintf("%s: harvest now, decrypt later %s; overall %s", what, b.Harvest.State, b.Status.State)
+	return fmt.Sprintf("%s: key exchange: %s; overall: %s", what, b.KeyExchange.State, b.Status.State)
 }
 
 // writeBrief writes the summary of one scan: its name, and the summary lines
@@ -96,9 +96,9 @@ func writeBrief(w io.Writer, name string, b output.Brief) {
 	}
 	fmt.Fprintln(w, what)
 	line := func(label, value string) {
-		fmt.Fprintf(w, "  %-27s %s\n", label+":", value)
+		fmt.Fprintf(w, "  %-22s %s\n", label+":", value)
 	}
-	line("Harvest now, decrypt later", b.Harvest.String())
+	line("Key exchange", b.KeyExchange.String())
 	if b.Certificate.State != "" {
 		line(b.CertificateLabel, b.Certificate.String())
 	}

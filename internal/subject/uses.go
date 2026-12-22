@@ -26,18 +26,6 @@ const (
 	UseWeakMAC   = "weak-mac"
 )
 
-// KeyExchangeUse gives the use for the classical key exchange of an IKE
-// proposal or server. If a post-quantum exchange must go with it (RFC 9370)
-// the two together are a hybrid, so the classical one is judged as the
-// classical half of a hybrid (see UseHybridClassical). If the post-quantum
-// one is optional, the classical one can be used alone and is judged so.
-func KeyExchangeUse(requiresPostQuantum bool) string {
-	if requiresPostQuantum {
-		return UseHybridClassical
-	}
-	return UseKeyExchange
-}
-
 // ToFix is the advice at the end of a setting's reason: how to have it allow
 // post-quantum key exchange. It is "" when the policy file does not trust the
 // key exchange that following the advice would switch on.

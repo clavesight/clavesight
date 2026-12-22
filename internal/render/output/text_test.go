@@ -167,7 +167,7 @@ func TestWriteTextOracle(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"Harvest now, decrypt later:  exposed (Oracle Net has no post-quantum key exchange)",
+		"Key exchange:  No PQ (Oracle Net has no post-quantum key exchange)",
 		"ORACLE NET LISTENER",
 		"Listener found:    yes",
 		"Listener version:  19.0.0.0.0",
@@ -206,7 +206,7 @@ func TestWriteTextPPTP(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"Harvest now, decrypt later:  exposed (PPTP has no post-quantum key exchange)",
+		"Key exchange:  No PQ (PPTP has no post-quantum key exchange)",
 		"PPTP VPN SERVER",
 		"Server found:       yes",
 		"Vendor:             Linux",
@@ -357,7 +357,7 @@ func TestWriteTextQUIC(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"partly protected (TLS protected, QUIC exposed)",
+		"No PQ (TLS PQ only, QUIC No PQ)",
 		`advertised (h3=":443"; ma=86400): scanned: see the QUIC report`,
 		"QUIC (HTTP/3): WWW.EXAMPLE.TEST UDP PORT 443",
 		"advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",
@@ -450,9 +450,9 @@ func TestHostReportLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS ready, SSH not ready, VPN none found)",
-		"Certificates:                not post-quantum",
-		"Overall:                     not yet",
+	order := []string{"Policy:", "Key exchange:  PQ in some software (TLS ready, SSH not ready, VPN none found)",
+		"Certificates:  Classical",
+		"Overall:       Key exchange not ready",
 		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
 	last := -1
 	for _, want := range order {
@@ -577,7 +577,7 @@ func TestHostCryptographyFound(t *testing.T) {
 	order := []string{"Policy:", "Overall:", "WHAT WAS SEARCHED", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
 		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "compliant", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
-		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.\n", "NAME", "WHAT IT IS",
+		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Key exchange\" answer.\n", "NAME", "WHAT IT IS",
 		"Libgcrypt 1.11.0", "can do: ML-KEM", "compliant",
 		"Bouncy Castle 1.80 (bcprov)", "the algorithms", "compliant", "/usr/share/java/bcprov-1.80.jar",
 		"Bouncy Castle 1.80 (bcpkix)", "certificates and signed messages, with bcprov's algorithms", "not assessed",
@@ -890,8 +890,8 @@ func TestWriteTextVNC(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"VNC protocol version:  RFB 3.8",
-		// The password type is a classical way in, so only partly protected.
-		"Harvest now, decrypt later:  partly protected (offers X25519MLKEM768; still accepts older key exchange)",
+		// The password type is a classical way in, so not "PQ only".
+		"Key exchange:  PQ with fallback (X25519MLKEM768; also accepts classical key exchange)",
 		"* Security type: VNC password",
 		"* Certificate key: RSA 2048 bits",
 		"SECURITY TYPES",
@@ -901,7 +901,7 @@ func TestWriteTextVNC(t *testing.T) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)
 		}
 	}
-	if strings.Count(text, "Harvest now, decrypt later:") != 1 || strings.Count(text, "NON-COMPLIANT FINDINGS") != 1 {
+	if strings.Count(text, "Key exchange:") != 1 || strings.Count(text, "NON-COMPLIANT FINDINGS") != 1 {
 		t.Errorf("expected one set of summary lines and findings:\n%s", text)
 	}
 	if strings.Contains(text, "VNC NOTES") || strings.Contains(text, "VNC PROBLEMS") || strings.Contains(text, "VNC: ") {

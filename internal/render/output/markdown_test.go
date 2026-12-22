@@ -370,8 +370,8 @@ func TestCombinedMarkdown(t *testing.T) {
 	}
 	for _, want := range []string{
 		"## Overview",
-		"| TARGET | SERVICE | HARVEST NOW, DECRYPT LATER | CERTIFICATE OR HOST KEY | OVERALL |",
-		"| down.example port 443 | scan failed: connection refused | ❓ **unknown** | ❓ **unknown** |",
+		"| TARGET | SERVICE | KEY EXCHANGE | CERTIFICATE OR HOST KEY | OVERALL |",
+		"| down.example port 443 | scan failed: connection refused | ❓ **Unknown** | ❓ **Unknown** |",
 		"\n# second.example port 443\n",
 	} {
 		if !strings.Contains(markdown, want) {

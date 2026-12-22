@@ -35,6 +35,8 @@ func TestVPNAnswers(t *testing.T) {
 	writeFile(t, root, "/etc/strongswan/swanctl/swanctl.conf", `connections {
     required { proposals = aes256gcm16-prfsha384-ecp256-ke1_mlkem768 }
     optional { proposals = aes256gcm16-prfsha384-ecp256-ke1_mlkem768-ke1_none }
+    noneFirst { proposals = aes256gcm16-prfsha384-ecp256-ke1_none-ke1_mlkem768 }
+    second { proposals = aes256gcm16-prfsha384-ecp256, aes256gcm16-prfsha384-ecp256-ke1_mlkem768 }
     unset { remote_addrs = 192.0.2.1 }
     both {
         version = 0
@@ -63,10 +65,12 @@ conn old
 
 	want := map[string]string{
 		"strongSwan connection required":  hostreport.ReadyYes,
-		"strongSwan connection optional":  hostreport.ReadyNo,
+		"strongSwan connection optional":  hostreport.ReadyYes, // a peer that prefers ML-KEM gets it
+		"strongSwan connection noneFirst": hostreport.ReadyNo,  // and here it does not
+		"strongSwan connection second":    hostreport.ReadyNo,
 		"strongSwan connection unset":     hostreport.ReadyNo,
-		"strongSwan connection both":      hostreport.ReadyNo, // IKEv1 accepted too
-		"strongSwan connection loose":     hostreport.ReadyNo, // ike= without "!"
+		"strongSwan connection both":      hostreport.ReadyYes, // IKEv1 accepted too
+		"strongSwan connection loose":     hostreport.ReadyYes, // ike= without "!", so the default proposals come after
 		"Libreswan connection pq":         hostreport.ReadyYes,
 		"Libreswan connection policy":     hostreport.ReadyNo, // the crypto policy's list
 		"Libreswan connection old":        hostreport.ReadyNo, // IKEv1

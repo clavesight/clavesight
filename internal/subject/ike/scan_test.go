@@ -437,9 +437,9 @@ func TestMLKEMAsFirstExchange(t *testing.T) {
 		if len(report.Problems) != 0 || report.ServerChoice == nil {
 			t.Errorf("%s: problems = %v, server choice = %+v", c.name, report.Problems, report.ServerChoice)
 		}
-		harvest := Subject{}.Summary(&netreport.Server{IKE: report}).Harvest.String()
-		if strings.HasPrefix(harvest, "protected") != c.required {
-			t.Errorf("%s: harvest = %q", c.name, harvest)
+		line := Subject{}.Summary(&netreport.Server{IKE: report}).KeyExchange.String()
+		if strings.HasPrefix(line, "PQ only") != c.required {
+			t.Errorf("%s: key exchange = %q", c.name, line)
 		}
 	}
 }

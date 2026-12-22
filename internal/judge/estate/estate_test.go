@@ -80,7 +80,7 @@ func TestBuild(t *testing.T) {
 	}
 	for _, item := range report.Servers {
 		if strings.HasPrefix(item.Name, "web.example") {
-			if strings.Contains(item.Name, "QUIC") || item.HarvestNow() != "partly protected" || item.Overall() != "not yet" ||
+			if strings.Contains(item.Name, "QUIC") || item.KeyExchange() != "No PQ" || item.Overall() != "Key exchange not ready" ||
 				!strings.Contains(strings.Join(item.Reasons, "; "), "QUIC on UDP port 8443: ") {
 				t.Errorf("the web server and its QUIC service: %+v", item)
 			}
@@ -90,7 +90,7 @@ func TestBuild(t *testing.T) {
 		}
 	}
 	if report.Servers[0].Answer != No {
-		t.Error("the exposed servers should come first")
+		t.Error("the servers without post-quantum should come first")
 	}
 	machine := report.Machines[0]
 	if machine.Answer != Partly || len(machine.Reasons) != 1 || len(machine.Serves) != 1 {
@@ -161,7 +161,7 @@ func TestAnswersAreTheSummarys(t *testing.T) {
 	item := Build(subjects, []results.Record{server("web.example", "192.0.2.7", *report)}, nil, nil, nil, "r").Servers[0]
 	summary := subjects.ServerSummary(report)
 	for name, pair := range map[string][2]string{
-		"harvest now": {item.HarvestNow(), summary.Harvest.State},
+		"harvest now": {item.KeyExchange(), summary.KeyExchange.State},
 		"certificate": {item.Proof(), summary.Certificate.State},
 		"overall":     {item.Overall(), summary.Status.State},
 	} {

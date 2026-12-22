@@ -1,6 +1,8 @@
 package subject
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -16,20 +18,20 @@ func TestDecide(t *testing.T) {
 		name    string
 		trust   judgement.Trust
 		offered map[string][]string
-		harvest string
+		want    string
 	}{
-		{"all trusted", judgement.Trust{}, map[string][]string{"hybrid": hybrid}, "protected (hybrid)"},
-		{"all trusted, and classical", judgement.Trust{}, map[string][]string{"hybrid": hybrid, "old": classical}, "partly protected (offers hybrid; still accepts older key exchange)"},
-		{"one trusted, one not", noMLKEM, map[string][]string{"hybrid": hybrid, "sntrup": sntrup}, "partly protected (offers sntrup; still accepts hybrid (not trusted by the policy file))"},
-		{"one of each", noMLKEM, map[string][]string{"hybrid": hybrid, "sntrup": sntrup, "old": classical}, "partly protected (offers sntrup; still accepts older key exchange and hybrid (not trusted by the policy file))"},
+		{"all trusted", judgement.Trust{}, map[string][]string{"hybrid": hybrid}, "PQ only (hybrid)"},
+		{"all trusted, and classical", judgement.Trust{}, map[string][]string{"hybrid": hybrid, "old": classical}, "PQ with fallback (hybrid; also accepts classical key exchange)"},
+		{"one trusted, one not", noMLKEM, map[string][]string{"hybrid": hybrid, "sntrup": sntrup}, "PQ with fallback (sntrup; also accepts hybrid (not trusted by the policy file))"},
+		{"one of each", noMLKEM, map[string][]string{"hybrid": hybrid, "sntrup": sntrup, "old": classical}, "PQ with fallback (sntrup; also accepts classical key exchange and hybrid (not trusted by the policy file))"},
 	} {
 		keys := CountKeyExchanges(c.trust)
 		for name, primitives := range c.offered {
 			keys.Add(name, primitives)
 			keys.Add(name, primitives) // listed once
 		}
-		if got := Decide(keys, CountSignatures(c.trust), "Host key").Harvest.String(); got != c.harvest {
-			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.harvest)
+		if got := KeyExchangeLine(keys, keys.IfAny()).String(); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
 		}
 	}
 }
@@ -58,11 +60,53 @@ func TestProofUntrusted(t *testing.T) {
 	trust := judgement.NewTrust([]policyinfo.Untrusted{{Name: "ML-DSA", Reason: "weak"}})
 	kinds := CountSignatures(trust)
 	kinds.Add("mldsa65", []string{"ML-DSA-65"})
-	if got := Proof(kinds).String(); got != "not post-quantum (mldsa65 is not trusted by the policy file)" {
+	if got := Proof(kinds).String(); got != "Classical (mldsa65 is not trusted by the policy file)" {
 		t.Errorf("got %q", got)
 	}
 	kinds.Add("slhdsa", []string{"SLH-DSA-SHA2-192s"})
 	if got := Proof(kinds).State; got != judgement.ProofBoth {
 		t.Errorf("got %q", got)
+	}
+}
+
+// TestKeyExchangeOrder: what is listed first decides, except that a
+// post-quantum one that does not count (a draft, or one that is not trusted)
+// leaves it to the next.
+func TestKeyExchangeOrder(t *testing.T) {
+	hybrid, classical, draft := []string{"X25519", "ML-KEM-768"}, []string{"X25519"}, []string{"X25519", "Kyber-draft"}
+	noMLKEM := judgement.NewTrust([]policyinfo.Untrusted{{Name: "ML-KEM", Reason: "weak"}})
+	for _, c := range []struct {
+		name  string
+		trust judgement.Trust
+		list  [][]string
+		want  Fallback
+	}{
+		{"post-quantum first", judgement.Trust{}, [][]string{hybrid, classical}, IsFallback},
+		{"classical first", judgement.Trust{}, [][]string{classical, hybrid}, NotFallback},
+		{"a draft, then post-quantum", judgement.Trust{}, [][]string{draft, hybrid, classical}, IsFallback},
+		{"a draft, then classical", judgement.Trust{}, [][]string{draft, classical, hybrid}, NotFallback},
+		{"not trusted, then trusted", noMLKEM, [][]string{hybrid, {"sntrup761", "X25519"}, classical}, IsFallback},
+		{"nothing", judgement.Trust{}, nil, NotFallback},
+	} {
+		keys := CountKeyExchanges(c.trust)
+		for i, primitives := range c.list {
+			keys.Add(strconv.Itoa(i), primitives)
+		}
+		if got := keys.InOrder(); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+
+	keys := CountKeyExchanges(judgement.Trust{})
+	keys.Add("x25519", classical)
+	keys.Add("hybrid", hybrid)
+	for order, want := range map[Fallback]string{
+		NotFallback:     judgement.ClassicalPreferred,
+		IsFallback:      judgement.PQWithFallback,
+		FallbackUnknown: judgement.Unknown,
+	} {
+		if got := KeyExchangeLine(keys, order); got.State != want || !strings.Contains(got.Reason, "hybrid") {
+			t.Errorf("%v: got %q, want %q", order, got, want)
+		}
 	}
 }

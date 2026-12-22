@@ -54,8 +54,9 @@ func (ClientSubject) BestFirst() []string { return ikereport.BestFirst() }
 // classified as a whole, as IKEv1 servers are; its offers are only listed.
 func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f subject.Findings) {
 	ike := report.IKE
+	order := orderOfClient(report.Trust, ike.Proposals)
 	classify := func(use, category, part, item string, a *ikereport.AlgorithmReport) {
-		verdict := c.ClassifyAs(Name, use, a.Name, a.Primitives)
+		verdict := classifyAlgorithm(c, order, use, a)
 		f.Judge(part, item, verdict)
 		f.Note(category, a.Name, verdict)
 	}
@@ -77,7 +78,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 			{cipherUse(c, proposal.Integrity), "Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
 			{"", "PRF", ikereport.PartProposalPRF, proposal.PRF},
 			{"", "Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
-			{subject.KeyExchangeUse(requiresPostQuantum(report.Trust, proposal)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
+			{keyExchangeUse(requiresPostQuantum(report.Trust, proposal)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
 		} {
 			for j := range list.algorithms {
 				a := &list.algorithms[j]
@@ -127,38 +128,50 @@ func offered(trust judgement.Trust, proposals []ikereport.ClientProposal) *subje
 	return count(trust, lists...)
 }
 
-// Summary works out the two summary lines for an IKE client. A client's
-// proposals say whether its additional (post-quantum) key exchange is
-// optional, so unlike a server scan this can tell whether it is required:
-// protected when every proposal requires one, partly protected when some
-// proposal does not. What the client authenticates with is not looked at,
-// so the second line says it was not assessed.
-func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
-	ike := report.IKE
-	summary := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: "Certificate", Certificate: judgement.Line{State: judgement.ProofNotChecked}}
+// orderOfClient says whether a server that can do post-quantum key exchange is asked
+// for it first. The client's first proposal is the one it wants most (RFC 7296,
+// section 3.3). An additional exchange in it is asked for even if it is
+// optional.
+func orderOfClient(trust judgement.Trust, proposals []ikereport.ClientProposal) subject.Fallback {
+	if len(proposals) == 0 {
+		return subject.NotFallback
 	}
+	first := proposals[0]
+	for _, round := range first.AdditionalKeyExchanges {
+		if count(trust, round.Algorithms).Any() {
+			return subject.IsFallback
+		}
+	}
+	return count(trust, first.KeyExchange).InOrder()
+}
+
+// Summary works out the summary lines for an IKE client. A client's
+// proposals say whether its additional (post-quantum) key exchange is
+// optional: "PQ only" is when every proposal requires one. What the client
+// authenticates with is not looked at.
+func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
+	return report.Trust.Summarise(clientKeyExchangeLine(report.Trust, report.IKE), "Certificate", judgement.Line{State: judgement.ProofNotChecked})
+}
+
+// clientKeyExchangeLine words the first summary line.
+func clientKeyExchangeLine(trust judgement.Trust, ike *ikereport.ClientReport) judgement.Line {
 	if ike.Version == "IKEv1" {
-		return summary(judgement.Exposed, "IKEv1 has no post-quantum key exchange", judgement.NotYet)
+		return judgement.Line{State: judgement.NoPQ, Reason: "IKEv1 has no post-quantum key exchange"}
 	}
 	if ike.Version == "" || len(ike.Proposals) == 0 {
-		return summary(judgement.Unknown, "no proposals were read", judgement.Unknown)
+		return judgement.Line{State: judgement.Unknown, Reason: "no proposals were read"}
 	}
-	keys, required := offered(report.Trust, ike.Proposals), true
-	for i := range ike.Proposals {
-		required = required && requiresPostQuantum(report.Trust, &ike.Proposals[i])
+	keys := offered(trust, ike.Proposals)
+	if !keys.Any() {
+		return judgement.Line{State: judgement.NoPQ, Reason: keys.Without("no post-quantum key exchange offered")}
 	}
-	switch {
-	case !keys.Any():
-		return summary(judgement.Exposed, keys.Without("no post-quantum key exchange offered"), judgement.NotYet)
-	case required:
-		return summary(judgement.Protected, keys.List(), judgement.NotAssessed)
+	if !slices.ContainsFunc(ike.Proposals, func(p ikereport.ClientProposal) bool { return !requiresPostQuantum(trust, &p) }) {
+		return judgement.Line{State: judgement.PQOnly, Reason: keys.List() + " required"}
 	}
-	reason := keys.List() + "; optional, so a classical exchange alone is still accepted"
-	if refused := keys.Refused(); refused != "" {
-		reason = keys.List() + "; optional, and " + refused
-	}
-	return summary(judgement.PartlyProtected, reason, judgement.NotAssessed)
+	// Something can be agreed without it, even if every exchange in the lists
+	// is post-quantum (an additional one that is optional).
+	keys.AddOlder()
+	return subject.KeyExchangeLine(keys, orderOfClient(trust, ike.Proposals))
 }
 
 // Readiness looks for ML-KEM in any of the client's proposals.

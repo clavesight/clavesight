@@ -11,7 +11,7 @@ package output
 // images are one table each, one row per item; each machine has a small
 // block of its own, as it has many details. Everything is worst first, as
 // estate.Build sorts it. The answers are those of each result's own summary:
-// harvest now, decrypt later; certificate or host key; and overall.
+// key exchange; certificate or host key; and overall.
 
 import (
 	"fmt"
@@ -40,9 +40,8 @@ func WriteReadinessMarkdown(subjects subject.Set, w io.Writer, report *estate.Re
 }
 
 // howToRead explains the answers of the readiness report.
-const howToRead = "\"Harvest now, decrypt later\" says whether traffic recorded today could be read by a future " +
-	"quantum computer, which depends on the key exchange. \"Overall\" also counts the certificate or host " +
-	"key. Each answer is the one in that result's own summary."
+const howToRead = howToReadKeyExchange + " " + howToReadCertificate + " \"Overall\" is the two together, under the policy. " +
+	"Each answer is the one in that result's own summary."
 
 // writeReadiness writes every section of the readiness report as text or
 // Markdown. On the web page of "report --full" the sections are drawn by
@@ -53,14 +52,14 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	title(text, "CLAVESIGHT READINESS REPORT")
 	made := report.Made.UTC().Format("2006-01-02 15:04:05 UTC")
 	if overview != "" { // a web page: one line, and how to read it folded away (frame.go)
-		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {notTrustedLabel, notTrustedText(report.Trust)}},
-			[]headline{{"Results file:", ""}, {"Made:", "made "}}, "")
+		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {"Policy:", policyText(report.Policy)}, {notTrustedLabel, notTrustedText(report.Trust)}},
+			[]headline{{"Results file:", ""}, {"Made:", "made "}, {"Policy:", "policy: "}}, "")
 		writeHowToRead(text, howToRead+" The search box and the Show menu find rows, and the contents list jumps to a table.")
 		closeList(text)
 		fmt.Fprintln(text, overview)
 		return
 	}
-	rows := [][]string{{"Results file:", report.Source}, {"Made:", made}}
+	rows := [][]string{{"Results file:", report.Source}, {"Made:", made}, {"Policy:", policyText(report.Policy)}}
 	if not := notTrustedText(report.Trust); not != "" {
 		rows = append(rows, []string{notTrustedLabel, not})
 	}
@@ -77,10 +76,10 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	text.refLetter = "S"
 	heading(text, "SERVERS")
 	explain(text, "Every server in the results file, with the answers of its own summary.")
-	rows = [][]string{{"SERVER", "SERVICE", "HARVEST NOW", "CERTIFICATE OR HOST KEY", "OVERALL", "REASON", "MACHINE"}}
+	rows = [][]string{{"SERVER", "SERVICE", "KEY EXCHANGE", "CERTIFICATE OR HOST KEY", "OVERALL", "REASON", "MACHINE"}}
 	for _, item := range report.Servers {
-		harvest, proof, overall := itemAnswers(item)
-		rows = append(rows, []string{item.Name, item.Service, harvest, proof, overall, harvestReason(item), machineText(item)})
+		keyExchange, proof, overall := itemAnswers(item)
+		rows = append(rows, []string{item.Name, item.Service, keyExchange, proof, overall, keyExchangeReason(item), machineText(item)})
 	}
 	readinessTable(text, rows, "No server scans in the results file.")
 
@@ -99,10 +98,10 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 		text.refLetter = "I"
 		heading(text, "CONTAINER IMAGES")
 		explain(text, "The container images found on the machines, each judged on its own software.")
-		rows = [][]string{{"IMAGE", "MACHINE", "HARVEST NOW", "REASON"}}
+		rows = [][]string{{"IMAGE", "MACHINE", "KEY EXCHANGE", "REASON"}}
 		for _, item := range report.Images {
-			harvest, _, _ := itemAnswers(item)
-			rows = append(rows, []string{item.Name, strings.TrimPrefix(item.Service, "on "), harvest, strings.Join(item.Reasons, "; ")})
+			keyExchange, _, _ := itemAnswers(item)
+			rows = append(rows, []string{item.Name, strings.TrimPrefix(item.Service, "on "), keyExchange, strings.Join(item.Reasons, "; ")})
 		}
 		readinessTable(text, rows, "")
 	}
@@ -111,10 +110,10 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 		text.refLetter = "C"
 		heading(text, "CLIENTS")
 		explain(text, "The clients recorded in listening mode, with the answers of their own summaries.")
-		rows = [][]string{{"CLIENT", "PROTOCOL", "HARVEST NOW", "CERTIFICATES ACCEPTED", "OVERALL", "REASON", "MACHINE"}}
+		rows = [][]string{{"CLIENT", "PROTOCOL", "KEY EXCHANGE", "CERTIFICATES ACCEPTED", "OVERALL", "REASON", "MACHINE"}}
 		for _, item := range report.Clients {
-			harvest, proof, overall := itemAnswers(item)
-			rows = append(rows, []string{item.Name, item.Service, harvest, proof, overall, harvestReason(item), machineText(item)})
+			keyExchange, proof, overall := itemAnswers(item)
+			rows = append(rows, []string{item.Name, item.Service, keyExchange, proof, overall, keyExchangeReason(item), machineText(item)})
 		}
 		readinessTable(text, rows, "")
 	}
@@ -124,7 +123,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 }
 
 // writeReadinessCounts writes how many servers, machines, clients and images
-// gave each answer: harvest now, then overall (which an image does not
+// gave each answer: key exchange, then overall (which an image does not
 // have). Worst first, as the answers are listed.
 func writeReadinessCounts(text *document, report *estate.Report) {
 	type group struct {
@@ -151,27 +150,31 @@ func writeReadinessCounts(text *document, report *estate.Report) {
 	if none := estate.NoSoftware(report.Machines); none > 0 {
 		noteAt(text, 0, fmt.Sprintf("Machines with no TLS or SSH software found: %d.", none))
 	}
-	withImages := groups
+	// Machines and images have words of their own for key exchange, so they
+	// are counted apart from the servers and clients.
+	software := []group{groups[1]}
 	if len(report.Images) > 0 {
-		withImages = append(slices.Clone(groups), group{"Images", report.Images})
+		software = append(software, group{"Images", report.Images})
 	}
-	counts("HARVEST NOW", estate.HarvestWords, estate.HarvestNowOf, withImages)
+	counts("KEY EXCHANGE", estate.KeyExchangeWords, estate.KeyExchangeOf, []group{groups[0], groups[2]})
+	fmt.Fprintln(text)
+	counts("KEY EXCHANGE", estate.MachineWords, estate.KeyExchangeOf, software)
 	fmt.Fprintln(text)
 	counts("OVERALL", estate.OverallWords, estate.OverallOf, groups)
 }
 
 // itemAnswers gives an item's three answers, each marked with its level as
 // in the summary it comes from.
-func itemAnswers(item estate.Item) (harvest, proof, overall string) {
-	sum := subject.Summary{Harvest: judgement.Line{State: item.HarvestNow()}, Certificate: judgement.Line{State: item.Proof()}, Status: judgement.Line{State: item.Overall()}}
-	return summaryValue(sum.Harvest), summaryValue(sum.Certificate), statusValue(sum)
+func itemAnswers(item estate.Item) (keyExchange, proof, overall string) {
+	sum := subject.Summary{KeyExchange: judgement.Line{State: item.KeyExchange()}, Certificate: judgement.Line{State: item.Proof()}, Status: judgement.Line{State: item.Overall()}}
+	return summaryValue(sum.KeyExchange), summaryValue(sum.Certificate), statusValue(sum)
 }
 
-// harvestReason is the reason beside a harvest now answer: the one its
+// keyExchangeReason is the reason beside a key exchange answer: the one its
 // summary gives, or else the reasons for the key exchange answer.
-func harvestReason(item estate.Item) string {
-	if item.HarvestReason() != "" {
-		return item.HarvestReason()
+func keyExchangeReason(item estate.Item) string {
+	if item.KeyExchangeReason() != "" {
+		return item.KeyExchangeReason()
 	}
 	return strings.Join(item.Reasons, "; ")
 }
@@ -201,11 +204,11 @@ const (
 )
 
 // machineText is the MACHINE column: the machine a server or client runs
-// on, with its harvest now answer, or why that could not be told.
+// on, with its key exchange answer, or why that could not be told.
 func machineText(item estate.Item) string {
 	switch {
 	case item.RunsOn != "":
-		return item.RunsOn + " (" + summaryValue(judgement.Line{State: item.RunsOnHarvestNow}) + ")"
+		return item.RunsOn + " (" + summaryValue(judgement.Line{State: item.RunsOnKeyExchange}) + ")"
 	case item.NotLinked != "":
 		return "not known: " + item.NotLinked
 	}
@@ -220,8 +223,8 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 		name += " (" + item.Service + ")"
 	}
 	subheading(text, name)
-	harvest, proof, overall := itemAnswers(item)
-	rows := [][]string{{"Harvest now, decrypt later:", harvest}, {"Certificates:", proof}, {"Overall:", overall}}
+	keyExchange, proof, overall := itemAnswers(item)
+	rows := [][]string{{"Key exchange:", keyExchange}, {"Certificates:", proof}, {"Overall:", overall}}
 	if item.AnswerFor(hostreport.AnswerTLS) != "" {
 		rows = append(rows, []string{"TLS:", answerText(item.AnswerFor(hostreport.AnswerTLS))}, []string{"SSH:", answerText(item.AnswerFor(hostreport.AnswerSSH))})
 	}

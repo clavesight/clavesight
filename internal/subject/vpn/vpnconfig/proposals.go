@@ -222,6 +222,20 @@ func (p Proposal) RequiresMLKEMFirst() bool {
 	return !p.Default && only(p.KeyExchange, IsMLKEM)
 }
 
+// Prefers says whether a key exchange that counts is what the proposal asks for
+// first: it is the first of the first exchanges, or the first of an additional
+// round's, even if the round may be skipped.
+func (p Proposal) Prefers(counts func(id int) bool) bool {
+	first := func(names []string) bool {
+		if len(names) == 0 {
+			return false
+		}
+		id, _ := KeyExchangeID(names[0])
+		return counts(id)
+	}
+	return first(p.KeyExchange) || slices.ContainsFunc(p.Additional, first)
+}
+
 // OffersMLKEM says whether the proposal names ML-KEM anywhere.
 func (p Proposal) OffersMLKEM() bool {
 	for _, list := range append([][]string{p.KeyExchange}, p.Additional...) {

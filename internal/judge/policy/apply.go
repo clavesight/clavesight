@@ -84,6 +84,8 @@ type finding struct {
 	reason   string // the reason in full
 	group    string // the reason as a group shares it (see groupReason)
 	rank     int    // its place in the scanner's best-first list (see rankOf)
+
+	quantumOnly bool // it fails only because of a future quantum computer
 }
 
 // QuantumReason is the reason the built-in policy gives each primitive that
@@ -145,7 +147,7 @@ func (f *findings) note(category string, name string, verdict Verdict) {
 	}
 	f.quantum = f.quantum || saysQuantum(verdict)
 	f.noteKind(category)
-	item := finding{category, name, line, verdict.Reason(), groupReason(verdict), f.rankOf(name)}
+	item := finding{category, name, line, verdict.Reason(), groupReason(verdict), f.rankOf(name), futureOnly(verdict)}
 	switch verdict.Classification {
 	case Compliant:
 		f.compliant = addFinding(f.compliant, item)
@@ -201,7 +203,7 @@ func (f *findings) compliantLines() []string {
 			if item.reason != "" {
 				reason, group = reason+"; "+item.reason, group+"; "+item.group
 			}
-			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason, group, item.rank})
+			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason, group, item.rank, item.quantumOnly})
 		}
 		lines = append(lines, groupedLines(f.bestFirst(labelled))...)
 	}
@@ -214,8 +216,19 @@ func (f *findings) compliantLines() []string {
 // different fix: "4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384,
 // ... (RSA-key-transport: no forward secrecy; quantum-vulnerable)". The
 // full list stays in the report itself, where each item has its own verdict.
+//
+// What is weak today (RC4, SHA-1, RSA-1024) comes before what fails only
+// because of a future quantum computer, which is most of a long list.
 func (f *findings) nonCompliantLines() []string {
-	return groupedLines(f.bestFirst(f.nonCompliant))
+	weak, quantum := []finding{}, []finding{}
+	for _, item := range f.nonCompliant {
+		if item.quantumOnly {
+			quantum = append(quantum, item)
+		} else {
+			weak = append(weak, item)
+		}
+	}
+	return append(groupedLines(f.bestFirst(weak)), groupedLines(f.bestFirst(quantum))...)
 }
 
 // bestFirst puts findings in the order the summary lists them: each kind
@@ -321,6 +334,14 @@ func groupReason(verdict Verdict) string {
 		}
 	}
 	return strings.Join(parts, "; ")
+}
+
+// futureOnly says whether everything wrong with something is that a quantum
+// computer will break it: it is sound today.
+func futureOnly(verdict Verdict) bool {
+	return len(verdict.Reasons) > 0 && !slices.ContainsFunc(verdict.Reasons, func(reason judgement.Reason) bool {
+		return reason.Text != QuantumReason && reason.Text != NoPostQuantumReason
+	})
 }
 
 // saysQuantum says whether any of a verdict's reasons uses the words that

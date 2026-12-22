@@ -63,10 +63,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if !report.PPTP.ServerDetected {
 		return judgement.UnknownSummary("no PPTP server answered")
 	}
-	return subject.Summary{
-		Harvest: judgement.Line{State: judgement.Exposed, Reason: "PPTP has no post-quantum key exchange"},
-		Status:  judgement.Line{State: judgement.NotYet},
-	}
+	return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "PPTP has no post-quantum key exchange"}, "", judgement.Line{})
 }
 
 // Readiness: PPTP has no post-quantum key exchange at all.

@@ -86,49 +86,49 @@ func TestServersFollowTrust(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		fill  func(*netreport.Server)
-		plain string // the harvest line with the built-in policy
+		plain string // the key exchange line with the built-in policy
 		not   []string
 		want  string // and with these not trusted
 	}{
-		{"TLS", func(r *netreport.Server) { r.TLS = hybridTLS() }, "protected (X25519MLKEM768)", []string{"lattice"}, "exposed (X25519MLKEM768" + refused + ")"},
-		{"TLS, another size", func(r *netreport.Server) { r.TLS = hybridTLS() }, "protected (X25519MLKEM768)", []string{"ML-KEM-1024"}, "protected (X25519MLKEM768)"},
-		{"TLS, signatures only", func(r *netreport.Server) { r.TLS = hybridTLS() }, "protected (X25519MLKEM768)", []string{"ML-DSA"}, "protected (X25519MLKEM768)"},
+		{"TLS", func(r *netreport.Server) { r.TLS = hybridTLS() }, "PQ only (X25519MLKEM768)", []string{"lattice"}, "No PQ (X25519MLKEM768" + refused + ")"},
+		{"TLS, another size", func(r *netreport.Server) { r.TLS = hybridTLS() }, "PQ only (X25519MLKEM768)", []string{"ML-KEM-1024"}, "PQ only (X25519MLKEM768)"},
+		{"TLS, signatures only", func(r *netreport.Server) { r.TLS = hybridTLS() }, "PQ only (X25519MLKEM768)", []string{"ML-DSA"}, "PQ only (X25519MLKEM768)"},
 		{"QUIC beside TLS", func(r *netreport.Server) {
 			r.TLS, r.QUICScan = hybridTLS(), &netreport.Server{Protocol: "quic", TLS: hybridTLS()}
-		}, "protected (X25519MLKEM768)", []string{"ML-KEM"}, "exposed (X25519MLKEM768" + refused + ")"},
-		{"SQL Server", func(r *netreport.Server) { r.StartTLS, r.MSSQLStrict = netreport.StartTLSMSSQL, hybridTLS() }, "protected (X25519MLKEM768)", []string{"ML-KEM"}, "exposed (X25519MLKEM768" + refused + ")"},
+		}, "PQ only (X25519MLKEM768)", []string{"ML-KEM"}, "No PQ (X25519MLKEM768" + refused + ")"},
+		{"SQL Server", func(r *netreport.Server) { r.StartTLS, r.MSSQLStrict = netreport.StartTLSMSSQL, hybridTLS() }, "PQ only (X25519MLKEM768)", []string{"ML-KEM"}, "No PQ (X25519MLKEM768" + refused + ")"},
 		{"VNC", func(r *netreport.Server) {
 			r.TLS, r.VNC = hybridTLS(), &vncreport.Report{SecurityTypes: []vncreport.TypeReport{{ID: 19, Name: "VeNCrypt"}, {ID: 260, Name: "X509None", Subtype: true}}}
-		}, "protected (X25519MLKEM768)", []string{"ML-KEM"}, "exposed (X25519MLKEM768" + refused + ")"},
+		}, "PQ only (X25519MLKEM768)", []string{"ML-KEM"}, "No PQ (X25519MLKEM768" + refused + ")"},
 		{"SSH, all of it", func(r *netreport.Server) {
 			r.SSH = &sshreport.Report{KeyExchange: sshLists("mlkem768x25519-sha256", "sntrup761x25519-sha512")}
-		}, "protected (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"lattice"}, "exposed (mlkem768x25519-sha256, sntrup761x25519-sha512 are not trusted by the policy file)"},
+		}, "PQ only (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"lattice"}, "No PQ (mlkem768x25519-sha256, sntrup761x25519-sha512 are not trusted by the policy file)"},
 		{"SSH, part of it", func(r *netreport.Server) {
 			r.SSH = &sshreport.Report{KeyExchange: sshLists("mlkem768x25519-sha256", "sntrup761x25519-sha512")}
-		}, "protected (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"sntrup761"}, "partly protected (offers mlkem768x25519-sha256; still accepts sntrup761x25519-sha512 (not trusted by the policy file))"},
+		}, "PQ only (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"sntrup761"}, "PQ with fallback (mlkem768x25519-sha256; also accepts sntrup761x25519-sha512 (not trusted by the policy file))"},
 		{"IKE", func(r *netreport.Server) {
 			r.IKE = &ikereport.Report{IKEv2Supported: true, PostQuantumRequired: &required, PostQuantumKeyExchange: mlkemIKE}
-		}, "protected (ML-KEM-768 required)", []string{"ML-KEM-768"}, "exposed (ML-KEM-768" + refused + ")"},
+		}, "PQ only (ML-KEM-768 required)", []string{"ML-KEM-768"}, "No PQ (ML-KEM-768" + refused + ")"},
 		{"IKE, one size of two", func(r *netreport.Server) {
 			r.IKE = &ikereport.Report{IKEv2Supported: true, PostQuantumRequired: &required, PostQuantumKeyExchange: []ikereport.AlgorithmReport{ikereport.DescribeKeyExchange(36), ikereport.DescribeKeyExchange(37)}}
-		}, "protected (ML-KEM-768, ML-KEM-1024 required)", []string{"ML-KEM-768"}, "partly protected (ML-KEM-1024; also accepted: ML-KEM-768" + refused + ")"},
+		}, "PQ only (ML-KEM-768, ML-KEM-1024 required)", []string{"ML-KEM-768"}, "Unknown (accepts ML-KEM-1024; also accepted: ML-KEM-768" + refused + ")"},
 	} {
 		report := emptyServer()
 		c.fill(report)
 		judge.Server(policy.Default(list.All()), report)
-		if got := list.All().ServerSummary(report).Harvest.String(); got != c.plain {
+		if got := list.All().ServerSummary(report).KeyExchange.String(); got != c.plain {
 			t.Errorf("%s, built-in policy:\n got %s\nwant %s", c.name, got, c.plain)
 		}
 		judge.Server(policyWithout(t, c.not...), report)
 		got := list.All().ServerSummary(report)
-		if got.Harvest.String() != c.want {
-			t.Errorf("%s, without %v:\n got %s\nwant %s", c.name, c.not, got.Harvest, c.want)
+		if got.KeyExchange.String() != c.want {
+			t.Errorf("%s, without %v:\n got %s\nwant %s", c.name, c.not, got.KeyExchange, c.want)
 		}
 		// The narrower question must agree: "yes" only if something is left.
 		for _, s := range list.All().Servers {
 			if s.Present(report) {
-				if ready := s.Readiness(report).Answer; (ready == hostreport.ReadyYes) == (got.Harvest.State == judgement.Exposed) {
-					t.Errorf("%s, without %v: answer %q and summary %q disagree", c.name, c.not, ready, got.Harvest.State)
+				if ready := s.Readiness(report).Answer; (ready == hostreport.ReadyYes) == (got.KeyExchange.State == judgement.NoPQ) {
+					t.Errorf("%s, without %v: answer %q and summary %q disagree", c.name, c.not, ready, got.KeyExchange.State)
 				}
 				break
 			}
@@ -140,8 +140,8 @@ func TestServersFollowTrust(t *testing.T) {
 // proves a server when lattice algorithms are not trusted.
 func TestCertificatesFollowTrust(t *testing.T) {
 	for signs, want := range map[string]string{
-		"ML-DSA-65":         "not post-quantum (scheme is not trusted by the policy file)",
-		"SLH-DSA-SHA2-192s": "post-quantum",
+		"ML-DSA-65":         "Classical (scheme is not trusted by the policy file)",
+		"SLH-DSA-SHA2-192s": "PQ",
 	} {
 		report := emptyServer()
 		report.TLS = goodTLS("X25519MLKEM768", "scheme", []string{"X25519", "ML-KEM-768"}, []string{signs})
@@ -168,11 +168,11 @@ func TestClientsFollowTrust(t *testing.T) {
 		report := emptyClient()
 		fill(report)
 		judge.Client(policy.Default(list.All()), report)
-		if got := list.All().ClientSummary(report).Harvest; got.State != judgement.Protected {
+		if got := list.All().ClientSummary(report).KeyExchange; got.State != judgement.PQOnly {
 			t.Errorf("%s, built-in policy: got %s", name, got)
 		}
 		judge.Client(policyWithout(t, "lattice"), report)
-		if got := list.All().ClientSummary(report).Harvest; got.State != judgement.Exposed || !strings.Contains(got.Reason, "not trusted by the policy file") {
+		if got := list.All().ClientSummary(report).KeyExchange; got.State != judgement.NoPQ || !strings.Contains(got.Reason, "not trusted by the policy file") {
 			t.Errorf("%s, without lattice: got %s", name, got)
 		}
 		for _, s := range list.All().Clients {
@@ -291,8 +291,8 @@ func TestSavedAnswerWithoutFactsIsDropped(t *testing.T) {
 		t.Error("the built-in policy must keep the saved answer")
 	}
 	judge.Host(list.All(), policyWithout(t, "lattice"), report)
-	if got := output.BriefHost(list.All(), report); got.Harvest.State != judgement.Unknown {
-		t.Errorf("got %s", got.Harvest)
+	if got := output.BriefHost(list.All(), report); got.KeyExchange.State != judgement.Unknown {
+		t.Errorf("got %s", got.KeyExchange)
 	}
 }
 

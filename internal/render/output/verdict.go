@@ -2,7 +2,7 @@ package output
 
 // This file decides how a verdict reads: the policy's classification of
 // something (compliant, non-compliant, not covered) and the
-// first word of the two summary lines (protected, exposed, PQC safe, ...).
+// first words of the summary lines (PQ only, Classical, Ready, ...).
 //
 // A verdict is written into the report's text with an invisible mark
 // around it (markVerdict). Each format then draws the marked word its own
@@ -43,12 +43,12 @@ const (
 )
 
 // The four levels a verdict can have. Each format draws a level, not a
-// word, so "non-compliant" and "exposed" look the same.
+// word, so "non-compliant" and "No PQ" look the same.
 const (
-	levelGood    = "good"    // compliant, protected, PQC safe
-	levelFair    = "fair"    // compliant but not preferred, partly protected
-	levelBad     = "bad"     // non-compliant, exposed
-	levelUnknown = "unknown" // not covered, unknown
+	levelGood    = "good"    // compliant, PQ only, Ready
+	levelFair    = "fair"    // compliant but not preferred, Classical preferred
+	levelBad     = "bad"     // non-compliant, No PQ
+	levelUnknown = "unknown" // not covered, Unknown
 )
 
 // markVerdict puts the mark around a verdict word.
@@ -251,15 +251,18 @@ func answerText(answer string) string {
 // The summary lines
 // ---------------------------------------------------------------------------
 
-// summaryLevel is the level of a summary line's first words. "not
-// assessed" and "not checked" have none.
+// summaryLevel is the level of a summary line's first words. "Not checked" and
+// "None found" have none: there is nothing to draw attention to. PQ with
+// fallback is as good as PQ only: the server has done its part, and whether
+// the fallback is used is up to its clients.
 func summaryLevel(word string) string {
 	switch word {
-	case judgement.Protected, judgement.PQCSafe, judgement.PQCCapable, judgement.ProofPostQuantum, judgement.ProofBoth:
+	case judgement.PQOnly, judgement.PQWithFallback, judgement.PQInAll, judgement.ProofPostQuantum, judgement.Ready:
+		// PQWithFallback is ProofBoth too: the words are the same.
 		return levelGood
-	case judgement.PartlyProtected, judgement.ProofClassical:
+	case judgement.ClassicalPreferred, judgement.PQInSome, judgement.ProofClassical, judgement.ProofSome, judgement.CertificateNotReady:
 		return levelFair
-	case judgement.Exposed:
+	case judgement.NoPQ:
 		return levelBad
 	case judgement.Unknown:
 		return levelUnknown
@@ -282,24 +285,26 @@ func summaryValue(line judgement.Line) string {
 	return marked(summaryLevel(line.State), line.String())
 }
 
-// statusValue is summaryValue for the overall line, where "not yet" is bad
-// when there is no post-quantum key exchange at all, and only fair when the
-// key exchange is fine and the certificate or host key holds it back.
-func statusValue(sum subject.Summary) string {
-	switch {
-	case sum.Status.State != judgement.NotYet:
-		return summaryValue(sum.Status)
-	case sum.Harvest.State == judgement.Exposed:
-		return marked(levelBad, sum.Status.String())
+// statusLevel is summaryLevel for the overall line. "Key exchange not ready" is
+// as bad as the key exchange is: red without post-quantum, and amber where it
+// is there but not always used.
+func statusLevel(sum subject.Summary) string {
+	if sum.Status.State == judgement.KeyExchangeNotReady {
+		return summaryLevel(sum.KeyExchange.State)
 	}
-	return marked(levelFair, sum.Status.String())
+	return summaryLevel(sum.Status.State)
+}
+
+// statusValue is summaryValue for the overall line.
+func statusValue(sum subject.Summary) string {
+	return marked(statusLevel(sum), sum.Status.String())
 }
 
 // summaryLines writes the summary lines at the top of a report, as a table
 // with no heading.
 func summaryLines(text *document, sum subject.Summary) {
 	fmt.Fprintln(text)
-	rows := [][]string{{"Harvest now, decrypt later:", summaryValue(sum.Harvest)}}
+	rows := [][]string{{"Key exchange:", summaryValue(sum.KeyExchange)}}
 	if sum.Certificate.State != "" {
 		rows = append(rows, []string{sum.CertificateLabel + ":", summaryValue(sum.Certificate)})
 	}

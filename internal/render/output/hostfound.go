@@ -438,7 +438,7 @@ func writeOtherLibraries(text *document, others [][]string) {
 		return
 	}
 	heading(text, "OTHER CRYPTOGRAPHY LIBRARIES")
-	explain(text, "Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.")
+	explain(text, "Not used for TLS or SSH, therefore not part of the \"Key exchange\" answer.")
 	sort.SliceStable(others, func(i, j int) bool { return policyOrder(others[i][2]) < policyOrder(others[j][2]) })
 	headedTable(text, 2, append([][]string{{"NAME", "WHAT IT IS", verdictColumn, "PATH"}}, others...))
 	if slices.ContainsFunc(others, func(cells []string) bool { return strings.HasSuffix(cells[3], notFromPackageMark) }) {
