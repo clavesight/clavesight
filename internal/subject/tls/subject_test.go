@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -32,5 +34,18 @@ func TestWithQUIC(t *testing.T) {
 		if got := tlsanswer.WithQUIC(c.tls, c.quic); got != c.want {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.name, got, c.want)
 		}
+	}
+}
+
+// TestQUICNotAnswering: a QUIC service that could not be checked leaves the
+// answer to TLS, and is mentioned.
+func TestQUICNotAnswering(t *testing.T) {
+	report := &netreport.Server{
+		TLS:      &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}}},
+		QUICScan: &netreport.Server{TLS: &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3"}}}},
+	}
+	want := "No PQ (no post-quantum key exchange; its QUIC service could not be checked)"
+	if got := (Subject{}).Summary(report); got.KeyExchange.String() != want || got.Status.State != judgement.KeyExchangeNotReady {
+		t.Errorf("got %+v", got)
 	}
 }

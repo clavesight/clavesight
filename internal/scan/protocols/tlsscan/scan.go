@@ -117,6 +117,10 @@ type Scanner struct {
 	// incomplete says why the scan did not finish (package coverage).
 	incomplete []string
 
+	// otherGroup is the group asked for by a server that accepts none of the
+	// usual ones, 0 for every other server (see tryOtherGroups).
+	otherGroup uint16
+
 	// blocked is set when the server has blocked us (see connect); every
 	// later connection attempt then fails straight away with this error.
 	blocked error
@@ -473,6 +477,11 @@ func (s *Scanner) supportsVersion(version uint16) (bool, *serverResponse) {
 	var err error
 	if version == tlsreport.VersionTLS13 {
 		response, err = s.probeConfirmed(options, "the TLS 1.3 offer")
+		if err != nil && s.otherGroup == 0 {
+			if answer := s.tryOtherGroups(err); answer != nil {
+				response, err = answer, nil
+			}
+		}
 	} else {
 		response, err = s.probe(options)
 	}
@@ -1076,11 +1085,20 @@ func (s *Scanner) legacyOptions(version uint16, suites []uint16) clientHelloOpti
 // servers would ask us to try again (a HelloRetryRequest) with their
 // favourite, often a post-quantum group, and the signature scheme scan needs
 // a real ServerHello. The group scan replaces this list with its own.
+//
+// Once the server is known to accept none of the four, the offer is the group
+// it asked for (see tryOtherGroups).
 func (s *Scanner) tls13Options() clientHelloOptions {
 	shares := standardKeyShares()
+	if s.otherGroup != 0 {
+		shares = postQuantumKeyShare(s.otherGroup)
+	}
 	groups := []uint16{}
 	for _, share := range shares {
 		groups = append(groups, share.Group)
+	}
+	if len(groups) == 0 { // one we cannot make a key for
+		groups = append(groups, s.otherGroup)
 	}
 
 	return clientHelloOptions{

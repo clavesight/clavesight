@@ -49,6 +49,10 @@ func anyVersionAccepted(versions []tlsreport.VersionReport) bool {
 	return false
 }
 
+// Answered says whether a scan learnt anything about a service: whether it
+// accepted any version at all.
+func Answered(report *tlsreport.Report) bool { return anyVersionAccepted(report.ProtocolVersions) }
+
 // Summarise works out the summary lines for a TLS report. trust is that of
 // the report it is part of.
 func Summarise(trust judgement.Trust, report *tlsreport.Report) subject.Summary {
