@@ -67,6 +67,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/util/emptylists"
+	"github.com/clavesight/clavesight/internal/util/textfile"
 	"github.com/clavesight/clavesight/internal/util/version"
 )
 
@@ -252,8 +253,21 @@ func CheckWritable(path string) error {
 	if err != nil {
 		return err
 	}
-	return file.Close()
+	if err := file.Close(); err != nil {
+		return err
+	}
+	// Records added to a UTF-16 file could not be read back. The file is
+	// looked at only now, when it is known to be safe to open (open.go). One
+	// that may be added to but not read cannot be looked at, and is let past.
+	if utf16, err := textfile.IsUTF16(path); err == nil && utf16 {
+		return errUTF16
+	}
+	return nil
 }
+
+// errUTF16 is for a results file that PowerShell wrote.
+var errUTF16 = errors.New("the file is UTF-16 text, as Windows PowerShell saves it with \">\", and results are added as UTF-8: " +
+	"it can be read as it is, but save new results to another file")
 
 // Append adds one record to the end of the file, creating the file if it
 // does not exist. The record is written with a single write, so two
@@ -316,7 +330,7 @@ func Read(path string) ([]Record, []string, error) {
 	unknown, unknownFrom := "", ""
 	// A bufio.Reader rather than a bufio.Scanner, because one report can
 	// be longer than a Scanner's line limit.
-	reader := bufio.NewReader(file)
+	reader := bufio.NewReader(textfile.Reader(file)) // PowerShell may have joined several
 	for lineNumber := 1; ; lineNumber++ {
 		line, err := reader.ReadBytes('\n')
 		if len(bytes.TrimSpace(line)) > 0 {

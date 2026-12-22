@@ -25,7 +25,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -34,6 +33,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/util/textfile"
 )
 
 // Classifications (see package judgement, whose verdicts hold them).
@@ -237,7 +237,7 @@ func Default(subjects subject.Set) *Policy {
 
 // Load reads a policy file, to judge with the given subjects.
 func Load(path string, subjects subject.Set) (*Policy, error) {
-	data, err := os.ReadFile(path)
+	data, err := textfile.ReadFile(path) // PowerShell may have saved it
 	if err != nil {
 		return nil, fmt.Errorf("cannot read policy file: %w", err)
 	}

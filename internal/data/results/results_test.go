@@ -1,6 +1,7 @@
 package results
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -181,6 +182,22 @@ func TestLatestHosts(t *testing.T) {
 	want := "machine=1111111111111111=server1,site=london|machine=2222222222222222=server2 at london"
 	if strings.Join(labels, ",") != want {
 		t.Errorf("hosts:\n got %s\nwant %s", strings.Join(labels, ","), want)
+	}
+}
+
+// Records added to a file that PowerShell saved as UTF-16 would be lost, so
+// CheckWritable refuses it, and leaves it as it was.
+func TestCheckWritableRefusesUTF16(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "saved.jsonl")
+	saved := []byte{0xFF, 0xFE, '{', 0, '}', 0}
+	if err := os.WriteFile(path, saved, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckWritable(path); err == nil || !strings.Contains(err.Error(), "UTF-16") {
+		t.Errorf("got %v, want an error about UTF-16", err)
+	}
+	if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, saved) {
+		t.Errorf("the file changed to %q (%v)", now, err)
 	}
 }
 

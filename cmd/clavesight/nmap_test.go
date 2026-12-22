@@ -70,7 +70,7 @@ func entryNames(entries []nmapEntry) string {
 
 func TestParseNmapXML(t *testing.T) {
 	// A byte order mark and blank lines first, as some tools write.
-	entries, err := parseNmapXML(strings.NewReader(byteOrderMark+"\n  \n"+nmapSample), "scan.xml")
+	entries, err := parseNmapXML(strings.NewReader("\uFEFF\n  \n"+nmapSample), "scan.xml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestParseNmapXMLMistakes(t *testing.T) {
 // TestTargetsRefusesNmapXML: --targets no longer scans nmap's output
 // directly, and says what to do instead.
 func TestTargetsRefusesNmapXML(t *testing.T) {
-	for _, input := range []string{nmapSample, byteOrderMark + "\n  " + nmapSample, "<html>"} {
+	for _, input := range []string{nmapSample, "\uFEFF\n  " + nmapSample, "<html>"} {
 		_, err := readTargetsFrom(strings.NewReader(input), "scan.xml")
 		if err == nil || !strings.Contains(err.Error(), "clavesight nmap-to-list scan.xml") {
 			t.Errorf("%.30q: got error %v, want one that points to nmap-to-list", input, err)
