@@ -64,7 +64,7 @@ func (Client) ReadinessAnswer() subject.MachineAnswer { return subject.MachineAn
 func (Client) Present(report *hostreport.Report) bool { return len(report.SSHClients) > 0 }
 
 // Collect finds each ssh program and reads its settings.
-func (Client) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Client) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	collectClients(report, root)
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/dotnet"
 )
 
 // Name is the finder's name.
@@ -35,10 +36,15 @@ type Finder struct{}
 var (
 	_ subject.Finder  = Finder{}
 	_ subject.Stacked = Finder{}
+	_ subject.Needing = Finder{}
 	_ subject.Tabled  = Finder{}
 )
 
 func (Finder) Name() string { return Name }
+
+// Needs (subject.Needing): the framework's settings can make every program use
+// the system's TLS versions.
+func (Finder) Needs() []string { return []string{dotnet.Name} }
 
 func (Finder) Present(report *hostreport.Report) bool { return len(report.DotNetPrograms) > 0 }
 

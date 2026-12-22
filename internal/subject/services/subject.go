@@ -56,7 +56,7 @@ func (Subject) Present(report *hostreport.Report) bool { return report.ServiceCh
 
 // Collect does nothing: the ports are known only once the running programs
 // are, and the host scan makes the connections (see Targets).
-func (Subject) Collect(*hostreport.Report, string, subject.Workspace) {}
+func (Subject) Collect(*hostreport.Report, string, *subject.Workspace) {}
 
 // Readiness gives no parts: see Conclude.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }

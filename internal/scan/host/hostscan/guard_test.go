@@ -56,7 +56,7 @@ func TestOneFileDoesNotEndTheDiskSearch(t *testing.T) {
 	subjects = subject.Set{Finders: []subject.Finder{faultyFinder{seen: &seen}}}
 
 	report := &hostreport.Report{}
-	collectDisk(report, newCollection(), "", []string{folder}, nil, true, false, noProgress{})
+	collectDisk(report, subject.NewWorkspace(), "", []string{folder}, nil, true, false, noProgress{})
 
 	if len(seen) != 1 || seen[0] != "good" {
 		t.Errorf("files read after the faults: %q", seen)

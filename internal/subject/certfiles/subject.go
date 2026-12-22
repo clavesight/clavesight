@@ -23,6 +23,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/keyfiles"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/machinecerts"
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
@@ -35,6 +36,7 @@ type Subject struct{}
 
 var (
 	_ subject.Host     = Subject{}
+	_ subject.Needing  = Subject{}
 	_ subject.Placed   = Subject{}
 	_ subject.Searcher = Subject{}
 	_ subject.Showing  = Subject{}
@@ -45,6 +47,10 @@ var (
 func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
 
 func (Subject) Name() string { return Name }
+
+// Needs (subject.Needing): the certificates already listed as trusted roots
+// or as the machine's own are left out here.
+func (Subject) Needs() []string { return []string{truststore.Name, machinecerts.Name} }
 
 // Shown says which findings the section shows with their verdicts (see
 // subject.Showing).
@@ -92,7 +98,7 @@ func (s *search) Inspect(path, _ string, entry fs.DirEntry) {
 		reason = leftOutByFolder(path)
 	}
 	if reason != "" {
-		s.found.Note(leftOutTopic+reason, path)
+		s.found.Note(leftOutTopic+subject.Topic(reason), path)
 		return
 	}
 	s.found.Note(FileTopic, path)

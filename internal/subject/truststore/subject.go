@@ -28,8 +28,8 @@ const Name = "trust-stores"
 // of RubyGems' ssl_certs folders. The programs with a list of their own are
 // noted by the finders that know them (libraries, Go programs).
 const (
-	BundleTopic   = "ca-bundle"
-	RubyGemsTopic = "rubygems-certificate"
+	BundleTopic   subject.Topic = "ca-bundle"
+	RubyGemsTopic subject.Topic = "rubygems-certificate"
 )
 
 // Subject is the trust stores as a subject. It holds nothing.

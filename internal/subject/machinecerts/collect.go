@@ -41,8 +41,8 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
-// stateKey is where the subject keeps its scan state in the workspace.
-const stateKey = "machine-certificates"
+// stateSlot is where the subject keeps its scan state in the workspace.
+var stateSlot = subject.NewSlot[*state]("machine-certificates")
 
 // state is what the reading leaves for MarkUse, which runs once the running
 // programs are known. The report does not keep it.
@@ -59,7 +59,7 @@ type state struct {
 // Collect reads the machine's own certificates: on Windows the registry's
 // stores, elsewhere the usual certificate files under root. The trust
 // stores' pool (subject truststore) is where issuers are looked for.
-func (Subject) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	now := report.ScanStarted
 	var read *certificates.Result
 	pool := []*x509.Certificate{}
@@ -75,7 +75,7 @@ func (Subject) Collect(report *hostreport.Report, root string, work subject.Work
 	kept := &state{containerRuns: map[string]*processreport.Result{}}
 	report.Certificates, kept.signs = DescribeIn(read, now, "")
 	collectContainerCertificates(report, kept, root, pool, now)
-	work.Keep(stateKey, kept)
+	stateSlot.Keep(work, kept)
 }
 
 // collectContainerCertificates does the same inside each running container

@@ -37,15 +37,16 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/libraries"
 )
 
-// PoolKey is what the trust stores' reading is kept under in the scan's
-// workspace (subject.Workspace), for the parts that check certificates
+// poolSlot is where the trust stores' reading is kept in the scan's
+// workspace (*subject.Workspace), for the parts that check certificates
 // against the trusted roots. Pool gets it back.
-const PoolKey = "trust-stores"
+var poolSlot = subject.NewSlot[*Result]("trust-stores")
 
 // Pool gives what the trust stores read, from the scan's workspace, or an
-// empty result if the subject did not run.
-func Pool(work subject.Workspace) *Result {
-	if read, ok := work.Kept(PoolKey).(*Result); ok {
+// empty result if the subject did not run. A subject that uses it says so in its
+// Needs (subject.Needing).
+func Pool(work *subject.Workspace) *Result {
+	if read, ok := poolSlot.Kept(work); ok {
 		return read
 	}
 	return &Result{AddedLocally: map[string]string{}, RefusedCAs: map[string]string{}}
@@ -57,7 +58,7 @@ func Pool(work subject.Workspace) *Result {
 // list), and after the disk search, which noted the CA bundles and the
 // programs with a list of their own. A root is expired if it was when the
 // scan started.
-func (Subject) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	var read *Result
 	var folders []string
 	var users map[string][]string
@@ -82,7 +83,7 @@ func (Subject) Collect(report *hostreport.Report, root string, work subject.Work
 	read.AddRubyGems(root, work.Notes(RubyGemsTopic))
 	read.MarkLinks(root) // which other names are links, which copies
 	AddToReport(report, read, folders, users, report.ScanStarted)
-	work.Keep(PoolKey, read)
+	poolSlot.Keep(work, read)
 }
 
 // inContainer gives how to read files for something at path inside a

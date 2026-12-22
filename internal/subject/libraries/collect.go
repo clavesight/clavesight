@@ -27,7 +27,7 @@ func ReadsFolders() bool {
 // Collect finds the libraries in the system's library folders, then reads the
 // openssl.cnf of each OpenSSL among them. The machine's FIPS mode must be in
 // the report already.
-func (Finder) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+func (Finder) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	if !ReadsFolders() {
 		report.Notes = append(report.Notes, fmt.Sprintf(
 			"The system's library folders are only searched on Linux, FreeBSD and Windows so far, not on %s (the disk search covers every system).", runtime.GOOS))
@@ -49,13 +49,13 @@ func (Finder) Collect(report *hostreport.Report, root string, work subject.Works
 		})
 	}
 	openSSL := groupByFolder(found)
-	work.Keep(openSSLKey, openSSL)
+	openSSLSlot.Keep(work, openSSL)
 	readOpenSSLConfigs(report, root, openSSL)
 }
 
-// openSSLKey is where Collect leaves the OpenSSL folders in the scan's
+// openSSLSlot is where Collect leaves the OpenSSL folders in the scan's
 // workspace.
-const openSSLKey = "openssl-folders"
+var openSSLSlot = subject.NewSlot[openSSLFolders]("openssl-folders")
 
 // openSSLFolders are the OPENSSLDIR folders of the OpenSSL and LibreSSL in
 // the library folders: where each keeps its openssl.cnf and trusted
@@ -91,8 +91,8 @@ func groupByFolder(found []libfiles.Found) openSSLFolders {
 
 // OpenSSLFolders gives what Collect found: the OPENSSLDIR folders, and the
 // libraries that use each. Both are empty if no library folder was searched.
-func OpenSSLFolders(work subject.Workspace) (folders []string, users map[string][]string) {
-	kept, _ := work.Kept(openSSLKey).(openSSLFolders)
+func OpenSSLFolders(work *subject.Workspace) (folders []string, users map[string][]string) {
+	kept, _ := openSSLSlot.Kept(work)
 	return kept.folders, kept.users
 }
 

@@ -27,7 +27,7 @@ const Name = "go-program"
 
 // RootListTopic is what a Go program that carries Go's fallback list of
 // root certificates is noted under, for the trust stores to read.
-const RootListTopic = "go-root-list"
+const RootListTopic subject.Topic = "go-root-list"
 
 // How many Go programs the readiness line lists, and how their reasons start.
 const (

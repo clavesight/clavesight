@@ -67,7 +67,7 @@ func (Subject) ReadinessAnswer() subject.MachineAnswer {
 func (Subject) Present(report *hostreport.Report) bool { return report.DiskEncryption != nil }
 
 // Collect lists the volumes, on the real Linux or Windows machine only.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	collectDiskEncryption(report, root)
 }
 

@@ -134,4 +134,4 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 
 // Collect reads nothing: the files are those the running programs name, so
 // the host scan reads them once it has the programs.
-func (Subject) Collect(*hostreport.Report, string, subject.Workspace) {}
+func (Subject) Collect(*hostreport.Report, string, *subject.Workspace) {}

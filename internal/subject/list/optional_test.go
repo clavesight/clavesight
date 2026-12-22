@@ -59,7 +59,7 @@ var (
 		meets[subject.Split]("Split"),
 		meets[subject.Placed]("Placed"),
 		meets[subject.Described]("Described"),
-		meets[subject.BeforeSearch]("BeforeSearch"),
+		meets[subject.Needing]("Needing"),
 		meets[subject.AfterRunning]("AfterRunning"),
 		meets[subject.Pathed]("Pathed"),
 		meets[subject.Showing]("Showing"),
@@ -80,6 +80,7 @@ var (
 		meets[subject.Described]("Described"),
 		meets[subject.Showing]("Showing"),
 		meets[subject.Stacked]("Stacked"),
+		meets[subject.Needing]("Needing"),
 		meets[subject.Collecting]("Collecting"),
 		meets[subject.Searcher]("Searcher"),
 		meets[subject.Owned]("Owned"),
@@ -127,20 +128,20 @@ var offered = map[string]map[string][]string{
 		"ssh-stacks":           {},
 		"vpn":                  {"Sectioned", "Pathed", "Showing", "Stacked", "Answering"},
 		"schannel":             {"Sectioned", "Showing", "Stacked"},
-		"dotnet-framework":     {"Sectioned", "Described", "BeforeSearch", "Stacked"},
+		"dotnet-framework":     {"Sectioned", "Described", "Stacked"},
 		"winhttp":              {"Stacked"},
 		"services":             {"Sectioned", "Showing", "Probing", "Concluding"},
 		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring"},
 		"openssl-settings":     {"Described", "Showing", "Stacked", "Tabled", "Started"},
 		"windows-crypto":       {"Sectioned", "Able"},
-		"machine-certificates": {"Sectioned", "Placed", "AfterRunning", "Pathed", "Showing", "Answering"},
-		"certificate-files":    {"Sectioned", "Placed", "Showing", "Searcher"},
+		"machine-certificates": {"Sectioned", "Placed", "Needing", "AfterRunning", "Pathed", "Showing", "Answering"},
+		"certificate-files":    {"Sectioned", "Placed", "Needing", "Showing", "Searcher"},
 	},
 	"finders": {
 		"library":        {"Sectioned", "Placed", "Described", "Stacked", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Referring", "Replacing", "Answering", "Able"},
 		"java":           {"Sectioned", "Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Referring", "Answering", "Able", "Started"},
 		"java-library":   {"Stacked", "Owned", "Tabled", "Referring", "Answering", "Able"},
-		"dotnet-program": {"Stacked", "Tabled"},
+		"dotnet-program": {"Stacked", "Needing", "Tabled"},
 		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able", "Started"},
 	},
 }
@@ -222,7 +223,7 @@ func TestEveryOptionalInterfaceIsInTheTable(t *testing.T) {
 			listed[option.name] = true
 		}
 	}
-	asked := regexp.MustCompile(`\.\((?:subject\.)?([A-Z]\w*)\)`)
+	asked := regexp.MustCompile(`\.\((?:subject\.)?([A-Z]\w+)\)`) // not T, a type parameter
 	seen := 0
 	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -250,5 +251,55 @@ func TestEveryOptionalInterfaceIsInTheTable(t *testing.T) {
 	}
 	if seen < 20 {
 		t.Errorf("found only %d places that ask a subject for more: is this test looking in the right folder?", seen)
+	}
+}
+
+// TestNeedsCanBeMet checks what the subjects say they need collected first
+// (subject.Needing): every name is a host subject's, and no two subjects need
+// each other. The scan itself passes over such a mistake.
+func TestNeedsCanBeMet(t *testing.T) {
+	before, after, faults := All().CollectingOrder()
+	for _, fault := range faults {
+		t.Error(fault)
+	}
+	if got := len(before) + len(after); got != len(All().Hosts) {
+		t.Errorf("%d host subjects are collected, of %d", got, len(All().Hosts))
+	}
+}
+
+// TestUsersOfTheTrustStoresSayTheyNeedThem reads the source of each host
+// subject for truststore.Pool: one that takes what the trust stores' subject
+// left there must name that subject in its Needs, or a change of the list's
+// order would quietly leave it with nothing.
+func TestUsersOfTheTrustStoresSayTheyNeedThem(t *testing.T) {
+	files, err := filepath.Glob("../*/*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no source found: %v", err)
+	}
+	users := map[string]bool{}
+	for _, path := range files {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		source, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(source), "truststore.Pool(") {
+			users[filepath.Base(filepath.Dir(path))] = true
+		}
+	}
+	for folder := range users {
+		files, _ := filepath.Glob("../" + folder + "/*.go")
+		says := slices.ContainsFunc(files, func(path string) bool {
+			source, _ := os.ReadFile(path)
+			return regexp.MustCompile(`Needs\(\) \[\]string \{.*truststore\.Name`).Match(source)
+		})
+		if !says {
+			t.Errorf("package %s uses truststore.Pool but does not say in Needs that it needs the trust stores", folder)
+		}
+	}
+	if len(users) < 2 {
+		t.Errorf("found %d users of the trust stores' pool, expected 2: is this test looking in the right folder?", len(users))
 	}
 }

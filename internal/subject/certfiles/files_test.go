@@ -88,7 +88,7 @@ func TestCertificateFiles(t *testing.T) {
 
 	report := &hostreport.Report{Certificates: []certreport.MachineCertificate{{SHA256Fingerprint: "elsewhere",
 		KeyLocation: certificates.KeyFile, KeyProvider: machineKeyPath}}}
-	found := newWorkspace()
+	found := workspace{subject.NewWorkspace()}
 	search := certfiles.Subject{}.Search(report, "/", found)
 	filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
 		if err == nil {
@@ -98,7 +98,7 @@ func TestCertificateFiles(t *testing.T) {
 	})
 	trusted := &truststore.Result{Stores: []truststore.Store{{Certificates: []*x509.Certificate{trustedCert}}},
 		RefusedCAs: map[string]string{certread.Fingerprint(refusedCert): "/etc/ssl/untrusted/refused.pem"}}
-	certfiles.CollectCertificateFiles(report, found, "/", trusted, time.Now())
+	certfiles.CollectCertificateFiles(report, found.Workspace, "/", trusted, time.Now())
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	// within is a file's path inside the test folder, written with "/".
@@ -176,19 +176,10 @@ func class(report *hostreport.Report, part, item string) string {
 	return report.Verdicts.Of(part, item).Classification
 }
 
-// workspace is a scan's workspace and the disk search's place to note files
-// (subject.Workspace and subject.Found), kept in memory.
-type workspace struct{ notes map[string][]string }
+// workspace is a scan's workspace, and the disk search's place to note files
+// (subject.Found).
+type workspace struct{ *subject.Workspace }
 
-func newWorkspace() *workspace { return &workspace{notes: map[string][]string{}} }
+func (workspace) Unreadable() {}
 
-func (w *workspace) Note(topic, path string)     { w.notes[topic] = append(w.notes[topic], path) }
-func (w *workspace) Unreadable()                 {}
-func (w *workspace) Notes(topic string) []string { return w.notes[topic] }
-func (w *workspace) Keep(string, any)            {}
-func (w *workspace) Kept(string) any             { return nil }
-
-var (
-	_ subject.Workspace = (*workspace)(nil)
-	_ subject.Found     = (*workspace)(nil)
-)
+var _ subject.Found = workspace{}

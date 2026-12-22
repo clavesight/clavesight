@@ -335,10 +335,11 @@ type Host interface {
 
 	// Collect reads the subject's facts from the machine, under root ("/"
 	// for the real machine, or the folder of a test's sample files), and
-	// puts them in the report. It runs after the report holds what the
-	// subject needs from other parts (the FIPS mode, the packages). work is
-	// what the scan's parts leave for each other (see Workspace).
-	Collect(report *hostreport.Report, root string, work Workspace)
+	// puts them in the report. It runs once the machine's FIPS mode and
+	// packages are in the report; a subject that needs another's facts as
+	// well says which (see Needing). work is what the scan's parts leave for
+	// each other (see Workspace).
+	Collect(report *hostreport.Report, root string, work *Workspace)
 
 	// Present says whether the report holds this subject's part.
 	Present(report *hostreport.Report) bool
@@ -470,12 +471,11 @@ const (
 
 // Placed is implemented by a host subject, or a finder that is Drawn, whose
 // section is not drawn in the usual place. The order of the sections in the
-// report is not the order of the lists. The order of the list of host
-// subjects is the order of collecting, judging and the readiness parts, each
-// with its own dependencies: the machine's certificates must follow the
-// trust stores they check against, and their readiness parts follow every
-// other subject's. Sections of the same place are drawn in the order of the
-// lists.
+// report is not the order of the lists. The list of host subjects has the
+// order of judging and of the readiness parts, where the machine's
+// certificates follow every other subject. (The order of collecting is worked
+// out from what each subject needs: see Needing.) Sections of the same place
+// are drawn in the order of the lists.
 type Placed interface{ Place() Place }
 
 // PlaceOf says where a subject's (or finder's) section is drawn.
@@ -495,18 +495,12 @@ type Described interface {
 	MachineProperties(report *hostreport.Report) []Property
 }
 
-// BeforeSearch is implemented by a host subject that is collected before the
-// Java installations and the disk search, instead of after it with the
-// others, because something in the search reads what it collects (the .NET
-// Framework's settings, for the .NET program finder).
-type BeforeSearch interface{ BeforeSearch() }
-
 // AfterRunning is implemented by a host subject that says, once the running
 // programs are known, whether what it found is in use (a certificate's
 // service, for example). processes is nil when the running programs were not
 // read (a scan of sample files). It runs after every subject has collected.
 type AfterRunning interface {
-	MarkUse(report *hostreport.Report, work Workspace, processes *processreport.Result)
+	MarkUse(report *hostreport.Report, work *Workspace, processes *processreport.Result)
 }
 
 // Started is implemented by a finder or host subject for which it matters how
@@ -609,21 +603,6 @@ type Showing interface {
 // of Starts or contains one of Contains.
 type Shown struct {
 	Starts, Contains []string
-}
-
-// Workspace is what the parts of one scan leave for each other while it
-// runs. It is not part of the report: the report says what the machine has,
-// this holds what is still to be used, such as the trusted roots the
-// trust-store subject read, which the certificates are checked against.
-type Workspace interface {
-	// Notes are the files the disk search or a finder noted under a topic
-	// (Found.Note), in the order they were noted.
-	Notes(topic string) []string
-
-	// Keep leaves a value for a later part under a key the two agree on, and
-	// Kept gets it back (nil if nothing was kept).
-	Keep(key string, value any)
-	Kept(key string) any
 }
 
 // Stacked is implemented by a host subject, or a finder, whose readiness
@@ -746,7 +725,7 @@ type Finder interface {
 // the configuration they use). It is called once, after the machine's FIPS
 // mode is known.
 type Collecting interface {
-	Collect(report *hostreport.Report, root string, work Workspace)
+	Collect(report *hostreport.Report, root string, work *Workspace)
 }
 
 // Searcher is implemented by a finder that does more in the disk search than
@@ -789,10 +768,10 @@ const (
 
 // Found is what the disk search gives a finder to pass facts on with.
 type Found interface {
-	// Note records a file for a later stage of the scan, under a topic the
-	// two agree on (the trust stores read the topic "go-root-list": the
-	// Go programs that carry Go's own list of root certificates).
-	Note(topic, path string)
+	// Note records a file for a later stage of the scan, under a topic (see
+	// Workspace): the Go programs that carry Go's own list of root
+	// certificates, for the trust stores.
+	Note(topic Topic, path string)
 
 	// Unreadable says that a file the finder asked for could not be read
 	// (a damaged archive); the search counts them in its summary.

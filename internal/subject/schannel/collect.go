@@ -15,7 +15,7 @@ import (
 // Collect reads SChannel's settings from the registry, for this Windows
 // build, and puts them in the report. On other systems there is nothing to
 // read and the report has no SChannel part.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	s := readSystem(windowsBuild(report.Machine.OSVersion))
 	if s == nil {
 		return

@@ -21,6 +21,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/truststore"
 )
 
 // Name is the subject's name.
@@ -31,6 +32,7 @@ type Subject struct{}
 
 var (
 	_ subject.Host         = Subject{}
+	_ subject.Needing      = Subject{}
 	_ subject.Placed       = Subject{}
 	_ subject.AfterRunning = Subject{}
 	_ subject.Pathed       = Subject{}
@@ -39,12 +41,16 @@ var (
 )
 
 // The optional parts of a host subject it takes part in: placed where the
-// section always was (after the trust stores), collected after them (the list
-// order), and told what was running.
+// section always was (after the trust stores), and told what
+// was running.
 func (Subject) Place() subject.Place { return subject.PlaceAfterConfigs }
 
 // Name is the subject's name.
 func (Subject) Name() string { return Name }
+
+// Needs (subject.Needing): a certificate's issuer is looked for among the
+// roots that the trust stores' subject read.
+func (Subject) Needs() []string { return []string{truststore.Name} }
 
 // Paths are the files and folders the findings are at (see
 // subject.Pathed).
@@ -358,8 +364,8 @@ func inContainer(c certreport.MachineCertificate) string {
 // read. "Not seen" means something only if everything could be seen.
 // signs are the signs of each certificate's services, in the report's
 // order (DescribeIn).
-func (Subject) MarkUse(report *hostreport.Report, work subject.Workspace, hostProcesses *processreport.Result) {
-	kept, ok := work.Kept(stateKey).(*state)
+func (Subject) MarkUse(report *hostreport.Report, work *subject.Workspace, hostProcesses *processreport.Result) {
+	kept, ok := stateSlot.Kept(work)
 	if !ok {
 		return
 	}

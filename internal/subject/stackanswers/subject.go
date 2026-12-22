@@ -35,7 +35,7 @@ type answer struct{ protocol string }
 // subjects that find them.
 func (answer) Present(*hostreport.Report) bool { return false }
 
-func (answer) Collect(*hostreport.Report, string, subject.Workspace) {}
+func (answer) Collect(*hostreport.Report, string, *subject.Workspace) {}
 
 func (answer) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
 

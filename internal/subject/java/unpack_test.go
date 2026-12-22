@@ -15,6 +15,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // repeatedZip builds the kind of file the budget is there for: one piece of
@@ -184,8 +185,8 @@ func TestRealArchiveWithinBudget(t *testing.T) {
 // partFound counts the archives the finder says it could not read.
 type partFound struct{ unreadable int }
 
-func (f *partFound) Note(topic, path string) {}
-func (f *partFound) Unreadable()             { f.unreadable++ }
+func (f *partFound) Note(subject.Topic, string) {}
+func (f *partFound) Unreadable()                { f.unreadable++ }
 
 // TestRecogniseKeepsWhatWasRead checks that an archive read only in part is
 // counted as not read, so the report says the search was not complete, and

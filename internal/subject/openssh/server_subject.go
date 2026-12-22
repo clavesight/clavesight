@@ -75,7 +75,7 @@ func (Server) Present(report *hostreport.Report) bool { return len(report.SSHSer
 
 // Collect finds each sshd and reads its settings, host keys, certificates
 // and the keys that can log in.
-func (Server) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Server) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	collectServers(report, root)
 }
 

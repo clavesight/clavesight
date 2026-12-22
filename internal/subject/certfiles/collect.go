@@ -55,14 +55,14 @@ import (
 // be certificates or keys, and, for each reason a file is left out, the
 // files left out for it (only their number is used).
 const (
-	FileTopic    = "inventory-file"
-	leftOutTopic = "inventory-left-out: "
+	FileTopic    subject.Topic = "inventory-file"
+	leftOutTopic subject.Topic = "inventory-left-out: "
 )
 
 // Collect reads what the disk search noted, now that the trust stores
 // (their pool is in the workspace) and the machine's certificates are known,
 // then the machine's other Windows stores.
-func (Subject) Collect(report *hostreport.Report, root string, work subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	trusted := truststore.Pool(work)
 	collectCertificateFiles(report, work, root, trusted, report.ScanStarted)
 	collectStoreCertificates(report, trusted, report.ScanStarted)
@@ -72,10 +72,10 @@ func (Subject) Collect(report *hostreport.Report, root string, work subject.Work
 type leftOut map[string]int
 
 // leftOutSoFar gives the counts the disk search made while it walked.
-func leftOutSoFar(work subject.Workspace) leftOut {
+func leftOutSoFar(work *subject.Workspace) leftOut {
 	counts := leftOut{}
 	for _, reason := range leftOutOrder {
-		counts[reason] = len(work.Notes(leftOutTopic + reason))
+		counts[reason] = len(work.Notes(leftOutTopic + subject.Topic(reason)))
 	}
 	return counts
 }
@@ -171,7 +171,7 @@ func fileOwner(path string) string {
 // collectCertificateFiles reads the files the disk search kept (noted under
 // FileTopic), now that the trust stores and the machine's certificates are
 // known.
-func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, root string, trusted *truststore.Result, now time.Time) {
+func collectCertificateFiles(report *hostreport.Report, work *subject.Workspace, root string, trusted *truststore.Result, now time.Time) {
 	left := leftOutSoFar(work)
 	known := knownCertificates(report, trusted) // fingerprint: why it is left out
 	// The machine's certificates' key files (on Linux and FreeBSD the

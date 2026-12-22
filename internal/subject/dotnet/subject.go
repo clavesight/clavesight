@@ -27,16 +27,14 @@ const Name = "dotnet-framework"
 type Subject struct{}
 
 var (
-	_ subject.Host         = Subject{}
-	_ subject.Stacked      = Subject{}
-	_ subject.BeforeSearch = Subject{}
-	_ subject.Described    = Subject{}
+	_ subject.Host      = Subject{}
+	_ subject.Stacked   = Subject{}
+	_ subject.Described = Subject{}
 )
 
-// BeforeSearch says the settings are collected before the disk search (see
-// subject.BeforeSearch): its .NET program finder reads them.
-func (Subject) BeforeSearch() {}
-
+// Name is the subject's name. The .NET program finder needs what this subject
+// collects, so the scan collects it before the disk search (see
+// subject.Needing).
 func (Subject) Name() string { return Name }
 
 // ReadinessAnswer is empty: the parts count towards the TLS answer, which

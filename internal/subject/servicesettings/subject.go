@@ -45,7 +45,7 @@ func (Subject) Present(report *hostreport.Report) bool { return len(report.Servi
 
 // Collect reads the settings. Windows' services use SChannel, whose settings
 // are read by their own subject.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	if runtime.GOOS != "windows" {
 		report.ServiceSettings = Read(root)
 	}

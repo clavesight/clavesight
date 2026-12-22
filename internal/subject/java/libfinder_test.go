@@ -16,8 +16,8 @@ import (
 // found counts what a finder tells the search.
 type found struct{ unreadable int }
 
-func (f *found) Note(topic, path string) {}
-func (f *found) Unreadable()             { f.unreadable++ }
+func (f *found) Note(subject.Topic, string) {}
+func (f *found) Unreadable()                { f.unreadable++ }
 
 // TestRecogniseCountsDamagedArchives checks an archive that is no archive is
 // counted and taken, so the search stops with it.

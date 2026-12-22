@@ -15,7 +15,7 @@ import (
 // Collect reads the crypto policy and puts it in the report. A system
 // without crypto policies (Debian, for example) has none, and the report has
 // no such part.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	policy, err := Read(root)
 	if err != nil {
 		report.Problems = append(report.Problems, "could not read the crypto policy: "+err.Error())

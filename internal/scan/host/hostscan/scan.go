@@ -83,8 +83,8 @@ func Scan(options Options) *hostreport.Report {
 	}
 
 	// The parts, in order (collect.go).
-	// What one part finds for a later part to read (collection.go).
-	found := newCollection()
+	// What one part finds for a later part to read.
+	found := subject.NewWorkspace()
 	// Each step is guarded: a fault in one leaves the others (guard.go).
 	step := func(what string, run func()) { guard(report, what, run) }
 	collect := func(name string, c subject.Collecting) {
@@ -100,11 +100,12 @@ func Scan(options Options) *hostreport.Report {
 			collect(finder.Name(), collecting)
 		}
 	}
-	// The subjects whose settings the disk search reads (subject.BeforeSearch).
-	for _, s := range subjects.Hosts {
-		if _, before := s.(subject.BeforeSearch); before {
-			collect(s.Name(), s)
-		}
+	// The subjects whose settings the disk search reads. The order comes from
+	// what each says it needs (subject.Needing). A mistake in that is found by
+	// the test of package list, not here.
+	beforeSearch, afterSearch, _ := subjects.CollectingOrder()
+	for _, s := range beforeSearch {
+		collect(s.Name(), s)
 	}
 	// Stopped Incus containers on ZFS are mounted for the disk search
 	// (containers.go), on a whole-machine scan of the real machine.
@@ -125,10 +126,8 @@ func Scan(options Options) *hostreport.Report {
 	progress.Stage("Reading more settings")
 	// The subjects collect their own facts (the VPN settings need the FIPS
 	// mode and Libreswan's package, so they come after those).
-	for _, s := range subjects.Hosts {
-		if _, before := s.(subject.BeforeSearch); !before {
-			collect(s.Name(), s)
-		}
+	for _, s := range afterSearch {
+		collect(s.Name(), s)
 	}
 	// The security chip, only on the real machine.
 	if options.root == "/" || options.root == "" {

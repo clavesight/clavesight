@@ -75,7 +75,7 @@ func (Subject) Present(report *hostreport.Report) bool { return report.VPN != ni
 
 // Collect finds the IPsec software and reads the settings. It needs the
 // FIPS mode and the packages, so it runs after both are in the report.
-func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspace) {
+func (Subject) Collect(report *hostreport.Report, root string, _ *subject.Workspace) {
 	collectSoftware(report, root)
 	collectVPN(report, root)
 }

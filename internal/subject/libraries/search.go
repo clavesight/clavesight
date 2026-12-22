@@ -38,8 +38,8 @@ import (
 // Node.js programs, which carry a list of root certificates of their own, and
 // the programs with Chromium's list in them.
 const (
-	NodeListTopic     = "node-list"
-	ChromiumListTopic = "chromium-list"
+	NodeListTopic     subject.Topic = "node-list"
+	ChromiumListTopic subject.Topic = "chromium-list"
 )
 
 var _ subject.Searcher = Finder{}
