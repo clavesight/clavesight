@@ -91,6 +91,11 @@ type Result struct {
 	// administrator may read.
 	Protected int
 
+	// DebugPrivilegeOff means Windows was asked as an administrator without
+	// the debug privilege switched on, so that processes it would have shown
+	// are counted in Hidden.
+	DebugPrivilegeOff bool
+
 	// Refused names the program files (without their folders) of the
 	// processes counted in Hidden and Protected, where the system says
 	// (Windows).

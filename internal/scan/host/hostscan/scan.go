@@ -51,6 +51,11 @@ type Options struct {
 	// this machine, to see what they accept (services.go).
 	ProbeServices bool
 
+	// DebugPrivilege (--debug-privilege) switches Windows' debug privilege
+	// on, so that the processes of the system and other users can be read
+	// (running/privilege_windows.go).
+	DebugPrivilege bool
+
 	// Progress, if set, is told how far the scan has got (progress.go).
 	Progress Progress
 }
@@ -155,6 +160,11 @@ func Scan(options Options) *hostreport.Report {
 	progress.Stage("Checking running programs")
 	var processes *running.Result
 	if options.root == "/" || options.root == "" {
+		if options.DebugPrivilege {
+			if err := running.EnableDebugPrivilege(); err != nil {
+				report.Notes = append(report.Notes, "The debug privilege was not switched on ("+err.Error()+").")
+			}
+		}
 		step("reading the running programs", func() { processes = collectRunning(report) })
 	}
 	for _, s := range subjects.Hosts { // whether what each found is in use (a certificate's service)

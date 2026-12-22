@@ -15,6 +15,11 @@ type RunningPrograms struct {
 	Protected  int `json:"protected"`  // Windows protected processes
 	Containers int `json:"containers"` // in containers, left out
 
+	// DebugPrivilegeOff is true if Windows was scanned as administrator
+	// without the debug privilege switched on (see --debug-privilege), so
+	// that many processes could not be read.
+	DebugPrivilegeOff bool `json:"debug_privilege_off"`
+
 	// Complete is true if everything could be seen, so "not seen" means
 	// something.
 	Complete bool `json:"complete"`

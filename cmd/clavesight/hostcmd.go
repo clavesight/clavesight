@@ -11,6 +11,7 @@ package main
 //	clavesight host --skip-path /srv/share   leave a folder out of the search
 //	clavesight host --include-caches         search caches too
 //	clavesight host --probe-services         also connect to listening services
+//	clavesight host --debug-privilege        on Windows, look into more processes
 
 import (
 	"errors"
@@ -52,6 +53,7 @@ type hostOptions struct {
 
 	searchPath, skipPath         string
 	includeCaches, probeServices bool
+	debugPrivilege               bool
 }
 
 // hostCommand makes "clavesight host".
@@ -79,12 +81,16 @@ func hostCommand() *cobra.Command {
 	flags.StringVar(&o.skipPath, "skip-path", "", "do not search these `FOLDERS` (separated by commas)")
 	flags.BoolVar(&o.includeCaches, "include-caches", false, "search caches too, which are left out by default")
 	flags.BoolVar(&o.probeServices, "probe-services", false, "also connect to the services listening here, to see what they accept (shows in their logs)")
+	flags.BoolVar(&o.debugPrivilege, "debug-privilege", false, "Windows: switch the debug privilege on, to read the programs of the system and other users (security software may notice)")
 	return command
 }
 
 // run checks the options and scans this machine.
 func (o *hostOptions) run(command *cobra.Command) error {
 	setMemoryTarget()
+	if o.debugPrivilege && runtime.GOOS != "windows" {
+		return errors.New("--debug-privilege is for Windows only")
+	}
 	searchPaths := pathList(o.searchPath)
 	skipPaths := pathList(o.skipPath)
 	if err := o.printOptions.check("clavesight host", scanFormats); err != nil {
@@ -113,6 +119,7 @@ func (o *hostOptions) run(command *cobra.Command) error {
 		SkipPaths:       skipPaths,
 		IncludeCaches:   o.includeCaches,
 		ProbeServices:   o.probeServices,
+		DebugPrivilege:  o.debugPrivilege,
 	}
 	report := scanShowingProgress(options)
 

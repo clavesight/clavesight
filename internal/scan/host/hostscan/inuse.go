@@ -98,9 +98,12 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 // recordUse fills in report.Running and the use of each watched file.
 func recordUse(report *hostreport.Report, files []watchedFile, result running.Result) {
 	info := &hostreport.RunningPrograms{
-		Seen:       len(result.Processes),
-		Hidden:     result.Hidden,
-		Protected:  result.Protected,
+		Seen:      len(result.Processes),
+		Hidden:    result.Hidden,
+		Protected: result.Protected,
+
+		DebugPrivilegeOff: result.DebugPrivilegeOff,
+
 		Containers: result.Containers,
 		Complete:   report.Machine.Administrator.IsYes() && result.Hidden == 0,
 		Replaced:   []hostreport.ReplacedLibrary{},

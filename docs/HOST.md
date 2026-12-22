@@ -19,6 +19,7 @@ you ask for them with [`--probe-services`](HOST-SERVICES.md).
 - [Reading the results](#reading-the-results)
 - [What is in use](#what-is-in-use)
 - [Limits](#limits)
+- [See what is running on Windows](#see-what-is-running-on-windows)
 - [Reference](#reference)
 - [Next](#next)
 
@@ -267,6 +268,30 @@ loaded.
   when it needs to, but then spends more time freeing memory. To raise the
   figure, set `GOMEMLIMIT`, for example `GOMEMLIMIT=1GiB clavesight host`.
 
+## See what is running on Windows
+
+Clavesight looks at the running programs to tell which software is in use.
+Windows shows an administrator the system's own programs only if the **debug
+privilege** is switched on. That depends on how you start Clavesight:
+
+| Started from | Debug privilege |
+| --- | --- |
+| PowerShell, run as administrator | on |
+| Command Prompt, run as administrator | usually off |
+| SSH, as an administrator | usually on |
+| a scheduled task that runs Clavesight itself | usually off |
+
+When it is off, the report says how many processes it could not read, and
+counts all the software it found. To switch the privilege on for the scan:
+
+```bat
+clavesight host --debug-privilege
+```
+
+You need to run as administrator. Starting Clavesight from PowerShell has the
+same effect, as it inherits the privilege. Security software may take note of a program
+that switches this privilege on, which is why Clavesight waits for you to ask.
+
 ## Reference
 
 | Option | What it does |
@@ -283,6 +308,7 @@ loaded.
 | `--skip-path FOLDERS` | do not search these |
 | `--search-path FOLDERS` | search only these |
 | `--include-caches` | search caches too |
+| `--debug-privilege` | Windows: [see more of what is running](#see-what-is-running-on-windows) |
 
 Results name this machine's users, paths and weak points. Store them with the
 same care as other security records. Clavesight does not record passwords or

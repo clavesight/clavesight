@@ -466,6 +466,7 @@ hidden: Files in these layers that a container cannot see.
 seen: Programs seen.
 hidden: Programs that could not be read.
 protected: Windows protected processes.
+debug_privilege_off: True if Windows was scanned as administrator without the debug privilege switched on, so many processes could not be read. See the host option --debug-privilege.
 containers: Programs in containers, which Clavesight leaves out.
 complete: Whether Clavesight could see every program, so that "not seen" means something.
 replaced: Libraries replaced on disk whose old copy programs still run.
