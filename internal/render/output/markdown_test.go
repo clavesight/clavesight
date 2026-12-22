@@ -75,8 +75,8 @@ func checkMarkdownIsSafe(t *testing.T, markdown string) {
 
 func tlsExample() *netreport.Server {
 	verdicts := judged(
-		[4]string{tlsreport.PartVersion, "TLS 1.2", "acceptable", ""},
-		[4]string{tlsreport.PartTLS13Group, "X25519MLKEM768", "recommended", ""},
+		[4]string{tlsreport.PartVersion, "TLS 1.2", "compliant-not-preferred", ""},
+		[4]string{tlsreport.PartTLS13Group, "X25519MLKEM768", "compliant", ""},
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	return &netreport.Server{
@@ -122,7 +122,7 @@ func TestWriteMarkdownTLS(t *testing.T) {
 		"## Non-compliant findings\n\nEverything the policy classifies as non-compliant, with the reason.\n\n- ❌ Certificate key: ECDSA P-256 (moving away from P-256)\n",
 		"## Protocol versions\n",
 		"| TLS 1.0 | no |  |\n",
-		"| X25519MLKEM768 | hybrid post-quantum | 0x11EC | ✅ recommended |\n",
+		"| X25519MLKEM768 | hybrid post-quantum | 0x11EC | ✅ compliant |\n",
 		"| NAME | KEY EXCHANGE | AUTHENTICATION | ID | COMPLIANCE |\n|---|---|---|---|---|\n",
 		"| TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 | ECDHE | RSA | 0xC02F |  |\n",
 		"- **Subject:** CN=example.test\n",
@@ -182,7 +182,7 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 		},
 	}
 	report.Verdicts = &judgement.Verdicts{Subjects: map[string]*judgement.Report{"ssh": judgedWith([]string{hostile},
-		[4]string{sshreport.PartKeyExchange, hostile, "recommended", hostile})}}
+		[4]string{sshreport.PartKeyExchange, hostile, "compliant", hostile})}}
 	var out strings.Builder
 	if err := WriteMarkdown(list.All(), &out, report); err != nil {
 		t.Fatal(err)
@@ -291,8 +291,8 @@ func TestWriteHostMarkdown(t *testing.T) {
 			Package: &softwarereport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
 		}},
 		Verdicts: judgedWith([]string{"Library: OpenSSL 1.0.2"},
-			[4]string{softwarereport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
-			[4]string{cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"}),
+			[4]string{softwarereport.PartLibrary, "/usr/lib64/libcrypto.so.3", "compliant"},
+			[4]string{cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", "compliant-not-preferred", "TLS-1.2: TLS 1.3 is preferred"}),
 		Notes:    []string{"a note"},
 		FIPSMode: scalar.No, PackageManager: "rpm",
 		CryptoPolicy: &cryptopolicyreport.Policy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
@@ -312,10 +312,10 @@ func TestWriteHostMarkdown(t *testing.T) {
 		"## TLS\n",
 		"### Software\n",
 		"| NAME | FOR | POST-QUANTUM | REASON | COMPLIANCE | IN USE BY | PATH |\n",
-		"| OpenSSL 3.5.9 | TLS | ✅ ready | Supports ML-KEM, and it does not follow the crypto policy | ✅ recommended |  | /usr/lib64/libcrypto.so.3 |\n",
+		"| OpenSSL 3.5.9 | TLS | ✅ ready | Supports ML-KEM, and it does not follow the crypto policy | ✅ compliant |  | /usr/lib64/libcrypto.so.3 |\n",
 		"### Crypto policy\n",
 		"#### TLS versions (OpenSSL)\n",
-		"| TLS 1.2 | ⚠️ acceptable (TLS-1.2: TLS 1.3 is preferred) |\n",
+		"| TLS 1.2 | ⚠️ compliant (TLS-1.2: TLS 1.3 is preferred) |\n",
 		"Not set by the policy.\n",
 		"## Other non-compliant findings\n\nNon-compliant items not shown in the sections above.\n\n- Library: OpenSSL 1.0.2\n",
 		"## Notes\n\nOther things the scan found, which may be worth knowing.\n\n- a note\n",

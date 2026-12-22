@@ -82,8 +82,8 @@ func TestDoNotTrustMistakes(t *testing.T) {
 // rules say, and what is trusted is judged as before.
 func TestDoNotTrustDecidesVerdicts(t *testing.T) {
 	p, err := loadText(t, `{"name": "t", "extends_default": true, "readiness": {"do_not_trust": {"ML-KEM": "weak"}},
-	  "primitives": {"ML-KEM-1024": {"classification": "recommended"}},
-	  "algorithms": {"tls": {"X25519MLKEM768": {"classification": "recommended"}}}}`)
+	  "primitives": {"ML-KEM-1024": {"classification": "compliant"}},
+	  "algorithms": {"tls": {"X25519MLKEM768": {"classification": "compliant"}}}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,10 +94,10 @@ func TestDoNotTrustDecidesVerdicts(t *testing.T) {
 	}{
 		{ProtocolTLS, UseKeyExchange, "X25519MLKEM768", []string{"X25519", "ML-KEM-768"}, "non-compliant X25519: quantum-vulnerable; ML-KEM-768: not trusted by the policy file: weak"},
 		{ProtocolTLS, UseKeyExchange, "MLKEM1024", []string{"ML-KEM-1024"}, "non-compliant ML-KEM-1024: not trusted by the policy file: weak"},
-		{ProtocolSSH, UseKeyExchange, "sntrup761x25519-sha512", []string{"sntrup761", "X25519"}, "acceptable sntrup761: post-quantum, but not NIST-standardised"},
+		{ProtocolSSH, UseKeyExchange, "sntrup761x25519-sha512", []string{"sntrup761", "X25519"}, "compliant-not-preferred sntrup761: post-quantum, but not NIST-standardised"},
 		{ProtocolHost, "", "OpenSSL", []string{"OpenSSL-3.5-or-later"}, "non-compliant OpenSSL-3.5-or-later: not trusted by the policy file: weak"},
 		{ProtocolHost, "", "OpenSSL", []string{"OpenSSL-3.0-to-3.4"}, "non-compliant OpenSSL-3.0-to-3.4: no post-quantum key exchange"},
-		{ProtocolHost, "", "OpenSSH server", []string{"SSH-server-post-quantum"}, "recommended "}, // it still has sntrup761
+		{ProtocolHost, "", "OpenSSH server", []string{"SSH-server-post-quantum"}, "compliant "}, // it still has sntrup761
 	} {
 		verdict := p.ClassifyAs(c.protocol, c.use, c.name, c.primitives)
 		if got := verdict.Classification + " " + verdict.Reason(); got != c.want {

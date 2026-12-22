@@ -81,7 +81,7 @@ not_covered: What the policy has no rule for.
 == judgement.Item: The verdict on one thing in the report.
 part: The part of the report it is in.
 item: Which one, by its name, path or fingerprint in the report.
-classification: The verdict. {recommended|acceptable|non-compliant|unclassified}
+classification: The verdict. {compliant|compliant-not-preferred|non-compliant|not-covered}
 reasons: Why, one entry for each different reason.
 
 == judgement.Reason: One reason for a verdict.

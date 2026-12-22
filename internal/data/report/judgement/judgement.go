@@ -6,12 +6,21 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 )
 
-// Classifications: what a verdict says.
+// Classifications: what a verdict says, as policy files, the JSON report and
+// the CBOM write it. A verdict says whether the policy is followed, and its
+// reason says why it is not, or what would be better. The readable reports
+// write Compliant and NotPreferred both as "compliant", told apart by their
+// colour and the reason (package output, classText).
 const (
-	Recommended  = "recommended"
-	Acceptable   = "acceptable"
+	// Compliant follows the policy.
+	Compliant = "compliant"
+	// NotPreferred follows the policy too, but the policy would rather see
+	// something else, and its reason says what.
+	NotPreferred = "compliant-not-preferred"
+	// NonCompliant does not follow the policy.
 	NonCompliant = "non-compliant"
-	Unclassified = "unclassified"
+	// NotCovered has no rule in the policy.
+	NotCovered = "not-covered"
 )
 
 // RootKeyReason is how the built-in policy ends the reason for the key of a
@@ -25,7 +34,7 @@ const RootKeyReason = "quantum-vulnerable, and only the CA can replace the key"
 const PublisherKeyReason = "quantum-vulnerable, and only the publisher can replace the key"
 
 // Verdict is the policy's opinion of one item: its classification
-// (recommended, acceptable, non-compliant ...) and why. An empty Verdict
+// (Compliant, NotPreferred, NonCompliant ...) and why. An empty Verdict
 // means the item was not judged.
 type Verdict struct {
 	Classification string

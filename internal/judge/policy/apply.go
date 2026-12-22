@@ -27,8 +27,8 @@ type findings struct {
 	// judged is the judgement being made: each verdict, by part and item.
 	judged *judgement.Report
 
-	recommended  []finding
-	acceptable   []finding
+	compliant    []finding
+	notPreferred []finding
 	nonCompliant []finding
 	notCovered   []string
 	trust        judgement.Trust
@@ -141,13 +141,13 @@ func (f *findings) note(category string, name string, verdict Verdict) {
 	f.noteKind(category)
 	item := finding{category, name, line, verdict.Reason(), groupReason(verdict), f.rankOf(name)}
 	switch verdict.Classification {
-	case Recommended:
-		f.recommended = addFinding(f.recommended, item)
-	case Acceptable:
-		f.acceptable = addFinding(f.acceptable, item)
+	case Compliant:
+		f.compliant = addFinding(f.compliant, item)
+	case NotPreferred:
+		f.notPreferred = addFinding(f.notPreferred, item)
 	case NonCompliant:
 		f.nonCompliant = addFinding(f.nonCompliant, item)
-	case Unclassified:
+	case NotCovered:
 		f.notCovered = appendOnce(f.notCovered, line)
 	}
 }
@@ -172,18 +172,19 @@ func addFinding(list []finding, new finding) []finding {
 	return append(list, new)
 }
 
-// compliantLines makes the summary of the good findings: the recommended
-// ones first, then the acceptable ones, grouped as nonCompliantLines groups
+// compliantLines makes the summary of the good findings: those the
+// policy prefers first, then the others, grouped as nonCompliantLines groups
 // its findings. Each line says which of the two it is, with the reason if
-// the policy gives one: "Key exchange: mlkem768x25519-sha256 (recommended)",
-// "2 key exchanges: sntrup761x25519-sha512, ... (acceptable; sntrup761:
-// post-quantum, but not NIST-standardised)".
+// the policy gives one: "Key exchange: mlkem768x25519-sha256 (compliant)",
+// "2 key exchanges: sntrup761x25519-sha512, ... (compliant-not-preferred;
+// sntrup761: post-quantum, but not NIST-standardised)". The readable reports
+// write the second verdict as "compliant" too (output's findingBullet).
 func (f *findings) compliantLines() []string {
 	lines := []string{}
 	for _, list := range []struct {
 		word     string
 		findings []finding
-	}{{Recommended, f.recommended}, {Acceptable, f.acceptable}} {
+	}{{Compliant, f.compliant}, {NotPreferred, f.notPreferred}} {
 		// The verdict goes in front of the reason, so that the line reads
 		// alike alone or in a group.
 		labelled := []finding{}

@@ -91,7 +91,7 @@ func (Finder) Files(report *hostreport.Report) []string {
 
 // Judge classifies the libraries. Only those with primitives are
 // classified: for the others (GnuTLS, NSS and so on) the built-in policy has
-// no version rules yet, and saying "unclassified" for each would only be
+// no version rules yet, and saying "not covered" for each would only be
 // noise.
 func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.Libraries {

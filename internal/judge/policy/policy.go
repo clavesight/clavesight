@@ -5,13 +5,13 @@
 //
 // Every algorithm the scanners report comes with a list of the building
 // blocks ("primitives") it is made of, recorded in each report's
-// registry.go. A policy classifies each primitive as recommended,
-// acceptable or non-compliant, and an algorithm gets the WORST of them. A
-// policy can instead name an algorithm, which then ignores its primitives,
-// and can classify a primitive differently for one use (policyUses; see
-// useParent for the two forms of certificate authority). A primitive the
-// policy does not mention makes the algorithm "unclassified", so gaps are
-// always visible. docs/POLICIES.md gives the full rules, with examples.
+// registry.go. A policy classifies each primitive as "compliant",
+// "compliant-not-preferred" or "non-compliant", and an algorithm gets the
+// WORST of them. A policy can instead name an algorithm, which then ignores
+// its primitives, and can classify a primitive differently for one use
+// (policyUses; see useParent for the two forms of certificate authority). A
+// primitive the policy does not mention makes the algorithm "not-covered", so
+// gaps are always visible. docs/POLICIES.md gives the full rules, with examples.
 //
 // # POLICY FILES
 //
@@ -38,10 +38,10 @@ import (
 
 // Classifications (see package judgement, whose verdicts hold them).
 const (
-	Recommended  = judgement.Recommended
-	Acceptable   = judgement.Acceptable
+	Compliant    = judgement.Compliant
+	NotPreferred = judgement.NotPreferred
 	NonCompliant = judgement.NonCompliant
-	Unclassified = judgement.Unclassified
+	NotCovered   = judgement.NotCovered
 )
 
 // Protocol names used in the "algorithms" part of a policy file. The
@@ -451,13 +451,25 @@ func isPolicyProtocol(protocol string, subjects subject.Set) bool {
 	return false
 }
 
+// formerWords are the classifications that policy files used up to version
+// 0.7, with the word for each now. They are refused, not accepted quietly, so
+// that every policy file in use says the same thing in the same words.
+var formerWords = map[string]string{
+	"recommended": Compliant,
+	"acceptable":  NotPreferred,
+}
+
 // checkRule checks a rule's classification is one we know.
 func checkRule(rule Rule) error {
+	if now, former := formerWords[rule.Classification]; former {
+		return fmt.Errorf("classification %q is now written %q: change it throughout the file (%q is now %q, and %q is now %q)",
+			rule.Classification, now, "recommended", Compliant, "acceptable", NotPreferred)
+	}
 	switch rule.Classification {
-	case Recommended, Acceptable, NonCompliant:
+	case Compliant, NotPreferred, NonCompliant:
 		return nil
 	}
-	return fmt.Errorf("classification %q is not one of %s, %s, %s", rule.Classification, Recommended, Acceptable, NonCompliant)
+	return fmt.Errorf("classification %q is not one of %s, %s, %s", rule.Classification, Compliant, NotPreferred, NonCompliant)
 }
 
 // with returns a copy of p with the entries from changes applied on top.
@@ -524,7 +536,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 		return judgement.Because(rule.Classification, rule.Reason)
 	}
 	if len(primitives) == 0 {
-		return judgement.Because(Unclassified, NotCoveredReason)
+		return judgement.Because(NotCovered, NotCoveredReason)
 	}
 
 	// Otherwise: the worst of the primitives. Unknown primitives are
@@ -563,10 +575,10 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 		}
 	}
 
-	// An unknown primitive makes the result "unclassified", unless a
+	// An unknown primitive makes the result "not-covered", unless a
 	// known one already makes it non-compliant.
 	if len(unknown) > 0 && worst != NonCompliant {
-		return judgement.Because(Unclassified, NotCoveredReason+": "+strings.Join(unknown, ", "))
+		return judgement.Because(NotCovered, NotCoveredReason+": "+strings.Join(unknown, ", "))
 	}
 	return Verdict{Classification: worst, Reasons: reasons}
 }
@@ -609,11 +621,11 @@ func (p *Policy) ruleFor(use string, primitive string) (Rule, bool) {
 // severity orders classifications from best to worst.
 func severity(classification string) int {
 	switch classification {
-	case Recommended:
+	case Compliant:
 		return 1
-	case Acceptable:
+	case NotPreferred:
 		return 2
-	case Unclassified:
+	case NotCovered:
 		return 3
 	case NonCompliant:
 		return 4
@@ -631,7 +643,7 @@ func (p *Policy) PrimitiveNames() []string {
 	return names
 }
 
-// NotCoveredReason is the reason for a verdict of unclassified, followed by
+// NotCoveredReason is the reason for a verdict of NotCovered, followed by
 // the unknown primitives if only some are.
 const NotCoveredReason = "not covered by the policy"
 

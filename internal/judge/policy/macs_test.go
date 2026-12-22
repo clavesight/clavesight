@@ -22,11 +22,11 @@ func TestCipherJudgedByItsMACs(t *testing.T) {
 		macs []string
 		want string
 	}{
-		{[]string{"HMAC-SHA-256", "UMAC-128"}, Recommended},
+		{[]string{"HMAC-SHA-256", "UMAC-128"}, Compliant},
 		{[]string{"HMAC-SHA-256", "HMAC-SHA-1"}, NonCompliant},
 		{[]string{"no-such-MAC", "HMAC-SHA-1"}, NonCompliant},
-		{[]string{"HMAC-SHA-256", "no-such-MAC"}, Acceptable},
-		{nil, Acceptable},
+		{[]string{"HMAC-SHA-256", "no-such-MAC"}, NotPreferred},
+		{nil, NotPreferred},
 	} {
 		if got := verdict(test.macs...); got.Classification != test.want {
 			t.Errorf("MACs %v: got %s (%s), want %s", test.macs, got.Classification, got.Reason(), test.want)

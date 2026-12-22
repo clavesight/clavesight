@@ -3476,10 +3476,10 @@
         "classification": {
           "description": "The verdict.",
           "examples": [
-            "recommended",
-            "acceptable",
+            "compliant",
+            "compliant-not-preferred",
             "non-compliant",
-            "unclassified"
+            "not-covered"
           ],
           "type": "string"
         },

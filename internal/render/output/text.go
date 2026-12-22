@@ -568,11 +568,12 @@ func bulletAt(text *document, indent int, line string) {
 //   - Markdown: the level's symbol at the start of the line, so the list
 //     can be read at a glance ("✅ Key exchange: ...");
 //   - a web page: the bullet point in the level's colour, and in a
-//     compliant line the word "recommended" or "acceptable" too.
+//     compliant line the word "compliant" too.
 //
 // The colour is never the only sign: the section's heading says which
 // list it is, and a compliant line ends with its verdict in words.
 func findingBullet(text *document, level, line string) {
+	line = readableFinding(level, line)
 	switch {
 	case text.html:
 		htmlFindingBullet(text, level, markFindingVerdict(level, line))
@@ -584,13 +585,28 @@ func findingBullet(text *document, level, line string) {
 }
 
 // compliantLevel is the level of a line of the compliant findings, which
-// ends with its verdict in brackets: "(recommended)", or "(acceptable;
-// reason)" (see policy's compliantLines).
+// ends with its verdict in brackets: "(compliant)", or
+// "(compliant-not-preferred; reason)" (see policy's compliantLines).
 func compliantLevel(line string) string {
-	if verdictAt(line, policy.Acceptable) >= 0 {
+	if verdictAt(line, policy.NotPreferred) >= 0 {
 		return levelFair
 	}
 	return levelGood
+}
+
+// readableFinding is a line of the compliant findings with its verdict in the
+// words of the readable reports (readableClass): "(compliant-not-preferred;
+// reason)" becomes "(compliant; reason)". Any other line is left as it is.
+func readableFinding(level, line string) string {
+	at := verdictAt(line, policy.NotPreferred)
+	if level != levelFair || at < 0 {
+		return line
+	}
+	word, rest := readableClass(policy.NotPreferred), line[at+len(policy.NotPreferred):]
+	if rest == ")" { // the policy gives no reason
+		rest = "; " + notPreferredReason + ")"
+	}
+	return line[:at] + word + rest
 }
 
 // verdictAt is where a findings line's verdict word starts, or -1 if the
@@ -611,9 +627,8 @@ func verdictAt(line, word string) int {
 // line has no verdict word (its reason follows the names), so it is left
 // as it is.
 func markFindingVerdict(level, line string) string {
-	word := map[string]string{levelGood: policy.Recommended, levelFair: policy.Acceptable}[level]
-	at := -1
-	if word != "" {
+	word, at := readableClass(policy.Compliant), -1
+	if level == levelGood || level == levelFair {
 		at = verdictAt(line, word)
 	}
 	if at < 0 {

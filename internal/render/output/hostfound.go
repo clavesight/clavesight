@@ -37,7 +37,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -56,12 +55,12 @@ const noEffect = "no effect seen"
 // sorts with noEffect, after the rows that have an answer of their own.
 const sharesAnswer = "shares another row's answer"
 
-// policyOrder sorts a COMPLIANCE cell best first: recommended, acceptable,
-// non-compliant, unclassified, then not assessed.
+// policyOrder sorts a COMPLIANCE cell best first: compliant, compliant but
+// not preferred, non-compliant, not covered, then not assessed. It goes by the
+// level of the verdict the cell starts with, as the first two read alike.
 func policyOrder(cell string) int {
-	cell = plainVerdicts(cell)
-	for i, word := range []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.Unclassified} {
-		if cell == word || strings.HasPrefix(cell, word+" ") || strings.HasPrefix(cell, word+";") {
+	for i, level := range []string{levelGood, levelFair, levelBad, levelUnknown} {
+		if strings.HasPrefix(cell, verdictStart+level+verdictSplit) {
 			return i
 		}
 	}

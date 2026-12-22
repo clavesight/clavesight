@@ -156,7 +156,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 		}
 		return strings.Join(parts, ", ")
 	}
-	if got := names(cryptopolicyreport.PartPolicyTLSVersion, c.TLSVersions); got != "TLS 1.2=non-compliant, TLS 1.3=recommended" {
+	if got := names(cryptopolicyreport.PartPolicyTLSVersion, c.TLSVersions); got != "TLS 1.2=non-compliant, TLS 1.3=compliant" {
 		t.Errorf("versions: %s", got)
 	}
 	if len(c.TLSGroups) != 0 || !strings.Contains(c.TLSGroupsNote, "OpenSSL's own default") {
@@ -165,7 +165,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 	if got := names(cryptopolicyreport.PartPolicyTLSScheme, c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=non-compliant, ed25519=non-compliant, rsa_pkcs1_sha1 (legacy)=non-compliant" {
 		t.Errorf("signatures: %s", got)
 	}
-	if got := names(cryptopolicyreport.PartPolicySSHKex, c.SSHServerKeyExchange); got != "curve25519-sha256=non-compliant, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
+	if got := names(cryptopolicyreport.PartPolicySSHKex, c.SSHServerKeyExchange); got != "curve25519-sha256=non-compliant, diffie-hellman-group14-sha1=non-compliant, made-up-kex=not-covered" {
 		t.Errorf("SSH key exchange: %s", got)
 	}
 

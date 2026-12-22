@@ -29,13 +29,6 @@ const ServerName = "openssh-server"
 // would break (policy.QuantumReason; the test checks they match).
 const quantumReason = "quantum-vulnerable"
 
-// The policy's classifications of a key that is not recommended or
-// acceptable.
-const (
-	nonCompliant = "non-compliant"
-	unclassified = "unclassified"
-)
-
 // Server is the machine's OpenSSH server as a subject. It holds nothing.
 type Server struct{}
 
@@ -196,7 +189,7 @@ const hostKeysSentence = "These prove to a client which server it has reached. R
 
 // addToVerdict adds a reason to a verdict cell: inside its brackets if it
 // has them ("non-compliant (RSA: quantum-vulnerable; not offered)"), and in
-// new ones if not ("recommended (not offered)").
+// new ones if not ("compliant (not offered)").
 func addToVerdict(verdict, reason string) string {
 	if rest, ok := strings.CutSuffix(verdict, ")"); ok {
 		return rest + "; " + reason + ")"
@@ -262,9 +255,9 @@ func judgeAuthorizedKeys(a *opensshreport.AuthorizedKeys, c subject.Classifier, 
 // too small", "deprecated"), or a kind of key the policy does not know.
 func isPoorKey(verdict judgement.Verdict) bool {
 	switch verdict.Classification {
-	case unclassified:
+	case judgement.NotCovered:
 		return true
-	case nonCompliant:
+	case judgement.NonCompliant:
 	default:
 		return false
 	}

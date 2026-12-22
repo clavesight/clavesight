@@ -501,10 +501,10 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 // first (the user's choice, 2026-12-11).
 var answerOrder = map[string]int{hostreport.ReadyYes: 0, hostreport.ReadyPartly: 1, hostreport.ReadyUnknown: 2, hostreport.ReadyNo: 3}
 
-// classOrder sorts a verdict's classification best first: recommended,
-// acceptable, non-compliant, unclassified, then not judged.
+// classOrder sorts a verdict's classification best first: compliant,
+// compliant but not preferred, non-compliant, not covered, then not judged.
 func classOrder(classification string) int {
-	for i, word := range []string{judgement.Recommended, judgement.Acceptable, judgement.NonCompliant, judgement.Unclassified} {
+	for i, word := range []string{judgement.Compliant, judgement.NotPreferred, judgement.NonCompliant, judgement.NotCovered} {
 		if classification == word {
 			return i
 		}

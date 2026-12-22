@@ -45,7 +45,7 @@ func TestWideTable(t *testing.T) {
 	got := plain([][]string{
 		{"NAME", "POST-QUANTUM", verdictColumn, "IN USE BY", "PATH"},
 		{"Library one", "not ready", "non-compliant; also allows: " + strings.Repeat("a weakness, ", 8) + "more", long, "/usr/lib/x86_64/libone.so"},
-		{"Library two", "ready", "recommended", long, "/usr/lib/x86_64/libtwo.so"},
+		{"Library two", "ready", "compliant", long, "/usr/lib/x86_64/libtwo.so"},
 		{path, "not ready", "non-compliant (end of life)", "", ""},
 	}, true, func(row []string) bool { return row[1] == "ready" })
 	want := `  NAME                                                POST-QUANTUM  COMPLIANCE
@@ -55,7 +55,7 @@ func TestWideTable(t *testing.T) {
       In use by:   program, program, program, program, program, program, program, program, program,
                    program, program, program, last
       Path:        /usr/lib/x86_64/libone.so
-  Library two                                         ready         recommended
+  Library two                                         ready         compliant
   ` + path + `
                                                       not ready     non-compliant (end of life)
 `
@@ -115,7 +115,7 @@ func FuzzWrapLines(f *testing.F) {
 
 // Every word of every cell is in a wide table, however it is laid out.
 func FuzzWideTable(f *testing.F) {
-	f.Add("a name", "not ready", "a much longer reason "+strings.Repeat("why ", 30), "recommended; also allows: x")
+	f.Add("a name", "not ready", "a much longer reason "+strings.Repeat("why ", 30), "compliant; also allows: x")
 	f.Add(strings.Repeat("n", 300), "", "b  c", "non-compliant (old)")
 	f.Fuzz(func(t *testing.T, a, b, c, d string) {
 		atRealWidth(t)

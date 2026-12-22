@@ -1,7 +1,7 @@
 package output
 
 // This file decides how a verdict reads: the policy's classification of
-// something (recommended, acceptable, non-compliant, unclassified) and the
+// something (compliant, non-compliant, not covered) and the
 // first word of the two summary lines (protected, exposed, PQC safe, ...).
 //
 // A verdict is written into the report's text with an invisible mark
@@ -45,10 +45,10 @@ const (
 // The four levels a verdict can have. Each format draws a level, not a
 // word, so "non-compliant" and "exposed" look the same.
 const (
-	levelGood    = "good"    // recommended, protected, PQC safe
-	levelFair    = "fair"    // acceptable, partly protected
+	levelGood    = "good"    // compliant, protected, PQC safe
+	levelFair    = "fair"    // compliant but not preferred, partly protected
 	levelBad     = "bad"     // non-compliant, exposed
-	levelUnknown = "unknown" // unclassified, unknown
+	levelUnknown = "unknown" // not covered, unknown
 )
 
 // markVerdict puts the mark around a verdict word.
@@ -60,16 +60,35 @@ func markVerdict(level, word string) string {
 // one (such as "not assessed", which is shown without a mark).
 func classLevel(classification string) string {
 	switch classification {
-	case policy.Recommended:
+	case policy.Compliant:
 		return levelGood
-	case policy.Acceptable:
+	case policy.NotPreferred:
 		return levelFair
 	case policy.NonCompliant:
 		return levelBad
-	case policy.Unclassified:
+	case policy.NotCovered:
 		return levelUnknown
 	}
 	return ""
+}
+
+// notPreferredReason is the reason shown for something that is compliant but
+// not preferred when the policy gives none: without it, plain text would not
+// tell the two kinds of compliant apart. Every such rule of the built-in
+// policy has a reason; one in a user's own file may not.
+const notPreferredReason = "not preferred"
+
+// readableClass is a classification as the readable reports write it. Both
+// kinds of compliant are "compliant": the policy is followed either way, and
+// the colour and the reason say that one of them could be better.
+func readableClass(classification string) string {
+	switch classification {
+	case policy.NotPreferred:
+		return "compliant"
+	case policy.NotCovered:
+		return "not covered"
+	}
+	return classification
 }
 
 // classWord is a classification, marked as a verdict.
@@ -78,13 +97,20 @@ func classWord(classification string) string {
 	if level == "" {
 		return classification
 	}
-	return markVerdict(level, classification)
+	return markVerdict(level, readableClass(classification))
 }
 
 // classText shows a classification with its reason, for example
 // "non-compliant (SHA-1: SHA-1 is deprecated)", for a table column. Blank
 // if not classified.
 func classText(classification string, reason string) string {
+	switch {
+	case classification == policy.NotPreferred && reason == "":
+		reason = notPreferredReason
+	case classification == policy.NotCovered:
+		// "not covered (not covered by the policy: X)" would say it twice.
+		reason = strings.TrimPrefix(strings.TrimPrefix(reason, policy.NotCoveredReason), ": ")
+	}
 	if reason == "" {
 		return classWord(classification)
 	}
@@ -92,7 +118,7 @@ func classText(classification string, reason string) string {
 }
 
 // withClass is classText for adding to the end of a value, for example
-// "RSA 2048 bits [acceptable]". Blank if not classified.
+// "RSA 2048 bits [compliant]". Blank if not classified.
 func withClass(classification string, reason string) string {
 	if classification == "" {
 		return ""
@@ -164,8 +190,8 @@ func notAssessed(reason string) string {
 // post-quantum roots exist yet), which would only repeat.
 func rootVerdict(v judgement.Verdict) string {
 	classification := v.Classification
-	if classification == policy.Acceptable || classification == policy.Recommended {
-		return classWord(classification)
+	if classification == policy.Compliant || classification == policy.NotPreferred {
+		return classText(classification, "") // "compliant", or "compliant (not preferred)"
 	}
 	return classText(classification, extraReasons(v))
 }

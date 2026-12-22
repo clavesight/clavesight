@@ -68,7 +68,7 @@ func (f *hostFindings) noteAbout(item, problem string, verdict Verdict) {
 	switch verdict.Classification {
 	case NonCompliant:
 		f.nonCompliant.add(item, problem, verdict)
-	case Unclassified:
+	case NotCovered:
 		f.notCovered.add(item, problem, verdict)
 	}
 }

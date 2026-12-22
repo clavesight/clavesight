@@ -170,7 +170,7 @@ func TestKernelKeysReport(t *testing.T) {
 	if k.Keys[1].Bits != 192 {
 		t.Errorf("a curve gives the size: %+v", k.Keys[1])
 	}
-	for i, want := range []string{policy.NonCompliant, policy.NonCompliant, policy.Recommended} {
+	for i, want := range []string{policy.NonCompliant, policy.NonCompliant, policy.Compliant} {
 		key := k.Keys[i]
 		text := certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 		got := class(report, signingreport.PartKernelKey, signingreport.KernelKeyItem(key.Keyring, key.Name, text))
