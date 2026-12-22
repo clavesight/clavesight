@@ -22,12 +22,12 @@ const (
 
 	// javaTLSOff is added to Java 27 or later when its settings refuse
 	// X25519MLKEM768, its only default post-quantum group, or when the group
-	// is not in its files.
+	// is not in its files; and to any Java that has it but not by default.
 	javaTLSOff = "Java-TLS-ML-KEM-disabled"
 
 	// javaBackport replaces the version's primitive for a Java older than 27
-	// whose files hold X25519MLKEM768: the group was backported, but whether
-	// it is on by default there is not known yet.
+	// whose files hold X25519MLKEM768 when its default list could not be
+	// read: the group was backported, but whether it is on is not known.
 	javaBackport = "Java-TLS-ML-KEM-backported"
 )
 
@@ -35,15 +35,13 @@ const (
 	// JavaTLSMLKEM is the capability of a Java whose TLS offers ML-KEM.
 	// Java 24 added ML-KEM only as an API (KEM); TLS 1.3 gained the hybrid
 	// groups X25519MLKEM768 (on by default, first), SecP256r1MLKEM768 and
-	// SecP384r1MLKEM1024 in Java 27 (JEP 527). Checked with Temurin 27.0.1.1
-	// and, without it, 25.0.5.1 and Red Hat's 25.0.5.1 (December 2026).
-	// Vendors are backporting it (Oracle: 17.0.22, 21.0.14, 25.0.5), so the
-	// Java's own files are searched for the group and the version only
-	// decides when they tell nothing.
+	// SecP384r1MLKEM1024 in Java 27 (JEP 527). Vendors are backporting it
+	// (Oracle: 17.0.22, 21.0.14, 25.0.5), so the Java's own files are read
+	// (subject/java) and the version only decides when they tell nothing.
 	JavaTLSMLKEM = "ML-KEM in TLS"
 
 	// JavaTLSMLKEMBackport is the capability of a Java older than 27 whose
-	// TLS code holds X25519MLKEM768: it may need switching on.
+	// TLS code holds X25519MLKEM768 when it is not known whether it is on.
 	JavaTLSMLKEMBackport = "ML-KEM in TLS (backported; may be off by default)"
 
 	eddsa = "EdDSA"
@@ -57,6 +55,10 @@ type JavaEvidence struct {
 	// Unknown if its files could not tell.
 	HybridGroup scalar.Tri
 
+	// ByDefault says whether the group is in the list its TLS offers unless
+	// told otherwise; Unknown if the list could not be read.
+	ByDefault scalar.Tri
+
 	// Refused is set when its settings refuse X25519MLKEM768, and NSSFIPS
 	// when all its cryptography is the NSS FIPS module's.
 	Refused, NSSFIPS bool
@@ -68,6 +70,7 @@ type JavaLimit int
 const (
 	JavaNotLimited   JavaLimit = iota
 	JavaWithoutGroup           // X25519MLKEM768 is not in its files
+	JavaNotByDefault           // it has the group, but offers it only when told to
 	JavaRefuses                // its settings refuse the group
 	JavaInFIPSMode             // it has only what the NSS FIPS module gives it
 )
@@ -96,8 +99,17 @@ func Java(seen JavaEvidence) (Abilities, JavaLimit) {
 
 	// What its own files say, which can overrule the version.
 	switch {
-	case seen.HybridGroup.IsYes() && backportOnByDefault(seen.Vendor, v):
+	case seen.HybridGroup.IsYes() && seen.ByDefault.IsNo():
+		if result.Can(JavaTLSMLKEM) { // a Java 27, by its version
+			lose(JavaTLSMLKEM)
+			result.Primitives = append(result.Primitives, javaTLSOff)
+		} else {
+			result.Primitives = []string{javaTLSOff}
+		}
+		limit = JavaNotByDefault
+	case seen.HybridGroup.IsYes() && (seen.ByDefault.IsYes() || backportOnByDefault(seen.Vendor, v)):
 		// Judged like a Java 27, to which its settings then apply too.
+		lose(JavaTLSMLKEM) // a Java 27 has it already
 		result.Capabilities = append(result.Capabilities, JavaTLSMLKEM)
 		result.Primitives = []string{java27}
 	case seen.HybridGroup.IsYes() && known && v.major < 27:
@@ -131,7 +143,8 @@ func Java(seen JavaEvidence) (Abilities, JavaLimit) {
 }
 
 // backportOnByDefault says whether a Java's backported hybrid group is
-// known to be on without any setting. Only Oracle's Java 25.0.5 and later
+// known to be on without any setting, for when its default list was not read:
+// results saved before Clavesight read it. Only Oracle's Java 25.0.5 and later
 // updates of 25 have been seen: 25.0.5.1 offered X25519MLKEM768 as a client
 // and accepted it as a server (December 2026). Other vendors, and Oracle's
 // backports to 17 and 21, have not been tried.

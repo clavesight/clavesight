@@ -59,7 +59,7 @@
     "Java-24-to-26":        { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
     "Java-27-or-later":     { "classification": "recommended" },
     "Java-TLS-ML-KEM-disabled": { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
-    "Java-TLS-ML-KEM-backported": { "classification": "non-compliant", "reason": "post-quantum key exchange backported, but not known to be on by default; check jdk.tls.namedGroups" },
+    "Java-TLS-ML-KEM-backported": { "classification": "non-compliant", "reason": "post-quantum key exchange backported, but not known to be on by default; to see, scan a server that runs on this Java, or point a client at clavesight listen" },
     "Java-FIPS-no-post-quantum": { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
     "Go-TLS-no-post-quantum": { "classification": "non-compliant", "reason": "no post-quantum key exchange" },
     "Go-TLS-ML-KEM":          { "classification": "recommended" },

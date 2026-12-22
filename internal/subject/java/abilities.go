@@ -87,6 +87,7 @@ func readRunFile(run *javareport.Run, installation *javareport.Installation, fip
 var limitNotes = map[catalogue.JavaLimit]string{
 	catalogue.JavaWithoutGroup: catalogue.HybridGroup + " is not in this Java's TLS code",
 	catalogue.JavaRefuses:      "`" + tlsSetting + "` refuses " + catalogue.HybridGroup + ", so TLS offers no ML-KEM",
+	catalogue.JavaNotByDefault: catalogue.HybridGroup + " is in this Java but off by default: a program must ask for it with `" + namedGroupsProperty + "`",
 	catalogue.JavaInFIPSMode:   "FIPS mode: Java loses ML-KEM, ML-DSA, EdDSA and X25519",
 }
 
@@ -114,10 +115,10 @@ func (InstallationFinder) Abilities(report *hostreport.Report) []hostreport.Abil
 // answer works out an installation's Capabilities and the fields that go with
 // them.
 func answer(j *javareport.Installation) {
-	seen := catalogue.JavaEvidence{Vendor: j.Vendor, Version: j.Version, HybridGroup: j.HybridGroupInFiles,
+	seen := catalogue.JavaEvidence{Vendor: j.Vendor, Version: j.Version, HybridGroup: j.HybridGroupInFiles, ByDefault: j.HybridGroupByDefault,
 		NSSFIPS: j.NSSFIPSOnly, Refused: refusesHybrid(j.TLSDisabledAlgorithms)}
 	can, limit := catalogue.Java(seen)
-	j.CapabilitiesNote, j.MLKEMSwitchedOff = limitNotes[limit], limit == catalogue.JavaRefuses
+	j.CapabilitiesNote, j.MLKEMSwitchedOff = limitNotes[limit], limit == catalogue.JavaRefuses || limit == catalogue.JavaNotByDefault
 
 	j.Checks = []settingreport.Check{}
 	if len(j.SettingsFiles) > 0 { // otherwise the settings could not be read
