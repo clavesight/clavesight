@@ -118,7 +118,7 @@ button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f
 div.boxes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
 div.box { flex: 1 1 14rem; border: 1px solid #c8ccd0; border-radius: 0.5rem; padding: 0.6rem 1rem; }
 div.box .what { font-size: 0.85rem; color: #57606a; }
-div.warning { margin: 0.6rem 0; padding: 0.5rem 1rem; background: #fff8c5; border: 1px solid #d4a72c; border-radius: 0.5rem; }
+div.warning { text-align: center; margin: 0.6rem 0; padding: 0.5rem 1rem; background: #fff8c5; border: 1px solid #d4a72c; border-radius: 0.5rem; }
 div.warning .icon { font-size: 1.2em; }
 div.box .says { font-weight: 600; font-size: 1.05rem; }
 p.meta { color: #57606a; margin: 0 0 0.6rem; }

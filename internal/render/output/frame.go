@@ -134,6 +134,8 @@ const (
 	WarningFixed
 	// WarningNone shows no warning.
 	WarningNone
+	// WarningCustom shows the text given to SetCustomWarning, as plain text.
+	WarningCustom
 )
 
 // warning is what the reports written from now on show. The command line sets
@@ -142,8 +144,22 @@ const (
 // an argument that only web reports use.
 var warning = WarningRandom
 
-// SetWarning chooses the warning that web reports show.
+// warningText is the words of WarningCustom.
+var warningText string
+
+// SetWarning chooses the warning that web reports show: the random one, the
+// usual one or none. To show other words, use SetCustomWarning.
 func SetWarning(w Warning) { warning = w }
+
+// SetCustomWarning makes web reports show these words as their warning, for
+// an organisation with a wording of its own. They are plain text: a "<" is
+// shown as "<", never read as markup, so nothing given here can add to the
+// page (the page's script is the only one allowed to run). The page never
+// changes them.
+func SetCustomWarning(text string) {
+	warning = WarningCustom
+	warningText = text
+}
 
 // warningPhrases are the words of the warning. The first is the usual one,
 // written into the page; with WarningRandom the page's script swaps in one of
@@ -199,7 +215,11 @@ func writeWarning(text *document) {
 	if warning == WarningRandom {
 		random = " data-random=\"yes\""
 	}
-	fmt.Fprintf(text, "<div class=\"warning\"%s><span class=\"icon\" aria-hidden=\"true\">⚠</span> <span class=\"words\">%s</span></div>\n", random, warningMarkup(warningPhrases[0]))
+	words := warningMarkup(warningPhrases[0])
+	if warning == WarningCustom {
+		words = htmlText(warningText)
+	}
+	fmt.Fprintf(text, "<div class=\"warning\"%s><span class=\"icon\" aria-hidden=\"true\">⚠</span> <span class=\"words\">%s</span></div>\n", random, words)
 }
 
 // howToReadReport explains the answers at the top of a host, server or

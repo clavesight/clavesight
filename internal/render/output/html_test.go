@@ -774,3 +774,27 @@ func TestWarningChoice(t *testing.T) {
 		}
 	}
 }
+
+// TestCustomWarning: an organisation's own words are shown as they are, as
+// plain text (a "<" cannot start markup), centred, and are never swapped.
+func TestCustomWarning(t *testing.T) {
+	defer SetWarning(WarningRandom)
+	SetCustomWarning(`Internal use only <script>alert(1)</script> & "do not forward"`)
+	var page strings.Builder
+	if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	text := page.String()
+	if !strings.Contains(text, `<span class="words">Internal use only &lt;script&gt;alert(1)&lt;/script&gt; &amp; &#34;do not forward&#34;</span>`) {
+		t.Errorf("the custom words are not in the page as escaped text:\n%s", text)
+	}
+	if strings.Contains(text, `data-random="yes"`) || strings.Contains(text, "<script>alert") {
+		t.Error("custom words should not be swapped or read as markup")
+	}
+	if strings.Contains(text, "This report describes weaknesses in the systems") && strings.Contains(text, `<strong>Share with care.</strong>`) {
+		t.Error("the usual words are still in the page")
+	}
+	if !strings.Contains(text, "div.warning { text-align: center;") {
+		t.Error("the warning should be centred")
+	}
+}

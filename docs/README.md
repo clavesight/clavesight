@@ -214,8 +214,7 @@ The pages on [listening](LISTENING.md#reference) and on
 | `--full` | print the full report, not only the summary; with `report`, every report after the overview | `scan`, `listen`, `host`, `report` |
 | `--format FORMAT` | the report's format: `text`, `markdown`, `html`, `json`, `cbom`; `report` also has `csv`. With a scan, any but `text` prints the full report. At the screen, `html` and `markdown` are [saved to a file](REPORTS.md#choosing-the-output) | `scan`, `listen`, `host`, `report` |
 | `--compact` | with `json` or `cbom`: one line | `scan`, `listen`, `host`, `report` |
-| `--no-random-warning` | with `html`: always show the usual "Share with care" warning, not a random one | `scan`, `listen`, `host`, `report` |
-| `--no-warning` | with `html`: leave the warning out | `scan`, `listen`, `host`, `report` |
+| `--warning WORDS` | with `html`: the warning to share the report with care. `random` (the default) changes the words each time the page opens, `fixed` always shows the usual words, `off` leaves it out, and any other sentence is shown as it is | `scan`, `listen`, `host`, `report` |
 | `--policy FILE` | judge with your own [policy](POLICIES.md) | `scan`, `listen`, `host`, `report` |
 | `--save FILE` | the results file (default `clavesight.jsonl`); `-` writes JSON Lines to standard output, and cannot be used with `--full` or another `--format` | `scan`, `listen`, `host` |
 | `--no-save` | save nothing | `scan`, `listen`, `host` |
@@ -224,7 +223,7 @@ The pages on [listening](LISTENING.md#reference) and on
 | `--name NAME` | the full report of one server, client or machine | `report` |
 
 A command refuses an option it does not have. An option that would do nothing
-is also a mistake, such as `--compact` without `json` or `cbom`, `--no-warning` without `html`, or
+is also a mistake, such as `--compact` without `json` or `cbom`, `--warning` without `html`, or
 `--parallel` without `--targets`. So is a results file that cannot be written.
 
 ### Tab completion

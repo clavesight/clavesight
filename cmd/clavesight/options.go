@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -32,8 +33,7 @@ type printOptions struct {
 	format      string // the format chosen, set by check
 	compact     bool
 	policyFile  string
-	noWarning   bool // --no-warning
-	noRandom    bool // --no-random-warning
+	warning     warningFlag // --warning
 }
 
 // addTo declares the options. full and formats describe --full and --format
@@ -42,8 +42,7 @@ func (p *printOptions) addTo(flags *pflag.FlagSet, full, formats string) {
 	flags.BoolVar(&p.full, "full", false, full)
 	flags.StringVar(&p.formatTyped, "format", "", formats)
 	flags.BoolVar(&p.compact, "compact", false, "with --format json or cbom, print the JSON on one line")
-	flags.BoolVar(&p.noWarning, "no-warning", false, "with --format html, leave out the warning to share the report with care")
-	flags.BoolVar(&p.noRandom, "no-random-warning", false, "with --format html, always show the usual warning, not a random one")
+	flags.Var(&p.warning, "warning", "with --format html, the warning to share the report with care: `random` (the default), fixed (the usual words), off, or your own words")
 	flags.StringVar(&p.policyFile, "policy", "", "judge with the security policy in this `FILE`, not the built-in one")
 }
 
@@ -61,17 +60,50 @@ func (p *printOptions) check(what string, allowed []string) error {
 	if p.compact && format != formatJSON && format != formatCBOM {
 		return errors.New("--compact only changes --format json and --format cbom; add one of them")
 	}
-	if (p.noWarning || p.noRandom) && format != formatHTML {
-		return errors.New("--no-warning and --no-random-warning only change --format html; add it")
+	return p.chooseWarning(format)
+}
+
+// warningFlag holds --warning's words and whether it was given, so that
+// --warning="" can be refused rather than taken for "not given".
+type warningFlag struct {
+	words string
+	given bool
+}
+
+func (w *warningFlag) String() string { return w.words }
+func (w *warningFlag) Type() string   { return "WORDS" }
+func (w *warningFlag) Set(s string) error {
+	w.words, w.given = s, true
+	return nil
+}
+
+// chooseWarning applies --warning. Its words are one of three choices, or the
+// text to show; a single word that is not a choice is almost certainly a
+// misspelt choice, so it is refused rather than shown at the top of every
+// report.
+func (p *printOptions) chooseWarning(format string) error {
+	if !p.warning.given {
+		return nil
 	}
-	if p.noWarning && p.noRandom {
-		return errors.New("--no-warning leaves the warning out, so --no-random-warning has nothing to change; give one of them")
+	if format != formatHTML {
+		return errors.New("--warning only changes --format html; add it")
 	}
-	switch {
-	case p.noWarning:
-		output.SetWarning(output.WarningNone)
-	case p.noRandom:
+	switch strings.ToLower(strings.TrimSpace(p.warning.words)) {
+	case "random":
+		output.SetWarning(output.WarningRandom)
+	case "fixed":
 		output.SetWarning(output.WarningFixed)
+	case "off":
+		output.SetWarning(output.WarningNone)
+	default:
+		words := strings.TrimSpace(p.warning.words)
+		if words == "" {
+			return errors.New("--warning needs random, fixed, off or your own words")
+		}
+		if !strings.ContainsAny(words, " \t\n") {
+			return fmt.Errorf("--warning %q is not random, fixed or off, and a single word is not taken as your own words; give a sentence", p.warning.words)
+		}
+		output.SetCustomWarning(words)
 	}
 	return nil
 }

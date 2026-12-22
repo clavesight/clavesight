@@ -32,9 +32,10 @@ func TestRefusedCommandLines(t *testing.T) {
 		// combinations that would do nothing or contradict each other
 		{"example.com 443 --compact", "--compact only changes"},
 		{"report --format html --compact", "--compact only changes"},
-		{"example.com 443 --no-warning", "only change --format html"},
-		{"report --no-random-warning", "only change --format html"},
-		{"report --format html --no-warning --no-random-warning", "give one of them"},
+		{"example.com 443 --warning off", "--warning only changes --format html"},
+		{"example.com 443 --warning=Internal_only", "--warning only changes --format html"},
+		{"report --format html --warning ofr", "not random, fixed or off"},
+		{"report --format html --warning=", "--warning needs"},
 		{"scan example.com 443 --parallel 2", "--parallel is used with --targets only"},
 		{"scan --targets t.txt example.com 443", "not both"},
 		{"host --save x --no-save", "cannot both be given"},

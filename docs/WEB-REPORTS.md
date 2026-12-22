@@ -43,13 +43,12 @@ and print results:
   are boxes side by side, in the style of the totals at the top of the
   readiness report, which is the same page with its overview in it.
 - A yellow warning under the title says to share the report with care, as it
-  describes weaknesses. To catch the eye of a reader who has stopped seeing
-  it, each time you open the page it is worded differently, from a short list
-  ("In the right hands, a fix list. In the wrong hands, a way in. Share with
-  care."). `--no-random-warning` keeps the usual words, and `--no-warning`
-  leaves the warning out, say when another program processes the page. A
-  folded **How to read this report** explains the
-  answers in the boxes.
+  describes weaknesses. Its words change each time you open the page ("In the
+  right hands, a fix list. In the wrong hands, a way in. Share with care."),
+  to catch the eye of a reader who has stopped seeing it. `--warning fixed`
+  keeps the usual words and `--warning off` leaves it out. Your own words
+  (`--warning "Internal use only."`) are shown as plain text, always the
+  same. A folded **How to read this report** explains the answers in the boxes.
 - Below the boxes is a toolbar that stays at the top of the window as you
   scroll. Its search box hides every row, heading and section that does not
   hold the words you type, and opens the sections that do. A heading that
