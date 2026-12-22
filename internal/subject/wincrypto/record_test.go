@@ -20,8 +20,8 @@ func TestRecordFindings(t *testing.T) {
 	if w == nil || len(w.SystemFiles) != 1 || w.SystemFiles[0].Version != "10.0.1" || len(w.CNGAlgorithms) != 2 {
 		t.Fatalf("recorded: %+v", w)
 	}
-	if !slices.Equal(w.Capabilities, []string{"ML-KEM"}) {
-		t.Errorf("capabilities: %q", w.Capabilities)
+	if !slices.Equal(Capabilities(w.CNGAlgorithms), []string{"ML-KEM"}) {
+		t.Errorf("capabilities: %q", Capabilities(w.CNGAlgorithms))
 	}
 	if len(report.Problems) != 2 || report.Problems[1] != "could not list CNG's algorithms: no access" {
 		t.Errorf("problems: %q", report.Problems)

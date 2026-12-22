@@ -3,6 +3,7 @@ package subject
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
@@ -49,22 +50,11 @@ func Proof(post, classical bool) judgement.Line {
 	return judgement.Line{State: judgement.Unknown}
 }
 
-// IsPostQuantumSignature says whether an algorithm's primitives include a
-// post-quantum signature (ML-DSA or SLH-DSA).
-func IsPostQuantumSignature(primitives []string) bool {
-	for _, p := range primitives {
-		if strings.HasPrefix(p, "ML-DSA") || strings.HasPrefix(p, "SLH-DSA") {
-			return true
-		}
-	}
-	return false
-}
-
 // SignatureKinds says whether TLS signature schemes include post-quantum
 // ones (ML-DSA or SLH-DSA) and whether they include classical ones.
 func SignatureKinds(schemes []tlsreport.SchemeReport) (post, classical bool) {
 	for _, scheme := range schemes {
-		if IsPostQuantumSignature(scheme.Primitives) {
+		if catalogue.HasSignature(scheme.Primitives) {
 			post = true
 		} else {
 			classical = true

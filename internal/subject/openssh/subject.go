@@ -14,6 +14,7 @@ package openssh
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -79,7 +80,7 @@ func (Client) Stacks(report *hostreport.Report) []subject.StackPart {
 func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.SSHClients {
 		client := &report.SSHClients[i]
-		if primitive := primitiveOf(report, client.Path, hostreport.PrimitiveSSHClientPQ, hostreport.PrimitiveSSHClientNoPQ); primitive != "" {
+		if primitive := primitiveOf(report, client.Path, catalogue.SSHClientPQ, catalogue.SSHClientNoPQ); primitive != "" {
 			verdict := c.Classify(subject.ProtocolHost, "OpenSSH client", []string{primitive})
 			f.Judge(hostreport.PartOpenSSHClient, client.Path, verdict)
 			f.NoteItem(hostreport.OpenSSHClientItem(*client), verdict)

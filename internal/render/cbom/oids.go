@@ -39,6 +39,7 @@ package cbom
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 )
 
@@ -217,10 +218,8 @@ func oidOf(role, name string, primitives []string) string {
 		if strings.HasPrefix(name, "sk-") {
 			return ""
 		}
-		for _, primitive := range primitives {
-			if strings.HasPrefix(primitive, "ML-DSA") || strings.HasPrefix(primitive, "SLH-DSA") {
-				return "" // a hybrid: the single ones were handled above
-			}
+		if catalogue.HasSignature(primitives) {
+			return "" // a hybrid: the single ones were handled above
 		}
 		// A key used for signing, without a hash ("RSA 2048", a key the
 		// host scan found): the OID of its key type names it exactly.

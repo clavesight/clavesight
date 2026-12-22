@@ -28,6 +28,7 @@ type Subject struct{}
 
 var (
 	_ subject.Host = Subject{}
+	_ subject.Able = Subject{}
 )
 
 func (Subject) Name() string { return Name }
@@ -52,7 +53,7 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 // not be read. It is apart from Collect so that any system can test it.
 func record(report *hostreport.Report, files []SystemFile, problems []string, algorithms []Algorithm, err error) {
 	report.Problems = append(report.Problems, problems...)
-	windowsCrypto := &hostreport.WindowsCrypto{SystemFiles: []hostreport.WindowsFile{}, CNGAlgorithms: []hostreport.CNGAlgorithm{}, Capabilities: []string{}}
+	windowsCrypto := &hostreport.WindowsCrypto{SystemFiles: []hostreport.WindowsFile{}, CNGAlgorithms: []hostreport.CNGAlgorithm{}}
 	for _, f := range files {
 		windowsCrypto.SystemFiles = append(windowsCrypto.SystemFiles, hostreport.WindowsFile{
 			Name: f.Name, Path: f.Path, Version: f.Version, Description: f.Description, Role: f.Role})
@@ -63,8 +64,16 @@ func record(report *hostreport.Report, files []SystemFile, problems []string, al
 	for _, a := range algorithms {
 		windowsCrypto.CNGAlgorithms = append(windowsCrypto.CNGAlgorithms, hostreport.CNGAlgorithm{Name: a.Name, Kind: a.Kind})
 	}
-	windowsCrypto.Capabilities = Capabilities(algorithms)
 	report.WindowsCrypto = windowsCrypto
+}
+
+// Abilities says which post-quantum algorithms CNG has.
+func (Subject) Abilities(report *hostreport.Report) []hostreport.Ability {
+	if report.WindowsCrypto == nil {
+		return nil
+	}
+	return []hostreport.Ability{{Part: hostreport.PartWindowsCrypto, Item: "CNG", Name: "Windows cryptography (CNG)",
+		Capabilities: Capabilities(report.WindowsCrypto.CNGAlgorithms)}}
 }
 
 // Readiness gives no parts.
@@ -99,8 +108,8 @@ func (Subject) Draw(report *hostreport.Report, _ *judgement.Report, _ *hostrepor
 		rows = append(rows, []string{kind + ":", strings.Join(byKind[kind], ", ")})
 	}
 	d.Table(4, rows)
-	if len(w.Capabilities) > 0 {
-		d.Line(4, fmt.Sprintf("Post-quantum: %s (in CNG; SChannel uses them only if its groups list names them)", strings.Join(w.Capabilities, ", ")))
+	if can := Capabilities(w.CNGAlgorithms); len(can) > 0 {
+		d.Line(4, fmt.Sprintf("Post-quantum: %s (in CNG; SChannel uses them only if its groups list names them)", strings.Join(can, ", ")))
 	}
 }
 
@@ -117,7 +126,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 				names = append(names, a.Name+" ("+a.Kind+")")
 			}
 			properties = append(properties, subject.Property{Name: "clavesight:cng-algorithms", Value: strings.Join(names, ", ")})
-			for _, capability := range w.Capabilities {
+			for _, capability := range Capabilities(w.CNGAlgorithms) {
 				properties = append(properties, subject.Property{Name: "clavesight:capability", Value: capability})
 			}
 		}

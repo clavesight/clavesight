@@ -60,6 +60,8 @@ type legacyHost struct {
 		IPsec     []legacyAnswer `json:"ipsec"`
 		WireGuard []legacyAnswer `json:"wireguard"`
 	} `json:"vpn"`
+
+	legacySoftware // legacysoftware.go
 }
 
 // legacyAnswer is the answer that a certificate, connection or tunnel had
@@ -90,6 +92,7 @@ type legacyPart struct {
 }
 
 func (l *legacyHost) convert(host *hostreport.Report) {
+	l.legacySoftware.convert(host)
 	if l.PQReadiness != nil {
 		answers, parts := l.PQReadiness.convert()
 		host.PQReadiness = &hostreport.PQReadiness{Answers: answers, Parts: parts}

@@ -29,9 +29,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -88,7 +88,7 @@ const (
 	// a quantum computer breaks the classical half, but the post-quantum
 	// half still protects the traffic, so the hybrid must not fail for it.
 	// It applies only when the key exchange also contains a post-quantum
-	// KEM (see pqc.IsKEM); the general rules for such a primitive
+	// KEM (see catalogue.IsKEM); the general rules for such a primitive
 	// are in force everywhere else, so a plain X25519 still fails.
 	UseHybridClassical = subject.UseHybridClassical
 	// UseSoftwareSigning: a key the machine trusts to sign the software
@@ -499,7 +499,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	hybrid := false
 	if use == UseKeyExchange {
 		for _, primitive := range primitives {
-			if pqc.IsKEM(primitive) {
+			if catalogue.IsKEM(primitive) {
 				hybrid = true
 			}
 		}
@@ -510,7 +510,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	unknown := []string{}
 	for _, primitive := range primitives {
 		primitiveUse := use
-		if hybrid && !pqc.IsKEM(primitive) {
+		if hybrid && !catalogue.IsKEM(primitive) {
 			primitiveUse = UseHybridClassical
 		}
 		rule, found := p.ruleFor(primitiveUse, primitive)

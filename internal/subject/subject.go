@@ -605,12 +605,21 @@ type Stacked interface {
 	Stacks(report *hostreport.Report) []StackPart
 }
 
-// Answering is a host subject whose report entries carry a post-quantum
-// answer of their own (a certificate, a VPN connection). Records hold the
-// entries' facts without the answers, so the readiness assessment has the
-// subject work them out, after a scan and again when a record is read.
+// Answering is a host subject, or a finder, whose report entries carry values
+// that are worked out from their facts: a certificate's post-quantum answer,
+// what a library can do. Records hold the facts without them (such fields
+// have the JSON name "-"), so the readiness assessment has the subject work
+// them out before anything else, after a scan and again when a record is
+// read. It must give the same values however often it is called.
 type Answering interface {
 	AnswerEntries(report *hostreport.Report)
+}
+
+// Able is an Answering finder or host subject whose entries are software:
+// it lists what AnswerEntries worked out about each, for the JSON report's
+// "judged" block.
+type Able interface {
+	Abilities(report *hostreport.Report) []hostreport.Ability
 }
 
 // StackPart is a readiness part, and the file whose use means the part is in

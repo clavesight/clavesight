@@ -10,6 +10,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // A file named by OPENSSL_CONF is judged by the settings OpenSSL applies to
@@ -36,8 +37,9 @@ func TestRunningOpenSSLConfigs(t *testing.T) {
 	readRunningConfigs(report, processes)
 	want := map[string]string{off: "allows no ML-KEM group", on: "", old: "switches TLS 1.3 off", unused: "", "relative.cnf": ""}
 	for _, c := range report.RunningOpenSSLConfigs {
-		if (want[c.Path] == "") != (c.Restriction == "") || !strings.Contains(c.Restriction, want[c.Path]) {
-			t.Errorf("%s: %q", c.Path, c.Restriction)
+		got, found := sysconfig.Restricts(c.DefaultSettings)
+		if found != (want[c.Path] != "") || !strings.Contains(got.Why, want[c.Path]) {
+			t.Errorf("%s: %+v", c.Path, got)
 		}
 		if c.Read != (c.Path != "relative.cnf") {
 			t.Errorf("%s: read %v", c.Path, c.Read)

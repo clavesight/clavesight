@@ -56,6 +56,7 @@ readiness_report: The overview of a results file (record "readiness", which only
 clavesight_version: The version of Clavesight whose rules these are, which can be newer than the one that scanned.
 policy: The security policy that gave the verdicts. It has no effect on the summary or the readiness.
 summary: The three lines at the top of a readable report.
+software: What each library, Java, Go program and so on of a machine can do, worked out from what the report says was seen of it.
 verdicts: The policy's verdicts, under the name of the protocol or topic they are about.
 readiness: Whether each piece of the machine's software can use post-quantum cryptography.
 redirect_scan: The same for the redirect scan inside the report.
@@ -536,6 +537,9 @@ description: Extra text from the file.
 found_by: How it was found. {library folder|disk search|package}
 no_tls: Whether this copy of a TLS library has only its cryptography, without TLS.
 tls_unused: Whether the programs that need this library use its cryptography and not its TLS. False where that was not shown.
+looked_for: The algorithms whose names Clavesight looked for in the file, as only the file tells whether it was built with them.
+found_in_file: Those of them that were there.
+built_with: What the file says it was built with, or by, such as "ring 0.17.14" for a Rust program.
 linked_by: The programs and modules that use this file, as their own files say.
 provider_folder: Where this OpenSSL loads its providers from.
 follows_fips_mode: Whether it switches to its FIPS provider when the system is in FIPS mode.
@@ -595,6 +599,9 @@ udp_ports: The UDP ports they receive on.
 program_ports: Which of those ports each program listens on; absent in results saved before Clavesight recorded it.
 name: The library the running copy holds, where it could be read; empty if not.
 version: The version of the running copy.
+looked_for: The algorithms whose names Clavesight looked for in the file, as only the file tells whether it was built with them.
+found_in_file: Those of them that were there.
+built_with: What the file says it was built with, or by, such as "ring 0.17.14" for a Rust program.
 
 == hostreport.ContainerFolder: A folder belonging to a container or image.
 folder: The folder.
@@ -798,7 +805,6 @@ key: The kind of key.
 algorithm: The key's algorithm.
 
 == hostreport.OpenSSLConfig: An OpenSSL configuration file.
-restriction: Why the settings it applies to every connection leave no post-quantum key exchange; absent if they do not.
 path: The file.
 libraries: The OpenSSL library files that use it.
 uses_crypto_policy: Whether it includes the system crypto policy's settings.
@@ -806,6 +812,7 @@ includes: The files it includes.
 providers: The providers the file switches on.
 automatic_providers: Providers OpenSSL loads by itself, whatever the file says.
 settings: TLS settings made in the file itself.
+default_settings: Those of the settings that OpenSSL applies to every TLS connection.
 
 == hostreport.SChannel: Windows' own TLS settings.
 windows_build: The Windows build whose defaults Clavesight used.
@@ -871,7 +878,7 @@ protocols: The TLS versions it allows.
 allows_tls_1_3: Whether it allows TLS 1.3.
 
 == hostreport.Java: A Java installation.
-running_settings: What running programs on this Java were started with that switches ML-KEM off or allows what its files refuse.
+running: The programs that were running on this Java with options that change its TLS settings.
 path: The installation folder.
 version: Its version.
 vendor: Who built it.
@@ -879,7 +886,8 @@ image_type: A JDK, with development tools, or a JRE. {JDK|JRE}
 found_by: How it was found. {JAVA_HOME|Java folder|registry|disk search}
 version_from: The file the version was read from.
 trust_store: The list of trusted authorities it uses by default.
-capabilities_note: A sentence saying why some capabilities are missing.
+hybrid_group_in_files: Whether the key exchange group X25519MLKEM768 is in its own TLS code; null if its files could not tell.
+nss_fips_only: True for Red Hat's Java in FIPS mode, which has only the algorithms of the NSS FIPS module.
 follows_crypto_policy: Whether it follows the crypto policy; null if there is none.
 crypto_policy_how: How the policy is brought into its settings.
 settings_files: The settings files read, in order.
@@ -888,11 +896,27 @@ security_providers_note: A sentence about the providers.
 tls_disabled_algorithms: The setting that refuses algorithms for TLS.
 certpath_disabled_algorithms: The setting that refuses algorithms in certificates.
 
-== hostreport.JavaCheck: Whether Java's settings refuse a weakness.
+== hostreport.JavaRun: Options a running Java program was started with.
+program: The program.
+named_groups: The key exchange groups it was told to use (-Djdk.tls.namedGroups).
+security_file: The settings file it was told to read (-Djava.security.properties).
+security_file_replaces: Whether that file takes the place of Java's own settings, rather than adding to them.
+security_file_status: What came of that file; absent without one. {read|not read|ignored}
+tls_disabled_algorithms: The setting that refuses algorithms for TLS, as in force for this program; empty unless the file was read.
+certpath_disabled_algorithms: The setting that refuses algorithms in certificates, as in force for this program; empty unless the file was read.
+
+== hostreport.Check: Whether a Java or a Go program refuses a known weakness.
 name: The weakness.
-setting: The setting Clavesight checked.
+setting: The setting the answer comes from.
 status: The result. {disabled|partly disabled|allowed}
 detail: More about it, in words.
+
+== hostreport.Ability: What one piece of a machine's software can do.
+part: The kind of software, with the word the verdicts use, such as "library".
+item: Which one, with the words the verdicts use: its path, in most cases.
+name: What it is called.
+version: Its version, where known.
+note: Why something you might expect is missing.
 
 == hostreport.GoProgram: A Go program.
 path: The program.
@@ -902,14 +926,12 @@ main_module: Its main module.
 version: The module's version.
 uses_crypto_tls: Whether Go's TLS package is built in.
 default_godebug: The default GODEBUG settings built in, which can bring back older behaviour.
-running_godebug_unchecked: Why the GODEBUG setting of a running copy of the program may have been missed, so that what is said about it may not be what that copy does. Absent if every copy was looked at.
-running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs, so the capabilities, primitives and checks are what it does when run so. Only set when the scan was able to read them.
+fips_module: The version of Go's FIPS 140-3 module it was built with.
+boring_crypto: Whether it was built with BoringCrypto, the older FIPS module.
+running_without_godebug: Whether a running copy had no GODEBUG setting, so that the defaults apply to it.
+running_godebug_unchecked: Why the GODEBUG setting of a running copy of the program may have been missed; absent if every copy was looked at. {not-supported|not-listed|container|not-administrator|not-readable}
+running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs. Empty where the scan could not read them.
 crypto_modules: Cryptography modules built in.
-
-== hostreport.GoCheck: Whether a Go program allows a weakness.
-name: The weakness.
-setting: The source of the status.
-status: The result. {allowed|disabled}
 
 == hostreport.JavaLibrary: A cryptography library inside a Java archive.
 name: The library's name.
@@ -920,6 +942,7 @@ maven_artifact: Its Maven artifact, where known.
 purl: Its package URL, where the Maven names are known.
 archive: The archive file on disk.
 inside: The path within the archive; empty for the file itself.
+found_in_file: What its classes hold that decides what it can do: "TLS" for Bouncy Castle's TLS part, the post-quantum algorithms, and the key exchange group X25519MLKEM768, with "first" where it is offered first.
 identified_by: How Clavesight recognised it. {pom.properties|manifest|file name|class files|class files (shaded)}
 
 == hostreport.DiskSearch: The disk search's coverage.
@@ -1135,4 +1158,4 @@ programs: The programs that were started with the file.
 read: Whether the file could be read.
 uses_crypto_policy: Whether it brings in the system's crypto policy.
 settings: The TLS settings written in the file.
-restriction: Why TLS in these programs can use no post-quantum key exchange; absent if the file does not rule it out.
+default_settings: Those of the settings that OpenSSL applies to every TLS connection.

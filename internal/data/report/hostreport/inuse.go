@@ -94,7 +94,10 @@ type ReplacedLibrary struct {
 
 	// What the running copy holds, where it could still be read from the
 	// programs' memory; Name is "" where it could not.
-	Name         string   `json:"name,omitempty"`
-	Version      string   `json:"version,omitempty"`
-	Capabilities []string `json:"capabilities"`
+	Name    string `json:"name,omitempty"`
+	Version string `json:"version,omitempty"`
+	LibraryEvidence
+
+	// Capabilities are worked out, as those of a Library are.
+	Capabilities []string `json:"-"`
 }

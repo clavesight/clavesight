@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
@@ -24,7 +25,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
-	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
 )
@@ -542,7 +542,7 @@ func TestHostCryptographyFound(t *testing.T) {
 			{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.80", Archive: "/usr/share/java/bcprov-1.80.jar"},
 			{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcpkix-jdk18on", Version: "1.80", Archive: "/opt/app/bcpkix.jar"},
 			{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/app/shop.war", Inside: "WEB-INF/lib/bctls.jar",
-				Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}}},
+				FoundInFile: []string{catalogue.ArchiveTLS, "X25519MLKEM768", catalogue.ArchiveHybridFirst}}},
 		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyPartly, hostreport.AnswerSSH, hostreport.ReadyNone), Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 3.5.9", Path: "/usr/lib/libcrypto.so.3", PostQuantum: hostreport.ReadyYes, Why: "has ML-KEM"},
 			{Protocol: "TLS", What: "Bouncy Castle TLS 1.87 (bctls)", Path: "/opt/app/shop.war!WEB-INF/lib/bctls.jar", PostQuantum: hostreport.ReadyYes, Why: "offers X25519MLKEM768 first by default"},
@@ -600,7 +600,7 @@ func TestHostCryptographyFound(t *testing.T) {
 // (an SSH host key is shown under SERVER SETTINGS).
 func TestHostFindingsInTable(t *testing.T) {
 	java := hostreport.Java{Path: "/usr/lib/jvm/java-17", Version: "17.0.19",
-		Checks: []hostreport.JavaCheck{
+		Checks: []hostreport.Check{
 			{Name: "SHA-1 handshake signatures", Status: "allowed"},
 			{Name: "TLS 1.0", Status: "disabled"}}}
 	library := hostreport.Library{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/usr/lib/libcrypto.so.1.1"}
@@ -718,8 +718,8 @@ func TestHostTrustStoreDifferences(t *testing.T) {
 // known weaknesses have no table of their own. FOLLOWS SYSTEM CRYPTO
 // POLICY is shown only on a machine with a system crypto policy.
 func TestHostJavaTables(t *testing.T) {
-	checks := func(rsa string) []hostreport.JavaCheck {
-		return []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "disabled"},
+	checks := func(rsa string) []hostreport.Check {
+		return []hostreport.Check{{Name: "TLS 1.0", Status: "disabled"},
 			{Name: "RSA key exchange", Status: rsa}}
 	}
 	report := &hostreport.Report{Mode: "host", Problems: []string{}, Java: []hostreport.Java{

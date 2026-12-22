@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -73,7 +74,7 @@ func part(s *hostreport.SChannel) hostreport.PQPart {
 	for _, g := range s.Groups {
 		mlkem := false
 		for _, primitive := range g.Primitives {
-			mlkem = mlkem || strings.HasPrefix(primitive, "ML-KEM-")
+			mlkem = mlkem || catalogue.IsKEM(primitive)
 		}
 		if !mlkem {
 			continue

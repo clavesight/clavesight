@@ -64,6 +64,11 @@ type Judged struct {
 	// post-quantum cryptography. nil for a server or client.
 	Readiness *hostreport.PQReadiness `json:"readiness,omitempty"`
 
+	// Software says what each piece of a machine's software can do, as this
+	// version of Clavesight knows it. The record has only what was seen: a
+	// version, a name found in a file. nil for a server or client.
+	Software []hostreport.Ability `json:"software,omitempty"`
+
 	// RedirectScan and QUICScan judge the scans inside a server's report.
 	RedirectScan *Judged `json:"redirect_scan,omitempty"`
 	QUICScan     *Judged `json:"quic_scan,omitempty"`
@@ -129,7 +134,21 @@ func judgedHost(subjects subject.Set, report *hostreport.Report) *Judged {
 	}
 	j := judged(hostanswer.Summarise(subjects, report.PQReadiness), verdicts)
 	j.Readiness = report.PQReadiness
+	for _, finder := range subjects.Finders {
+		j.Software = append(j.Software, abilities(finder, report)...)
+	}
+	for _, s := range subjects.Hosts {
+		j.Software = append(j.Software, abilities(s, report)...)
+	}
 	return j
+}
+
+// abilities gives what a finder's or subject's software can do, if it has any.
+func abilities(source any, report *hostreport.Report) []hostreport.Ability {
+	if able, ok := source.(subject.Able); ok {
+		return able.Abilities(report)
+	}
+	return nil
 }
 
 // Write writes one document, on one line if compact is true.

@@ -3,6 +3,7 @@ package cryptopolicy
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -91,7 +92,7 @@ func describe(policy *Policy) *hostreport.CryptoPolicy {
 		described.Files = append(described.Files, policy.GnuTLSSettingsFile)
 		for _, name := range policy.GnuTLSGroups {
 			short := strings.TrimPrefix(name, "GROUP-")
-			if strings.Contains(strings.ToUpper(short), "MLKEM") {
+			if catalogue.NamesKEM(short) {
 				short = strings.ReplaceAll(short, "-", "")
 			}
 			canonical, primitives, _ := tlsreport.GroupByName(short)

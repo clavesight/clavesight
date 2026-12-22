@@ -35,7 +35,7 @@ func markJavaSettings(report *hostreport.Report, processes []running.Process, sa
 			NamedGroups: process.JavaNamedGroups, SecurityFile: process.JavaSecurityFile, SecurityReplaces: process.JavaSecurityReplaces})
 	}
 	for i := range report.Java {
-		java.ApplyRunning(&report.Java[i], runs[report.Java[i].Path], report.FIPSMode.IsYes())
+		java.MarkRunning(&report.Java[i], runs[report.Java[i].Path], report.FIPSMode.IsYes())
 	}
 }
 
@@ -54,13 +54,13 @@ func readRunningConfigs(report *hostreport.Report, processes []running.Process) 
 	}
 	sort.Strings(paths)
 	for _, path := range paths {
-		found := hostreport.RunningOpenSSLConfig{Path: path, Programs: users[path], Settings: []string{}}
+		found := hostreport.RunningOpenSSLConfig{Path: path, Programs: users[path], Settings: []string{}, DefaultSettings: []string{}}
 		sort.Strings(found.Programs)
 		// A name that is not full is not read: the folder is not known.
 		if filepath.IsAbs(path) {
 			if config, err := sysconfig.ReadNamedOpenSSLConfig(path); err == nil && config != nil {
-				found.Read, found.UsesCryptoPolicy, found.Settings = true, config.UsesCryptoPolicy, config.Settings
-				found.Restriction = config.Restriction()
+				found.Read, found.UsesCryptoPolicy = true, config.UsesCryptoPolicy
+				found.Settings, found.DefaultSettings = config.Settings, config.DefaultSettings()
 			}
 		}
 		report.RunningOpenSSLConfigs = append(report.RunningOpenSSLConfigs, found)

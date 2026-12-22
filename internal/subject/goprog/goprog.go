@@ -17,8 +17,8 @@
 // program uses crypto/tls at all is seen from its function names, which
 // are kept even in stripped programs.
 //
-// A program can still change these when it runs (its own TLS settings, or
-// the GODEBUG environment variable); the report gives the defaults.
+// The GODEBUG environment variable changes them when the program runs
+// (abilities.go). So can the program's own TLS settings, which cannot be seen.
 package goprog
 
 import (
@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -47,32 +48,11 @@ type Program struct {
 
 	DefaultGODEBUG string   // as recorded, for example "tlsmlkem=0,tls10server=1"
 	CryptoModules  []string // modules built in that look like cryptography, "path version"
-	Capabilities   []string
-	Primitives     []string
-	Checks         []Check
-}
 
-// Check is one TLS default, and whether it is a weakness.
-type Check struct {
-	Name       string   // "TLS 1.0 and 1.1 as a server"
-	Setting    string   // what decides it: "tls10server=1", or "Go 1.21 default"
-	Status     string   // "allowed" or "disabled"
-	Primitives []string // for the policy
-}
-
-// The primitives for a program's post-quantum key exchange, by default.
-const (
-	primitiveNoPQ  = "Go-TLS-no-post-quantum" // nothing post-quantum offered
-	primitiveMLKEM = "Go-TLS-ML-KEM"          // X25519MLKEM768 offered
-	// A Go 1.23 program offers the Kyber draft: the existing primitive
-	// "Kyber-draft" (non-compliant in the built-in policy) is used.
-	primitiveKyberDraft = "Kyber-draft"
-)
-
-// AllPrimitives lists the primitives only this package gives (Kyber-draft
-// comes from the TLS scan's list), for the policy coverage test.
-func AllPrimitives() []string {
-	return []string{primitiveNoPQ, primitiveMLKEM}
+	// FIPSModule is the version of Go's own FIPS 140-3 module it was built
+	// with, and BoringCrypto true for the older FIPS build.
+	FIPSModule   string
+	BoringCrypto bool
 }
 
 // minimumSize leaves out small files: the smallest Go program is over a
@@ -101,7 +81,7 @@ func Read(path string) (program Program, isGo bool) {
 
 	program = Program{
 		Path: path, GoVersion: build.GoVersion, MainModule: build.Main.Path, Version: build.Main.Version,
-		CryptoModules: []string{}, Capabilities: []string{}, Primitives: []string{}, Checks: []Check{},
+		CryptoModules: []string{},
 	}
 	settings := map[string]string{}
 	for _, setting := range build.Settings {
@@ -120,39 +100,18 @@ func Read(path string) (program Program, isGo bool) {
 	// FIPS modes: Go's own FIPS 140-3 module (Go 1.24 and later) and the
 	// older BoringCrypto build.
 	if fips := settings["GOFIPS140"]; fips != "" && fips != "off" {
-		program.Capabilities = append(program.Capabilities, "Go FIPS 140-3 module ("+fips+")")
+		program.FIPSModule = fips
 	}
 	if strings.Contains(settings["GOEXPERIMENT"], "boringcrypto") || strings.Contains(build.GoVersion, "X:boringcrypto") {
-		program.Capabilities = append(program.Capabilities, "BoringCrypto (FIPS 140-2 module)")
+		program.BoringCrypto = true
 	}
 
 	program.UsesTLS = containsText(path, []byte("crypto/tls.(*Conn)"))
-	if program.UsesTLS {
-		version, known := minorVersion(build.GoVersion)
-		godebug := parseGODEBUG(program.DefaultGODEBUG)
-		if known {
-			pq, primitive := postQuantum(version, godebug)
-			if pq != "" {
-				program.Capabilities = append(program.Capabilities, pq)
-			}
-			program.Primitives = []string{primitive}
-			program.Checks = checks(version, godebug)
-		}
-	}
 	return program, true
 }
 
-// postQuantum says what post-quantum key exchange crypto/tls offers by
-// default.
-func postQuantum(version int, godebug map[string]string) (capability, primitive string) {
-	switch {
-	case version >= 24 && godebug["tlsmlkem"] != "0":
-		return "X25519MLKEM768 key exchange by default", primitiveMLKEM
-	case version == 23 && godebug["tlskyber"] != "0":
-		return "X25519Kyber768Draft00 (pre-standard Kyber draft) by default", primitiveKyberDraft
-	}
-	return "", primitiveNoPQ
-}
+// allowed is the status of a behaviour the program has.
+const allowed = "allowed"
 
 // weakness is one older behaviour a GODEBUG setting can bring back.
 type weakness struct {
@@ -176,17 +135,17 @@ var weaknesses = []weakness{
 
 // checks works out each weakness: allowed if the program's Go version is
 // older than the fix, or its default GODEBUG brings it back.
-func checks(version int, godebug map[string]string) []Check {
-	list := []Check{}
+func checks(version int, godebug map[string]string) []hostreport.Check {
+	list := []hostreport.Check{}
 	for _, w := range weaknesses {
-		check := Check{Name: w.name, Status: "disabled", Primitives: w.primitives}
+		check := hostreport.Check{Name: w.name, Status: "disabled", Primitives: w.primitives}
 		value, set := godebug[w.key]
 		switch {
 		case version < w.fixedIn:
-			check.Status = "allowed"
+			check.Status = allowed
 			check.Setting = "Go 1." + strconv.Itoa(version) + " default"
 		case set && value == w.weakValue && (w.removedIn == 0 || version < w.removedIn):
-			check.Status = "allowed"
+			check.Status = allowed
 			check.Setting = w.key + "=" + value
 		case set:
 			check.Setting = w.key + "=" + value
@@ -196,25 +155,6 @@ func checks(version int, godebug map[string]string) []Check {
 		list = append(list, check)
 	}
 	return list
-}
-
-// minorVersion reads "go1.24.4" (or "go1.22.5 X:boringcrypto") as 24.
-func minorVersion(goVersion string) (int, bool) {
-	fields := strings.Fields(goVersion)
-	if len(fields) == 0 {
-		return 0, false
-	}
-	text, found := strings.CutPrefix(fields[0], "go1.")
-	if !found {
-		return 0, false // "devel …" and the like
-	}
-	// The digits at the start: "24.4" and "25rc1" give 24 and 25.
-	digits := 0
-	for digits < len(text) && text[digits] >= '0' && text[digits] <= '9' {
-		digits++
-	}
-	n, err := strconv.Atoi(text[:digits])
-	return n, err == nil
 }
 
 // parseGODEBUG splits "a=1,b=0".

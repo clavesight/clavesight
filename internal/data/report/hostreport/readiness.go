@@ -167,7 +167,3 @@ func (p PQPart) Title() string {
 func SoftwarePart(answer, name, version string) PQPart {
 	return PQPart{Protocol: answer, Name: name, Version: version, What: VersionText(name, version)}
 }
-
-// JudgedByFile are the libraries whose post-quantum answer comes from what
-// the file holds, so they need no version for it.
-var JudgedByFile = map[string]bool{"Mbed TLS": true, "Botan": true, "wolfSSL": true}

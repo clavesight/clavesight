@@ -66,7 +66,7 @@ func JavaLibraryItem(l JavaLibrary) string {
 // Bouncy Castle's TLS part (bctls, bctls-fips, or a bundle or shaded copy
 // that holds its TLS code): a TLS stack, counted in the TLS answer.
 func IsBouncyCastleTLS(l JavaLibrary) bool {
-	return l.Name == "Bouncy Castle" && slices.Contains(l.Capabilities, JavaBouncyCastleTLS)
+	return l.Name == "Bouncy Castle" && slices.Contains(l.FoundInFile, "TLS")
 }
 
 // GoItem names a Go program in the findings.

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
@@ -116,7 +117,7 @@ func TestBudgetAddsUp(t *testing.T) {
 	if len(found) == 0 || read > budget {
 		t.Errorf("found %d libraries, %d bytes unpacked, budget %d", len(found), read, budget)
 	}
-	if found[0].Name != bouncyCastle || found[0].Version != "1.87" {
+	if found[0].Name != catalogue.BouncyCastle || found[0].Version != "1.87" {
 		t.Errorf("first found %+v", found[0])
 	}
 }

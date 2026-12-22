@@ -11,11 +11,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
@@ -64,20 +64,9 @@ func symmetricNames(setting string, primitives func(string) []string) []hostrepo
 	return names
 }
 
-// The post-quantum key exchanges in sshd's default list, and the version
-// each joined it.
-var defaultPQKex = []struct {
-	name         string
-	major, minor int
-}{
-	{"sntrup761x25519-sha512@openssh.com", 9, 0},
-	{"sntrup761x25519-sha512", 9, 9},
-	{"mlkem768x25519-sha256", 9, 9},
-}
-
 // isPQKex says whether a key exchange name is a post-quantum one.
 func isPQKex(name string) bool {
-	return pqc.HasKEM(sshreport.KeyExchangePrimitives(name))
+	return catalogue.HasKEM(sshreport.KeyExchangePrimitives(name))
 }
 
 // kexAnswer judges a KexAlgorithms setting. version is the server's ("" if
@@ -111,9 +100,9 @@ func kexAnswer(setting, version string) (string, string) {
 				allowed = append(allowed, name)
 			}
 		}
-		for _, kex := range defaultPQKex { // wildcards
-			if matches(kex.name) && !slices.Contains(allowed, kex.name) {
-				allowed = append(allowed, kex.name)
+		for _, kex := range catalogue.OpenSSHKeyExchanges { // wildcards
+			if matches(kex.Name) && !slices.Contains(allowed, kex.Name) {
+				allowed = append(allowed, kex.Name)
 			}
 		}
 		if len(allowed) > 0 {
@@ -128,9 +117,9 @@ func kexAnswer(setting, version string) (string, string) {
 		return hostreport.ReadyUnknown, "sshd's default key exchanges apply, and its version is not known"
 	}
 	left := []string{}
-	for _, kex := range defaultPQKex {
-		if vercmp.AtLeast(version, kex.major, kex.minor) && !(operator == "-" && matches(kex.name)) {
-			left = append(left, kex.name)
+	for _, kex := range catalogue.OpenSSHKeyExchanges {
+		if kex.In(version) && !(operator == "-" && matches(kex.Name)) {
+			left = append(left, kex.Name)
 		}
 	}
 	switch {
@@ -150,7 +139,7 @@ func kexAnswer(setting, version string) (string, string) {
 // 10.0: both its 10.0 and 10.4 previews offer them by default (checked
 // with network scans).
 func windowsKexAnswer(setting, version string) (string, string) {
-	if vercmp.Before(version, 10) {
+	if vercmp.Readable(version) && !catalogue.WindowsOpenSSHIsPQ(version) {
 		return hostreport.ReadyNo, "Microsoft's OpenSSH has post-quantum key exchange only from 10.0"
 	}
 	return kexAnswer(setting, version)

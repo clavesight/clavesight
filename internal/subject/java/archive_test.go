@@ -55,7 +55,7 @@ func TestScanArchive(t *testing.T) {
 	}
 	got := []string{}
 	for _, l := range found {
-		got = append(got, l.Inside+"="+l.Name+" "+l.Version+" ["+l.IdentifiedBy+"] "+strings.Join(l.Capabilities, ","))
+		got = append(got, l.Inside+"="+l.Name+" "+l.Version+" ["+l.IdentifiedBy+"] "+strings.Join(l.FoundInFile, ","))
 	}
 	want := []string{
 		"shop.war!WEB-INF/lib/all-in-one.jar=Bouncy Castle  [class files] ",
@@ -111,10 +111,10 @@ func TestBouncyCastleTLS(t *testing.T) {
 		artifact      string
 		want          []string
 	}{
-		{"1.80", "1.80", jar("1.80", groupsWithout, defaultsClassicalFirst, false), "bctls", []string{CapabilityBCTLS}},
-		{"1.84", "1.84", jar("1.84", groupsWith, defaultsClassicalFirst, false), "bctls", []string{CapabilityBCTLS, CapabilityBCTLSHybridLater}},
-		{"1.87", "1.87", jar("1.87", groupsWith, defaultsHybridFirst, true), "bctls", []string{CapabilityBCTLS, CapabilityBCTLSHybridFirst}},
-		{"FIPS", "2.1.25", jar("2.1.25", groupsWith, defaultsClassicalFirst, false), "bctls-fips", []string{CapabilityBCTLS}},
+		{"1.80", "1.80", jar("1.80", groupsWithout, defaultsClassicalFirst, false), "bctls", []string{"TLS"}},
+		{"1.84", "1.84", jar("1.84", groupsWith, defaultsClassicalFirst, false), "bctls", []string{"TLS", "X25519MLKEM768"}},
+		{"1.87", "1.87", jar("1.87", groupsWith, defaultsHybridFirst, true), "bctls", []string{"TLS", "X25519MLKEM768", "X25519MLKEM768 first"}},
+		{"FIPS", "2.1.25", jar("2.1.25", groupsWith, defaultsClassicalFirst, false), "bctls-fips", []string{"TLS", "X25519MLKEM768"}},
 		{"not TLS", "1.87", makeZip(t, map[string][]byte{"META-INF/MANIFEST.MF": manifest("1.87")}), "bctls", []string{}},
 	}
 	for _, test := range tests {
@@ -125,8 +125,8 @@ func TestBouncyCastleTLS(t *testing.T) {
 			t.Fatalf("%s: %v %v", test.name, found, err)
 		}
 		l := found[0]
-		if l.Artifact != test.artifact || l.Version != test.version || strings.Join(l.Capabilities, "|") != strings.Join(test.want, "|") {
-			t.Errorf("%s: got %s %s %q, want %s %s %q", test.name, l.Artifact, l.Version, l.Capabilities, test.artifact, test.version, test.want)
+		if l.Artifact != test.artifact || l.Version != test.version || strings.Join(l.FoundInFile, "|") != strings.Join(test.want, "|") {
+			t.Errorf("%s: got %s %s %q, want %s %s %q", test.name, l.Artifact, l.Version, l.FoundInFile, test.artifact, test.version, test.want)
 		}
 	}
 }

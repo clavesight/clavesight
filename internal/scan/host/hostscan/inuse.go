@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
+	"github.com/clavesight/clavesight/internal/subject/libraries"
 )
 
 // collectRunning reads the running programs. It returns nil if they could
@@ -167,7 +168,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		// is read where that is still possible.
 		if readFrom := copies[path]; readFrom != "" {
 			if found, ok, err := libfiles.IdentifyRunning(path, readFrom); err == nil && ok {
-				old.Name, old.Version, old.Capabilities = found.Name, found.Version, found.Capabilities
+				old.Name, old.Version, old.LibraryEvidence = found.Name, found.Version, libraries.EvidenceOf(found)
 			}
 		}
 		info.Replaced = append(info.Replaced, old)
@@ -212,7 +213,7 @@ func markGoSettings(report *hostreport.Report, processes []running.Process, same
 		for _, path := range append([]string{g.Path}, g.OtherPaths...) {
 			environments = append(environments, byProgram[same(path)]...)
 		}
-		goprog.ApplyRunning(g, environments)
+		goprog.MarkRunning(g, environments)
 	}
 }
 
@@ -238,19 +239,17 @@ func markGoUnchecked(report *hostreport.Report, result *running.Result, goos str
 		}
 		switch {
 		case goos != "linux" && goos != "windows" && goos != "freebsd":
-			g.RunningUnchecked = "clavesight does not read it on this system"
+			g.RunningUnchecked = hostreport.UncheckedSystem
 		case result == nil:
-			g.RunningUnchecked = "running programs could not be listed"
+			g.RunningUnchecked = hostreport.UncheckedNoList
 		case containers.Top(g.Path) != "":
-			g.RunningUnchecked = "copies in containers are not looked at"
-		case !report.Machine.Administrator.IsYes() && goos == "windows":
-			g.RunningUnchecked = "the scan was not run as administrator"
+			g.RunningUnchecked = hostreport.UncheckedContainer
 		case !report.Machine.Administrator.IsYes():
-			g.RunningUnchecked = "the scan was not run as root"
+			g.RunningUnchecked = hostreport.UncheckedRights
 		case result.Hidden > 0 || slices.ContainsFunc(result.Refused,
 			func(name string) bool { return strings.EqualFold(name, filepath.Base(g.Path)) }) || slices.ContainsFunc(append([]string{g.Path}, g.OtherPaths...),
 			func(path string) bool { return unread[samePath(path)] }):
-			g.RunningUnchecked = "some running programs could not be read"
+			g.RunningUnchecked = hostreport.UncheckedUnread
 		}
 	}
 }

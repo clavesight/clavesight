@@ -31,11 +31,13 @@ func TestRecogniseCountsDamagedArchives(t *testing.T) {
 // sample is two libraries in one archive and Bouncy Castle's TLS part in
 // another.
 func sample() *hostreport.Report {
-	return &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
-		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcprov.jar", Capabilities: []string{"ML-KEM"}},
-		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.87", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcpkix.jar", Capabilities: []string{}},
-		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/tls.jar", Capabilities: []string{hostreport.JavaBouncyCastleTLS, hostreport.JavaBCTLSHybridFirst}},
+	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
+		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcprov.jar", FoundInFile: []string{"ML-KEM"}},
+		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.87", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcpkix.jar", FoundInFile: []string{}},
+		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/tls.jar", FoundInFile: []string{"TLS", "X25519MLKEM768", "X25519MLKEM768 first"}},
 	}}
+	java.LibraryFinder{}.AnswerEntries(report)
+	return report
 }
 
 // TestOwnership checks the package manager is asked once for an archive,

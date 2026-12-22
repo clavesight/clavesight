@@ -9,6 +9,7 @@ import "strconv"
 // part.
 const (
 	PartLibrary       = "library"        // Library.Path
+	PartWindowsCrypto = "windows_crypto" // the machine has one
 	PartDiskVolume    = "disk_volume"    // EncryptedVolume.Device
 	PartDiskUnlock    = "disk_unlock"    // DiskUnlockItem
 	PartJava          = "java"           // Java.Path

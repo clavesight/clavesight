@@ -41,8 +41,7 @@ func (Finder) Collect(report *hostreport.Report, root string, work subject.Works
 			Description:     f.Description,
 			NoTLS:           f.NoTLS,
 			FoundBy:         "library folder",
-			Capabilities:    f.Capabilities,
-			Primitives:      f.Primitives,
+			LibraryEvidence: EvidenceOf(f),
 			ProviderFolder:  f.ModulesDir,
 			FollowsFIPSMode: f.FollowsFIPSMode,
 		})
@@ -125,7 +124,7 @@ func readOpenSSLConfigs(report *hostreport.Report, root string, openSSL openSSLF
 		report.OpenSSLConfigs = append(report.OpenSSLConfigs, hostreport.OpenSSLConfig{
 			Path: config.Path, Libraries: users[folder], UsesCryptoPolicy: config.UsesCryptoPolicy,
 			Includes: config.Includes, Providers: config.Providers, AutomaticProviders: automatic,
-			Settings: config.Settings, Restriction: config.Restriction(),
+			Settings: config.Settings, DefaultSettings: config.DefaultSettings(),
 		})
 	}
 }

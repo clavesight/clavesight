@@ -589,6 +589,61 @@
       ],
       "type": "object"
     },
+    "hostreport.Ability": {
+      "description": "What one piece of a machine's software can do.",
+      "properties": {
+        "capabilities": {
+          "description": "Notable things it can do, such as \"ML-KEM\".",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "description": "For each known weakness, whether the settings refuse it.",
+          "items": {
+            "$ref": "#/$defs/hostreport.Check"
+          },
+          "type": "array"
+        },
+        "item": {
+          "description": "Which one, with the words the verdicts use: its path, in most cases.",
+          "type": "string"
+        },
+        "name": {
+          "description": "What it is called.",
+          "type": "string"
+        },
+        "note": {
+          "description": "Why something you might expect is missing.",
+          "type": "string"
+        },
+        "part": {
+          "description": "The kind of software, with the word the verdicts use, such as \"library\".",
+          "type": "string"
+        },
+        "primitives": {
+          "description": "The building blocks this uses, by the names a policy judges.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "description": "Its version, where known.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "capabilities",
+        "checks",
+        "item",
+        "name",
+        "part",
+        "primitives"
+      ],
+      "type": "object"
+    },
     "hostreport.Algorithm": {
       "description": "An algorithm named in a setting.",
       "properties": {
@@ -980,6 +1035,46 @@
         "config",
         "ports",
         "service"
+      ],
+      "type": "object"
+    },
+    "hostreport.Check": {
+      "description": "Whether a Java or a Go program refuses a known weakness.",
+      "properties": {
+        "detail": {
+          "description": "More about it, in words.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The weakness.",
+          "type": "string"
+        },
+        "primitives": {
+          "description": "The building blocks this uses, by the names a policy judges.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "setting": {
+          "description": "The setting the answer comes from.",
+          "type": "string"
+        },
+        "status": {
+          "description": "The result.",
+          "examples": [
+            "disabled",
+            "partly disabled",
+            "allowed"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "primitives",
+        "setting",
+        "status"
       ],
       "type": "object"
     },
@@ -1480,57 +1575,12 @@
       ],
       "type": "object"
     },
-    "hostreport.GoCheck": {
-      "description": "Whether a Go program allows a weakness.",
-      "properties": {
-        "name": {
-          "description": "The weakness.",
-          "type": "string"
-        },
-        "primitives": {
-          "description": "The building blocks this uses, by the names a policy judges.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "setting": {
-          "description": "The source of the status.",
-          "type": "string"
-        },
-        "status": {
-          "description": "The result.",
-          "examples": [
-            "allowed",
-            "disabled"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "primitives",
-        "setting",
-        "status"
-      ],
-      "type": "object"
-    },
     "hostreport.GoProgram": {
       "description": "A Go program.",
       "properties": {
-        "capabilities": {
-          "description": "Notable things it can do, such as \"ML-KEM\".",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "checks": {
-          "description": "For each known weakness, whether the settings refuse it.",
-          "items": {
-            "$ref": "#/$defs/hostreport.GoCheck"
-          },
-          "type": "array"
+        "boring_crypto": {
+          "description": "Whether it was built with BoringCrypto, the older FIPS module.",
+          "type": "boolean"
         },
         "crypto_modules": {
           "description": "Cryptography modules built in.",
@@ -1541,6 +1591,10 @@
         },
         "default_godebug": {
           "description": "The default GODEBUG settings built in, which can bring back older behaviour.",
+          "type": "string"
+        },
+        "fips_module": {
+          "description": "The version of Go's FIPS 140-3 module it was built with.",
           "type": "string"
         },
         "go_version": {
@@ -1573,23 +1627,27 @@
           "description": "The program.",
           "type": "string"
         },
-        "primitives": {
-          "description": "The building blocks this uses, by the names a policy judges.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
         "running_godebug": {
-          "description": "The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs, so the capabilities, primitives and checks are what it does when run so. Only set when the scan was able to read them.",
+          "description": "The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs. Empty where the scan could not read them.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "running_godebug_unchecked": {
-          "description": "Why the GODEBUG setting of a running copy of the program may have been missed, so that what is said about it may not be what that copy does. Absent if every copy was looked at.",
+          "description": "Why the GODEBUG setting of a running copy of the program may have been missed; absent if every copy was looked at.",
+          "examples": [
+            "not-supported",
+            "not-listed",
+            "container",
+            "not-administrator",
+            "not-readable"
+          ],
           "type": "string"
+        },
+        "running_without_godebug": {
+          "description": "Whether a running copy had no GODEBUG setting, so that the defaults apply to it.",
+          "type": "boolean"
         },
         "uses_crypto_tls": {
           "description": "Whether Go's TLS package is built in.",
@@ -1601,14 +1659,14 @@
         }
       },
       "required": [
-        "capabilities",
-        "checks",
+        "boring_crypto",
         "crypto_modules",
         "go_version",
         "other_paths",
         "package",
         "path",
-        "primitives",
+        "running_godebug",
+        "running_without_godebug",
         "uses_crypto_tls"
       ],
       "type": "object"
@@ -1711,28 +1769,10 @@
     "hostreport.Java": {
       "description": "A Java installation.",
       "properties": {
-        "capabilities": {
-          "description": "Notable things it can do, such as \"ML-KEM\".",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "capabilities_note": {
-          "description": "A sentence saying why some capabilities are missing.",
-          "type": "string"
-        },
         "certpath_disabled_algorithms": {
           "description": "The setting that refuses algorithms in certificates.",
           "items": {
             "type": "string"
-          },
-          "type": "array"
-        },
-        "checks": {
-          "description": "For each known weakness, whether the settings refuse it.",
-          "items": {
-            "$ref": "#/$defs/hostreport.JavaCheck"
           },
           "type": "array"
         },
@@ -1757,6 +1797,13 @@
           ],
           "type": "string"
         },
+        "hybrid_group_in_files": {
+          "description": "Whether the key exchange group X25519MLKEM768 is in its own TLS code; null if its files could not tell.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "image_type": {
           "description": "A JDK, with development tools, or a JRE.",
           "examples": [
@@ -1767,6 +1814,10 @@
         },
         "not_from_package": {
           "description": "True when Clavesight could list packages and none owns this, so system updates do not reach it.",
+          "type": "boolean"
+        },
+        "nss_fips_only": {
+          "description": "True for Red Hat's Java in FIPS mode, which has only the algorithms of the NSS FIPS module.",
           "type": "boolean"
         },
         "package": {
@@ -1784,17 +1835,10 @@
           "description": "The installation folder.",
           "type": "string"
         },
-        "primitives": {
-          "description": "The building blocks this uses, by the names a policy judges.",
+        "running": {
+          "description": "The programs that were running on this Java with options that change its TLS settings.",
           "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "running_settings": {
-          "description": "What running programs on this Java were started with that switches ML-KEM off or allows what its files refuse.",
-          "items": {
-            "type": "string"
+            "$ref": "#/$defs/hostreport.JavaRun"
           },
           "type": "array"
         },
@@ -1841,61 +1885,21 @@
         }
       },
       "required": [
-        "capabilities",
         "certpath_disabled_algorithms",
-        "checks",
         "follows_crypto_policy",
         "found_by",
+        "hybrid_group_in_files",
         "image_type",
         "not_from_package",
+        "nss_fips_only",
         "package",
         "path",
-        "primitives",
+        "running",
         "security_providers",
         "settings_files",
         "tls_disabled_algorithms",
         "vendor",
         "version"
-      ],
-      "type": "object"
-    },
-    "hostreport.JavaCheck": {
-      "description": "Whether Java's settings refuse a weakness.",
-      "properties": {
-        "detail": {
-          "description": "More about it, in words.",
-          "type": "string"
-        },
-        "name": {
-          "description": "The weakness.",
-          "type": "string"
-        },
-        "primitives": {
-          "description": "The building blocks this uses, by the names a policy judges.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "setting": {
-          "description": "The setting Clavesight checked.",
-          "type": "string"
-        },
-        "status": {
-          "description": "The result.",
-          "examples": [
-            "disabled",
-            "partly disabled",
-            "allowed"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "primitives",
-        "setting",
-        "status"
       ],
       "type": "object"
     },
@@ -1910,8 +1914,8 @@
           "description": "The name of its archive or artifact.",
           "type": "string"
         },
-        "capabilities": {
-          "description": "Notable things it can do, such as \"ML-KEM\".",
+        "found_in_file": {
+          "description": "What its classes hold that decides what it can do: \"TLS\" for Bouncy Castle's TLS part, the post-quantum algorithms, and the key exchange group X25519MLKEM768, with \"first\" where it is offered first.",
           "items": {
             "type": "string"
           },
@@ -1966,7 +1970,7 @@
       },
       "required": [
         "archive",
-        "capabilities",
+        "found_in_file",
         "identified_by",
         "name",
         "package"
@@ -2009,6 +2013,57 @@
         "name_from",
         "ports",
         "processes"
+      ],
+      "type": "object"
+    },
+    "hostreport.JavaRun": {
+      "description": "Options a running Java program was started with.",
+      "properties": {
+        "certpath_disabled_algorithms": {
+          "description": "The setting that refuses algorithms in certificates, as in force for this program; empty unless the file was read.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "named_groups": {
+          "description": "The key exchange groups it was told to use (-Djdk.tls.namedGroups).",
+          "type": "string"
+        },
+        "program": {
+          "description": "The program.",
+          "type": "string"
+        },
+        "security_file": {
+          "description": "The settings file it was told to read (-Djava.security.properties).",
+          "type": "string"
+        },
+        "security_file_replaces": {
+          "description": "Whether that file takes the place of Java's own settings, rather than adding to them.",
+          "type": "boolean"
+        },
+        "security_file_status": {
+          "description": "What came of that file; absent without one.",
+          "examples": [
+            "read",
+            "not read",
+            "ignored"
+          ],
+          "type": "string"
+        },
+        "tls_disabled_algorithms": {
+          "description": "The setting that refuses algorithms for TLS, as in force for this program; empty unless the file was read.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "certpath_disabled_algorithms",
+        "program",
+        "security_file_replaces",
+        "tls_disabled_algorithms"
       ],
       "type": "object"
     },
@@ -2205,8 +2260,8 @@
     "hostreport.Library": {
       "description": "A cryptography library.",
       "properties": {
-        "capabilities": {
-          "description": "Notable things it can do, such as \"ML-KEM\".",
+        "built_with": {
+          "description": "What the file says it was built with, or by, such as \"ring 0.17.14\" for a Rust program.",
           "items": {
             "type": "string"
           },
@@ -2229,8 +2284,22 @@
           ],
           "type": "string"
         },
+        "found_in_file": {
+          "description": "Those of them that were there.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "linked_by": {
           "description": "The programs and modules that use this file, as their own files say.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "looked_for": {
+          "description": "The algorithms whose names Clavesight looked for in the file, as only the file tells whether it was built with them.",
           "items": {
             "type": "string"
           },
@@ -2270,13 +2339,6 @@
           "description": "Where the library file is.",
           "type": "string"
         },
-        "primitives": {
-          "description": "The building blocks this uses, by the names a policy judges.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
         "provider_folder": {
           "description": "Where this OpenSSL loads its providers from.",
           "type": "string"
@@ -2291,16 +2353,17 @@
         }
       },
       "required": [
-        "capabilities",
+        "built_with",
         "follows_fips_mode",
         "found_by",
+        "found_in_file",
         "linked_by",
+        "looked_for",
         "name",
         "no_tls",
         "not_from_package",
         "other_paths",
         "package",
-        "primitives",
         "tls_unused"
       ],
       "type": "object"
@@ -2572,6 +2635,13 @@
           },
           "type": "array"
         },
+        "default_settings": {
+          "description": "Those of the settings that OpenSSL applies to every TLS connection.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "includes": {
           "description": "The files it includes.",
           "items": {
@@ -2597,10 +2667,6 @@
           },
           "type": "array"
         },
-        "restriction": {
-          "description": "Why the settings it applies to every connection leave no post-quantum key exchange; absent if they do not.",
-          "type": "string"
-        },
         "settings": {
           "description": "TLS settings made in the file itself.",
           "items": {
@@ -2615,6 +2681,7 @@
       },
       "required": [
         "automatic_providers",
+        "default_settings",
         "includes",
         "libraries",
         "path",
@@ -2890,8 +2957,22 @@
     "hostreport.ReplacedLibrary": {
       "description": "A library replaced on disk but still running.",
       "properties": {
-        "capabilities": {
-          "description": "Notable things it can do, such as \"ML-KEM\".",
+        "built_with": {
+          "description": "What the file says it was built with, or by, such as \"ring 0.17.14\" for a Rust program.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "found_in_file": {
+          "description": "Those of them that were there.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "looked_for": {
+          "description": "The algorithms whose names Clavesight looked for in the file, as only the file tells whether it was built with them.",
           "items": {
             "type": "string"
           },
@@ -2939,7 +3020,9 @@
         }
       },
       "required": [
-        "capabilities",
+        "built_with",
+        "found_in_file",
+        "looked_for",
         "path",
         "ports",
         "programs",
@@ -3371,6 +3454,13 @@
     "hostreport.RunningOpenSSLConfig": {
       "description": "A configuration file named by the OPENSSL_CONF of running programs.",
       "properties": {
+        "default_settings": {
+          "description": "Those of the settings that OpenSSL applies to every TLS connection.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "path": {
           "description": "The file.",
           "type": "string"
@@ -3386,10 +3476,6 @@
           "description": "Whether the file could be read.",
           "type": "boolean"
         },
-        "restriction": {
-          "description": "Why TLS in these programs can use no post-quantum key exchange; absent if the file does not rule it out.",
-          "type": "string"
-        },
         "settings": {
           "description": "The TLS settings written in the file.",
           "items": {
@@ -3403,6 +3489,7 @@
         }
       },
       "required": [
+        "default_settings",
         "path",
         "programs",
         "read",
@@ -4970,13 +5057,6 @@
     "hostreport.WindowsCrypto": {
       "description": "Windows' cryptography files and algorithms.",
       "properties": {
-        "capabilities": {
-          "description": "Notable things it can do, such as \"ML-KEM\".",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
         "cng_algorithms": {
           "description": "The public-key algorithms CNG offers.",
           "items": {
@@ -4993,7 +5073,6 @@
         }
       },
       "required": [
-        "capabilities",
         "cng_algorithms",
         "system_files"
       ],
@@ -5532,6 +5611,13 @@
         "redirect_scan": {
           "$ref": "#/$defs/jsonreport.Judged",
           "description": "The same for the redirect scan inside the report."
+        },
+        "software": {
+          "description": "What each library, Java, Go program and so on of a machine can do, worked out from what the report says was seen of it.",
+          "items": {
+            "$ref": "#/$defs/hostreport.Ability"
+          },
+          "type": "array"
         },
         "summary": {
           "$ref": "#/$defs/judgement.Summary",

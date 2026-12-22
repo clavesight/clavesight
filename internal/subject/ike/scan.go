@@ -44,9 +44,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
@@ -220,7 +220,7 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 func acceptsMLKEM(report *ikereport.Report) bool {
 	for _, list := range [][]ikereport.AlgorithmReport{report.KeyExchange, report.PostQuantumKeyExchange} {
 		for _, algorithm := range list {
-			if pqc.HasKEM(algorithm.Primitives) {
+			if catalogue.HasKEM(algorithm.Primitives) {
 				return true
 			}
 		}
@@ -232,7 +232,7 @@ func acceptsMLKEM(report *ikereport.Report) bool {
 // into Diffie-Hellman groups and ML-KEM.
 func classicalFirst(supportedGroups []uint16) (classical, mlkem []uint16) {
 	for _, group := range groupsByID(supportedGroups) {
-		if pqc.HasKEM(group.Primitives) {
+		if catalogue.HasKEM(group.Primitives) {
 			mlkem = append(mlkem, group.ID)
 		} else {
 			classical = append(classical, group.ID)

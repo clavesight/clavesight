@@ -38,6 +38,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 )
 
 // maxArchiveDepth is how many archives inside archives are opened: an EAR
@@ -66,7 +68,8 @@ type ArchiveLibrary struct {
 	Inside  string
 
 	IdentifiedBy string // "pom.properties", "manifest", "file name" or "class files (shaded)"
-	Capabilities []string
+	// FoundInFile is what its class files hold (hostreport.JavaLibrary).
+	FoundInFile []string
 }
 
 // javaLibrary is one entry of the table of libraries looked for.
@@ -91,11 +94,7 @@ type javaLibrary struct {
 }
 
 // pqCapabilities are the post-quantum class name markers.
-var pqCapabilities = map[string]string{"mlkem": "ML-KEM", "mldsa": "ML-DSA", "slhdsa": "SLH-DSA"}
-
-// bouncyCastle is Bouncy Castle's name in the table, for the checks
-// that apply to it alone (bctls.go).
-const bouncyCastle = "Bouncy Castle"
+var pqCapabilities = map[string]string{"mlkem": catalogue.MLKEM, "mldsa": catalogue.MLDSA, "slhdsa": catalogue.SLHDSA}
 
 // javaLibraries is the table, checked against the real jars from Maven
 // Central (December 2026) where marked.
@@ -103,7 +102,7 @@ var javaLibraries = []javaLibrary{
 	// Bouncy Castle: bcprov (the provider), bctls (TLS), bcpkix, bcutil,
 	// bc-fips (the FIPS edition, "bcfips"). Checked: bcprov-jdk18on 1.87,
 	// bctls-jdk18on 1.87, bcprov-jdk15on 1.70, bc-fips 2.1.3.
-	{name: bouncyCastle, groups: []string{"org.bouncycastle"},
+	{name: catalogue.BouncyCastle, groups: []string{"org.bouncycastle"},
 		bundles: []string{"bcprov", "bctls", "bcpkix", "bcutil", "bcfips", "bctls-fips", "bcpkix-fips", "bcpg", "bcmail", "bcjmail"},
 		files: []string{"bcprov-*.jar", "bctls-*.jar", "bcpkix-*.jar", "bcutil-*.jar", "bc-fips-*.jar", "bctls-fips-*.jar", "bcpkix-fips-*.jar",
 			"bcmail-*.jar", "bcjmail-*.jar", "bcpg-*.jar"},
@@ -250,18 +249,18 @@ func identify(facts archiveFacts, archivePath, inside, fileName string) []Archiv
 			continue
 		}
 
-		result.Capabilities = []string{}
+		result.FoundInFile = []string{}
 		for _, marker := range []string{"mlkem", "mldsa", "slhdsa"} {
 			if facts.capabilities[marker] && library.capabilities[marker] != "" {
-				result.Capabilities = append(result.Capabilities, library.capabilities[marker])
+				result.FoundInFile = append(result.FoundInFile, library.capabilities[marker])
 			}
 		}
-		if library.name == bouncyCastle {
+		if library.name == catalogue.BouncyCastle {
 			// The FIPS edition's manifest says "bctls", like the other.
 			if result.Artifact == "bctls" && isBCTLSFIPS(result.Artifact, result.Version) {
 				result.Artifact = "bctls-fips"
 			}
-			result.Capabilities = append(result.Capabilities, bcTLSCapabilities(facts.bcTLS, strings.Contains(result.Artifact, "fips"))...)
+			result.FoundInFile = append(result.FoundInFile, facts.bcTLS.found()...)
 		}
 		found = append(found, result)
 	}

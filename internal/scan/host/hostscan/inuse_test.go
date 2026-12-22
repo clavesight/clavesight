@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/goprog"
 )
 
 func TestMarkUse(t *testing.T) {
@@ -185,7 +186,7 @@ func TestPortsAreRecordedForEachProgram(t *testing.T) {
 // running, or that has no setting, is as its file says.
 func TestRunningGODEBUG(t *testing.T) {
 	built := func(path string) hostreport.GoProgram {
-		return hostreport.GoProgram{Path: path, GoVersion: "go1.25.3", UsesTLS: true, DefaultGODEBUG: "tlsmlkem=0", Primitives: []string{"Go-TLS-no-post-quantum"}}
+		return hostreport.GoProgram{Path: path, GoVersion: "go1.25.3", UsesTLS: true, DefaultGODEBUG: "tlsmlkem=0"}
 	}
 	report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{built("/usr/bin/on"), built("/usr/bin/plain"), built("/usr/bin/stopped")}}
 	markGoSettings(report, []running.Process{
@@ -193,6 +194,7 @@ func TestRunningGODEBUG(t *testing.T) {
 		{Program: "/usr/bin/plain"},
 		{Program: "/usr/bin/other", GODEBUG: "tlsmlkem=1"},
 	}, func(path string) string { return path })
+	goprog.Finder{}.AnswerEntries(report)
 	if got := report.GoPrograms[0].Primitives; got[0] != "Go-TLS-ML-KEM" || report.GoPrograms[0].RunningGODEBUG[0] != "tlsmlkem=1" {
 		t.Errorf("the program run with a setting: %v %v", got, report.GoPrograms[0].RunningGODEBUG)
 	}
@@ -217,15 +219,15 @@ func TestGoUnchecked(t *testing.T) {
 		want   string
 	}{
 		{"everything seen", all, "linux", scalar.Yes, "/usr/bin/tool", ""},
-		{"not root", all, "linux", scalar.No, "/usr/bin/tool", "the scan was not run as root"},
-		{"hidden processes", &running.Result{Hidden: 1}, "linux", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
-		{"refused by name", &running.Result{Protected: 1, Refused: []string{"Tool"}}, "windows", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
+		{"not root", all, "linux", scalar.No, "/usr/bin/tool", hostreport.UncheckedRights},
+		{"hidden processes", &running.Result{Hidden: 1}, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
+		{"refused by name", &running.Result{Protected: 1, Refused: []string{"Tool"}}, "windows", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
 		{"another program refused", &running.Result{Protected: 1, Refused: []string{"lsass.exe"}}, "windows", scalar.Yes, "/usr/bin/tool", ""},
-		{"environment unread", unreadable, "linux", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
-		{"no process list", nil, "linux", scalar.Yes, "/usr/bin/tool", "running programs could not be listed"},
-		{"not administrator", all, "windows", scalar.No, "/usr/bin/tool", "the scan was not run as administrator"},
+		{"environment unread", unreadable, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
+		{"no process list", nil, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedNoList},
+		{"not administrator", all, "windows", scalar.No, "/usr/bin/tool", hostreport.UncheckedRights},
 		{"FreeBSD, everything seen", all, "freebsd", scalar.Yes, "/usr/bin/tool", ""},
-		{"another system", all, "darwin", scalar.Yes, "/usr/bin/tool", "clavesight does not read it on this system"},
+		{"another system", all, "darwin", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedSystem},
 	}
 	for _, c := range cases {
 		report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{

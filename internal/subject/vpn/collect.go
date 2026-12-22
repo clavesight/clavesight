@@ -35,9 +35,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/subject/vpn/vpnconfig"
+	"github.com/clavesight/clavesight/internal/util/vercmp"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
@@ -139,9 +141,9 @@ func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer
 		return hostreport.ReadyNo, "no proposals set, so " + c.Software + "'s default ones apply, which have no ML-KEM"
 	case c.Software == "Libreswan" && fips && offers:
 		return hostreport.ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but in FIPS mode Libreswan refuses ML-KEM and does not load the connection"
-	case isLibreswan && offers && versionBelow(libreswan, 5, 4, 0):
-		return hostreport.ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " has no ML-KEM (it came in 5.4), so it does not load the connection"
-	case isLibreswan && requires && needsAdditional && versionBelow(libreswan, 5, 4, 2):
+	case isLibreswan && offers && !hasMLKEM(c.Software, libreswan):
+		return hostreport.ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " has no ML-KEM (it came in " + catalogue.Since(c.Software, catalogue.MLKEM) + "), so it does not load the connection"
+	case isLibreswan && requires && needsAdditional && vercmp.Before(libreswan, 5, 4, 2):
 		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " lets a peer skip the additional key exchange (CVE-2026-115846, fixed in 5.4.2)"
 	case requires && c.AddsDefault:
 		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " in its own proposals, but strongSwan adds its default ones (without ML-KEM) because the `ike=` list does not end with \"!\""
@@ -182,21 +184,6 @@ func answerWireGuard(entry *hostreport.WireGuardTunnel) {
 	default:
 		entry.PostQuantum, entry.Why = hostreport.ReadyNo, "no pre-shared key on "+strconv.Itoa(without)+" of "+wording.Count(entry.Peers, "peer")+": X25519 alone protects their traffic"
 	}
-}
-
-// versionBelow says whether a version ("5.4.1") is older than the one
-// given by its three numbers.
-func versionBelow(version string, major, minor, patch int) bool {
-	numbers := [3]int{}
-	for i, part := range strings.SplitN(version, ".", 3) {
-		numbers[i], _ = strconv.Atoi(part)
-	}
-	for i, want := range [3]int{major, minor, patch} {
-		if numbers[i] != want {
-			return numbers[i] < want
-		}
-	}
-	return false
 }
 
 // vpnParts are the "VPN" parts of the readiness summary.

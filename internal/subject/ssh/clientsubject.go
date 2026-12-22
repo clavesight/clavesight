@@ -10,10 +10,10 @@ import (
 	"io"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -74,7 +74,7 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ssh := report.SSH
 	names, classicalAccepted := []string{}, false
 	for _, kex := range ssh.KeyExchange {
-		if pqc.HasKEM(kex.Primitives) {
+		if catalogue.HasKEM(kex.Primitives) {
 			names = append(names, kex.Name)
 		} else {
 			classicalAccepted = true
@@ -82,7 +82,7 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	}
 	post, classicalSig := false, false
 	for _, algorithm := range ssh.HostKeyAlgorithms {
-		if subject.IsPostQuantumSignature(algorithm.Primitives) {
+		if catalogue.HasSignature(algorithm.Primitives) {
 			post = true
 		} else {
 			classicalSig = true

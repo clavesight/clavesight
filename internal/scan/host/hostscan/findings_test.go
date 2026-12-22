@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
-	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -53,10 +53,11 @@ func TestClassifyOpenSSH(t *testing.T) {
 // that its other parts, which hold no algorithms, are left unjudged.
 func TestClassifyBouncyCastle(t *testing.T) {
 	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
-		{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcprov-jdk18on", Version: "1.80", Archive: "/a.jar", Capabilities: []string{"ML-KEM", "ML-DSA"}},
-		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/soapui/lib/bcprov-jdk15on-1.64.jar", Capabilities: []string{}},
+		{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcprov-jdk18on", Version: "1.80", Archive: "/a.jar", FoundInFile: []string{"ML-KEM", "ML-DSA"}},
+		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/soapui/lib/bcprov-jdk15on-1.64.jar", FoundInFile: []string{}},
 		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.80", Archive: "/c.jar"},
 	}}
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	want := []string{policy.Recommended, policy.NonCompliant, ""}
@@ -79,11 +80,11 @@ func TestClassifyBouncyCastle(t *testing.T) {
 func TestBouncyCastleTLSPart(t *testing.T) {
 	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
 		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bctls.jar",
-			Capabilities: []string{"ML-KEM", java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}},
-		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.84", Archive: "/b.jar", Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridLater}},
-		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.80", Archive: "/c.jar", Capabilities: []string{java.CapabilityBCTLS}},
-		{Name: "Bouncy Castle", Artifact: "bctls-fips", Version: "2.1.25", Archive: "/d.jar", Capabilities: []string{java.CapabilityBCTLS}},
-		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", Capabilities: []string{"ML-KEM"}},
+			FoundInFile: []string{"ML-KEM", catalogue.ArchiveTLS, "X25519MLKEM768", catalogue.ArchiveHybridFirst}},
+		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.84", Archive: "/b.jar", FoundInFile: []string{catalogue.ArchiveTLS, "X25519MLKEM768"}},
+		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.80", Archive: "/c.jar", FoundInFile: []string{catalogue.ArchiveTLS}},
+		{Name: "Bouncy Castle", Artifact: "bctls-fips", Version: "2.1.25", Archive: "/d.jar", FoundInFile: []string{catalogue.ArchiveTLS}},
+		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/e.jar", FoundInFile: []string{"ML-KEM"}},
 	}}
 	report.PQReadiness = readiness.Assess(list.All(), report)
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)

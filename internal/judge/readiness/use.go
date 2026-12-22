@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -78,10 +79,10 @@ func replacedParts(subjects subject.Set, replaced []hostreport.ReplacedLibrary) 
 				Use: hostreport.UseRunning, Name: name}
 			use := hostreport.FileUse{Programs: was.Programs, Ports: was.Ports, UDPPorts: was.UDPPorts, ProgramPorts: was.ProgramPorts}
 			part.SetUsers(use)
-			if was.Name != "" && (was.Version != "" || hostreport.JudgedByFile[was.Name]) {
+			if was.Name != "" && (was.Version != "" || catalogue.ByFile(was.Name)) {
 				part.Name, part.Version = was.Name, was.Version
 				part.What = "old " + hostreport.VersionText(was.Name, was.Version) + " still running"
-				if slices.Contains(was.Capabilities, "ML-KEM") {
+				if slices.Contains(was.Capabilities, catalogue.MLKEM) {
 					part.Ready("the running copy (read from the programs' memory) supports ML-KEM, but its file was replaced: restart the programs using it")
 				} else {
 					// The fix is a restart, with nothing to install.

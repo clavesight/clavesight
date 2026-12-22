@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 
@@ -35,9 +34,12 @@ type Found struct {
 	// Description says why.
 	NoTLS bool
 
-	// Capabilities and Primitives: see details in registry.go.
-	Capabilities []string
-	Primitives   []string
+	// What was seen in the file that the version does not tell: the
+	// algorithms looked for and those that were there (marks), and what the
+	// file was built with. Package catalogue says what follows from it.
+	LookedFor   []string
+	FoundInFile []string
+	BuiltWith   []string
 
 	// For OpenSSL only: where it keeps its configuration (OPENSSLDIR,
 	// for example "/etc/pki/tls", holding openssl.cnf) and its provider
@@ -227,7 +229,7 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 	if library.Name == "NSS" && result.Version != "" && !nssVersionAgrees(result.Version, contents) {
 		result.Version = ""
 	}
-	result.Capabilities, result.Primitives = details(result.Name, result.Version, contents)
+	result.lookFor(contents)
 
 	if library.Name == "OpenSSL" {
 		if match := openSSLDirText.FindSubmatch(contents); match != nil {
@@ -244,7 +246,6 @@ func readLibraryFrom(path, readFrom string, library libraryInfo) (result Found, 
 	}
 	if lacksLibssl(path) {
 		result.Description, result.NoTLS = WithoutLibssl, true
-		result.Capabilities = slices.DeleteFunc(result.Capabilities, func(c string) bool { return c == "TLS 1.3" })
 	}
 	return result, true, nil
 }
@@ -292,10 +293,7 @@ func findProviders(folder string, seen map[string]bool) (found []Found, problems
 		if !known {
 			name = "OpenSSL provider (" + entry.Name() + ")"
 		}
-		provider := Found{Name: name, Path: path, Capabilities: []string{}, Primitives: []string{}}
-		if entry.Name() == "oqsprovider.so" {
-			provider.Capabilities = []string{"ML-KEM", "ML-DSA"} // through liboqs
-		}
+		provider := Found{Name: name, Path: path}
 		if match := providerText.Find(contents); match != nil {
 			provider.Description = strings.TrimSpace(string(match)) // "Red Hat Enterprise Linux 9 - OpenSSL FIPS Provider"
 		}

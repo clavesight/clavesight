@@ -64,6 +64,7 @@ var (
 		meets[subject.Referring]("Referring"),
 		meets[subject.Rooting]("Rooting"),
 		meets[subject.Answering]("Answering"),
+		meets[subject.Able]("Able"),
 	}
 	finderOptions = []offers{
 		meets[subject.Placed]("Placed"),
@@ -85,6 +86,8 @@ var (
 		meets[subject.Unanswered]("Unanswered"),
 		meets[subject.Referring]("Referring"),
 		meets[subject.Replacing]("Replacing"),
+		meets[subject.Answering]("Answering"),
+		meets[subject.Able]("Able"),
 	}
 )
 
@@ -123,16 +126,16 @@ var offered = map[string]map[string][]string{
 		"services":             {"Showing", "Probing", "Concluding"},
 		"service-settings":     {"Showing", "Stacked", "Referring"},
 		"openssl-settings":     {"Described", "Showing", "Stacked"},
-		"windows-crypto":       {},
+		"windows-crypto":       {"Able"},
 		"machine-certificates": {"Placed", "AfterRunning", "Pathed", "Showing", "Answering"},
 		"certificate-files":    {"Placed", "Showing", "Searcher"},
 	},
 	"finders": {
-		"library":        {"Placed", "Described", "Stacked", "Trailing", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Listed", "Unowned", "Unanswered", "Referring", "Replacing"},
-		"java":           {"Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Unowned", "Referring"},
-		"java-library":   {"Stacked", "Owned", "Tabled", "Listed", "Referring"},
+		"library":        {"Placed", "Described", "Stacked", "Trailing", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Listed", "Unowned", "Unanswered", "Referring", "Replacing", "Answering", "Able"},
+		"java":           {"Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Unowned", "Referring", "Answering", "Able"},
+		"java-library":   {"Stacked", "Owned", "Tabled", "Listed", "Referring", "Answering", "Able"},
 		"dotnet-program": {"Stacked", "Tabled"},
-		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring"},
+		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able"},
 	},
 }
 

@@ -18,13 +18,12 @@ func TestSavedReportGivesTheSameReadiness(t *testing.T) {
 	report := &hostreport.Report{
 		FIPSMode: scalar.No,
 		Libraries: []hostreport.Library{
-			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
-				Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder"},
 			{Name: "GnuTLS", UpstreamVersion: "3.8.10", Path: "/usr/lib64/libgnutls.so.30", FoundBy: "library folder",
-				Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+				LibraryEvidence: hostreport.LibraryEvidence{LookedFor: []string{"ML-KEM"}, FoundInFile: []string{"ML-KEM"}}},
 		},
 		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", GnuTLSSet: true, GnuTLSGroups: groups},
-		Java:         []hostreport.Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1", Capabilities: []string{"TLS 1.3", "ML-KEM"}}},
+		Java:         []hostreport.Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1"}},
 	}
 	report.Machine.Administrator = scalar.Yes
 	report.ContainerFolders = []hostreport.ContainerFolder{{Folder: "/usr/lib/jvm", Is: "an image"}}

@@ -17,12 +17,11 @@ func FuzzJavaText(f *testing.F) {
 	f.Fuzz(func(t *testing.T, text string) {
 		for _, line := range propertyLines(text) {
 			_, value := splitProperty(line)
-			parseList(value)
+			parseList(splitList(value))
 		}
 		releaseValues(text)
 		manifestValues(strings.NewReader(text))
 		propertiesValues(strings.NewReader(text))
-		parseVersion(text)
 	})
 }
 

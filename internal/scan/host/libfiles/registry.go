@@ -9,17 +9,17 @@
 // so searching every file for "OpenSSL x.y.z" would mistake libssh for
 // OpenSSL.
 //
-// This file is the table of libraries. Like the protocol registries, it
-// records facts (names, file names, version patterns, and what each
-// version can do), not judgements: the security policy classifies the
-// primitives.
+// This file is the table of libraries: names, file names, and the texts that
+// give a version or show an algorithm. What each version can do is in package
+// catalogue.
 package libfiles
 
 import (
 	"bytes"
 	"regexp"
+	"slices"
 
-	"github.com/clavesight/clavesight/internal/util/vercmp"
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 )
 
 // libraryInfo describes one library: how to recognise its file and how to
@@ -99,8 +99,8 @@ var libraries = []libraryInfo{
 		Version: regexp.MustCompile(`libssh-(\d+\.\d+\.\d+)`)},
 
 	// wolfSSL (embedded TLS library): "wolfSSL 5.7.2". Checked on Debian 13's
-	// libwolfssl.so.42 (5.7.2). Its post-quantum support is a build option;
-	// the text that shows it is not known yet (see details).
+	// libwolfssl.so.42 (5.7.2). Its post-quantum support is a build option
+	// (see marks).
 	{Name: "wolfSSL", Files: []string{"libwolfssl.so.*", "libwolfssl-*.dll", "wolfssl.dll", "libwolfssl.*.dylib"},
 		Version: regexp.MustCompile(`wolfSSL (\d+\.\d+\.\d+)`)},
 
@@ -127,85 +127,66 @@ var providerNames = map[string]string{
 	"fips.so":        "OpenSSL FIPS provider",
 	"legacy.so":      "OpenSSL legacy provider",
 	"default.so":     "OpenSSL default provider",
-	"oqsprovider.so": "Open Quantum Safe provider (oqsprovider)",
+	"oqsprovider.so": catalogue.OQSProvider,
 }
 
-// The primitives the policy classifies, by library and version. They are
-// facts ("GnuTLS-without-ML-KEM"), and the policy decides what they mean.
-const (
-	primitiveOpenSSL10 = "OpenSSL-1.0-or-older"
-	primitiveOpenSSL11 = "OpenSSL-1.1"
-	primitiveOpenSSL30 = "OpenSSL-3.0-to-3.4"
-	primitiveOpenSSL35 = "OpenSSL-3.5-or-later"
+// marks are the texts that show that a library's file has an algorithm, for
+// the libraries whose version does not tell (catalogue.InFile). Any one of an
+// algorithm's texts will do.
+var marks = map[string]map[string][]string{
+	// GnuTLS has this in its table of groups only when it was built with a
+	// post-quantum back end (leancrypto or liboqs); without one the hybrid
+	// groups are left out of the library altogether.
+	"GnuTLS": {catalogue.MLKEM: {"X25519-MLKEM768"}},
 
-	// GnuTLS turned TLS 1.3 on in 3.6.5, and added the hybrid ML-KEM
-	// groups (X25519MLKEM768, SecP256r1MLKEM768) in 3.8.8. ML-KEM is only
-	// there when GnuTLS was built with leancrypto or liboqs: Red Hat's
-	// 3.8.10 (RHEL 9 and 10) is, Debian 13's 3.8.9 is not.
-	primitiveGnuTLSOld       = "GnuTLS-3.6.4-or-older"
-	primitiveGnuTLSNoPQ      = "GnuTLS-3.6.5-to-3.8.7"
-	primitiveGnuTLSBuiltNoPQ = "GnuTLS-without-ML-KEM"
-	primitiveGnuTLSWithMLKEM = "GnuTLS-with-ML-KEM"
+	// Botan lists its TLS key exchange groups as "x25519/ML-KEM-768",
+	// "secp256r1/ML-KEM-768" (Botan 3.x; the pool of strings may share the
+	// tail, so only the front is looked for).
+	"Botan": {catalogue.MLKEM: {"/ML-KEM"}},
 
-	// NSS added the hybrid group mlkem768x25519 to TLS in 3.105
-	// (September 2024), and made it a default group in 3.118.
-	primitiveNSSNoPQ = "NSS-3.104-or-older"
-	primitiveNSSPQ   = "NSS-3.105-or-later"
+	// wolfSSL has ML-KEM only if built with it. A build that has it holds
+	// the exported function wc_MlKemKey_Init, which survives stripping;
+	// checked against a build made with --enable-mlkem and Debian's 5.7.2,
+	// which has no such function.
+	//
+	// Releases before 5.8.0 name it wc_KyberKey_Init, and that must not
+	// count: their TLS groups use wolfSSL's own code numbers (12103 and the
+	// like, not X25519MLKEM768's 4588), so no other library's post-quantum
+	// key exchange works with them. From 5.8.0 wc_KyberKey_Init is only a
+	// macro (checked in the source of 5.7.6, 5.8.0 and 5.8.4).
+	"wolfSSL": {catalogue.MLKEM: {"wc_MlKemKey_Init"}},
 
-	// Libgcrypt added ML-KEM in 1.11.0 (June 2024) and ML-DSA in 1.12.0
-	// (January 2026). libssh can use it instead of OpenSSL.
-	primitiveLibgcryptNoPQ = "Libgcrypt-1.10-or-older"
-	primitiveLibgcryptPQ   = "Libgcrypt-1.11-or-later"
+	"Mbed TLS": {catalogue.MLKEM: {"ML-KEM", "MLKEM"}, catalogue.MLDSA: {"ML-DSA", "MLDSA"}},
+}
 
-	// libssh added its post-quantum key exchanges (mlkem768x25519-sha256,
-	// mlkem768nistp256-sha256, sntrup761x25519-sha512) in 0.12.0.
-	primitiveLibsshNoPQ = "libssh-0.11-or-older"
-	primitiveLibsshPQ   = "libssh-0.12-or-later"
+// wolfSSLGroupTexts show ML-KEM in a wolfSSL linked into a program
+// (builtin.go), where a stripped file keeps the group names but not the
+// function's: the name from 5.8.0, and the one that replaced it (seen in 5.8.4
+// and 5.9). "P256_KYBER_LEVEL3" is not one of them: it is the draft's.
+var wolfSSLGroupTexts = []string{"P256_ML_KEM_768", "SecP256r1MLKEM768"}
 
-	// LibreSSL had ML-KEM inside from 4.1 and as an API from 4.2, but
-	// offers it in TLS (the hybrid key share MLKEM768_X25519, which is
-	// X25519MLKEM768) only from 4.3.0 (release notes). Windows Server 2025
-	// ships LibreSSL 3.8.2 as System32\libcrypto.dll.
-	primitiveLibreSSLNoPQ = "LibreSSL-4.2-or-older"
-	primitiveLibreSSLPQ   = "LibreSSL-4.3-or-later"
-)
+// lookFor looks in a library's file for the algorithms that only the file can
+// tell of, and says which it looked for and which are there.
+func (f *Found) lookFor(contents []byte) {
+	for _, algorithm := range catalogue.InFile(f.Name) {
+		texts := marks[f.Name][algorithm]
+		if len(texts) == 0 {
+			continue
+		}
+		f.saw(algorithm, containsAny(contents, texts))
+	}
+}
 
-// gnuTLSMLKEMText is in GnuTLS's table of groups only when it was built
-// with a post-quantum back end (leancrypto or liboqs); without one the
-// hybrid groups are left out of the library altogether.
-var gnuTLSMLKEMText = []byte("X25519-MLKEM768")
+// saw records that an algorithm was looked for, and whether it was there.
+func (f *Found) saw(algorithm string, there bool) {
+	f.LookedFor = append(f.LookedFor, algorithm)
+	if there {
+		f.FoundInFile = append(f.FoundInFile, algorithm)
+	}
+}
 
-// For the libraries compiled into programs (builtin.go).
-const (
-	// Libraries that show what they were built with: Mbed TLS (no release
-	// has post-quantum cryptography yet, but one is coming, so the file is
-	// asked) and Botan (3.x has ML-KEM in TLS as the group x25519/ML-KEM-768).
-	primitiveMbedTLSNoPQ = "MbedTLS-without-post-quantum"
-	primitiveMbedTLSPQ   = "MbedTLS-with-post-quantum"
-	primitiveBotanNoPQ   = "Botan-without-ML-KEM"
-	primitiveWolfSSLNoPQ = "wolfSSL-without-ML-KEM"
-	primitiveWolfSSLPQ   = "wolfSSL-with-ML-KEM"
-	primitiveBotanPQ     = "Botan-with-ML-KEM"
-
-	primitiveRustlsNoPQ    = "rustls-without-ML-KEM"
-	primitiveRustlsPQ      = "rustls-with-ML-KEM"
-	primitiveBoringSSLNoPQ = "BoringSSL-without-ML-KEM"
-	primitiveBoringSSLPQ   = "BoringSSL-with-ML-KEM"
-	primitiveSSHClientNoPQ = "SSH-client-no-post-quantum"
-	primitiveSSHClientPQ   = "SSH-client-post-quantum"
-)
-
-// AllPrimitives lists every primitive this package can give a library.
-// The policy's tests use it to check the built-in policy covers them all.
-func AllPrimitives() []string {
-	return []string{primitiveOpenSSL10, primitiveOpenSSL11, primitiveOpenSSL30, primitiveOpenSSL35,
-		primitiveGnuTLSOld, primitiveGnuTLSNoPQ, primitiveGnuTLSBuiltNoPQ, primitiveGnuTLSWithMLKEM,
-		primitiveNSSNoPQ, primitiveNSSPQ, primitiveLibgcryptNoPQ, primitiveLibgcryptPQ,
-		primitiveLibsshNoPQ, primitiveLibsshPQ, primitiveLibreSSLNoPQ, primitiveLibreSSLPQ,
-		primitiveRustlsNoPQ, primitiveRustlsPQ, primitiveBoringSSLNoPQ, primitiveBoringSSLPQ,
-		primitiveSSHClientNoPQ, primitiveSSHClientPQ,
-		primitiveMbedTLSNoPQ, primitiveMbedTLSPQ, primitiveBotanNoPQ, primitiveBotanPQ,
-		primitiveWolfSSLNoPQ, primitiveWolfSSLPQ}
+func containsAny(contents []byte, texts []string) bool {
+	return slices.ContainsFunc(texts, func(text string) bool { return bytes.Contains(contents, []byte(text)) })
 }
 
 // nssMLKEMText is in NSS's table of key exchange groups only when it was
@@ -219,192 +200,6 @@ var nssMLKEMText = []byte("MLKEM768X25519")
 // If they disagree the version is not used, and the library is reported
 // with its version not known.
 func nssVersionAgrees(version string, contents []byte) bool {
-	capabilities, _ := details("NSS", version, nil)
-	hasMLKEMVersion := len(capabilities) > 0
-	return hasMLKEMVersion == bytes.Contains(contents, nssMLKEMText)
-}
-
-// Details gives what a library version can do, for a library whose
-// version came from its package rather than from the file (NSS, Nettle).
-// GnuTLS always has version text, so it never needs this.
-func Details(name, version string) (capabilities, primitives []string) {
-	return details(name, version, nil)
-}
-
-// details gives what a library version can do (capabilities, for people
-// to read) and its primitives (for the policy). contents is the library
-// file, for the one fact the version cannot give: whether GnuTLS was
-// built with ML-KEM. Only facts that are certain are given.
-//
-// Nettle gets capabilities but no primitives: no Nettle release has
-// ML-KEM or ML-DSA (4.0 added only SLH-DSA), and GnuTLS, its main user,
-// gets its post-quantum algorithms from leancrypto instead, so judging
-// Nettle would flag every Linux machine without saying anything useful.
-func details(name, version string, contents []byte) (capabilities, primitives []string) {
-	if capabilities, primitives, ok := detailsFromFile(name, contents); ok {
-		return capabilities, primitives
-	}
-	if !vercmp.Readable(version) {
-		return []string{}, []string{}
-	}
-	atLeast := func(a, b, c int) bool { return vercmp.AtLeast(version, a, b, c) }
-
-	capabilities = []string{}
-	switch name {
-	case "OpenSSL":
-		if atLeast(1, 1, 1) {
-			capabilities = append(capabilities, "TLS 1.3")
-		}
-		switch {
-		case !atLeast(1, 1, 0):
-			primitives = []string{primitiveOpenSSL10}
-		case vercmp.Before(version, 2):
-			primitives = []string{primitiveOpenSSL11}
-		case !atLeast(3, 5, 0):
-			capabilities = append(capabilities, "providers")
-			primitives = []string{primitiveOpenSSL30}
-		default:
-			// OpenSSL 3.5 (April 2025) added ML-KEM, ML-DSA and SLH-DSA.
-			capabilities = append(capabilities, "providers", "ML-KEM", "ML-DSA", "SLH-DSA")
-			primitives = []string{primitiveOpenSSL35}
-		}
-	case "GnuTLS":
-		switch {
-		case !atLeast(3, 6, 5):
-			primitives = []string{primitiveGnuTLSOld}
-		case !atLeast(3, 8, 8):
-			capabilities = append(capabilities, "TLS 1.3")
-			primitives = []string{primitiveGnuTLSNoPQ}
-		case !bytes.Contains(contents, gnuTLSMLKEMText):
-			capabilities = append(capabilities, "TLS 1.3")
-			primitives = []string{primitiveGnuTLSBuiltNoPQ}
-		default:
-			capabilities = append(capabilities, "TLS 1.3", "ML-KEM")
-			primitives = []string{primitiveGnuTLSWithMLKEM}
-		}
-	case "NSS":
-		if atLeast(3, 105, 0) {
-			capabilities = append(capabilities, "ML-KEM")
-			if atLeast(3, 118, 0) {
-				capabilities = append(capabilities, "ML-KEM on by default")
-			}
-			primitives = []string{primitiveNSSPQ}
-		} else {
-			primitives = []string{primitiveNSSNoPQ}
-		}
-	case "Libgcrypt":
-		if atLeast(1, 11, 0) {
-			capabilities = append(capabilities, "ML-KEM")
-			if atLeast(1, 12, 0) {
-				capabilities = append(capabilities, "ML-DSA")
-			}
-			primitives = []string{primitiveLibgcryptPQ}
-		} else {
-			primitives = []string{primitiveLibgcryptNoPQ}
-		}
-	case "libssh":
-		if atLeast(0, 12, 0) {
-			capabilities = append(capabilities, "ML-KEM", "sntrup761")
-			primitives = []string{primitiveLibsshPQ}
-		} else {
-			primitives = []string{primitiveLibsshNoPQ}
-		}
-	case "LibreSSL":
-		capabilities = append(capabilities, "TLS 1.3") // since LibreSSL 3.2, older than any still met
-		if atLeast(4, 3, 0) {
-			capabilities = append(capabilities, "ML-KEM")
-			primitives = []string{primitiveLibreSSLPQ}
-		} else {
-			primitives = []string{primitiveLibreSSLNoPQ}
-		}
-	case "Nettle":
-		if atLeast(4, 0, 0) {
-			capabilities = append(capabilities, "SLH-DSA")
-		}
-	}
-	if primitives == nil {
-		primitives = []string{}
-	}
-	return capabilities, primitives
-}
-
-// Text that shows what a library was built with, for the libraries whose
-// post-quantum support is judged by the file and not by the version.
-var (
-	// Botan lists its TLS key exchange groups as "x25519/ML-KEM-768",
-	// "secp256r1/ML-KEM-768" (Botan 3.x; the pool of strings may share the
-	// tail, so only the front is looked for).
-	botanMLKEMText = []byte("/ML-KEM")
-
-	// wolfSSL has ML-KEM only if built with it. A build that has it holds
-	// the exported function wc_MlKemKey_Init, which survives stripping;
-	// checked against a build made with --enable-mlkem and Debian's 5.7.2,
-	// which has no such function.
-	//
-	// Releases before 5.8.0 name it wc_KyberKey_Init, and that must not
-	// count: their TLS groups use wolfSSL's own code numbers (12103 and the
-	// like, not X25519MLKEM768's 4588), so no other library's post-quantum
-	// key exchange works with them. From 5.8.0 wc_KyberKey_Init is only a
-	// macro (checked in the source of 5.7.6, 5.8.0 and 5.8.4).
-	wolfSSLMLKEMText = []byte("wc_MlKemKey_Init")
-
-	// The same for wolfSSL linked into a program (builtin.go), where a
-	// stripped file keeps the group names but not the function's: the name
-	// from 5.8.0, and the one that replaced it (seen in 5.8.4 and 5.9).
-	// "P256_KYBER_LEVEL3" is not one of them: it is the draft's.
-	wolfSSLGroupTexts = [][]byte{[]byte("P256_ML_KEM_768"), []byte("SecP256r1MLKEM768")}
-
-	// Mbed TLS has no post-quantum algorithm in any release checked (3.6.6;
-	// ML-DSA and ML-KEM are on its roadmap), so its files are asked for the
-	// standard algorithms' names, which a release that has them would hold.
-)
-
-// wolfSSLDetails and mbedTLSDetails say what a wolfSSL or Mbed TLS can do,
-// from what was found of the post-quantum algorithms. A library file and a
-// copy linked into a program (builtin.go) are marked differently, and
-// described alike.
-func wolfSSLDetails(mlkem bool) (capabilities, primitives []string) {
-	if mlkem {
-		return []string{"ML-KEM"}, []string{primitiveWolfSSLPQ}
-	}
-	return []string{}, []string{primitiveWolfSSLNoPQ}
-}
-
-func mbedTLSDetails(mlkem, mldsa bool) (capabilities, primitives []string) {
-	capabilities = []string{}
-	if mlkem {
-		capabilities = append(capabilities, "ML-KEM")
-	}
-	if mldsa {
-		capabilities = append(capabilities, "ML-DSA")
-	}
-	if len(capabilities) == 0 {
-		return capabilities, []string{primitiveMbedTLSNoPQ}
-	}
-	return capabilities, []string{primitiveMbedTLSPQ}
-}
-
-// detailsFromFile judges Mbed TLS, wolfSSL and Botan from the file's contents.
-// ok is false for any other library, and when there are no contents (the
-// version alone cannot say).
-func detailsFromFile(name string, contents []byte) (capabilities, primitives []string, ok bool) {
-	if contents == nil {
-		return nil, nil, false
-	}
-	switch name {
-	case "Mbed TLS":
-		capabilities, primitives = mbedTLSDetails(
-			bytes.Contains(contents, []byte("ML-KEM")) || bytes.Contains(contents, []byte("MLKEM")),
-			bytes.Contains(contents, []byte("ML-DSA")) || bytes.Contains(contents, []byte("MLDSA")))
-		return capabilities, primitives, true
-	case "wolfSSL":
-		capabilities, primitives = wolfSSLDetails(bytes.Contains(contents, wolfSSLMLKEMText))
-		return capabilities, primitives, true
-	case "Botan":
-		if bytes.Contains(contents, botanMLKEMText) {
-			return []string{"TLS 1.3", "ML-KEM"}, []string{primitiveBotanPQ}, true
-		}
-		return []string{"TLS 1.3"}, []string{primitiveBotanNoPQ}, true
-	}
-	return nil, nil, false
+	can := catalogue.Of(catalogue.Evidence{Name: "NSS", Version: version})
+	return can.Can(catalogue.MLKEM) == bytes.Contains(contents, nssMLKEMText)
 }

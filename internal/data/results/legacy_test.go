@@ -9,6 +9,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
 // readLine reads one record as a results file of its own.
@@ -79,5 +80,45 @@ func TestPrintedReportsAreRead(t *testing.T) {
 {"record":"error","format":4,"target":{"host":"a.example","port":22},"error":"refused","judged":{"anything":1}}`)
 	if record.Kind != KindError || record.Target.Host != "a.example" {
 		t.Errorf("read %+v", record)
+	}
+}
+
+// TestEarlierSoftwareIsRead: up to format 3 a record had what each piece of
+// software could do, and not what was seen of it. What must have been seen is
+// put back, so that this version's rules can be applied.
+func TestEarlierSoftwareIsRead(t *testing.T) {
+	host := readLine(t, strings.ReplaceAll(`{"record":"host","format":3,"host_report":{
+		"libraries":[
+			{"name":"GnuTLS","upstream_version":"3.8.9","capabilities":["TLS 1.3"],"primitives":["GnuTLS-without-ML-KEM"]},
+			{"name":"Botan","upstream_version":"3.7.1","capabilities":["TLS 1.3","ML-KEM"],"primitives":["Botan-with-ML-KEM"]},
+			{"name":"OpenSSL","upstream_version":"3.5.1","capabilities":["ML-KEM"],"primitives":["OpenSSL-3.5-or-later"]},
+			{"name":"rustls","upstream_version":"0.23.42","description":"built into a Rust program, with ring 0.17.14","capabilities":[],"primitives":["rustls-without-ML-KEM"]},
+			{"name":"rustls","upstream_version":"0.23.10","description":"built into a Rust program, with aws-lc-rs 1.9.0","capabilities":["ML-KEM"],"primitives":["rustls-with-ML-KEM"]}],
+		"java":[
+			{"path":"/j/17","version":"17.0.19","vendor":"Azul","capabilities":["TLS 1.3","ML-KEM in TLS"],"primitives":["Java-TLS-ML-KEM-backported"]},
+			{"path":"/j/21","version":"21.0.5","vendor":"Red Hat, Inc.","capabilities":["TLS 1.3"],"primitives":["Java-FIPS-no-post-quantum"]},
+			{"path":"/j/22","version":"21.0.5","capabilities":["TLS 1.3"],"primitives":["Java-9-to-23"]}],
+		"java_libraries":[{"name":"Bouncy Castle","capabilities":["ML-KEM","X25519MLKEM768 in TLS (offered first)"]}],
+		"go_programs":[{"path":"/g","go_version":"go1.25.1","capabilities":["Go FIPS 140-3 module (v1.0.0)"],"primitives":[]}]}}`, "\n", "")).Host
+	evidence := func(found, with []string, looked ...string) hostreport.LibraryEvidence {
+		return hostreport.LibraryEvidence{LookedFor: append([]string{}, looked...), FoundInFile: found, BuiltWith: with}
+	}
+	none := []string{}
+	for i, want := range []hostreport.LibraryEvidence{
+		evidence(none, none, "ML-KEM"), evidence([]string{"ML-KEM"}, none, "ML-KEM"), evidence(none, none),
+		evidence(none, []string{"ring 0.17.14"}), evidence(none, []string{"aws-lc-rs 1.9.0", "rustls-post-quantum"}),
+	} {
+		if l := host.Libraries[i]; !reflect.DeepEqual(l.LibraryEvidence, want) {
+			t.Errorf("%s %s: got %+v, want %+v", l.Name, l.UpstreamVersion, l.LibraryEvidence, want)
+		}
+	}
+	if j := host.Java; !j[0].HybridGroupInFiles.IsYes() || !j[1].NSSFIPSOnly || j[2].NSSFIPSOnly || j[2].HybridGroupInFiles != scalar.Unknown {
+		t.Errorf("Java: %+v", j)
+	}
+	if got := host.JavaLibraries[0].FoundInFile; !reflect.DeepEqual(got, []string{"ML-KEM", "X25519MLKEM768", "X25519MLKEM768 first"}) {
+		t.Errorf("Bouncy Castle: %v", got)
+	}
+	if g := host.GoPrograms[0]; g.FIPSModule != "v1.0.0" || g.BoringCrypto {
+		t.Errorf("Go: %+v", g)
 	}
 }

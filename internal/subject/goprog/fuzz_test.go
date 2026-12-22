@@ -3,6 +3,7 @@ package goprog
 import (
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
@@ -13,21 +14,21 @@ func FuzzBuildSettings(f *testing.F) {
 	f.Add("devel go1.", "=,,a=b=c")
 	f.Fuzz(func(t *testing.T, goVersion, godebug string) {
 		values := parseGODEBUG(godebug)
-		if version, ok := minorVersion(goVersion); ok {
-			postQuantum(version, values)
+		if version, ok := catalogue.GoVersion(goVersion); ok {
 			checks(version, values)
 		}
 	})
 }
 
 // Any GODEBUG a running copy has, however odd, can be applied.
-func FuzzApplyRunning(f *testing.F) {
+func FuzzMarkRunning(f *testing.F) {
 	f.Add("tlsmlkem=0", "tlsmlkem=1", "go1.25.3")
 	f.Add("", "=,,a=b=c", "devel go1.")
 	f.Fuzz(func(t *testing.T, defaults, environment, goVersion string) {
-		g := hostreport.GoProgram{GoVersion: goVersion, UsesTLS: true, DefaultGODEBUG: defaults, Primitives: []string{primitiveNoPQ}}
-		ApplyRunning(&g, []string{environment, ""})
-		if len(g.Primitives) != 1 {
+		g := hostreport.GoProgram{GoVersion: goVersion, UsesTLS: true, DefaultGODEBUG: defaults}
+		MarkRunning(&g, []string{environment, ""})
+		answer(&g)
+		if _, known := catalogue.GoVersion(goVersion); known != (len(g.Primitives) == 1) {
 			t.Errorf("primitives %v", g.Primitives)
 		}
 	})

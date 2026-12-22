@@ -11,11 +11,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -106,7 +106,7 @@ func certificateKinds(report *tlsreport.Report) (post, classical bool) {
 		}
 	}
 	for _, certificate := range report.Certificates {
-		if subject.IsPostQuantumSignature(keyPrimitives(certificate.PublicKey)) {
+		if catalogue.HasSignature(keyPrimitives(certificate.PublicKey)) {
 			post = true
 		} else {
 			classical = true
@@ -208,7 +208,7 @@ func Answer(report *tlsreport.Report) subject.Answer {
 func PostQuantumGroups(groups []tlsreport.GroupReport) []string {
 	names := []string{}
 	for _, group := range groups {
-		if pqc.HasKEM(group.Primitives) {
+		if catalogue.HasKEM(group.Primitives) {
 			names = append(names, group.Name)
 		}
 	}

@@ -19,6 +19,13 @@ func answers(r *hostreport.PQReadiness) string {
 	return strings.Join(list, "; ")
 }
 
+// What was seen of a library whose file tells whether it has ML-KEM; the
+// others go by their version.
+var (
+	withMLKEM    = hostreport.LibraryEvidence{LookedFor: []string{"ML-KEM"}, FoundInFile: []string{"ML-KEM"}}
+	withoutMLKEM = hostreport.LibraryEvidence{LookedFor: []string{"ML-KEM"}}
+)
+
 // redHat makes a Red Hat-like report: the system OpenSSL using the crypto
 // policy, a FIPS provider beside it, packaged GnuTLS and NSS, and a Java.
 func redHat(policyGroups []hostreport.Algorithm, sshKex []hostreport.Algorithm, fipsProvider string) *hostreport.Report {
@@ -26,22 +33,19 @@ func redHat(policyGroups []hostreport.Algorithm, sshKex []hostreport.Algorithm, 
 	report := &hostreport.Report{
 		FIPSMode: scalar.No,
 		Libraries: []hostreport.Library{
-			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder",
-				Capabilities: []string{"TLS 1.3", "providers", "ML-KEM"}, Package: packaged,
+			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder", Package: packaged,
 				ProviderFolder: "/usr/lib64/ossl-modules", FollowsFIPSMode: true},
 			{Name: "OpenSSL FIPS provider", UpstreamVersion: fipsProvider, Path: "/usr/lib64/ossl-modules/fips.so", FoundBy: "library folder", Package: packaged},
 			{Name: "GnuTLS", UpstreamVersion: "3.8.10", Path: "/usr/lib64/libgnutls.so.30", FoundBy: "library folder",
-				Capabilities: []string{"TLS 1.3", "ML-KEM"}, Package: packaged},
-			{Name: "NSS", UpstreamVersion: "3.124.0", Path: "/usr/lib64/libnss3.so", FoundBy: "library folder",
-				Capabilities: []string{"ML-KEM"}, Package: packaged},
-			{Name: "Libgcrypt", UpstreamVersion: "1.11.0", Path: "/usr/lib64/libgcrypt.so.20", FoundBy: "library folder", Capabilities: []string{"ML-KEM"}},
-			{Name: "libssh", UpstreamVersion: "0.12.2", Path: "/usr/lib64/libssh.so.4", FoundBy: "library folder",
-				Capabilities: []string{"ML-KEM", "sntrup761"}, Package: packaged},
+				LibraryEvidence: withMLKEM, Package: packaged},
+			{Name: "NSS", UpstreamVersion: "3.124.0", Path: "/usr/lib64/libnss3.so", FoundBy: "library folder", Package: packaged},
+			{Name: "Libgcrypt", UpstreamVersion: "1.11.0", Path: "/usr/lib64/libgcrypt.so.20", FoundBy: "library folder"},
+			{Name: "libssh", UpstreamVersion: "0.12.2", Path: "/usr/lib64/libssh.so.4", FoundBy: "library folder", Package: packaged},
 		},
 		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", TLSGroups: policyGroups, SSHServerKeyExchange: sshKex},
 		OpenSSLConfigs: []hostreport.OpenSSLConfig{{Path: "/etc/pki/tls/openssl.cnf", Libraries: []string{"/usr/lib64/libcrypto.so.3.5.9"},
 			UsesCryptoPolicy: true, Providers: []string{}}},
-		Java: []hostreport.Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1", Capabilities: []string{"TLS 1.3", "ML-KEM", "ML-DSA"}}},
+		Java: []hostreport.Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1"}},
 	}
 	return report
 }
@@ -94,7 +98,7 @@ func TestReadinessFIPS(t *testing.T) {
 		report := redHat(hybridGroups, hybridKex, test.provider)
 		report.FIPSMode = scalar.Yes
 		report.Libraries = append(report.Libraries, hostreport.Library{Name: "OpenSSL", UpstreamVersion: "4.1.1", Path: "/usr/local/lib64/libcrypto.so.4",
-			FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "providers", "ML-KEM"}, ProviderFolder: "/usr/local/lib64/ossl-modules"})
+			FoundBy: "library folder", ProviderFolder: "/usr/local/lib64/ossl-modules"})
 		report.PQReadiness = Assess(list.All(), report)
 		r := report.PQReadiness
 		want := "OpenSSL 3.5.9=" + test.openssl + "; GnuTLS 3.8.10=yes; NSS 3.124.0=yes; OpenSSL 4.1.1=yes; Java 25.0.5.1=no; " +
@@ -114,16 +118,16 @@ func TestReadinessFIPS(t *testing.T) {
 func TestReadinessDebian(t *testing.T) {
 	report := &hostreport.Report{
 		Libraries: []hostreport.Library{
-			{Name: "GnuTLS", UpstreamVersion: "3.8.9", FoundBy: "library folder", Capabilities: []string{"TLS 1.3"}, Primitives: []string{"GnuTLS-without-ML-KEM"}},
-			{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/opt/app/libcrypto.so.1.1", FoundBy: "disk search", Capabilities: []string{"TLS 1.3"}},
+			{Name: "GnuTLS", UpstreamVersion: "3.8.9", FoundBy: "library folder", LibraryEvidence: withoutMLKEM},
+			{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/opt/app/libcrypto.so.1.1", FoundBy: "disk search"},
 			{Name: "OpenSSL", UpstreamVersion: "3.0.16", FoundBy: "disk search", Description: libfiles.InsideNode, Path: "/usr/bin/node"},
 			{Name: "OpenSSL", UpstreamVersion: "1.1.1w", FoundBy: "disk search", Description: libfiles.InsideCryptography},
-			{Name: "LibreSSL", UpstreamVersion: "3.9.2", FoundBy: "library folder", Capabilities: []string{"TLS 1.3"}},
+			{Name: "LibreSSL", UpstreamVersion: "3.9.2", FoundBy: "library folder"},
 		},
 		Packages: []hostreport.Package{{Manager: "dpkg", Name: "openssh-server", Version: "1:10.0p1-7"}},
 		GoPrograms: []hostreport.GoProgram{
-			{Path: "/usr/bin/new", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"}},
-			{Path: "/usr/bin/old", GoVersion: "go1.23.1", UsesTLS: true, Primitives: []string{"Kyber-draft"}},
+			{Path: "/usr/bin/new", GoVersion: "go1.25.3", UsesTLS: true},
+			{Path: "/usr/bin/old", GoVersion: "go1.23.1", UsesTLS: true},
 			{Path: "/usr/bin/notls", GoVersion: "go1.25.3"},
 		},
 	}
@@ -170,6 +174,17 @@ func TestOverallAndUpstream(t *testing.T) {
 	}
 }
 
+// A library whose file was not read is not known, where only the file tells.
+func TestReadinessFileNotRead(t *testing.T) {
+	report := &hostreport.Report{Libraries: []hostreport.Library{
+		{Name: "GnuTLS", UpstreamVersion: "3.8.10", FoundBy: "library folder"}, {Name: "GnuTLS", UpstreamVersion: "3.7.1", FoundBy: "library folder"},
+		{Name: "Botan", UpstreamVersion: "3.7.1", FoundBy: "library folder"}}}
+	report.PQReadiness = Assess(list.All(), report)
+	if got := answers(report.PQReadiness); got != "GnuTLS 3.8.10=unknown; GnuTLS 3.7.1=no; Botan 3.7.1=unknown" {
+		t.Error(got)
+	}
+}
+
 // A library of unknown version is "unknown".
 func TestPackageVersionIsLibrarys(t *testing.T) {
 	report := &hostreport.Report{Libraries: []hostreport.Library{{Name: "NSS", FoundBy: "disk search"}}}
@@ -205,11 +220,11 @@ func TestReadinessOtherBackEnds(t *testing.T) {
 func TestBuiltInNames(t *testing.T) {
 	report := &hostreport.Report{Libraries: []hostreport.Library{
 		{Name: "BoringSSL", Path: "/opt/google/chrome/chrome", Description: libfiles.InsideChromium,
-			Capabilities: []string{"ML-KEM"}, Primitives: []string{"x"}},
+			LibraryEvidence: withMLKEM},
 		{Name: "BoringSSL", Path: "/usr/lib/claude-desktop/claude-desktop", Description: libfiles.InsideElectron + " 45.6.1",
-			Capabilities: []string{"ML-KEM"}, Primitives: []string{"x"}},
+			LibraryEvidence: withMLKEM},
 		{Name: "rustls", UpstreamVersion: "0.23.42", Path: "/opt/app/runtime.node",
-			Description: libfiles.InsideRust + ", with ring 0.17.14", Primitives: []string{"x"}},
+			Description: libfiles.InsideRust + ", with ring 0.17.14", LibraryEvidence: hostreport.LibraryEvidence{BuiltWith: []string{"ring 0.17.14"}}},
 		{Name: "OpenSSL", UpstreamVersion: "3.0.16", Path: "/opt/app/server", FoundBy: "disk search", Description: libfiles.InsideNode},
 		{Name: "OpenSSL", UpstreamVersion: "3.1.4", Path: "/usr/share/code/bin/code-tunnel", FoundBy: "disk search", Description: libfiles.InsideProgram},
 	}}
@@ -235,8 +250,8 @@ func TestBuiltInNames(t *testing.T) {
 // and a copy whose settings cannot be read is not known.
 func TestReadinessGnuTLSWithoutPolicy(t *testing.T) {
 	report := &hostreport.Report{Libraries: []hostreport.Library{
-		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/usr/lib/libgnutls.so.30", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
-		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/opt/app/libgnutls.so.30", FoundBy: "disk search", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
+		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/usr/lib/libgnutls.so.30", FoundBy: "library folder", LibraryEvidence: withMLKEM},
+		{Name: "GnuTLS", UpstreamVersion: "3.8.14", Path: "/opt/app/libgnutls.so.30", FoundBy: "disk search", LibraryEvidence: withMLKEM},
 	}}
 	report.PQReadiness = Assess(list.All(), report)
 	r := report.PQReadiness
@@ -252,10 +267,10 @@ func TestReadinessGnuTLSWithoutPolicy(t *testing.T) {
 // handshakes, see the reasons in libraries/readiness.go).
 func TestReadinessBotanNotByDefault(t *testing.T) {
 	report := &hostreport.Report{Libraries: []hostreport.Library{
-		{Name: "Botan", UpstreamVersion: "3.6.1", Path: "/usr/lib/libbotan-3.so.6", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
-		{Name: "Botan", UpstreamVersion: "3.7.0", Path: "/usr/lib/libbotan-3.so.7", FoundBy: "library folder", Capabilities: []string{"TLS 1.3", "ML-KEM"}},
-		{Name: "wolfSSL", UpstreamVersion: "5.8.4", Path: "/usr/lib/libwolfssl.so.44", FoundBy: "library folder", Capabilities: []string{"ML-KEM"}},
-		{Name: "wolfSSL", UpstreamVersion: "5.7.6", Path: "/opt/old/libwolfssl.so.42", FoundBy: "library folder", Capabilities: []string{}},
+		{Name: "Botan", UpstreamVersion: "3.6.1", Path: "/usr/lib/libbotan-3.so.6", FoundBy: "library folder", LibraryEvidence: withMLKEM},
+		{Name: "Botan", UpstreamVersion: "3.7.0", Path: "/usr/lib/libbotan-3.so.7", FoundBy: "library folder", LibraryEvidence: withMLKEM},
+		{Name: "wolfSSL", UpstreamVersion: "5.8.4", Path: "/usr/lib/libwolfssl.so.44", FoundBy: "library folder", LibraryEvidence: withMLKEM},
+		{Name: "wolfSSL", UpstreamVersion: "5.7.6", Path: "/opt/old/libwolfssl.so.42", FoundBy: "library folder", LibraryEvidence: withoutMLKEM},
 	}}
 	report.PQReadiness = Assess(list.All(), report)
 	want := "Botan 3.6.1=unknown; Botan 3.7.0=unknown; wolfSSL 5.8.4=unknown; wolfSSL 5.7.6=no"

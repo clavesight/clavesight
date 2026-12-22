@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -71,10 +72,10 @@ func (LibraryFinder) Recognise(report *hostreport.Report, path, full string, fou
 func libraryFrom(l ArchiveLibrary) hostreport.JavaLibrary {
 	library := hostreport.JavaLibrary{
 		Name: l.Name, Artifact: l.Artifact, Version: l.Version, Group: l.Group, MavenArtifact: l.MavenArtifact,
-		Archive: l.Archive, Inside: l.Inside, IdentifiedBy: l.IdentifiedBy, Capabilities: l.Capabilities,
+		Archive: l.Archive, Inside: l.Inside, IdentifiedBy: l.IdentifiedBy, FoundInFile: l.FoundInFile,
 	}
-	if library.Capabilities == nil {
-		library.Capabilities = []string{} // so the JSON shows [] rather than null
+	if library.FoundInFile == nil {
+		library.FoundInFile = []string{} // so the JSON shows [] rather than null
 	}
 	if l.Group != "" && l.MavenArtifact != "" && l.Version != "" {
 		library.PURL = "pkg:maven/" + l.Group + "/" + l.MavenArtifact + "@" + l.Version
@@ -120,18 +121,10 @@ func (LibraryFinder) SetPackage(report *hostreport.Report, path string, p *hostr
 func (LibraryFinder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.JavaLibraries {
 		l := &report.JavaLibraries[i]
-		var primitive string
-		switch part := hostreport.JavaLibraryPart(*l); {
-		case hostreport.IsBouncyCastleTLS(*l):
-			primitive = hostreport.BouncyCastleTLSPrimitive(*l)
-		case l.Name != "Bouncy Castle" || (part != "bcprov" && part != "bc-fips"):
+		if len(l.Primitives) == 0 {
 			continue
-		case slices.Contains(l.Capabilities, "ML-KEM"):
-			primitive = hostreport.PrimitiveBouncyCastlePQ
-		default:
-			primitive = hostreport.PrimitiveBouncyCastleNoPQ
 		}
-		verdict := c.Classify(subject.ProtocolHost, l.Name, []string{primitive})
+		verdict := c.Classify(subject.ProtocolHost, l.Name, l.Primitives)
 		f.Judge(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(*l), verdict)
 		f.NoteItem(hostreport.JavaLibraryItem(*l), verdict)
 	}
@@ -147,12 +140,12 @@ func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "Bouncy Castle TLS", Version: l.Version, What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + hostreport.JavaLibraryPart(l) + ")",
 			Path: hostreport.JavaLibraryPath(l)}, File: l.Archive}
-		switch hostreport.BouncyCastleTLSPrimitive(l) {
-		case hostreport.PrimitiveBCTLSFirst:
+		switch strings.Join(l.Primitives, "") {
+		case catalogue.BouncyCastleTLSFirst:
 			part.Ready("offers X25519MLKEM768 first by default")
-		case hostreport.PrimitiveBCTLSLater:
+		case catalogue.BouncyCastleTLSLater:
 			part.Ready("offers X25519MLKEM768 by default, after the classical groups")
-		case hostreport.PrimitiveBCTLSWithout:
+		case catalogue.BouncyCastleTLSWithout:
 			part.NotReady("no X25519MLKEM768 in its TLS code (Bouncy Castle has it from 1.81)")
 			if strings.Contains(hostreport.JavaLibraryPart(l), "fips") {
 				part.Why = "the FIPS edition offers no ML-KEM group: bc-fips has no ML-KEM"

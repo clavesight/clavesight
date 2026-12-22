@@ -64,10 +64,16 @@ func TestCrowd(t *testing.T) {
 // ranWith is a program of Go 1.25 built with ML-KEM switched off, as Docker's
 // is, given the GODEBUG settings of its running copies.
 func ranWith(defaults string, version string, environments ...string) hostreport.GoProgram {
-	g := hostreport.GoProgram{Path: "/usr/bin/tool", GoVersion: version, UsesTLS: true, DefaultGODEBUG: defaults, Capabilities: []string{"Go FIPS 140-3 module (v1.0.0)"}}
-	g.Primitives = []string{"Go-TLS-no-post-quantum"}
-	goprog.ApplyRunning(&g, environments)
-	return g
+	g := hostreport.GoProgram{Path: "/usr/bin/tool", GoVersion: version, UsesTLS: true, DefaultGODEBUG: defaults, FIPSModule: "v1.0.0"}
+	goprog.MarkRunning(&g, environments)
+	return answered(g)
+}
+
+// answered is a program with what it does worked out.
+func answered(g hostreport.GoProgram) hostreport.GoProgram {
+	report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{g}}
+	goprog.Finder{}.AnswerEntries(report)
+	return report.GoPrograms[0]
 }
 
 // TestRunningSettings: GODEBUG in the environment of a running program
@@ -118,19 +124,21 @@ func TestRunningSettingsChangeNothingElse(t *testing.T) {
 		"old Go":     ranWith("", "go1.22.1", "tlsmlkem=1"),
 		"unreadable": ranWith("", "devel go1.26-abc", "tlsmlkem=1"),
 	} {
-		if len(g.RunningGODEBUG) > 0 && name != "old Go" {
-			t.Errorf("%s: RunningGODEBUG %v", name, g.RunningGODEBUG)
+		want := "Go-TLS-no-post-quantum"
+		if name == "unreadable" {
+			want = ""
 		}
-		if g.Primitives[0] != "Go-TLS-no-post-quantum" && name != "old Go" {
-			t.Errorf("%s: %v", name, g.Primitives)
+		if got := strings.Join(g.Primitives, ","); got != want {
+			t.Errorf("%s: %q", name, got)
 		}
 	}
 	// Go 1.22 has no ML-KEM, whatever it is told.
 	if g := ranWith("", "go1.22.1", "tlsmlkem=1"); g.Primitives[0] != "Go-TLS-no-post-quantum" {
 		t.Errorf("Go 1.22: %v", g.Primitives)
 	}
-	g := hostreport.GoProgram{GoVersion: "go1.25.3", UsesTLS: false, Primitives: []string{}}
-	goprog.ApplyRunning(&g, []string{"tlsmlkem=1"})
+	g := hostreport.GoProgram{GoVersion: "go1.25.3", UsesTLS: false}
+	goprog.MarkRunning(&g, []string{"tlsmlkem=1"})
+	g = answered(g)
 	if len(g.RunningGODEBUG) != 0 || len(g.Primitives) != 0 {
 		t.Errorf("a program with no TLS changed: %+v", g)
 	}

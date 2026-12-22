@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -95,7 +96,7 @@ func (Server) Stacks(report *hostreport.Report) []subject.StackPart {
 func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.SSHServers {
 		server := &report.SSHServers[i]
-		if primitive := primitiveOf(report, server.Path, hostreport.PrimitiveSSHServerPQ, hostreport.PrimitiveSSHServerNoPQ); primitive != "" {
+		if primitive := primitiveOf(report, server.Path, catalogue.SSHServerPQ, catalogue.SSHServerNoPQ); primitive != "" {
 			verdict := c.Classify(subject.ProtocolHost, "OpenSSH server", []string{primitive})
 			f.Judge(hostreport.PartOpenSSHServer, server.Path, verdict)
 			f.NoteItem(hostreport.OpenSSHServerItem(*server), verdict)

@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
@@ -278,10 +279,8 @@ func postQuantum(primitives []string) string {
 	if len(primitives) == 0 {
 		return ""
 	}
-	for _, primitive := range primitives {
-		if strings.HasPrefix(primitive, "ML-DSA") || strings.HasPrefix(primitive, "SLH-DSA") {
-			return hostreport.ReadyYes
-		}
+	if catalogue.HasSignature(primitives) {
+		return hostreport.ReadyYes
 	}
 	return hostreport.ReadyNo
 }

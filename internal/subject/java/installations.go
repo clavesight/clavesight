@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -93,19 +94,15 @@ func (InstallationFinder) Collect(report *hostreport.Report, root string, _ subj
 
 // ToReport turns an installation into the report's form.
 func ToReport(f Installation) hostreport.Java {
-	j := hostreport.Java{
+	return hostreport.Java{
 		Path: f.Path, Version: f.Version, Vendor: f.Vendor, ImageType: f.ImageType,
 		FoundBy: f.FoundBy, VersionFrom: f.VersionFrom,
-		Capabilities: f.Capabilities, CapabilitiesNote: f.CapabilitiesNote, Primitives: f.Primitives,
+		HybridGroupInFiles: f.HybridGroup, NSSFIPSOnly: f.NSSFIPSOnly,
 		FollowsCryptoPolicy: f.FollowsCryptoPolicy, CryptoPolicyHow: f.CryptoPolicyHow,
 		SettingsFiles: f.SettingsFiles, Providers: f.Providers, ProvidersNote: f.ProvidersNote,
 		TLSDisabledAlgorithms: f.TLSDisabledAlgorithms, CertPathDisabledAlgorithms: f.CertPathDisabledAlgorithms,
-		Checks: []hostreport.JavaCheck{},
+		Running: []hostreport.JavaRun{},
 	}
-	for _, c := range f.Checks {
-		j.Checks = append(j.Checks, hostreport.JavaCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Detail: c.Detail, Primitives: c.Primitives})
-	}
-	return j
 }
 
 // Search reads each Java installation the disk search passes (a folder whose
@@ -255,14 +252,12 @@ func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart 
 		part := hostreport.SoftwarePart(hostreport.AnswerTLS, hostreport.NameJava, j.Version)
 		part.Path = j.Path
 		switch {
-		case slices.Contains(j.Capabilities, CapabilityTLSMLKEM):
+		case slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEM):
 			part.Ready("TLS offers X25519MLKEM768")
-		case slices.Contains(j.Capabilities, CapabilityTLSMLKEMBackport):
+		case slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEMBackport):
 			part.NotKnown("X25519MLKEM768 backported into this Java; whether it is on by default is not known")
 		case j.CapabilitiesNote != "":
-			// jdk.tls settings leave it out, in the files or as a
-			// program is run (running.go).
-			if j.CapabilitiesNote == tlsMLKEMNote || len(j.RunningSettings) > 0 && slices.Contains(j.Primitives, primitiveTLSMLKEMOff) {
+			if j.MLKEMSwitchedOff { // in the files, or as a program is run
 				part.NotReadyBySettings(j.CapabilitiesNote)
 			} else {
 				part.NotReady(j.CapabilitiesNote)
@@ -317,7 +312,7 @@ func (InstallationFinder) TableItems(report *hostreport.Report) []string {
 // exchange.
 func (InstallationFinder) Provides(report *hostreport.Report, b subject.CBOM) {
 	for _, j := range report.Java {
-		if slices.Contains(j.Capabilities, hostreport.JavaTLSMLKEM) {
+		if slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEM) {
 			b.ProvidesPostQuantumTLS(componentRef(j))
 		}
 	}

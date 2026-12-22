@@ -99,7 +99,6 @@ var hostSamples = []hostSample{
 		r.WindowsCrypto = &hostreport.WindowsCrypto{
 			SystemFiles:   []hostreport.WindowsFile{{Name: "bcryptprimitives.dll", Path: `C:\Windows\System32\bcryptprimitives.dll`, Version: "10.0.26100.1", Role: "CNG"}},
 			CNGAlgorithms: []hostreport.CNGAlgorithm{{Name: "RSA", Kind: "encryption"}},
-			Capabilities:  []string{},
 		}
 	}},
 	{"service-settings", "sample.conf", func(r *hostreport.Report) {
@@ -108,11 +107,11 @@ var hostSamples = []hostSample{
 	}},
 	{"openssl-settings", "sample-run.cnf", func(r *hostreport.Report) {
 		r.RunningOpenSSLConfigs = []hostreport.RunningOpenSSLConfig{{Path: "/srv/sample-run.cnf", Programs: []string{"sample-app"},
-			Read: true, Settings: []string{"Groups = X25519"}, Restriction: "`Groups = X25519` allows no ML-KEM group"}}
+			Read: true, Settings: []string{"Groups = X25519"}, DefaultSettings: []string{"Groups = X25519"}}}
 	}},
 	{"openssl-settings", "sample-main.cnf", func(r *hostreport.Report) {
 		r.OpenSSLConfigs = []hostreport.OpenSSLConfig{{Path: "/srv/sample-main.cnf", Libraries: []string{},
-			Restriction: "`Groups = X25519` allows no ML-KEM group"}}
+			DefaultSettings: []string{"Groups = X25519"}}}
 	}},
 	{"services", "sample-web", func(r *hostreport.Report) {
 		r.ServiceCheck = &hostreport.ServiceCheck{Services: []hostreport.Service{{

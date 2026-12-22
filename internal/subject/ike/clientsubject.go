@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -107,7 +107,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 // ML-KEM: every first exchange it offers is ML-KEM, or it has an additional
 // ML-KEM exchange that is not optional.
 func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
-	classical := slices.ContainsFunc(proposal.KeyExchange, func(a ikereport.AlgorithmReport) bool { return !pqc.HasKEM(a.Primitives) })
+	classical := slices.ContainsFunc(proposal.KeyExchange, func(a ikereport.AlgorithmReport) bool { return !catalogue.HasKEM(a.Primitives) })
 	if len(proposal.KeyExchange) > 0 && !classical {
 		return true
 	}
@@ -116,7 +116,7 @@ func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
 			continue
 		}
 		for _, algorithm := range round.Algorithms {
-			if pqc.HasKEM(algorithm.Primitives) {
+			if catalogue.HasKEM(algorithm.Primitives) {
 				return true
 			}
 		}
@@ -148,7 +148,7 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 			offered = append(offered, round.Algorithms...)
 		}
 		for _, algorithm := range offered {
-			if pqc.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
+			if catalogue.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
 				names = append(names, algorithm.Name)
 			}
 		}
@@ -172,7 +172,7 @@ func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
 			offered = append(offered, round.Algorithms...)
 		}
 		for _, algorithm := range offered {
-			if pqc.HasKEM(algorithm.Primitives) {
+			if catalogue.HasKEM(algorithm.Primitives) {
 				return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + algorithm.Name}
 			}
 		}

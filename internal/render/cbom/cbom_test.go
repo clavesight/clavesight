@@ -830,10 +830,10 @@ func TestBuildHostWithLibrariesAndPolicy(t *testing.T) {
 			Capabilities: []string{"TLS 1.3"}, Primitives: []string{"Java-9-to-23"},
 			FollowsCryptoPolicy: scalar.Yes, SettingsFiles: []string{"/etc/crypto-policies/back-ends/java.config"}, Providers: []string{"SUN"},
 			TLSDisabledAlgorithms: []string{"SSLv3"}, CertPathDisabledAlgorithms: []string{"SHA1"},
-			Checks: []hostreport.JavaCheck{{Name: "TLS 1.0", Status: "allowed"}}}},
+			Checks: []hostreport.Check{{Name: "TLS 1.0", Status: "allowed"}}}},
 		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/docker", GoVersion: "go1.24.4", MainModule: "github.com/docker/cli", UsesTLS: true,
 			DefaultGODEBUG: "tlsmlkem=0", Primitives: []string{"Go-TLS-no-post-quantum"},
-			Checks: []hostreport.GoCheck{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed"}}}},
+			Checks: []hostreport.Check{{Name: "3DES cipher suites", Setting: "tls3des=1", Status: "allowed"}}}},
 		JavaLibraries: []hostreport.JavaLibrary{{Name: "Bouncy Castle", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bcprov.jar",
 			Group: "org.bouncycastle", MavenArtifact: "bcprov-jdk18on", PURL: "pkg:maven/org.bouncycastle/bcprov-jdk18on@1.87",
 			IdentifiedBy: "pom.properties", Capabilities: []string{"ML-KEM"}}},
@@ -961,7 +961,6 @@ func TestBuildHostWindows(t *testing.T) {
 		WindowsCrypto: &hostreport.WindowsCrypto{
 			SystemFiles:   []hostreport.WindowsFile{{Name: "bcryptprimitives.dll", Path: `C:\WINDOWS\System32\bcryptprimitives.dll`, Version: "10.0.26100.33648", Role: "CNG"}},
 			CNGAlgorithms: []hostreport.CNGAlgorithm{{Name: "ML-KEM", Kind: "key encapsulation"}, {Name: "RSA", Kind: "encryption"}},
-			Capabilities:  []string{"ML-KEM"},
 		},
 	}
 	bom := BuildHost(list.All(), report)

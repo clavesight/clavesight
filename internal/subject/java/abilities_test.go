@@ -6,10 +6,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
-func TestApplyRunning(t *testing.T) {
+func TestRunningSettings(t *testing.T) {
 	folder := t.TempDir()
 	write := func(name, text string) string {
 		path := filepath.Join(folder, name)
@@ -21,8 +22,8 @@ func TestApplyRunning(t *testing.T) {
 	base := write("java.security", "jdk.tls.disabledAlgorithms=SSLv3, TLSv1\n")
 	refusing := write("refusing", "jdk.tls.disabledAlgorithms=X25519MLKEM768\n")
 	installation := func() hostreport.Java {
-		return hostreport.Java{Path: folder, SettingsFiles: []string{base}, Capabilities: []string{CapabilityTLSMLKEM},
-			Primitives: []string{primitiveJava27}, Checks: []hostreport.JavaCheck{{Name: "TLS 1.0", Status: Disabled}}}
+		return hostreport.Java{Path: folder, SettingsFiles: []string{base}, Version: "27.0.1",
+			TLSDisabledAlgorithms: []string{"SSLv3", "TLSv1"}}
 	}
 	cases := []struct {
 		name string
@@ -38,13 +39,17 @@ func TestApplyRunning(t *testing.T) {
 	}
 	for _, c := range cases {
 		j := installation()
-		ApplyRunning(&j, []RunSettings{c.run}, false)
-		if off := !slices.Contains(j.Capabilities, CapabilityTLSMLKEM); off != c.off {
+		MarkRunning(&j, []RunSettings{c.run, c.run}, false)
+		if len(j.Running) != 1 {
+			t.Errorf("%s: %d runs recorded, not one", c.name, len(j.Running))
+		}
+		answer(&j)
+		if off := !slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEM); off != c.off {
 			t.Errorf("%s: off %v (%v)", c.name, off, j.RunningSettings)
 		}
 		// A file that replaces or changes the list can allow TLS 1.0 again.
-		if j.Checks[0].Status != c.tls1 {
-			t.Errorf("%s: TLS 1.0 %s, want %s", c.name, j.Checks[0].Status, c.tls1)
+		if got := statuses(j.Checks)["TLS 1.0"]; got != c.tls1 {
+			t.Errorf("%s: TLS 1.0 %s, want %s", c.name, got, c.tls1)
 		}
 	}
 }

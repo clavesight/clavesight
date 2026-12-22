@@ -11,12 +11,12 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -130,7 +130,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ssh := report.SSH
 	names, classicalAccepted := []string{}, false
 	for _, kex := range ssh.KeyExchange {
-		if pqc.HasKEM(kex.Primitives) {
+		if catalogue.HasKEM(kex.Primitives) {
 			names = append(names, kex.Name)
 		} else {
 			classicalAccepted = true
@@ -138,7 +138,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	}
 	post, classicalSig := false, false
 	for _, algorithm := range ssh.HostKeyAlgorithms {
-		if subject.IsPostQuantumSignature(algorithm.Primitives) {
+		if catalogue.HasSignature(algorithm.Primitives) {
 			post = true
 		} else {
 			classicalSig = true
@@ -167,7 +167,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 func KeyExchangeAnswer(algorithms []sshreport.AlgorithmReport) subject.Answer {
 	names := []string{}
 	for _, algorithm := range algorithms {
-		if pqc.HasKEM(algorithm.Primitives) {
+		if catalogue.HasKEM(algorithm.Primitives) {
 			names = append(names, algorithm.Name)
 		}
 	}

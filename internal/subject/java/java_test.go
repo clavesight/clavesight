@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
@@ -46,7 +48,7 @@ jdk.tls.disabledAlgorithms=MD5withRSA, SHA1withRSA, SHA1withECDSA, RSA keySize <
 `
 
 // statuses gives "name=status" for each check, for comparing.
-func statuses(checks []Check) map[string]string {
+func statuses(checks []hostreport.Check) map[string]string {
 	result := map[string]string{}
 	for _, c := range checks {
 		result[c.Name] = c.Status
@@ -54,31 +56,11 @@ func statuses(checks []Check) map[string]string {
 	return result
 }
 
-func TestParseVersion(t *testing.T) {
-	for text, want := range map[string]version{
-		"1.8.0_514":       {major: 8, update: 514},
-		"1.8.0_514-b01":   {major: 8, update: 514},
-		"1.7.0_80":        {major: 7, update: 80},
-		"21.0.13.1":       {major: 21, update: 13},
-		"25":              {major: 25},
-		"17.0.21.1+2-LTS": {major: 17, update: 21},
-	} {
-		if got, ok := parseVersion(text); !ok || got != want {
-			t.Errorf("%s: got %+v", text, got)
-		}
-	}
-	if _, ok := parseVersion("unknown"); ok {
-		t.Error("unknown version accepted")
-	}
-
-	capabilities, primitives := details(version{major: 8, update: 514})
-	if strings.Join(capabilities, ",") != "TLS 1.3" || primitives[0] != primitiveJava8 {
-		t.Errorf("Java 8u514: %v %v", capabilities, primitives)
-	}
-	capabilities, primitives = details(version{major: 25})
-	if strings.Join(capabilities, ",") != "TLS 1.3,EdDSA,ML-KEM,ML-DSA" || primitives[0] != primitiveJava24 {
-		t.Errorf("Java 25: %v %v", capabilities, primitives)
-	}
+// worked is an installation as the report has it, with what it does worked out.
+func worked(i Installation) hostreport.Java {
+	j := ToReport(i)
+	answer(&j)
+	return j
 }
 
 func TestPropertyLines(t *testing.T) {
@@ -102,7 +84,7 @@ func TestChecksTemurin(t *testing.T) {
 		key, value := splitProperty(line)
 		values[key] = value
 	}
-	got := statuses(runChecks(values))
+	got := statuses(runChecks(inForce(values, tlsSetting), inForce(values, certPathSetting)))
 	want := map[string]string{
 		"SSL 3.0": Disabled, "TLS 1.0": Disabled, "TLS 1.1": Disabled,
 		"RSA key exchange (TLS_RSA_* cipher suites)": Disabled,
@@ -130,11 +112,11 @@ func TestChecksTemurin(t *testing.T) {
 // exchange by naming each suite.
 func TestChecksRSASuitesByName(t *testing.T) {
 	all := map[string]string{tlsSetting: "TLSv1, " + strings.Join(javaRSASuites, ", ")}
-	if got := statuses(runChecks(all))["RSA key exchange (TLS_RSA_* cipher suites)"]; got != Disabled {
+	if got := statuses(runChecks(inForce(all, tlsSetting), inForce(all, certPathSetting)))["RSA key exchange (TLS_RSA_* cipher suites)"]; got != Disabled {
 		t.Errorf("all suites named: %s", got)
 	}
 	some := map[string]string{tlsSetting: "TLS_RSA_WITH_AES_128_CBC_SHA"}
-	if got := statuses(runChecks(some))["RSA key exchange (TLS_RSA_* cipher suites)"]; got != PartlyDisabled {
+	if got := statuses(runChecks(inForce(some, tlsSetting), inForce(some, certPathSetting)))["RSA key exchange (TLS_RSA_* cipher suites)"]; got != PartlyDisabled {
 		t.Errorf("one suite named: %s", got)
 	}
 }
@@ -154,7 +136,7 @@ func TestFindTemurin(t *testing.T) {
 	if len(problems) != 0 || len(found) != 1 {
 		t.Fatalf("found %+v, problems %v", found, problems)
 	}
-	j := found[0]
+	j := worked(found[0])
 	if j.Path != home || j.Version != "25.0.5.1" || j.Vendor != "Eclipse Adoptium" || j.ImageType != "JRE" ||
 		j.FollowsCryptoPolicy != scalar.Unknown || strings.Join(j.Providers, ",") != "SUN,SunRsaSign,SunEC" {
 		t.Errorf("%+v", j)
@@ -183,7 +165,7 @@ func TestFindRHEL9(t *testing.T) {
 	if len(problems) != 0 || len(found) != 1 {
 		t.Fatalf("found %+v, problems %v", found, problems)
 	}
-	j := found[0]
+	j := worked(found[0])
 	if j.FollowsCryptoPolicy != scalar.Yes || !strings.Contains(j.CryptoPolicyHow, "useSystemPropertiesFile") ||
 		strings.Join(j.SettingsFiles, ",") != home+"/conf/security/java.security,"+cryptoPolicyFile {
 		t.Errorf("policy: %+v", j)
@@ -202,9 +184,10 @@ func TestFindRHEL9(t *testing.T) {
 	}
 	// ... and Java does its cryptography in the NSS FIPS module, without
 	// EdDSA.
-	if strings.Join(found[0].Capabilities, ",") != "TLS 1.3" || found[0].CapabilitiesNote == "" ||
-		strings.Join(found[0].Primitives, ",") != "Java-9-to-23,Java-FIPS-no-post-quantum" {
-		t.Errorf("FIPS capabilities: %v (%s), primitives %v", found[0].Capabilities, found[0].CapabilitiesNote, found[0].Primitives)
+	fips := worked(found[0])
+	if strings.Join(fips.Capabilities, ",") != "TLS 1.3" || fips.CapabilitiesNote == "" ||
+		strings.Join(fips.Primitives, ",") != "Java-9-to-23,Java-FIPS-no-post-quantum" {
+		t.Errorf("FIPS capabilities: %v (%s), primitives %v", fips.Capabilities, fips.CapabilitiesNote, fips.Primitives)
 	}
 }
 
@@ -232,7 +215,7 @@ func TestFindRHEL10(t *testing.T) {
 	if len(problems) != 0 || len(found) != 1 {
 		t.Fatalf("found %+v, problems %v", found, problems)
 	}
-	j := found[0]
+	j := worked(found[0])
 	wantFiles := []string{security + "/java.security", security + "/redhat/crypto-policies.properties",
 		security + "/redhat/true/crypto-policies.properties", cryptoPolicyFile, security + "/redhat/false/fips.properties"}
 	if j.FollowsCryptoPolicy != scalar.Yes || strings.Join(j.SettingsFiles, ",") != strings.Join(wantFiles, ",") {
@@ -254,9 +237,10 @@ func TestFindRHEL10(t *testing.T) {
 		t.Errorf("FIPS providers: %q (%s)", found[0].Providers, found[0].ProvidersNote)
 	}
 	// Java 25 then has no ML-KEM or ML-DSA (checked on AlmaLinux 10).
-	if strings.Join(found[0].Capabilities, ",") != "TLS 1.3" ||
-		strings.Join(found[0].Primitives, ",") != "Java-24-to-26,Java-FIPS-no-post-quantum" {
-		t.Errorf("FIPS capabilities: %v, primitives %v", found[0].Capabilities, found[0].Primitives)
+	fips := worked(found[0])
+	if strings.Join(fips.Capabilities, ",") != "TLS 1.3" ||
+		strings.Join(fips.Primitives, ",") != "Java-24-to-26,Java-FIPS-no-post-quantum" {
+		t.Errorf("FIPS capabilities: %v, primitives %v", fips.Capabilities, fips.Primitives)
 	}
 
 	// With the crypto policy switched off for this Java, it no longer
@@ -292,10 +276,10 @@ func TestFindJava8(t *testing.T) {
 	if len(problems) != 0 || len(found) != 2 {
 		t.Fatalf("found %+v, problems %v", found, problems)
 	}
-	if j := found[0]; j.Path != jdk || j.Version != "1.8.0_202" || j.ImageType != "JDK" || len(j.Capabilities) != 0 {
+	if j := worked(found[0]); j.Path != jdk || j.Version != "1.8.0_202" || j.ImageType != "JDK" || len(j.Capabilities) != 0 {
 		t.Errorf("JDK 8u202 (before TLS 1.3): %+v", j)
 	}
-	if j := found[1]; j.Version != "1.8.0_514" || j.Vendor != "Red Hat, Inc." || j.VersionFrom != jre+"/lib/rt.jar" ||
+	if j := worked(found[1]); j.Version != "1.8.0_514" || j.Vendor != "Red Hat, Inc." || j.VersionFrom != jre+"/lib/rt.jar" ||
 		j.ImageType != "JRE" || strings.Join(j.Capabilities, ",") != "TLS 1.3" {
 		t.Errorf("RHEL Java 8: %+v", j)
 	}
@@ -342,7 +326,7 @@ func TestJava27TLSMLKEM(t *testing.T) {
 		if len(problems) != 0 || len(found) != 1 {
 			t.Fatalf("%s: found %+v, problems %v", test.name, found, problems)
 		}
-		j := found[0]
+		j := worked(found[0])
 		has := ""
 		if slices.Contains(j.Capabilities, "ML-KEM in TLS") {
 			has = "ML-KEM in TLS"
@@ -350,15 +334,6 @@ func TestJava27TLSMLKEM(t *testing.T) {
 		if has != test.capability || strings.Join(j.Primitives, ",") != test.primitives ||
 			(test.capability == "") != (j.CapabilitiesNote != "") {
 			t.Errorf("%s: capabilities %v (%q), primitives %v", test.name, j.Capabilities, j.CapabilitiesNote, j.Primitives)
-		}
-	}
-}
-
-func TestVersionDetails(t *testing.T) {
-	for text, want := range map[string]string{"23.0.2": "Java-9-to-23", "24": "Java-24-to-26", "26.0.1": "Java-24-to-26", "27.0.1.1": "Java-27-or-later"} {
-		v, _ := parseVersion(text)
-		if _, primitives := details(v); strings.Join(primitives, ",") != want {
-			t.Errorf("%s: %v, want %s", text, primitives, want)
 		}
 	}
 }
@@ -378,14 +353,14 @@ func TestTLSGroupFromFiles(t *testing.T) {
 	tests := []struct {
 		name, version, file, contents, capability, primitives, note string
 	}{
-		{"backported", "21.0.14", "lib/modules", filler + "x25519 X25519MLKEM768", CapabilityTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
-		{"not in an older Java", "21.0.13.1", "lib/modules", filler + "x25519", "", "Java-9-to-23", groupAbsentNote},
-		{"not in a Java 27", "27.0.1", "lib/modules", "x25519 secp256r1", "", "Java-27-or-later,Java-TLS-ML-KEM-disabled", groupAbsentNote},
-		{"in a Java 27", "27.0.1", "lib/modules", "x25519 X25519MLKEM768", CapabilityTLSMLKEM, "Java-27-or-later", ""},
-		{"compressed: the version decides", "27.0.1", "lib/modules", "zzzz", CapabilityTLSMLKEM, "Java-27-or-later", ""},
+		{"backported", "21.0.14", "lib/modules", filler + "x25519 X25519MLKEM768", catalogue.JavaTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
+		{"not in an older Java", "21.0.13.1", "lib/modules", filler + "x25519", "", "Java-9-to-23", limitNotes[catalogue.JavaWithoutGroup]},
+		{"not in a Java 27", "27.0.1", "lib/modules", "x25519 secp256r1", "", "Java-27-or-later,Java-TLS-ML-KEM-disabled", limitNotes[catalogue.JavaWithoutGroup]},
+		{"in a Java 27", "27.0.1", "lib/modules", "x25519 X25519MLKEM768", catalogue.JavaTLSMLKEM, "Java-27-or-later", ""},
+		{"compressed: the version decides", "27.0.1", "lib/modules", "zzzz", catalogue.JavaTLSMLKEM, "Java-27-or-later", ""},
 		{"no modules file: the version decides", "21.0.13.1", "", "", "", "Java-9-to-23", ""},
-		{"Java 8 backport", "1.8.0_481", "jre/lib/jsse.jar", "zip:x25519 X25519MLKEM768", CapabilityTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
-		{"Java 8 without", "1.8.0_471", "jre/lib/jsse.jar", "zip:x25519", "", "Java-8", groupAbsentNote},
+		{"Java 8 backport", "1.8.0_481", "jre/lib/jsse.jar", "zip:x25519 X25519MLKEM768", catalogue.JavaTLSMLKEMBackport, "Java-TLS-ML-KEM-backported", ""},
+		{"Java 8 without", "1.8.0_471", "jre/lib/jsse.jar", "zip:x25519", "", "Java-8", limitNotes[catalogue.JavaWithoutGroup]},
 	}
 	for _, test := range tests {
 		root := t.TempDir()
@@ -406,35 +381,15 @@ func TestTLSGroupFromFiles(t *testing.T) {
 		if len(problems) != 0 || len(found) != 1 {
 			t.Fatalf("%s: found %+v, problems %v", test.name, found, problems)
 		}
-		j := found[0]
+		j := worked(found[0])
 		has := ""
 		for _, c := range j.Capabilities {
-			if c == CapabilityTLSMLKEM || c == CapabilityTLSMLKEMBackport {
+			if c == catalogue.JavaTLSMLKEM || c == catalogue.JavaTLSMLKEMBackport {
 				has = c
 			}
 		}
 		if has != test.capability || strings.Join(j.Primitives, ",") != test.primitives || j.CapabilitiesNote != test.note {
 			t.Errorf("%s: capabilities %v (%q), primitives %v", test.name, j.Capabilities, j.CapabilitiesNote, j.Primitives)
-		}
-	}
-}
-
-// Only Oracle's Java 25 backport is known to be on by default.
-func TestBackportOnByDefault(t *testing.T) {
-	for _, test := range []struct {
-		vendor, release string
-		want            bool
-	}{
-		{"Oracle Corporation", "25.0.5.1", true},
-		{"Oracle Corporation", "25.0.4", false},
-		{"Oracle America, Inc.", "25.0.5", false},
-		{"Oracle Corporation", "21.0.14", false},
-		{"Red Hat, Inc.", "25.0.5", false},
-		{"", "25.0.5", false},
-	} {
-		v, ok := parseVersion(test.release)
-		if !ok || backportOnByDefault(test.vendor, v) != test.want {
-			t.Errorf("%s %s: want %v", test.vendor, test.release, test.want)
 		}
 	}
 }

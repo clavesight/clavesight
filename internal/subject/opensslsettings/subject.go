@@ -13,6 +13,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -35,7 +36,7 @@ func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineA
 
 func (Subject) Present(report *hostreport.Report) bool {
 	return len(report.RunningOpenSSLConfigs) > 0 ||
-		slices.ContainsFunc(report.OpenSSLConfigs, func(c hostreport.OpenSSLConfig) bool { return c.Restriction != "" })
+		slices.ContainsFunc(report.OpenSSLConfigs, func(c hostreport.OpenSSLConfig) bool { return restricts(c.DefaultSettings) })
 }
 
 // Readiness gives no parts: see Stacks.
@@ -48,33 +49,31 @@ func (Subject) StackKind() string { return hostreport.KindSetting }
 func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range report.OpenSSLConfigs {
-		if c.Restriction != "" {
+		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
 			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: "OpenSSL configuration", Path: c.Path,
-				PostQuantum: hostreport.ReadyNo, Why: c.Restriction + ", for programs that do not set their own. To fix: remove the line" + fix(c.Restriction)})
+				PostQuantum: hostreport.ReadyNo, Why: restriction.Why + ", for programs that do not set their own. To fix: remove the line, or " + restriction.Fix})
 		}
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
-		if c.Restriction != "" {
+		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
 			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: rowName(c), Path: c.Path,
-				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + c.Restriction})
+				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + restriction.Why})
 		}
 	}
 	return subject.Settings(parts)
 }
 
-// fix finishes the advice: a groups line can also be added to.
-func fix(restriction string) string {
-	if strings.Contains(restriction, "ML-KEM group") {
-		return ", or add `X25519MLKEM768` to it"
-	}
-	return ", or allow `TLSv1.3`"
+// restricts says whether settings rule post-quantum key exchange out.
+func restricts(defaults []string) bool {
+	_, found := sysconfig.Restricts(defaults)
+	return found
 }
 
 // ExtraRows gives a row for each other file.
 func (Subject) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
 	rows := []subject.ExtraRow{}
 	for _, c := range report.RunningOpenSSLConfigs {
-		if c.Restriction != "" {
+		if restricts(c.DefaultSettings) {
 			continue
 		}
 		reason := "named by `OPENSSL_CONF`: nothing seen that holds it back"
@@ -121,8 +120,8 @@ func (Subject) MachineProperties(report *hostreport.Report) []subject.Property {
 	properties := []subject.Property{}
 	for _, c := range report.RunningOpenSSLConfigs {
 		text := c.Path + ": used by " + strings.Join(c.Programs, ", ")
-		if c.Restriction != "" {
-			text += "; " + c.Restriction
+		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
+			text += "; " + restriction.Why
 		}
 		properties = append(properties, subject.Property{Name: "clavesight:openssl-run-config", Value: text})
 	}

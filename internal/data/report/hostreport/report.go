@@ -243,10 +243,14 @@ type Library struct {
 	// updated with the system.
 	NotFromPackage bool `json:"not_from_package"`
 
+	LibraryEvidence
+
 	// Capabilities are notable things the library can do, such as
 	// "TLS 1.3" or "ML-KEM"; Primitives are what the policy classifies.
-	Capabilities []string `json:"capabilities"`
-	Primitives   []string `json:"primitives"`
+	// Both are worked out from the name, the version and the evidence
+	// (package catalogue), so they are not in the record.
+	Capabilities []string `json:"-"`
+	Primitives   []string `json:"-"`
 
 	// NoTLS says that this copy of a TLS library has only its
 	// cryptography, so it takes no part in the TLS answer. Reports saved
@@ -271,6 +275,22 @@ type Library struct {
 	// does).
 	ProviderFolder  string `json:"provider_folder,omitempty"`
 	FollowsFIPSMode bool   `json:"follows_fips_mode"`
+}
+
+// LibraryEvidence is what was seen in a library's file that its version does
+// not tell. It is what was seen and no more: what follows from it is worked
+// out when the record is read (package catalogue).
+type LibraryEvidence struct {
+	// LookedFor are the algorithms whose names were looked for in the file
+	// ("ML-KEM"), and FoundInFile those that were there. An algorithm that
+	// is in neither was not looked for, because the version tells.
+	LookedFor   []string `json:"looked_for"`
+	FoundInFile []string `json:"found_in_file"`
+
+	// BuiltWith is what the file says it was built with, or by: a
+	// cryptography library and its version ("ring 0.17.8"), or a vendor's own
+	// build ("OpenSSH for Windows").
+	BuiltWith []string `json:"built_with"`
 }
 
 // Package is an installed package, as the system's package manager names
@@ -658,9 +678,8 @@ type WindowsCrypto struct {
 	SystemFiles []WindowsFile `json:"system_files"`
 
 	// CNGAlgorithms are the public-key algorithms CNG offers, as CNG
-	// names them, and Capabilities the notable ones ("ML-KEM").
+	// names them.
 	CNGAlgorithms []CNGAlgorithm `json:"cng_algorithms"`
-	Capabilities  []string       `json:"capabilities"`
 }
 
 // WindowsFile is one of Windows' cryptography files.
@@ -696,9 +715,9 @@ type RunningOpenSSLConfig struct {
 	UsesCryptoPolicy bool     `json:"uses_crypto_policy"`
 	Settings         []string `json:"settings"`
 
-	// Restriction says why TLS in these programs can use no post-quantum
-	// key exchange, "" if the file does not rule it out.
-	Restriction string `json:"restriction,omitempty"`
+	// DefaultSettings are those of Settings that OpenSSL applies to every TLS
+	// connection of a program that reads the file (see OpenSSLConfig).
+	DefaultSettings []string `json:"default_settings"`
 }
 
 // OpenSSLConfig is what matters in one openssl.cnf file.
@@ -727,23 +746,11 @@ type OpenSSLConfig struct {
 	// TLSv1.3"), which add to or change the crypto policy's.
 	Settings []string `json:"settings"`
 
-	// Restriction says why the settings applied to every connection leave
-	// no post-quantum key exchange, "" if they do not.
-	Restriction string `json:"restriction,omitempty"`
+	// DefaultSettings are those of Settings that OpenSSL applies to every TLS
+	// connection of a program that reads the file. One in a section that the
+	// file does not name for this does nothing, and is only in Settings.
+	DefaultSettings []string `json:"default_settings"`
 }
-
-// The capabilities of Java and its libraries that the reports look for.
-// The Java reader's java.CapabilityTLSMLKEM and java.CapabilityBCTLS are
-// these values.
-const (
-	// JavaTLSMLKEM is the capability of a Java whose TLS offers ML-KEM,
-	// for the CBOM.
-	JavaTLSMLKEM = "ML-KEM in TLS"
-
-	// JavaBouncyCastleTLS is the capability of a Bouncy Castle archive
-	// that holds its TLS code, so it is a TLS stack.
-	JavaBouncyCastleTLS = "TLS"
-)
 
 // Java is one Java installation and its security settings, read from its
 // files without running it (see package host/java).
@@ -773,11 +780,24 @@ type Java struct {
 	// so it is not updated with the system.
 	NotFromPackage bool `json:"not_from_package"`
 
-	Capabilities []string `json:"capabilities"`
-	// CapabilitiesNote says why some are missing: Red Hat's Java in FIPS
-	// mode does without EdDSA, ML-KEM and ML-DSA.
-	CapabilitiesNote string   `json:"capabilities_note,omitempty"`
-	Primitives       []string `json:"primitives"`
+	// HybridGroupInFiles says whether the key exchange group X25519MLKEM768
+	// is in this Java's own TLS code, or null if its files could not tell:
+	// vendors add the group to versions that came out without it.
+	HybridGroupInFiles scalar.Tri `json:"hybrid_group_in_files"`
+
+	// NSSFIPSOnly is true for Red Hat's Java in FIPS mode, which has all its
+	// cryptography from the NSS FIPS module and does without EdDSA, ML-KEM
+	// and ML-DSA.
+	NSSFIPSOnly bool `json:"nss_fips_only"`
+
+	// Capabilities and Primitives are worked out from the facts here, as a
+	// library's are, and so is CapabilitiesNote, which says why some
+	// capabilities are missing. MLKEMSwitchedOff is true if the reason is a
+	// setting that could be changed.
+	Capabilities     []string `json:"-"`
+	CapabilitiesNote string   `json:"-"`
+	Primitives       []string `json:"-"`
+	MLKEMSwitchedOff bool     `json:"-"`
 
 	// FollowsCryptoPolicy is true or false, or null when there is no crypto
 	// policy on this machine to follow; CryptoPolicyHow says how java.config is
@@ -793,21 +813,57 @@ type Java struct {
 	Providers     []string `json:"security_providers"`
 	ProvidersNote string   `json:"security_providers_note,omitempty"`
 
-	// The two settings that refuse algorithms, as in force.
+	// The two settings that refuse algorithms, as in force, with the lists
+	// they include written out.
 	TLSDisabledAlgorithms      []string `json:"tls_disabled_algorithms"`
 	CertPathDisabledAlgorithms []string `json:"certpath_disabled_algorithms"`
 
-	// Checks says, for each known weakness, whether those settings refuse
-	// it. What is not refused is classified by the policy.
-	Checks []JavaCheck `json:"checks"`
+	// Running are the programs running on this Java that were started with
+	// settings of their own, which override those of its files.
+	Running []JavaRun `json:"running"`
 
-	// RunningSettings says which running programs on this Java were started
-	// with settings that switch ML-KEM off or allow what its files refuse.
-	RunningSettings []string `json:"running_settings,omitempty"`
+	// Checks says, for each known weakness, whether the settings refuse
+	// it. What is not refused is classified by the policy. RunningSettings
+	// says which running programs were started with settings that switch
+	// ML-KEM off or allow what the files refuse. Both are worked out.
+	Checks          []Check  `json:"-"`
+	RunningSettings []string `json:"-"`
 }
 
-// JavaCheck is one known weakness, and whether Java's settings refuse it.
-type JavaCheck struct {
+// JavaRun is a running Java program's own settings.
+type JavaRun struct {
+	Program string `json:"program"`
+
+	// NamedGroups is the value of -Djdk.tls.namedGroups, the key exchange
+	// groups the program was told to use.
+	NamedGroups string `json:"named_groups,omitempty"`
+
+	// SecurityFile is the file that -Djava.security.properties names, which
+	// adds to java.security or, if SecurityReplaces is true, takes its place.
+	SecurityFile     string `json:"security_file,omitempty"`
+	SecurityReplaces bool   `json:"security_file_replaces"`
+
+	// SecurityStatus says what came of that file: "read", "not read" (it
+	// could not be) or "ignored" (this Java is set to ignore it). Empty
+	// without a file.
+	SecurityStatus string `json:"security_file_status,omitempty"`
+
+	// The two settings that refuse algorithms, as in force for this program.
+	// Empty unless the file was read.
+	TLSDisabledAlgorithms      []string `json:"tls_disabled_algorithms"`
+	CertPathDisabledAlgorithms []string `json:"certpath_disabled_algorithms"`
+}
+
+// The words for JavaRun.SecurityStatus.
+const (
+	SecurityRead    = "read"
+	SecurityNotRead = "not read"
+	SecurityIgnored = "ignored"
+)
+
+// Check is one known weakness of a program or a Java installation, and
+// whether its settings refuse it.
+type Check struct {
 	Name       string   `json:"name"`
 	Setting    string   `json:"setting"`
 	Status     string   `json:"status"` // "disabled", "partly disabled" or "allowed"
@@ -836,38 +892,47 @@ type GoProgram struct {
 	// which can bring back older behaviour.
 	DefaultGODEBUG string `json:"default_godebug,omitempty"`
 
+	// FIPSModule is the version of Go's own FIPS 140-3 module it was built
+	// with ("v1.0.0"), and BoringCrypto true for a build with the older FIPS
+	// 140-2 module.
+	FIPSModule   string `json:"fips_module,omitempty"`
+	BoringCrypto bool   `json:"boring_crypto"`
+
 	// RunningGODEBUG lists the GODEBUG settings that running copies of the
 	// program have in their environment, one entry for each different
-	// setting (a copy with none is not listed). They replace the defaults
-	// when it runs, so Capabilities, Primitives and Checks say what it does
-	// when run so; with different settings, the weaker of them. Only set
-	// when the scan could read them (on Linux, FreeBSD and Windows; another
-	// user's needs root or administrator rights).
-	RunningGODEBUG []string `json:"running_godebug,omitempty"`
+	// setting. They replace the defaults when it runs. RunningWithout is true
+	// if some running copy has none. Only set when the scan could read them
+	// (on Linux, FreeBSD and Windows; another user's needs root or
+	// administrator rights).
+	RunningGODEBUG []string `json:"running_godebug"`
+	RunningWithout bool     `json:"running_without_godebug"`
 
 	// RunningUnchecked says why the GODEBUG setting of some running copy
-	// may not have been seen ("the scan was not run as root"), so that what
-	// is said here may not be what that copy does. Empty if every copy was
-	// looked at, for a program that does not use TLS, and in results saved
-	// before it was recorded.
+	// may not have been seen (one of the words below), so that what is said
+	// here may not be what that copy does. Empty if every copy was looked
+	// at, and for a program that does not use TLS.
 	RunningUnchecked string `json:"running_godebug_unchecked,omitempty"`
 
 	CryptoModules []string `json:"crypto_modules"`
 
-	Capabilities []string `json:"capabilities"`
-	Primitives   []string `json:"primitives"`
-
-	Checks []GoCheck `json:"checks"`
+	// Capabilities, Primitives and Checks say what the program does as it is
+	// run, and by default if no running copy was seen; where copies run with
+	// different settings, the weaker answer. They are worked out from the
+	// facts above, as a library's are. The checks are older TLS behaviours.
+	Capabilities []string `json:"-"`
+	Primitives   []string `json:"-"`
+	Checks       []Check  `json:"-"`
 }
 
-// GoCheck is one older TLS behaviour, and whether the program allows it
-// by default.
-type GoCheck struct {
-	Name       string   `json:"name"`
-	Setting    string   `json:"setting"` // what decides it: "tls10server=1" or "Go 1.21 default"
-	Status     string   `json:"status"`  // "allowed" or "disabled"
-	Primitives []string `json:"primitives"`
-}
+// Why the GODEBUG settings of running copies were not all seen
+// (GoProgram.RunningUnchecked).
+const (
+	UncheckedSystem    = "not-supported"     // Clavesight does not read them on this system
+	UncheckedNoList    = "not-listed"        // the running programs could not be listed
+	UncheckedContainer = "container"         // copies in containers are not looked at
+	UncheckedRights    = "not-administrator" // the scan was not run as root or administrator
+	UncheckedUnread    = "not-readable"      // some running programs could not be read
+)
 
 // JavaLibrary is a cryptography library found inside a Java archive (JAR,
 // WAR or EAR) by the disk search.
@@ -891,8 +956,16 @@ type JavaLibrary struct {
 	// knows.
 	Package *Package `json:"package"`
 
-	IdentifiedBy string   `json:"identified_by"`
-	Capabilities []string `json:"capabilities"`
+	IdentifiedBy string `json:"identified_by"`
+
+	// FoundInFile is what its class files hold: algorithms ("ML-KEM"), and
+	// for Bouncy Castle's TLS part "TLS", "X25519MLKEM768" if its TLS code
+	// has that group, and "X25519MLKEM768 first" if the code lists it first.
+	FoundInFile []string `json:"found_in_file"`
+
+	// Capabilities and Primitives are worked out from it, as a library's are.
+	Capabilities []string `json:"-"`
+	Primitives   []string `json:"-"`
 }
 
 // DiskSearch says what the disk search covered.

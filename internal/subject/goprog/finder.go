@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
@@ -25,11 +26,8 @@ const Name = "go-program"
 // root certificates is noted under, for the trust stores to read.
 const RootListTopic = "go-root-list"
 
-// The names the policy uses for the settings of a Go program and the
-// reasons the readiness answer gives.
+// How many Go programs the readiness line lists, and how their reasons start.
 const (
-	mlkemPrimitive  = "Go-TLS-ML-KEM"
-	kyberPrimitive  = "Kyber-draft"
 	crowdLimit      = 3
 	crowdReasonText = "TLS: Go program "
 )
@@ -86,15 +84,11 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 
 // reportProgram turns a Go program into the report's form.
 func reportProgram(p Program) hostreport.GoProgram {
-	program := hostreport.GoProgram{
+	return hostreport.GoProgram{
 		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
 		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
-		Capabilities: p.Capabilities, Primitives: p.Primitives, Checks: []hostreport.GoCheck{},
+		FIPSModule: p.FIPSModule, BoringCrypto: p.BoringCrypto,
 	}
-	for _, c := range p.Checks {
-		program.Checks = append(program.Checks, hostreport.GoCheck{Name: c.Name, Setting: c.Setting, Status: c.Status, Primitives: c.Primitives})
-	}
-	return program
 }
 
 func (Finder) Files(report *hostreport.Report) []string {
@@ -154,11 +148,11 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		// defaults, so the words say where the answer comes from.
 		runs := len(g.RunningGODEBUG) > 0
 		switch {
-		case slices.Contains(g.Primitives, mlkemPrimitive) && runs:
+		case slices.Contains(g.Primitives, catalogue.GoMLKEM) && runs:
 			part.Ready("offers X25519MLKEM768 when run (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + ")")
-		case slices.Contains(g.Primitives, mlkemPrimitive):
+		case slices.Contains(g.Primitives, catalogue.GoMLKEM):
 			part.Ready("offers X25519MLKEM768 by default")
-		case slices.Contains(g.Primitives, kyberPrimitive):
+		case slices.Contains(g.Primitives, catalogue.GoKyberDraft):
 			part.NotReady("offers only the pre-standard Kyber draft")
 		case runs:
 			if _, bySettings := noPostQuantum(g.GoVersion); bySettings {
@@ -174,7 +168,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			}
 		}
 		if g.RunningUnchecked != "" {
-			part.Why += " (GODEBUG of running copies not checked: " + g.RunningUnchecked + ")"
+			part.Why += " (GODEBUG of running copies not checked: " + uncheckedText(g.RunningUnchecked) + ")"
 		}
 		parts = append(parts, part)
 	}
@@ -243,7 +237,7 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 			properties = append(properties, subject.Property{Name: "clavesight:running-godebug", Value: setting})
 		}
 		if g.RunningUnchecked != "" {
-			properties = append(properties, subject.Property{Name: "clavesight:running-godebug-unchecked", Value: g.RunningUnchecked})
+			properties = append(properties, subject.Property{Name: "clavesight:running-godebug-unchecked", Value: uncheckedText(g.RunningUnchecked)})
 		}
 		for _, module := range g.CryptoModules {
 			properties = append(properties, subject.Property{Name: "clavesight:crypto-module", Value: module})
@@ -286,7 +280,7 @@ func baseName(path string) string {
 // exchange.
 func (Finder) Provides(report *hostreport.Report, b subject.CBOM) {
 	for _, g := range report.GoPrograms {
-		if slices.Contains(g.Primitives, mlkemPrimitive) {
+		if slices.Contains(g.Primitives, catalogue.GoMLKEM) {
 			b.ProvidesPostQuantumTLS(ref(g))
 		}
 	}
@@ -304,12 +298,12 @@ func (Finder) Crowd() (prefix string, limit int, plural string) {
 // the environment can switch back on. An older one has to be built again.
 // For a version that cannot be read, neither can be said.
 func noPostQuantum(goVersion string) (reason string, bySettings bool) {
-	minor, known := minorVersion(goVersion)
+	minor, known := catalogue.GoVersion(goVersion)
 	if !known {
 		return "offers no post-quantum key exchange by default", false
 	}
 	// The version itself is not repeated: the part's name already gives it.
-	if minor >= 24 {
+	if catalogue.GoHasMLKEM(minor) {
 		return "built with ML-KEM switched off", true
 	}
 	return "built with a Go version that has no ML-KEM", false

@@ -11,11 +11,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -112,7 +112,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ike := report.IKE
 	names := []string{}
 	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, ike.PostQuantumKeyExchange...), ike.KeyExchange...) {
-		if pqc.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
+		if catalogue.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
 			names = append(names, algorithm.Name)
 		}
 	}
@@ -146,7 +146,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	ike := report.IKE
 	names := []string{}
 	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, ike.KeyExchange...), ike.PostQuantumKeyExchange...) {
-		if pqc.HasKEM(algorithm.Primitives) {
+		if catalogue.HasKEM(algorithm.Primitives) {
 			names = append(names, algorithm.Name)
 		}
 	}

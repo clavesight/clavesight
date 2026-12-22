@@ -29,6 +29,17 @@ import (
 func AssessSaved(subjects subject.Set, report *hostreport.Report) {
 	if report.ReadinessFacts != nil {
 		report.PQReadiness = Assess(subjects, report)
+		return
+	}
+	answerSoftware(subjects, report)
+}
+
+// answerSoftware has the finders work out what each piece of software can do.
+func answerSoftware(subjects subject.Set, report *hostreport.Report) {
+	for _, finder := range subjects.Finders {
+		if answering, ok := finder.(subject.Answering); ok {
+			answering.AnswerEntries(report)
+		}
 	}
 }
 
@@ -45,6 +56,7 @@ func reportParts(parts []subject.StackPart) []hostreport.PQPart {
 func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadiness {
 	r := &hostreport.PQReadiness{Answers: hostreport.Answers{}}
 	// The entries' own answers first, as the parts below repeat them.
+	answerSoftware(subjects, report)
 	for _, s := range subjects.Hosts {
 		if answering, ok := s.(subject.Answering); ok {
 			answering.AnswerEntries(report)

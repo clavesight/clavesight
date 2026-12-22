@@ -3,14 +3,16 @@ package wincrypto
 import (
 	"reflect"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
 func TestCapabilities(t *testing.T) {
-	got := Capabilities([]Algorithm{{"RSA", "encryption"}, {"ML-KEM", "key encapsulation"}, {"ML-DSA", "signature"}})
+	got := Capabilities([]hostreport.CNGAlgorithm{{Name: "RSA"}, {Name: "ML-KEM"}, {Name: "ML-DSA"}})
 	if want := []string{"ML-KEM", "ML-DSA"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	if got := Capabilities([]Algorithm{{"ECDH_P256", "key agreement"}}); len(got) != 0 {
+	if got := Capabilities([]hostreport.CNGAlgorithm{{Name: "ECDH_P256"}}); len(got) != 0 {
 		t.Errorf("got %v, want none", got)
 	}
 }

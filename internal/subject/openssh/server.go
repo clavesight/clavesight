@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
-	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
@@ -412,7 +412,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 func policyAllowsKex(policy *hostreport.CryptoPolicy) (bool, string) {
 	names := []string{}
 	for _, a := range policy.SSHServerKeyExchange {
-		if pqc.HasKEM(a.Primitives) {
+		if catalogue.HasKEM(a.Primitives) {
 			names = append(names, a.Name)
 		}
 	}
