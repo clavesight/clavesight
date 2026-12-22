@@ -272,6 +272,10 @@ IKEv2 / IPsec VPN (UDP ports 500 and 4500).
 - Which one the server chooses when a client offers ML-KEM first and classical second (2026-12-22): strongSwan 6.0.6 (AlmaLinux 10) goes by the order of its own proposals, and FortiOS 8.0.3 (FortiGate virtual machine) by the client's. With ML-KEM optional, both were reported correctly: *Classical preferred* for strongSwan with a classical proposal first, and *PQ with fallback* for the FortiGate.
 - Other vendors have not been tried.
 
+### SSL VPN portals
+
+- FortiGate virtual machine, FortiOS 8.0.3 (2026-12-22): the VPN's web portal on port 10443. TLS 1.2 and 1.3, and 11 key exchange groups, five of them with ML-KEM: exactly those in its settings (`tls-groups`). It prefers ML-KEM on its own (`MLKEM1024` first). Nothing answered over DTLS on that port. The admin page on port 443 has a list of its own, with `X25519MLKEM768` only.
+
 ### PPTP
 
 PPTP VPN (port 1723 detected automatically, or `--protocol pptp`). Detection only: one Start-Control-Connection-Request, then a polite Stop; no login. PPTP has no public-key cryptography, so it is classified as a whole through the primitive `PPTP`.
