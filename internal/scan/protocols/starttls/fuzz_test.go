@@ -24,9 +24,9 @@ import (
 // FuzzNegotiate checks the scanner's side: Negotiate reading a server's
 // answers. The first number picks the protocol from Protocols.
 func FuzzNegotiate(f *testing.F) {
-	for number, protocol := range Protocols {
-		if CanAccept(protocol) {
-			serverSent, _ := captureConversation(f, protocol)
+	for number, protocol := range Protocols() {
+		if protocol.CanAccept() {
+			serverSent, _ := captureConversation(f, protocol.Name)
 			f.Add(uint8(number), serverSent)
 		}
 	}
@@ -39,7 +39,7 @@ func FuzzNegotiate(f *testing.F) {
 		"<stream:features><starttls xmlns='urn:ietf:params:xml:ns:xmpp-tls'/></stream:features><proceed xmlns='urn:ietf:params:xml:ns:xmpp-tls'/>"))
 
 	f.Fuzz(func(t *testing.T, number uint8, serverSent []byte) {
-		protocol := Protocols[int(number)%len(Protocols)]
+		protocol := Protocols()[int(number)%len(protocols)].Name
 		Negotiate(&replayConn{reply: bytes.NewReader(serverSent)}, protocol, "chat.test")
 	})
 }
@@ -48,14 +48,14 @@ func FuzzNegotiate(f *testing.F) {
 // messages. The first number picks the protocol from Protocols (those
 // listening mode cannot play are refused straight away).
 func FuzzAccept(f *testing.F) {
-	for number, protocol := range Protocols {
-		if CanAccept(protocol) {
-			_, clientSent := captureConversation(f, protocol)
+	for number, protocol := range Protocols() {
+		if protocol.CanAccept() {
+			_, clientSent := captureConversation(f, protocol.Name)
 			f.Add(uint8(number), clientSent)
 		}
 	}
 	f.Fuzz(func(t *testing.T, number uint8, clientSent []byte) {
-		protocol := Protocols[int(number)%len(Protocols)]
+		protocol := Protocols()[int(number)%len(protocols)].Name
 		conn := &replayConn{reply: bytes.NewReader(clientSent)}
 		accepted, err := Accept(conn, bufio.NewReader(conn), protocol)
 		if err == nil {
@@ -67,8 +67,8 @@ func FuzzAccept(f *testing.F) {
 
 // protocolNumber is the number of a protocol in Protocols.
 func protocolNumber(protocol string) uint8 {
-	for number, known := range Protocols {
-		if known == protocol {
+	for number, known := range Protocols() {
+		if known.Name == protocol {
 			return uint8(number)
 		}
 	}

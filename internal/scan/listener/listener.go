@@ -33,6 +33,7 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -92,9 +93,9 @@ func AllProtocols() []string {
 			all = append(all, client.Name())
 		}
 	}
-	for _, protocol := range starttls.Protocols {
-		if starttls.CanAccept(protocol) { // not those only scanning knows
-			all = append(all, protocol)
+	for _, protocol := range starttls.Protocols() {
+		if protocol.CanAccept() { // not those only scanning knows
+			all = append(all, protocol.Name)
 		}
 	}
 	return all
@@ -140,18 +141,18 @@ func isSupported(protocol string) bool {
 	return false
 }
 
-// greetingPorts says which protocol a client that sends nothing at first
-// probably expects, by the port clavesight listens on. These protocols'
-// servers speak first (a greeting), so their clients wait silently and
-// cannot be recognised by what they send. A silent client on any other
-// port is taken to be an SSH client waiting for the server's banner.
-var greetingPorts = map[string]string{
-	"21":   starttls.FTP,
-	"25":   starttls.SMTP,
-	"110":  starttls.POP3,
-	"143":  starttls.IMAP,
-	"587":  starttls.SMTP,
-	"3306": starttls.MySQL,
+// greetsOnPort says which protocol a client that sends nothing at first
+// probably expects, by the port clavesight listens on: one whose servers speak
+// first (a greeting), so that their clients wait silently and cannot be
+// recognised by what they send. A silent client on any other port is taken to
+// be an SSH client waiting for the server's banner.
+func greetsOnPort(port string) (string, bool) {
+	number, err := strconv.Atoi(port)
+	if err != nil {
+		return "", false
+	}
+	protocol, found := starttls.OnPort(number)
+	return protocol.Name, found && protocol.Greets != nil && protocol.CanAccept()
 }
 
 // detectionWait is how long to wait for a client to speak first, when
@@ -348,7 +349,7 @@ func detectProtocol(conn net.Conn, reader *bufio.Reader, chosen string, listenin
 	var timeout net.Error
 	switch {
 	case err != nil && errors.As(err, &timeout) && timeout.Timeout():
-		if protocol, found := greetingPorts[listeningPort]; found {
+		if protocol, found := greetsOnPort(listeningPort); found {
 			return protocol, fmt.Sprintf("the client sent nothing at first, waiting for a greeting; guessed from the port number (%s usually uses %s); use --protocol NAME to override",
 				listeningPort, strings.ToUpper(protocol)), nil
 		}

@@ -75,27 +75,11 @@ func AllProtocols() []string {
 	for _, carrier := range subjects.Carriers {
 		names = append(names, carrier.Protocol())
 	}
-	return append(names, starttls.Protocols...)
+	for _, protocol := range starttls.Protocols() {
+		names = append(names, protocol.Name)
+	}
+	return names
 }
-
-// portHints says which STARTTLS protocol a silent server on a well-known
-// port probably speaks. (Servers that greet us are recognised by their
-// greeting instead; see detectProtocol.)
-var portHints = map[string]string{
-	"389":  starttls.LDAP,       // LDAP
-	"3268": starttls.LDAP,       // Active Directory Global Catalog
-	"3389": starttls.RDP,        // Remote Desktop
-	"5432": starttls.Postgres,   // PostgreSQL
-	"3306": starttls.MySQL,      // MySQL / MariaDB (normally detected from the greeting)
-	"1433": starttls.MSSQL,      // Microsoft SQL Server
-	"5222": starttls.XMPP,       // XMPP client connections
-	"5269": starttls.XMPPServer, // XMPP server-to-server connections
-	"6667": starttls.IRC,        // IRC (servers that wait for the client; most greet with a NOTICE)
-}
-
-// lmtpPort is where Dovecot's LMTP service usually listens. Its greeting
-// ("220 host Dovecot ready.") does not say LMTP, so the port decides.
-const lmtpPort = "24"
 
 // Options says what to scan and how.
 type Options struct {
@@ -376,27 +360,6 @@ func acceptedAnyVersion(report *tlsreport.Report) bool {
 	return false
 }
 
-// startTLSLabels names each STARTTLS-style service, saying how TLS is
-// started. These are certain: the scanner really did that negotiation.
-var startTLSLabels = map[string]string{
-	starttls.SMTP:     "SMTP (STARTTLS)",
-	starttls.IMAP:     "IMAP (STARTTLS)",
-	starttls.POP3:     "POP3 (STARTTLS)",
-	starttls.FTP:      "FTP (AUTH TLS)",
-	starttls.LDAP:     "LDAP (StartTLS)",
-	starttls.RDP:      "RDP (TLS)",
-	starttls.Postgres: "PostgreSQL (TLS)",
-	starttls.MySQL:    "MySQL/MariaDB (TLS)",
-	starttls.MSSQL:    "SQL Server (TLS inside TDS)",
-	starttls.XMPP:     "XMPP (STARTTLS)",
-
-	starttls.XMPPServer: "XMPP server-to-server (STARTTLS)",
-	starttls.NNTP:       "NNTP (STARTTLS)",
-	starttls.Sieve:      "ManageSieve (STARTTLS)",
-	starttls.IRC:        "IRC (STARTTLS)",
-	starttls.LMTP:       "LMTP (STARTTLS)",
-}
-
 // serviceLabel gives a readable name for what was scanned. The second
 // result is true if the name is only a guess from the port number.
 func serviceLabel(protocol string, startTLS string, port string) (string, bool) {
@@ -407,8 +370,8 @@ func serviceLabel(protocol string, startTLS string, port string) (string, bool) 
 		return carrier.Service(port)
 	}
 	if startTLS != "" {
-		if label, found := startTLSLabels[startTLS]; found {
-			return label, false
+		if known, found := starttls.Named(startTLS); found {
+			return known.Service, false // certain: that negotiation was really done
 		}
 		return strings.ToUpper(startTLS) + " (STARTTLS)", false
 	}
@@ -464,9 +427,9 @@ const silentDetection = "detected automatically (the server waited for the clien
 func classifyGreeting(buffer []byte, port string) (string, string, string, error) {
 	greeting := string(buffer)
 	firstLine := strings.TrimRight(strings.SplitN(greeting, "\n", 2)[0], "\r")
-	upper := strings.ToUpper(firstLine)
 
 	fromGreeting := "detected automatically from the server's greeting"
+	startTLS, known := starttls.ByGreeting(starttls.Greeting{Text: greeting, Port: port})
 	switch {
 	case greeting == "":
 		// A silent server: go by the port number.
@@ -475,8 +438,8 @@ func classifyGreeting(buffer []byte, port string) (string, string, string, error
 		if scannable := subjects.ScannableOnPort(port); scannable != nil {
 			return scannable.Protocol(), "", "guessed from the port number; use --protocol NAME to override", nil
 		}
-		if hint, found := portHints[port]; found {
-			return ProtocolTLS, hint, "guessed from the port number; use --protocol NAME to override", nil
+		if hint, found := starttls.OnPort(int(scalar.ParsePort(port))); found && hint.ByPort {
+			return ProtocolTLS, hint.Name, "guessed from the port number; use --protocol NAME to override", nil
 		}
 		return ProtocolTLS, "", silentDetection, nil
 	case strings.HasPrefix(greeting, sshreport.RefusalGreeting):
@@ -487,34 +450,14 @@ func classifyGreeting(buffer []byte, port string) (string, string, string, error
 		return ProtocolTLS, "", "detected automatically (the server sent a TLS alert as soon as it was connected to)", nil
 	case subjects.ScannableByGreeting(greeting) != nil:
 		return subjects.ScannableByGreeting(greeting).Protocol(), "", fromGreeting, nil
-	case isMySQL(buffer):
+	case known && startTLS.Name == starttls.MySQL:
 		return ProtocolTLS, starttls.MySQL, mysqlDetection(buffer), nil
-	case strings.HasPrefix(greeting, "* OK"):
-		return ProtocolTLS, starttls.IMAP, fromGreeting, nil
-	case strings.HasPrefix(greeting, "+OK"):
-		return ProtocolTLS, starttls.POP3, fromGreeting, nil
-	case strings.HasPrefix(greeting, "220") && strings.Contains(upper, "SMTP"):
-		return ProtocolTLS, starttls.SMTP, fromGreeting, nil
-	case strings.HasPrefix(greeting, "220") && strings.Contains(upper, "FTP"):
-		return ProtocolTLS, starttls.FTP, fromGreeting, nil
-	case strings.HasPrefix(greeting, "220") && (strings.Contains(upper, "LMTP") || port == lmtpPort):
-		return ProtocolTLS, starttls.LMTP, fromGreeting, nil
+	case known:
+		return ProtocolTLS, startTLS.Name, fromGreeting, nil
 	case strings.HasPrefix(greeting, "220"):
 		return "", "", "", fmt.Errorf("the server greeted with %q, which could be SMTP, LMTP or FTP: choose with --protocol smtp, --protocol lmtp or --protocol ftp", firstLine)
-	case strings.HasPrefix(greeting, "200 ") || strings.HasPrefix(greeting, "201 "):
-		return ProtocolTLS, starttls.NNTP, fromGreeting, nil
-	case strings.HasPrefix(greeting, "\"") && strings.Contains(upper, "\"SIEVE\"") || strings.HasPrefix(upper, "\"IMPLEMENTATION\""):
-		return ProtocolTLS, starttls.Sieve, fromGreeting, nil
-	case strings.HasPrefix(upper, "NOTICE ") || (strings.HasPrefix(greeting, ":") && strings.Contains(upper, " NOTICE ")):
-		return ProtocolTLS, starttls.IRC, fromGreeting, nil
 	}
 	return "", "", "", fmt.Errorf("the server sent an unrecognised plain-text greeting %q: choose the protocol with --protocol NAME (such as smtp)", firstLine)
-}
-
-// isMySQL says whether a greeting is from MySQL or MariaDB.
-func isMySQL(greeting []byte) bool {
-	found, _ := starttls.LooksLikeMySQL(greeting)
-	return found
 }
 
 // mysqlDetection explains a MySQL/MariaDB detection, including the server

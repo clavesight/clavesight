@@ -44,11 +44,11 @@ const (
 // portProtocols says what is spoken on well-known ports.
 var portProtocols = func() map[int]string {
 	// Plain text first, then TLS.
-	ports := map[int]string{
-		21: starttls.FTP, 25: starttls.SMTP, 110: starttls.POP3, 119: starttls.NNTP,
-		143: starttls.IMAP, 389: starttls.LDAP, 587: starttls.SMTP, 1433: starttls.MSSQL,
-		3268: starttls.LDAP, 3306: starttls.MySQL, 3389: starttls.RDP, 4190: starttls.Sieve,
-		5222: starttls.XMPP, 5269: starttls.XMPPServer, 5432: starttls.Postgres,
+	ports := map[int]string{}
+	for _, protocol := range starttls.Protocols() {
+		for _, port := range protocol.Ports {
+			ports[port] = protocol.Name
+		}
 	}
 	for _, port := range tlsport.Connected() { // TLS from the first byte
 		ports[port] = protocolTLS

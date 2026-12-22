@@ -16,6 +16,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
@@ -48,7 +49,7 @@ func stopAtMySQL(via connect.Way, address string, timeout time.Duration) error {
 	}
 	buffer := make([]byte, 512)
 	n, _ := conn.Read(buffer)
-	if isMySQL(buffer[:n]) {
+	if found, _ := starttls.LooksLikeMySQL(buffer[:n]); found {
 		return ErrMySQLLeftAlone
 	}
 	return nil

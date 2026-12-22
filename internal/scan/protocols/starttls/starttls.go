@@ -20,7 +20,9 @@
 // Accept (server.go) is the other way round, for listening mode: it plays
 // the server's part, so a client gets as far as its TLS ClientHello.
 //
-// Each protocol is in its own file:
+// protocols.go has the table of the protocols: their names, ports, greetings
+// and which functions do their conversation. Each conversation is in its own
+// file:
 //
 //	text.go      SMTP, IMAP, POP3 and FTP (simple text lines)
 //	ldap.go      LDAP
@@ -41,53 +43,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
-
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 )
-
-// Protocol names, as used on the command line and in the report.
-const (
-	SMTP     = "smtp"
-	IMAP     = "imap"
-	POP3     = "pop3"
-	FTP      = "ftp"
-	LDAP     = "ldap"
-	RDP      = "rdp"
-	Postgres = "postgres"
-	XMPP     = "xmpp"
-	// XMPPServer is XMPP between servers (port 5269), not clients.
-	XMPPServer = "xmpp-server"
-	NNTP       = "nntp"
-	Sieve      = "managesieve"
-	IRC        = "irc"
-	LMTP       = "lmtp"
-	MySQL      = "mysql"                 // also MariaDB
-	MSSQL      = netreport.StartTLSMSSQL // Microsoft SQL Server
-)
-
-// Protocols lists every protocol Negotiate supports.
-var Protocols = []string{SMTP, IMAP, POP3, FTP, LDAP, RDP, Postgres, MySQL, MSSQL, XMPP, XMPPServer, NNTP, Sieve, IRC, LMTP}
-
-// CanAccept says whether Accept can play the server's part of the protocol,
-// for listening mode. It cannot for the protocols added only for scanning
-// servers: nothing in listening mode has needed them yet.
-func CanAccept(protocol string) bool {
-	switch protocol {
-	case XMPPServer, NNTP, Sieve, IRC, LMTP:
-		return false
-	}
-	return IsSupported(protocol)
-}
-
-// IsSupported reports whether Negotiate knows the protocol.
-func IsSupported(protocol string) bool {
-	for _, known := range Protocols {
-		if known == protocol {
-			return true
-		}
-	}
-	return false
-}
 
 // Negotiate does the pre-TLS conversation for the protocol on a freshly
 // opened connection. When it returns without an error, the server is
@@ -98,45 +54,13 @@ func IsSupported(protocol string) bool {
 // domain is only used by XMPP (both kinds), which must name the domain it is
 // connecting to.
 func Negotiate(conn net.Conn, protocol string, domain string) (net.Conn, error) {
-	// One reader for everything we receive, so we can read whole lines.
-	reader := bufio.NewReader(conn)
-
-	var err error
-	switch protocol {
-	case SMTP:
-		err = negotiateSMTP(conn, reader)
-	case IMAP:
-		err = negotiateIMAP(conn, reader)
-	case POP3:
-		err = negotiatePOP3(conn, reader)
-	case FTP:
-		err = negotiateFTP(conn, reader)
-	case LDAP:
-		err = negotiateLDAP(conn, reader)
-	case RDP:
-		err = negotiateRDP(conn, reader)
-	case Postgres:
-		err = negotiatePostgres(conn, reader)
-	case MySQL:
-		err = negotiateMySQL(conn, reader)
-	case MSSQL:
-		err = negotiateMSSQL(conn, reader)
-	case XMPP:
-		err = negotiateXMPP(conn, reader, domain, false)
-	case XMPPServer:
-		err = negotiateXMPP(conn, reader, domain, true)
-	case NNTP:
-		err = negotiateNNTP(conn, reader)
-	case Sieve:
-		err = negotiateSieve(conn, reader)
-	case IRC:
-		err = negotiateIRC(conn, reader)
-	case LMTP:
-		err = negotiateLMTP(conn, reader)
-	default:
+	p, found := Named(protocol)
+	if !found {
 		return nil, fmt.Errorf("STARTTLS is not supported for protocol %q", protocol)
 	}
-	if err != nil {
+	// One reader for everything we receive, so we can read whole lines.
+	reader := bufio.NewReader(conn)
+	if err := p.negotiate(conn, reader, domain); err != nil {
 		return nil, fmt.Errorf("%s STARTTLS: %w", protocol, err)
 	}
 
@@ -148,7 +72,7 @@ func Negotiate(conn net.Conn, protocol string, domain string) (net.Conn, error) 
 	}
 
 	// SQL Server carries the TLS handshake inside its own packets.
-	if protocol == MSSQL {
+	if p.insidePackets {
 		return newTDSConn(conn), nil
 	}
 	return conn, nil

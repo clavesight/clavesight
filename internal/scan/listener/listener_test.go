@@ -164,10 +164,11 @@ func TestServeSTARTTLSClients(t *testing.T) {
 		starttls.LDAP: true, starttls.RDP: true, starttls.Postgres: true, starttls.MSSQL: true, starttls.XMPP: true,
 	}
 
-	for _, protocol := range starttls.Protocols {
-		if !starttls.CanAccept(protocol) {
+	for _, p := range starttls.Protocols() {
+		if !p.CanAccept() {
 			continue // scanning only
 		}
+		protocol := p.Name
 		socket, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
