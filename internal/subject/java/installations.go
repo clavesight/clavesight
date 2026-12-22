@@ -97,7 +97,7 @@ func ToReport(f Installation) javareport.Installation {
 	return javareport.Installation{
 		Path: f.Path, Version: f.Version, Vendor: f.Vendor, ImageType: f.ImageType,
 		FoundBy: f.FoundBy, VersionFrom: f.VersionFrom,
-		HybridGroupInFiles: f.HybridGroup, NSSFIPSOnly: f.NSSFIPSOnly,
+		HybridGroupInFiles: f.HybridGroup, HybridGroupByDefault: f.HybridByDefault, NSSFIPSOnly: f.NSSFIPSOnly,
 		FollowsCryptoPolicy: f.FollowsCryptoPolicy, CryptoPolicyHow: f.CryptoPolicyHow,
 		SettingsFiles: f.SettingsFiles, Providers: f.Providers, ProvidersNote: f.ProvidersNote,
 		TLSDisabledAlgorithms: f.TLSDisabledAlgorithms, CertPathDisabledAlgorithms: f.CertPathDisabledAlgorithms,

@@ -67,6 +67,11 @@ type Installation struct {
 	// vendors add the group to versions that came out without it.
 	HybridGroupInFiles scalar.Tri `json:"hybrid_group_in_files"`
 
+	// HybridGroupByDefault says whether that group is in the list this Java's
+	// TLS offers when no setting says otherwise, or null if the list could not
+	// be read (and in results from before Clavesight read it).
+	HybridGroupByDefault scalar.Tri `json:"hybrid_group_by_default"`
+
 	// NSSFIPSOnly is true for Red Hat's Java in FIPS mode, which has all its
 	// cryptography from the NSS FIPS module and does without EdDSA, ML-KEM
 	// and ML-DSA.

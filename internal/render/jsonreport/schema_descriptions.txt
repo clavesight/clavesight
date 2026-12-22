@@ -895,6 +895,7 @@ found_by: How it was found. {JAVA_HOME|Java folder|registry|disk search}
 version_from: The file the version was read from.
 trust_store: The list of trusted authorities it uses by default.
 hybrid_group_in_files: Whether the key exchange group X25519MLKEM768 is in its own TLS code; null if its files could not tell.
+hybrid_group_by_default: Whether its TLS offers that group unless a setting says otherwise; null if its default list could not be read.
 nss_fips_only: True for Red Hat's Java in FIPS mode, which has only the algorithms of the NSS FIPS module.
 follows_crypto_policy: Whether it follows the crypto policy; null if there is none.
 crypto_policy_how: How the policy is brought into its settings.

@@ -18,7 +18,8 @@ package java
 // the same code, is the control: when it is found but the hybrid group is
 // not, the Java really lacks it. When neither is found (the file was
 // compressed by jlink, or could not be read) nothing is known, and the
-// version decides as before. Checked against Oracle JDK 27.0.1.0.3 (the
+// version decides as before. Whether a Java that has the group also offers it
+// without being asked is read from its default list (defaultgroups.go). Checked against Oracle JDK 27.0.1.0.3 (the
 // name is in lib/modules, and Java lists it first among its enabled
 // groups), Debian's Java 11, 17 and 21 and the Java 16 inside SoapUI (no
 // hybrid group), December 2026.
@@ -27,6 +28,7 @@ import (
 	"bytes"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
@@ -39,23 +41,33 @@ var (
 	classicGroupName = []byte("x25519")
 )
 
-// hybridGroupIn searches one Java installation's files for the hybrid group:
-// Unknown if neither name was found, so that the files tell nothing.
-func hybridGroupIn(locate locator, home string) scalar.Tri {
+// hybridGroupIn searches one Java installation's files for the hybrid group.
+// inFiles is Unknown if neither name was found, so that the files tell nothing;
+// byDefault if the default list could not be read.
+func hybridGroupIn(locate locator, home string) (inFiles, byDefault scalar.Tri) {
 	// Java 9 and later.
 	if file, err := regularfile.Open(locate(filepath.Join(home, "lib", "modules"))); err == nil {
 		defer file.Close()
+		for _, name := range groupListClasses {
+			if class := classFromModules(file, tlsPackage, name); class != nil {
+				byDefault = hybridByDefault(class)
+				break
+			}
+		}
+		if byDefault.IsYes() {
+			return scalar.Yes, scalar.Yes // no need to read 140 MB as well
+		}
 		hybrid, classic := searchReader(file)
-		return groupFrom(hybrid, classic)
+		return groupFrom(hybrid, classic), byDefault
 	}
 	// Java 8.
 	for _, jar := range []string{filepath.Join(home, "jre", "lib", "jsse.jar"), filepath.Join(home, "lib", "jsse.jar"),
 		filepath.Join(home, "jre", "lib", "rt.jar"), filepath.Join(home, "lib", "rt.jar")} {
-		if state, read := searchJar(locate(jar)); read {
-			return state
+		if inFiles, byDefault, read := searchJar(locate(jar)); read {
+			return inFiles, byDefault
 		}
 	}
-	return scalar.Unknown
+	return scalar.Unknown, scalar.Unknown
 }
 
 // groupFrom turns what was found into an answer.
@@ -72,15 +84,17 @@ func groupFrom(hybrid, classic bool) scalar.Tri {
 // searchJar searches the TLS classes inside a Java 8 jar file; read is
 // false when the file is not there or not a jar, or holds no TLS classes,
 // so another file can be tried.
-func searchJar(path string) (state scalar.Tri, read bool) {
+func searchJar(path string) (inFiles, byDefault scalar.Tri, read bool) {
 	archive, file, err := openZip(path)
 	if err != nil {
-		return scalar.Unknown, false
+		return scalar.Unknown, scalar.Unknown, false
 	}
 	defer file.Close()
 	hybrid, classic, seen := false, false, false
 	for _, entry := range archive.File {
-		if !strings.HasPrefix(entry.Name, "sun/security/ssl/") || !strings.HasSuffix(entry.Name, ".class") {
+		name, inPackage := strings.CutPrefix(entry.Name, tlsPackage+"/")
+		name, isClass := strings.CutSuffix(name, ".class")
+		if !inPackage || !isClass {
 			continue
 		}
 		seen = true
@@ -88,17 +102,20 @@ func searchJar(path string) (state scalar.Tri, read bool) {
 		if err != nil {
 			continue
 		}
-		h, c := searchReader(content)
-		content.Close()
-		hybrid, classic = hybrid || h, classic || c
-		if hybrid {
-			break
+		if slices.Contains(groupListClasses, name) {
+			if class, err := io.ReadAll(io.LimitReader(content, classLimit)); err == nil {
+				byDefault = hybridByDefault(class)
+			}
+		} else if !hybrid { // else there is nothing more to learn
+			h, c := searchReader(content)
+			hybrid, classic = h, classic || c
 		}
+		content.Close()
 	}
 	if !seen {
-		return scalar.Unknown, false
+		return scalar.Unknown, scalar.Unknown, false
 	}
-	return groupFrom(hybrid, classic), true
+	return groupFrom(hybrid || byDefault.IsYes(), classic), byDefault, true
 }
 
 // searchReader reads a file through once, in blocks, looking for both

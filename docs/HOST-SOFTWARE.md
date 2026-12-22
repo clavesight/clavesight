@@ -211,24 +211,21 @@ follows the crypto policy.
 | Java | Built-in policy |
 | --- | --- |
 | 27 and later | recommended: offers ML-KEM in TLS by default |
-| 8 to 26 | non-compliant: no ML-KEM in TLS |
+| 8 to 26 | non-compliant: no ML-KEM in TLS, unless the vendor added it |
 | 7 and older | non-compliant: no TLS 1.3 |
 
 Java 24 to 26 have ML-KEM and ML-DSA only for programs to call, not in TLS.
 
 **The version is not the whole story.** Vendors are adding ML-KEM to older
-versions (Oracle lists 17.0.22, 21.0.14 and 25.0.5), so Clavesight looks
-inside Java's own TLS code:
+versions, such as 25.0.5, so Clavesight reads Java's own TLS code:
 
-| Found | Answer |
+| ML-KEM group | Answer |
 | --- | --- |
-| no ML-KEM group | not ready, whatever the version |
-| the group, in Oracle's Java 25.0.5 or a later 25 update | ready |
-| the group, in any other Java before 27 | unknown: whether it is on by default is not known |
-| code that cannot be read | decided by the version |
-
-An "unknown" Java is non-compliant until you check it, by looking at
-`jdk.tls.namedGroups`.
+| not there | not ready, whatever the version |
+| on by default | ready |
+| there, but off by default | not ready: programs must ask for it with `jdk.tls.namedGroups` |
+| there, but the default cannot be read | unknown, so non-compliant: scan a server that runs on it |
+| code cannot be read | decided by the version |
 
 Two settings can remove ML-KEM. In Red Hat's FIPS mode, Java cannot use it.
 `jdk.tls.disabledAlgorithms` can also refuse X25519MLKEM768.

@@ -144,7 +144,8 @@ Settings often say more than versions do.
   set; and the .NET Framework settings that decide its TLS versions.
 - **Java:** each `java.security` file, read the way Java reads it, and Java's
   own TLS code searched for the ML-KEM group (vendors backport it to
-  versions that would otherwise lack it).
+  versions that would otherwise lack it) and for the list of groups it offers
+  by default. The code is read, never run.
 - **VPN software and settings** for strongSwan, Libreswan and WireGuard on
   Linux and FreeBSD. A VPN that only connects out is invisible to a network
   scan. The software is judged by its version (ML-KEM from strongSwan 6.0 and

@@ -33,7 +33,11 @@ type Installation struct {
 	// (tlsgroups.go), and NSSFIPSOnly that all its cryptography is the NSS
 	// FIPS module's.
 	HybridGroup scalar.Tri
-	NSSFIPSOnly bool
+
+	// HybridByDefault says whether its TLS offers the group unless told
+	// otherwise (defaultgroups.go).
+	HybridByDefault scalar.Tri
+	NSSFIPSOnly     bool
 
 	SecurityFile        string     // its java.security
 	SettingsFiles       []string   // every settings file read, in order
@@ -193,7 +197,7 @@ func read(locate locator, home, foundBy string, fipsOn bool) (Installation, stri
 	installation.TLSDisabledAlgorithms = inForce(s.values, tlsSetting)
 	installation.CertPathDisabledAlgorithms = inForce(s.values, certPathSetting)
 	installation.NSSFIPSOnly = s.fipsLimited
-	installation.HybridGroup = hybridGroupIn(locate, home)
+	installation.HybridGroup, installation.HybridByDefault = hybridGroupIn(locate, home)
 	return installation, ""
 }
 

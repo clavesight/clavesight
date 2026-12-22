@@ -3128,6 +3128,13 @@
           ],
           "type": "string"
         },
+        "hybrid_group_by_default": {
+          "description": "Whether its TLS offers that group unless a setting says otherwise; null if its default list could not be read.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "hybrid_group_in_files": {
           "description": "Whether the key exchange group X25519MLKEM768 is in its own TLS code; null if its files could not tell.",
           "type": [
@@ -3219,6 +3226,7 @@
         "certpath_disabled_algorithms",
         "follows_crypto_policy",
         "found_by",
+        "hybrid_group_by_default",
         "hybrid_group_in_files",
         "image_type",
         "not_from_package",
