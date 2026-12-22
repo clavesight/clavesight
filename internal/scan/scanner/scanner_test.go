@@ -250,27 +250,27 @@ func TestScanSQLServerStrictOnly(t *testing.T) {
 	if report.TLS != nil {
 		t.Errorf("TDS 7.x report should be left out, got one with problems %v", report.TLS.Problems)
 	}
-	if report.TLSStrict == nil {
+	if report.MSSQLStrict == nil {
 		t.Fatal("strict (TDS 8.0) report is missing")
 	}
 	if report.Service != "SQL Server (strict TDS 8.0 only)" {
 		t.Errorf("service = %q", report.Service)
 	}
 	supported := map[string]bool{}
-	for _, version := range report.TLSStrict.ProtocolVersions {
+	for _, version := range report.MSSQLStrict.ProtocolVersions {
 		supported[version.Version] = version.Supported
 	}
 	if !supported["TLS 1.3"] {
 		t.Errorf("versions = %v, want TLS 1.3 supported", supported)
 	}
 	foundNote := false
-	for _, note := range report.TLSStrict.Notes {
+	for _, note := range report.MSSQLStrict.Notes {
 		if strings.Contains(note, "TDS 7.x") && strings.Contains(note, "force strict encryption") {
 			foundNote = true
 		}
 	}
 	if !foundNote {
-		t.Errorf("no note about TDS 7.x being refused: %v", report.TLSStrict.Notes)
+		t.Errorf("no note about TDS 7.x being refused: %v", report.MSSQLStrict.Notes)
 	}
 }
 

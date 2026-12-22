@@ -185,7 +185,7 @@ func Scan(options Options) (*netreport.Server, error) {
 
 	report := &netreport.Server{
 		Target:      netreport.Target{Host: options.Host, Port: scalar.ParsePort(options.Port), IPAddress: ip},
-		ScanStarted: started.UTC(),
+		ScanStarted: started.UTC().Truncate(time.Second),
 	}
 
 	if options.StopAtMySQL {

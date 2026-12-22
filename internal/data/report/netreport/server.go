@@ -25,7 +25,7 @@ import (
 // SQL Server is the exception: it has two ways to start TLS, and both are
 // scanned (see scanSQLServer). TLS holds the result of the usual way
 // (TDS 7.x, where TLS travels inside SQL Server's own packets) and
-// TLSStrict the result of "strict" encryption (TDS 8.0, where TLS starts
+// MSSQLStrict the result of "strict" encryption (TDS 8.0, where TLS starts
 // at the first byte, as with HTTPS). A way the server refused is left
 // out (nil), and the other report has a note saying so.
 //
@@ -47,7 +47,7 @@ type Server struct {
 	ScanDurationSeconds float64              `json:"scan_duration_seconds"`
 	TLS                 *tlsreport.Report    `json:"tls"`
 	VNC                 *vncreport.Report    `json:"vnc"`
-	TLSStrict           *tlsreport.Report    `json:"tls_strict"`
+	MSSQLStrict         *tlsreport.Report    `json:"mssql_strict"`
 	SSH                 *sshreport.Report    `json:"ssh"`
 	IKE                 *ikereport.Report    `json:"ike"`
 	Oracle              *oraclereport.Report `json:"oracle"`

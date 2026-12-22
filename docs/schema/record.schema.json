@@ -813,7 +813,7 @@
       "description": "An algorithm CNG offers.",
       "properties": {
         "kind": {
-          "description": "The kind of algorithm, such as \"signature\".",
+          "description": "The kind of algorithm, such as \"signature\", in words.",
           "type": "string"
         },
         "name": {
@@ -6016,6 +6016,17 @@
           ],
           "description": "IKE (IPsec VPN) scan results."
         },
+        "mssql_strict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tlsreport.Report"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "SQL Server only: what it accepts with \"strict\" encryption (TDS 8.0)."
+        },
         "oracle": {
           "anyOf": [
             {
@@ -6140,17 +6151,6 @@
           ],
           "description": "TLS, QUIC or DTLS scan results."
         },
-        "tls_strict": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/tlsreport.Report"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "SQL Server only: what it accepts with \"strict\" encryption (TDS 8.0)."
-        },
         "vnc": {
           "anyOf": [
             {
@@ -6167,6 +6167,7 @@
         "coverage",
         "https_check",
         "ike",
+        "mssql_strict",
         "oracle",
         "pptp",
         "protocol",
@@ -6179,7 +6180,6 @@
         "ssh",
         "target",
         "tls",
-        "tls_strict",
         "vnc"
       ],
       "type": "object"

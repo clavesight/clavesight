@@ -109,7 +109,7 @@ func TestWriteTextSQLServer(t *testing.T) {
 		TLS: &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: false}},
 		},
-		TLSStrict: &tlsreport.Report{
+		MSSQLStrict: &tlsreport.Report{
 			ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
 		},
 	}

@@ -248,7 +248,7 @@ func newReport(listeningOn string, client net.Addr) *netreport.Client {
 	report := &netreport.Client{
 		Mode:        "client",
 		ListeningOn: listeningOn,
-		ConnectedAt: time.Now().UTC(),
+		ConnectedAt: time.Now().UTC().Truncate(time.Second),
 		Problems:    []string{},
 	}
 	if host, port, err := net.SplitHostPort(client.String()); err == nil {

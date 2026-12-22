@@ -1113,3 +1113,23 @@ func judgeClient(p *Policy, report *netreport.Client, name string) *judgement.Re
 func judgeTLS(p *Policy, report *tlsreport.Report) *judgement.Report {
 	return p.JudgeServer(&netreport.Server{TLS: report}).Of("tls")
 }
+
+// A policy file says which layout it has; one from before there was a number
+// is the first, and one of a later Clavesight is refused with the reason,
+// even where it has fields this version does not know.
+func TestPolicyFormat(t *testing.T) {
+	for text, want := range map[string]string{
+		`{"name":"a"}`:                        "",
+		`{"format":1,"name":"a"}`:             "",
+		`{"format":0,"name":"a"}`:             "format",
+		`{"format":2,"name":"a","levels":{}}`: "use a newer Clavesight",
+	} {
+		_, err := parse([]byte(text), list.All())
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	if got := Default(list.All()).Format; got != CurrentFormat {
+		t.Errorf("the built-in policy has format %d", got)
+	}
+}

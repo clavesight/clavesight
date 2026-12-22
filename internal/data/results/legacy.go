@@ -10,6 +10,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/util/emptylists"
 )
 
@@ -17,6 +18,13 @@ import (
 // as it was saved.
 func convert(record *Record, line []byte) {
 	if record.Server != nil {
+		var saved struct {
+			Server legacyServer `json:"server_report"`
+		}
+		_ = json.Unmarshal(line, &saved) // as for a host, below
+		if record.Server.MSSQLStrict == nil {
+			record.Server.MSSQLStrict = saved.Server.TLSStrict
+		}
 		convertServer(record.Server)
 	}
 	if record.Host != nil {
@@ -29,6 +37,13 @@ func convert(record *Record, line []byte) {
 		saved.Host.convert(record.Host)
 	}
 	emptylists.Fill(record)
+}
+
+// legacyServer has the fields of a server's report that have since gone.
+type legacyServer struct {
+	// TLSStrict is the report on SQL Server's "strict" encryption, now
+	// MSSQLStrict (up to format 3).
+	TLSStrict *tlsreport.Report `json:"tls_strict"`
 }
 
 // convertServer says how a server was reached, for a record that does not.

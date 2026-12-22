@@ -96,13 +96,13 @@ var (
 // meant to change, a method has been renamed or its parameters have.
 var offered = map[string]map[string][]string{
 	"servers": {
-		"vnc":        {"Embedding", "Scannable"},
-		"tls_strict": {"Embedding", "Certificated", "Conditional", "Ranked"},
-		"tls":        {"Certificated", "Ranked"},
-		"ssh":        {"Ranked", "Scannable"},
-		"ike":        {"Ranked", "Scannable"},
-		"oracle":     {"Scannable"},
-		"pptp":       {"Scannable"},
+		"vnc":          {"Embedding", "Scannable"},
+		"mssql_strict": {"Embedding", "Certificated", "Conditional", "Ranked"},
+		"tls":          {"Certificated", "Ranked"},
+		"ssh":          {"Ranked", "Scannable"},
+		"ike":          {"Ranked", "Scannable"},
+		"oracle":       {"Scannable"},
+		"pptp":         {"Scannable"},
 	},
 	"clients": {
 		"tls": {"Ranked"},

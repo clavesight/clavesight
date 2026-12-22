@@ -81,7 +81,7 @@ func Scan(options Options) *hostreport.Report {
 
 	report := &hostreport.Report{
 		Mode:           "host",
-		ScanStarted:    started.UTC(),
+		ScanStarted:    started.UTC().Truncate(time.Second),
 		Libraries:      []hostreport.Library{},
 		Packages:       []hostreport.Package{},
 		OpenSSLConfigs: []hostreport.OpenSSLConfig{},

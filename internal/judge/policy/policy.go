@@ -154,8 +154,18 @@ func (p *Policy) Info() *policyinfo.Info {
 	return &policyinfo.Info{Name: p.Name, Version: p.Version, Description: p.Description, Source: p.Source}
 }
 
+// CurrentFormat is the version of the policy file's layout. It goes up only
+// when an earlier Clavesight would misread a file, not when a field is added:
+// a field it does not know is an error to it already.
+const CurrentFormat = 1
+
 // Policy is a complete security policy.
 type Policy struct {
+	// Format is the version of the policy file's layout (CurrentFormat). A
+	// file without one is format 1. It is not Version, which is the
+	// author's own.
+	Format int `json:"format,omitempty"`
+
 	// Name, Version and Description describe the policy; they are shown
 	// in the report.
 	Name        string `json:"name"`
@@ -362,6 +372,15 @@ func looseName(name string) string {
 
 // parse reads and checks policy JSON.
 func parse(data []byte, subjects subject.Set) (*Policy, error) {
+	// The format comes first: a file of a later one can have fields this
+	// version does not know, and "unknown field" would not say why.
+	var layout struct {
+		Format *int `json:"format"`
+	}
+	if json.Unmarshal(data, &layout) == nil && layout.Format != nil && (*layout.Format < 1 || *layout.Format > CurrentFormat) {
+		return nil, fmt.Errorf("its \"format\" is %d, and this version of Clavesight reads format %d: use a newer Clavesight, or correct the number", *layout.Format, CurrentFormat)
+	}
+
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields() // catch misspelt field names
 	p := &Policy{subjects: subjects}
@@ -435,6 +454,7 @@ func checkRule(rule Rule) error {
 func (p *Policy) with(changes *Policy) *Policy {
 	result := &Policy{
 		subjects:    p.subjects,
+		Format:      p.Format,
 		Name:        changes.Name,
 		Version:     changes.Version,
 		Description: changes.Description,

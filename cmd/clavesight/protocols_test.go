@@ -51,9 +51,9 @@ var serverSamples = []serverSample{
 		r.StartTLS = netreport.StartTLSMSSQL // SQL Server's two reports have their own path
 		r.TLS = oldTLS()
 	}},
-	{"TLSStrict", "TLS 1.0", func(r *netreport.Server) {
+	{"MSSQLStrict", "TLS 1.0", func(r *netreport.Server) {
 		r.StartTLS = netreport.StartTLSMSSQL // only SQL Server has a strict report
-		r.TLSStrict = oldTLS()
+		r.MSSQLStrict = oldTLS()
 	}},
 	{"SSH", "diffie-hellman-group1-sha1", func(r *netreport.Server) {
 		r.SSH = &sshreport.Report{KeyExchange: []sshreport.AlgorithmReport{oldSSHKeyExchange()}}

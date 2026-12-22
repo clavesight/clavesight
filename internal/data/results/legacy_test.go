@@ -122,3 +122,11 @@ func TestEarlierSoftwareIsRead(t *testing.T) {
 		t.Errorf("Go: %+v", g)
 	}
 }
+
+// TestEarlierStrictSQLServer: SQL Server's second TLS report had another name.
+func TestEarlierStrictSQLServer(t *testing.T) {
+	server := readLine(t, `{"record":"server","format":3,"server_report":{"target":{"host":"sql.example","port":1433,"transport":"tcp"},"starttls":"mssql","tls_strict":{"protocol_versions":[{"version":"TLS 1.3","supported":true}]}}}`).Server
+	if server.MSSQLStrict == nil || len(server.MSSQLStrict.ProtocolVersions) != 1 {
+		t.Errorf("the strict report: %+v", server.MSSQLStrict)
+	}
+}

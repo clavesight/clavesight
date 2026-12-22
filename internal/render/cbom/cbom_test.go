@@ -287,7 +287,7 @@ func TestSQLServerBothModes(t *testing.T) {
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{LegacyECDHECurves: []tlsreport.GroupReport{group}},
 	}
-	report.TLSStrict = &tlsreport.Report{
+	report.MSSQLStrict = &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.2", Supported: true}, {Version: "TLS 1.3", Supported: true}},
 		KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{group}, LegacyECDHECurves: []tlsreport.GroupReport{group}},
 	}

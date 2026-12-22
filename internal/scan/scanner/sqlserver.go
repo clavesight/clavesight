@@ -27,7 +27,7 @@ import (
 // A server may accept either way, or both (and one set to "force strict
 // encryption" accepts only TDS 8.0), and the two can reach different TLS
 // versions and algorithms. So each way gets its own full scan: TDS 7.x
-// goes in report.TLS and TDS 8.0 in report.TLSStrict.
+// goes in report.TLS and TDS 8.0 in report.MSSQLStrict.
 //
 // If the server refuses one way completely, that report is left out and
 // the other report gets a note saying so. If it refuses both, the TDS 7.x
@@ -54,7 +54,7 @@ func scanSQLServer(report *netreport.Server, template *tlsscan.Scanner, pol *pol
 	switch {
 	case tds7Works && strictWorks:
 		report.TLS = tds7Report
-		report.TLSStrict = strictReport
+		report.MSSQLStrict = strictReport
 		report.Service = "SQL Server (TLS inside TDS 7.x, and strict TDS 8.0)"
 	case tds7Works:
 		report.TLS = tds7Report
@@ -63,7 +63,7 @@ func scanSQLServer(report *netreport.Server, template *tlsscan.Scanner, pol *pol
 			"Strict encryption (TDS 8.0, where TLS starts at the first byte) was also tried, "+
 				"but the server did not accept a TLS handshake that way"+firstProblem(strictReport)+".")
 	case strictWorks:
-		report.TLSStrict = strictReport
+		report.MSSQLStrict = strictReport
 		report.Service = "SQL Server (strict TDS 8.0 only)"
 		strictReport.Notes = append(strictReport.Notes,
 			"The usual way (TDS 7.x, with TLS inside SQL Server's packets) was also tried, "+

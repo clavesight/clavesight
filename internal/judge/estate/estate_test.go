@@ -41,7 +41,7 @@ func testReport() *Report {
 		server("ready.example", "192.0.2.1", netreport.Server{TLS: ready}),
 		server("draft.example", "192.0.2.2", netreport.Server{TLS: draft}),
 		server("=old.example", "192.0.2.3", netreport.Server{TLS: old}),
-		server("sql.example", "192.0.2.4", netreport.Server{StartTLS: netreport.StartTLSMSSQL, TLS: old, TLSStrict: ready}),
+		server("sql.example", "192.0.2.4", netreport.Server{StartTLS: netreport.StartTLSMSSQL, TLS: old, MSSQLStrict: ready}),
 		server("ssh.example", "192.0.2.5", netreport.Server{SSH: hostile}),
 		server("front.example", "192.0.2.6", netreport.Server{TLS: ready,
 			RedirectScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "back.example", Port: 443}}}),

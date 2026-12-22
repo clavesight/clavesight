@@ -181,7 +181,7 @@ MySQL / MariaDB (`--protocol mysql`).
 
 ### SQL Server
 
-SQL Server (`--protocol mssql`, or port 1433 detected automatically). Both ways of starting TLS are scanned: TDS 7.x (TLS wrapped inside TDS packets, report field `tls`) and strict TDS 8.0 (TLS from the first byte, report field `tls_strict`).
+SQL Server (`--protocol mssql`, or port 1433 detected automatically). Both ways of starting TLS are scanned: TDS 7.x (TLS wrapped inside TDS packets, report field `tls`) and strict TDS 8.0 (TLS from the first byte, report field `mssql_strict`).
 
 - SQL Server 2022 (16.0.4315, official Linux Docker image), port 1433.
 - The TDS 7.x results were checked against an independent handshake with Python's TLS library through a separately written TDS wrapper: same versions and same preferred cipher suite.

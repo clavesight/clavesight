@@ -170,7 +170,7 @@ scan_started: When the scan began.
 scan_duration_seconds: How long the scan took.
 tls: TLS, QUIC or DTLS scan results.
 vnc: VNC scan results.
-tls_strict: SQL Server only: what it accepts with "strict" encryption (TDS 8.0).
+mssql_strict: SQL Server only: what it accepts with "strict" encryption (TDS 8.0).
 ssh: SSH scan results.
 ike: IKE (IPsec VPN) scan results.
 oracle: Oracle listener scan results.
@@ -853,7 +853,7 @@ role: The file's purpose.
 
 == hostreport.CNGAlgorithm: An algorithm CNG offers.
 name: The name CNG gives it.
-kind: The kind of algorithm, such as "signature".
+kind: The kind of algorithm, such as "signature", in words.
 
 == hostreport.DotNetFramework: The .NET Framework and its TLS settings.
 version: The 4.x version.
