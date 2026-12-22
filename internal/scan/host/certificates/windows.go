@@ -21,6 +21,7 @@ package certificates
 import (
 	"crypto/x509"
 	"encoding/binary"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -84,6 +85,15 @@ type Result struct {
 	// for building each certificate's chain.
 	Pool     []*x509.Certificate
 	Problems []string
+}
+
+// addProblem records something that could not be read, once: a configuration
+// may name the same file several times (HAProxy on each "bind" line), and
+// several services may name one file.
+func (r *Result) addProblem(problem string) {
+	if !slices.Contains(r.Problems, problem) {
+		r.Problems = append(r.Problems, problem)
+	}
 }
 
 // Read reads the own stores of one registry root. hive and owner say where

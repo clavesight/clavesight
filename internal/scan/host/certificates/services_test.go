@@ -91,6 +91,27 @@ func TestServices(t *testing.T) {
 	}
 }
 
+// A file that several lines name, as HAProxy's "bind" lines often do, has
+// its problem said once. Another service's problem with it is still said.
+func TestProblemsSaidOnce(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "/usr/local/etc/haproxy.conf", []byte("frontend a\n  bind :8009 ssl crt /srv/tls/gone.pem\n"+
+		"frontend b\n  bind :9000 ssl crt /srv/tls/gone.pem\n  bind :9001 ssl crt /srv/tls/bad.pem\n"))
+	write(t, root, "/etc/nginx/nginx.conf", []byte("ssl_certificate /srv/tls/gone.pem;\nssl_certificate /srv/tls/bad.pem;\n"))
+	write(t, root, "/srv/tls/bad.pem", []byte("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"))
+
+	problems := ReadFiles(root, nil).Problems
+	for _, want := range []string{
+		"HAProxy (/usr/local/etc/haproxy.conf) names the certificate file /srv/tls/gone.pem",
+		"nginx (/etc/nginx/nginx.conf) names the certificate file /srv/tls/gone.pem",
+		"a certificate in /srv/tls/bad.pem could not be read",
+	} {
+		if n := strings.Count(strings.Join(problems, "\n"), want); n != 1 {
+			t.Errorf("%q is said %d times, want once: %q", want, n, problems)
+		}
+	}
+}
+
 // TestServiceCertificateInUsualFolder: a certificate in a usual folder that
 // a service also names is listed once, with the service.
 func TestServiceCertificateInUsualFolder(t *testing.T) {

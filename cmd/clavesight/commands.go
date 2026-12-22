@@ -97,6 +97,7 @@ func newRootCommand() *cobra.Command {
 		}
 		return scanOne(command, args)
 	}
+	root.SetFlagErrorFunc(explainOneDash)              // for every command under it too
 	root.SilenceErrors, root.SilenceUsage = true, true // run prints the errors
 
 	// Help and tab completion are our own text and scripts for a shell, so
@@ -115,6 +116,35 @@ func newRootCommand() *cobra.Command {
 	root.AddCommand(hostCommand(), scanCommand("scan HOST PORT"), listenCommand(), reportCommand(),
 		policyCommand(), nmapToListCommand(), versionCommand(), licencesCommand())
 	return root
+}
+
+// explainOneDash makes the message for an option written with one dash
+// ("-sni") say what to write instead. The option library reads one dash as a
+// row of one-letter options, and would only say that there is no "s". Any
+// other mistake keeps the library's own message.
+func explainOneDash(command *cobra.Command, err error) error {
+	var unknown *pflag.NotExistError
+	if !errors.As(err, &unknown) || unknown.GetSpecifiedShortnames() == "" {
+		return err
+	}
+	word, _, _ := strings.Cut(unknown.GetSpecifiedShortnames(), "=") // "-format=html"
+	// -h is a real option, so of "-host" the library has taken the "h" and
+	// gives "ost": try the word both ways.
+	for _, name := range []string{word, "h" + word} {
+		if name == "report" {
+			// Up to v0.7.1 "-report html" chose the format.
+			return errors.New(`unknown option -report: choose the output with --format or --full ("report", with no dash, is a command)`)
+		}
+		if len(name) > 1 && command.Flags().Lookup(name) != nil {
+			return fmt.Errorf("unknown option -%s: write it with two dashes, --%s", name, name)
+		}
+		for _, other := range command.Root().Commands() {
+			if other.Name() == name {
+				return fmt.Errorf("unknown option -%s: %q is a command, written with no dash", name, name)
+			}
+		}
+	}
+	return err
 }
 
 // versionCommand is "clavesight version".

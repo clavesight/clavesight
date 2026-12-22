@@ -20,7 +20,16 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// Seconds gives a length of time in seconds, to the millisecond, as reports
+// write it. Duration.Seconds adds the whole seconds and the fraction as two
+// floating-point numbers, which can turn 2.119 into 2.1189999999999998; one
+// division gives the number nearest to 2.119, which is written as "2.119".
+func Seconds(d time.Duration) float64 {
+	return float64(d.Round(time.Millisecond).Milliseconds()) / 1000
+}
 
 // Port is a TCP or UDP port number. The zero value means no port is known,
 // and is written as null.
