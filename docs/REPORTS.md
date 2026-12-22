@@ -335,9 +335,9 @@ ASCII correctly. A program that reads the file may need to skip it.
 The report starts by counting the answers:
 
 ```text
-KEY EXCHANGE  NO PQ  CLASSICAL PREFERRED  UNKNOWN  PQ WITH FALLBACK  PQ ONLY  TOTAL
-Servers       1      0                    0        1                 0        2
-Clients       0      0                    0        0                 0        0
+KEY EXCHANGE  NO PQ  ENCRYPTION OPTIONAL  CLASSICAL PREFERRED  UNKNOWN  PQ WITH FALLBACK  PQ ONLY  TOTAL
+Servers       1      0                    0                    0        1                 0        2
+Clients       0      0                    0                    0        0                 0        0
 
 KEY EXCHANGE  NO PQ  PQ IN SOME SOFTWARE  UNKNOWN  PQ IN ALL SOFTWARE  TOTAL
 Machines      0      0                    0        0                   0
@@ -373,7 +373,7 @@ sntrup761:
 
 | What | How it is judged |
 | --- | --- |
-| Server | by what it accepts, and what it chooses first. A web server's answers cover its QUIC (HTTP/3) service too. Oracle Net without TLS and PPTP are always *No PQ* |
+| Server | by what it accepts, and what it chooses first. A web server and its HTTP/3 service have a line each. Oracle Net without TLS and PPTP are always *No PQ* |
 | Machine | by its TLS and SSH software and its VPN settings. Each part that cannot use a post-quantum key exchange is named: what is in use first, then what programs on the disk need |
 | Container image | by its software; it has a key exchange answer only |
 | Client | by what it offers, and what it puts first |

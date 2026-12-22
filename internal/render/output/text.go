@@ -112,6 +112,11 @@ type document struct {
 	// may grow there. 0 means shortColumn and firstColumn (wrap.go).
 	widestShort, widestFirst int
 
+	// http3 is set while the report of a web server is drawn that has a scan of
+	// its HTTP/3 service inside it: the summary lines then point to that one's
+	// own (summaryLines), so that they are not taken to cover both.
+	http3 *netreport.Server
+
 	// subjects are what draws each protocol's and each section's part of
 	// the report (see subject.Set).
 	subjects subject.Set
@@ -149,10 +154,12 @@ func writeOut(w io.Writer, text *document) error {
 func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
 	v := serverVerdicts(report)
+	text.http3 = report.QUICScan
 	// The protocols that are subjects draw themselves.
 	for _, s := range text.subjects.Standalone(report) {
 		s.Draw(report, v.Of(s.Name()), v, drawing{text})
 	}
+	text.http3 = nil
 	if report.HTTPS != nil {
 		writeHTTPS(text, report.HTTPS)
 	} else if report.HTTPSNote != "" {

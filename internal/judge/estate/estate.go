@@ -106,9 +106,11 @@ type Item struct {
 	RecordID string `json:"record_id"`
 
 	// Record is the saved result the item was made from, so that its full
-	// report can follow the overview. A server that redirected has two
-	// items with one Record. A container image has none.
+	// report can follow the overview. A server that redirected, or that
+	// advertised HTTP/3, has two items with one Record: inside marks the one
+	// whose scan is inside the other's. A container image has none.
 	Record *results.Record `json:"-"`
+	inside bool
 
 	// Answers are a machine's or an image's answers, topic by topic. Those
 	// with HarvestNow make up Answer; the others (encrypted disks, the
@@ -147,12 +149,21 @@ type Item struct {
 // A server that redirected has two lines and one report, and a container
 // image is part of its machine's.
 func (r *Report) Reports() []Item {
+	all := slices.Concat(r.Servers, r.Machines, r.Clients)
+	// A report is named after the server that was scanned, not after one whose
+	// scan is inside it, whichever comes first.
+	main := map[*results.Record]Item{}
+	for _, item := range all {
+		if _, found := main[item.Record]; !found || !item.inside {
+			main[item.Record] = item
+		}
+	}
 	seen := map[*results.Record]bool{}
 	items := []Item{}
-	for _, item := range slices.Concat(r.Servers, r.Machines, r.Clients) {
+	for _, item := range all {
 		if item.Record != nil && !seen[item.Record] {
 			seen[item.Record] = true
-			items = append(items, item)
+			items = append(items, main[item.Record])
 		}
 	}
 	return items
@@ -163,9 +174,9 @@ func (r *Report) Reports() []Item {
 // KeyExchangeWords, and a machine or container image one of MachineWords;
 // AllKeyExchangeWords is the two together, for sorting and filtering.
 var (
-	KeyExchangeWords    = []string{judgement.NoPQ, judgement.ClassicalPreferred, judgement.Unknown, judgement.PQWithFallback, judgement.PQOnly}
+	KeyExchangeWords    = []string{judgement.NoPQ, judgement.EncryptionOptional, judgement.ClassicalPreferred, judgement.Unknown, judgement.PQWithFallback, judgement.PQOnly}
 	MachineWords        = []string{judgement.NoPQ, judgement.PQInSome, judgement.Unknown, judgement.PQInAll}
-	AllKeyExchangeWords = []string{judgement.NoPQ, judgement.ClassicalPreferred, judgement.PQInSome, judgement.Unknown,
+	AllKeyExchangeWords = []string{judgement.NoPQ, judgement.EncryptionOptional, judgement.ClassicalPreferred, judgement.PQInSome, judgement.Unknown,
 		judgement.PQWithFallback, judgement.PQInAll, judgement.PQOnly}
 	OverallWords = []string{judgement.KeyExchangeNotReady, judgement.Unknown, judgement.CertificateNotReady, judgement.Ready}
 )
@@ -269,20 +280,35 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 		}
 	}
 
+	alone, advertised := quicScans(servers)
 	for _, record := range servers {
 		// A server that redirected to another (--follow-redirects) has the
-		// other's scan inside its report: each gets its own line, so the
-		// readiness report shows which of them needs work. A web server's
-		// QUIC (HTTP/3) service shares its line, as it shares its summary.
-		name := results.ServerLabel(record)
+		// other's scan inside its report, and a web server that of the HTTP/3
+		// (QUIC) service it advertises. Each gets its own line, so the
+		// readiness report shows which of them needs work.
 		saved := record
-		for server := record.Server; server != nil; server = server.RedirectScan {
+		add := func(name string, server *netreport.Server) {
 			item := serverItem(subjects, server)
 			item.Name, item.Site, item.Checked, item.Record, item.RecordID = name, record.Site, record.SavedAt, &saved, record.RecordID
+			item.inside = server != record.Server
 			target := server.Target
 			local := results.IsLocal(target.Host) || results.IsLocal(target.IPAddress)
 			link(&item, record, target.IPAddress, local, true)
 			report.Servers = append(report.Servers, item)
+		}
+		if advertised[results.ServerKey(record)].After(record.SavedAt) {
+			continue // scanned again since, with the web server that advertises it
+		}
+		name := results.ServerLabel(record)
+		for server := record.Server; server != nil; server = server.RedirectScan {
+			add(name, server)
+			holder := record
+			holder.Server = server
+			if quic, found := results.HTTP3Record(holder); found {
+				if at, both := alone[results.ServerKey(quic)]; !both || record.SavedAt.After(at) {
+					add(results.ServerLabel(quic), quic.Server)
+				}
+			}
 			if next := server.RedirectScan; next != nil {
 				name = next.Target.Host + ":" + next.Target.Port.String() + " (redirected from " + results.ServerLabel(record) + ")"
 			}
@@ -328,33 +354,36 @@ func worstFirst(items []Item) {
 	})
 }
 
-// serverItem answers for one server: what it was scanned as, and the QUIC
-// (HTTP/3) service it advertised, if that was scanned.
-func serverItem(subjects subject.Set, server *netreport.Server) Item {
-	item := Item{Service: server.Service}
-	item.Summary = subjects.ServerSummary(server)
-	item.Answer, item.Reasons = serverAnswer(subjects, server)
-	if quic := server.QUICScan; quic != nil {
-		answer, reasons := serverAnswer(subjects, quic)
-		// "QUIC on UDP port 443", naming the host only when the advert
-		// pointed to another one.
-		where := "UDP port " + quic.Target.Port.String()
-		if quic.Target.Host != server.Target.Host {
-			where = quic.Target.Host + " " + where
-		}
-		// An unanswered QUIC (a blocked UDP port, or a server that
-		// wants a host name) says nothing against what TLS answered, so it
-		// leaves Answer alone, as programs that read it expect.
-		if answer != Unknown {
-			item.Answer = combine(item.Answer, answer)
-		}
-		for i := range item.Reasons {
-			item.Reasons[i] = "TLS: " + item.Reasons[i]
-		}
-		for _, reason := range reasons {
-			item.Reasons = append(item.Reasons, "QUIC on "+where+": "+reason)
+// quicScans gives, for each QUIC service in the records (by results.ServerKey),
+// when it was last scanned: alone, and as the HTTP/3 service that a web server
+// advertises. A list made by nmap-to-list can lead to both. They are one
+// service, so the newest gets the line, or the one scanned alone if they are of
+// the same time.
+func quicScans(servers []results.Record) (alone, advertised map[string]time.Time) {
+	alone, advertised = map[string]time.Time{}, map[string]time.Time{}
+	note := func(newest map[string]time.Time, record results.Record) {
+		key := results.ServerKey(record)
+		if at, found := newest[key]; !found || record.SavedAt.After(at) {
+			newest[key] = record.SavedAt
 		}
 	}
+	for _, record := range servers {
+		if record.Server.Protocol == netreport.ProtocolQUIC {
+			note(alone, record)
+		}
+		for holder := record; holder.Server != nil; holder.Server = holder.Server.RedirectScan {
+			if quic, found := results.HTTP3Record(holder); found {
+				note(advertised, quic)
+			}
+		}
+	}
+	return alone, advertised
+}
+
+// serverItem answers for one service of a server.
+func serverItem(subjects subject.Set, server *netreport.Server) Item {
+	item := Item{Service: server.Service, Summary: subjects.ServerSummary(server)}
+	item.Answer, item.Reasons = serverAnswer(subjects, server)
 	return item
 }
 
@@ -497,13 +526,4 @@ func combine(answers ...string) string {
 		return Yes
 	}
 	return None
-}
-
-// alsoOnItsOwn says whether a QUIC scan made because a web server
-// advertised it is the same service as one scanned on its own: the same
-// host, port, server name sent, site and machine (results.ServerKey).
-func alsoOnItsOwn(record results.Record, quic *netreport.Server, scannedOnItsOwn map[string]bool) bool {
-	copied := record
-	copied.Server = quic
-	return scannedOnItsOwn[results.ServerKey(copied)]
 }

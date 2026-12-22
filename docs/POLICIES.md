@@ -65,7 +65,9 @@ The reasons behind these:
   there is such a computer.
 - **A fallback** is what a server keeps for clients that have no post-quantum
   key exchange. A client that prefers post-quantum gets it, so the server has
-  done its part. If the server chooses classical first, even that client gets
+  done its part. Only classical encryption counts as a fallback: a server that
+  also accepts connections with no encryption is not ready. If the server chooses
+  classical first, even that client gets
   classical, and it is no longer a fallback.
 - **A hybrid** pairs a classical exchange with ML-KEM (or sntrup761, a
   post-quantum key exchange that SSH uses), and stays safe if either half holds.

@@ -272,7 +272,8 @@ const (
 	howToReadKeyExchange = "\"Key exchange\" is how two computers agree their encryption keys. PQ means post-quantum: safe from a " +
 		"future quantum computer. Traffic protected only by classical key exchange can be recorded today and decrypted later " +
 		"(\"harvest now, decrypt later\"). \"PQ with fallback\" means that a client that prefers PQ gets it, and only others get " +
-		"classical. \"Classical preferred\" means that PQ is supported, but classical is chosen first."
+		"classical encryption. \"Classical preferred\" means that PQ is supported, but classical is chosen first, and \"Encryption " +
+		"optional\" that connections with no encryption are accepted too."
 	howToReadCertificate = "The certificate or host key proves who the other end is. A classical one could be forged once there is " +
 		"a quantum computer, but does not put traffic recorded today at risk."
 )

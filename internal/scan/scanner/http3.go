@@ -8,7 +8,7 @@ package scanner
 // handshake, which can offer different key exchanges from the TCP one.
 // So, unless Options.QUICCheck is QUICCheckOff, the advertised QUIC
 // service is scanned too and its report put inside this one
-// (Report.QUICScan), and the summary lines cover both.
+// (Report.QUICScan), a service with summary lines of its own.
 //
 // The server advertises it itself, so there is no guessing and no wasted
 // wait on a UDP port that may be silent. An advert for the same server
@@ -78,6 +78,7 @@ func checkHTTP3(report *netreport.Server, options Options) {
 		check.HTTP3Note = fmt.Sprintf("tried to scan it, but could not: %v", scanErr)
 		return
 	}
+	scanned.Service = netreport.HTTP3Service
 	scanned.ProtocolDetection = "advertised by the HTTPS server on " + report.Target.Host + " port " + report.Target.Port.String() + " (Alt-Svc)"
 	check.HTTP3Note = "scanned: see the QUIC report"
 	report.QUICScan = scanned

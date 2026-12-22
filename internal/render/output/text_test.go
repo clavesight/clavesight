@@ -357,7 +357,9 @@ func TestWriteTextQUIC(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"No PQ (TLS PQ only, QUIC No PQ)",
+		"Key exchange:  PQ only (X25519MLKEM768)",
+		"HTTP/3:        Key exchange not ready (a service of its own: see the QUIC report below)",
+		"Key exchange:  No PQ (no post-quantum key exchange)",
 		`advertised (h3=":443"; ma=86400): scanned: see the QUIC report`,
 		"QUIC (HTTP/3): WWW.EXAMPLE.TEST UDP PORT 443",
 		"advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",

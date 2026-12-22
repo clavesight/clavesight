@@ -142,6 +142,9 @@ func JudgeSymmetric(c subject.Classifier, f subject.Findings, encryption, macs [
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ssh := report.SSH
 	keys, hostKeys := count(report.Trust, ssh.KeyExchange, ssh.HostKeyAlgorithms)
+	for _, cipher := range ssh.Encryption {
+		keys.AddProtection(cipher.Primitives)
+	}
 	const label = "Host key"
 	// The client's order decides (RFC 4253, section 7.1), so whatever place
 	// the server gives post-quantum key exchange, who prefers it gets it.

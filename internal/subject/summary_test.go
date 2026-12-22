@@ -110,3 +110,22 @@ func TestKeyExchangeOrder(t *testing.T) {
 		}
 	}
 }
+
+// TestEncryptionOptional: a fallback is to classical encryption, so an end that
+// also accepts none at all gets the answer that says so, whatever comes first.
+func TestEncryptionOptional(t *testing.T) {
+	for _, open := range [][]string{{"NULL-cipher"}, {"VNC-no-encryption"}, {"VNC-no-password", "VNC-no-encryption"}} {
+		for order := range map[Fallback]bool{IsFallback: true, NotFallback: true, FallbackUnknown: true} {
+			keys := CountKeyExchanges(judgement.Trust{})
+			keys.Add("hybrid", []string{"X25519", "ML-KEM-768"})
+			keys.AddProtection([]string{"AES-256", "GCM"})
+			if got := KeyExchangeLine(keys, order).State; got == judgement.EncryptionOptional {
+				t.Errorf("AES counted as no encryption")
+			}
+			keys.AddProtection(open)
+			if got := KeyExchangeLine(keys, order).State; got != judgement.EncryptionOptional {
+				t.Errorf("%v, %v: got %q", open, order, got)
+			}
+		}
+	}
+}

@@ -11,7 +11,7 @@ which can appear in logs or set off an intrusion detection system.
 
 ## Get the program
 
-You need one file, and it takes a minute to get. Download the file for your system from the
+You need one file. Download the one for your system from the
 [latest release](https://github.com/clavesight/clavesight/releases/latest).
 There is nothing to install. [Getting the program](README.md#getting-the-program)
 lists the files, and says how to check a download and what to do if Windows or
@@ -77,8 +77,9 @@ quantum computer. This is called "harvest now, decrypt later".
 | Answer | Meaning |
 | --- | --- |
 | PQ only | the server accepts nothing but post-quantum key exchange |
-| PQ with fallback | a client that prefers post-quantum gets it. Others get classical |
+| PQ with fallback | a client that prefers post-quantum gets it. Others get classical encryption |
 | Classical preferred | the server supports post-quantum, but chooses classical first |
+| Encryption optional | it also accepts connections with no encryption, which anyone can read today |
 | No PQ | it has no post-quantum key exchange |
 
 **Certificate** (for SSH, **Host key**) is what proves who a server is: *PQ*,
@@ -91,7 +92,7 @@ recorded traffic at risk.
 | --- | --- |
 | Ready | there is nothing to do under the policy in use |
 | Certificate not ready | the key exchange is ready, but the policy asks for a post-quantum certificate |
-| Key exchange not ready | start here: the key exchange is *No PQ* or *Classical preferred* |
+| Key exchange not ready | start here: the key exchange is *Classical preferred*, *Encryption optional* or *No PQ* |
 
 Post-quantum certificates are still rare (as of December 2026), so the standard
 policy accepts classical ones. To see what is left for later, add
@@ -119,8 +120,7 @@ post-quantum key exchange to every client that prefers it.
 
 ## Scan the machine you are on
 
-This is the step that shows what your own software can do, which a network scan
-cannot see. A network scan sees only what a server offers. To see what a machine could
+A network scan sees only what a server offers. To see what a machine could
 offer, and what it uses as a client, run Clavesight on it:
 
 ```sh
@@ -136,7 +136,7 @@ See [Scanning this machine](HOST.md).
 
 ## Scan many, and get one report
 
-Once you have one answer, a list of servers gives you the whole picture. List the servers in a text file, one `name port` on each line:
+List the servers in a text file, one `name port` on each line:
 
 ```text
 www.example.com 443

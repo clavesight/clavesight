@@ -9,8 +9,9 @@ const (
 	// today can be decrypted once there is a quantum computer ("harvest now,
 	// decrypt later").
 	NoPQ               = "No PQ"
+	EncryptionOptional = "Encryption optional" // PQ is there, but so is a way in with no encryption
 	ClassicalPreferred = "Classical preferred" // PQ is there, but classical is chosen first
-	PQWithFallback     = "PQ with fallback"    // classical is only for those without PQ
+	PQWithFallback     = "PQ with fallback"    // all that is accepted besides PQ is classical encryption, for those without PQ
 	PQOnly             = "PQ only"
 
 	// Key exchange, of a machine or a container image, which holds many
@@ -90,7 +91,7 @@ func (t Trust) Summarise(keyExchange Line, label string, certificate Line) Summa
 
 func (t Trust) overall(keyExchange, certificate string) Line {
 	switch keyExchange {
-	case NoPQ, ClassicalPreferred, PQInSome:
+	case NoPQ, EncryptionOptional, ClassicalPreferred, PQInSome:
 		return Line{State: KeyExchangeNotReady}
 	case Unknown:
 		return Line{State: Unknown}

@@ -124,6 +124,7 @@ the key exchange is post-quantum.
 | PQ only | only post-quantum key exchange | nothing |
 | PQ with fallback | post-quantum first, and classical after it | nothing here. Check that your servers choose post-quantum |
 | Classical preferred | classical first, and post-quantum after it | change the order in the client's settings |
+| Encryption optional | post-quantum, but also no encryption (a `NULL` or `none` cipher) | switch that cipher off |
 | No PQ | only classical | upgrade the client, or change its settings |
 | Unknown | nothing Clavesight could read | look under "Problems" in the full report |
 
@@ -137,7 +138,7 @@ for both, or *Not checked* for VPN (IKE) clients.
 | --- | --- |
 | Ready | there is nothing to do under this policy |
 | Certificate not ready | the key exchange is ready, but the policy asks for post-quantum certificates and the client takes only classical ones |
-| Key exchange not ready | the key exchange is *No PQ* or *Classical preferred* |
+| Key exchange not ready | the key exchange is *Classical preferred*, *Encryption optional* or *No PQ* |
 | Unknown | one of the two lines above is not known, and it matters |
 
 An IKE client is judged by its first proposal, which is the one it prefers. It is

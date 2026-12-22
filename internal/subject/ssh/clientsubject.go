@@ -75,6 +75,9 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ssh := report.SSH
 	keys, hostKeys := count(report.Trust, ssh.KeyExchange, ssh.HostKeyAlgorithms)
+	for _, cipher := range ssh.Encryption {
+		keys.AddProtection(cipher.Primitives)
+	}
 	const label = "Host keys accepted"
 	return report.Trust.Summarise(keyExchangeLine(keys, keys.InOrder(), len(ssh.KeyExchange), "no post-quantum key exchange offered"), label, subject.Proof(hostKeys))
 }

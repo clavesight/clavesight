@@ -262,7 +262,7 @@ func summaryLevel(word string) string {
 		return levelGood
 	case judgement.ClassicalPreferred, judgement.PQInSome, judgement.ProofClassical, judgement.ProofSome, judgement.CertificateNotReady:
 		return levelFair
-	case judgement.NoPQ:
+	case judgement.NoPQ, judgement.EncryptionOptional:
 		return levelBad
 	case judgement.Unknown:
 		return levelUnknown
@@ -309,6 +309,10 @@ func summaryLines(text *document, sum subject.Summary) {
 		rows = append(rows, []string{sum.CertificateLabel + ":", summaryValue(sum.Certificate)})
 	}
 	rows = append(rows, []string{"Overall:", statusValue(sum)})
+	if text.http3 != nil {
+		other := serverSummary(text.subjects, text.http3)
+		rows = append(rows, []string{"HTTP/3:", marked(statusLevel(other), other.Status.State) + " (a service of its own: see the QUIC report below)"})
+	}
 	if text.html {
 		summaryBoxes(text, rows)
 		return

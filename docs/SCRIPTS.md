@@ -78,12 +78,12 @@ answers:
 
 | Field | Values |
 | --- | --- |
-| `summary.key_exchange.state` | for a server or client: `No PQ`, `Classical preferred`, `PQ with fallback` or `PQ only`; for a machine or image: `No PQ`, `PQ in some software` or `PQ in all software`; for any: `Unknown` |
+| `summary.key_exchange.state` | for a server or client: `No PQ`, `Encryption optional`, `Classical preferred`, `PQ with fallback` or `PQ only`; for a machine or image: `No PQ`, `PQ in some software` or `PQ in all software`; for any: `Unknown` |
 | `summary.certificate.state` | `PQ`, `PQ with fallback`, `PQ in some` (a machine), `Classical`, `Unknown`, `Not checked` or `None found`; empty if the protocol has neither certificate nor host key |
 | `summary.overall.state` | `Key exchange not ready`, `Certificate not ready`, `Ready` or `Unknown` |
 | `answer` | whether a post-quantum key exchange can be used: `yes`, `partly`, `no`, `unknown` or `none`. `reasons` says why |
 
-A web server and the QUIC (HTTP/3) service it advertised share one entry. A
+A web server and the HTTP/3 service it advertised have an entry each. A
 container image has `summary.key_exchange` and `answer` only. A machine's
 `answers` has one entry for each topic: TLS, SSH, VPN and so on.
 

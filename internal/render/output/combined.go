@@ -122,7 +122,7 @@ func writeCombined(text *document, parts []Part) {
 	}
 	names := []string{first, second, "KEY EXCHANGE", proof, "OVERALL"}
 	var rows [][]string
-	for _, part := range parts {
+	for _, part := range withHTTP3(parts) {
 		name, kind, sum := partSummary(text.subjects, part)
 		certificate := "Not used"
 		if sum.Certificate.State != "" {
@@ -148,6 +148,19 @@ func writeCombined(text *document, parts []Part) {
 			writeClientReport(text, part.Client)
 		}
 	}
+}
+
+// withHTTP3 is the parts with the HTTP/3 service of each web server after it,
+// as the overview has a row for each.
+func withHTTP3(parts []Part) []Part {
+	all := []Part{}
+	for _, part := range parts {
+		all = append(all, part)
+		if part.Server != nil && part.Server.QUICScan != nil {
+			all = append(all, Part{Server: part.Server.QUICScan})
+		}
+	}
+	return all
 }
 
 // partSummary gives the overview row of a part: its name, its service
@@ -210,7 +223,7 @@ func partHeading(text *document, number int, name string) {
 func nameByTarget(subjects subject.Set, report *estate.Report, parts []Part) {
 	names := map[*netreport.Server]string{}
 	clients := map[*netreport.Client]string{}
-	for _, part := range parts {
+	for _, part := range withHTTP3(parts) {
 		name, _, _ := partSummary(subjects, part)
 		switch {
 		case part.Server != nil:
@@ -220,8 +233,12 @@ func nameByTarget(subjects subject.Set, report *estate.Report, parts []Part) {
 		}
 	}
 	for i, item := range report.Servers {
-		if item.Name == results.ServerLabel(*item.Record) {
+		quic, _ := results.HTTP3Record(*item.Record)
+		switch {
+		case item.Name == results.ServerLabel(*item.Record):
 			report.Servers[i].Name = names[item.Record.Server]
+		case quic.Server != nil && item.Name == results.ServerLabel(quic):
+			report.Servers[i].Name = names[quic.Server]
 		}
 	}
 	for i, item := range report.Clients {

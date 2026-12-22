@@ -18,7 +18,7 @@ Both mark each verdict, and keep the word beside the mark:
 | --- | --- | --- |
 | compliant, *PQ only*, *PQ with fallback* or *Ready* | green | ✅ |
 | compliant with a reason, *Classical preferred*, *PQ in some software*, *Classical* or *Certificate not ready* | amber | ⚠️ |
-| **non-compliant** or *No PQ* | red | ❌ |
+| **non-compliant**, *No PQ* or *Encryption optional* | red | ❌ |
 | not covered, or *Unknown* | grey | ❓ |
 
 *Key exchange not ready* is amber if some post-quantum is there, and red if not.

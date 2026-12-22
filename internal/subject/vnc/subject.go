@@ -90,8 +90,8 @@ func usesScannedTLS(t vncreport.TypeReport) bool {
 
 // Summary works out the summary lines. Only the security types that
 // use TLS with a certificate (VeNCrypt's X509 types) go through the TLS the
-// scan examined; every other type (no encryption, a password, RSA-AES,
-// anonymous TLS) is a classical way in. A server with no TLS at all is
+// scan examined. Every other type is another way in: a classical one (RSA-AES,
+// anonymous TLS), or one with no encryption (none, or a password only). A server with no TLS at all is
 // "No PQ".
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if len(report.VNC.SecurityTypes) == 0 {
@@ -100,10 +100,10 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if report.TLS == nil {
 		return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "no post-quantum key exchange"}, "", judgement.Line{})
 	}
-	otherWays := false
+	otherWays := [][]string{}
 	for _, t := range report.VNC.SecurityTypes {
 		if !usesScannedTLS(t) && !(t.ID == 116 || t.ID == 117) {
-			otherWays = true
+			otherWays = append(otherWays, t.Primitives)
 		}
 	}
 	return tlsanswer.SummariseWith(report.Trust, report.TLS, otherWays)

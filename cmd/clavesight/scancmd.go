@@ -229,11 +229,17 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 			failures++
 		}
 		if !o.wanted() {
-			brief := output.BriefServer(subjects, report)
-			if len(targets) == 1 {
-				writeBrief(messages, report.Target.Host+" port "+report.Target.Port.String(), brief)
-			} else {
-				fmt.Fprintln(messages, briefLine(report.Target.Host+" port "+report.Target.Port.String(), brief))
+			// A web server's HTTP/3 service has answers of its own.
+			for _, service := range []*netreport.Server{report, report.QUICScan} {
+				if service == nil {
+					continue
+				}
+				name, brief := service.Target.Host+" port "+service.Target.Port.String(), output.BriefServer(subjects, service)
+				if len(targets) == 1 {
+					writeBrief(messages, name, brief)
+				} else {
+					fmt.Fprintln(messages, briefLine(name, brief))
+				}
 			}
 			return
 		}

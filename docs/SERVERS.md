@@ -97,10 +97,11 @@ whether traffic recorded today can be decrypted by a future quantum computer
 | Answer | Meaning |
 | --- | --- |
 | PQ only | the server accepts nothing but post-quantum key exchange |
-| PQ with fallback | a client that prefers post-quantum gets it. Others get classical |
-| Classical preferred | the server supports post-quantum, but chooses classical first |
-| No PQ | it has no post-quantum key exchange |
+| PQ with fallback | a client that prefers post-quantum gets it. Others get classical encryption |
 | Unknown | the scan could not tell |
+| Classical preferred | the server supports post-quantum, but chooses classical first |
+| Encryption optional | it also accepts connections with no encryption, which anyone can read today |
+| No PQ | it has no post-quantum key exchange |
 
 *PQ with fallback* is as good as *PQ only* here.
 
@@ -114,7 +115,7 @@ VPN (IKE) servers.
 | --- | --- |
 | Ready | there is nothing to do under this policy |
 | Certificate not ready | the key exchange is ready, but the policy asks for a post-quantum certificate |
-| Key exchange not ready | the key exchange is *No PQ* or *Classical preferred* |
+| Key exchange not ready | the key exchange is one of the last three above |
 | Unknown | one of the two lines above is not known, and it matters |
 
 Post-quantum certificates and host keys are still rare, so the standard policy
@@ -321,11 +322,11 @@ so Clavesight scans it too.
 | Where | What you see |
 | --- | --- |
 | Full report | a QUIC report after the HTTPS one |
-| The summary lines | they cover both. If they differ, the report shows the weaker and names both: `No PQ (TLS PQ with fallback, QUIC No PQ)`. If the QUIC service could not be checked, the answers are for TLS and the reason says so |
-| [Readiness report](REPORTS.md#post-quantum-readiness-report) | one line for both, with their answers combined |
+| The summary | an answer for each |
+| [Readiness report](REPORTS.md#post-quantum-readiness-report) | a line for each |
 | [CBOM](CBOM.md) | both, with QUIC named `TLS 1.3 (QUIC on www.example.com UDP port 443)` |
 
-If you also scanned the QUIC service on its own, that scan has its own
+If you also scanned the QUIC service on its own, the newest scan of it gets the
 line.
 
 The header is seen only when [the web request](#when-the-request-is-made) is

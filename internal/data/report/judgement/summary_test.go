@@ -8,6 +8,7 @@ func TestOverall(t *testing.T) {
 	standard, strict := Trust{}.WithCertificates(true), Trust{}.WithCertificates(false)
 	for _, c := range []struct{ keyExchange, certificate, standard, strict string }{
 		{NoPQ, ProofPostQuantum, KeyExchangeNotReady, KeyExchangeNotReady},
+		{EncryptionOptional, ProofPostQuantum, KeyExchangeNotReady, KeyExchangeNotReady},
 		{ClassicalPreferred, ProofClassical, KeyExchangeNotReady, KeyExchangeNotReady},
 		{PQInSome, ProofClassical, KeyExchangeNotReady, KeyExchangeNotReady},
 		{Unknown, ProofPostQuantum, Unknown, Unknown},

@@ -8,7 +8,6 @@ package tlsanswer
 // made from the same facts and must never disagree, so they are together.
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
@@ -49,25 +48,29 @@ func anyVersionAccepted(versions []tlsreport.VersionReport) bool {
 	return false
 }
 
-// Answered says whether a scan learnt anything about a service: whether it
-// accepted any version at all.
-func Answered(report *tlsreport.Report) bool { return anyVersionAccepted(report.ProtocolVersions) }
-
 // Summarise works out the summary lines for a TLS report. trust is that of
 // the report it is part of.
 func Summarise(trust judgement.Trust, report *tlsreport.Report) subject.Summary {
-	return SummariseWith(trust, report, false)
+	return SummariseWith(trust, report, nil)
 }
 
 // SummariseWith is Summarise for a TLS report that is one way into a server
-// among others: otherWays is true when the server also accepts connections
-// that do not go through this TLS (a VNC server's other security types),
-// which count as classical key exchange.
-func SummariseWith(trust judgement.Trust, report *tlsreport.Report, otherWays bool) subject.Summary {
+// among others: otherWays holds the primitives of each one that does not go
+// through this TLS (a VNC server's other security types). They count as
+// classical key exchange, or as no encryption.
+func SummariseWith(trust judgement.Trust, report *tlsreport.Report, otherWays [][]string) subject.Summary {
 	groups := CountGroups(trust, report.KeyExchange.TLS13Groups)
 	order := orderOf(groups, report.KeyExchange)
-	if oldVersionAccepted(report.ProtocolVersions) || otherWays {
+	if oldVersionAccepted(report.ProtocolVersions) || len(otherWays) > 0 {
 		groups.AddOlder()
+	}
+	for _, primitives := range otherWays {
+		groups.AddProtection(primitives)
+	}
+	for _, listing := range report.CipherSuites {
+		for _, suite := range listing.Suites {
+			groups.AddProtection(suite.Primitives)
+		}
 	}
 	return trust.Summarise(keyExchange(groups, order, report), certificateLabel, subject.Proof(certificateKinds(trust, report)))
 }
@@ -125,40 +128,6 @@ func certificateKinds(trust judgement.Trust, report *tlsreport.Report) *subject.
 
 func keyPrimitives(key certinfo.PublicKeyReport) []string {
 	return certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve)
-}
-
-// WithQUIC combines a web server's summary lines with those of the QUIC
-// (HTTP/3) service it advertised. A browser may use either, so both count: a
-// line on which the two agree stays as the TLS one, and any other takes the
-// weaker word and names both: "No PQ (TLS PQ with fallback, QUIC No PQ)".
-func WithQUIC(tls, quic subject.Summary) subject.Summary {
-	result := tls
-	combine := func(line *judgement.Line, strength []string, quic judgement.Line) {
-		if line.State != quic.State {
-			*line = judgement.Line{State: weaker(strength, line.State, quic.State), Reason: "TLS " + line.State + ", QUIC " + quic.State}
-		}
-	}
-	combine(&result.KeyExchange, keyExchangeStrength, quic.KeyExchange)
-	combine(&result.Certificate, proofStrength, quic.Certificate)
-	combine(&result.Status, statusStrength, quic.Status)
-	return result
-}
-
-// How much each word of a summary line claims, the weakest first. One known to
-// be at fault comes before one that is unknown, whatever the other is.
-var (
-	keyExchangeStrength = []string{judgement.NoPQ, judgement.ClassicalPreferred, judgement.Unknown, judgement.PQWithFallback, judgement.PQOnly}
-	proofStrength       = []string{judgement.Unknown, judgement.ProofClassical, judgement.ProofBoth, judgement.ProofPostQuantum}
-	statusStrength      = []string{judgement.KeyExchangeNotReady, judgement.Unknown, judgement.CertificateNotReady, judgement.Ready}
-)
-
-// weaker gives the one of two words that claims less, by a list like those
-// above.
-func weaker(strength []string, a, b string) string {
-	if slices.Index(strength, b) < slices.Index(strength, a) {
-		return b
-	}
-	return a
 }
 
 // Answer answers the readiness question for a TLS server scan: does it

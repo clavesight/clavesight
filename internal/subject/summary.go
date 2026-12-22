@@ -25,6 +25,7 @@ type Tally struct {
 	decided  bool     // whether an algorithm has settled it
 	refused  []string // the ones that would count but are not trusted
 	older    bool     // something that is not post-quantum at all is offered
+	open     bool     // so is a connection with no encryption
 	trust    judgement.Trust
 	counts   func([]string) bool // whether an algorithm of these primitives counts
 	standard func([]string) bool // whether it would, if everything were trusted
@@ -72,6 +73,15 @@ func (t *Tally) Add(name string, primitives []string) {
 // as TLS 1.2.
 func (t *Tally) AddOlder() { t.Classical, t.older = true, true }
 
+// AddProtection records what the connection itself can be protected with, from
+// the primitives of a cipher, a cipher suite or another way in: one that
+// encrypts nothing is no fallback, whatever the key exchange.
+func (t *Tally) AddProtection(primitives []string) {
+	if slices.Contains(primitives, "NULL-cipher") || slices.Contains(primitives, "VNC-no-encryption") {
+		t.open = true
+	}
+}
+
 // Any says whether anything offered counts as post-quantum.
 func (t *Tally) Any() bool { return len(t.Names) > 0 }
 
@@ -112,9 +122,16 @@ func (t *Tally) Without(plain string) string {
 // post-quantum ones: keys are those offered, of which at least one counts, and
 // order says whether a client that prefers it gets it.
 //
+// A fallback is to classical encryption. An end that also accepts connections
+// with no encryption at all gets a word of its own, whatever else it does: what
+// they carry can be read today, without a quantum computer.
+//
 // It is here so that every subject that has such key exchanges (TLS, SSH, IKE)
 // words its summary the same way.
 func KeyExchangeLine(keys *Tally, order Fallback) judgement.Line {
+	if keys.open {
+		return judgement.Line{State: judgement.EncryptionOptional, Reason: "accepts " + keys.List() + ", but also connections with no encryption"}
+	}
 	if !keys.Classical {
 		return judgement.Line{State: judgement.PQOnly, Reason: keys.List()}
 	}

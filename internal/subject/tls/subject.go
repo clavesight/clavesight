@@ -49,19 +49,9 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 	JudgeReport(report.TLS, c, f)
 }
 
-// Summary gives the two summary lines. A web server's lines cover the QUIC
-// (HTTP/3) service it advertised as well, if that was scanned.
+// Summary gives the summary lines. They are about this service alone: the
+// HTTP/3 (QUIC) service that a web server advertises has lines of its own.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
-	if report.QUICScan != nil && report.QUICScan.TLS != nil {
-		if !tlsanswer.Answered(report.QUICScan.TLS) {
-			// Nothing was learnt about it (UDP is often blocked, and some
-			// want a host name), so what TLS answered stands.
-			summary := tlsanswer.Summarise(report.Trust, report.TLS)
-			summary.KeyExchange.Reason += "; its QUIC service could not be checked"
-			return summary
-		}
-		return tlsanswer.WithQUIC(tlsanswer.Summarise(report.Trust, report.TLS), tlsanswer.Summarise(report.Trust, report.QUICScan.TLS))
-	}
 	return tlsanswer.Summarise(report.Trust, report.TLS)
 }
 

@@ -85,6 +85,9 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 			groups.AddOlder() // TLS 1.2 and older have no post-quantum key exchange
 		}
 	}
+	for _, suite := range tls.CipherSuites {
+		groups.AddProtection(suite.Primitives)
+	}
 	var line judgement.Line
 	switch {
 	case groups.Any():
