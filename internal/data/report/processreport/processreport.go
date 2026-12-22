@@ -41,6 +41,10 @@ type Process struct {
 	// "name=value" settings (see the running package).
 	GODEBUG string
 
+	// GODEBUGUnread means this is a Go program whose environment could not
+	// be opened, so GODEBUG is "" without saying that it has none.
+	GODEBUGUnread bool
+
 	// Ports are the TCP ports it listens on for other machines (not those
 	// listening only on 127.0.0.1 or ::1).
 	Ports []int

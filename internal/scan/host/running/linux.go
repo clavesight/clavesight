@@ -155,7 +155,7 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 	maps.Close()
 	process.Program = strings.TrimSuffix(program, deleted)
 	process.Ports, process.Addresses, process.UDPPorts = portsOf(folder+"/fd", listening, receiving)
-	process.GODEBUG = readGODEBUG(folder) // godebug_linux.go: only of a Go program
+	process.GODEBUG, process.GODEBUGUnread = readGODEBUG(folder) // godebug_linux.go: only of a Go program
 	if strings.HasPrefix(filepath.Base(process.Program), "java") {
 		// A Java program is told apart, and named, by its command line.
 		command := readCommand(folder + "/cmdline")

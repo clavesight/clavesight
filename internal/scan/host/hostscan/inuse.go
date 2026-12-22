@@ -27,6 +27,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -206,6 +207,42 @@ func markGoSettings(report *hostreport.Report, processes []running.Process, same
 			environments = append(environments, byProgram[same(path)]...)
 		}
 		goprog.ApplyRunning(g, environments)
+	}
+}
+
+// markGoUnchecked notes, on each Go program that uses TLS, why the GODEBUG
+// setting of a running copy may have been missed. goos is the system scanned
+// and result the running programs, nil if they could not be listed.
+//
+// Without root another user's process cannot even be told apart, so every
+// program is noted then, not only those seen running.
+func markGoUnchecked(report *hostreport.Report, result *running.Result, goos string) {
+	unread := map[string]bool{}
+	if result != nil {
+		for _, process := range result.Processes {
+			if process.GODEBUGUnread {
+				unread[samePath(process.Program)] = true
+			}
+		}
+	}
+	for i := range report.GoPrograms {
+		g := &report.GoPrograms[i]
+		if !g.UsesTLS {
+			continue
+		}
+		switch {
+		case goos != "linux":
+			g.RunningUnchecked = "clavesight does not read it on this system"
+		case result == nil:
+			g.RunningUnchecked = "running programs could not be listed"
+		case containers.Top(g.Path) != "":
+			g.RunningUnchecked = "copies in containers are not looked at"
+		case !report.Machine.Administrator.IsYes():
+			g.RunningUnchecked = "the scan was not run as root"
+		case result.Hidden > 0 || slices.ContainsFunc(append([]string{g.Path}, g.OtherPaths...),
+			func(path string) bool { return unread[samePath(path)] }):
+			g.RunningUnchecked = "some running programs could not be read"
+		}
 	}
 }
 

@@ -55,18 +55,18 @@ func isGoProgram(folder string) bool {
 }
 
 // readGODEBUG gives the GODEBUG setting in the environment of the process in a
-// /proc folder, or "" if there is none or it cannot be read. It first checks
-// that the process runs a Go program.
-func readGODEBUG(folder string) string {
+// /proc folder, or "" if there is none. It first checks that the process runs
+// a Go program; unread means it does, and its environment could not be opened.
+func readGODEBUG(folder string) (setting string, unread bool) {
 	if !isGoProgram(folder) {
-		return ""
+		return "", false
 	}
 	file, err := os.Open(folder + "/environ")
 	if err != nil {
-		return ""
+		return "", true
 	}
 	defer file.Close()
-	return godebugOf(io.LimitReader(file, maxEnvironment))
+	return godebugOf(io.LimitReader(file, maxEnvironment)), false
 }
 
 // godebugOf reads an environment (entries ended by a zero byte) and gives the

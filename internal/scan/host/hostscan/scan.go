@@ -171,6 +171,9 @@ func Scan(options Options) *hostreport.Report {
 	if processes != nil {
 		step("recording what is in use", func() { recordUse(report, watchedFiles(report), *processes) }) // inuse.go
 	}
+	if options.root == "/" || options.root == "" { // as for the running programs
+		markGoUnchecked(report, processes, runtime.GOOS) // inuse.go
+	}
 	step("listing each file once", func() { mergeNames(report, options.root) }) // names.go: while the files are still there
 	renameMounted(report, mounted)                                              // containers.go: before naming
 	release()

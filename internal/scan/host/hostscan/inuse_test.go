@@ -202,3 +202,38 @@ func TestRunningGODEBUG(t *testing.T) {
 		}
 	}
 }
+
+// TestGoUnchecked: a Go program that uses TLS says why a running copy's
+// GODEBUG may have been missed, and says nothing when every copy was seen.
+func TestGoUnchecked(t *testing.T) {
+	all := &running.Result{}
+	unreadable := &running.Result{Processes: []running.Process{{Program: "/usr/bin/tool", GODEBUGUnread: true}}}
+	cases := []struct {
+		name   string
+		result *running.Result
+		goos   string
+		root   scalar.Tri
+		path   string
+		want   string
+	}{
+		{"everything seen", all, "linux", scalar.Yes, "/usr/bin/tool", ""},
+		{"not root", all, "linux", scalar.No, "/usr/bin/tool", "the scan was not run as root"},
+		{"hidden processes", &running.Result{Hidden: 1}, "linux", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
+		{"environment unread", unreadable, "linux", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
+		{"no process list", nil, "linux", scalar.Yes, "/usr/bin/tool", "running programs could not be listed"},
+		{"another system", all, "windows", scalar.Yes, "/usr/bin/tool", "clavesight does not read it on this system"},
+	}
+	for _, c := range cases {
+		report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{
+			{Path: c.path, UsesTLS: true}, {Path: "/usr/bin/no-tls"},
+		}}
+		report.Machine.Administrator = c.root
+		markGoUnchecked(report, c.result, c.goos)
+		if got := report.GoPrograms[0].RunningUnchecked; got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if got := report.GoPrograms[1].RunningUnchecked; got != "" {
+			t.Errorf("%s: a program without TLS: %q", c.name, got)
+		}
+	}
+}

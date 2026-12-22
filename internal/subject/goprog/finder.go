@@ -173,6 +173,9 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 				part.NotReady(reason)
 			}
 		}
+		if g.RunningUnchecked != "" {
+			part.Why += " (GODEBUG of running copies not checked: " + g.RunningUnchecked + ")"
+		}
 		parts = append(parts, part)
 	}
 	return parts
@@ -238,6 +241,9 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		}
 		for _, setting := range g.RunningGODEBUG {
 			properties = append(properties, subject.Property{Name: "clavesight:running-godebug", Value: setting})
+		}
+		if g.RunningUnchecked != "" {
+			properties = append(properties, subject.Property{Name: "clavesight:running-godebug-unchecked", Value: g.RunningUnchecked})
 		}
 		for _, module := range g.CryptoModules {
 			properties = append(properties, subject.Property{Name: "clavesight:crypto-module", Value: module})
