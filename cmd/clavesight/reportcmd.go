@@ -12,12 +12,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/cbom"
+	"github.com/clavesight/clavesight/internal/render/jsonreport"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -162,25 +161,13 @@ func recordName(record results.Record) string {
 	return record.Host.Machine.HostName
 }
 
-// writeRecord writes one record's report in the chosen format, as the scan
-// that made it would.
-func writeRecord(w io.Writer, record results.Record, format string, compact bool) error {
-	switch record.Kind {
-	case results.KindServer:
-		return writeServer(w, record.Server, format, compact)
-	case results.KindClient:
-		return writeClient(w, record.Client, format, compact)
-	}
-	return writeHost(w, record.Host, format, compact)
-}
-
 // printNamedResults writes the full report of each server, client or machine
 // called name, from the newest records, in the format a scan of it would use
 // (text, json, markdown, html or cbom). Each record is judged first, like
 // every record read, so a report is the one a scan with this policy would
 // have printed.
 //
-// Several matches are printed one after another (json: one document each).
+// Several matches are printed one after another (json: JSON Lines).
 // Markdown and HTML make them one page with an overview, and cbom one CBOM of
 // them all, as two pages or CBOMs end to end would not be a valid file.
 func printNamedResults(w io.Writer, servers, clients, hosts []results.Record, name, format string, compact bool, securityPolicy *policy.Policy) error {
@@ -224,7 +211,7 @@ func printNamedResults(w io.Writer, servers, clients, hosts []results.Record, na
 		if i > 0 && format != formatJSON {
 			fmt.Fprintln(w) // a blank line between text reports
 		}
-		if err := writeRecord(w, record, format, compact); err != nil {
+		if err := writeRecord(w, record, format, compact || len(matches) > 1); err != nil {
 			return err
 		}
 	}
@@ -242,7 +229,7 @@ func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, fai
 	}
 	report := estate.Build(subjects, servers, clients, hosts, failed, source)
 	if full {
-		return writeFullFromResults(w, report, format, compact)
+		return writeFullFromResults(w, report, format)
 	}
 	switch format {
 	case formatHTML:
@@ -252,46 +239,30 @@ func writeFromResults(w io.Writer, servers, clients, hosts []results.Record, fai
 	case formatMarkdown:
 		return output.WriteReadinessMarkdown(subjects, w, report)
 	case formatJSON:
-		return writeJSON(w, report, compact)
+		return jsonreport.Write(w, jsonreport.Overview(report), compact)
 	}
 	return output.WriteReadinessText(subjects, w, report)
 }
 
-// fullReadiness is the JSON of "report --full": the readiness report with
-// every full report added, each as a scan of it would give it, in the order
-// of the readiness report's lines.
-type fullReadiness struct {
-	*estate.Report
-	Reports fullReports `json:"reports"`
-}
-
-type fullReports struct {
-	Servers  []*netreport.Server  `json:"servers"`
-	Machines []*hostreport.Report `json:"machines"`
-	Clients  []*netreport.Client  `json:"clients"`
-}
-
 // writeFullFromResults writes the readiness report and then every report in
 // it (formats text, markdown, html and json).
-func writeFullFromResults(w io.Writer, report *estate.Report, format string, compact bool) error {
+func writeFullFromResults(w io.Writer, report *estate.Report, format string) error {
 	switch format {
 	case formatHTML:
 		return output.WriteReadinessFullHTML(subjects, w, report)
 	case formatMarkdown:
 		return output.WriteReadinessFullMarkdown(subjects, w, report)
 	case formatJSON:
-		reports := fullReports{Servers: []*netreport.Server{}, Machines: []*hostreport.Report{}, Clients: []*netreport.Client{}}
+		// JSON Lines: the overview, then a line for each report.
+		if err := jsonreport.Write(w, jsonreport.Overview(report), true); err != nil {
+			return err
+		}
 		for _, item := range report.Reports() {
-			switch record := item.Record; record.Kind {
-			case results.KindServer:
-				reports.Servers = append(reports.Servers, record.Server)
-			case results.KindHost:
-				reports.Machines = append(reports.Machines, record.Host)
-			case results.KindClient:
-				reports.Clients = append(reports.Clients, record.Client)
+			if err := writeRecord(w, *item.Record, format, true); err != nil {
+				return err
 			}
 		}
-		return writeJSON(w, fullReadiness{report, reports}, compact)
+		return nil
 	}
 	return output.WriteReadinessFullText(subjects, w, report)
 }

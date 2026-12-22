@@ -122,12 +122,13 @@ func (o *hostOptions) run(command *cobra.Command) error {
 		DebugPrivilege:  o.debugPrivilege,
 	}
 	report := scanShowingProgress(options)
+	record := results.NewHostRecord(report, origin, o.site)
 
 	var failed error
 	notes := dest.messages()
 	if o.wanted() {
 		w := newReportWriter(o.format, report.Machine.HostName)
-		if err := errors.Join(writeHost(w, report, o.format, o.compact), w.Close()); err != nil {
+		if err := errors.Join(writeRecord(w, record, o.format, o.compact), w.Close()); err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			failed = errReported
 		}
@@ -138,7 +139,7 @@ func (o *hostOptions) run(command *cobra.Command) error {
 	if report.Machine.Administrator.IsNo() {
 		fmt.Fprintln(notes, notAdministrator(runtime.GOOS))
 	}
-	if err := dest.save(results.NewHostRecord(report, origin, o.site)); err != nil {
+	if err := dest.save(record); err != nil {
 		failed = errReported
 	}
 	dest.afterScan(notes, 1, report.Machine.HostName, o.site, o.wanted())

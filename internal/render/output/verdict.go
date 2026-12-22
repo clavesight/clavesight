@@ -121,17 +121,17 @@ func orNotJudged(v *judgement.Report) *judgement.Report {
 
 // serverVerdicts gives a server report's verdicts, or none if it was not
 // judged, so each protocol's judgement can be read without checking.
-func serverVerdicts(report *netreport.Server) *netreport.ServerVerdicts {
+func serverVerdicts(report *netreport.Server) *judgement.Verdicts {
 	if report.Verdicts == nil {
-		return &netreport.ServerVerdicts{}
+		return &judgement.Verdicts{}
 	}
 	return report.Verdicts
 }
 
 // clientVerdicts is serverVerdicts for a client report.
-func clientVerdicts(report *netreport.Client) *netreport.ClientVerdicts {
+func clientVerdicts(report *netreport.Client) *judgement.Verdicts {
 	if report.Verdicts == nil {
-		return &netreport.ClientVerdicts{}
+		return &judgement.Verdicts{}
 	}
 	return report.Verdicts
 }

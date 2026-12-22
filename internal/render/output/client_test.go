@@ -26,7 +26,7 @@ func baseClientReport() *netreport.Client {
 		ProtocolDetection: "detected from the client's first message (a TLS handshake)",
 		ConnectedAt:       time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 		Problems:          []string{},
-		Verdicts:          &netreport.ClientVerdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
+		Verdicts:          &judgement.Verdicts{Policy: &policyinfo.Info{Name: "Test policy", Source: "built-in"}},
 	}
 }
 
@@ -140,7 +140,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 		VendorIDs:        []string{"strongSwan (882fe56d6fd20dbc2251613b2ebe5beb)"},
 		Problems:         []string{},
 	}
-	report.Verdicts = &netreport.ClientVerdicts{Subjects: map[string]*judgement.Report{"ike": judged(
+	report.Verdicts = &judgement.Verdicts{Subjects: map[string]*judgement.Report{"ike": judged(
 		[4]string{ikereport.PartProposalEncryption, ikereport.ProposalItem(1, "AES-GCM-16 (256-bit key)"), "recommended", ""})}}
 	var text bytes.Buffer
 	_ = WriteClientText(list.All(), &text, report)
@@ -155,7 +155,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 	v1.Protocol = "ike"
 	v1.IKE = &ikereport.ClientReport{Version: "IKEv1", IKEv1Mode: "Main Mode",
 		IKEv1Transforms: []string{"AES-CBC 256-bit, SHA2-256, pre-shared key, MODP-2048"}, Problems: []string{}}
-	v1.Verdicts = &netreport.ClientVerdicts{Subjects: map[string]*judgement.Report{"ike": judged([4]string{ikereport.PartIKEv1, ikereport.IKEv1Item, "non-compliant", ""})}}
+	v1.Verdicts = &judgement.Verdicts{Subjects: map[string]*judgement.Report{"ike": judged([4]string{ikereport.PartIKEv1, ikereport.IKEv1Item, "non-compliant", ""})}}
 	text.Reset()
 	_ = WriteClientText(list.All(), &text, v1)
 	for _, want := range []string{"Main Mode [non-compliant]", "IKEv1 TRANSFORMS", "pre-shared key, MODP-2048"} {

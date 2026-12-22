@@ -84,24 +84,26 @@ type Item struct {
 
 // Report is the policy's judgement of one report (a TLS server's, an SSH
 // client's, a machine's): a verdict on each item, in the order judged, and
-// the summary lists. Its JSON is the "verdicts" of that report.
+// the summary lists. Items is the data: the lists are sentences for people.
 type Report struct {
-	// Policy says which policy judged. It is set on a host's judgement; a
-	// server's or client's report has it once for all its protocols (see
-	// netreport.ServerVerdicts).
-	Policy *policyinfo.Info `json:"policy,omitempty"`
-
 	Items []Item `json:"items"`
 
 	// Compliant and NonCompliant sum up the verdicts, one line per kind of
 	// item, best first; NotCovered lists what the policy has no rule for.
-	Compliant    []string `json:"compliant,omitempty"`
+	Compliant    []string `json:"compliant"`
 	NonCompliant []string `json:"non_compliant"`
 	NotCovered   []string `json:"not_covered"`
 
 	// Notes are the policy's own notes (what "quantum-vulnerable" means),
 	// shown after the notes the scanner made.
-	Notes []string `json:"notes,omitempty"`
+	Notes []string `json:"notes"`
+
+	// Policy and Subjects are set on a machine's judgement only, which has
+	// the verdicts of every subject together, as its readable report shows
+	// them. Subjects has the same verdicts subject by subject. A server or
+	// client has a judgement for each of its protocols instead (Verdicts).
+	Policy   *policyinfo.Info   `json:"-"`
+	Subjects map[string]*Report `json:"-"`
 
 	// index finds an item's place in Items by its part and item. It is
 	// built as items are added, and again on first use for a Report read

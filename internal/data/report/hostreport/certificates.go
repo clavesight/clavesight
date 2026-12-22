@@ -64,8 +64,8 @@ type MachineCertificate struct {
 	// the key, the signature and the chain together; Why says what it is
 	// made of. Both are worked out from the fields above, and records
 	// leave them out (Report.Facts).
-	PostQuantum string `json:"post_quantum,omitempty"`
-	Why         string `json:"why,omitempty"`
+	PostQuantum string `json:"-"`
+	Why         string `json:"-"`
 }
 
 // CertificateService is a service configured to use a certificate.

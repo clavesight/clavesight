@@ -159,15 +159,15 @@ func writeReadinessCounts(text *document, report *estate.Report) {
 // itemAnswers gives an item's three answers, each marked with its level as
 // in the summary it comes from.
 func itemAnswers(item estate.Item) (harvest, proof, overall string) {
-	sum := subject.Summary{Harvest: judgement.Line{State: item.HarvestNow}, Certificate: judgement.Line{State: item.Proof}, Status: judgement.Line{State: item.Overall}}
+	sum := subject.Summary{Harvest: judgement.Line{State: item.HarvestNow()}, Certificate: judgement.Line{State: item.Proof()}, Status: judgement.Line{State: item.Overall()}}
 	return summaryValue(sum.Harvest), summaryValue(sum.Certificate), statusValue(sum)
 }
 
 // harvestReason is the reason beside a harvest now answer: the one its
 // summary gives, or else the reasons for the key exchange answer.
 func harvestReason(item estate.Item) string {
-	if item.HarvestReason != "" {
-		return item.HarvestReason
+	if item.HarvestReason() != "" {
+		return item.HarvestReason()
 	}
 	return strings.Join(item.Reasons, "; ")
 }

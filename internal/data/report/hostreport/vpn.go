@@ -47,8 +47,8 @@ type IPsecConnection struct {
 	KeyExchange []ikereport.AlgorithmReport `json:"key_exchange"`
 	// PostQuantum and Why are worked out from the
 	// fields above, and records leave them out (Report.Facts).
-	PostQuantum string `json:"post_quantum,omitempty"` // "yes", "no"
-	Why         string `json:"why,omitempty"`
+	PostQuantum string `json:"-"` // "yes", "no"
+	Why         string `json:"-"`
 }
 
 // WireGuardTunnel is one WireGuard tunnel.
@@ -65,6 +65,6 @@ type WireGuardTunnel struct {
 	KeyExchange []Algorithm `json:"key_exchange"` // X25519, always
 	// PostQuantum and Why are worked out from the peer counts, and records
 	// leave them out (Report.Facts).
-	PostQuantum string `json:"post_quantum,omitempty"` // "yes", "no", "unknown"; "" with no peers
-	Why         string `json:"why,omitempty"`
+	PostQuantum string `json:"-"` // "yes", "no", "unknown"; "" with no peers
+	Why         string `json:"-"`
 }

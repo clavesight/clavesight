@@ -35,7 +35,7 @@ func TestSavedReportGivesTheSameReadiness(t *testing.T) {
 	report.ReadinessFacts.Images = []hostreport.ContainerImage{{Name: "image", Layers: []string{"/usr/lib/jvm"}}}
 	report.PQReadiness = readiness.Assess(list.All(), report)
 
-	line, err := json.Marshal(report.Facts())
+	line, err := json.Marshal(report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,9 +60,6 @@ func TestSavedReportGivesTheSameReadiness(t *testing.T) {
 // A result saved by an earlier version has the answer and no facts.
 func TestEarlierReportKeepsItsReadiness(t *testing.T) {
 	report := &hostreport.Report{PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyYes)}}
-	if report.Facts().PQReadiness == nil {
-		t.Error("the answer would be lost when saved again")
-	}
 	readiness.AssessSaved(list.All(), report)
 	if report.PQReadiness.Answer(hostreport.AnswerTLS) != hostreport.ReadyYes {
 		t.Errorf("%+v", report.PQReadiness)

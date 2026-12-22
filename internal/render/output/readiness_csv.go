@@ -47,7 +47,7 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 				strings.Join(item.Reasons, "; "), item.RunsOn, answerCell(item.RunsOnAnswer),
 				strings.Join(item.Serves, "; "), item.Checked.Format("2006-01-02T15:04:05Z07:00"), item.TPM,
 				answerCell(item.AnswerFor(hostreport.AnswerCertificate)), strings.Join(item.CertificateLines, "; "), answerCell(item.AnswerFor(hostreport.AnswerVPN)),
-				item.HarvestNow, item.Proof, item.Overall}
+				item.HarvestNow(), item.Proof(), item.Overall()}
 			for _, protocol := range added {
 				cells = append(cells, answerCell(item.AnswerFor(protocol)))
 			}

@@ -76,7 +76,7 @@ func tlsExample() *netreport.Server {
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	return &netreport.Server{
-		Verdicts:          &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"tls": verdicts}, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
+		Verdicts:          &judgement.Verdicts{Subjects: map[string]*judgement.Report{"tls": verdicts}, Policy: &policyinfo.Info{Name: "Test policy", Version: "1", Source: "built-in"}},
 		Target:            netreport.Target{Host: "example.test", Port: 443, IPAddress: "192.0.2.1"},
 		Service:           "TLS",
 		ProtocolDetection: "detected automatically",
@@ -177,7 +177,7 @@ func TestWriteMarkdownHostileSSH(t *testing.T) {
 			Problems:          []string{hostile},
 		},
 	}
-	report.Verdicts = &netreport.ServerVerdicts{Subjects: map[string]*judgement.Report{"ssh": judgedWith([]string{hostile},
+	report.Verdicts = &judgement.Verdicts{Subjects: map[string]*judgement.Report{"ssh": judgedWith([]string{hostile},
 		[4]string{sshreport.PartKeyExchange, hostile, "recommended", hostile})}}
 	var out strings.Builder
 	if err := WriteMarkdown(list.All(), &out, report); err != nil {

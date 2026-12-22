@@ -60,7 +60,7 @@ type Server interface {
 }
 
 // Verdicts gives the judgement of each subject of a server's report.
-// netreport.ServerVerdicts is one.
+// judgement.Verdicts is one.
 type Verdicts interface {
 	// Of gives the judgement of the subject with this name, or an empty
 	// one if it was not judged.

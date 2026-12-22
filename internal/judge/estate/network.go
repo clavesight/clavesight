@@ -13,7 +13,7 @@ import (
 // clientItem answers for a client, from what it offered.
 func clientItem(subjects subject.Set, client *netreport.Client) Item {
 	item := Item{Service: strings.ToUpper(client.Protocol)}
-	item.summarised(subjects.ClientSummary(client))
+	item.Summary = subjects.ClientSummary(client)
 	answer, why := Unknown, "nothing it offered could be read"
 	// The protocols that are subjects answer for themselves.
 	for _, s := range subjects.Clients {

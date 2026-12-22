@@ -1,12 +1,12 @@
 package netreport
 
 import (
-	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/oraclereport"
 	"github.com/clavesight/clavesight/internal/data/report/pptpreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -57,9 +57,10 @@ type Server struct {
 	RedirectScan        *Server              `json:"redirect_scan"`
 	QUICScan            *Server              `json:"quic_scan"`
 
-	// Verdicts is what the policy says about this report (see
-	// ServerVerdicts). A redirect or QUIC scan has its own.
-	Verdicts *ServerVerdicts `json:"verdicts,omitempty"`
+	// Verdicts is what the policy says about this report. A redirect or QUIC
+	// scan has its own. It is no part of the report's facts, so the JSON has
+	// it elsewhere (package jsonreport).
+	Verdicts *judgement.Verdicts `json:"-"`
 
 	// Coverage says how much the scan covered. nil in results saved by
 	// earlier versions.
@@ -72,8 +73,7 @@ type Target struct {
 	Port      scalar.Port `json:"port"`
 	IPAddress string      `json:"ip_address"`
 	// Transport is what the protocol was carried over, TransportTCP or
-	// TransportUDP. Records written before it was added have none, so read
-	// it with Server.Transport.
+	// TransportUDP. Read it with Server.Transport.
 	Transport string `json:"transport,omitempty"`
 }
 
@@ -84,15 +84,12 @@ const (
 )
 
 // Transport says whether the server was scanned over TCP or UDP: as
-// recorded, or for a record written before it was, as the protocol tells.
-// TLS inside OpenVPN is the one protocol that can be either, and those
-// records named UDP only in the service's name.
+// recorded, or if it was not, as the protocol tells.
 func (s *Server) Transport() string {
 	switch {
 	case s.Target.Transport != "":
 		return s.Target.Transport
-	case s.Protocol == ProtocolQUIC, s.Protocol == ProtocolDTLS, s.Protocol == "ike",
-		strings.HasPrefix(s.Service, "OpenVPN over UDP"):
+	case s.Protocol == ProtocolQUIC, s.Protocol == ProtocolDTLS, s.Protocol == "ike":
 		return TransportUDP
 	}
 	return TransportTCP

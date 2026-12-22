@@ -203,13 +203,13 @@ func versionBelow(version string, major, minor, patch int) bool {
 func vpnParts(v *hostreport.VPNSettings) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range v.IPsec {
-		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerVPN, Name: c.Software, What: c.Software + " connection " + c.Name, Path: c.File, PostQuantum: c.PostQuantum, Why: c.Why})
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerVPN, Name: c.Software, Item: c.Name, What: c.Software + " connection " + c.Name, Path: c.File, PostQuantum: c.PostQuantum, Why: c.Why})
 	}
 	for _, t := range v.WireGuard {
 		if t.PostQuantum == "" {
 			continue // no peers: no traffic
 		}
-		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerVPN, Name: "WireGuard", What: "WireGuard tunnel " + t.Name + " (" + t.Source + ")", Path: t.File, PostQuantum: t.PostQuantum, Why: t.Why})
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerVPN, Name: "WireGuard", Item: t.Name, What: "WireGuard tunnel " + t.Name + " (" + t.Source + ")", Path: t.File, PostQuantum: t.PostQuantum, Why: t.Why})
 	}
 	for _, path := range v.NotRead {
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerVPN, What: "VPN settings", Path: path, PostQuantum: hostreport.ReadyUnknown, Why: "not readable: run as root to read them"})

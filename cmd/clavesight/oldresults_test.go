@@ -206,9 +206,13 @@ func checkWellFormed(t *testing.T, format string, out []byte) {
 	t.Helper()
 	switch format {
 	case "json", "cbom":
-		var parsed map[string]any
-		if err := json.Unmarshal(out, &parsed); err != nil {
-			t.Errorf("-from as %s is not valid JSON: %v", format, err)
+		// JSON reports can be JSON Lines: one object after another.
+		for decoder := json.NewDecoder(bytes.NewReader(out)); decoder.More(); {
+			var parsed map[string]any
+			if err := decoder.Decode(&parsed); err != nil {
+				t.Errorf("-from as %s is not valid JSON: %v", format, err)
+				return
+			}
 		}
 	case "csv":
 		if _, err := csv.NewReader(bytes.NewReader(out)).ReadAll(); err != nil {

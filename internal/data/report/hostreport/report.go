@@ -1,7 +1,6 @@
 package hostreport
 
 import (
-	"slices"
 	"strings"
 	"time"
 
@@ -15,7 +14,7 @@ import (
 type Report struct {
 	// Verdicts is what the policy says about this report. The policy makes
 	// it and never changes the report itself; the writers read both.
-	Verdicts *judgement.Report `json:"verdicts,omitempty"`
+	Verdicts *judgement.Report `json:"-"`
 
 	// Mode is always "host", so JSON readers can tell these reports from
 	// server reports and client reports ("client").
@@ -30,7 +29,7 @@ type Report struct {
 	// PQReadiness sums up whether this machine's TLS and SSH can use
 	// post-quantum key exchange, and why (package judge/readiness). nil in reports
 	// saved before it existed.
-	PQReadiness *PQReadiness `json:"pq_readiness,omitempty"`
+	PQReadiness *PQReadiness `json:"-"`
 
 	// ReadinessFacts are what PQReadiness is worked out from that the
 	// rest of the report does not say (facts.go).
@@ -423,10 +422,6 @@ type SSHClientOverride struct {
 	// Condition is the Host or Match line it is under.
 	Condition string `json:"condition,omitempty"`
 	Value     string `json:"value"`
-	// PostQuantum is what releases up to v0.6.1 saved. It is worked out
-	// from Value when a report is shown, so it is never written now; the
-	// field stays so that their files still read.
-	PostQuantum bool `json:"post_quantum,omitempty"`
 }
 
 // SSHAuthorityKey is a certificate authority's key that a server or client
@@ -957,47 +952,4 @@ func (i TPM) String() string {
 		text += ", firmware " + i.Firmware
 	}
 	return text
-}
-
-// Facts gives the report without the policy's verdicts, as a results file
-// saves it: a copy. The report itself is not changed.
-func (r *Report) Facts() *Report {
-	facts := *r
-	facts.Verdicts = nil
-	// An older release's answer on an SSH client's override (see
-	// SSHClientOverride): its setting says it again.
-	facts.SSHClients = slices.Clone(r.SSHClients)
-	for i := range facts.SSHClients {
-		client := &facts.SSHClients[i]
-		client.Overrides = slices.Clone(client.Overrides)
-		for j := range client.Overrides {
-			client.Overrides[j].PostQuantum = false
-		}
-	}
-	// The readiness answers, the machine's and each entry's, are worked
-	// out again from the facts. Lists are copied before they are blanked,
-	// so that the report itself keeps its answers.
-	if facts.ReadinessFacts != nil {
-		facts.PQReadiness = nil
-		facts.Certificates = slices.Clone(r.Certificates)
-		for i := range facts.Certificates {
-			c := &facts.Certificates[i]
-			c.PostQuantum, c.Why = "", ""
-		}
-		if r.VPN != nil {
-			vpn := *r.VPN
-			vpn.IPsec = slices.Clone(vpn.IPsec)
-			for i := range vpn.IPsec {
-				c := &vpn.IPsec[i]
-				c.PostQuantum, c.Why = "", ""
-			}
-			vpn.WireGuard = slices.Clone(vpn.WireGuard)
-			for i := range vpn.WireGuard {
-				t := &vpn.WireGuard[i]
-				t.PostQuantum, t.Why = "", ""
-			}
-			facts.VPN = &vpn
-		}
-	}
-	return &facts
 }

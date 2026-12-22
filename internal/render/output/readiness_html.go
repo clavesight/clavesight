@@ -117,10 +117,10 @@ func pageClass(word string) string {
 // overallClass is pageClass for an item's overall answer, where "not yet" is
 // only fair when its key exchange is fine (see statusValue).
 func overallClass(item estate.Item) string {
-	if item.Overall == judgement.NotYet && item.HarvestNow != judgement.Exposed {
+	if item.Overall() == judgement.NotYet && item.HarvestNow() != judgement.Exposed {
 		return "partly"
 	}
-	return pageClass(item.Overall)
+	return pageClass(item.Overall())
 }
 
 // refLine is one entry of a list in a row, with the reference people can

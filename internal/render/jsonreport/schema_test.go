@@ -1,16 +1,16 @@
-package results
+package jsonreport
 
 // docs/schema/record.schema.json is the formal description of a record of the
-// current format, for programs that read the results file. This file makes it
-// from the Go types, so that it cannot drift from them, and checks records
-// against it. The descriptions, and the words a text field may hold, come from
+// current format, as a results file holds it and as --format json prints it. This
+// file makes it from the Go types, so that it cannot drift from them, and checks
+// records of both kinds against it. The descriptions, and the words a text field may hold, come from
 // schema_descriptions.txt; every field needs a line there. After changing what
 // a record holds, write it again with
 //
-//	go test ./internal/data/results -run TestSchema -update
+//	go test ./internal/render/jsonreport -run TestSchema -update
 //
 // and read the difference before committing it: within one format a field is
-// only ever added (see CurrentFormat).
+// only ever added (see results.CurrentFormat).
 
 import (
 	"encoding/json"
@@ -30,6 +30,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 var update = flag.Bool("update", false, "write docs/schema again from the Go types")
@@ -38,23 +42,6 @@ const schemaFile = "../../../docs/schema/record.schema.json"
 
 // node is one schema, or part of one.
 type node = map[string]any
-
-// notInRecords are the fields of the report types that a record never holds:
-// verdicts and readiness answers, which are worked out when a record is read.
-// They are listed by type and Go field name.
-var notInRecords = map[string]bool{
-	"netreport.Server.Verdicts":                 true,
-	"netreport.Client.Verdicts":                 true,
-	"hostreport.Report.Verdicts":                true,
-	"hostreport.Report.PQReadiness":             true,
-	"hostreport.MachineCertificate.PostQuantum": true,
-	"hostreport.MachineCertificate.Why":         true,
-	"hostreport.IPsecConnection.PostQuantum":    true,
-	"hostreport.IPsecConnection.Why":            true,
-	"hostreport.WireGuardTunnel.PostQuantum":    true,
-	"hostreport.WireGuardTunnel.Why":            true,
-	"hostreport.SSHClientOverride.PostQuantum":  true,
-}
 
 // typeName names a type as the schema's definitions do, for example
 // "hostreport.Library".
@@ -116,7 +103,11 @@ func (g *generator) value(t reflect.Type, leftOut bool) node {
 		// Never null: see fillLists.
 		return node{"type": "array", "items": g.value(t.Elem(), false)}
 	case reflect.Map:
-		s := node{"type": "object", "additionalProperties": g.value(t.Elem(), false)}
+		item := t.Elem()
+		if item.Kind() == reflect.Pointer {
+			item = item.Elem() // a map never holds a nil one
+		}
+		s := node{"type": "object", "additionalProperties": g.value(item, false)}
 		if leftOut {
 			return s
 		}
@@ -154,7 +145,7 @@ func (g *generator) fields(t reflect.Type, properties node, required *[]string) 
 	for i := range t.NumField() {
 		field := t.Field(i)
 		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name == "-" || notInRecords[typeName(t)+"."+field.Name] {
+		if name == "-" {
 			continue
 		}
 		if field.Anonymous && name == "" {
@@ -275,7 +266,7 @@ func describe(name string, object node, all map[string]about, used map[string]bo
 // with schema_descriptions.txt: fields it lacks and lines no field uses.
 func describeAll(s node) (problems []string) {
 	all, used := readDescriptions(), map[string]bool{}
-	problems = describe("results.Record", s, all, used)
+	problems = describe("jsonreport.Document", s, all, used)
 	for name, object := range s["$defs"].(node) {
 		problems = append(problems, describe(name, object.(node), all, used)...)
 	}
@@ -284,7 +275,7 @@ func describeAll(s node) (problems []string) {
 	}
 	for key := range all {
 		if !used[key] {
-			problems = append(problems, key+" is described but is not in a record")
+			problems = append(problems, key+" is described but is not in the schema")
 		}
 	}
 	slices.Sort(problems)
@@ -307,20 +298,22 @@ func publishedSchema() node {
 	return s
 }
 
-// recordSchema is the schema of one line of the results file.
+// recordSchema is the schema of one record, saved or printed.
 func recordSchema() node {
 	g := &generator{definitions: node{}}
-	s := g.object(reflect.TypeFor[Record]())
+	s := g.object(reflect.TypeFor[Document]())
 	properties := s["properties"].(node)
-	properties["record"] = node{"enum": []any{KindServer, KindClient, KindHost, KindError}}
-	properties["format"] = node{"const": CurrentFormat}
-	// Every record of this format has these, though releases that wrote
-	// earlier ones did not, which is why the Go type may leave them out.
-	s["required"] = []string{"clavesight_version", "format", "record", "record_id", "run_id", "run_targets", "saved_at"}
+	// The kinds are examples, as every fixed word is: a later version may add
+	// one, and a reader must pass over what it does not know.
+	properties["record"] = node{"type": "string", "examples": []any{results.KindServer, results.KindClient, results.KindHost, results.KindError, results.KindReadiness}}
+	properties["format"] = node{"const": results.CurrentFormat}
+	// The ids are missing from a report printed from an old results file, whose
+	// records had none, and from the overview, which is no record.
+	s["required"] = []string{"format", "record", "run_targets", "saved_at"}
 
 	// Each kind of record has its own body.
 	allOf := []any{}
-	for _, kind := range [][2]string{{KindServer, "server_report"}, {KindClient, "client_report"}, {KindHost, "host_report"}, {KindError, "target"}} {
+	for _, kind := range [][2]string{{results.KindServer, "server_report"}, {results.KindClient, "client_report"}, {results.KindHost, "host_report"}, {results.KindError, "target"}, {results.KindReadiness, "readiness_report"}} {
 		allOf = append(allOf, node{
 			"if":   node{"properties": node{"record": node{"const": kind[0]}}, "required": []any{"record"}},
 			"then": node{"required": []any{kind[1]}},
@@ -329,8 +322,8 @@ func recordSchema() node {
 	s["allOf"] = allOf
 
 	s["$schema"] = "https://json-schema.org/draft/2020-12/schema"
-	s["title"] = fmt.Sprintf("clavesight results record, format %d", CurrentFormat)
-	s["description"] = "One line of a clavesight results file. A later version may add fields, so a reader must allow ones not listed here."
+	s["title"] = fmt.Sprintf("clavesight record, format %d", results.CurrentFormat)
+	s["description"] = "One line of a clavesight results file, or one report as --format json prints it, which adds \"judged\". A later version may add fields, so a reader must allow ones not listed here."
 	s["$defs"] = g.definitions
 	return s
 }
@@ -353,7 +346,7 @@ func TestSchemaFile(t *testing.T) {
 	}
 	// A checkout on Windows may have CRLF line endings.
 	if strings.ReplaceAll(string(got), "\r\n", "\n") != string(want) {
-		t.Errorf("%s is out of date: run go test ./internal/data/results -run TestSchema -update", schemaFile)
+		t.Errorf("%s is out of date: run go test ./internal/render/jsonreport -run TestSchema -update", schemaFile)
 	}
 }
 
@@ -448,11 +441,28 @@ func (c checker) check(s node, value any, where string) []string {
 	return problems
 }
 
-// checkRecord writes a record as the results file would and checks the line.
-// words says that the record is from a real scan, whose words must be listed.
-func checkRecord(t *testing.T, name string, record Record, words bool) {
+// checkRecord checks a record as the results file holds it, and as a report of
+// it prints it, judged. words says that the record is from a real scan, whose
+// words must be listed.
+func checkRecord(t *testing.T, name string, record results.Record, words bool) {
 	t.Helper()
-	line, err := encodeLine(record)
+	checkJSON(t, name+", saved", record, words)
+	pol := policy.Default(list.All())
+	switch record.Kind {
+	case results.KindServer:
+		pol.JudgeSavedServer(record.Server)
+	case results.KindClient:
+		record.Client.Verdicts = pol.JudgeClient(record.Client)
+	case results.KindHost:
+		readiness.AssessSaved(list.All(), record.Host)
+		record.Host.Verdicts = pol.JudgeHost(record.Host)
+	}
+	checkJSON(t, name+", printed", New(list.All(), record), words)
+}
+
+func checkJSON(t *testing.T, name string, document any, words bool) {
+	t.Helper()
+	line, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -527,12 +537,12 @@ func TestSchemaMatchesRecords(t *testing.T) {
 				fill(reflect.ValueOf(report).Elem(), map[reflect.Type]int{})
 			}
 		}
-		from := Origin{Name: "laptop", ID: "3f2a9c0d41b7e865", IDSource: "system"}
-		for _, record := range []Record{
-			NewServerRecord(&server, from, "london"),
-			NewClientRecord(&client, from, ""),
-			NewHostRecord(&host, from, ""),
-			NewErrorRecord("web01", "443", os.ErrDeadlineExceeded, from, ""),
+		from := results.Origin{Name: "laptop", ID: "3f2a9c0d41b7e865", IDSource: "system"}
+		for _, record := range []results.Record{
+			results.NewServerRecord(&server, from, "london"),
+			results.NewClientRecord(&client, from, ""),
+			results.NewHostRecord(&host, from, ""),
+			results.NewErrorRecord("web01", "443", os.ErrDeadlineExceeded, from, ""),
 		} {
 			checkRecord(t, fmt.Sprintf("%s record, filled %t", record.Kind, filled), record, false)
 		}
@@ -544,7 +554,7 @@ var records = flag.String("records", "", "results files (a pattern) for TestSche
 // TestSchemaMatchesFiles checks the records of other results files, for trying
 // the schema, and above all its lists of words, against more real scans:
 //
-//	go test ./internal/data/results -run TestSchemaMatchesFiles -records '/path/*.jsonl'
+//	go test ./internal/render/jsonreport -run TestSchemaMatchesFiles -records '/path/*.jsonl'
 func TestSchemaMatchesFiles(t *testing.T) {
 	if *records == "" {
 		t.Skip("no -records files given")
@@ -554,7 +564,7 @@ func TestSchemaMatchesFiles(t *testing.T) {
 
 // TestSchemaMatchesOldScans checks real reports: those in the releases' files.
 func TestSchemaMatchesOldScans(t *testing.T) {
-	checkFiles(t, "testdata/*.jsonl")
+	checkFiles(t, "../../data/results/testdata/*.jsonl")
 }
 
 // checkFiles reads results files of any format, records each report again in
@@ -566,28 +576,22 @@ func checkFiles(t *testing.T, pattern string) {
 		t.Fatalf("no files match %s: %v", pattern, err)
 	}
 	for _, file := range files {
-		records, _, err := Read(file)
+		records, _, err := results.Read(file)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for i, old := range records {
-			from := Origin{Name: old.ScannedFrom, ID: old.MachineID, IDSource: old.MachineIDSource}
-			var record Record
+			from := results.Origin{Name: old.ScannedFrom, ID: old.MachineID, IDSource: old.MachineIDSource}
+			var record results.Record
 			switch old.Kind {
-			case KindServer:
-				record = NewServerRecord(old.Server, from, old.Site)
-			case KindClient:
-				record = NewClientRecord(old.Client, from, old.Site)
-			case KindHost:
-				// A scan today always records these. Without them Facts
-				// keeps an old report's saved readiness answers, as they
-				// could not be worked out again.
-				if old.Host.ReadinessFacts == nil {
-					old.Host.ReadinessFacts = &hostreport.ReadinessFacts{}
-				}
-				record = NewHostRecord(old.Host, from, old.Site)
-			case KindError:
-				record = NewErrorRecord(old.Target.Host, old.Target.Port.String(), fmt.Errorf("%s", old.Error), from, old.Site)
+			case results.KindServer:
+				record = results.NewServerRecord(old.Server, from, old.Site)
+			case results.KindClient:
+				record = results.NewClientRecord(old.Client, from, old.Site)
+			case results.KindHost:
+				record = results.NewHostRecord(old.Host, from, old.Site)
+			case results.KindError:
+				record = results.NewErrorRecord(old.Target.Host, old.Target.Port.String(), fmt.Errorf("%s", old.Error), from, old.Site)
 			}
 			checkRecord(t, fmt.Sprintf("%s record %d", file, i+1), record, true)
 		}

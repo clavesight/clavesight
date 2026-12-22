@@ -41,13 +41,20 @@ func (r *PQReadiness) Answer(id string) string { return r.Answers.Of(id) }
 // PQPart is one TLS or SSH stack and whether it can use post-quantum key
 // exchange.
 type PQPart struct {
-	Protocol string `json:"protocol"` // the id of the answer it counts towards: AnswerTLS and the others
+	// Protocol is the id of the answer the part counts towards: AnswerTLS and
+	// the others.
+	Protocol string `json:"answer_id"`
 
 	// Name and Version are the software the part is ("OpenSSL", "3.5.9"),
 	// for code and programs to go by. Name is a fixed word for each kind of
 	// software; both are "" for a part that is no software (a certificate).
 	Name    string `json:"name"`
 	Version string `json:"version"`
+
+	// Item says which entry of the report the part is, where its path does
+	// not: a certificate's SHA-256 fingerprint, or the name of a VPN
+	// connection or tunnel.
+	Item string `json:"item,omitempty"`
 
 	// What describes the part for people, and may say more than the name:
 	// "Go program restic (go1.26.4)". Nothing should be worked out from it.

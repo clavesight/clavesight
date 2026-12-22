@@ -345,7 +345,7 @@ func certificateParts(certificates []hostreport.MachineCertificate) []hostreport
 		if c.Expired {
 			continue
 		}
-		part := hostreport.PQPart{Protocol: hostreport.AnswerCertificate, What: hostreport.ShortName(c.Subject) + " (" + c.KeyLocationText() + ")",
+		part := hostreport.PQPart{Protocol: hostreport.AnswerCertificate, Item: c.SHA256Fingerprint, What: hostreport.ShortName(c.Subject) + " (" + c.KeyLocationText() + ")",
 			Path: c.Store, In: c.Container, PostQuantum: c.PostQuantum, Why: c.Why}
 		if len(c.UsedBy) > 0 {
 			names := []string{}

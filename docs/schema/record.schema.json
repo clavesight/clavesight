@@ -415,6 +415,180 @@
       ],
       "type": "object"
     },
+    "estate.Item": {
+      "description": "One line of the overview.",
+      "properties": {
+        "answer": {
+          "description": "Whether it can use post-quantum key exchange.",
+          "examples": [
+            "yes",
+            "partly",
+            "no",
+            "unknown",
+            "none"
+          ],
+          "type": "string"
+        },
+        "answers": {
+          "description": "A machine's or image's answer on each topic.",
+          "items": {
+            "$ref": "#/$defs/hostreport.TopicAnswer"
+          },
+          "type": "array"
+        },
+        "certificate_lines": {
+          "description": "A sentence for each of a machine's own certificates.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "checked": {
+          "description": "When Clavesight saved the result.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "description": "The server, machine, client or image.",
+          "type": "string"
+        },
+        "not_linked": {
+          "description": "Why Clavesight could not tell which machine it runs on.",
+          "type": "string"
+        },
+        "reasons": {
+          "description": "Why the answer is what it is, in sentences for you to read.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "record_id": {
+          "description": "The record it comes from. Empty for a record from v0.5.0 or earlier.",
+          "type": "string"
+        },
+        "runs_on": {
+          "description": "The scanned machine that a server or client runs on.",
+          "type": "string"
+        },
+        "runs_on_answer": {
+          "description": "That machine's answer.",
+          "examples": [
+            "yes",
+            "partly",
+            "no",
+            "unknown",
+            "none"
+          ],
+          "type": "string"
+        },
+        "runs_on_harvest_now": {
+          "description": "The state of that machine's harvest_now line.",
+          "examples": [
+            "protected",
+            "partly protected",
+            "exposed",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "serves": {
+          "description": "The scanned servers that run on this machine.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "service": {
+          "description": "The service; for a machine its operating system, and for an image the machine it is on.",
+          "type": "string"
+        },
+        "site": {
+          "description": "The network it is in, as named with --site.",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/judgement.Summary",
+          "description": "The three lines at the top of its own report. An image has the first only."
+        },
+        "tpm": {
+          "description": "The machine's security chip, in words for you to read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "answers",
+        "certificate_lines",
+        "checked",
+        "name",
+        "reasons",
+        "record_id",
+        "serves",
+        "service",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "estate.Report": {
+      "description": "The post-quantum overview of a results file.",
+      "properties": {
+        "clients": {
+          "description": "The clients, in the same order.",
+          "items": {
+            "$ref": "#/$defs/estate.Item"
+          },
+          "type": "array"
+        },
+        "images": {
+          "description": "The container images found on the machines, in the same order.",
+          "items": {
+            "$ref": "#/$defs/estate.Item"
+          },
+          "type": "array"
+        },
+        "machines": {
+          "description": "The machines, in the same order.",
+          "items": {
+            "$ref": "#/$defs/estate.Item"
+          },
+          "type": "array"
+        },
+        "made": {
+          "description": "When Clavesight made the overview.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_scanned": {
+          "description": "A sentence for each target whose latest scan failed.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "servers": {
+          "description": "The servers, those that need the most work first.",
+          "items": {
+            "$ref": "#/$defs/estate.Item"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "The results file, and the site if you chose one.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clients",
+        "images",
+        "machines",
+        "made",
+        "not_scanned",
+        "servers",
+        "source"
+      ],
+      "type": "object"
+    },
     "hostreport.Algorithm": {
       "description": "An algorithm named in a setting.",
       "properties": {
@@ -1505,6 +1679,35 @@
       ],
       "type": "object"
     },
+    "hostreport.ImageReadiness": {
+      "description": "Whether one container image can use post-quantum cryptography.",
+      "properties": {
+        "answers": {
+          "description": "One answer for each topic.",
+          "items": {
+            "$ref": "#/$defs/hostreport.TopicAnswer"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The image or container.",
+          "type": "string"
+        },
+        "parts": {
+          "description": "The software in it.",
+          "items": {
+            "$ref": "#/$defs/hostreport.PQPart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "answers",
+        "name",
+        "parts"
+      ],
+      "type": "object"
+    },
     "hostreport.Java": {
       "description": "A Java installation.",
       "properties": {
@@ -2418,6 +2621,163 @@
         "providers",
         "settings",
         "uses_crypto_policy"
+      ],
+      "type": "object"
+    },
+    "hostreport.PQPart": {
+      "description": "One thing that can or cannot use post-quantum cryptography.",
+      "properties": {
+        "answer_id": {
+          "description": "The topic it counts towards.",
+          "examples": [
+            "TLS",
+            "SSH",
+            "VPN",
+            "Disk",
+            "Certificate"
+          ],
+          "type": "string"
+        },
+        "bundled": {
+          "description": "Whether this copy of a library came with other software rather than with the system.",
+          "type": "boolean"
+        },
+        "in": {
+          "description": "The container or image it is in.",
+          "type": "string"
+        },
+        "item": {
+          "description": "Which entry of the report it is, where the path does not say: a certificate's SHA-256 fingerprint, or the name of a VPN connection.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "What sort of thing it is; empty for a library, disk or certificate.",
+          "examples": [
+            "program",
+            "runtime",
+            "setting",
+            "service"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "The software's name, such as \"OpenSSL\"; empty if it is not software.",
+          "type": "string"
+        },
+        "other_names": {
+          "description": "How many further names the file has.",
+          "type": "integer"
+        },
+        "path": {
+          "description": "The file or folder.",
+          "type": "string"
+        },
+        "ports": {
+          "description": "The TCP ports those programs listen on.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "post_quantum": {
+          "description": "Whether it can use post-quantum cryptography.",
+          "examples": [
+            "yes",
+            "no",
+            "partly",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "program_ports": {
+          "description": "Which program listens on which port, where the scan could tell.",
+          "items": {
+            "$ref": "#/$defs/hostreport.ProgramPorts"
+          },
+          "type": "array"
+        },
+        "programs": {
+          "description": "Every program using it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "udp_ports": {
+          "description": "The UDP ports those programs receive on.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "use": {
+          "description": "Whether it was in use during the scan; empty if that is not known.",
+          "examples": [
+            "listening",
+            "running",
+            "linked",
+            "not seen"
+          ],
+          "type": "string"
+        },
+        "version": {
+          "description": "The software's version, where known.",
+          "type": "string"
+        },
+        "what": {
+          "description": "What it is, in words for you to read.",
+          "type": "string"
+        },
+        "why": {
+          "description": "The reason, in words for you to read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer_id",
+        "bundled",
+        "name",
+        "other_names",
+        "ports",
+        "post_quantum",
+        "program_ports",
+        "programs",
+        "udp_ports",
+        "version",
+        "what",
+        "why"
+      ],
+      "type": "object"
+    },
+    "hostreport.PQReadiness": {
+      "description": "Whether a machine can use post-quantum cryptography.",
+      "properties": {
+        "answers": {
+          "description": "One answer for each topic.",
+          "items": {
+            "$ref": "#/$defs/hostreport.TopicAnswer"
+          },
+          "type": "array"
+        },
+        "images": {
+          "description": "The container images, each judged on its own.",
+          "items": {
+            "$ref": "#/$defs/hostreport.ImageReadiness"
+          },
+          "type": "array"
+        },
+        "parts": {
+          "description": "Each piece of software, setting, service, disk or certificate that the answers come from.",
+          "items": {
+            "$ref": "#/$defs/hostreport.PQPart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "answers",
+        "images",
+        "parts"
       ],
       "type": "object"
     },
@@ -4202,6 +4562,48 @@
       ],
       "type": "object"
     },
+    "hostreport.TopicAnswer": {
+      "description": "The answer on one topic.",
+      "properties": {
+        "answer": {
+          "description": "Whether the machine is ready; \"none\" if it has nothing of the kind.",
+          "examples": [
+            "yes",
+            "partly",
+            "no",
+            "unknown",
+            "none"
+          ],
+          "type": "string"
+        },
+        "harvest_now": {
+          "description": "Whether the topic is traffic that somebody can record today to decrypt later.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The topic. A part names it in its answer_id.",
+          "examples": [
+            "TLS",
+            "SSH",
+            "VPN",
+            "Disk",
+            "Certificate"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "description": "What the readable reports call it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "harvest_now",
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
     "hostreport.TrustStore": {
       "description": "A list of trusted certificate authorities.",
       "properties": {
@@ -5101,6 +5503,236 @@
       ],
       "type": "object"
     },
+    "jsonreport.Judged": {
+      "description": "What Clavesight says about one report, by its own rules and your policy.",
+      "properties": {
+        "clavesight_version": {
+          "description": "The version of Clavesight whose rules these are, which can be newer than the one that scanned.",
+          "type": "string"
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/policyinfo.Info"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The security policy that gave the verdicts. It has no effect on the summary or the readiness."
+        },
+        "quic_scan": {
+          "$ref": "#/$defs/jsonreport.Judged",
+          "description": "The same for the QUIC scan inside the report."
+        },
+        "readiness": {
+          "$ref": "#/$defs/hostreport.PQReadiness",
+          "description": "Whether each piece of the machine's software can use post-quantum cryptography."
+        },
+        "redirect_scan": {
+          "$ref": "#/$defs/jsonreport.Judged",
+          "description": "The same for the redirect scan inside the report."
+        },
+        "summary": {
+          "$ref": "#/$defs/judgement.Summary",
+          "description": "The three lines at the top of a readable report."
+        },
+        "verdicts": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/judgement.Report"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The policy's verdicts, under the name of the protocol or topic they are about."
+        }
+      },
+      "required": [
+        "clavesight_version",
+        "policy",
+        "summary",
+        "verdicts"
+      ],
+      "type": "object"
+    },
+    "judgement.Item": {
+      "description": "The verdict on one thing in the report.",
+      "properties": {
+        "classification": {
+          "description": "The verdict.",
+          "examples": [
+            "recommended",
+            "acceptable",
+            "non-compliant",
+            "unclassified"
+          ],
+          "type": "string"
+        },
+        "item": {
+          "description": "Which one, by its name, path or fingerprint in the report.",
+          "type": "string"
+        },
+        "part": {
+          "description": "The part of the report it is in.",
+          "type": "string"
+        },
+        "reasons": {
+          "description": "Why, one entry for each different reason.",
+          "items": {
+            "$ref": "#/$defs/judgement.Reason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "classification",
+        "item",
+        "part",
+        "reasons"
+      ],
+      "type": "object"
+    },
+    "judgement.Line": {
+      "description": "One summary line.",
+      "properties": {
+        "reason": {
+          "description": "Why, in words for you to read.",
+          "type": "string"
+        },
+        "state": {
+          "description": "The answer.",
+          "examples": [
+            "protected",
+            "partly protected",
+            "exposed",
+            "post-quantum",
+            "post-quantum and older",
+            "not post-quantum",
+            "not checked",
+            "none found",
+            "PQC safe",
+            "PQC capable",
+            "not yet",
+            "not assessed",
+            "unknown"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "state"
+      ],
+      "type": "object"
+    },
+    "judgement.Reason": {
+      "description": "One reason for a verdict.",
+      "properties": {
+        "primitives": {
+          "description": "The building blocks it is about; empty if it is about the whole item.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "description": "The reason, as the policy words it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "primitives",
+        "text"
+      ],
+      "type": "object"
+    },
+    "judgement.Report": {
+      "description": "The policy's verdicts on one protocol or topic.",
+      "properties": {
+        "compliant": {
+          "description": "What the policy accepts, best first. Always empty for a machine.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "items": {
+          "description": "One verdict for each thing judged. This is the data; the lists below say the same in sentences for you to read.",
+          "items": {
+            "$ref": "#/$defs/judgement.Item"
+          },
+          "type": "array"
+        },
+        "non_compliant": {
+          "description": "What the policy rejects.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "not_covered": {
+          "description": "What the policy has no rule for.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "description": "Sentences for you to read that help explain the results.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "compliant",
+        "items",
+        "non_compliant",
+        "not_covered",
+        "notes"
+      ],
+      "type": "object"
+    },
+    "judgement.Summary": {
+      "description": "The three lines at the top of a readable report.",
+      "properties": {
+        "certificate": {
+          "$ref": "#/$defs/judgement.Line",
+          "description": "Whether the certificate or host key is post-quantum. Its state is empty for a protocol with neither."
+        },
+        "certificate_label": {
+          "description": "What the readable report calls that line.",
+          "type": "string"
+        },
+        "harvest_now": {
+          "$ref": "#/$defs/judgement.Line",
+          "description": "\"Harvest now, decrypt later\": whether traffic recorded today is safe from a later quantum computer.",
+          "examples": [
+            "protected",
+            "partly protected",
+            "exposed",
+            "unknown"
+          ]
+        },
+        "overall": {
+          "$ref": "#/$defs/judgement.Line",
+          "description": "The two together."
+        }
+      },
+      "required": [
+        "certificate",
+        "certificate_label",
+        "harvest_now",
+        "overall"
+      ],
+      "type": "object"
+    },
     "netreport.Client": {
       "description": "A client seen in listening mode.",
       "properties": {
@@ -5549,6 +6181,32 @@
         "notes",
         "primitives",
         "problems"
+      ],
+      "type": "object"
+    },
+    "policyinfo.Info": {
+      "description": "A security policy.",
+      "properties": {
+        "description": {
+          "description": "What it is for, as its author puts it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where it came from: \"built-in\", or the policy file.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its own version, as its author numbers it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "source"
       ],
       "type": "object"
     },
@@ -6904,9 +7562,26 @@
           "target"
         ]
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "record": {
+            "const": "readiness"
+          }
+        },
+        "required": [
+          "record"
+        ]
+      },
+      "then": {
+        "required": [
+          "readiness_report"
+        ]
+      }
     }
   ],
-  "description": "One line of a clavesight results file. A later version may add fields, so a reader must allow ones not listed here.",
+  "description": "One line of a clavesight results file, or one report as --format json prints it, which adds \"judged\". A later version may add fields, so a reader must allow ones not listed here.",
   "properties": {
     "clavesight_version": {
       "description": "The version of Clavesight that wrote the record.",
@@ -6921,12 +7596,16 @@
       "type": "string"
     },
     "format": {
-      "const": 3,
+      "const": 4,
       "description": "The version of the record's layout."
     },
     "host_report": {
       "$ref": "#/$defs/hostreport.Report",
       "description": "The report on the machine Clavesight ran on (record \"host\")."
+    },
+    "judged": {
+      "$ref": "#/$defs/jsonreport.Judged",
+      "description": "What Clavesight worked out from the record. Only --format json prints it; a results file never holds it."
     },
     "machine_id": {
       "description": "Identifies the machine Clavesight ran on.",
@@ -6942,14 +7621,20 @@
       ],
       "type": "string"
     },
+    "readiness_report": {
+      "$ref": "#/$defs/estate.Report",
+      "description": "The overview of a results file (record \"readiness\", which only clavesight report prints)."
+    },
     "record": {
       "description": "The kind of record, which tells you which report it holds.",
-      "enum": [
+      "examples": [
         "server",
         "client",
         "host",
-        "error"
-      ]
+        "error",
+        "readiness"
+      ],
+      "type": "string"
     },
     "record_id": {
       "description": "A UUID that tells this record from every other.",
@@ -6993,14 +7678,11 @@
     }
   },
   "required": [
-    "clavesight_version",
     "format",
     "record",
-    "record_id",
-    "run_id",
     "run_targets",
     "saved_at"
   ],
-  "title": "clavesight results record, format 3",
+  "title": "clavesight record, format 4",
   "type": "object"
 }

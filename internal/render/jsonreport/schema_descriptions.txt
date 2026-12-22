@@ -32,7 +32,7 @@ package: The installed package it came from, where a package manager knows.
 not_from_package: True when Clavesight could list packages and none owns this, so system updates do not reach it.
 checks: For each known weakness, whether the settings refuse it.
 
-== results.Record: One line of the results file.
+== jsonreport.Document: One record, as saved or as printed.
 record: The kind of record, which tells you which report it holds.
 format: The version of the record's layout.
 clavesight_version: The version of Clavesight that wrote the record.
@@ -49,6 +49,111 @@ client_report: The report on a client seen in listening mode (record "client").
 host_report: The report on the machine Clavesight ran on (record "host").
 target: The target Clavesight could not scan (record "error").
 error: A sentence saying why Clavesight could not scan the target.
+judged: What Clavesight worked out from the record. Only --format json prints it; a results file never holds it.
+readiness_report: The overview of a results file (record "readiness", which only clavesight report prints).
+
+== jsonreport.Judged: What Clavesight says about one report, by its own rules and your policy.
+clavesight_version: The version of Clavesight whose rules these are, which can be newer than the one that scanned.
+policy: The security policy that gave the verdicts. It has no effect on the summary or the readiness.
+summary: The three lines at the top of a readable report.
+verdicts: The policy's verdicts, under the name of the protocol or topic they are about.
+readiness: Whether each piece of the machine's software can use post-quantum cryptography.
+redirect_scan: The same for the redirect scan inside the report.
+quic_scan: The same for the QUIC scan inside the report.
+
+== judgement.Summary: The three lines at the top of a readable report.
+harvest_now: "Harvest now, decrypt later": whether traffic recorded today is safe from a later quantum computer. {protected|partly protected|exposed|unknown}
+certificate: Whether the certificate or host key is post-quantum. Its state is empty for a protocol with neither.
+certificate_label: What the readable report calls that line.
+overall: The two together.
+
+== judgement.Line: One summary line.
+state: The answer. {protected|partly protected|exposed|post-quantum|post-quantum and older|not post-quantum|not checked|none found|PQC safe|PQC capable|not yet|not assessed|unknown}
+reason: Why, in words for you to read.
+
+== judgement.Report: The policy's verdicts on one protocol or topic.
+items: One verdict for each thing judged. This is the data; the lists below say the same in sentences for you to read.
+compliant: What the policy accepts, best first. Always empty for a machine.
+non_compliant: What the policy rejects.
+not_covered: What the policy has no rule for.
+
+== judgement.Item: The verdict on one thing in the report.
+part: The part of the report it is in.
+item: Which one, by its name, path or fingerprint in the report.
+classification: The verdict. {recommended|acceptable|non-compliant|unclassified}
+reasons: Why, one entry for each different reason.
+
+== judgement.Reason: One reason for a verdict.
+primitives: The building blocks it is about; empty if it is about the whole item.
+text: The reason, as the policy words it.
+
+== policyinfo.Info: A security policy.
+name: Its name.
+version: Its own version, as its author numbers it.
+description: What it is for, as its author puts it.
+source: Where it came from: "built-in", or the policy file.
+
+== hostreport.PQReadiness: Whether a machine can use post-quantum cryptography.
+answers: One answer for each topic.
+parts: Each piece of software, setting, service, disk or certificate that the answers come from.
+images: The container images, each judged on its own.
+
+== hostreport.TopicAnswer: The answer on one topic.
+id: The topic. A part names it in its answer_id. {TLS|SSH|VPN|Disk|Certificate}
+label: What the readable reports call it.
+answer: Whether the machine is ready; "none" if it has nothing of the kind. {yes|partly|no|unknown|none}
+harvest_now: Whether the topic is traffic that somebody can record today to decrypt later.
+
+== hostreport.PQPart: One thing that can or cannot use post-quantum cryptography.
+answer_id: The topic it counts towards. {TLS|SSH|VPN|Disk|Certificate}
+name: The software's name, such as "OpenSSL"; empty if it is not software.
+version: The software's version, where known.
+item: Which entry of the report it is, where the path does not say: a certificate's SHA-256 fingerprint, or the name of a VPN connection.
+what: What it is, in words for you to read.
+bundled: Whether this copy of a library came with other software rather than with the system.
+path: The file or folder.
+other_names: How many further names the file has.
+post_quantum: Whether it can use post-quantum cryptography. {yes|no|partly|unknown}
+why: The reason, in words for you to read.
+use: Whether it was in use during the scan; empty if that is not known. {listening|running|linked|not seen}
+programs: Every program using it.
+ports: The TCP ports those programs listen on.
+udp_ports: The UDP ports those programs receive on.
+program_ports: Which program listens on which port, where the scan could tell.
+in: The container or image it is in.
+kind: What sort of thing it is; empty for a library, disk or certificate. {program|runtime|setting|service}
+
+== hostreport.ImageReadiness: Whether one container image can use post-quantum cryptography.
+name: The image or container.
+answers: One answer for each topic.
+parts: The software in it.
+
+== estate.Report: The post-quantum overview of a results file.
+source: The results file, and the site if you chose one.
+made: When Clavesight made the overview.
+servers: The servers, those that need the most work first.
+machines: The machines, in the same order.
+clients: The clients, in the same order.
+images: The container images found on the machines, in the same order.
+not_scanned: A sentence for each target whose latest scan failed.
+
+== estate.Item: One line of the overview.
+name: The server, machine, client or image.
+site: The network it is in, as named with --site.
+service: The service; for a machine its operating system, and for an image the machine it is on.
+answer: Whether it can use post-quantum key exchange. {yes|partly|no|unknown|none}
+summary: The three lines at the top of its own report. An image has the first only.
+record_id: The record it comes from. Empty for a record from v0.5.0 or earlier.
+answers: A machine's or image's answer on each topic.
+reasons: Why the answer is what it is, in sentences for you to read.
+runs_on: The scanned machine that a server or client runs on.
+runs_on_answer: That machine's answer. {yes|partly|no|unknown|none}
+runs_on_harvest_now: The state of that machine's harvest_now line. {protected|partly protected|exposed|unknown}
+not_linked: Why Clavesight could not tell which machine it runs on.
+certificate_lines: A sentence for each of a machine's own certificates.
+tpm: The machine's security chip, in words for you to read.
+serves: The scanned servers that run on this machine.
+checked: When Clavesight saved the result.
 
 == results.FailedTarget: A target Clavesight could not scan.
 host: The host name or address, as you typed it.

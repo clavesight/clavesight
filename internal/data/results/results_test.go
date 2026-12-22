@@ -241,9 +241,9 @@ func TestRecordFormat(t *testing.T) {
 func TestUnknownFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "results.jsonl")
 	lines := `{"record":"error","saved_at":"2026-12-01T10:00:00Z","gone":1,"target":{"host":"old.example","port":"22"},"error":"refused"}
-{"record":"error","format":2,"clavesight_version":"v9.0.0","saved_at":"2027-06-01T10:00:00Z","target":{"host":"a.example","port":"22","zone":"x"},"error":"refused"}
-{"record":"error","format":2,"clavesight_version":"v9.0.0","saved_at":"2027-06-01T10:00:00Z","shiny":true,"target":{"host":"b.example","port":"22"},"error":"refused"}
-{"record":"network","format":2,"saved_at":"2027-06-01T10:00:00Z"}
+{"record":"error","format":4,"clavesight_version":"v9.0.0","saved_at":"2027-06-01T10:00:00Z","target":{"host":"a.example","port":"22","zone":"x"},"error":"refused"}
+{"record":"error","format":4,"clavesight_version":"v9.0.0","saved_at":"2027-06-01T10:00:00Z","shiny":true,"target":{"host":"b.example","port":"22"},"error":"refused"}
+{"record":"network","format":4,"saved_at":"2027-06-01T10:00:00Z"}
 `
 	if err := os.WriteFile(path, []byte(lines), 0o600); err != nil {
 		t.Fatal(err)
@@ -267,8 +267,8 @@ func TestFormatThreeSpellings(t *testing.T) {
 	if err := WriteLine(&written, NewErrorRecord("a.example", "443", errors.New("refused"), laptop, "")); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(written.String(), `"format":3`) || !strings.Contains(written.String(), `"target":{"host":"a.example","port":443}`) {
-		t.Errorf("a new record is not format 3 with a numeric port: %s", written.String())
+	if !strings.Contains(written.String(), `"format":4`) || !strings.Contains(written.String(), `"target":{"host":"a.example","port":443}`) {
+		t.Errorf("a new record is not format 4 with a numeric port: %s", written.String())
 	}
 	path := filepath.Join(t.TempDir(), "results.jsonl")
 	data := written.String() +
@@ -360,9 +360,7 @@ func TestNumbersAreAlwaysWritten(t *testing.T) {
 				value := field.Type.Kind()
 				number := value >= reflect.Bool && value <= reflect.Float64
 				// format is left out only by releases that had no formats.
-				// An override's post_quantum is read from older files and never written.
-				never := notInRecords[typeName(kind)+"."+field.Name]
-				if number && !never && strings.Contains(options, "omitempty") && !(kind == reflect.TypeOf(Record{}) && name == "format") {
+				if number && strings.Contains(options, "omitempty") && !(kind == reflect.TypeOf(Record{}) && name == "format") {
 					t.Errorf("%s.%s can be left out of a record", kind.Name(), field.Name)
 				}
 				walk(field.Type)
@@ -434,7 +432,7 @@ func TestLocalNamesAndPrivateAddresses(t *testing.T) {
 }
 
 // TestTransport: a server over UDP is not filed with one over TCP on the
-// same port, in new records and in ones that did not record the transport.
+// same port (legacy_test.go has the records that did not say which).
 func TestTransport(t *testing.T) {
 	server := func(protocol, service, transport string) Record {
 		return NewServerRecord(&netreport.Server{
@@ -445,7 +443,6 @@ func TestTransport(t *testing.T) {
 	web := ServerKey(server("tls", "HTTPS", "tcp"))
 	for _, udp := range []Record{
 		server("tls", "OpenVPN over UDP (TLS control channel)", "udp"),
-		server("tls", "OpenVPN over UDP (TLS control channel)", ""),
 	} {
 		if key := ServerKey(udp); key != web+"/udp" {
 			t.Errorf("key %q, want %q", key, web+"/udp")
@@ -499,13 +496,15 @@ func TestDecodeRecord(t *testing.T) {
 }
 
 // v0.6.0 and v0.6.1 saved what it would take to make an IPsec connection
-// ready. The field is gone, and finding it does not mean the file is a newer
-// one's; a field this version has never had still does, wherever it comes.
+// ready. Finding a field that has since gone, in a record of an earlier format,
+// does not mean the file is a newer one's. In one of this format it does.
 func TestRetiredFields(t *testing.T) {
 	const old = `{"record":"host","format":3,"host_report":{"vpn":{"ipsec":[{"software":"strongSwan","name":"office","fix":"settings","proposals":"aes256"}]}}}`
 	for _, test := range []struct{ line, warning string }{
 		{old, ""},
-		{strings.Replace(old, `"aes256"`, `"aes256","brand_new":1`, 1), "brand_new"},
+		{strings.Replace(strings.Replace(old, `"format":3`, `"format":4`, 1), `"fix":"settings",`, "", 1), ""},
+		{strings.Replace(old, `"aes256"`, `"aes256","older":1`, 1), ""},
+		{strings.Replace(strings.Replace(old, `"format":3`, `"format":4`, 1), `"aes256"`, `"aes256","brand_new":1`, 1), "fix"},
 	} {
 		path := filepath.Join(t.TempDir(), "old.jsonl")
 		if err := os.WriteFile(path, []byte(test.line+"\n"), 0o600); err != nil {

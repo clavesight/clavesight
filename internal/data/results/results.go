@@ -16,7 +16,7 @@
 //
 // Each record is one of four kinds:
 //
-//	server  a server scan: the full report, as printed with --format json
+//	server  a server scan: the full report
 //	client  a client seen in listening mode: the full client report
 //	host    a scan of the machine clavesight ran on (clavesight host)
 //	error   a target that could not be scanned (host not found, nothing
@@ -58,8 +58,6 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"reflect"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -68,6 +66,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/util/emptylists"
 	"github.com/clavesight/clavesight/internal/util/version"
 )
 
@@ -77,6 +76,11 @@ const (
 	KindClient = "client"
 	KindHost   = "host"
 	KindError  = "error"
+
+	// KindReadiness is the overview of a whole results file, as "clavesight
+	// report --format json" prints it (package jsonreport). It is never in a
+	// results file, and is skipped if printed reports are read as one.
+	KindReadiness = "readiness"
 )
 
 // CurrentFormat is the format of the records this version writes. It goes
@@ -84,25 +88,25 @@ const (
 // get wrong; a new field does not need it, as readers ignore fields they do
 // not know.
 //
-// The rule that keeps old files readable: a field is never removed or
-// renamed, and what its value means never changes. A new field is added
-// instead. results/testdata holds a file from each release, and the tests
-// read every one.
-//
-//	(fix is the other exception: see retired.)
+// The rule that keeps files readable: within a format a field is never
+// removed or renamed, and what its value means never changes. A new field is
+// added instead. A record of an earlier format is brought up to date as it is
+// read (legacy.go). results/testdata holds a file from each release, and the
+// tests read every one.
 //
 //	1  the first format, which every release up to v0.4.0 wrote without
 //	   saying so: a record with no format is format 1
 //	2  a record holds the facts only: the policy's verdicts, and its name,
-//	   are no longer saved. A format 1 record has them among its facts,
-//	   where reading ignores them. This is the one time fields have been
-//	   removed: an older reader would find a format 2 record unjudged
+//	   are no longer saved
 //	3  a value that may be unknown is written as null, never left out and
 //	   never as false or 0, and ports and sizes are numbers (see package
 //	   scalar). A format 1 or 2 record is read as it always was: the types
 //	   in package scalar also read the old spellings (a port as text, "yes"
-//	   and "no"), and writing is always format 3.
-const CurrentFormat = 3
+//	   and "no")
+//	4  a record holds what was seen and nothing worked out from it. The JSON
+//	   report is the same record, with what was worked out in a block of its
+//	   own (package jsonreport)
+const CurrentFormat = 4
 
 // Where a machine ID came from (Origin.IDSource).
 const (
@@ -187,28 +191,29 @@ type FailedTarget struct {
 }
 
 // NewServerRecord, NewClientRecord, NewHostRecord and NewErrorRecord make a
-// record of each kind, holding the report without its verdicts, stamped with the time, the machine (see Origin) and the site
-// ("" if none was given).
+// record of each kind, stamped with the time, the machine (see Origin) and the
+// site ("" if none was given). The record holds the report itself, not a copy;
+// what was judged about it is not written with it (see package jsonreport).
 func NewServerRecord(report *netreport.Server, from Origin, site string) Record {
 	record := newRecord(KindServer, from, site)
-	record.Server = report.Facts()
-	fillLists(reflect.ValueOf(record.Server))
+	record.Server = report
+	emptylists.Fill(record.Server)
 	return record
 }
 
 func NewClientRecord(report *netreport.Client, from Origin, site string) Record {
 	record := newRecord(KindClient, from, site)
-	record.Client = report.Facts()
-	fillLists(reflect.ValueOf(record.Client))
+	record.Client = report
+	emptylists.Fill(record.Client)
 	return record
 }
 
 func NewHostRecord(report *hostreport.Report, from Origin, site string) Record {
 	record := newRecord(KindHost, from, site)
-	record.Host = report.Facts()
+	record.Host = report
 	one := 1
 	record.RunTargets = &one
-	fillLists(reflect.ValueOf(record.Host))
+	emptylists.Fill(record.Host)
 	return record
 }
 
@@ -317,6 +322,7 @@ func Read(path string) ([]Record, []string, error) {
 		if len(bytes.TrimSpace(line)) > 0 {
 			record, field, decodeErr := decodeRecord(line, unknown == "")
 			switch {
+			case decodeErr == nil && record.Kind == KindReadiness:
 			case decodeErr != nil:
 				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not complete JSON (%v)", path, lineNumber, shorten(decodeErr)))
 			case !record.valid() && record.FormatOf() > 1 && !record.knownKind():
@@ -324,11 +330,14 @@ func Read(path string) ([]Record, []string, error) {
 			case !record.valid():
 				warnings = append(warnings, fmt.Sprintf("%s line %d skipped: it is not a Clavesight record", path, lineNumber))
 			default:
+				if record.FormatOf() < CurrentFormat {
+					convert(&record, line)
+				}
 				records = append(records, record)
 				newest = max(newest, record.FormatOf())
-				// Releases that wrote format 1 are all older than this
-				// one, and saved fields since removed.
-				if field != "" && record.FormatOf() > 1 {
+				// A record of an earlier format is from an older release,
+				// which saved fields since removed.
+				if field != "" && record.FormatOf() >= CurrentFormat {
 					unknown, unknownFrom = field, record.ClavesightVersion
 				}
 			}
@@ -363,12 +372,13 @@ func (r Record) FormatOf() int {
 	return r.Format
 }
 
-// retired are fields that an earlier release saved and this one has no
-// place for: "fix", which v0.6.0 and v0.6.1 saved on each IPsec connection
-// (what it would take to make it ready). Meeting one says nothing about how
-// new a file is. It went with no new format, as an older release reads a
-// record without it.
-var retired = []string{"fix"}
+// printedRecord is a record as "--format json" prints it, with what Clavesight
+// says about it. That is worked out again, so it is let past and not kept.
+type printedRecord struct {
+	Record
+	Judged    json.RawMessage `json:"judged"`
+	Readiness json.RawMessage `json:"readiness_report"`
+}
 
 // decodeRecord reads one line of a results file. With lookForUnknown it also
 // gives the name of a field this version has no place for, "" if it knows
@@ -381,56 +391,20 @@ func decodeRecord(line []byte, lookForUnknown bool) (record Record, unknown stri
 	if lookForUnknown {
 		decoder := json.NewDecoder(bytes.NewReader(line))
 		decoder.DisallowUnknownFields()
-		strictErr := decoder.Decode(&record)
+		var printed printedRecord
+		strictErr := decoder.Decode(&printed)
 		if strictErr == nil && len(bytes.TrimSpace(line[decoder.InputOffset():])) == 0 {
-			return record, "", nil
+			return printed.Record, "", nil
 		}
-		record = Record{}
 		if strictErr != nil {
 			// encoding/json has no error type for this, only the text.
 			if name, found := strings.CutPrefix(strictErr.Error(), "json: unknown field "); found {
 				unknown = strings.Trim(name, `"`)
 			}
-			// Look again without the retired fields, for a newer one behind them.
-			if slices.Contains(retired, unknown) && json.Valid(line) {
-				return decodeRecord(withoutRetired(line), true)
-			}
 		}
 	}
 	err = json.Unmarshal(line, &record)
 	return record, unknown, err
-}
-
-// withoutRetired is a line of valid JSON without the retired fields.
-func withoutRetired(line []byte) []byte {
-	decoder := json.NewDecoder(bytes.NewReader(line))
-	decoder.UseNumber() // keep every number as written
-	var value any
-	if err := decoder.Decode(&value); err != nil {
-		return line
-	}
-	var drop func(any)
-	drop = func(value any) {
-		switch v := value.(type) {
-		case map[string]any:
-			for _, name := range retired {
-				delete(v, name)
-			}
-			for _, inner := range v {
-				drop(inner)
-			}
-		case []any:
-			for _, inner := range v {
-				drop(inner)
-			}
-		}
-	}
-	drop(value)
-	stripped, err := json.Marshal(value)
-	if err != nil {
-		return line
-	}
-	return stripped
 }
 
 // knownKind says whether this version knows the record's kind.

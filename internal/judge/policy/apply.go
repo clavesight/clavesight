@@ -371,8 +371,8 @@ func keyAndCertificatePrimitives() []string {
 // JudgeServer judges every protocol report in a server's report, and
 // returns the verdicts. A redirect or QUIC scan inside it is a report of
 // its own, judged on its own.
-func (p *Policy) JudgeServer(report *netreport.Server) *netreport.ServerVerdicts {
-	verdicts := &netreport.ServerVerdicts{Policy: p.Info()}
+func (p *Policy) JudgeServer(report *netreport.Server) *judgement.Verdicts {
+	verdicts := &judgement.Verdicts{Policy: p.Info()}
 	// The protocols that are subjects judge themselves.
 	for _, s := range p.subjects.Servers {
 		if c, ok := s.(subject.Conditional); ok && !c.Judges(report) {
@@ -409,8 +409,8 @@ func (p *Policy) JudgeSavedServer(report *netreport.Server) {
 
 // JudgeClient judges every protocol report in a client's report, and
 // returns the verdicts.
-func (p *Policy) JudgeClient(report *netreport.Client) *netreport.ClientVerdicts {
-	verdicts := &netreport.ClientVerdicts{Policy: p.Info()}
+func (p *Policy) JudgeClient(report *netreport.Client) *judgement.Verdicts {
+	verdicts := &judgement.Verdicts{Policy: p.Info()}
 	// The protocols that are subjects judge themselves.
 	for _, s := range p.subjects.Clients {
 		if s.Present(report) {

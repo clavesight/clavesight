@@ -9,6 +9,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // hostFindings collects the summary lists. Everything found about one item
@@ -166,16 +167,31 @@ func commonFirstWord(problems []findingProblem) string {
 // change the report. The order of the calls below is the order of the
 // findings.
 func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
-	f := &hostFindings{judged: &judgement.Report{Policy: p.Info()}}
+	f := &hostFindings{judged: &judgement.Report{Policy: p.Info(), Subjects: map[string]*judgement.Report{}}}
 
 	p.judgeFinders(report, f)
 	p.judgeSubjects(report, f)
 
+	return f.finish()
+}
+
+// finish fills in the judgement's summary lists and notes, and returns it.
+func (f *hostFindings) finish() *judgement.Report {
 	f.judged.NonCompliant, f.judged.NotCovered = f.nonCompliant.lines(), f.notCovered.lines()
 	if f.quantum {
 		f.judged.Notes = []string{QuantumNote}
 	}
 	return f.judged
+}
+
+// subject lets one subject judge, recording what it says with the machine's
+// verdicts and again on its own, under its name.
+func (f *hostFindings) subject(name string, judge func(subject.HostFindings)) {
+	own := &hostFindings{judged: &judgement.Report{}}
+	judge(hostSubjectFindings{f, own})
+	if len(own.judged.Items) > 0 || len(own.nonCompliant.items) > 0 || len(own.notCovered.items) > 0 {
+		f.judged.Subjects[name] = own.finish()
+	}
 }
 
 // judgeFinders lets each kind of thing the disk search finds (package
@@ -184,7 +200,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 func (p *Policy) judgeFinders(report *hostreport.Report, f *hostFindings) {
 	for _, finder := range p.subjects.Finders {
 		if finder.Present(report) {
-			finder.Judge(report, p, hostSubjectFindings{f})
+			f.subject(finder.Name(), func(findings subject.HostFindings) { finder.Judge(report, p, findings) })
 		}
 	}
 }
@@ -195,7 +211,7 @@ func (p *Policy) judgeFinders(report *hostreport.Report, f *hostFindings) {
 func (p *Policy) judgeSubjects(report *hostreport.Report, f *hostFindings) {
 	for _, s := range p.subjects.Hosts {
 		if s.Present(report) {
-			s.Judge(report, p, hostSubjectFindings{f})
+			f.subject(s.Name(), func(findings subject.HostFindings) { s.Judge(report, p, findings) })
 		}
 	}
 }

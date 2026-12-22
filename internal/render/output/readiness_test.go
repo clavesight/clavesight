@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -21,14 +22,14 @@ func readinessReport() *estate.Report {
 		Made:   time.Date(2026, 12, 12, 8, 30, 0, 0, time.UTC),
 		Servers: []estate.Item{
 			{Name: "old.example:443", Service: "HTTPS", Answer: estate.No, Reasons: []string{"no TLS 1.3 (newest accepted is TLS 1.2)"},
-				HarvestNow: "exposed", HarvestReason: "no post-quantum key exchange", Proof: "not post-quantum", Overall: "not yet",
-				RunsOn: "box", RunsOnAnswer: estate.Partly, RunsOnHarvestNow: "partly protected"},
+				Summary: judgement.Summary{Harvest: judgement.Line{State: "exposed", Reason: "no post-quantum key exchange"}, Certificate: judgement.Line{State: "not post-quantum"}, Status: judgement.Line{State: "not yet"}},
+				RunsOn:  "box", RunsOnAnswer: estate.Partly, RunsOnHarvestNow: "partly protected"},
 			{Name: "ready.example:443", Service: "HTTPS", Answer: estate.Yes, Reasons: []string{"accepts X25519MLKEM768"},
-				HarvestNow: "protected", Proof: "post-quantum", Overall: "PQC safe"},
+				Summary: judgement.Summary{Harvest: judgement.Line{State: "protected"}, Certificate: judgement.Line{State: "post-quantum"}, Status: judgement.Line{State: "PQC safe"}}},
 		},
 		Machines: []estate.Item{{Name: "box", Service: "Debian 13", Answer: estate.Partly,
-			Answers:    hostreport.NewAnswers(hostreport.AnswerTLS, estate.No, hostreport.AnswerSSH, estate.Yes, hostreport.AnswerCertificate, estate.No),
-			HarvestNow: "partly protected", Proof: "not post-quantum", Overall: "not yet",
+			Answers: hostreport.NewAnswers(hostreport.AnswerTLS, estate.No, hostreport.AnswerSSH, estate.Yes, hostreport.AnswerCertificate, estate.No),
+			Summary: judgement.Summary{Harvest: judgement.Line{State: "partly protected"}, Certificate: judgement.Line{State: "not post-quantum"}, Status: judgement.Line{State: "not yet"}},
 			Reasons: []string{"TLS: OpenSSL 1.1.1 too old"}, Serves: []string{"old.example:443"},
 			CertificateLines: []string{"web.example: RSA 2048 [used by nginx, running]"}}},
 		NotScanned: []string{"gone.example port 443: refused"},
@@ -115,8 +116,8 @@ func TestReadinessMarkdown(t *testing.T) {
 func TestReadinessHostileNames(t *testing.T) {
 	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code | cell \x1b[2J \r \u009b *bold* _it_ ~~gone~~ &amp; \\"
 	item := estate.Item{Name: hostile, Service: hostile, Answer: estate.No, Reasons: []string{hostile}, RunsOn: hostile, Serves: []string{hostile},
-		HarvestReason: hostile,
-		TPM:           hostile, Answers: hostreport.NewAnswers(hostreport.AnswerCertificate, estate.No), CertificateLines: []string{hostile}}
+		Summary: judgement.Summary{Harvest: judgement.Line{Reason: hostile}},
+		TPM:     hostile, Answers: hostreport.NewAnswers(hostreport.AnswerCertificate, estate.No), CertificateLines: []string{hostile}}
 	report := &estate.Report{Source: hostile, Servers: []estate.Item{item}, Machines: []estate.Item{item},
 		Clients: []estate.Item{item}, Images: []estate.Item{item}, NotScanned: []string{hostile}}
 

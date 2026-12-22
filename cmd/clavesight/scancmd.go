@@ -182,16 +182,25 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 	combine := o.wanted() && len(targets) > 1 && (format == formatHTML || format == formatMarkdown)
 	parts := make([]output.Part, len(targets))
 
+	failures := 0
+
 	// Every record says how many targets there were (results.Record.RunTargets).
-	save := func(record results.Record) error {
-		count := len(targets)
-		record.RunTargets = &count
-		return dest.save(record)
+	count := len(targets)
+
+	// A list as JSON is JSON Lines, a line for every target, those that
+	// failed too, whatever the length of the list.
+	asLines := format == formatJSON && o.targetsFile != ""
+	print := func(record results.Record, name string) {
+		w := newReportWriter(format, name)
+		if err := errors.Join(writeRecord(w, record, format, o.compact || asLines), w.Close()); err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			failures++
+		}
 	}
 
 	// Run the scans. Each report is saved (and printed, if asked for) as
 	// soon as it is ready; a target that fails does not stop the others.
-	printed, failures, finished := 0, 0, 0
+	printed, finished := 0, 0
 	lastName := ""
 	scanTargets(targets, options, parallel, func(place int, t target, report *netreport.Server, scanErr error) {
 		finished++
@@ -203,14 +212,21 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 			failures++
 			fmt.Fprintf(stderr, "error: %s: %v\n", targetName(t), scanErr)
 			parts[place] = output.Part{Name: targetName(t), Failure: scanErr.Error()}
-			if err := save(results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)); err != nil {
+			record := results.NewErrorRecord(t.Host, t.Port, scanErr, origin, targetSite)
+			record.RunTargets = &count
+			if err := dest.save(record); err != nil {
 				failures++
+			}
+			if o.wanted() && format == formatJSON {
+				print(record, targetName(t))
 			}
 			return
 		}
 		printed++
 		lastName = report.Target.Host + ":" + report.Target.Port.String()
-		if err := save(results.NewServerRecord(report, origin, targetSite)); err != nil {
+		record := results.NewServerRecord(report, origin, targetSite)
+		record.RunTargets = &count
+		if err := dest.save(record); err != nil {
 			failures++
 		}
 		if !o.wanted() {
@@ -230,10 +246,7 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 		if printed > 1 && format != formatJSON && format != formatCBOM {
 			fmt.Println() // a blank line between text reports
 		}
-		if err := printServerReport(report, format, o.compact); err != nil {
-			fmt.Fprintln(stderr, "error:", err)
-			failures++
-		}
+		print(record, report.Target.Host+" "+report.Target.Port.String())
 	})
 
 	if combine {

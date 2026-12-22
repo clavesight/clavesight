@@ -2,7 +2,6 @@ package output
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
-	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"strings"
 )
 
@@ -30,7 +29,7 @@ func judgedWith(nonCompliant []string, verdicts ...[4]string) *judgement.Report 
 
 // withTLSVerdicts sets the verdicts of a server report's TLS part, which
 // are kept under the "tls" subject.
-func withTLSVerdicts(v *netreport.ServerVerdicts, verdicts *judgement.Report) {
+func withTLSVerdicts(v *judgement.Verdicts, verdicts *judgement.Report) {
 	if v.Subjects == nil {
 		v.Subjects = map[string]*judgement.Report{}
 	}

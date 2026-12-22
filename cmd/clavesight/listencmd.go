@@ -93,8 +93,8 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 // listen runs listening mode: it waits for clients on address and prints
 // a summary (or, if asked for, the full report: wantReport) on each one as
 // soon as it is ready, in the chosen format, and saves each to dest. With
-// --format json or cbom each client gets its own JSON document; with --compact
-// that is one line per client (JSON Lines). With html or markdown and
+// --format json several clients are JSON Lines, a line for each; with cbom each
+// client gets its own document. With html or markdown and
 // more than one client (--count other than 1), the reports are kept and
 // printed together as one page or document when the last client is done,
 // or when Ctrl-C is pressed. The protocol and count have already been
@@ -108,13 +108,17 @@ func listen(address string, options listener.Options, format string, compact, wa
 	combine := wantReport && options.Count != 1 && (format == formatHTML || format == formatMarkdown)
 	var parts []output.Part
 
+	// Several clients as JSON are JSON Lines.
+	asLines := format == formatJSON && options.Count != 1
+
 	// Each report is printed as soon as it is ready (or kept, to combine).
 	printed := 0
 	lastClient := ""
 	printReport := func(report *netreport.Client) error {
 		printed++
 		lastClient = report.Client.IPAddress
-		if err := dest.save(results.NewClientRecord(report, origin, site)); err != nil {
+		record := results.NewClientRecord(report, origin, site)
+		if err := dest.save(record); err != nil {
 			return err
 		}
 		if !wantReport {
@@ -138,7 +142,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 			fmt.Println() // a blank line between text reports
 		}
 		w := newReportWriter(format, "client "+report.Client.IPAddress)
-		return errors.Join(writeClient(w, report, format, compact), w.Close())
+		return errors.Join(writeRecord(w, record, format, compact || asLines), w.Close())
 	}
 
 	// Open the socket: some clients (IKE, for VPNs) use UDP; the rest TCP.

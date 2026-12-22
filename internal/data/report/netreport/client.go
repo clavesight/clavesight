@@ -5,6 +5,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
@@ -35,8 +36,8 @@ type Client struct {
 	Problems           []string                `json:"problems"`
 
 	// Verdicts is what the policy says about this report (see
-	// ClientVerdicts).
-	Verdicts *ClientVerdicts `json:"verdicts,omitempty"`
+	// Server.Verdicts).
+	Verdicts *judgement.Verdicts `json:"-"`
 
 	// Coverage says how much the scan covered. nil in results saved by
 	// earlier versions.
