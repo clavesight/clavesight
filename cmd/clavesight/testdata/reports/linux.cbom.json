@@ -1,0 +1,2299 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-06-01T12:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "operating-system",
+      "bom-ref": "host",
+      "name": "linux.example",
+      "description": "Example Linux 10",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "host"
+        },
+        {
+          "name": "clavesight:os",
+          "value": "linux"
+        },
+        {
+          "name": "clavesight:architecture",
+          "value": "amd64"
+        },
+        {
+          "name": "clavesight:administrator",
+          "value": "unknown"
+        },
+        {
+          "name": "clavesight:fips-mode",
+          "value": "off"
+        },
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.10"
+        },
+        {
+          "name": "clavesight:package-manager",
+          "value": "rpm"
+        },
+        {
+          "name": "clavesight:tpm",
+          "value": "TPM 2.0, EXMP Model 1, firmware 7.2"
+        },
+        {
+          "name": "clavesight:crypto-policy",
+          "value": "DEFAULT"
+        },
+        {
+          "name": "clavesight:ssh-server-config",
+          "value": "/etc/ssh/sshd_config: KexAlgorithms +mlkem768x25519-sha256 (set in /etc/ssh/sshd_config.d/50.conf); OpenSSH 10.2; HostKeyAlgorithms ssh-ed25519,ssh-rsa (set in /etc/ssh/sshd_config); Ciphers aes256-ctr,3des-cbc (set in /etc/ssh/sshd_config)"
+        },
+        {
+          "name": "clavesight:ssh-server-config",
+          "value": "/opt/sshd_config: not known, could not read /opt/sshd_config"
+        },
+        {
+          "name": "clavesight:ssh-client-config",
+          "value": "/etc/ssh/ssh_config: KexAlgorithms not set (ssh's default); OpenSSH 9.2; 1 settings for some hosts"
+        },
+        {
+          "name": "clavesight:ssh-client-config",
+          "value": "/opt/ssh_config: not known, could not read /opt/ssh_config"
+        },
+        {
+          "name": "clavesight:openssl-run-config",
+          "value": "/srv/run.cnf: used by one, two, three, four, five; `Groups = X25519` allows no ML-KEM group"
+        },
+        {
+          "name": "clavesight:openssl-run-config",
+          "value": "/srv/hidden.cnf: used by hidden"
+        },
+        {
+          "name": "clavesight:openssl-config",
+          "value": "/etc/ssl/openssl.cnf: providers default, legacy; loaded automatically in FIPS mode: oqs; uses the crypto policy; own settings: MinProtocol = TLSv1.2"
+        },
+        {
+          "name": "clavesight:openssl-config",
+          "value": "/opt/app/openssl.cnf: providers (none)"
+        },
+        {
+          "name": "clavesight:software-signing-key",
+          "value": "signing-key:rpm:0123456789ABCDEF0123456789ABCDEF01234567: rpm key in /etc/pki/rpm-gpg/KEY (for base, updates)"
+        },
+        {
+          "name": "clavesight:software-signing-key",
+          "value": "signing-key:rpm:1123456789ABCDEF0123456789ABCDEF01234567: rpm key in /etc/pki/rpm-gpg/KEY (for base, updates)"
+        },
+        {
+          "name": "clavesight:software-signing-key",
+          "value": "signing-key:rpm:2123456789ABCDEF0123456789ABCDEF01234567: rpm key in /etc/pki/rpm-gpg/OLD; expired"
+        },
+        {
+          "name": "clavesight:software-signing-key",
+          "value": "signing-key:rpm:3123456789ABCDEF0123456789ABCDEF01234567: rpm key in /etc/pki/rpm-gpg/LOST; revoked"
+        },
+        {
+          "name": "clavesight:software-signing-key",
+          "value": "rpm key in /etc/pki/rpm-gpg/BAD; kind of key not known: not an OpenPGP file"
+        },
+        {
+          "name": "clavesight:secure-boot",
+          "value": "on (read from the firmware); refused (dbx): 300 hashes, 2 certificates"
+        },
+        {
+          "name": "clavesight:secure-boot-key",
+          "value": "certificate:e1 in PK; past its end date (firmware does not check); owner maker"
+        },
+        {
+          "name": "clavesight:secure-boot-key",
+          "value": "certificate:e2 in db"
+        },
+        {
+          "name": "clavesight:secure-boot-key",
+          "value": "db: not read: damaged"
+        },
+        {
+          "name": "clavesight:kernel-module-signing",
+          "value": "kernel 6.12.0: module signatures required (by Secure Boot); hash SHA-512; one keyring needs root"
+        },
+        {
+          "name": "clavesight:kernel-key",
+          "value": "kernel-key:.builtin_trusted_keys:f1 in .builtin_trusted_keys"
+        },
+        {
+          "name": "clavesight:kernel-key",
+          "value": "kernel-key:.platform:f2 in .platform"
+        },
+        {
+          "name": "clavesight:trust-store",
+          "value": "/etc/ssl/certs/ca-certificates.crt (system): 2 roots, 1 added locally, 2 expired and 1 not self-signed left out; same list at /etc/pki/tls/cert.pem; default for curl"
+        },
+        {
+          "name": "clavesight:trusted-root",
+          "value": "certificate:a1 in /etc/ssl/certs/ca-certificates.crt; trusted for servers; not after 2027"
+        },
+        {
+          "name": "clavesight:trusted-root",
+          "value": "certificate:a2 in /etc/ssl/certs/ca-certificates.crt; added locally from /etc/pki/ca-trust/source/anchors/company.pem; not a CA certificate, trusted only as itself"
+        },
+        {
+          "name": "clavesight:trust-store",
+          "value": "/opt/jdk/lib/security/cacerts (java): 1 roots, 0 added locally, 0 expired and 0 not self-signed left out"
+        },
+        {
+          "name": "clavesight:trusted-root",
+          "value": "certificate:a3 in /opt/jdk/lib/security/cacerts"
+        },
+        {
+          "name": "clavesight:trust-store",
+          "value": "/etc/pki/nssdb (nss): 0 roots, 0 added locally, 0 expired and 0 not self-signed left out"
+        },
+        {
+          "name": "clavesight:refused-cas",
+          "value": "/etc/pki/ca-trust/source/blocklist: 2"
+        },
+        {
+          "name": "clavesight:refused-cas",
+          "value": "/etc/other: 0"
+        },
+        {
+          "name": "clavesight:machine-certificate",
+          "value": "certificate:b1 in /etc/ssl/web.pem (machine); private key: /etc/ssl/web.key; used by nginx (named in /etc/nginx/nginx.conf), running; used by Postfix (named in /etc/postfix/main.cf), not running; post-quantum: not ready"
+        },
+        {
+          "name": "clavesight:machine-certificate",
+          "value": "certificate:b3 in /etc/ssl/old.pem (machine, in web); private key: not found; expired; post-quantum: not ready"
+        },
+        {
+          "name": "clavesight:machine-certificate",
+          "value": "certificate:b4 in /etc/ssl/alone.pem (user ann); private key: /home/ann/alone.key, PKCS #11; post-quantum: not ready"
+        },
+        {
+          "name": "clavesight:certificate-file",
+          "value": "certificate:c1 in /srv/root.crt (machine, PEM)"
+        },
+        {
+          "name": "clavesight:certificate-file",
+          "value": "certificate:c2 in /srv/issuing.crt (machine, DER)"
+        },
+        {
+          "name": "clavesight:certificate-file",
+          "value": "certificate:c3 in /srv/leaf.crt (user ann, PEM); private key: in the same file"
+        },
+        {
+          "name": "clavesight:certificate-file",
+          "value": "certificate:c4 in /srv/old.crt (machine, PEM); expired"
+        },
+        {
+          "name": "clavesight:certificate-file",
+          "value": "/srv/locked.p12 (machine, PKCS #12): not read: it needs a password"
+        },
+        {
+          "name": "clavesight:key-file",
+          "value": "private-key:/srv/leaf.key in /srv/leaf.key (machine, PKCS #8, password: no)"
+        },
+        {
+          "name": "clavesight:key-file",
+          "value": "private-key:/home/ann/.ssh/id_ed25519 in /home/ann/.ssh/id_ed25519 (user ann, OpenSSH, password: yes)"
+        },
+        {
+          "name": "clavesight:key-file",
+          "value": "/srv/unknown.key (machine, PKCS #8, encrypted, password: yes): the kind of key is not known without the password"
+        },
+        {
+          "name": "clavesight:key-file",
+          "value": "/srv/noalgorithm.key (machine, PEM): the kind of key is not known without the password"
+        },
+        {
+          "name": "clavesight:listening-port-not-checked",
+          "value": "3306 (mysqld): the server is MySQL"
+        },
+        {
+          "name": "clavesight:listening-port-not-checked",
+          "value": "3307 (mysqld): the server is MySQL"
+        },
+        {
+          "name": "clavesight:listening-port-not-checked",
+          "value": "500 (charon): UDP"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA-4096",
+      "name": "RSA-4096",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, RSA-4096"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "signing-key:rpm:0123456789ABCDEF0123456789ABCDEF01234567",
+      "name": "Example Linux",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "id": "0123456789ABCDEF0123456789ABCDEF01234567",
+          "size": 4096,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:Ed25519",
+      "name": "Ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.112",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "EdDSA",
+          "ellipticCurve": "other/Ed25519",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "Ed25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "signing-key:rpm:1123456789ABCDEF0123456789ABCDEF01234567",
+      "name": "signing subkey of Example Linux",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.3.101.112",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "id": "1123456789ABCDEF0123456789ABCDEF01234567",
+          "size": 256,
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Ed25519"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:DSA",
+      "name": "DSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.10040.4.1",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "DSA",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "DSA"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "signing-key:rpm:2123456789ABCDEF0123456789ABCDEF01234567",
+      "name": "Old key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.10040.4.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "id": "2123456789ABCDEF0123456789ABCDEF01234567",
+          "size": 1024,
+          "expirationDate": "2026-05-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:DSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA-2048",
+      "name": "RSA-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 112
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, RSA-2048"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "signing-key:rpm:3123456789ABCDEF0123456789ABCDEF01234567",
+      "name": "Lost key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "id": "3123456789ABCDEF0123456789ABCDEF01234567",
+          "size": 2048,
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-2048"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:e1",
+      "name": "public key of certificate CN=Maker PK",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2026-05-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA256-RSA",
+      "name": "SHA256-RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:e1",
+      "name": "CN=Maker PK",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e1"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Maker PK",
+          "issuerName": "CN=Maker PK",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2026-05-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:e1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA-1024",
+      "name": "RSA-1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 80
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, RSA-1024"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:e2",
+      "name": "public key of certificate CN=Company Boot",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 1024,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-1024"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA1-RSA",
+      "name": "SHA1-RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.5",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:e2",
+      "name": "CN=Company Boot",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e2"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Company Boot",
+          "issuerName": "CN=Company Root",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:e2"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "kernel-key:.builtin_trusted_keys:f1",
+      "name": "Example kernel",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "id": "f1",
+          "size": 4096,
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:",
+      "name": "",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "kernel-key:.platform:f2",
+      "name": "Unknown",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "id": "f2",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:a1",
+      "name": "public key of certificate CN=Example Root",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA256-RSA by RSA 4096 bits",
+      "name": "SHA256-RSA by RSA 4096 bits",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256, RSA-4096"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:a1",
+      "name": "CN=Example Root",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a1"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Example Root",
+          "issuerName": "CN=Example Root",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:a1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA by RSA 4096 bits"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:a2",
+      "name": "public key of certificate CN=Company Root",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 1024,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-1024"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA1-RSA by RSA 1024 bits",
+      "name": "SHA1-RSA by RSA 1024 bits",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.5",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-1, RSA-1024"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:a2",
+      "name": "CN=Company Root",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a2"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Company Root",
+          "issuerName": "CN=Company Root",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:a2"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA by RSA 1024 bits"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:a3",
+      "name": "public key of certificate CN=Java Only",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 2048,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-2048"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA256-RSA by RSA 2048 bits",
+      "name": "SHA256-RSA by RSA 2048 bits",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 112
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256, RSA-2048"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:a3",
+      "name": "CN=Java Only",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a3"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Java Only",
+          "issuerName": "CN=Java Only",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:a3"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA by RSA 2048 bits"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:AES-256-XTS",
+      "name": "AES-256-XTS",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, XTS"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:disk:/dev/sda3",
+      "name": "LUKS2 encrypted volume /dev/sda3",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:AES-256-XTS"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:disk-unlock",
+          "value": "passphrase: public-key no"
+        },
+        {
+          "name": "clavesight:disk-unlock",
+          "value": "tpm2: public-key yes (bound to PCR 7)"
+        },
+        {
+          "name": "clavesight:disk-unlock",
+          "value": "token: public-key unknown"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:disk:/dev/sdb1",
+      "name": "LUKS1 encrypted volume /dev/sdb1",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other"
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:note",
+          "value": "its header is damaged"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:X25519MLKEM768",
+      "name": "X25519MLKEM768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "768",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519, ML-KEM-768"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:secp256r1",
+      "name": "secp256r1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "nist/P-256",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "P-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:rsa_pss_rsae_sha256",
+      "name": "rsa_pss_rsae_sha256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PSS, SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:crypto-policy:TLS 1.2",
+      "name": "TLS 1.2 (allowed by crypto policy DEFAULT)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.2",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:X25519MLKEM768"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:secp256r1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pss_rsae_sha256"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "crypto policy DEFAULT: /etc/crypto-policies/state/current"
+        },
+        {
+          "name": "clavesight:note",
+          "value": "groups the first is used if OpenSSL has it"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:crypto-policy:TLS 1.3",
+      "name": "TLS 1.3 (allowed by crypto policy DEFAULT)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:X25519MLKEM768"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:secp256r1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pss_rsae_sha256"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "crypto policy DEFAULT: /etc/crypto-policies/state/current"
+        },
+        {
+          "name": "clavesight:note",
+          "value": "groups the first is used if OpenSSL has it"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:mlkem768x25519-sha256",
+      "name": "mlkem768x25519-sha256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "768",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "ML-KEM-768, X25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:curve25519-sha256",
+      "name": "curve25519-sha256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-ed25519",
+      "name": "ssh-ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.112",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "EdDSA",
+          "ellipticCurve": "other/Ed25519",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "Ed25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:crypto-policy:SSH server",
+      "name": "SSH server (allowed by crypto policy DEFAULT)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ssh",
+          "version": "2.0",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:mlkem768x25519-sha256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:curve25519-sha256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-ed25519"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "crypto policy DEFAULT: /etc/crypto-policies/state/current"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-rsa",
+      "name": "ssh-rsa",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 80
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA-1024"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-encryption:aes256-ctr",
+      "name": "aes256-ctr",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "mode": "ctr",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, CTR"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ssh-encryption:3des-cbc",
+      "name": "3des-cbc",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.3.7",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "3DES",
+          "mode": "cbc",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 112
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "3DES, CBC"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:Ed25519 256",
+      "name": "Ed25519 256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.112",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "EdDSA",
+          "ellipticCurve": "other/Ed25519",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "Ed25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA 1024",
+      "name": "RSA 1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 80
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA-1024"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:sshd:/etc/ssh/sshd_config",
+      "name": "SSH server (/etc/ssh/sshd_config)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ssh",
+          "version": "2.0",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:mlkem768x25519-sha256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:curve25519-sha256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-ed25519"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-rsa"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-encryption:aes256-ctr"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ssh-encryption:3des-cbc"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Ed25519 256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA 1024"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Ed25519"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Ed25519"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Ed25519"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/ssh/sshd_config, /etc/ssh/sshd_config.d/50.conf"
+        },
+        {
+          "name": "clavesight:ssh-authorized-keys",
+          "value": "3 keys for 2 users: 2 Ed25519, 1 RSA 1024 bits; the files of 1 user not read"
+        },
+        {
+          "name": "clavesight:ssh-poor-authorized-keys",
+          "value": "ben: 1 RSA 1024 bits in /home/ben/.ssh/authorized_keys"
+        },
+        {
+          "name": "clavesight:ssh-authorized-authority",
+          "value": "ann: Ed25519 in /home/ann/.ssh/authorized_keys line 4"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:ssh-client:/etc/ssh/ssh_config",
+      "name": "SSH client (/etc/ssh/ssh_config)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ssh",
+          "version": "2.0",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:curve25519-sha256"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Ed25519"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/ssh/ssh_config"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-ke:ECP-384 (NIST P-384)",
+      "name": "ECP-384 (NIST P-384)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "nist/P-384",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "P-384"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "20"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-additional-ke:ML-KEM-768",
+      "name": "ML-KEM-768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.4.2",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "algorithmFamily": "ML-KEM",
+          "parameterSetIdentifier": "768",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "ML-KEM-768"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "36"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:ipsec:/etc/swanctl/swanctl.conf:office",
+      "name": "strongSwan connection office",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ike",
+          "version": "2",
+          "ikev2TransformTypes": {
+            "ke": [
+              {
+                "group": 20,
+                "algorithm": "algorithm:ike-ke:ECP-384 (NIST P-384)"
+              },
+              {
+                "group": 36,
+                "algorithm": "algorithm:ike-additional-ke:ML-KEM-768"
+              }
+            ]
+          },
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ike-ke:ECP-384 (NIST P-384)"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ike-additional-ke:ML-KEM-768"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/swanctl/swanctl.conf"
+        },
+        {
+          "name": "clavesight:ike-version",
+          "value": "IKEv2"
+        },
+        {
+          "name": "clavesight:ike-proposals",
+          "value": "aes256-sha384-ecp384-ke1_mlkem768"
+        },
+        {
+          "name": "clavesight:esp-proposals",
+          "value": "aes256gcm16"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ike-ke:MODP-1024",
+      "name": "MODP-1024",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "FFDH",
+          "parameterSetIdentifier": "1024",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 80
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "FFDH-1024"
+        },
+        {
+          "name": "clavesight:iana-id",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:ipsec:/etc/ipsec.conf:branch",
+      "name": "Libreswan connection branch",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ike",
+          "version": "1",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ike-ke:MODP-1024"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/ipsec.conf"
+        },
+        {
+          "name": "clavesight:ike-version",
+          "value": "IKEv1"
+        },
+        {
+          "name": "clavesight:ike-proposals",
+          "value": "not set: Libreswan's default proposals"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:Curve25519",
+      "name": "Curve25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:wireguard:/etc/wireguard/wg0.conf",
+      "name": "WireGuard tunnel wg0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Curve25519"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/wireguard/wg0.conf (wg-quick)"
+        },
+        {
+          "name": "clavesight:wireguard-peers",
+          "value": "3"
+        },
+        {
+          "name": "clavesight:wireguard-peers-with-preshared-key",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:wireguard:/etc/wireguard/wg1.conf",
+      "name": "WireGuard tunnel wg1",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Curve25519"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "/etc/wireguard/wg1.conf (systemd-networkd)"
+        },
+        {
+          "name": "clavesight:wireguard-peers",
+          "value": "0"
+        },
+        {
+          "name": "clavesight:wireguard-peers-with-preshared-key",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:ECDSA-P-256",
+      "name": "ECDSA-P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.2.1",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "ECDSA",
+          "ellipticCurve": "nist/P-256",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "ECDSA, P-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:b1",
+      "name": "public key of certificate CN=web.example",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.10045.2.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:ECDSA-P-256"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:b1",
+      "name": "CN=web.example",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b1"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=web.example",
+          "issuerName": "CN=Example Issuing",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:b1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:issued-by",
+          "value": "certificate:b2 (found in this machine's certificate stores)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA-3072",
+      "name": "RSA-3072",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, RSA-3072"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:b2",
+      "name": "public key of certificate CN=Example Issuing",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 3072,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-3072"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:b2",
+      "name": "CN=Example Issuing",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b2"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Example Issuing",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:b2"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA by RSA 1024 bits"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:issued-by",
+          "value": "certificate:a1 (found in this machine's certificate stores)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:b3",
+      "name": "public key of certificate CN=old.example",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 1024,
+          "expirationDate": "2026-05-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-1024"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:b3",
+      "name": "CN=old.example",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b3"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=old.example",
+          "issuerName": "CN=old.example",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2026-05-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:b3"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:b4",
+      "name": "public key of certificate CN=alone.example",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 2048,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-2048"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:b4",
+      "name": "CN=alone.example",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b4"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=alone.example",
+          "issuerName": "CN=Unknown CA",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:b4"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c1",
+      "name": "public key of certificate CN=File Root",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c1",
+      "name": "CN=File Root",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c1"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=File Root",
+          "issuerName": "CN=File Root",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c1"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c2",
+      "name": "public key of certificate CN=File Issuing",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 4096,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-4096"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c2",
+      "name": "CN=File Issuing",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=File Issuing",
+          "issuerName": "CN=File Root",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c2"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c3",
+      "name": "public key of certificate O=No common name",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 1024,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-1024"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:MD5-RSA",
+      "name": "MD5-RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.4",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, MD5"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c3",
+      "name": "O=No common name",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c3"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "O=No common name",
+          "issuerName": "CN=File Issuing",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c3"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:MD5-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c4",
+      "name": "public key of certificate CN=Old",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 1024,
+          "expirationDate": "2026-05-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-1024"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c4",
+      "name": "CN=Old",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c4"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Old",
+          "issuerName": "CN=File Issuing",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2026-05-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c4"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "private-key:/srv/leaf.key",
+      "name": "/srv/leaf.key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key",
+          "id": "d1",
+          "size": 1024,
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-1024"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "private-key:/home/ann/.ssh/id_ed25519",
+      "name": "/home/ann/.ssh/id_ed25519",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.3.101.112",
+        "relatedCryptoMaterialProperties": {
+          "type": "private-key",
+          "id": "SHA256:d2",
+          "size": 256,
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:Ed25519"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "application",
+      "bom-ref": "service-settings:nginx",
+      "name": "nginx",
+      "description": "TLS settings read from its configuration",
+      "properties": [
+        {
+          "name": "clavesight:tls-setting",
+          "value": "ssl_protocols TLSv1 TLSv1.2 (/etc/nginx/nginx.conf line 3)"
+        },
+        {
+          "name": "clavesight:tls-setting",
+          "value": "ssl_ecdh_curve secp384r1 (/etc/nginx/nginx.conf line 4)"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "service-settings:Apache",
+      "name": "Apache",
+      "description": "TLS settings read from its configuration",
+      "properties": [
+        {
+          "name": "clavesight:tls-setting",
+          "value": "sslprotocol all -SSLv3 (/etc/httpd/ssl.conf line 9)"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "service-settings:HAProxy",
+      "name": "HAProxy",
+      "description": "TLS settings read from its configuration",
+      "properties": [
+        {
+          "name": "clavesight:tls-setting",
+          "value": "ssl-default-bind-curves X25519MLKEM768:X25519 (/etc/haproxy/haproxy.cfg line 5)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:service:443:TLS 1.3",
+      "name": "TLS 1.3 (nginx on port 443)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:X25519MLKEM768"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:service:443:old.example:TLS 1.2",
+      "name": "TLS 1.2 (nginx on port 443 for old.example)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.2"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:service:8443:web:TLS 1.2",
+      "name": "TLS 1.2 (java: Tomcat on port 8443 in web)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.2"
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "certificate:b1",
+      "dependsOn": [
+        "certificate:b2"
+      ]
+    },
+    {
+      "ref": "certificate:b2",
+      "dependsOn": [
+        "certificate:a1"
+      ]
+    }
+  ]
+}

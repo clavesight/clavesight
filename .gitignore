@@ -20,6 +20,8 @@
 !internal/data/results/testdata/*.jsonl
 # and the scan of a throwaway server that the front page's sample comes from
 !cmd/clavesight/testdata/front-page-scan.jsonl
+# and the stored reports of made-up machines (fullreport_test.go)
+!cmd/clavesight/testdata/reports/*.cbom.json
 
 # Editor and operating system
 *.code-workspace

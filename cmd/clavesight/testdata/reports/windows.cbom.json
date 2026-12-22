@@ -1,0 +1,559 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-06-01T12:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "operating-system",
+      "bom-ref": "host",
+      "name": "windows.example",
+      "description": "Windows Server 2025",
+      "properties": [
+        {
+          "name": "clavesight:role",
+          "value": "host"
+        },
+        {
+          "name": "clavesight:os",
+          "value": "windows"
+        },
+        {
+          "name": "clavesight:architecture",
+          "value": "amd64"
+        },
+        {
+          "name": "clavesight:administrator",
+          "value": "unknown"
+        },
+        {
+          "name": "clavesight:fips-mode",
+          "value": "unknown"
+        },
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.20"
+        },
+        {
+          "name": "clavesight:package-manager",
+          "value": "Windows installed programs"
+        },
+        {
+          "name": "clavesight:tpm",
+          "value": "TPM 1.2"
+        },
+        {
+          "name": "clavesight:secure-boot",
+          "value": "off"
+        },
+        {
+          "name": "clavesight:store-certificate",
+          "value": "certificate:c5 in Windows store LocalMachine\\CA ()"
+        },
+        {
+          "name": "clavesight:store-certificate",
+          "value": "certificate:c6 in Windows store LocalMachine\\TrustedPeople (); private key: in the store"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "package:windows:Sample Crypto Tool@1.0",
+      "publisher": "Example Ltd",
+      "name": "Sample Crypto Tool",
+      "version": "1.0",
+      "properties": [
+        {
+          "name": "clavesight:package-manager",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:AES-128-XTS",
+      "name": "AES-128-XTS",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "128",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-128, XTS"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:disk:C:",
+      "name": "BitLocker encrypted volume C:",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:AES-128-XTS"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:disk-unlock",
+          "value": "clear key: public-key no"
+        },
+        {
+          "name": "clavesight:note",
+          "value": "protection is off: the key is stored on the disk"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:X25519MLKEM768",
+      "name": "X25519MLKEM768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "768",
+          "ellipticCurve": "other/Curve25519",
+          "cryptoFunctions": [
+            "keygen",
+            "encapsulate",
+            "decapsulate"
+          ],
+          "nistQuantumSecurityLevel": 3,
+          "classicalSecurityLevel": 192
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "X25519, ML-KEM-768"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:secp256r1 (P-256)",
+      "name": "secp256r1 (P-256)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "algorithmFamily": "ECDH",
+          "ellipticCurve": "nist/P-256",
+          "cryptoFunctions": [
+            "keygen",
+            "keyderive"
+          ],
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 128
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "P-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:rsa_pss_rsae_sha256",
+      "name": "rsa_pss_rsae_sha256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PSS, SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:schannel:TLS 1.0",
+      "name": "TLS 1.0 (allowed by SChannel)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.0",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:X25519MLKEM768"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:secp256r1 (P-256)"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pss_rsae_sha256"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "SChannel settings in the registry (Windows build 26100)"
+        },
+        {
+          "name": "clavesight:schannel-side",
+          "value": "server: only if an application asks for it (Windows default (build 26100))"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:schannel:TLS 1.2",
+      "name": "TLS 1.2 (allowed by SChannel)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.2",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:X25519MLKEM768"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:secp256r1 (P-256)"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pss_rsae_sha256"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "SChannel settings in the registry (Windows build 26100)"
+        },
+        {
+          "name": "clavesight:schannel-side",
+          "value": "server: enabled (Windows default (build 26100))"
+        },
+        {
+          "name": "clavesight:schannel-side",
+          "value": "client: enabled (Windows default (build 26100))"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:tls-cipher:AES-256-GCM",
+      "name": "AES-256-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.1.46",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "algorithmFamily": "AES",
+          "parameterSetIdentifier": "256",
+          "mode": "gcm",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "classicalSecurityLevel": 256
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "AES-256, GCM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:schannel:TLS 1.3",
+      "name": "TLS 1.3 (allowed by SChannel)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3",
+          "cipherSuites": [
+            {
+              "name": "TLS_AES_256_GCM_SHA384",
+              "identifiers": [
+                "0x13",
+                "0x02"
+              ],
+              "algorithms": [
+                "algorithm:tls-cipher:AES-256-GCM"
+              ]
+            }
+          ],
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:X25519MLKEM768"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:secp256r1 (P-256)"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:rsa_pss_rsae_sha256"
+            }
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:source",
+          "value": "SChannel settings in the registry (Windows build 26100)"
+        },
+        {
+          "name": "clavesight:schannel-side",
+          "value": "server: enabled (Windows default (build 26100))"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "library:C:\\Windows\\System32\\bcryptprimitives.dll@10.0.26100.1",
+      "publisher": "Microsoft Corporation",
+      "name": "bcryptprimitives.dll",
+      "version": "10.0.26100.1",
+      "description": "Primitives",
+      "properties": [
+        {
+          "name": "clavesight:found-by",
+          "value": "Windows system file"
+        },
+        {
+          "name": "clavesight:role",
+          "value": "CNG"
+        },
+        {
+          "name": "clavesight:cng-algorithms",
+          "value": "ML-KEM (key encapsulation), RSA (encryption)"
+        },
+        {
+          "name": "clavesight:capability",
+          "value": "ML-KEM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:RSA-2048",
+      "name": "RSA-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0,
+          "classicalSecurityLevel": 112
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, RSA-2048"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c5",
+      "name": "public key of certificate CN=Store Issuing",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 2048,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-2048"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA256-RSA",
+      "name": "SHA256-RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c5",
+      "name": "CN=Store Issuing",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c5"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Store Issuing",
+          "issuerName": "CN=Store Root",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c5"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA256-RSA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key:c6",
+      "name": "public key of certificate CN=Peer",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "oid": "1.2.840.113549.1.1.1",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 2048,
+          "expirationDate": "2029-06-01T12:00:00Z",
+          "relatedCryptographicAssets": [
+            {
+              "type": "algorithm",
+              "ref": "algorithm:RSA-2048"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm:SHA1-RSA",
+      "name": "SHA1-RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.5",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "RSASSA-PKCS1",
+          "padding": "pkcs1v15",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:primitives",
+          "value": "RSA, PKCS1-v1.5, SHA-1"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate:c6",
+      "name": "CN=Peer",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Peer",
+          "issuerName": "CN=Peer",
+          "notValidBefore": "2024-06-01T12:00:00Z",
+          "notValidAfter": "2029-06-01T12:00:00Z",
+          "certificateFormat": "X.509",
+          "relatedCryptographicAssets": [
+            {
+              "type": "publicKey",
+              "ref": "key:c6"
+            },
+            {
+              "type": "algorithm",
+              "ref": "algorithm:SHA1-RSA"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
