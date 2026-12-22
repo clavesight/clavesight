@@ -26,8 +26,14 @@ func TestRefusedCommandLines(t *testing.T) {
 		{"policy write --format html", "unknown flag: --format"},
 		{"version --compact", "unknown flag: --compact"},
 		// one dash, and short forms: there are none but -h
-		{"-report html example.com 443", "unknown shorthand flag"},
-		{"-sni x example.com 443", "unknown shorthand flag"},
+		{"-report html example.com 443", "choose the output with --format or --full"},
+		{"-sni x example.com 443", "write it with two dashes, --sni"},
+		{"-format=html example.com 443", "write it with two dashes, --format"},
+		{"host -format html", "write it with two dashes, --format"},
+		{"host -sni x", "unknown shorthand flag"}, // not an option of this command
+		{"-listen :8443", "\"listen\" is a command"},
+		{"-host", "\"host\" is a command"},
+		{"-nonsense", "unknown shorthand flag"},
 		{"-v", "unknown shorthand flag"},
 		// combinations that would do nothing or contradict each other
 		{"example.com 443 --compact", "--compact only changes"},
