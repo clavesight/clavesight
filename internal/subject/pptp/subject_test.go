@@ -22,8 +22,8 @@ func TestJudge(t *testing.T) {
 	found := &netreport.Server{PPTP: &pptpreport.Report{ServerDetected: true, Primitives: pptpreport.AllPrimitives()}}
 	verdicts := p.JudgeServer(found).Of("pptp")
 	verdict := verdicts.Of(pptpreport.PartPPTP, pptpreport.ItemPPTP)
-	if verdict.Classification != policy.NonCompliant || !strings.Contains(verdict.Reason, "RC4") {
-		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason)
+	if verdict.Classification != policy.NonCompliant || !strings.Contains(verdict.Reason(), "RC4") {
+		t.Errorf("classification = %q (%q)", verdict.Classification, verdict.Reason())
 	}
 	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "VPN protocol: PPTP (PPTP: ") {
 		t.Errorf("non-compliant = %v", verdicts.NonCompliant)

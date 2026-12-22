@@ -79,8 +79,8 @@ func TestLinkedCounts(t *testing.T) {
 			t.Errorf("part %d: %q, want %q", i, parts[i].Use, want)
 		}
 	}
-	if parts[1].UsedBy != "_ssl.so, backup" {
-		t.Errorf("linked by: %q", parts[1].UsedBy)
+	if parts[1].UsedBy() != "_ssl.so, backup" {
+		t.Errorf("linked by: %q", parts[1].UsedBy())
 	}
 	// 1.1 is needed, so it counts; 1.0.2 is not.
 	if got := readiness.Overall(plain(parts), "TLS", true); got != hostreport.ReadyPartly {
@@ -132,8 +132,8 @@ func TestUDPListeningCounts(t *testing.T) {
 		{Program: "/usr/lib/ipsec/charon", UDPPorts: []int{500, 4500}},
 		{Program: "/usr/lib/ipsec/pluto"}, // running, but nothing received on
 	}})
-	if parts[0].Use != hostreport.UseListening || parts[0].UsedBy != "charon; listening on UDP 500, 4500" {
-		t.Errorf("charon: %q, %q", parts[0].Use, parts[0].UsedBy)
+	if parts[0].Use != hostreport.UseListening || parts[0].UsedBy() != "charon; listening on UDP 500, 4500" {
+		t.Errorf("charon: %q, %q", parts[0].Use, parts[0].UsedBy())
 	}
 	if parts[1].Use != hostreport.UseRunning {
 		t.Errorf("pluto: %q", parts[1].Use)

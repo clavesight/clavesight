@@ -139,12 +139,12 @@ func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 				part.Path, part.In = "/"+inside, ""
 				// Within its image it is not "bundled": it may well be the
 				// image's own system library.
-				part.What = strings.TrimSuffix(part.What, hostreport.BundledMark)
+				part.Bundled = false
 				own = append(own, part)
 			}
 		}
 		// A container with no TLS or SSH files of its own says nothing.
-		if len(own) == 0 && strings.HasSuffix(image.Name, "(its own files)") {
+		if len(own) == 0 && image.Container {
 			continue
 		}
 		result = append(result, hostreport.ImageReadiness{Name: image.Name, Parts: own,

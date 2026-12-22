@@ -830,6 +830,10 @@
     "hostreport.ContainerImage": {
       "description": "A container image's files.",
       "properties": {
+        "container": {
+          "description": "True for a container's own files, over those of its image.",
+          "type": "boolean"
+        },
         "hidden": {
           "description": "Files in these layers that a container cannot see.",
           "items": {
@@ -850,6 +854,7 @@
         }
       },
       "required": [
+        "container",
         "hidden",
         "layers",
         "name"

@@ -146,7 +146,7 @@ type Drawing interface {
 	// names and "no post-quantum key exchange", and ClassCell a cell of a
 	// classification with the given reasons: for a cell that joins the
 	// reasons of two verdicts.
-	ExtraReasons(reason string) string
+	ExtraReasons(v judgement.Verdict) string
 	ClassCell(classification, reasons string) string
 
 	// AnswerText turns a readiness answer into words. YesNo writes a true

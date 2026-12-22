@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -21,17 +20,17 @@ var containerStorage = []string{"/var/lib/docker/", "/var/lib/containers/", "/va
 	"/var/lib/lxc/", "/var/lib/lxd/", "/var/snap/", `\programdata\docker\`,
 	"/var/lib/incus/", "/run/clavesight-mount-", "/.local/share/containers/", "/var/lib/rancher/", "/.local/share/docker/"}
 
-// ApplyUse sets each part's Use and UsedBy, and returns the parts with one
+// ApplyUse sets each part's Use and the programs using it, and returns the parts with one
 // added for each old library copy still running. Where the programs were
 // not read, nothing is marked.
 func ApplyUse(subjects subject.Set, report *hostreport.Report, parts []subject.StackPart) []hostreport.PQPart {
 	if report.Running == nil {
 		return reportParts(parts)
 	}
-	users := map[string]*Usage{}
+	users := map[string]hostreport.FileUse{}
 	if report.ReadinessFacts != nil {
 		for _, file := range report.ReadinessFacts.Files {
-			users[file.Path] = usageOf(file.Programs, file.Ports, file.UDPPorts)
+			users[file.Path] = file
 		}
 	}
 	for i := range parts {
@@ -39,14 +38,17 @@ func ApplyUse(subjects subject.Set, report *hostreport.Report, parts []subject.S
 		if part.File == "" {
 			continue
 		}
-		total := users[part.File]
+		total, used := users[part.File]
 		switch {
-		case total != nil && total.listening():
-			part.Use, part.UsedBy = hostreport.UseListening, total.describe()
-		case total != nil:
-			part.Use, part.UsedBy = hostreport.UseRunning, total.describe()
+		case used && total.Listening():
+			part.Use = hostreport.UseListening
+			part.SetUsers(total)
+		case used:
+			part.Use = hostreport.UseRunning
+			part.SetUsers(total)
 		case len(linkedBy(report, part.File)) > 0:
-			part.Use, part.UsedBy = hostreport.UseLinked, describeNames(linkedBy(report, part.File))
+			part.Use = hostreport.UseLinked
+			part.Programs = namesOf(linkedBy(report, part.File))
 		default:
 			lower := strings.ToLower(part.File)
 			if !slices.ContainsFunc(containerStorage, func(folder string) bool { return strings.Contains(lower, folder) }) {
@@ -71,11 +73,13 @@ func replacedParts(subjects subject.Set, replaced []hostreport.ReplacedLibrary) 
 			if !known {
 				continue
 			}
-			u := usageOf(was.Programs, was.Ports, was.UDPPorts)
 			part := hostreport.PQPart{Protocol: protocol, What: "old copy of " + name + " still running", Path: was.Path,
 				PostQuantum: hostreport.ReadyUnknown, Why: "replaced on disk, and the running copy could not be read, so not checked: restart the programs using it",
-				Use: hostreport.UseRunning, UsedBy: u.describe()}
+				Use: hostreport.UseRunning, Name: name}
+			use := hostreport.FileUse{Programs: was.Programs, Ports: was.Ports, UDPPorts: was.UDPPorts, ProgramPorts: was.ProgramPorts}
+			part.SetUsers(use)
 			if was.Name != "" && (was.Version != "" || hostreport.JudgedByFile[was.Name]) {
+				part.Name, part.Version = was.Name, was.Version
 				part.What = "old " + hostreport.VersionText(was.Name, was.Version) + " still running"
 				if slices.Contains(was.Capabilities, "ML-KEM") {
 					part.Ready("the running copy (read from the programs' memory) supports ML-KEM, but its file was replaced: restart the programs using it")
@@ -84,7 +88,7 @@ func replacedParts(subjects subject.Set, replaced []hostreport.ReplacedLibrary) 
 					part.NotReadyBySettings("the running copy (read from the programs' memory) has no ML-KEM, and its file was replaced: restart the programs using it so they use the one on disk")
 				}
 			}
-			if u.listening() {
+			if use.Listening() {
 				part.Use = hostreport.UseListening
 			}
 			old = append(old, part)
@@ -105,28 +109,18 @@ func linkedBy(report *hostreport.Report, path string) []string {
 	return nil
 }
 
-// describeNames is, for example, "curl, wget and 40 more": the names of
-// the first few files.
-func describeNames(paths []string) string {
-	u := NewUsage()
+// namesOf is the names of the programs in these files, in order.
+func namesOf(paths []string) []string {
+	names := map[string]bool{}
 	for _, path := range paths {
-		u.programs[filepath.Base(path)] = true
+		names[filepath.Base(path)] = true
 	}
-	return u.describe()
+	return sortedNames(names)
 }
 
 // NewUsage is a file nobody has been seen using yet.
 func NewUsage() *Usage {
 	return &Usage{programs: map[string]bool{}, ports: map[int]bool{}, udp: map[int]bool{}, own: map[string]*Usage{}}
-}
-
-// usageOf is the use recorded in a report.
-func usageOf(programs []string, ports, udp []int) *Usage {
-	u := NewUsage()
-	for _, program := range programs {
-		u.Add(program, ports, udp)
-	}
-	return u
 }
 
 // Usage collects who uses one file.
@@ -165,10 +159,6 @@ func (u *Usage) AddPorts(ports, udp []int) {
 	}
 }
 
-// listening says whether a program using the file accepts connections or
-// packets from other machines, over TCP or UDP.
-func (u *Usage) listening() bool { return len(u.ports) > 0 || len(u.udp) > 0 }
-
 func (u *Usage) Merge(other *Usage) {
 	for program := range other.programs {
 		u.programs[program] = true
@@ -185,40 +175,6 @@ func (u *Usage) Merge(other *Usage) {
 		}
 		u.own[program].Merge(own)
 	}
-}
-
-// describe is, for example, "nginx, postfix; listening on 25, 443", or
-// "charon; listening on UDP 500, 4500" (and "on 443 and on UDP 443" for both).
-func (u *Usage) describe() string {
-	names := sortedNames(u.programs)
-	if len(names) > 5 {
-		names = append(names[:5], "and "+strconv.Itoa(len(names)-5)+" more")
-	}
-	text := strings.Join(names, ", ")
-	where := []string{}
-	if list := portList(u.ports); list != "" {
-		where = append(where, list)
-	}
-	if list := portList(u.udp); list != "" {
-		where = append(where, "UDP "+list)
-	}
-	if len(where) > 0 {
-		text += "; listening on " + strings.Join(where, " and on ")
-	}
-	return text
-}
-
-// portList is the ports in order, "25, 443", the first eight if there are
-// more. It is "" for none.
-func portList(set map[int]bool) string {
-	list := []string{}
-	for _, port := range sortedPorts(set) {
-		list = append(list, strconv.Itoa(port))
-	}
-	if len(list) > 8 {
-		list = append(list[:8], "...")
-	}
-	return strings.Join(list, ", ")
 }
 
 func sortedPorts(set map[int]bool) []int {

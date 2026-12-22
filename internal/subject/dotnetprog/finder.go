@@ -117,7 +117,7 @@ func (Finder) StackKind() string { return hostreport.KindProgram }
 func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, d := range report.DotNetPrograms {
-		parts = append(parts, subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: ".NET Framework program " + filepath.Base(d.Path),
+		parts = append(parts, subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework program", What: ".NET Framework program " + filepath.Base(d.Path),
 			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why, BySettings: true}, File: d.Path})
 	}
 	return parts

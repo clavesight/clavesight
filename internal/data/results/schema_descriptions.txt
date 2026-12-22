@@ -461,6 +461,7 @@ udp_ports: The UDP ports it receives on.
 == hostreport.ContainerImage: A container image's files.
 name: The image or container.
 layers: Its layer folders, bottom first.
+container: True for a container's own files, over those of its image.
 hidden: Files in these layers that a container cannot see.
 
 == hostreport.RunningPrograms: The visibility of running programs.

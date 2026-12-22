@@ -42,8 +42,22 @@ func (r *PQReadiness) Answer(id string) string { return r.Answers.Of(id) }
 // exchange.
 type PQPart struct {
 	Protocol string `json:"protocol"` // the id of the answer it counts towards: AnswerTLS and the others
-	What     string `json:"what"`     // for example "OpenSSL 3.5.9"
-	Path     string `json:"path,omitempty"`
+
+	// Name and Version are the software the part is ("OpenSSL", "3.5.9"),
+	// for code and programs to go by. Name is a fixed word for each kind of
+	// software; both are "" for a part that is no software (a certificate).
+	Name    string `json:"name"`
+	Version string `json:"version"`
+
+	// What describes the part for people, and may say more than the name:
+	// "Go program restic (go1.26.4)". Nothing should be worked out from it.
+	What string `json:"what"`
+
+	// Bundled says that this copy of a library came with other software,
+	// such as Firefox's own NSS, and is not the system's (see Title).
+	Bundled bool `json:"bundled"`
+
+	Path string `json:"path,omitempty"`
 	// OtherNames is how many further names the file at Path has.
 	OtherNames  int    `json:"other_names"`
 	PostQuantum string `json:"post_quantum"` // ReadyYes, ReadyNo or ReadyUnknown
@@ -56,10 +70,16 @@ type PQPart struct {
 	BySettings bool `json:"-"`
 
 	// Use says whether it was in use during the scan (UseListening,
-	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told),
-	// and UsedBy by which programs (inuse.go).
-	Use    string `json:"use,omitempty"`
-	UsedBy string `json:"used_by,omitempty"`
+	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told).
+	Use string `json:"use,omitempty"`
+
+	// Programs are all the programs that use it, and Ports and UDPPorts what
+	// they listen on; ProgramPorts says which program listens on which, if
+	// the scan could tell. UsedBy says it for people.
+	Programs     []string       `json:"programs"`
+	Ports        []int          `json:"ports"`
+	UDPPorts     []int          `json:"udp_ports"`
+	ProgramPorts []ProgramPorts `json:"program_ports"`
 
 	// In is the container or image the file is in, if any.
 	In string `json:"in,omitempty"`
@@ -69,6 +89,13 @@ type PQPart struct {
 	// A library, and any part saved before kinds existed, has none.
 	Kind string `json:"kind,omitempty"`
 }
+
+// The names of the software that other checks look for among the parts
+// (PQPart.Name).
+const (
+	NameJava     = "Java"
+	NameSChannel = "Windows SChannel"
+)
 
 // The kinds of part. A library (OpenSSL, GnuTLS, SChannel, libssh) is the
 // empty kind.
@@ -115,11 +142,24 @@ func VersionText(name, version string) string {
 	return name + " " + version
 }
 
-// BundledMark (used by the libraries' readiness parts, and left off a part inside a container image) goes after the name of a library found by the disk search
-// ("NSS 3.125.1 (bundled copy)"): a copy that came with other software,
-// such as Firefox's own NSS, not the system's. It is part of the name, not
-// of the reason, since it says which copy this is, whatever the answer.
-const BundledMark = " (bundled copy)"
+// bundledMark goes after the name of a library that came with other software
+// ("NSS 3.125.1 (bundled copy)"). It is part of the name, not of the reason,
+// since it says which copy this is, whatever the answer.
+const bundledMark = " (bundled copy)"
+
+// Title is the part as the readable reports name it.
+func (p PQPart) Title() string {
+	if p.Bundled {
+		return p.What + bundledMark
+	}
+	return p.What
+}
+
+// SoftwarePart starts a part for a piece of software, described by its name
+// and version.
+func SoftwarePart(answer, name, version string) PQPart {
+	return PQPart{Protocol: answer, Name: name, Version: version, What: VersionText(name, version)}
+}
 
 // JudgedByFile are the libraries whose post-quantum answer comes from what
 // the file holds, so they need no version for it.

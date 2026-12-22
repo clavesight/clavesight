@@ -355,10 +355,10 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 		if server.Unreadable != "" {
 			return nil, false
 		}
-		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
+		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, Name: "OpenSSH server", Version: version, What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
 		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
-			part.What = hostreport.VersionText("Windows OpenSSH server", version)
+			part.Name, part.What = "Windows OpenSSH server", hostreport.VersionText("Windows OpenSSH server", version)
 			part.PostQuantum, part.Why = windowsKexAnswer(server.KexSetting, version)
 		}
 		if server.KexSetIn != "" {
@@ -377,7 +377,7 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) {
 	switch {
 	case report.CryptoPolicy != nil && len(report.CryptoPolicy.SSHServerKeyExchange) > 0 && (report.PackageManager == "" || hasPackage(report, "openssh-server")):
-		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
+		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: "OpenSSH server", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
 		allowed, why := policyAllowsKex(report.CryptoPolicy)
 		why += " (`sshd_config` not read)"
 		if allowed {
@@ -392,7 +392,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 				continue
 			}
 			version := upstreamOf(p.Version)
-			part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, What: "OpenSSH server " + version + " (package " + p.Name + ")"}
+			part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: "OpenSSH server", Version: version, What: "OpenSSH server " + version + " (package " + p.Name + ")"}
 			if !vercmp.Readable(version) {
 				part.NotKnown("`sshd_config` not read, and the package's version is not known")
 			} else if vercmp.AtLeast(version, 9, 0) {

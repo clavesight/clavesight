@@ -141,9 +141,9 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 			}
 		}
 		for _, part := range hostreport.GroupParts(shown) {
-			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.What, part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
+			rows = append(rows, softwareRow{part.PostQuantum, stackGroupOf(part.PQPart), []string{part.Title(), part.Protocol, answerText(part.PostQuantum), capitalReason(part.Why),
 				classification(part.Path), usedByText(text, report, part.PQPart), placeText(text, part) + markIf(notFromPackage[part.Path])},
-				subject.RowKey(part.What, part.Path)})
+				subject.RowKey(part.Title(), part.Path)})
 		}
 	}
 
@@ -199,7 +199,7 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		if listed, ok := finder.(subject.Listed); ok {
 			for _, other := range listed.Others(report, counted) {
 				found := v.Of(other.Part, other.Item)
-				verdict := policyColumn(found.Classification, found.Reason, nil)
+				verdict := policyColumn(found, nil)
 				if verdict == "" {
 					verdict = notAssessed("")
 				}
@@ -488,7 +488,7 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 	// ours to change.
 	switch part.Use {
 	case hostreport.UseLinked:
-		return capitalise(running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, report, part))
+		return capitalise(running.NoUser() + hostreport.LinkedPhrase + linkedByText(text, part))
 	case hostreport.UseNotSeen:
 		if !isLibraryPart(part) {
 			return capitalise(running.Idle()) // a program, a folder or settings
@@ -498,53 +498,34 @@ func usedByText(text *document, report *hostreport.Report, part hostreport.PQPar
 		}
 		return capitalise(running.NoUser() + hostreport.PartlySearchedPhrase)
 	}
-	return runningByText(text, report, part)
+	return runningByText(text, part)
 }
 
 // runningByText is the IN USE BY cell of a part that programs were running.
-// The part's own UsedBy is cut short ("nginx, sshd and 21 more; listening on
-// 25, 443, 993, ..."); a web page names a long list of programs, and a long
-// list of ports, in full, each behind a button. Other formats keep the
-// short form.
-func runningByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
-	if !text.html || part.UsedBy == "" {
-		return part.UsedBy
+// PQPart.UsedBy is cut short ("nginx, sshd and 21 more; listening on 25,
+// 443, 993, ..."); a web page names a long list of programs, and a long list
+// of ports, in full, each behind a button. Other formats keep the short form.
+func runningByText(text *document, part hostreport.PQPart) string {
+	if !text.html || len(part.Programs) == 0 {
+		return part.UsedBy()
 	}
-	var use hostreport.FileUse
-	if facts := report.ReadinessFacts; facts != nil {
-		for _, file := range facts.Files {
-			if file.Path == part.Path {
-				use = file
-			}
-		}
+	names := part.Programs
+	if len(part.ProgramPorts) > 0 {
+		return programsWithPorts(text, names, part.ProgramPorts)
 	}
-	if running := report.Running; running != nil && len(use.Programs) == 0 {
-		for _, library := range running.Replaced {
-			if library.Path == part.Path {
-				use = hostreport.FileUse{Path: library.Path, Programs: library.Programs, Ports: library.Ports, UDPPorts: library.UDPPorts, ProgramPorts: library.ProgramPorts}
-			}
-		}
-	}
-	names := uniqueSorted(use.Programs)
-	if len(use.ProgramPorts) > 0 {
-		return programsWithPorts(text, names, use.ProgramPorts)
-	}
-	programs, ports, hasPorts := strings.Cut(part.UsedBy, "; listening on ")
-	items := portItems(use)
+	items := portItems(part.Ports, part.UDPPorts)
 	// A long list of each is one button with both lists in it.
-	if len(names) > popupMin && len(items) > maxPorts && hasPorts {
+	if len(names) > popupMin && len(items) > hostreport.MaxPorts {
 		both := append([]string{popupHead + "Programs:"}, names...)
 		both = append(both, popupHead+"Listening on:")
 		both = append(both, items...)
 		return popupList(text, wording.Count(len(names), "program")+", "+wording.Count(len(items), "port"), both, true, "")
 	}
-	if list := popupList(text, wording.Count(len(names), "program"), names, false, ""); list != "" {
-		programs = list
-	}
-	if !hasPorts {
+	programs := popupList(text, wording.Count(len(names), "program"), names, false, part.UsedByPrograms())
+	if len(items) == 0 {
 		return programs
 	}
-	return programs + "; listening on " + portsText(text, items, ports)
+	return programs + "; listening on " + portsText(text, items, part.ListeningOn())
 }
 
 // programsWithPorts is the IN USE BY cell when the scan recorded which
@@ -555,7 +536,7 @@ func programsWithPorts(text *document, names []string, listening []hostreport.Pr
 	ports := map[string]string{}
 	count := 0
 	for _, own := range listening {
-		items := portItems(hostreport.FileUse{Ports: own.Ports, UDPPorts: own.UDPPorts})
+		items := portItems(own.Ports, own.UDPPorts)
 		count += len(items)
 		ports[own.Program] = " (" + strings.Join(items, ", ") + ")"
 	}
@@ -564,20 +545,17 @@ func programsWithPorts(text *document, names []string, listening []hostreport.Pr
 		items = append(items, name+ports[name])
 	}
 	plain := strings.Join(items, ", ")
-	return popupList(text, wording.Count(len(names), "program"), items, count > maxPorts, plain)
+	return popupList(text, wording.Count(len(names), "program"), items, count > hostreport.MaxPorts, plain)
 }
-
-// maxPorts is how many ports the saved text gives before "...".
-const maxPorts = 8
 
 // portItems are the ports a program listens on, the TCP ports in order and
 // then the UDP ones ("UDP 500").
-func portItems(use hostreport.FileUse) []string {
+func portItems(tcp, udp []int) []string {
 	items := []string{}
-	for _, port := range sortedInts(use.Ports) {
+	for _, port := range sortedInts(tcp) {
 		items = append(items, strconv.Itoa(port))
 	}
-	for _, port := range sortedInts(use.UDPPorts) {
+	for _, port := range sortedInts(udp) {
 		items = append(items, "UDP "+strconv.Itoa(port))
 	}
 	return items
@@ -587,7 +565,7 @@ func portItems(use hostreport.FileUse) []string {
 // first eight, then "..."; if there are more a web page has all of them
 // behind a button.
 func portsText(text *document, items []string, saved string) string {
-	if len(items) <= maxPorts {
+	if len(items) <= hostreport.MaxPorts {
 		return saved
 	}
 	return popupList(text, wording.Count(len(items), "port"), items, false, saved)
@@ -607,25 +585,10 @@ func uniqueSorted(names []string) []string {
 	return slices.Compact(unique)
 }
 
-// linkedByText names the installed software that needs a library. The
-// part's own UsedBy has only the first few ("curl, wget and 40 more"); a
-// web page shows those with a button that opens every name.
-func linkedByText(text *document, report *hostreport.Report, part hostreport.PQPart) string {
-	names := []string{}
-	for _, library := range report.Libraries {
-		if library.Path != part.Path {
-			continue
-		}
-		seen := map[string]bool{}
-		for _, path := range library.LinkedBy {
-			if name := filepath.Base(path); !seen[name] {
-				seen[name] = true
-				names = append(names, name)
-			}
-		}
-	}
-	sort.Strings(names)
-	return popupList(text, wording.Count(len(names), "program"), names, false, part.UsedBy)
+// linkedByText names the installed software that needs a library. A web page
+// shows a long list as a button that opens every name.
+func linkedByText(text *document, part hostreport.PQPart) string {
+	return popupList(text, wording.Count(len(part.Programs), "program"), part.Programs, false, part.UsedBy())
 }
 
 // isLibraryPart says whether a part is a library file, which programs can

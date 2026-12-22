@@ -101,7 +101,7 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 	fips := report.FIPSMode.IsYes()
 	parts := []subject.StackPart{}
 	for _, program := range report.VPNSoftware {
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: readinessProtocol, Path: program.Program,
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: readinessProtocol, Path: program.Program, Name: program.Name, Version: program.Version,
 			What: hostreport.VersionText(program.Name, program.Version)}, File: program.Program}
 		switch {
 		case program.Version == "":

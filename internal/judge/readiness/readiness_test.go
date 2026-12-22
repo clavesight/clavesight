@@ -14,7 +14,7 @@ import (
 func answers(r *hostreport.PQReadiness) string {
 	list := []string{}
 	for _, part := range r.Parts {
-		list = append(list, part.What+"="+part.PostQuantum)
+		list = append(list, part.Title()+"="+part.PostQuantum)
 	}
 	return strings.Join(list, "; ")
 }
@@ -216,7 +216,7 @@ func TestBuiltInNames(t *testing.T) {
 	report.PQReadiness = Assess(list.All(), report)
 	got := []string{}
 	for _, part := range report.PQReadiness.Parts {
-		got = append(got, part.What+" | "+part.Why)
+		got = append(got, part.Title()+" | "+part.Why)
 	}
 	want := []string{
 		"OpenSSL 3.0.16 in server (Node.js) | no ML-KEM before OpenSSL 3.5",

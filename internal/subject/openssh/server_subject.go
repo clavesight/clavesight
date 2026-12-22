@@ -257,8 +257,6 @@ func judgeAuthorizedKeys(a *hostreport.AuthorizedKeys, c subject.Classifier, f s
 // isPoorKey says whether a key's verdict rejects it for a reason other
 // than being quantum-vulnerable: a reason of the policy's own ("RSA key
 // too small", "deprecated"), or a kind of key the policy does not know.
-// The reasons of the primitives are joined as "RSA: quantum-vulnerable;
-// RSA-1024: RSA key too small".
 func isPoorKey(verdict judgement.Verdict) bool {
 	switch verdict.Classification {
 	case unclassified:
@@ -267,15 +265,7 @@ func isPoorKey(verdict judgement.Verdict) bool {
 	default:
 		return false
 	}
-	for _, part := range strings.Split(verdict.Reason, "; ") {
-		if _, text, found := strings.Cut(part, ": "); found {
-			part = text
-		}
-		if part != quantumReason {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(verdict.Reasons, func(reason judgement.Reason) bool { return reason.Text != quantumReason })
 }
 
 // Draw shows each server's key exchange setting, host keys, trusted

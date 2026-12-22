@@ -150,7 +150,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	}
 	if len(counted) > 0 {
 		f.NoteItem(fmt.Sprintf("%d trusted root CAs from the distribution in %s", len(counted), strings.Join(countedStores, ", ")),
-			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.RootKeyReason})
+			judgement.Because(judgement.NonCompliant, judgement.RootKeyReason))
 	}
 }
 

@@ -352,7 +352,7 @@ func certificateParts(certificates []hostreport.MachineCertificate) []hostreport
 			for _, s := range c.UsedBy {
 				names = append(names, s.Service)
 			}
-			part.UsedBy = strings.Join(slices.Compact(sortedCopy(names)), ", ")
+			part.Programs = slices.Compact(sortedCopy(names))
 			part.Use = bestUse(c.UsedBy)
 		}
 		parts = append(parts, part)

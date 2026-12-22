@@ -354,7 +354,7 @@ func TestInUseByStartsWithACapital(t *testing.T) {
 	}{
 		{hostreport.PQPart{Use: hostreport.UseNotSeen, Path: "/usr/bin/prog", What: "Go program prog"}, "Not running"},
 		{hostreport.PQPart{Use: hostreport.UseNotSeen, Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "No running program uses it, and no installed software was found that links to it"},
-		{hostreport.PQPart{Use: hostreport.UseRunning, UsedBy: "nginx, sshd", Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "nginx, sshd"},
+		{hostreport.PQPart{Use: hostreport.UseRunning, Programs: []string{"nginx", "sshd"}, Path: "/usr/lib/libssl.so.3", What: "OpenSSL 3.0.7"}, "nginx, sshd"},
 	} {
 		if got := usedByText(&document{}, report, c.part); got != c.want {
 			t.Errorf("IN USE BY = %q, want %q", got, c.want)

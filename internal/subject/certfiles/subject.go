@@ -147,7 +147,7 @@ func noteQuantumRoots(roots []quantumRoot, where string, f subject.HostFindings)
 	switch {
 	case len(distinct) > 1:
 		f.NoteItem(fmt.Sprintf("%d root CA certificates %s", len(distinct), where),
-			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.RootKeyReason})
+			judgement.Because(judgement.NonCompliant, judgement.RootKeyReason))
 	case len(roots) > 0:
 		for _, root := range roots {
 			f.NoteAbout(root.item, root.problem, root.verdict)
@@ -304,7 +304,7 @@ func verdictCell(c hostreport.CertificateFile, v *judgement.Report, d subject.Dr
 	signature := v.Of(hostreport.PartCertificateFileSig, c.SHA256Fingerprint)
 	if c.SelfSigned || signature.Classification == "" || signature.Classification == key.Classification {
 		reasons := []string{}
-		for _, reason := range []string{d.ExtraReasons(key.Reason), d.ExtraReasons(signature.Reason)} {
+		for _, reason := range []string{d.ExtraReasons(key), d.ExtraReasons(signature)} {
 			if reason != "" && !strings.Contains(strings.Join(reasons, "; "), reason) {
 				reasons = append(reasons, reason)
 			}
@@ -314,8 +314,8 @@ func verdictCell(c hostreport.CertificateFile, v *judgement.Report, d subject.Dr
 		}
 		return d.ClassCell(key.Classification, strings.Join(reasons, "; "))
 	}
-	return "key " + d.ClassCell(key.Classification, d.ExtraReasons(key.Reason)) +
-		"; signature " + d.ClassCell(signature.Classification, d.ExtraReasons(signature.Reason))
+	return "key " + d.ClassCell(key.Classification, d.ExtraReasons(key)) +
+		"; signature " + d.ClassCell(signature.Classification, d.ExtraReasons(signature))
 }
 
 // drawKeyFiles lists the private key files found.

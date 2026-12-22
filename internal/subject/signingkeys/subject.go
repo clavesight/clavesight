@@ -162,7 +162,7 @@ func noteHeldKeys(manager string, keys []heldKey, f subject.HostFindings) {
 	}
 	if len(distinct) > 1 {
 		f.NoteItem(fmt.Sprintf("%d package-signing keys (%s)", len(distinct), manager),
-			judgement.Verdict{Classification: judgement.NonCompliant, Reason: judgement.PublisherKeyReason})
+			judgement.Because(judgement.NonCompliant, judgement.PublisherKeyReason))
 		return
 	}
 	for _, key := range keys {

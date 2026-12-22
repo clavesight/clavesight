@@ -66,7 +66,7 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 func diskParts(d *hostreport.DiskEncryption) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, v := range d.Volumes {
-		part := hostreport.PQPart{Protocol: hostreport.AnswerDisk, What: v.Format + " volume", Path: v.Device, PostQuantum: hostreport.ReadyYes}
+		part := hostreport.PQPart{Protocol: hostreport.AnswerDisk, Name: v.Format, What: v.Format + " volume", Path: v.Device, PostQuantum: hostreport.ReadyYes}
 		if v.MappedAs != "" {
 			part.What += " " + v.MappedAs
 		}

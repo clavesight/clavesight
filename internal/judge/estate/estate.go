@@ -348,7 +348,7 @@ func imageItems(record results.Record) []Item {
 			Reasons: []string{}, Checked: record.SavedAt}
 		for _, part := range hostreport.GroupParts(image.Parts) {
 			if item.Answer == Yes || part.PostQuantum != Yes {
-				item.Reasons = append(item.Reasons, part.Protocol+": "+part.What+": "+part.Why+" ("+part.Path+")"+part.Copies())
+				item.Reasons = append(item.Reasons, part.Protocol+": "+part.Title()+": "+part.Why+" ("+part.Path+")"+part.Copies())
 			}
 		}
 		items = append(items, item)
@@ -404,7 +404,7 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 			continue // listed on their own, for information
 		}
 		if (item.Answer == Yes && !beside[part.Protocol]) || part.PostQuantum != Yes {
-			reason := part.Protocol + ": " + part.What + ": " + part.Why
+			reason := part.Protocol + ": " + part.Title() + ": " + part.Why
 			if part.Path != "" {
 				reason += " (" + part.Path + ")" + part.Copies()
 			}
@@ -413,9 +413,9 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 			}
 			switch part.Use {
 			case hostreport.UseListening, hostreport.UseRunning:
-				reason += " [in use: " + part.UsedBy + "]"
+				reason += " [in use: " + part.UsedBy() + "]"
 			case hostreport.UseLinked:
-				reason += " [" + record.Host.Running.NoUser() + hostreport.LinkedPhrase + part.UsedBy + "]"
+				reason += " [" + record.Host.Running.NoUser() + hostreport.LinkedPhrase + part.UsedBy() + "]"
 			case hostreport.UseNotSeen:
 				reason += " [on disk, " + record.Host.Running.Idle() + "]"
 			}
@@ -428,15 +428,15 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 // certificateLine is one machine certificate as a line: what it is, the
 // answer for its key and chain, and the service using it.
 func certificateLine(part hostreport.PQPart) string {
-	line := part.What + ": " + part.PostQuantum + " (" + part.Why + ")"
+	line := part.Title() + ": " + part.PostQuantum + " (" + part.Why + ")"
 	switch part.Use {
 	case hostreport.UseListening, hostreport.UseRunning:
-		line += " [used by " + part.UsedBy + ", running]"
+		line += " [used by " + part.UsedBy() + ", running]"
 	case hostreport.UseNotSeen:
-		line += " [named by " + part.UsedBy + ", not running]"
+		line += " [named by " + part.UsedBy() + ", not running]"
 	default:
-		if part.UsedBy != "" {
-			line += " [named by " + part.UsedBy + "]"
+		if part.UsedBy() != "" {
+			line += " [named by " + part.UsedBy() + "]"
 		}
 	}
 	return line

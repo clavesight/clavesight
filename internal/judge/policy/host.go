@@ -42,7 +42,10 @@ type findingItem struct {
 	problems []findingProblem
 }
 
-type findingProblem struct{ what, reason string }
+type findingProblem struct {
+	what    string
+	verdict Verdict
+}
 
 // judge records a verdict in the judgement, by the part and item it is
 // about (see package judgement).
@@ -59,19 +62,17 @@ func (f *hostFindings) note(item string, verdict Verdict) {
 // noteAbout records a verdict on one thing about an item (a setting it
 // allows), if it needs attention. An empty problem means the item itself.
 func (f *hostFindings) noteAbout(item, problem string, verdict Verdict) {
-	if strings.Contains(verdict.Reason, QuantumReason) {
-		f.quantum = true
-	}
+	f.quantum = f.quantum || saysQuantum(verdict)
 	switch verdict.Classification {
 	case NonCompliant:
-		f.nonCompliant.add(item, problem, verdict.Reason)
+		f.nonCompliant.add(item, problem, verdict)
 	case Unclassified:
-		f.notCovered.add(item, problem, verdict.Reason)
+		f.notCovered.add(item, problem, verdict)
 	}
 }
 
 // add puts a problem under its item, starting the item if it is new.
-func (list *itemList) add(item, problem, reason string) {
+func (list *itemList) add(item, problem string, verdict Verdict) {
 	if list.at == nil {
 		list.at = map[string]*findingItem{}
 	}
@@ -82,10 +83,10 @@ func (list *itemList) add(item, problem, reason string) {
 		list.items = append(list.items, entry)
 	}
 	if problem == "" {
-		entry.reason = reason
+		entry.reason = verdict.Reason()
 		return
 	}
-	entry.problems = append(entry.problems, findingProblem{problem, reason})
+	entry.problems = append(entry.problems, findingProblem{problem, verdict})
 }
 
 // lines writes each item as one line: the item, its own reason in brackets,
@@ -106,12 +107,12 @@ func (list *itemList) lines() []string {
 			parts, quantum := []string{}, []string{}
 			for _, problem := range entry.problems {
 				part := strings.TrimPrefix(problem.what, verb)
-				if quantumOnly(problem.reason) {
+				if quantumOnly(problem.verdict) {
 					quantum = append(quantum, part)
 					continue
 				}
-				if problem.reason != "" {
-					part += " (" + problem.reason + ")"
+				if reason := problem.verdict.Reason(); reason != "" {
+					part += " (" + reason + ")"
 				}
 				parts = append(parts, part)
 			}
@@ -127,12 +128,12 @@ func (list *itemList) lines() []string {
 
 // quantumOnly says whether a reason is only "quantum-vulnerable", for one
 // or more primitives ("ECDSA, P-256: quantum-vulnerable").
-func quantumOnly(reason string) bool {
-	if reason == "" {
+func quantumOnly(verdict Verdict) bool {
+	if len(verdict.Reasons) == 0 {
 		return false
 	}
-	for _, part := range strings.Split(reason, "; ") {
-		if !strings.HasSuffix(part, ": "+QuantumReason) {
+	for _, reason := range verdict.Reasons {
+		if reason.Text != QuantumReason {
 			return false
 		}
 	}

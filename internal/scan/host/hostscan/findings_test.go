@@ -39,10 +39,10 @@ func TestClassifyOpenSSH(t *testing.T) {
 	}
 	client := report.SSHClients[0]
 	verdict := report.Verdicts.Of(hostreport.PartOpenSSHClient, client.Path)
-	if verdict.Classification != policy.NonCompliant || verdict.Reason == "" {
-		t.Errorf("OpenSSH client 8.4: got %q (%q), want %q with a reason", verdict.Classification, verdict.Reason, policy.NonCompliant)
+	if verdict.Classification != policy.NonCompliant || verdict.Reason() == "" {
+		t.Errorf("OpenSSH client 8.4: got %q (%q), want %q with a reason", verdict.Classification, verdict.Reason(), policy.NonCompliant)
 	}
-	want := hostreport.OpenSSHClientItem(client) + " (" + verdict.Reason + ")"
+	want := hostreport.OpenSSHClientItem(client) + " (" + verdict.Reason() + ")"
 	if !slices.Contains(report.Verdicts.NonCompliant, want) {
 		t.Errorf("findings %q lack %q", report.Verdicts.NonCompliant, want)
 	}
@@ -67,7 +67,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 		}
 	}
 	old := report.JavaLibraries[1]
-	reason := report.Verdicts.Of(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(old)).Reason
+	reason := report.Verdicts.Of(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(old)).Reason()
 	if item := hostreport.JavaLibraryItem(old) + " (" + reason + ")"; !slices.Contains(report.Verdicts.NonCompliant, item) {
 		t.Errorf("findings %q lack %q", report.Verdicts.NonCompliant, item)
 	}

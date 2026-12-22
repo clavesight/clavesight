@@ -50,7 +50,7 @@ func GroupParts(parts []PQPart) []PartGroup {
 		if part.Protocol == AnswerDisk {
 			file = part.Path
 		}
-		k := key{part.Protocol, part.What, strings.ToLower(file), part.PostQuantum, part.Why, part.Use, part.UsedBy, part.In}
+		k := key{part.Protocol, part.Title(), strings.ToLower(file), part.PostQuantum, part.Why, part.Use, strings.Join(part.Programs, ", ") + "; " + fmt.Sprint(part.Ports, part.UDPPorts), part.In}
 		if i, seen := at[k]; seen && part.Path != "" {
 			groups[i].Others = append(groups[i].Others, part.Path)
 			continue

@@ -144,8 +144,8 @@ func TestCause(t *testing.T) {
 // library that Java has loaded for its PKCS #11 support.
 func TestCauseOfJavaServer(t *testing.T) {
 	parts := []hostreport.PQPart{
-		{Protocol: "TLS", What: "NSS 3.124", Path: "/lib/libnss.so", PostQuantum: hostreport.ReadyYes},
-		{Protocol: "TLS", What: "Java 21.0.13", Path: "/jvm", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
+		{Protocol: "TLS", Name: "NSS", What: "NSS 3.124", Path: "/lib/libnss.so", PostQuantum: hostreport.ReadyYes},
+		{Protocol: "TLS", Name: hostreport.NameJava, What: "Java 21.0.13", Path: "/jvm", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
 	}
 	report := &hostreport.Report{
 		ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{
@@ -173,7 +173,7 @@ func TestCauseOnWindows(t *testing.T) {
 		ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
 			{Port: 443, Programs: []string{windowsKernel}, TLS: accepting("x25519", "X25519")},
 		}}}
-	parts := []hostreport.PQPart{{Protocol: "TLS", What: "Windows SChannel (build 29706)", PostQuantum: hostreport.ReadyYes}}
+	parts := []hostreport.PQPart{{Protocol: "TLS", Name: hostreport.NameSChannel, What: "Windows SChannel (build 29706)", PostQuantum: hostreport.ReadyYes}}
 	got := Subject{}.Conclude(report, parts)
 	if len(got) != 1 || !strings.Contains(got[0].Why, "Windows SChannel (build 29706) can do ML-KEM") {
 		t.Errorf("got %+v", got)

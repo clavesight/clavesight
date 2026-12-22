@@ -148,7 +148,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 			}
 		}
 		found = append(found, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: title(s), PostQuantum: answer.Answer, Why: why,
-			Use: hostreport.UseListening, UsedBy: strings.Join(s.Programs, ", ") + "; listening on " + strconv.Itoa(s.Port),
+			Use: hostreport.UseListening, Programs: s.Programs, Ports: []int{s.Port},
 			Kind: hostreport.KindService})
 	}
 	return found
@@ -169,7 +169,7 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 	}
 	names, ready, notReady, settings := []string{}, 0, 0, 0
 	for _, part := range used {
-		names = append(names, part.What)
+		names = append(names, part.Title())
 		switch part.PostQuantum {
 		case hostreport.ReadyYes:
 			ready++
@@ -202,7 +202,7 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 func javaParts(parts []hostreport.PQPart) []hostreport.PQPart {
 	var java []hostreport.PQPart
 	for _, part := range parts {
-		if strings.HasPrefix(part.What, "Java ") {
+		if part.Name == hostreport.NameJava {
 			java = append(java, part)
 		}
 	}
@@ -244,7 +244,7 @@ func librariesOf(report *hostreport.Report, s hostreport.Service, parts []hostre
 	}
 	if len(found) == 0 && report.Machine.OS == "windows" {
 		for _, part := range parts {
-			if part.Protocol == hostreport.AnswerTLS && strings.HasPrefix(part.What, "Windows SChannel") {
+			if part.Protocol == hostreport.AnswerTLS && part.Name == hostreport.NameSChannel {
 				found = append(found, part)
 			}
 		}

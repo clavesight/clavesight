@@ -66,9 +66,9 @@ func TestClassifyTakesTheWorst(t *testing.T) {
 	}
 	for _, test := range tests {
 		got := p.Classify(ProtocolTLS, "some algorithm", test.primitives)
-		if got.Classification != test.want || !strings.Contains(got.Reason, test.wantReason) {
+		if got.Classification != test.want || !strings.Contains(got.Reason(), test.wantReason) {
 			t.Errorf("Classify(%v) = %q (%q), want %q with reason containing %q",
-				test.primitives, got.Classification, got.Reason, test.want, test.wantReason)
+				test.primitives, got.Classification, got.Reason(), test.want, test.wantReason)
 		}
 	}
 }
@@ -79,7 +79,7 @@ func TestAlgorithmRuleWinsOverPrimitives(t *testing.T) {
 		ProtocolTLS: {"TLS_RSA_WITH_3DES_EDE_CBC_SHA": {Classification: Acceptable, Reason: "temporary exception"}},
 	}
 	got := p.Classify(ProtocolTLS, "TLS_RSA_WITH_3DES_EDE_CBC_SHA", []string{"3DES"})
-	if got.Classification != Acceptable || got.Reason != "temporary exception" {
+	if got.Classification != Acceptable || got.Reason() != "temporary exception" {
 		t.Errorf("got %+v, want the algorithm rule", got)
 	}
 	// The rule is for TLS only.
@@ -139,7 +139,7 @@ func TestNoP256CAPolicy(t *testing.T) {
 	p := classicalPolicy(t, noP256CAPolicy)
 	ecdsaP256 := []string{"ECDSA", "P-256"}
 	if got := p.ClassifyAs(ProtocolTLS, UseCertificateAuthority, "x", ecdsaP256); got.Classification != NonCompliant ||
-		!strings.Contains(got.Reason, "P-256: P-256 certificate authority keys") {
+		!strings.Contains(got.Reason(), "P-256: P-256 certificate authority keys") {
 		t.Errorf("CA key: got %+v, want non-compliant", got)
 	}
 	for _, use := range []string{UseEndEntity, UseKeyExchange, ""} {
@@ -840,8 +840,8 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		t.Errorf("root CA key = %q, want non-compliant", got)
 	}
 	root := p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"ECDSA", "P-384"})
-	if want := judgement.RootKeyReason; !strings.HasSuffix(root.Reason, want) {
-		t.Errorf("root CA key reason = %q, want it to end %q", root.Reason, want)
+	if want := judgement.RootKeyReason; !strings.HasSuffix(root.Reason(), want) {
+		t.Errorf("root CA key reason = %q, want it to end %q", root.Reason(), want)
 	}
 	if got := classify(UseCertificateAuthorityIntermediate, "ECDSA", "P-384"); got != NonCompliant {
 		t.Errorf("intermediate CA key = %q, want non-compliant", got)
@@ -970,7 +970,7 @@ func TestQuantumReasonsAreAlike(t *testing.T) {
 	}
 	got := p.Classify(ProtocolTLS, "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", []string{"ECDHE", "RSA", "AES-128", "GCM", "SHA-256"})
 	want := "ECDHE, RSA: " + QuantumReason
-	if got.Classification != NonCompliant || got.Reason != want {
+	if got.Classification != NonCompliant || got.Reason() != want {
 		t.Errorf("cipher suite = %+v, want reason %q", got, want)
 	}
 }
@@ -1010,7 +1010,7 @@ func TestVersionReasonDoesNotRepeatItsName(t *testing.T) {
 	}}
 	verdicts := judgeTLS(Default(list.All()), report)
 
-	if got := verdicts.Of(tlsreport.PartVersion, "TLS 1.2").Reason; got != "no post-quantum key exchange" {
+	if got := verdicts.Of(tlsreport.PartVersion, "TLS 1.2").Reason(); got != "no post-quantum key exchange" {
 		t.Errorf("reason = %q, want %q", got, "no post-quantum key exchange")
 	}
 	if len(verdicts.NonCompliant) != 1 || !strings.Contains(verdicts.NonCompliant[0], "TLS 1.2 (no post-quantum key exchange)") {
@@ -1097,7 +1097,7 @@ func TestSoftwareSigning(t *testing.T) {
 	for _, c := range cases {
 		got := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, "key", certinfo.KeyPrimitives(c.algorithm, c.bits, c.curve))
 		if got.Classification != c.want {
-			t.Errorf("%s %d %s: got %s (%s), want %s", c.algorithm, c.bits, c.curve, got.Classification, got.Reason, c.want)
+			t.Errorf("%s %d %s: got %s (%s), want %s", c.algorithm, c.bits, c.curve, got.Classification, got.Reason(), c.want)
 		}
 	}
 	// Elsewhere an RSA key is still non-compliant.

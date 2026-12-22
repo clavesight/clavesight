@@ -252,7 +252,8 @@ func (InstallationFinder) StackKind() string { return hostreport.KindRuntime }
 func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, j := range report.Java {
-		part := hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: hostreport.VersionText("Java", j.Version), Path: j.Path}
+		part := hostreport.SoftwarePart(hostreport.AnswerTLS, hostreport.NameJava, j.Version)
+		part.Path = j.Path
 		switch {
 		case slices.Contains(j.Capabilities, CapabilityTLSMLKEM):
 			part.Ready("TLS offers X25519MLKEM768")

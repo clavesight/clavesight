@@ -102,12 +102,12 @@ func withClass(classification string, reason string) string {
 
 // verdictText is classText for a verdict from the policy's judgement.
 func verdictText(verdict judgement.Verdict) string {
-	return classText(verdict.Classification, verdict.Reason)
+	return classText(verdict.Classification, verdict.Reason())
 }
 
 // withVerdict is withClass for a verdict from the policy's judgement.
 func withVerdict(verdict judgement.Verdict) string {
-	return withClass(verdict.Classification, verdict.Reason)
+	return withClass(verdict.Classification, verdict.Reason())
 }
 
 // orNotJudged gives a judgement to read even for a report the policy did
@@ -162,11 +162,12 @@ func notAssessed(reason string) string {
 // rootVerdict is a root key's classification, with the reason only when it
 // needs attention: every sound root key has the same long reason (no
 // post-quantum roots exist yet), which would only repeat.
-func rootVerdict(classification, reason string) string {
+func rootVerdict(v judgement.Verdict) string {
+	classification := v.Classification
 	if classification == policy.Acceptable || classification == policy.Recommended {
 		return classWord(classification)
 	}
-	return classText(classification, extraReasons(reason))
+	return classText(classification, extraReasons(v))
 }
 
 // policyColumn is a row's COMPLIANCE column in the host report: the
@@ -176,11 +177,11 @@ func rootVerdict(classification, reason string) string {
 // "non-compliant (end of life upstream since September 2023); also
 // allows: SHA-1 handshake signatures, RSA keys under 2048 bits". Empty if
 // not classified.
-func policyColumn(classification, reason string, also []string) string {
-	if classification == "" {
+func policyColumn(v judgement.Verdict, also []string) string {
+	if v.Classification == "" {
 		return ""
 	}
-	text := classText(classification, extraReasons(reason))
+	text := classText(v.Classification, extraReasons(v))
 	if len(also) > 0 {
 		text += "; also allows: " + strings.Join(also, ", ")
 	}
@@ -190,14 +191,11 @@ func policyColumn(classification, reason string, also []string) string {
 // extraReasons is a verdict's reason without the names of the policy's
 // rules ("OpenSSL-1.1: ") and without "no post-quantum key exchange", which
 // the REASON column already explains.
-func extraReasons(reason string) string {
+func extraReasons(v judgement.Verdict) string {
 	kept := []string{}
-	for _, part := range strings.Split(reason, "; ") {
-		if _, text, found := strings.Cut(part, ": "); found {
-			part = text
-		}
-		if part != "" && part != policy.NoPostQuantumReason {
-			kept = append(kept, part)
+	for _, reason := range v.Reasons {
+		if reason.Text != policy.NoPostQuantumReason {
+			kept = append(kept, reason.Text)
 		}
 	}
 	return strings.Join(kept, "; ")

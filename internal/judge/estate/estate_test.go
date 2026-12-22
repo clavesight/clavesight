@@ -104,9 +104,9 @@ func TestCertificatesAreInformation(t *testing.T) {
 			Parts: []hostreport.PQPart{
 				{Protocol: "TLS", What: "OpenSSL 3.5", PostQuantum: hostreport.ReadyYes, Why: "has ML-KEM"},
 				{Protocol: "Certificate", What: "web.example (private key: key file)", PostQuantum: hostreport.ReadyNo,
-					Why: "key RSA 2048 classical", Use: hostreport.UseListening, UsedBy: "nginx"},
+					Why: "key RSA 2048 classical", Use: hostreport.UseListening, Programs: []string{"nginx"}},
 				{Protocol: "Certificate", What: "old.example", PostQuantum: hostreport.ReadyNo, Why: "key RSA 2048 classical",
-					Use: hostreport.UseNotSeen, UsedBy: "Apache"},
+					Use: hostreport.UseNotSeen, Programs: []string{"Apache"}},
 			}},
 	}
 	report := Build(list.All(), nil, nil, []results.Record{{Kind: results.KindHost, MachineID: "w", Host: host}}, nil, "results.jsonl")

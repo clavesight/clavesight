@@ -8,6 +8,7 @@ package tls
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
@@ -170,10 +171,14 @@ func certificateName(subject string, dnsNames []string, fingerprint string) stri
 // has the single primitive "TLS-1.2", so "TLS 1.2 (TLS-1.2: no post-quantum
 // key exchange)" would say the same name twice.
 func withoutOwnName(verdict judgement.Verdict, primitives []string) judgement.Verdict {
-	if len(primitives) == 1 {
-		verdict.Reason = strings.TrimPrefix(verdict.Reason, primitives[0]+": ")
+	if len(primitives) != 1 {
+		return verdict
 	}
-	return verdict
+	reasons := slices.Clone(verdict.Reasons)
+	for i := range reasons {
+		reasons[i].Primitives = []string{}
+	}
+	return judgement.Verdict{Classification: verdict.Classification, Reasons: reasons}
 }
 
 // notePreferredClassicalGroup records a finding if the server enforces its

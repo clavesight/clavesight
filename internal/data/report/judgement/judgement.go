@@ -29,24 +29,57 @@ const PublisherKeyReason = "quantum-vulnerable, and only the publisher can repla
 // means the item was not judged.
 type Verdict struct {
 	Classification string
-	Reason         string
+	Reasons        []Reason
+}
+
+// Reason is one reason for a verdict, with the primitives it is given for:
+// {["ECDSA", "P-256"], "quantum-vulnerable"}. Primitives is empty for a
+// reason that is about the whole item.
+type Reason struct {
+	Primitives []string `json:"primitives"`
+	Text       string   `json:"text"`
+}
+
+// String is the reason as people read it: "ECDSA, P-256: quantum-vulnerable".
+func (r Reason) String() string {
+	if len(r.Primitives) == 0 {
+		return r.Text
+	}
+	return strings.Join(r.Primitives, ", ") + ": " + r.Text
+}
+
+// Because gives a verdict on a whole item, with its reason ("" for none).
+func Because(classification, reason string) Verdict {
+	if reason == "" {
+		return Verdict{Classification: classification}
+	}
+	return Verdict{Classification: classification, Reasons: []Reason{{Primitives: []string{}, Text: reason}}}
+}
+
+// Reason is all the verdict's reasons as people read them, separated by
+// semicolons. Code looks at Reasons instead.
+func (v Verdict) Reason() string {
+	texts := []string{}
+	for _, reason := range v.Reasons {
+		texts = append(texts, reason.String())
+	}
+	return strings.Join(texts, "; ")
 }
 
 // FailsOnlyFor says whether the verdict is non-compliant for this reason and
-// no other. The reason may be led by the primitives it is about ("RSA:
-// quantum-vulnerable ..."). A report uses it to count the findings that no
-// one can act on, rather than list each.
+// no other, whichever primitives it is given for. A report uses it to count
+// the findings that no one can act on, rather than list each.
 func (v Verdict) FailsOnlyFor(reason string) bool {
-	return v.Classification == NonCompliant && strings.HasSuffix(v.Reason, reason) && !strings.Contains(v.Reason, "; ")
+	return v.Classification == NonCompliant && len(v.Reasons) == 1 && v.Reasons[0].Text == reason
 }
 
 // Item is one verdict, with the part and item it is about, as the JSON
 // report lists them.
 type Item struct {
-	Part           string `json:"part"`
-	Item           string `json:"item"`
-	Classification string `json:"classification"`
-	Reason         string `json:"reason,omitempty"`
+	Part           string   `json:"part"`
+	Item           string   `json:"item"`
+	Classification string   `json:"classification"`
+	Reasons        []Reason `json:"reasons"`
 }
 
 // Report is the policy's judgement of one report (a TLS server's, an SSH
@@ -89,7 +122,7 @@ func (r *Report) Add(part, item string, verdict Verdict) {
 		return
 	}
 	r.index[k] = len(r.Items)
-	r.Items = append(r.Items, Item{Part: part, Item: item, Classification: verdict.Classification, Reason: verdict.Reason})
+	r.Items = append(r.Items, Item{Part: part, Item: item, Classification: verdict.Classification, Reasons: verdict.Reasons})
 }
 
 // Of gives the verdict on an item, or an empty Verdict if it was not
@@ -103,7 +136,7 @@ func (r *Report) Of(part, item string) Verdict {
 	if !found {
 		return Verdict{}
 	}
-	return Verdict{Classification: r.Items[i].Classification, Reason: r.Items[i].Reason}
+	return Verdict{Classification: r.Items[i].Classification, Reasons: r.Items[i].Reasons}
 }
 
 // buildIndex makes the index if it is missing.
