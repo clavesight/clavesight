@@ -411,6 +411,7 @@ encryption: The encryption algorithms accepted.
 prf: The pseudo-random functions accepted.
 integrity: The integrity algorithms accepted.
 post_quantum_required: Whether the server refuses an exchange without ML-KEM; null if not tested.
+post_quantum_preferred: Whether the server chose ML-KEM when it was offered first, with a classical exchange second. Absent if ML-KEM is required or not accepted, or there was no clear answer.
 signature_hashes: The hashes supported for certificate authentication.
 certificate_requested: Whether the server asked for a certificate.
 certificate_authorities_requested: How many certificate authorities the server named.

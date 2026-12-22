@@ -3005,6 +3005,10 @@
           },
           "type": "array"
         },
+        "post_quantum_preferred": {
+          "description": "Whether the server chose ML-KEM when it was offered first, with a classical exchange second. Absent if ML-KEM is required or not accepted, or there was no clear answer.",
+          "type": "boolean"
+        },
         "post_quantum_required": {
           "anyOf": [
             {

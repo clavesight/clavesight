@@ -27,7 +27,8 @@ package ike
 //  3. Which encryption, PRF and integrity algorithms are accepted? (Each is
 //     tested alongside a group found in step 2.)
 //  4. Which post-quantum additional key exchanges (ML-KEM) are accepted?
-//  5. If ML-KEM is accepted: is it required? (Offer no ML-KEM at all.)
+//  5. If ML-KEM is accepted: is it required? (Offer no ML-KEM at all.) If
+//     not, does a client that prefers it get it? (Offer both.)
 //  6. One real offer of everything, to see what the server picks and which
 //     signature hashes and features it announces.
 //  7. Does the server still speak the deprecated IKEv1?
@@ -205,9 +206,13 @@ func (s *Scanner) scanIKEv2(report *ikereport.Report) {
 	}
 
 	// Step 5: whether ML-KEM is required. A server that merely accepts it
-	// lets a client use a classical exchange alone.
+	// lets a client use a classical exchange alone, so see which of the two a
+	// client that prefers ML-KEM gets (preference.go).
 	if acceptsMLKEM(report) {
 		report.PostQuantumRequired = s.requiresMLKEM(supportedGroups)
+		if required := report.PostQuantumRequired; required != nil && !*required {
+			report.PostQuantumPreferred = s.prefersMLKEM(report, supportedGroups)
+		}
 	}
 
 	// Step 6: one real offer, to see the server's own choice and the
