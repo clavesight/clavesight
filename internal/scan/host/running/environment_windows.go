@@ -16,23 +16,17 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// readGODEBUG gives the GODEBUG setting in the environment of a process, or ""
-// if there is none. It first checks that the program is a Go program; unread
-// means it is, and its environment could not be read.
-func readGODEBUG(pid uint32, program string) (setting string, unread bool) {
-	if !isGoFile(program) {
-		return "", false
+// windowsEnvironment opens the environment of a process.
+func windowsEnvironment(pid uint32) environmentOpener {
+	return func() (io.Reader, func(), error) {
+		handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_VM_READ, false, pid)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer windows.CloseHandle(handle)
+		environment, err := environmentOf(handle)
+		return environment, func() {}, err
 	}
-	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_VM_READ, false, pid)
-	if err != nil {
-		return "", true
-	}
-	defer windows.CloseHandle(handle)
-	environment, err := environmentOf(handle)
-	if err != nil {
-		return "", true
-	}
-	return godebugOf(environment, true), false
 }
 
 // environmentOf gives a reader of a process's environment. A 32-bit

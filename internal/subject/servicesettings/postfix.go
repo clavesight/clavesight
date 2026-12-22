@@ -187,12 +187,12 @@ func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSet
 	const setEmpty = "set `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing"
 	switch {
 	case !known:
-		if s.Value != "" && !allowsMLKEM(s.Value) {
+		if s.Value != "" && !AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs Postfix 3.10 and OpenSSL 3.5, or later)"
 		}
 	case bothEmpty && emptyListsWork(minor, patch):
 	case minor >= 10:
-		if !allowsMLKEM(s.Value) {
+		if !AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs OpenSSL 3.5 or later)"
 		}
 	case emptyListsWork(minor, patch):

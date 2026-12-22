@@ -85,16 +85,18 @@ func Scan(options Options) *hostreport.Report {
 		Libraries:      []hostreport.Library{},
 		Packages:       []hostreport.Package{},
 		OpenSSLConfigs: []hostreport.OpenSSLConfig{},
-		SSHServers:     []hostreport.SSHServer{},
-		SSHClients:     []hostreport.SSHClient{},
-		TrustStores:    []hostreport.TrustStore{},
-		RefusedCAs:     []hostreport.RefusedCAs{},
-		Java:           []hostreport.Java{},
-		GoPrograms:     []hostreport.GoProgram{},
-		DotNetPrograms: []hostreport.DotNetProgram{},
-		JavaLibraries:  []hostreport.JavaLibrary{},
-		Notes:          []string{},
-		Problems:       []string{},
+
+		RunningOpenSSLConfigs: []hostreport.RunningOpenSSLConfig{},
+		SSHServers:            []hostreport.SSHServer{},
+		SSHClients:            []hostreport.SSHClient{},
+		TrustStores:           []hostreport.TrustStore{},
+		RefusedCAs:            []hostreport.RefusedCAs{},
+		Java:                  []hostreport.Java{},
+		GoPrograms:            []hostreport.GoProgram{},
+		DotNetPrograms:        []hostreport.DotNetProgram{},
+		JavaLibraries:         []hostreport.JavaLibrary{},
+		Notes:                 []string{},
+		Problems:              []string{},
 	}
 
 	report.Machine = describeMachine(options, report)

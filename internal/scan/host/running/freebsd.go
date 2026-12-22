@@ -50,7 +50,7 @@ func Read() (Result, error) {
 	// Command lines are read only for Java programs that listen; without
 	// them the programs are still listed.
 	arguments, _ := run("/usr/bin/procstat", "-ac")
-	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments, readJarClasses, readGODEBUG, os.Getpid()), nil
+	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments, readJarClasses, describeFreeBSD, os.Getpid()), nil
 }
 
 // ReadContainer is not supported on this system.

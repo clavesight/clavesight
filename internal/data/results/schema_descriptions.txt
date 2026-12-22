@@ -364,6 +364,7 @@ vencrypt_subtype: Whether it is a subtype of VeNCrypt.
 key_bits: The size of the server's RSA key or Diffie-Hellman group, in bits.
 
 == hostreport.Report: A scan of the machine Clavesight ran on.
+running_openssl_configs: The OpenSSL configuration files that running programs were started with (OPENSSL_CONF).
 mode: Always "host". {host}
 machine: The machine Clavesight scanned.
 scan_started: When the scan began.
@@ -763,6 +764,7 @@ protocols: The TLS versions it allows.
 allows_tls_1_3: Whether it allows TLS 1.3.
 
 == hostreport.Java: A Java installation.
+running_settings: What running programs on this Java were started with that switches ML-KEM off or allows what its files refuse.
 path: The installation folder.
 version: Its version.
 vendor: Who built it.
@@ -1019,3 +1021,11 @@ options: The options that change what the scan looks at. See disk_search for the
 == coverage.HostOptions: A host scan's options.
 probe_services: Whether --probe-services was given.
 include_caches: Whether -include-caches was given.
+
+== hostreport.RunningOpenSSLConfig: A configuration file named by the OPENSSL_CONF of running programs.
+path: The file.
+programs: The programs that were started with the file.
+read: Whether the file could be read.
+uses_crypto_policy: Whether it brings in the system's crypto policy.
+settings: The TLS settings written in the file.
+restriction: Why TLS in these programs can use no post-quantum key exchange; absent if the file does not rule it out.

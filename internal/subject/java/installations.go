@@ -259,7 +259,9 @@ func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart 
 		case slices.Contains(j.Capabilities, CapabilityTLSMLKEMBackport):
 			part.NotKnown("X25519MLKEM768 backported into this Java; whether it is on by default is not known")
 		case j.CapabilitiesNote != "":
-			if j.CapabilitiesNote == tlsMLKEMNote { // jdk.tls settings leave it out
+			// jdk.tls settings leave it out, in the files or as a
+			// program is run (running.go).
+			if j.CapabilitiesNote == tlsMLKEMNote || len(j.RunningSettings) > 0 && slices.Contains(j.Primitives, primitiveTLSMLKEMOff) {
 				part.NotReadyBySettings(j.CapabilitiesNote)
 			} else {
 				part.NotReady(j.CapabilitiesNote)
@@ -376,6 +378,9 @@ func (InstallationFinder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 				text += " (" + check.Detail + ")"
 			}
 			properties = append(properties, subject.Property{Name: "clavesight:check", Value: text})
+		}
+		for _, setting := range j.RunningSettings {
+			properties = append(properties, subject.Property{Name: "clavesight:running-setting", Value: setting})
 		}
 		b.AddApplication(subject.ApplicationComponent{
 			Ref: componentRef(j), Name: strings.TrimSpace("Java " + j.ImageType), Version: j.Version,

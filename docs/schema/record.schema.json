@@ -1583,6 +1583,13 @@
           },
           "type": "array"
         },
+        "running_settings": {
+          "description": "What running programs on this Java were started with that switches ML-KEM off or allows what its files refuse.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "security_providers": {
           "description": "The security providers in force, in order.",
           "items": {
@@ -2789,6 +2796,13 @@
           ],
           "description": "The visibility of running programs; null if Clavesight did not look."
         },
+        "running_openssl_configs": {
+          "description": "The OpenSSL configuration files that running programs were started with (OPENSSL_CONF).",
+          "items": {
+            "$ref": "#/$defs/hostreport.RunningOpenSSLConfig"
+          },
+          "type": "array"
+        },
         "scan_duration_seconds": {
           "description": "How long the scan took.",
           "type": "number"
@@ -2963,6 +2977,7 @@
         "readiness_facts",
         "refused_cas",
         "running",
+        "running_openssl_configs",
         "scan_duration_seconds",
         "scan_started",
         "schannel",
@@ -2981,6 +2996,49 @@
         "vpn_software",
         "windows_crypto",
         "winhttp"
+      ],
+      "type": "object"
+    },
+    "hostreport.RunningOpenSSLConfig": {
+      "description": "A configuration file named by the OPENSSL_CONF of running programs.",
+      "properties": {
+        "path": {
+          "description": "The file.",
+          "type": "string"
+        },
+        "programs": {
+          "description": "The programs that were started with the file.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "read": {
+          "description": "Whether the file could be read.",
+          "type": "boolean"
+        },
+        "restriction": {
+          "description": "Why TLS in these programs can use no post-quantum key exchange; absent if the file does not rule it out.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "The TLS settings written in the file.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "uses_crypto_policy": {
+          "description": "Whether it brings in the system's crypto policy.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "programs",
+        "read",
+        "settings",
+        "uses_crypto_policy"
       ],
       "type": "object"
     },

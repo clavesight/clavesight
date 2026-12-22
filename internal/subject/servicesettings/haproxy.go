@@ -121,7 +121,7 @@ func haproxyRestriction(s hostreport.ServiceSetting, _ []hostreport.ServiceSetti
 	name, onBind := strings.CutPrefix(s.Name, "bind ")
 	switch {
 	case name == "ssl-default-bind-curves" || onBind && name == "curves":
-		if !allowsMLKEM(s.Value) {
+		if !AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove it, or " + addMLKEM
 		}
 	case slices.Contains(haproxyFlags, name),

@@ -73,6 +73,13 @@ finds:
   been missed (no root or administrator rights, a container, a process
   that refuses), the readiness reason
   says so;
+- **Other settings a running program was started with:** Java's
+  `-Djdk.tls.namedGroups` and `-Djava.security.properties` (on the command
+  line or in `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`),
+  and `OPENSSL_CONF`. Only these are kept. They can make an answer worse,
+  never better. An `OPENSSL_CONF` file is judged by the key exchange groups
+  and highest TLS version it sets for every connection; its included files
+  are not followed;
 - **Java installations** and **cryptography libraries inside Java archives**
   (Bouncy Castle and others, including archives inside archives, with a limit
   on how much is unpacked from each archive on disk). Bouncy

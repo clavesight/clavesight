@@ -27,7 +27,7 @@ const (
 // groupList judges an OpenSSL list of key exchange groups. One with a
 // variable in it is not judged.
 func groupList(value string) (why, fix string) {
-	if strings.Contains(value, "$") || allowsMLKEM(value) {
+	if strings.Contains(value, "$") || AllowsMLKEM(value) {
 		return "", ""
 	}
 	return noMLKEM, groupFix
@@ -47,12 +47,12 @@ func versionList(value string, versions func(string) []string) (why, fix string)
 // gives the highest one allowed.
 var belowTLS13 = []string{"sslv3", "tlsv1", "tlsv1.1", "tlsv1.2"}
 
-// allowsMLKEM says whether an OpenSSL group list leaves an ML-KEM group
+// AllowsMLKEM says whether an OpenSSL group list leaves an ML-KEM group
 // on. The library's own list ("DEFAULT", or "auto" in nginx) has one,
 // X25519MLKEM768. OpenSSL 3.5 allows "?" and "*" before a name, and "-" to
 // take out a group listed before it, so that "DEFAULT:-X25519MLKEM768" has
 // none left.
-func allowsMLKEM(list string) bool {
+func AllowsMLKEM(list string) bool {
 	on := map[string]bool{}
 	for _, name := range strings.FieldsFunc(list, func(r rune) bool { return r == ':' || r == '/' || r == ' ' }) {
 		bare := strings.TrimLeft(name, "?*-")
