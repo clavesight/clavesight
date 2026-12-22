@@ -102,13 +102,13 @@ func ReadFiles(root string, trusted []*x509.Certificate) *Result {
 			data, err := rootfs.ReadFile(root, file, maxFile)
 			if err != nil {
 				if !os.IsNotExist(err) {
-					result.Problems = append(result.Problems, "could not read "+file+": "+err.Error())
+					result.addProblem("could not read " + file + ": " + err.Error())
 				}
 				continue
 			}
 			found, bad := certread.ParseCertificates(data)
 			if bad > 0 {
-				result.Problems = append(result.Problems, "a certificate in "+file+" could not be read")
+				result.addProblem("a certificate in " + file + " could not be read")
 			}
 			if len(found) > bundleSize {
 				continue // a CA bundle
@@ -160,13 +160,13 @@ func (r *Result) addServices(root string, uses []ServiceUse, position map[string
 	for _, use := range uses {
 		data, err := rootfs.ReadFile(root, use.Certificate, maxFile)
 		if err != nil {
-			r.Problems = append(r.Problems, use.Service+" ("+use.Config+") names the certificate file "+use.Certificate+
-				", which could not be read: "+errorText(err))
+			r.addProblem(use.Service + " (" + use.Config + ") names the certificate file " + use.Certificate +
+				", which could not be read: " + errorText(err))
 			continue
 		}
 		found, bad := certread.ParseCertificates(data)
 		if bad > 0 {
-			r.Problems = append(r.Problems, "a certificate in "+use.Certificate+" could not be read")
+			r.addProblem("a certificate in " + use.Certificate + " could not be read")
 		}
 		if len(found) == 0 {
 			continue
@@ -184,7 +184,7 @@ func (r *Result) addServices(root string, uses []ServiceUse, position map[string
 		leaf := found[0]
 		key, keyFile := serviceKey(root, use, data)
 		if key == KeyMissing {
-			r.Problems = append(r.Problems, use.Service+" ("+use.Config+") names the key file "+use.Key+", which does not exist")
+			r.addProblem(use.Service + " (" + use.Config + ") names the key file " + use.Key + ", which does not exist")
 		}
 		fingerprint := certread.Fingerprint(leaf)
 		if i, known := position[fingerprint]; known {
