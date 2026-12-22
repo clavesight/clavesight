@@ -52,6 +52,9 @@ func Read() (Result, error) {
 			} else if !errors.Is(err, windows.ERROR_INVALID_PARAMETER) { // it has ended
 				result.Hidden++
 			}
+			if !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+				result.Refused = append(result.Refused, windows.UTF16ToString(entry.ExeFile[:]))
+			}
 			// Its ports are known even so, and so is its name.
 			if len(ports[pid])+len(udpPorts[pid]) > 0 && !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
 				result.Unread = append(result.Unread, Process{Program: windows.UTF16ToString(entry.ExeFile[:]), Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]})
@@ -60,6 +63,7 @@ func Read() (Result, error) {
 		}
 		// The first module is the program itself.
 		process := Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
+		process.GODEBUG, process.GODEBUGUnread = readGODEBUG(pid, files[0]) // godebug_windows.go
 		process.Application, process.Home, process.JavaName, process.JavaNameFrom, process.JavaPath = javaProgram(pid, files[0])
 		result.Processes = append(result.Processes, process)
 	}

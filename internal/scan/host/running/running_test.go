@@ -89,7 +89,7 @@ func TestFreeBSDRecognisesJavaServers(t *testing.T) {
 		return nil
 	}
 	got := map[int]Process{}
-	for _, p := range parseFreeBSDWithArguments(programs, mappings, programs, sockets, "", arguments, jar, 1).Processes {
+	for _, p := range parseFreeBSDWithArguments(programs, mappings, programs, sockets, "", arguments, jar, nil, 1).Processes {
 		got[p.Ports[0]] = p
 	}
 	if p := got[8443]; p.Application != "Tomcat" || p.Home != "/usr/local/apache-tomcat-10" {

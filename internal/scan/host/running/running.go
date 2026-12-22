@@ -3,8 +3,9 @@
 // listens on. The host scan uses it to tell cryptography that is in use from files
 // that are only on the disk.
 //
-// Only paths, program names and port numbers are read. Command lines are
-// not: they can hold passwords.
+// Only paths, program names, port numbers, Java programs' command lines and Go
+// programs' GODEBUG setting (godebug.go) are read, and no more of a command
+// line or environment is kept: they can hold passwords.
 //
 // It is a snapshot. Something running is certainly used; something not
 // running may still be used later (a nightly job, a command run by hand).

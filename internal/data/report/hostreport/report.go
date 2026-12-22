@@ -817,7 +817,8 @@ type GoProgram struct {
 	// setting (a copy with none is not listed). They replace the defaults
 	// when it runs, so Capabilities, Primitives and Checks say what it does
 	// when run so; with different settings, the weaker of them. Only set
-	// when the scan could read them (as root, on Linux).
+	// when the scan could read them (on Linux, FreeBSD and Windows; another
+	// user's needs root or administrator rights).
 	RunningGODEBUG []string `json:"running_godebug,omitempty"`
 
 	// RunningUnchecked says why the GODEBUG setting of some running copy

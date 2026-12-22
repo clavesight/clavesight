@@ -35,7 +35,7 @@ type Process struct {
 
 	// GODEBUG is the GODEBUG setting in the environment of a program written
 	// in Go ("tlsmlkem=1,tls10server=1"), "" if it has none or it could not
-	// be read (Linux, as root). It is the only part of the environment that is
+	// be read. It is the only part of the environment that is
 	// read, and only for Go programs: the environment can hold passwords,
 	// so nothing else is kept, and what is kept is cut to well-formed
 	// "name=value" settings (see the running package).
@@ -90,6 +90,11 @@ type Result struct {
 	// Protected counts Windows' protected processes, which not even an
 	// administrator may read.
 	Protected int
+
+	// Refused names the program files (without their folders) of the
+	// processes counted in Hidden and Protected, where the system says
+	// (Windows).
+	Refused []string
 
 	// Containers counts processes with their own filesystem (containers,
 	// and similar). Their paths mean different files, so they are left out.

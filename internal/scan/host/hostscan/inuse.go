@@ -231,15 +231,18 @@ func markGoUnchecked(report *hostreport.Report, result *running.Result, goos str
 			continue
 		}
 		switch {
-		case goos != "linux":
+		case goos != "linux" && goos != "windows" && goos != "freebsd":
 			g.RunningUnchecked = "clavesight does not read it on this system"
 		case result == nil:
 			g.RunningUnchecked = "running programs could not be listed"
 		case containers.Top(g.Path) != "":
 			g.RunningUnchecked = "copies in containers are not looked at"
+		case !report.Machine.Administrator.IsYes() && goos == "windows":
+			g.RunningUnchecked = "the scan was not run as administrator"
 		case !report.Machine.Administrator.IsYes():
 			g.RunningUnchecked = "the scan was not run as root"
-		case result.Hidden > 0 || slices.ContainsFunc(append([]string{g.Path}, g.OtherPaths...),
+		case result.Hidden > 0 || slices.ContainsFunc(result.Refused,
+			func(name string) bool { return strings.EqualFold(name, filepath.Base(g.Path)) }) || slices.ContainsFunc(append([]string{g.Path}, g.OtherPaths...),
 			func(path string) bool { return unread[samePath(path)] }):
 			g.RunningUnchecked = "some running programs could not be read"
 		}

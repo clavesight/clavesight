@@ -219,9 +219,13 @@ func TestGoUnchecked(t *testing.T) {
 		{"everything seen", all, "linux", scalar.Yes, "/usr/bin/tool", ""},
 		{"not root", all, "linux", scalar.No, "/usr/bin/tool", "the scan was not run as root"},
 		{"hidden processes", &running.Result{Hidden: 1}, "linux", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
+		{"refused by name", &running.Result{Protected: 1, Refused: []string{"Tool"}}, "windows", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
+		{"another program refused", &running.Result{Protected: 1, Refused: []string{"lsass.exe"}}, "windows", scalar.Yes, "/usr/bin/tool", ""},
 		{"environment unread", unreadable, "linux", scalar.Yes, "/usr/bin/tool", "some running programs could not be read"},
 		{"no process list", nil, "linux", scalar.Yes, "/usr/bin/tool", "running programs could not be listed"},
-		{"another system", all, "windows", scalar.Yes, "/usr/bin/tool", "clavesight does not read it on this system"},
+		{"not administrator", all, "windows", scalar.No, "/usr/bin/tool", "the scan was not run as administrator"},
+		{"FreeBSD, everything seen", all, "freebsd", scalar.Yes, "/usr/bin/tool", ""},
+		{"another system", all, "darwin", scalar.Yes, "/usr/bin/tool", "clavesight does not read it on this system"},
 	}
 	for _, c := range cases {
 		report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{
