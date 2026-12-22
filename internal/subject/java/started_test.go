@@ -1,6 +1,7 @@
 package java
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -48,14 +49,15 @@ func TestStartSettings(t *testing.T) {
 // which that is, so its options still reach the installation.
 func TestInstallationOfAWrapper(t *testing.T) {
 	same := func(path string) string { return path }
-	installations := []javareport.Installation{{Path: "/opt/jdk"}}
+	native := filepath.FromSlash // paths as this system writes them
+	installations := []javareport.Installation{{Path: native("/opt/jdk")}}
 	for name, test := range map[string]struct {
 		process processreport.Process
 		want    string
 	}{
-		"its own java": {processreport.Process{Program: "/opt/jdk/bin/java"}, "/opt/jdk"},
-		"a wrapper":    {processreport.Process{Program: "/opt/tomcat/bin/tomcat11", Files: []string{"/usr/lib/libc.so", "/opt/jdk/lib/server/libjvm.so"}}, "/opt/jdk"},
-		"no JVM":       {processreport.Process{Program: "/usr/bin/tool", Files: []string{"/opt/jdk/lib/other.so"}}, ""},
+		"its own java": {processreport.Process{Program: native("/opt/jdk/bin/java")}, native("/opt/jdk")},
+		"a wrapper":    {processreport.Process{Program: native("/opt/tomcat/bin/tomcat11"), Files: []string{native("/usr/lib/libc.so"), native("/opt/jdk/lib/server/libjvm.so")}}, native("/opt/jdk")},
+		"no JVM":       {processreport.Process{Program: native("/usr/bin/tool"), Files: []string{native("/opt/jdk/lib/other.so")}}, ""},
 	} {
 		if got := installationOfProcess(test.process, installations, same); got != test.want {
 			t.Errorf("%s: %q, want %q", name, got, test.want)
@@ -66,15 +68,16 @@ func TestInstallationOfAWrapper(t *testing.T) {
 // The running programs are listed, and their options recorded on the
 // installation they run on.
 func TestMarkStarted(t *testing.T) {
-	report := &hostreport.Report{Java: []javareport.Installation{{Path: "/opt/jdk"}}, Running: &hostreport.RunningPrograms{}}
-	process := processreport.Process{Program: "/opt/jdk/bin/java", JavaName: "payroll", Ports: []int{8443},
+	native := filepath.FromSlash // paths as this system writes them
+	report := &hostreport.Report{Java: []javareport.Installation{{Path: native("/opt/jdk")}}, Running: &hostreport.RunningPrograms{}}
+	process := processreport.Process{Program: native("/opt/jdk/bin/java"), JavaName: "payroll", Ports: []int{8443},
 		Settings: map[string]string{namedGroupsProperty: "x25519", securityFileProperty: "=relative"}}
 	started := subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{process, process}}, Same: func(path string) string { return path }}
 	told := InstallationFinder{}.MarkStarted(report, started)
 	if runs := report.Java[0].Running; len(runs) != 1 || runs[0].Program != "payroll" || runs[0].NamedGroups != "x25519" || runs[0].SecurityFile != "relative" || !runs[0].SecurityReplaces {
 		t.Errorf("runs: %+v", runs)
 	}
-	if programs := report.Running.JavaPrograms; len(programs) != 1 || programs[0].Processes != 2 || programs[0].Installation != "/opt/jdk" {
+	if programs := report.Running.JavaPrograms; len(programs) != 1 || programs[0].Processes != 2 || programs[0].Installation != native("/opt/jdk") {
 		t.Errorf("programs: %+v", programs)
 	}
 	if len(told) != 1 {
