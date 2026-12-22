@@ -292,7 +292,10 @@ func addBeforeFix(reason, sentence string) string {
 	if before, fix, found := strings.Cut(reason, ". To fix: "); found {
 		return before + ". " + sentence + " To fix: " + fix
 	}
-	return reason + " " + sentence
+	if reason == "" {
+		return sentence
+	}
+	return strings.TrimSuffix(reason, ".") + ". " + sentence
 }
 
 // tableTitle is a table's heading with how many of its rows are ready, out

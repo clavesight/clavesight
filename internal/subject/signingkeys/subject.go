@@ -51,7 +51,10 @@ func (Subject) Name() string { return Name }
 // Shown says which findings the section shows with their verdicts (see
 // subject.Showing).
 func (Subject) Shown() subject.Shown {
-	return subject.Shown{Starts: []string{"Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures"}}
+	return subject.Shown{
+		Starts:   []string{"Package signing key (", "Secure Boot ", "Kernel key in ", "Kernel module signatures"},
+		Contains: []string{" package-signing keys ("}, // the one that counts them (noteHeldKeys)
+	}
 }
 
 // ReadinessAnswer is empty: the keys give no readiness answer of their own.

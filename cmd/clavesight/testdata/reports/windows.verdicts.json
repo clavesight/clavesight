@@ -1,0 +1,165 @@
+{
+  "items": [
+    {
+      "part": "disk_volume",
+      "item": "C:",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "AES-128"
+          ],
+          "text": "Grover's algorithm halves its strength, so AES-256 is preferred"
+        }
+      ]
+    },
+    {
+      "part": "schannel_protocol",
+      "item": "TLS 1.0 (server)",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.0"
+          ],
+          "text": "deprecated by RFC 8996"
+        }
+      ]
+    },
+    {
+      "part": "schannel_protocol",
+      "item": "TLS 1.2 (server)",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.2"
+          ],
+          "text": "fallback for clients without post-quantum"
+        }
+      ]
+    },
+    {
+      "part": "schannel_protocol",
+      "item": "TLS 1.2 (client)",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "TLS-1.2"
+          ],
+          "text": "fallback for clients without post-quantum"
+        }
+      ]
+    },
+    {
+      "part": "schannel_protocol",
+      "item": "TLS 1.3 (server)",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "schannel_cipher_suite",
+      "item": "TLS_AES_256_GCM_SHA384",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "schannel_group",
+      "item": "X25519MLKEM768",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "schannel_group",
+      "item": "secp256r1 (P-256)",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "P-256"
+          ],
+          "text": "fallback for clients without post-quantum"
+        }
+      ]
+    },
+    {
+      "part": "schannel_signature_scheme",
+      "item": "rsa_pss_rsae_sha256",
+      "classification": "not-covered",
+      "reasons": [
+        {
+          "primitives": [],
+          "text": "not covered by the policy: PSS"
+        }
+      ]
+    },
+    {
+      "part": "schannel_key_size",
+      "item": "Diffie-Hellman, as a client 1024",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "FFDH-1024"
+          ],
+          "text": "Diffie-Hellman group too small"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c5",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_signature",
+      "item": "c5",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        },
+        {
+          "primitives": [
+            "PKCS1-v1.5"
+          ],
+          "text": "older RSA signature padding; RSA-PSS is preferred"
+        }
+      ]
+    },
+    {
+      "part": "certificate_file_key",
+      "item": "c6",
+      "classification": "compliant-not-preferred",
+      "reasons": [
+        {
+          "primitives": [
+            "RSA"
+          ],
+          "text": "post-quantum certificates and keys are not yet widely available"
+        }
+      ]
+    }
+  ],
+  "compliant": null,
+  "non_compliant": [
+    "SChannel: allows TLS 1.0 (server) (only if an application asks for it) (TLS-1.0: deprecated by RFC 8996); accepts keys down to 1024 bits for Diffie-Hellman, as a client (Windows default (build 26100)) (FFDH-1024: Diffie-Hellman group too small)"
+  ],
+  "not_covered": [
+    "SChannel: allows signature scheme rsa_pss_rsae_sha256 (Windows default (build 26100)) (not covered by the policy: PSS)"
+  ],
+  "not_judged": [],
+  "notes": null
+}
