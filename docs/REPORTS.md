@@ -70,6 +70,10 @@ writes over a file, and only you can read it, as with
 **The text report is for reading,** and may change. For scripts and searches,
 use [the JSON report in a script](SCRIPTS.md).
 
+**`{U+202E}` in a name** stands for an invisible character that would reverse
+the letters after it, and make the name read as another one. Be wary of a
+certificate that has one. The JSON keeps the name as it was found.
+
 ### Web pages and Markdown
 
 Both mark each verdict with a colour or a symbol, and a web page folds its

@@ -15,6 +15,7 @@ import (
 	"io"
 	"strings"
 	"text/tabwriter"
+	"unicode"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
@@ -626,9 +627,10 @@ func markFindingVerdict(level, line string) string {
 // (in listening mode, from anyone who connects). Left in, control codes
 // could make the terminal change its title, clear the screen or write
 // over lines of the report. It also removes any verdict marks left over
-// (verdict.go).
+// (verdict.go), and names the characters that would reorder the text
+// (showDirection).
 func printable(text string) string {
-	return strings.Map(func(r rune) rune {
+	return showDirection(strings.Map(func(r rune) rune {
 		if r >= 0xE000 && r <= 0xE00A {
 			return -1 // a verdict mark (verdictStart, ...) or a popup mark (popup.go)
 		}
@@ -636,7 +638,31 @@ func printable(text string) string {
 			return ' '
 		}
 		return r
-	}, text)
+	}, text))
+}
+
+// showDirection writes the invisible characters that change the direction of
+// the text after them as their number: "{U+202E}". Left in, one in a
+// certificate's name makes it read as another name on the screen. A name in
+// a right-to-left script needs none of them to be shown properly.
+//
+// The curly brackets are safe in every format: a web page or a Markdown file
+// can be cleaned after its text was escaped, when "<U+202E>" would be a tag
+// and "[U+202E]" could start a link.
+func showDirection(text string) string {
+	changes := func(r rune) bool { return unicode.Is(unicode.Bidi_Control, r) }
+	if !strings.ContainsFunc(text, changes) {
+		return text
+	}
+	var out strings.Builder
+	for _, r := range text {
+		if changes(r) {
+			fmt.Fprintf(&out, "{U+%04X}", r)
+		} else {
+			out.WriteRune(r)
+		}
+	}
+	return out.String()
 }
 
 // oneLine is printable for one value in a table or list: line breaks are
