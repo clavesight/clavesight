@@ -1401,6 +1401,13 @@
           },
           "type": "array"
         },
+        "running_godebug": {
+          "description": "The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs, so the capabilities, primitives and checks are what it does when run so. Only set when the scan was able to read them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "uses_crypto_tls": {
           "description": "Whether Go's TLS package is built in.",
           "type": "boolean"

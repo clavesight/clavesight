@@ -341,12 +341,14 @@ The disk search looks for software that does not use the system's libraries:
 whatever the system's OpenSSL has. Python's `cryptography` copy is listed but
 not counted, as Python's own TLS uses the system's OpenSSL.
 
-**A new Go can keep old defaults.** Docker built with Go 1.24, for example,
-had post-quantum key exchange switched off and TLS 1.0 allowed. A Go program
-that uses TLS is recommended only if it offers ML-KEM by default.
+**A new Go can keep old defaults, and `GODEBUG` can change them.** Docker built
+with Go 1.24 had ML-KEM switched off and TLS 1.0 allowed;
+`GODEBUG=tlsmlkem=1` turns it back on. Run as root, Clavesight reads only
+`GODEBUG` from a running Go program's environment, which can hold
+passwords. A Go program is recommended if it offers ML-KEM.
 
 The search for code built into programs reads every program of 1 MB or more,
-which slows the scan.
+so it is slow.
 
 ## Limits
 

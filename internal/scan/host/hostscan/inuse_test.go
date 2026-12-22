@@ -179,3 +179,26 @@ func TestPortsAreRecordedForEachProgram(t *testing.T) {
 	}
 	t.Error("no record for the library")
 }
+
+// TestRunningGODEBUG: a Go program is judged by the GODEBUG settings its
+// running copies have, found by their program's path; a program that is not
+// running, or that has no setting, is as its file says.
+func TestRunningGODEBUG(t *testing.T) {
+	built := func(path string) hostreport.GoProgram {
+		return hostreport.GoProgram{Path: path, GoVersion: "go1.25.3", UsesTLS: true, DefaultGODEBUG: "tlsmlkem=0", Primitives: []string{"Go-TLS-no-post-quantum"}}
+	}
+	report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{built("/usr/bin/on"), built("/usr/bin/plain"), built("/usr/bin/stopped")}}
+	markGoSettings(report, []running.Process{
+		{Program: "/usr/bin/on", GODEBUG: "tlsmlkem=1"},
+		{Program: "/usr/bin/plain"},
+		{Program: "/usr/bin/other", GODEBUG: "tlsmlkem=1"},
+	}, func(path string) string { return path })
+	if got := report.GoPrograms[0].Primitives; got[0] != "Go-TLS-ML-KEM" || report.GoPrograms[0].RunningGODEBUG[0] != "tlsmlkem=1" {
+		t.Errorf("the program run with a setting: %v %v", got, report.GoPrograms[0].RunningGODEBUG)
+	}
+	for _, g := range report.GoPrograms[1:] {
+		if g.Primitives[0] != "Go-TLS-no-post-quantum" || len(g.RunningGODEBUG) != 0 {
+			t.Errorf("%s changed: %v %v", g.Path, g.Primitives, g.RunningGODEBUG)
+		}
+	}
+}

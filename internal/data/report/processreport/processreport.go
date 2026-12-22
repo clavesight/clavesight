@@ -33,6 +33,14 @@ type Process struct {
 	// or folder that gave it. "" if the program is not Java.
 	JavaName, JavaNameFrom, JavaPath string
 
+	// GODEBUG is the GODEBUG setting in the environment of a program written
+	// in Go ("tlsmlkem=1,tls10server=1"), "" if it has none or it could not
+	// be read (Linux, as root). It is the only part of the environment that is
+	// read, and only for Go programs: the environment can hold passwords,
+	// so nothing else is kept, and what is kept is cut to well-formed
+	// "name=value" settings (see the running package).
+	GODEBUG string
+
 	// Ports are the TCP ports it listens on for other machines (not those
 	// listening only on 127.0.0.1 or ::1).
 	Ports []int

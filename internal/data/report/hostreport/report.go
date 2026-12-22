@@ -810,8 +810,17 @@ type GoProgram struct {
 
 	// DefaultGODEBUG is the GODEBUG default recorded in the program,
 	// which can bring back older behaviour.
-	DefaultGODEBUG string   `json:"default_godebug,omitempty"`
-	CryptoModules  []string `json:"crypto_modules"`
+	DefaultGODEBUG string `json:"default_godebug,omitempty"`
+
+	// RunningGODEBUG lists the GODEBUG settings that running copies of the
+	// program have in their environment, one entry for each different
+	// setting (a copy with none is not listed). They replace the defaults
+	// when it runs, so Capabilities, Primitives and Checks say what it does
+	// when run so; with different settings, the weaker of them. Only set
+	// when the scan could read them (as root, on Linux).
+	RunningGODEBUG []string `json:"running_godebug,omitempty"`
+
+	CryptoModules []string `json:"crypto_modules"`
 
 	Capabilities []string `json:"capabilities"`
 	Primitives   []string `json:"primitives"`
