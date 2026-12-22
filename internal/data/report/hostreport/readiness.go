@@ -2,7 +2,6 @@ package hostreport
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -171,26 +170,16 @@ func (p *PQPart) ApplyTrust(trust judgement.Trust) {
 	if len(p.RestsOn) == 0 {
 		p.RestsOn = defaultKeyExchange[p.Protocol]
 	}
-	// One sentence for each reason, with the algorithms it is given for.
-	names, reasons := map[string][]string{}, []string{}
+	names := []string{}
 	for _, primitive := range p.RestsOn {
-		if entry, refused := trust.Refusal([]string{primitive}); refused {
-			if names[entry.Reason] == nil {
-				reasons = append(reasons, entry.Reason)
-			}
-			if !slices.Contains(names[entry.Reason], primitive) {
-				names[entry.Reason] = append(names[entry.Reason], primitive)
-			}
+		if _, refused := trust.Refusal([]string{primitive}); refused && !slices.Contains(names, primitive) {
+			names = append(names, primitive)
 		}
 	}
-	if len(reasons) == 0 {
+	if len(names) == 0 {
 		return
 	}
-	texts := []string{}
-	for _, reason := range reasons {
-		texts = append(texts, judgement.NotTrusted(names[reason], reason))
-	}
-	why := p.Why + "; but " + strings.Join(texts, "; ")
+	why := p.Why + "; but " + judgement.NotTrusted(names)
 	if trust.HasKEM(p.RestsOn) {
 		p.Why = why // the rest is enough for the answer it has
 		return

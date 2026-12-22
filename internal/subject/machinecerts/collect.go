@@ -299,8 +299,8 @@ func postQuantumAnswer(trust judgement.Trust, c certreport.MachineCertificate) (
 			parts = append(parts, what+" post-quantum")
 		case hostreport.ReadyNo:
 			no++
-			if entry, refused := trust.Refusal(primitives); refused {
-				parts = append(parts, what+" "+judgement.NotTrustedReason+" ("+entry.Reason+")")
+			if _, refused := trust.Refusal(primitives); refused {
+				parts = append(parts, what+" "+judgement.NotTrustedReason)
 			} else {
 				parts = append(parts, what+" classical")
 			}

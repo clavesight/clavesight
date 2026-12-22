@@ -101,14 +101,16 @@ func (t Trust) Refusal(primitives []string) (entry policyinfo.Untrusted, refused
 }
 
 // NotTrusted words why an algorithm (or several, by name) does not count:
-// "X25519MLKEM768 is not trusted by the policy file: weakened in January".
-// It says "the policy file" because a machine can have a crypto policy too.
-func NotTrusted(names []string, reason string) string {
+// "X25519MLKEM768 is not trusted by the policy file". It says "the policy
+// file" because a machine can have a crypto policy too. The reason that the
+// file gives is not repeated here: one report can have dozens of these
+// lines, and its "Not trusted" row and its verdicts give the reason.
+func NotTrusted(names []string) string {
 	verb := " is "
 	if len(names) > 1 {
 		verb = " are "
 	}
-	return strings.Join(names, ", ") + verb + NotTrustedReason + ": " + reason
+	return strings.Join(names, ", ") + verb + NotTrustedReason
 }
 
 // NotTrustedReason is how the reason of a verdict on an algorithm that is not

@@ -54,7 +54,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	made := report.Made.UTC().Format("2006-01-02 15:04:05 UTC")
 	if overview != "" { // a web page: one line, and how to read it folded away (frame.go)
 		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {notTrustedLabel, notTrustedText(report.Trust)}},
-			[]headline{{"Results file:", ""}, {"Made:", "made "}, notTrustedHeadline}, "")
+			[]headline{{"Results file:", ""}, {"Made:", "made "}}, "")
 		writeHowToRead(text, howToRead+" The search box and the Show menu find rows, and the contents list jumps to a table.")
 		closeList(text)
 		fmt.Fprintln(text, overview)

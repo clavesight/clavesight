@@ -82,7 +82,7 @@ var mlkemIKE = []ikereport.AlgorithmReport{ikereport.DescribeKeyExchange(36)} //
 
 func TestServersFollowTrust(t *testing.T) {
 	required := true
-	const refused = " is not trusted by the policy file: weakened"
+	const refused = " is not trusted by the policy file"
 	for _, c := range []struct {
 		name  string
 		fill  func(*netreport.Server)
@@ -102,10 +102,10 @@ func TestServersFollowTrust(t *testing.T) {
 		}, "protected (X25519MLKEM768)", []string{"ML-KEM"}, "exposed (X25519MLKEM768" + refused + ")"},
 		{"SSH, all of it", func(r *netreport.Server) {
 			r.SSH = &sshreport.Report{KeyExchange: sshLists("mlkem768x25519-sha256", "sntrup761x25519-sha512")}
-		}, "protected (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"lattice"}, "exposed (mlkem768x25519-sha256, sntrup761x25519-sha512 are not trusted by the policy file: weakened)"},
+		}, "protected (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"lattice"}, "exposed (mlkem768x25519-sha256, sntrup761x25519-sha512 are not trusted by the policy file)"},
 		{"SSH, part of it", func(r *netreport.Server) {
 			r.SSH = &sshreport.Report{KeyExchange: sshLists("mlkem768x25519-sha256", "sntrup761x25519-sha512")}
-		}, "protected (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"sntrup761"}, "partly protected (offers mlkem768x25519-sha256; still accepts sntrup761x25519-sha512 (not trusted by the policy file: weakened))"},
+		}, "protected (mlkem768x25519-sha256, sntrup761x25519-sha512)", []string{"sntrup761"}, "partly protected (offers mlkem768x25519-sha256; still accepts sntrup761x25519-sha512 (not trusted by the policy file))"},
 		{"IKE", func(r *netreport.Server) {
 			r.IKE = &ikereport.Report{IKEv2Supported: true, PostQuantumRequired: &required, PostQuantumKeyExchange: mlkemIKE}
 		}, "protected (ML-KEM-768 required)", []string{"ML-KEM-768"}, "exposed (ML-KEM-768" + refused + ")"},
@@ -140,7 +140,7 @@ func TestServersFollowTrust(t *testing.T) {
 // proves a server when lattice algorithms are not trusted.
 func TestCertificatesFollowTrust(t *testing.T) {
 	for signs, want := range map[string]string{
-		"ML-DSA-65":         "not post-quantum (scheme is not trusted by the policy file: weakened)",
+		"ML-DSA-65":         "not post-quantum (scheme is not trusted by the policy file)",
 		"SLH-DSA-SHA2-192s": "post-quantum",
 	} {
 		report := emptyServer()
@@ -172,7 +172,7 @@ func TestClientsFollowTrust(t *testing.T) {
 			t.Errorf("%s, built-in policy: got %s", name, got)
 		}
 		judge.Client(policyWithout(t, "lattice"), report)
-		if got := list.All().ClientSummary(report).Harvest; got.State != judgement.Exposed || !strings.Contains(got.Reason, "not trusted by the policy file: weakened") {
+		if got := list.All().ClientSummary(report).Harvest; got.State != judgement.Exposed || !strings.Contains(got.Reason, "not trusted by the policy file") {
 			t.Errorf("%s, without lattice: got %s", name, got)
 		}
 		for _, s := range list.All().Clients {
@@ -259,7 +259,7 @@ func TestHostsFollowTrust(t *testing.T) {
 		if part.Name == "OpenSSH client" {
 			want = hostreport.ReadyNo
 		}
-		if part.PostQuantum != want || !strings.Contains(part.Why, "ML-KEM-768 is not trusted by the policy file: weakened") {
+		if part.PostQuantum != want || !strings.Contains(part.Why, "ML-KEM-768 is not trusted by the policy file") {
 			t.Errorf("%s without ML-KEM: %s (%s)", part.What, part.PostQuantum, part.Why)
 		}
 	}
@@ -323,6 +323,10 @@ func TestReportsSayWhatIsNotTrusted(t *testing.T) {
 			text := spaces.ReplaceAllString(b.String(), " ")
 			if got := strings.Contains(text, line); got != pol.Trust().Stricter() {
 				t.Errorf("%s: says what is not trusted: %v, want %v", name, got, pol.Trust().Stricter())
+			}
+			// On a web page it has a line of its own.
+			if own := strings.Contains(b.String(), `<p class="not-trusted">`); own != (pol.Trust().Stricter() && strings.HasSuffix(name, "HTML")) {
+				t.Errorf("%s: a line of its own on a web page: %v", name, own)
 			}
 			if !pol.Trust().Stricter() && strings.Contains(strings.ToLower(text), "not trusted:") {
 				t.Errorf("%s has an empty \"Not trusted\" line", name)

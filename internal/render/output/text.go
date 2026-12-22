@@ -210,7 +210,7 @@ func writeSummary(text *document, report *netreport.Server) {
 		{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
 		{"Policy:", policyText(serverVerdicts(report).Policy)},
 		{notTrustedLabel, notTrustedText(report.Trust)},
-	}, []headline{{"Target:", ""}, {"Service:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}, notTrustedHeadline}, "Scan details")
+	}, []headline{{"Target:", ""}, {"Service:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Scan details")
 }
 
 // ---------------------------------------------------------------------------
@@ -232,10 +232,8 @@ func policyText(info *policyinfo.Info) string {
 // notTrustedLabel is the row that says which algorithms the policy file does
 // not trust, which every report has near its top, so that a reader sees why
 // its answers are stricter than Clavesight's own. It is left out (writeHeader)
-// when there are none. notTrustedHeadline puts it in a web page's top line.
+// when there are none.
 const notTrustedLabel = "Not trusted:"
-
-var notTrustedHeadline = headline{notTrustedLabel, "not trusted: "}
 
 // notTrustedText is that row: "lattice (ML-KEM, ML-DSA, sntrup761), by the
 // policy file: weakened in January". It is "" if there are none.

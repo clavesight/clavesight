@@ -244,14 +244,13 @@ Clavesight. Name the algorithm in your policy file, and say why:
 ```
 
 The algorithm then stops counting everywhere: in the summary, the readiness
-answers and the verdicts. Each report gives your reason:
+answers and the verdicts. Each report gives your reason near its top:
 
 ```text
 Not trusted:  lattice (ML-KEM, ML-DSA, sntrup761), by the policy file: weakened by the attack
               published in January
 
-Harvest now, decrypt later:  exposed (X25519MLKEM768 is not trusted by the policy file: weakened by
-                             the attack published in January)
+Harvest now, decrypt later:  exposed (X25519MLKEM768 is not trusted by the policy file)
 ```
 
 You do not need to scan again. Judge the results you have already saved:

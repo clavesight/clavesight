@@ -21,17 +21,11 @@ type Tally struct {
 	// algorithms that are not trusted.
 	Classical bool
 
-	refused  []refused // the ones that would count but are not trusted
-	older    bool      // something that is not post-quantum at all is offered
+	refused  []string // the ones that would count but are not trusted
+	older    bool     // something that is not post-quantum at all is offered
 	trust    judgement.Trust
 	counts   func([]string) bool // whether an algorithm of these primitives counts
 	standard func([]string) bool // whether it would, if everything were trusted
-}
-
-// refused is the algorithms not trusted for one reason.
-type refused struct {
-	reason string
-	names  []string
 }
 
 // CountKeyExchanges starts a Tally of key exchanges.
@@ -58,16 +52,9 @@ func (t *Tally) Add(name string, primitives []string) {
 		t.older = true
 		return
 	}
-	entry, _ := t.trust.Refusal(primitives)
-	for i := range t.refused {
-		if t.refused[i].reason == entry.Reason {
-			if !slices.Contains(t.refused[i].names, name) {
-				t.refused[i].names = append(t.refused[i].names, name)
-			}
-			return
-		}
+	if !slices.Contains(t.refused, name) {
+		t.refused = append(t.refused, name)
 	}
-	t.refused = append(t.refused, refused{entry.Reason, []string{name}})
 }
 
 // AddOlder records a way in that has no post-quantum algorithms at all, such
@@ -83,11 +70,10 @@ func (t *Tally) List() string { return strings.Join(t.Names, ", ") }
 // Refused says why the algorithms that are not trusted do not count, "" if
 // there are none.
 func (t *Tally) Refused() string {
-	texts := []string{}
-	for _, r := range t.refused {
-		texts = append(texts, judgement.NotTrusted(r.names, r.reason))
+	if len(t.refused) == 0 {
+		return ""
 	}
-	return strings.Join(texts, "; ")
+	return judgement.NotTrusted(t.refused)
 }
 
 // Without is the reason that nothing offered counts: that what would have is
@@ -113,8 +99,8 @@ func Decide(keys, signatures *Tally, label string) Summary {
 		if keys.older {
 			also = append(also, "older key exchange")
 		}
-		for _, r := range keys.refused {
-			also = append(also, strings.Join(r.names, ", ")+" ("+judgement.NotTrustedReason+": "+r.reason+")")
+		if len(keys.refused) > 0 {
+			also = append(also, strings.Join(keys.refused, ", ")+" ("+judgement.NotTrustedReason+")")
 		}
 		result.Harvest = judgement.Line{State: judgement.PartlyProtected, Reason: "offers " + keys.List() + "; still accepts " + strings.Join(also, " and ")}
 	} else {
