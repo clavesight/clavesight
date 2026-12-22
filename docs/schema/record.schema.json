@@ -2389,6 +2389,10 @@
           },
           "type": "array"
         },
+        "restriction": {
+          "description": "Why the settings it applies to every connection leave no post-quantum key exchange; absent if they do not.",
+          "type": "string"
+        },
         "settings": {
           "description": "TLS settings made in the file itself.",
           "items": {

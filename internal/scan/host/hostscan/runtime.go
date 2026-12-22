@@ -7,13 +7,11 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject/java"
-	"github.com/clavesight/clavesight/internal/subject/servicesettings"
 )
 
 // programName is what a running program is called.
@@ -62,28 +60,11 @@ func readRunningConfigs(report *hostreport.Report, processes []running.Process) 
 		if filepath.IsAbs(path) {
 			if config, err := sysconfig.ReadNamedOpenSSLConfig(path); err == nil && config != nil {
 				found.Read, found.UsesCryptoPolicy, found.Settings = true, config.UsesCryptoPolicy, config.Settings
-				found.Restriction = restriction(config.Defaults)
+				found.Restriction = config.Restriction()
 			}
 		}
 		report.RunningOpenSSLConfigs = append(report.RunningOpenSSLConfigs, found)
 	}
-}
-
-// restriction says why the settings OpenSSL applies to every connection rule
-// out post-quantum key exchange, "" if they do not.
-func restriction(defaults map[string]string) string {
-	for _, name := range []string{"Groups", "Curves"} {
-		if value := defaults[name]; value != "" && !strings.Contains(value, "$") && !servicesettings.AllowsMLKEM(value) {
-			return "`" + name + " = " + value + "` allows no ML-KEM group"
-		}
-	}
-	for _, name := range []string{"MaxProtocol", "TLS.MaxProtocol"} {
-		switch value := defaults[name]; strings.ToLower(value) {
-		case "sslv3", "tlsv1", "tlsv1.1", "tlsv1.2":
-			return "`" + name + " = " + value + "` switches TLS 1.3 off, which post-quantum key exchange needs"
-		}
-	}
-	return ""
 }
 
 // noteSettingsUnread says, once, that some programs' settings may have been

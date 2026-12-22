@@ -692,6 +692,7 @@ key: The kind of key.
 algorithm: The key's algorithm.
 
 == hostreport.OpenSSLConfig: An OpenSSL configuration file.
+restriction: Why the settings it applies to every connection leave no post-quantum key exchange; absent if they do not.
 path: The file.
 libraries: The OpenSSL library files that use it.
 uses_crypto_policy: Whether it includes the system crypto policy's settings.

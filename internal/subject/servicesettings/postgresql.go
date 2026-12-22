@@ -7,6 +7,7 @@ package servicesettings
 // folder.
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"path"
 	"slices"
 	"strings"
@@ -26,14 +27,14 @@ var postgreSQL = service{
 		switch s.Name {
 		case "ssl_ecdh_curve":
 			major := vercmp.Major(s.Version)
-			if major >= 18 && !AllowsMLKEM(s.Value) {
+			if major >= 18 && !sysconfig.AllowsMLKEM(s.Value) {
 				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35
 			}
 			if major > 0 && major < 18 {
 				return "is one classical curve, and PostgreSQL before 18 can be given no more", "upgrade to PostgreSQL 18 or later with OpenSSL 3.5 or later, and " + set18
 			}
 		case "ssl_groups":
-			if !AllowsMLKEM(s.Value) {
+			if !sysconfig.AllowsMLKEM(s.Value) {
 				return noMLKEM, "with OpenSSL 3.5 or later, " + set18 + only35
 			}
 		case "ssl_max_protocol_version":

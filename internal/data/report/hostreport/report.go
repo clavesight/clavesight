@@ -731,6 +731,10 @@ type OpenSSLConfig struct {
 	// Settings are TLS settings made in the file itself ("MinProtocol =
 	// TLSv1.3"), which add to or change the crypto policy's.
 	Settings []string `json:"settings"`
+
+	// Restriction says why the settings applied to every connection leave
+	// no post-quantum key exchange, "" if they do not.
+	Restriction string `json:"restriction,omitempty"`
 }
 
 // The capabilities of Java and its libraries that the reports look for.

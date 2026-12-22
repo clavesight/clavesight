@@ -4,6 +4,7 @@ package servicesettings
 
 import (
 	"debug/elf"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"slices"
 	"strings"
 
@@ -27,7 +28,7 @@ const (
 // groupList judges an OpenSSL list of key exchange groups. One with a
 // variable in it is not judged.
 func groupList(value string) (why, fix string) {
-	if strings.Contains(value, "$") || AllowsMLKEM(value) {
+	if strings.Contains(value, "$") || sysconfig.AllowsMLKEM(value) {
 		return "", ""
 	}
 	return noMLKEM, groupFix
@@ -46,31 +47,6 @@ func versionList(value string, versions func(string) []string) (why, fix string)
 // belowTLS13 are the names of the versions before TLS 1.3, for a setting that
 // gives the highest one allowed.
 var belowTLS13 = []string{"sslv3", "tlsv1", "tlsv1.1", "tlsv1.2"}
-
-// AllowsMLKEM says whether an OpenSSL group list leaves an ML-KEM group
-// on. The library's own list ("DEFAULT", or "auto" in nginx) has one,
-// X25519MLKEM768. OpenSSL 3.5 allows "?" and "*" before a name, and "-" to
-// take out a group listed before it, so that "DEFAULT:-X25519MLKEM768" has
-// none left.
-func AllowsMLKEM(list string) bool {
-	on := map[string]bool{}
-	for _, name := range strings.FieldsFunc(list, func(r rune) bool { return r == ':' || r == '/' || r == ' ' }) {
-		bare := strings.TrimLeft(name, "?*-")
-		remove := strings.Contains(name[:len(name)-len(bare)], "-")
-		bare = strings.ToLower(bare)
-		if bare == "auto" || bare == "default" {
-			bare = "x25519mlkem768"
-		}
-		switch {
-		case !strings.Contains(bare, "mlkem"):
-		case remove:
-			delete(on, bare)
-		default:
-			on[bare] = true
-		}
-	}
-	return len(on) > 0
-}
 
 // apacheAll is what Apache's "all" stands for.
 var apacheAll = []string{"TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"}

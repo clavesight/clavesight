@@ -14,6 +14,7 @@ package servicesettings
 // Settings given for one port in master.cf ("-o name=value") are not read.
 
 import (
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"regexp"
 	"slices"
 	"strings"
@@ -187,12 +188,12 @@ func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSet
 	const setEmpty = "set `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` to nothing"
 	switch {
 	case !known:
-		if s.Value != "" && !AllowsMLKEM(s.Value) {
+		if s.Value != "" && !sysconfig.AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs Postfix 3.10 and OpenSSL 3.5, or later)"
 		}
 	case bothEmpty && emptyListsWork(minor, patch):
 	case minor >= 10:
-		if !AllowsMLKEM(s.Value) {
+		if !sysconfig.AllowsMLKEM(s.Value) {
 			return noMLKEM, "remove the line, or add `X25519MLKEM768` to it (this needs OpenSSL 3.5 or later)"
 		}
 	case emptyListsWork(minor, patch):
