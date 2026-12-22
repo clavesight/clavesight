@@ -6,7 +6,7 @@ import "io"
 // that is not one of the reports: summary lines, progress, warnings and
 // errors. Any of these can quote a machine that was scanned (a name, a
 // reply in an error), so control characters are replaced, as in the text
-// report (see printable). Line breaks are kept.
+// report, and characters that reorder the text are named (see printable). Line breaks are kept.
 //
 // Each write is cleaned on its own, so a character must not be split
 // between two writes; fmt's functions write a whole message at once.

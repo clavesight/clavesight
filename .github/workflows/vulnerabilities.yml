@@ -1,0 +1,48 @@
+# Looks for known security faults in the Go version and the Go libraries that
+# Clavesight is built with, once a week and when started by hand.
+#
+# Every program built with Go has parts of Go in it, so a fault found in Go can
+# be in the copies people have downloaded. Dependabot (../dependabot.yml) offers
+# newer libraries, but does not raise the Go version in go.mod.
+#
+# govulncheck, made by the Go project, compares the code with Go's public list
+# of faults (https://vuln.go.dev) and fails only for a fault in code that
+# Clavesight can reach. GitHub then emails whoever last changed the schedule
+# below. To fix one: raise the version in go.mod that it names, run the tests
+# and make a release.
+#
+# GitHub stops scheduled runs of a public repository after 60 days without
+# activity. The Actions page then has a button that starts them again.
+
+name: vulnerabilities
+
+on:
+  schedule:
+    - cron: "23 6 * * 1" # Mondays, 06:23 UTC (GitHub is busiest on the hour)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Go version that releases are built with, whose faults matter here.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # One exact version, whose contents Go checks against its public record.
+      # Dependabot does not raise it; the list of faults is always the newest.
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      # Some code is only in one system's build, so each is checked. All of
+      # them are, even after one has failed.
+      - name: Check the build for each system
+        run: |
+          failed=0
+          for system in linux windows freebsd darwin; do
+            echo "== $system"
+            GOOS=$system CGO_ENABLED=0 govulncheck ./cmd/clavesight || failed=1
+          done
+          exit $failed
