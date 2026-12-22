@@ -42,9 +42,12 @@ and print results:
   answers (harvest now, decrypt later; the certificate or host key; overall)
   are boxes side by side, in the style of the totals at the top of the
   readiness report, which is the same page with its overview in it.
-- A yellow warning under the title says to share the report with care, as it
-  describes weaknesses. A folded **How to read this report** explains the
-  answers in the boxes.
+- A yellow warning at the very top says to share the report with care. Its
+  words change each time you open the page ("In the right hands, a fix list.
+  In the wrong hands, a way in. Share with care."). `--warning fixed` keeps
+  the usual words, `--warning off` leaves it out, and your own words
+  (`--warning "Internal use only."`) are shown as plain text. Text and
+  Markdown reports have it too, always in the usual or your own words. A folded **How to read this report** explains the answers in the boxes.
 - Below the boxes is a toolbar that stays at the top of the window as you
   scroll. Its search box hides every row, heading and section that does not
   hold the words you type, and opens the sections that do. A heading that

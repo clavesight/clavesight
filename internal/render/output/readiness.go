@@ -60,7 +60,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	}
 	table(text, 0, [][]string{{"Results file:", report.Source}, {"Made:", made}})
 	fmt.Fprintln(text)
-	noteAt(text, 0, howToRead+" This report lists weak systems: share it with care.")
+	noteAt(text, 0, howToRead)
 
 	// On a web page, the letters the references of its rows start with (see
 	// document.refLetter): T for the totals, then one for each section.
