@@ -1,9 +1,10 @@
 {
   "format": 1,
-  "name": "Clavesight built-in policy",
-  "version": "2026-12-18",
-  "description": "A general-purpose starting point, based on RFC 8996 (TLS 1.0/1.1 deprecation), RFC 8247 and RFC 9395 (IKE), and common guidance: anything deprecated is non-compliant. Review it against your organisation's own standard.",
+  "name": "Clavesight standard policy",
+  "version": "2026-12-22",
+  "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
   "readiness": {
+    "classical_certificates": "allowed",
     "do_not_trust": {}
   },
   "primitives": {
@@ -204,17 +205,37 @@
       "CBC":             { "classification": "non-compliant", "reason": "a weak MAC can be chosen with it" },
       "CTR":             { "classification": "non-compliant", "reason": "a weak MAC can be chosen with it" }
     },
-    "certificate-authority-root": {
-      "RSA":             { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "RSA-2048":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "RSA-3072":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "RSA-4096":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "ECDSA":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "P-256":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "P-384":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "P-521":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "Ed25519":         { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
-      "Ed448":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" }
+    "end-entity": {
+      "RSA":             { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "RSA-2048":        { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "RSA-3072":        { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "RSA-4096":        { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "ECDSA":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "P-256":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "P-384":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "P-521":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "secp256k1":       { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "brainpoolP256r1": { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "brainpoolP384r1": { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "brainpoolP512r1": { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "Ed25519":         { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "Ed448":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" }
+    },
+    "certificate-authority": {
+      "RSA":             { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "RSA-2048":        { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "RSA-3072":        { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "RSA-4096":        { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "ECDSA":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "P-256":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "P-384":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "P-521":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "secp256k1":       { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "brainpoolP256r1": { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "brainpoolP384r1": { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "brainpoolP512r1": { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "Ed25519":         { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" },
+      "Ed448":           { "classification": "compliant-not-preferred", "reason": "post-quantum certificates and keys are not yet widely available" }
     },
     "hybrid-classical": {
       "X25519":          { "classification": "compliant" },

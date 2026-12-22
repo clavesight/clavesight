@@ -135,7 +135,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 	write(t, filepath.Join(root, "etc/crypto-policies/back-ends/java.config"),
 		"jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, anon, ECDH, DH keySize < 2048, SHA1\njdk.certpath.disabledAlgorithms=SHA1, MD5, RSA keySize < 2048, EC keySize < 256\n")
 
-	report := scanAndJudge(Options{root: root}, policy.Default(list.All()))
+	report := scanAndJudge(Options{root: root}, policy.BuiltIn(policy.Strict, list.All()))
 
 	libraries := []string{}
 	for _, l := range report.Libraries {

@@ -44,7 +44,7 @@ func policyWithout(t *testing.T, names ...string) *policy.Policy {
 	for _, name := range names {
 		not[name] = "weakened"
 	}
-	text, err := json.Marshal(map[string]any{"name": "Stricter", "extends_default": true, "readiness": map[string]any{"do_not_trust": not}})
+	text, err := json.Marshal(map[string]any{"name": "Stricter", "extends": "standard", "readiness": map[string]any{"do_not_trust": not}})
 	if err != nil {
 		t.Fatal(err)
 	}

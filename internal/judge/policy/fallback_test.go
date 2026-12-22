@@ -122,7 +122,7 @@ func TestFileOverrulesFallback(t *testing.T) {
 		`"uses": {"key-exchange": ` + ban + `}`,
 		`"uses": {"classical-fallback": ` + ban + `}`,
 	} {
-		file, err := parse([]byte(`{"name": "strict", "extends_default": true, `+rules+`}`), list.All())
+		file, err := parse([]byte(`{"name": "strict", "extends": "standard", `+rules+`}`), list.All())
 		if err != nil {
 			t.Fatal(err)
 		}

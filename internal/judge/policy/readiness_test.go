@@ -26,7 +26,7 @@ func loadText(t *testing.T, text string) (*Policy, error) {
 // names given (a JSON object's entries).
 func distrusting(t *testing.T, entries string) *Policy {
 	t.Helper()
-	p, err := loadText(t, `{"name": "t", "extends_default": true, "readiness": {"do_not_trust": {`+entries+`}}}`)
+	p, err := loadText(t, `{"name": "t", "extends": "standard", "readiness": {"do_not_trust": {`+entries+`}}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,16 +43,16 @@ func TestBuiltInPolicyTrustsEverything(t *testing.T) {
 }
 
 // TestDoNotTrustNames: names are read loosely, kept in Clavesight's spelling,
-// and reported with their reasons, with or without extends_default.
+// and reported with their reasons, with or without "extends".
 func TestDoNotTrustNames(t *testing.T) {
 	want := []policyinfo.Untrusted{{Name: "ML-KEM-512", Reason: "small"}, {Name: "ML-DSA", Reason: "b"}, {Name: "lattice", Reason: "a"}}
-	for _, extends := range []string{"true", "false"} {
-		p, err := loadText(t, `{"name": "t", "extends_default": `+extends+`, "readiness": {"do_not_trust": {"Lattice": "a", "ml_dsa": "b", "mlkem512": " small "}}}`)
+	for _, extends := range []string{`"extends": "standard", `, ""} {
+		p, err := loadText(t, `{"name": "t", `+extends+`"readiness": {"do_not_trust": {"Lattice": "a", "ml_dsa": "b", "mlkem512": " small "}}}`)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := p.Info().DoNotTrust; !reflect.DeepEqual(got, want) {
-			t.Errorf("extends_default %s: got %v, want %v", extends, got, want)
+			t.Errorf("with %q: got %v, want %v", extends, got, want)
 		}
 		if p.Trust().HasKEM([]string{"ML-KEM-768"}) {
 			t.Error("ML-KEM-768 still counts")
@@ -72,7 +72,7 @@ func TestDoNotTrustMistakes(t *testing.T) {
 		`{"do_not_trust": ["ML-KEM"]}`:                       "not valid policy JSON",
 		`{"also_trust": {"Kyber-draft": "it will be fine"}}`: "unknown field", // stricter only
 	} {
-		if _, err := loadText(t, `{"name": "t", "extends_default": true, "readiness": `+section+`}`); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := loadText(t, `{"name": "t", "extends": "standard", "readiness": `+section+`}`); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got error %v, want one with %q", section, err, want)
 		}
 	}
@@ -81,7 +81,7 @@ func TestDoNotTrustMistakes(t *testing.T) {
 // TestDoNotTrustDecidesVerdicts: what is not trusted fails, whatever other
 // rules say, and what is trusted is judged as before.
 func TestDoNotTrustDecidesVerdicts(t *testing.T) {
-	p, err := loadText(t, `{"name": "t", "extends_default": true, "readiness": {"do_not_trust": {"ML-KEM": "weak"}},
+	p, err := loadText(t, `{"name": "t", "extends": "standard", "readiness": {"do_not_trust": {"ML-KEM": "weak"}},
 	  "primitives": {"ML-KEM-1024": {"classification": "compliant"}},
 	  "algorithms": {"tls": {"X25519MLKEM768": {"classification": "compliant"}}}}`)
 	if err != nil {

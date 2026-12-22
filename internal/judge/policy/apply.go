@@ -313,7 +313,8 @@ func pluralCategory(category string) string {
 func groupReason(verdict Verdict) string {
 	parts := []string{}
 	for _, reason := range verdict.Reasons {
-		if reason.Text == QuantumReason || reason.Text == FallbackReason || strings.HasPrefix(reason.Text, judgement.NotTrustedReason) {
+		if reason.Text == QuantumReason || reason.Text == FallbackReason ||
+			reason.Text == judgement.ClassicalCertificateReason || strings.HasPrefix(reason.Text, judgement.NotTrustedReason) {
 			parts = append(parts, reason.Text) // true of every member, whatever its primitives
 		} else {
 			parts = append(parts, reason.String())

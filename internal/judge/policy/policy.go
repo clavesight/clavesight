@@ -15,15 +15,15 @@
 //
 // # POLICY FILES
 //
-// Policies are JSON files. The built-in default is default-policy.json in
+// Policies are JSON files. The two built-in ones (builtin.go) are in
 // this folder; "clavesight policy write" prints it as a starting point. A
-// policy file with "extends_default": true only needs to list its changes.
+// policy file with "extends": "standard" only needs to list its changes.
 package policy
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -158,11 +158,6 @@ func policyProtocols(subjects subject.Set) []string {
 	return append(names, ProtocolHost)
 }
 
-// defaultPolicyJSON is the built-in policy, compiled into the program.
-//
-//go:embed default-policy.json
-var defaultPolicyJSON []byte
-
 // Rule is the classification of one primitive or algorithm.
 type Rule struct {
 	Classification string `json:"classification"`
@@ -193,9 +188,9 @@ type Policy struct {
 	Version     string `json:"version,omitempty"`
 	Description string `json:"description,omitempty"`
 
-	// ExtendsDefault means: start from the built-in policy and apply this
+	// Extends names a built-in policy to start from (builtin.go), with this
 	// file's entries on top. The file then only needs its changes.
-	ExtendsDefault bool `json:"extends_default,omitempty"`
+	Extends string `json:"extends,omitempty"`
 
 	// Primitives classifies building blocks, such as "P-256" or "SHA-1".
 	Primitives map[string]Rule `json:"primitives"`
@@ -236,24 +231,6 @@ type Policy struct {
 // judgement, where it is defined, so the reports can hold it).
 type Verdict = judgement.Verdict
 
-// DefaultJSON returns the built-in policy file's text.
-func DefaultJSON() []byte {
-	return defaultPolicyJSON
-}
-
-// Default returns the built-in policy, judging with the given subjects
-// (package list has them all).
-func Default(subjects subject.Set) *Policy {
-	p, err := parse(defaultPolicyJSON, subjects)
-	if err != nil {
-		// The built-in policy is checked by the tests, so this means
-		// the program itself was built wrongly.
-		panic("built-in policy is invalid: " + err.Error())
-	}
-	p.Source = "built-in"
-	return p
-}
-
 // Load reads a policy file, to judge with the given subjects.
 func Load(path string, subjects subject.Set) (*Policy, error) {
 	data, err := textfile.ReadFile(path) // PowerShell may have saved it
@@ -283,9 +260,10 @@ func Load(path string, subjects subject.Set) (*Policy, error) {
 	}
 
 	fileRules := ruleKeys(p)
-	if p.ExtendsDefault {
-		p = Default(subjects).with(p)
-		p.Source = path + ", extending the built-in policy"
+	if p.Extends != "" {
+		base := BuiltIn(p.Extends, subjects)
+		p = base.with(p)
+		p.Source = path + ", extending the built-in " + p.Extends + " policy"
 	}
 	p.Warnings = warnings
 	p.usage = &usage{fromFile: fileRules}
@@ -405,10 +383,15 @@ func parse(data []byte, subjects subject.Set) (*Policy, error) {
 	// The format comes first: a file of a later one can have fields this
 	// version does not know, and "unknown field" would not say why.
 	var layout struct {
-		Format *int `json:"format"`
+		Format         *int  `json:"format"`
+		ExtendsDefault *bool `json:"extends_default"` // up to version 0.7
 	}
 	if json.Unmarshal(data, &layout) == nil && layout.Format != nil && (*layout.Format < 1 || *layout.Format > CurrentFormat) {
 		return nil, fmt.Errorf("its \"format\" is %d, and this version of Clavesight reads format %d: use a newer Clavesight, or correct the number", *layout.Format, CurrentFormat)
+	}
+
+	if layout.ExtendsDefault != nil {
+		return nil, errors.New(`"extends_default" is now "extends": write "extends": "standard" to start from the standard policy, or "extends": "strict" for the strict one`)
 	}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -420,6 +403,12 @@ func parse(data []byte, subjects subject.Set) (*Policy, error) {
 
 	if p.Name == "" {
 		return nil, fmt.Errorf(`the policy needs a "name"`)
+	}
+	if p.Extends != "" && !IsBuiltIn(p.Extends) {
+		return nil, fmt.Errorf("\"extends\" is %q: it can be %s", p.Extends, strings.Join(BuiltInNames, " or "))
+	}
+	if err := p.checkClassicalCertificates(); err != nil {
+		return nil, err
 	}
 	for primitive, rule := range p.Primitives {
 		if err := checkRule(rule); err != nil {
@@ -503,10 +492,15 @@ func (p *Policy) with(changes *Policy) *Policy {
 		Primitives:  map[string]Rule{},
 		Algorithms:  map[string]map[string]Rule{},
 		Uses:        map[string]map[string]Rule{},
-		// The built-in policy distrusts nothing, so there is nothing to merge.
+		Extends:     changes.Extends,
+		// The built-in policies distrust nothing, so there is nothing to merge
+		// but what the file leaves out.
 		Readiness: changes.Readiness,
-		trust:     changes.trust,
 	}
+	if result.Readiness.ClassicalCertificates == "" {
+		result.Readiness.ClassicalCertificates = p.Readiness.ClassicalCertificates
+	}
+	result.trust = changes.trust.WithCertificates(result.Readiness.allowsClassicalCertificates())
 	for name, rule := range p.Primitives {
 		result.Primitives[name] = rule
 	}

@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "name": "Clavesight strict policy",
+  "version": "2026-12-22",
+  "description": "Is this ready for the next step, which not everyone can take yet? The standard policy, but certificates and host keys must be post-quantum too.",
+  "extends": "standard",
+  "readiness": {
+    "classical_certificates": "refused",
+    "do_not_trust": {}
+  },
+  "uses": {
+    "end-entity": {
+      "RSA":             { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "RSA-2048":        { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "RSA-3072":        { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "RSA-4096":        { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "ECDSA":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "P-256":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "P-384":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "P-521":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "secp256k1":       { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "brainpoolP256r1": { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "brainpoolP384r1": { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "brainpoolP512r1": { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "Ed25519":         { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "Ed448":           { "classification": "non-compliant", "reason": "quantum-vulnerable" }
+    },
+    "certificate-authority": {
+      "RSA":             { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "RSA-2048":        { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "RSA-3072":        { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "RSA-4096":        { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "ECDSA":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "P-256":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "P-384":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "P-521":           { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "secp256k1":       { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "brainpoolP256r1": { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "brainpoolP384r1": { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "brainpoolP512r1": { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "Ed25519":         { "classification": "non-compliant", "reason": "quantum-vulnerable" },
+      "Ed448":           { "classification": "non-compliant", "reason": "quantum-vulnerable" }
+    },
+    "certificate-authority-root": {
+      "RSA":             { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "RSA-2048":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "RSA-3072":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "RSA-4096":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "ECDSA":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "P-256":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "P-384":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "P-521":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "secp256k1":       { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "brainpoolP256r1": { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "brainpoolP384r1": { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "brainpoolP512r1": { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "Ed25519":         { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" },
+      "Ed448":           { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the CA can replace the key" }
+    }
+  }
+}

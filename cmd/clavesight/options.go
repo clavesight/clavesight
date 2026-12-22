@@ -43,7 +43,7 @@ func (p *printOptions) addTo(flags *pflag.FlagSet, full, formats string) {
 	flags.StringVar(&p.formatTyped, "format", "", formats)
 	flags.BoolVar(&p.compact, "compact", false, "with --format json or cbom, print the JSON on one line")
 	flags.Var(&p.warning, "warning", "the warning to share a report with care, in text, markdown and html: `random` (the default; a web page changes its words each time it opens, the other formats use the usual ones), fixed (the usual words), off, or your own words")
-	flags.StringVar(&p.policyFile, "policy", "", "judge with the security policy in this `FILE`, not the built-in one")
+	flags.StringVar(&p.policyFile, "policy", "", "judge with this security `POLICY`: standard (the default), strict, or a file of your own (./strict for a file of that name)")
 }
 
 // check chooses the format, one of allowed, and refuses --compact where it
@@ -121,11 +121,15 @@ func (p *printOptions) wanted() bool {
 	return p.full || (p.formatTyped != "" && p.format != formatText)
 }
 
-// loadPolicy gives the policy to judge with: the file named by --policy, or
-// the built-in one if none was.
+// loadPolicy gives the policy to judge with: the built-in one or the file
+// named by --policy, or the standard one if none was. A file that has the name
+// of a built-in policy needs its folder too ("./strict").
 func (p *printOptions) loadPolicy() (*policy.Policy, error) {
-	if p.policyFile == "" {
+	switch {
+	case p.policyFile == "":
 		return policy.Default(subjects), nil
+	case policy.IsBuiltIn(p.policyFile):
+		return policy.BuiltIn(p.policyFile, subjects), nil
 	}
 	loaded, err := policy.Load(p.policyFile, subjects)
 	if err != nil {

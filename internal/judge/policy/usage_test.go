@@ -14,7 +14,7 @@ import (
 // not.
 func TestUnusedRules(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "p.json")
-	text := `{"name": "t", "extends_default": true,
+	text := `{"name": "t", "extends": "standard",
 	  "primitives": {"P-256": {"classification": "non-compliant"}, "P-257": {"classification": "compliant-not-preferred"}},
 	  "uses": {"certificate-authority": {"P-256": {"classification": "compliant-not-preferred"}}},
 	  "algorithms": {"tls": {"NoSuchGroup": {"classification": "compliant-not-preferred"}, "Other": {"classification": "compliant-not-preferred"}}}}`

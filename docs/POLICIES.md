@@ -125,7 +125,7 @@ For a listening-mode client without TLS 1.3 it says "on any curve". An
 
 ## Write your own policy
 
-You do not have to repeat the built-in policy. With `"extends_default": true`, a
+You do not have to repeat the built-in policy. With `"extends": "standard"`, a
 file lists only your changes. This one allows elliptic-curve key exchange while
 you have not started migrating; certificates stay non-compliant:
 
@@ -134,7 +134,7 @@ you have not started migrating; certificates stay non-compliant:
   "format": 1,
   "name": "Built-in policy, allowing elliptic-curve key exchange for now",
   "version": "2026-12-11",
-  "extends_default": true,
+  "extends": "standard",
   "primitives": {
     "X25519": { "classification": "acceptable", "reason": "allowed until our migration" },
     "P-256":  { "classification": "acceptable", "reason": "allowed until our migration" },
@@ -188,7 +188,7 @@ roots instead, so that a root you cannot change does not count as a finding:
 ```json
 {
   "name": "Built-in policy, accepting P-384 roots",
-  "extends_default": true,
+  "extends": "standard",
   "uses": {
     "certificate-authority-root": {
       "ECDSA": { "classification": "acceptable", "reason": "the CA must move to a post-quantum key, not you" },
@@ -234,7 +234,7 @@ Clavesight. Name the algorithm in your policy file, and say why:
 ```json
 {
   "name": "Built-in policy, without lattice cryptography",
-  "extends_default": true,
+  "extends": "standard",
   "readiness": {
     "do_not_trust": {
       "lattice": "weakened by the attack published in January"

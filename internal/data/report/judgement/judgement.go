@@ -26,11 +26,16 @@ const (
 	NotJudged = "not-judged"
 )
 
-// RootKeyReason is how the built-in policy ends the reason for the key of a
+// RootKeyReason is how the strict policy ends the reason for the key of a
 // root CA that is quantum-vulnerable and nothing else. It is its own reason,
 // so that a report can count these keys apart from the ones you can replace
 // yourself.
 const RootKeyReason = "quantum-vulnerable, and only the CA can replace the key"
+
+// ClassicalCertificateReason is the reason the standard policy gives for a
+// sound classical certificate, host key or signature: compliant, but not
+// preferred.
+const ClassicalCertificateReason = "post-quantum certificates and keys are not yet widely available"
 
 // PublisherKeyReason is RootKeyReason for a key that signs software (a
 // package, Secure Boot or the kernel): only its publisher can replace it.

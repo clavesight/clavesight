@@ -46,7 +46,9 @@ COMPLIANT FINDINGS
 NON-COMPLIANT FINDINGS
 ----------------------
   ...
-  * Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)
+  * 4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256,
+    TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward
+    secrecy; quantum-vulnerable)
 ```
 
 "Harvest now, decrypt later" concerns traffic recorded today. "Certificate" is

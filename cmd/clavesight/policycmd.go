@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -35,12 +36,22 @@ func policyCommand() *cobra.Command {
 // policyWriteCommand makes "clavesight policy write".
 func policyWriteCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:     "write",
-		Short:   "Print the built-in policy, as a start for your own",
-		Example: "  clavesight policy write > my-policy.json",
-		Args:    noArguments("policy write takes no arguments; send its output to a file with >"),
-		RunE: func(*cobra.Command, []string) error {
-			if _, err := os.Stdout.Write(policy.DefaultJSON()); err != nil {
+		Use:     "write [standard|strict]",
+		Short:   "Print a built-in policy, as a start for your own",
+		Long:    "Print a built-in policy, as a start for your own: standard, unless you name\nstrict, which is a short list of changes to standard.",
+		Example: "  clavesight policy write > my-policy.json\n  clavesight policy write strict",
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) > 1 || len(args) == 1 && !policy.IsBuiltIn(args[0]) {
+				return fmt.Errorf("policy write takes the name of a built-in policy: %s; send its output to a file with >", strings.Join(policy.BuiltInNames, " or "))
+			}
+			return nil
+		},
+		RunE: func(_ *cobra.Command, args []string) error {
+			name := policy.Standard
+			if len(args) == 1 {
+				name = args[0]
+			}
+			if _, err := os.Stdout.Write(policy.BuiltInJSON(name)); err != nil {
 				return failure{err}
 			}
 			return nil

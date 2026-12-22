@@ -105,8 +105,8 @@ func classicalDefault() *Policy {
 	return p
 }
 
-// classicalPolicy reads a policy file's text as if it had "extends_default"
-// and the default were classicalDefault.
+// classicalPolicy reads a policy file's text as if it had "extends"
+// and the standard policy were classicalDefault.
 func classicalPolicy(t *testing.T, text string) *Policy {
 	t.Helper()
 	changes, err := parse([]byte(text), list.All())
@@ -121,7 +121,7 @@ func classicalPolicy(t *testing.T, text string) *Policy {
 // noP256CAPolicy phases out P-256 for certificate authorities only.
 const noP256CAPolicy = `{
   "name": "Policy without P-256 certificate authorities",
-  "extends_default": true,
+  "extends": "standard",
   "uses": {
     "certificate-authority": {
       "P-256": { "classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out" }
@@ -204,7 +204,7 @@ func TestNoP256CAPolicy(t *testing.T) {
 // authority uses: a rule for one applies to that kind of CA only, a rule
 // for "certificate-authority" to both, and the more specific rule wins.
 func TestRootAndIntermediateUses(t *testing.T) {
-	content := `{"name": "split", "extends_default": true, "uses": {
+	content := `{"name": "split", "extends": "standard", "uses": {
 		"certificate-authority":              {"RSA-2048": {"classification": "non-compliant", "reason": "CA keys of 3072 bits or more"}},
 		"certificate-authority-root":         {"RSA-2048": {"classification": "compliant-not-preferred", "reason": "existing roots may run out"}},
 		"certificate-authority-intermediate": {"P-256": {"classification": "non-compliant", "reason": "new intermediates must be P-384"}}}}`
@@ -525,7 +525,7 @@ func TestLoadAcceptsLooseNames(t *testing.T) {
 		}
 		return path
 	}
-	p, err := Load(write(`{"name": "loose", "extends_default": true,
+	p, err := Load(write(`{"name": "loose", "extends": "standard",
 		"primitives": {"p256": {"classification": "non-compliant", "reason": "r"}},
 		"uses": {"certificate-authority": {"rsa_2048": {"classification": "non-compliant", "reason": "r"}}}}`), list.All())
 	if err != nil {
@@ -553,7 +553,7 @@ func TestLoadAcceptsLooseNames(t *testing.T) {
 // correct names (including those in the example policies) give no warning.
 func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "policy.json")
-	content := `{"name": "typos", "extends_default": true,
+	content := `{"name": "typos", "extends": "standard",
 		"primitives": {
 			"P-257":   {"classification": "non-compliant", "reason": "typo"},
 			"SHA-256": {"classification": "compliant-not-preferred", "reason": "correct"},
@@ -633,7 +633,7 @@ func TestLoadAcceptsAliases(t *testing.T) {
 		}
 		return path
 	}
-	p, err := Load(write(`{"name": "aliases", "extends_default": true,
+	p, err := Load(write(`{"name": "aliases", "extends": "standard",
 		"primitives": {"secp256r1": {"classification": "non-compliant", "reason": "r"},
 			"FFDHE2048": {"classification": "non-compliant", "reason": "r"},
 			"TDES": {"classification": "non-compliant", "reason": "r"}}}`), list.All())
@@ -655,7 +655,7 @@ func TestLoadAcceptsAliases(t *testing.T) {
 		t.Errorf("want an error naming both names, got %v", err)
 	}
 
-	p, err = Load(write(`{"name": "kyber", "extends_default": true,
+	p, err = Load(write(`{"name": "kyber", "extends": "standard",
 		"primitives": {"Kyber768": {"classification": "compliant", "reason": "r"}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
@@ -664,7 +664,7 @@ func TestLoadAcceptsAliases(t *testing.T) {
 		t.Errorf("want a hint about Kyber, got %v", p.Warnings)
 	}
 
-	p, err = Load(write(`{"name": "sphincs", "extends_default": true,
+	p, err = Load(write(`{"name": "sphincs", "extends": "standard",
 		"primitives": {"SPHINCS+-SHA2-128s": {"classification": "compliant", "reason": "r"}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
@@ -727,7 +727,7 @@ func TestLoadChecksAlgorithmNames(t *testing.T) {
 		}
 		return path
 	}
-	p, err := Load(write(`{"name": "names", "extends_default": true, "algorithms": {
+	p, err := Load(write(`{"name": "names", "extends": "standard", "algorithms": {
 		"tls": {
 			"tls_aes_128_gcm_sha256":       {"classification": "non-compliant", "reason": "loose"},
 			"TLS_AES_128_GCM_SHA25":        {"classification": "non-compliant", "reason": "typo"},
@@ -769,8 +769,7 @@ func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 
 // TestDefaultPolicyIsPostQuantum checks what the built-in policy is for:
 // finding what a quantum computer will break. Classical public-key
-// cryptography is non-compliant, a hybrid with ML-KEM is not, and the key
-// of a root CA is allowed because users cannot replace it.
+// key exchange is non-compliant, and a hybrid with ML-KEM is not.
 func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 	p := Default(list.All())
 	classify := func(use string, primitives ...string) string {
@@ -784,9 +783,6 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 	} {
 		if got := classify(UseKeyExchange, primitives...); got != NonCompliant {
 			t.Errorf("%v as key exchange = %q, want non-compliant", primitives, got)
-		}
-		if got := classify(UseEndEntity, primitives...); got != NonCompliant {
-			t.Errorf("%v as an end-entity key = %q, want non-compliant", primitives, got)
 		}
 	}
 
@@ -830,20 +826,16 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		}
 	}
 
-	// A root CA's key is quantum-vulnerable like any other, with a reason of
-	// its own, so that the summary lists root CA keys apart from the keys
-	// you can replace yourself.
-	if got := classify(UseCertificateAuthorityRoot, "ECDSA", "P-384"); got != NonCompliant {
-		t.Errorf("root CA key = %q, want non-compliant", got)
-	}
-	root := p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"ECDSA", "P-384"})
+	// The certificates' keys, and the difference between the two policies:
+	// TestClassicalCertificates.
+
+	// The strict policy gives a root CA's key a reason of its own, so that the
+	// summary lists root CA keys apart from the keys you can replace yourself.
+	root := BuiltIn(Strict, list.All()).ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"ECDSA", "P-384"})
 	if want := judgement.RootKeyReason; !strings.HasSuffix(root.Reason(), want) {
 		t.Errorf("root CA key reason = %q, want it to end %q", root.Reason(), want)
 	}
-	if got := classify(UseCertificateAuthorityIntermediate, "ECDSA", "P-384"); got != NonCompliant {
-		t.Errorf("intermediate CA key = %q, want non-compliant", got)
-	}
-	// ... unless it is too small to be trusted at all.
+	// A key that is too small fails under both.
 	if got := classify(UseCertificateAuthorityRoot, "RSA", "RSA-1024"); got != NonCompliant {
 		t.Errorf("1024-bit root CA key = %q, want non-compliant", got)
 	}
@@ -1099,8 +1091,9 @@ func TestSoftwareSigning(t *testing.T) {
 			t.Errorf("%s %d %s: got %s (%s), want %s", c.algorithm, c.bits, c.curve, got.Classification, got.Reason(), c.want)
 		}
 	}
-	// Elsewhere an RSA key is still non-compliant.
-	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", certinfo.KeyPrimitives("RSA", 4096, "")); got.Classification != NonCompliant {
+	// It is stricter than for a certificate, as a key that signs software is
+	// trusted for many years.
+	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", certinfo.KeyPrimitives("RSA", 4096, "")); got.Classification != NotPreferred {
 		t.Errorf("an RSA server key: %s", got.Classification)
 	}
 }
@@ -1139,9 +1132,15 @@ func TestPolicyFormat(t *testing.T) {
 // TestNotPreferredRulesHaveReasons: the reports write "compliant" for a rule
 // that is compliant but not preferred, so only its reason tells a reader of
 // plain text that something else would be better. Every such rule of the
-// built-in policy must have one.
+// built-in policies must have one.
 func TestNotPreferredRulesHaveReasons(t *testing.T) {
-	p := Default(list.All())
+	for _, name := range BuiltInNames {
+		notPreferredHaveReasons(t, BuiltIn(name, list.All()))
+	}
+}
+
+func notPreferredHaveReasons(t *testing.T, p *Policy) {
+	t.Helper()
 	check := func(section string, rules map[string]Rule) {
 		for name, rule := range rules {
 			if rule.Classification == NotPreferred && rule.Reason == "" {
