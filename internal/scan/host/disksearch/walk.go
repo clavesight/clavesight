@@ -18,7 +18,9 @@
 // On Linux the file system types come from /proc/self/mountinfo
 // (mounts_linux.go); elsewhere a fixed list of folders is left out
 // (mounts_other.go, mounts_windows.go). Symbolic links are not followed,
-// so nothing is visited twice through a link and the walk cannot loop.
+// so nothing is visited twice through a link and the walk cannot loop. A
+// folder to start from is the exception: the user asked for what it leads to
+// (realStarts).
 package disksearch
 
 import (
@@ -63,7 +65,7 @@ func Walk(root string, starts, exclude []string, includeCaches bool, visit Visit
 	skipped := map[string]bool{}
 	excluded := excludedPaths(root, exclude)
 
-	for _, start := range starts {
+	for _, start := range realStarts(root, starts) {
 		if parent, inside := excludedParent(excluded, start); inside {
 			summary.Skipped = append(summary.Skipped, start+" (inside "+parent+", left out with --skip-path)")
 			continue
@@ -115,6 +117,28 @@ func Walk(root string, starts, exclude []string, includeCaches bool, visit Visit
 	sort.Strings(summary.Skipped)
 	summary.Seconds = time.Since(began).Seconds()
 	return summary
+}
+
+// realStarts gives the folders to start from as the places they really are,
+// each once. The walk would stop at once at a start that is a symbolic link,
+// having searched nothing: /lib on many Linux systems, /etc and /tmp on a
+// Mac. A start whose real place cannot be told stays as it was given.
+func realStarts(root string, starts []string) []string {
+	result := []string{}
+	seen := map[string]bool{}
+	for _, start := range starts {
+		if real, err := filepath.EvalSymlinks(inRoot(root, start)); err == nil {
+			// Not if it leads out of the folder of samples of a test.
+			if path := systemPath(root, real); inRoot(root, path) == real {
+				start = path
+			}
+		}
+		if !seen[comparable(start)] {
+			seen[comparable(start)] = true
+			result = append(result, start)
+		}
+	}
+	return result
 }
 
 // excludedPaths is the set of paths to leave out. The walk does not follow
