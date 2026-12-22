@@ -798,3 +798,50 @@ func TestCustomWarning(t *testing.T) {
 		t.Error("the warning should be centred")
 	}
 }
+
+// TestPlainReportsHaveTheWarning: a text or Markdown report has the warning
+// once, under its facts, the random choice means the usual words there, and
+// "none" and custom words work as they do on a web page.
+func TestPlainReportsHaveTheWarning(t *testing.T) {
+	defer SetWarning(WarningRandom)
+	usual := "Share with care. This report describes weaknesses"
+	var text, markdown strings.Builder
+	if err := WriteText(list.All(), &text, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteMarkdown(list.All(), &markdown, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(text.String(), usual) != 1 || strings.Contains(text.String(), "**") {
+		t.Errorf("the text report should have the usual words once, as plain text:\n%s", text.String())
+	}
+	if strings.Count(markdown.String(), "> **Share with care.** This report describes weaknesses") != 1 {
+		t.Errorf("the Markdown report should have the usual words once, as a quotation:\n%s", markdown.String())
+	}
+	// Several reports in one Markdown document: one warning, not one each.
+	var many strings.Builder
+	if err := WriteCombinedMarkdown(list.All(), &many, []Part{{Server: tlsExample()}, {Server: tlsExample()}}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(many.String(), "Share with care.") != 1 {
+		t.Errorf("a combined Markdown document should have one warning:\n%s", many.String())
+	}
+
+	SetWarning(WarningNone)
+	text.Reset()
+	if err := WriteText(list.All(), &text, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text.String(), "Share with care") || WarningLine() != "" {
+		t.Error("with no warning, the report has none")
+	}
+
+	SetCustomWarning("Acme internal. Do *not* forward <now>.")
+	markdown.Reset()
+	if err := WriteMarkdown(list.All(), &markdown, tlsExample()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(markdown.String(), `> Acme internal. Do \*not\* forward`) || strings.Contains(markdown.String(), "Share with care") {
+		t.Errorf("the custom words should be escaped Markdown, alone:\n%s", markdown.String())
+	}
+}

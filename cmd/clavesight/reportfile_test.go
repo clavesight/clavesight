@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/clavesight/clavesight/internal/render/output"
 )
 
 // write sends one report through a reportWriter and gives what reached
@@ -123,5 +125,27 @@ func TestHints(t *testing.T) {
 		if got := notAdministrator(system); !strings.HasSuffix(got, want) || strings.Contains(got, "sudo") {
 			t.Errorf("advice on %s: %q", system, got)
 		}
+	}
+}
+
+// TestSummaryHasTheWarning: the short summary has the warning once, after it;
+// a full report, which has its own, does not get a second.
+func TestSummaryHasTheWarning(t *testing.T) {
+	defer output.SetWarning(output.WarningRandom)
+	var out strings.Builder
+	destination{path: defaultSaveFile}.afterScan(&out, 3, "", "", false)
+	if strings.Count(out.String(), "Share with care.") != 1 {
+		t.Errorf("the summary should have the warning once:\n%s", out.String())
+	}
+	out.Reset()
+	destination{path: defaultSaveFile}.afterScan(&out, 3, "", "", true)
+	if strings.Contains(out.String(), "Share with care") {
+		t.Errorf("a full report has its own warning:\n%s", out.String())
+	}
+	output.SetWarning(output.WarningNone)
+	out.Reset()
+	destination{path: defaultSaveFile}.afterScan(&out, 3, "", "", false)
+	if strings.Contains(out.String(), "Share with care") {
+		t.Errorf("with --warning off there is none:\n%s", out.String())
 	}
 }

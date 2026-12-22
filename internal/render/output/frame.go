@@ -28,6 +28,7 @@ type headline struct{ label, prefix string }
 func writeHeader(text *document, rows [][]string, line []headline, what string) {
 	if !text.html {
 		table(text, 0, rows)
+		writePlainWarning(text)
 		return
 	}
 	var parts []string
@@ -201,6 +202,41 @@ func warningScript() string {
 		panic(err)
 	}
 	return strings.Replace(warningJS, "PHRASES", string(list), 1)
+}
+
+// WarningLine gives the warning as one line of plain text, for the summary
+// that a scan prints at the terminal; "" if there is to be none. The random
+// choice needs a web page's script, so outside a web page it is the usual
+// words (the rule is in the options' help).
+func WarningLine() string {
+	switch warning {
+	case WarningNone:
+		return ""
+	case WarningCustom:
+		return warningText
+	}
+	return strings.ReplaceAll(warningPhrases[0], "**", "")
+}
+
+// writePlainWarning writes the warning of a text or Markdown report, once,
+// under its facts: Markdown as a quotation (the usual words keep their bold),
+// text as a line. A report in a combined one has none, as the page of
+// them has one. A web page has its own (writeWarning).
+func writePlainWarning(text *document) {
+	line := WarningLine()
+	if text.html || text.combined || line == "" {
+		return
+	}
+	if !text.markdown {
+		fmt.Fprintf(text, "\n%s\n", line)
+		return
+	}
+	if warning == WarningCustom {
+		line = markdownEscape(line)
+	} else {
+		line = warningPhrases[0]
+	}
+	fmt.Fprintf(text, "\n> %s\n", line)
 }
 
 // writeWarning writes the warning to share a report with care, as a yellow

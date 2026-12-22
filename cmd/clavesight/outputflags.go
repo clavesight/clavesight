@@ -130,6 +130,12 @@ func (d destination) afterScan(w io.Writer, saved int, one, site string, full bo
 	if saved == 0 {
 		return
 	}
+	// The short summary lists weaknesses too, and is as easily pasted into a
+	// message as a report is, so it has the warning, once, however many
+	// scans it summarises.
+	if line := output.WarningLine(); line != "" && !full {
+		fmt.Fprintf(w, "\n%s\n", line)
+	}
 	switch {
 	case d.stdout:
 		return

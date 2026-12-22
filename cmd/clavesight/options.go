@@ -42,7 +42,7 @@ func (p *printOptions) addTo(flags *pflag.FlagSet, full, formats string) {
 	flags.BoolVar(&p.full, "full", false, full)
 	flags.StringVar(&p.formatTyped, "format", "", formats)
 	flags.BoolVar(&p.compact, "compact", false, "with --format json or cbom, print the JSON on one line")
-	flags.Var(&p.warning, "warning", "with --format html, the warning to share the report with care: `random` (the default), fixed (the usual words), off, or your own words")
+	flags.Var(&p.warning, "warning", "the warning to share a report with care, in text, markdown and html: `random` (the default; a web page changes its words each time it opens, the other formats use the usual ones), fixed (the usual words), off, or your own words")
 	flags.StringVar(&p.policyFile, "policy", "", "judge with the security policy in this `FILE`, not the built-in one")
 }
 
@@ -85,8 +85,8 @@ func (p *printOptions) chooseWarning(format string) error {
 	if !p.warning.given {
 		return nil
 	}
-	if format != formatHTML {
-		return errors.New("--warning only changes --format html; add it")
+	if format == formatJSON || format == formatCBOM || format == formatCSV {
+		return fmt.Errorf("--warning cannot be used with --format %s, which is data for another program; it changes text, markdown and html", format)
 	}
 	switch strings.ToLower(strings.TrimSpace(p.warning.words)) {
 	case "random":
