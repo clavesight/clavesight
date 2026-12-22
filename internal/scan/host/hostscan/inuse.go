@@ -27,6 +27,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
+	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -97,9 +98,12 @@ func watchedFiles(report *hostreport.Report) []watchedFile {
 // recordUse fills in report.Running and the use of each watched file.
 func recordUse(report *hostreport.Report, files []watchedFile, result running.Result) {
 	info := &hostreport.RunningPrograms{
-		Seen:       len(result.Processes),
-		Hidden:     result.Hidden,
-		Protected:  result.Protected,
+		Seen:      len(result.Processes),
+		Hidden:    result.Hidden,
+		Protected: result.Protected,
+
+		DebugPrivilegeOff: result.DebugPrivilegeOff,
+
 		Containers: result.Containers,
 		Complete:   report.Machine.Administrator.IsYes() && result.Hidden == 0,
 		Replaced:   []hostreport.ReplacedLibrary{},
@@ -206,6 +210,45 @@ func markGoSettings(report *hostreport.Report, processes []running.Process, same
 			environments = append(environments, byProgram[same(path)]...)
 		}
 		goprog.ApplyRunning(g, environments)
+	}
+}
+
+// markGoUnchecked notes, on each Go program that uses TLS, why the GODEBUG
+// setting of a running copy may have been missed. goos is the system scanned
+// and result the running programs, nil if they could not be listed.
+//
+// Without root another user's process cannot even be told apart, so every
+// program is noted then, not only those seen running.
+func markGoUnchecked(report *hostreport.Report, result *running.Result, goos string) {
+	unread := map[string]bool{}
+	if result != nil {
+		for _, process := range result.Processes {
+			if process.GODEBUGUnread {
+				unread[samePath(process.Program)] = true
+			}
+		}
+	}
+	for i := range report.GoPrograms {
+		g := &report.GoPrograms[i]
+		if !g.UsesTLS {
+			continue
+		}
+		switch {
+		case goos != "linux" && goos != "windows" && goos != "freebsd":
+			g.RunningUnchecked = "clavesight does not read it on this system"
+		case result == nil:
+			g.RunningUnchecked = "running programs could not be listed"
+		case containers.Top(g.Path) != "":
+			g.RunningUnchecked = "copies in containers are not looked at"
+		case !report.Machine.Administrator.IsYes() && goos == "windows":
+			g.RunningUnchecked = "the scan was not run as administrator"
+		case !report.Machine.Administrator.IsYes():
+			g.RunningUnchecked = "the scan was not run as root"
+		case result.Hidden > 0 || slices.ContainsFunc(result.Refused,
+			func(name string) bool { return strings.EqualFold(name, filepath.Base(g.Path)) }) || slices.ContainsFunc(append([]string{g.Path}, g.OtherPaths...),
+			func(path string) bool { return unread[samePath(path)] }):
+			g.RunningUnchecked = "some running programs could not be read"
+		}
 	}
 }
 

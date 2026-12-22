@@ -1408,6 +1408,10 @@
           },
           "type": "array"
         },
+        "running_godebug_unchecked": {
+          "description": "Why the GODEBUG setting of a running copy of the program may have been missed, so that what is said about it may not be what that copy does. Absent if every copy was looked at.",
+          "type": "string"
+        },
         "uses_crypto_tls": {
           "description": "Whether Go's TLS package is built in.",
           "type": "boolean"
@@ -2991,6 +2995,10 @@
           "description": "Programs in containers, which Clavesight leaves out.",
           "type": "integer"
         },
+        "debug_privilege_off": {
+          "description": "True if Windows was scanned as administrator without the debug privilege switched on, so many processes could not be read. See the host option --debug-privilege.",
+          "type": "boolean"
+        },
         "hidden": {
           "description": "Programs that could not be read.",
           "type": "integer"
@@ -3021,6 +3029,7 @@
       "required": [
         "complete",
         "containers",
+        "debug_privilege_off",
         "hidden",
         "java_programs",
         "protected",

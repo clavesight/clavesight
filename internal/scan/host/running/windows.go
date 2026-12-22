@@ -33,6 +33,9 @@ func Read() (Result, error) {
 	udpPorts := receivingPorts()
 	result.KernelPorts, result.KernelAddresses = ports[4], addresses[4]
 	elevated := windows.GetCurrentProcessToken().IsElevated()
+	// Without the debug privilege, most refusals are only for want of it.
+	debugging := debugPrivilegeEnabled()
+	result.DebugPrivilegeOff = elevated && !debugging
 	entry := windows.ProcessEntry32{}
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
@@ -47,10 +50,13 @@ func Read() (Result, error) {
 			// protected programs: with "access denied", or, for those it
 			// isolates from the rest of the system (LsaIso.exe, of
 			// Credential Guard), with "invalid access to memory location".
-			if elevated && (errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_NOACCESS)) {
+			if elevated && debugging && (errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_NOACCESS)) {
 				result.Protected++
 			} else if !errors.Is(err, windows.ERROR_INVALID_PARAMETER) { // it has ended
 				result.Hidden++
+			}
+			if !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+				result.Refused = append(result.Refused, windows.UTF16ToString(entry.ExeFile[:]))
 			}
 			// Its ports are known even so, and so is its name.
 			if len(ports[pid])+len(udpPorts[pid]) > 0 && !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
@@ -60,6 +66,7 @@ func Read() (Result, error) {
 		}
 		// The first module is the program itself.
 		process := Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
+		process.GODEBUG, process.GODEBUGUnread = readGODEBUG(pid, files[0]) // godebug_windows.go
 		process.Application, process.Home, process.JavaName, process.JavaNameFrom, process.JavaPath = javaProgram(pid, files[0])
 		result.Processes = append(result.Processes, process)
 	}

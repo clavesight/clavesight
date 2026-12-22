@@ -51,6 +51,11 @@ type Options struct {
 	// this machine, to see what they accept (services.go).
 	ProbeServices bool
 
+	// DebugPrivilege (--debug-privilege) switches Windows' debug privilege
+	// on, so that the processes of the system and other users can be read
+	// (running/privilege_windows.go).
+	DebugPrivilege bool
+
 	// Progress, if set, is told how far the scan has got (progress.go).
 	Progress Progress
 }
@@ -155,6 +160,11 @@ func Scan(options Options) *hostreport.Report {
 	progress.Stage("Checking running programs")
 	var processes *running.Result
 	if options.root == "/" || options.root == "" {
+		if options.DebugPrivilege {
+			if err := running.EnableDebugPrivilege(); err != nil {
+				report.Notes = append(report.Notes, "The debug privilege was not switched on ("+err.Error()+").")
+			}
+		}
 		step("reading the running programs", func() { processes = collectRunning(report) })
 	}
 	for _, s := range subjects.Hosts { // whether what each found is in use (a certificate's service)
@@ -170,6 +180,9 @@ func Scan(options Options) *hostreport.Report {
 	report.ReadinessFacts = &hostreport.ReadinessFacts{Files: []hostreport.FileUse{}}
 	if processes != nil {
 		step("recording what is in use", func() { recordUse(report, watchedFiles(report), *processes) }) // inuse.go
+	}
+	if options.root == "/" || options.root == "" { // as for the running programs
+		markGoUnchecked(report, processes, runtime.GOOS) // inuse.go
 	}
 	step("listing each file once", func() { mergeNames(report, options.root) }) // names.go: while the files are still there
 	renameMounted(report, mounted)                                              // containers.go: before naming

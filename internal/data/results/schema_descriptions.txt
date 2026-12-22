@@ -466,6 +466,7 @@ hidden: Files in these layers that a container cannot see.
 seen: Programs seen.
 hidden: Programs that could not be read.
 protected: Windows protected processes.
+debug_privilege_off: True if Windows was scanned as administrator without the debug privilege switched on, so many processes could not be read. See the host option --debug-privilege.
 containers: Programs in containers, which Clavesight leaves out.
 complete: Whether Clavesight could see every program, so that "not seen" means something.
 replaced: Libraries replaced on disk whose old copy programs still run.
@@ -792,6 +793,7 @@ main_module: Its main module.
 version: The module's version.
 uses_crypto_tls: Whether Go's TLS package is built in.
 default_godebug: The default GODEBUG settings built in, which can bring back older behaviour.
+running_godebug_unchecked: Why the GODEBUG setting of a running copy of the program may have been missed, so that what is said about it may not be what that copy does. Absent if every copy was looked at.
 running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs, so the capabilities, primitives and checks are what it does when run so. Only set when the scan was able to read them.
 crypto_modules: Cryptography modules built in.
 

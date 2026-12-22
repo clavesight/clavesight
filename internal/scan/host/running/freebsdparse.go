@@ -21,14 +21,15 @@ import (
 // sockets are the listening TCP sockets ("sockstat -l -P tcp"), datagrams
 // the UDP ones ("sockstat -l -P udp").
 func parseFreeBSD(programs, mappings, after, sockets, datagrams string, self int) Result {
-	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, "", nil, self)
+	return parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, "", nil, nil, self)
 }
 
 // parseFreeBSDWithArguments is parseFreeBSD that also tells Java web servers
 // apart. arguments is "procstat -ac" (PID COMM ARGS, the arguments joined by
 // spaces), read only for a Java program that listens. readJar gives the
-// classes a jar's manifest starts from, and may be nil.
-func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments string, readJar func(file string) []string, self int) Result {
+// classes a jar's manifest starts from, and godebug a Go program's setting
+// (readGODEBUG); either may be nil.
+func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments string, readJar func(file string) []string, godebug func(pid int, program string) (string, bool), self int) Result {
 	stillThere := map[string]bool{} // process numbers
 	for _, line := range strings.Split(after, "\n") {
 		if fields := strings.Fields(line); len(fields) > 0 {
@@ -76,6 +77,9 @@ func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, ar
 			process.Application, process.Home = javaFromArguments(argumentsOf[pid], readJar)
 			name := nameJavaProgram(argumentsOf[pid], process.Application, process.Home, sameFile)
 			process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
+		}
+		if godebug != nil {
+			process.GODEBUG, process.GODEBUGUnread = godebug(pid, process.Program)
 		}
 		result.Processes = append(result.Processes, process)
 		delete(commands, pid) // its ports are listed
