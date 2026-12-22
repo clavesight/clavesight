@@ -118,27 +118,27 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	}
 	accepted := strings.Join(names, ", ")
 	// What the server authenticates with is not looked at.
-	summary := func(harvest, status string) subject.Summary {
-		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: "Certificate", Certificate: "not checked"}
+	summary := func(state, reason, status string) subject.Summary {
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: "Certificate", Certificate: judgement.Line{State: judgement.ProofNotChecked}}
 	}
-	harvest := ""
+	state, reason := judgement.PartlyProtected, ""
 	switch {
 	case len(names) == 0 && ike.IKEv2Supported:
-		return summary("exposed (IKEv2 accepts no post-quantum key exchange)", "not yet")
+		return summary(judgement.Exposed, "IKEv2 accepts no post-quantum key exchange", judgement.NotYet)
 	case len(names) == 0 && ike.IKEv1Detected:
-		return summary("exposed (IKEv1 has no post-quantum key exchange)", "not yet")
+		return summary(judgement.Exposed, "IKEv1 has no post-quantum key exchange", judgement.NotYet)
 	case len(names) == 0:
-		return summary("unknown (no IKE answer)", "unknown")
+		return summary(judgement.Unknown, "no IKE answer", judgement.Unknown)
 	case ike.PostQuantumRequired == nil:
-		harvest = "partly protected (" + accepted + "; not known whether it is required)"
+		reason = accepted + "; not known whether it is required"
 	case !*ike.PostQuantumRequired:
-		harvest = "partly protected (" + accepted + "; optional, so a classical exchange alone is still accepted)"
+		reason = accepted + "; optional, so a classical exchange alone is still accepted"
 	case ike.IKEv1Detected:
-		harvest = "partly protected (" + accepted + " required by IKEv2, but IKEv1 is still accepted)"
+		reason = accepted + " required by IKEv2, but IKEv1 is still accepted"
 	default:
-		harvest = "protected (" + accepted + " required)"
+		state, reason = judgement.Protected, accepted+" required"
 	}
-	return summary(harvest, "not assessed")
+	return summary(state, reason, judgement.NotAssessed)
 }
 
 // Readiness answers from the key exchanges the server accepts.

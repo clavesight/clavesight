@@ -20,22 +20,9 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-// overview holds the words for the summary lines.
-// summarise works out the two summary lines for a TLS report.
-func summarise(report *tlsreport.Report) overview {
-	return asOverview(tlsanswer.Summarise(report))
-}
-
-func asOverview(s subject.Summary) overview {
-	return overview{harvest: s.Harvest, certificate: s.Certificate, certificateLabel: s.CertificateLabel, status: s.Status}
-}
-
-// overview holds the words of subject.Summary, which see.
-type overview struct {
-	harvest          string // protected, partly protected, exposed or unknown
-	certificate      string // "" where there are no certificates or keys
-	certificateLabel string
-	status           string // PQC safe, PQC capable or not yet
+// summarise works out the summary lines for a TLS report.
+func summarise(report *tlsreport.Report) subject.Summary {
+	return tlsanswer.Summarise(report)
 }
 
 // A client report gets the same lines as a server's, from what the
@@ -49,6 +36,6 @@ type overview struct {
 //     certificates or host keys from the server.
 
 // summariseHost gives the summary lines of a machine's report.
-func summariseHost(subjects subject.Set, r *hostreport.PQReadiness) overview {
-	return asOverview(hostanswer.Summarise(subjects, r))
+func summariseHost(subjects subject.Set, r *hostreport.PQReadiness) subject.Summary {
+	return hostanswer.Summarise(subjects, r)
 }

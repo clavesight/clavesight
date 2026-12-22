@@ -376,25 +376,9 @@ type Answer struct {
 	Reasons []string
 }
 
-// Summary is the lines at the top of a report: what recorded traffic is
-// worth, what the far end proves itself with, and the two together.
-type Summary struct {
-	// Harvest is what a recorded session is worth to someone who can
-	// break the key exchange later: "protected", "partly protected",
-	// "exposed" or "unknown", then the reason in brackets.
-	Harvest string
-	// Certificate is what proves who an end is: "post-quantum",
-	// "post-quantum and older", "not post-quantum", "unknown" or "not
-	// checked". It is "" for a protocol that has no certificates or keys, and
-	// the line is left out.
-	Certificate string
-	// CertificateLabel names that line: "Certificate", "Host key" or, for a
-	// client, what it accepts.
-	CertificateLabel string
-	// Status is the whole answer: "PQC safe", "PQC capable", "not yet",
-	// "unknown" or "not assessed". The two lines above give the reason.
-	Status string
-}
+// Summary is the lines at the top of a report (see package judgement, which
+// has the words each may hold).
+type Summary = judgement.Summary
 
 // Section is the topic of the host report that a subject's part is drawn
 // in. Everything about one topic is in one section: a reader looking for

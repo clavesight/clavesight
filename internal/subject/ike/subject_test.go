@@ -31,9 +31,9 @@ func TestSummary(t *testing.T) {
 		{"no answer", &ikereport.Report{}, "unknown", "unknown"},
 	}
 	for _, c := range cases {
-		got := Subject{}.Summary(&netreport.Server{IKE: c.report})
-		if !strings.HasPrefix(got.Harvest, c.harvest) || !strings.HasPrefix(got.Status, c.status) {
-			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.Harvest, got.Status, c.harvest, c.status)
+		summary := Subject{}.Summary(&netreport.Server{IKE: c.report})
+		if !strings.HasPrefix(summary.Harvest.String(), c.harvest) || !strings.HasPrefix(summary.Status.String(), c.status) {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, summary.Harvest.String(), summary.Status.String(), c.harvest, c.status)
 		}
 	}
 }

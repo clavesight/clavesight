@@ -8,10 +8,12 @@ package tlsanswer
 // made from the same facts and must never disagree, so they are together.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/pqc"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -66,8 +68,8 @@ func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
 	post, classicalScheme := certificateKinds(report)
 	// The answers for a server without post-quantum key exchange, which
 	// still has a certificate to speak of.
-	without := func(harvest, status string) subject.Summary {
-		return subject.Summary{Harvest: harvest, Status: status,
+	without := func(state, reason, status string) subject.Summary {
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status},
 			CertificateLabel: certificateLabel, Certificate: subject.Proof(post, classicalScheme)}
 	}
 	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions) || otherWays
@@ -77,16 +79,16 @@ func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
 		// Answer), so the two never disagree.
 		for _, problem := range report.Problems {
 			if strings.Contains(problem, "SCAN STOPPED EARLY") {
-				return without("unknown (the scan stopped early)", "unknown")
+				return without(judgement.Unknown, "the scan stopped early", judgement.Unknown)
 			}
 			if strings.HasPrefix(problem, tlsreport.UnansweredPostQuantum) {
-				return without("unknown (some offers got no answer)", "unknown")
+				return without(judgement.Unknown, "some offers got no answer", judgement.Unknown)
 			}
 		}
 		if !anyVersionAccepted(report.ProtocolVersions) {
-			return without("unknown (no TLS version was accepted)", "unknown")
+			return without(judgement.Unknown, "no TLS version was accepted", judgement.Unknown)
 		}
-		return without("exposed (no post-quantum key exchange)", "not yet")
+		return without(judgement.Exposed, "no post-quantum key exchange", judgement.NotYet)
 	}
 
 	return subject.Decide(names, classicalAccepted, post, classicalScheme, certificateLabel)
@@ -130,38 +132,41 @@ func keyPrimitives(key certinfo.PublicKeyReport) []string {
 // unknown)"). The certificate and overall lines take the weaker of the two,
 // unknown counting as the weakest, as nothing can be claimed for it.
 func WithQUIC(tls, quic subject.Summary) subject.Summary {
-	tlsHarvest, quicHarvest := subject.FirstWord(tls.Harvest), subject.FirstWord(quic.Harvest)
-	tlsStatus, quicStatus := subject.FirstWord(tls.Status), subject.FirstWord(quic.Status)
-
 	// A line whose verdict is the same for both stays as the TLS one.
 	result := tls
-	if tlsHarvest != quicHarvest {
-		switch {
-		case tlsHarvest == "exposed" && quicHarvest == "unknown",
-			quicHarvest == "exposed" && tlsHarvest == "unknown":
-			result.Harvest = "exposed"
-		default:
-			result.Harvest = "partly protected"
-		}
-		result.Harvest += " (TLS " + tlsHarvest + ", QUIC " + quicHarvest + ")"
+	both := func(state, tls, quic string) judgement.Line {
+		return judgement.Line{State: state, Reason: "TLS " + tls + ", QUIC " + quic}
 	}
-	if tlsStatus != quicStatus {
-		rank := map[string]int{"PQC safe": 3, "PQC capable": 2, "not yet": 1, "unknown": 0}
-		weaker := tlsStatus
-		if rank[quicStatus] < rank[tlsStatus] {
-			weaker = quicStatus
+	if t, q := tls.Harvest.State, quic.Harvest.State; t != q {
+		state := judgement.PartlyProtected
+		if t == judgement.Exposed && q == judgement.Unknown || q == judgement.Exposed && t == judgement.Unknown {
+			state = judgement.Exposed
 		}
-		result.Status = weaker + " (TLS " + tlsStatus + ", QUIC " + quicStatus + ")"
+		result.Harvest = both(state, t, q)
 	}
-	if tlsProof, quicProof := subject.FirstWord(tls.Certificate), subject.FirstWord(quic.Certificate); tlsProof != quicProof {
-		rank := map[string]int{"post-quantum": 3, "post-quantum and older": 2, "not post-quantum": 1, "unknown": 0}
-		weaker := tlsProof
-		if rank[quicProof] < rank[tlsProof] {
-			weaker = quicProof
-		}
-		result.Certificate = weaker + " (TLS " + tlsProof + ", QUIC " + quicProof + ")"
+	if t, q := tls.Status.State, quic.Status.State; t != q {
+		result.Status = both(weaker(statusStrength, t, q), t, q)
+	}
+	if t, q := tls.Certificate.State, quic.Certificate.State; t != q {
+		result.Certificate = both(weaker(proofStrength, t, q), t, q)
 	}
 	return result
+}
+
+// How much each word of a summary line claims, the weakest first: nothing
+// can be claimed for one that is unknown.
+var (
+	statusStrength = []string{judgement.Unknown, judgement.NotYet, judgement.PQCCapable, judgement.PQCSafe}
+	proofStrength  = []string{judgement.Unknown, judgement.ProofClassical, judgement.ProofBoth, judgement.ProofPostQuantum}
+)
+
+// weaker gives the one of two words that claims less, by a list like those
+// above.
+func weaker(strength []string, a, b string) string {
+	if slices.Index(strength, b) < slices.Index(strength, a) {
+		return b
+	}
+	return a
 }
 
 // Answer answers the readiness question for a TLS server scan: does it

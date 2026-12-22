@@ -77,49 +77,32 @@ func (d destination) messages() io.Writer {
 	return stdout
 }
 
-// verdictWord gives a summary line's verdict without its reason.
-func verdictWord(line string) string {
-	word, _, _ := strings.Cut(line, " (")
-	return word
-}
-
 // briefLine is one line about a scan: its name and the verdicts, for a
 // list of many.
 func briefLine(name string, b output.Brief) string {
 	what := name
-	if b.Service != "" {
-		what += " (" + b.Service + ")"
+	if b.Protocol != "" {
+		what += " (" + b.Service() + ")"
 	}
-	return fmt.Sprintf("%s: harvest now, decrypt later %s; overall %s", what, verdictWord(b.Harvest), verdictWord(b.Status))
+	return fmt.Sprintf("%s: harvest now, decrypt later %s; overall %s", what, b.Harvest.State, b.Status.State)
 }
 
 // writeBrief writes the summary of one scan: its name, and the summary lines
 // of its report in full.
 func writeBrief(w io.Writer, name string, b output.Brief) {
 	what := name
-	if b.Service != "" {
-		what += " (" + b.Service + ")"
+	if b.Protocol != "" {
+		what += " (" + b.Heading() + ")"
 	}
 	fmt.Fprintln(w, what)
 	line := func(label, value string) {
 		fmt.Fprintf(w, "  %-27s %s\n", label+":", value)
 	}
-	line("Harvest now, decrypt later", b.Harvest)
-	if b.Certificate != "" {
-		line(b.CertificateLabel, b.Certificate)
+	line("Harvest now, decrypt later", b.Harvest.String())
+	if b.Certificate.State != "" {
+		line(b.CertificateLabel, b.Certificate.String())
 	}
-	line("Overall", b.Status)
-}
-
-// asClient marks a summary as a client's, so that its heading cannot be
-// taken for a server's: "TLS client", or "TLS client (after SMTP STARTTLS)".
-func asClient(b output.Brief) output.Brief {
-	protocol, rest, more := strings.Cut(b.Service, " (")
-	b.Service = strings.TrimSpace(protocol + " client")
-	if more {
-		b.Service += " (" + rest
-	}
-	return b
+	line("Overall", b.Status.String())
 }
 
 // afterScan tells the reader where the results are and how to read them.

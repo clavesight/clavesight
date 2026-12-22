@@ -132,14 +132,14 @@ func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
 // so the second line says it was not assessed.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ike := report.IKE
-	summary := func(harvest, status string) subject.Summary {
-		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: "Certificate", Certificate: "not checked"}
+	summary := func(state, reason, status string) subject.Summary {
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: "Certificate", Certificate: judgement.Line{State: judgement.ProofNotChecked}}
 	}
 	if ike.Version == "IKEv1" {
-		return summary("exposed (IKEv1 has no post-quantum key exchange)", "not yet")
+		return summary(judgement.Exposed, "IKEv1 has no post-quantum key exchange", judgement.NotYet)
 	}
 	if ike.Version == "" || len(ike.Proposals) == 0 {
-		return summary("unknown (no proposals were read)", "unknown")
+		return summary(judgement.Unknown, "no proposals were read", judgement.Unknown)
 	}
 	names, required := []string{}, true
 	for _, proposal := range ike.Proposals {
@@ -154,14 +154,13 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 		}
 		required = required && requiresPostQuantum(&proposal)
 	}
-	const notAssessed = "not assessed"
 	switch {
 	case len(names) == 0:
-		return summary("exposed (no post-quantum key exchange offered)", "not yet")
+		return summary(judgement.Exposed, "no post-quantum key exchange offered", judgement.NotYet)
 	case required:
-		return summary("protected ("+strings.Join(names, ", ")+")", notAssessed)
+		return summary(judgement.Protected, strings.Join(names, ", "), judgement.NotAssessed)
 	}
-	return summary("partly protected ("+strings.Join(names, ", ")+"; optional, so a classical exchange alone is still accepted)", notAssessed)
+	return summary(judgement.PartlyProtected, strings.Join(names, ", ")+"; optional, so a classical exchange alone is still accepted", judgement.NotAssessed)
 }
 
 // Readiness looks for ML-KEM in any of the client's proposals.

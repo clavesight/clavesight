@@ -64,11 +64,11 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 // listener has been found.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if !report.Oracle.ListenerDetected {
-		return subject.Summary{Harvest: "unknown (no Oracle Net server answered)", Status: "unknown"}
+		return judgement.UnknownSummary("no Oracle Net server answered")
 	}
 	return subject.Summary{
-		Harvest: "exposed (Oracle Net has no post-quantum key exchange)",
-		Status:  "not yet",
+		Harvest: judgement.Line{State: judgement.Exposed, Reason: "Oracle Net has no post-quantum key exchange"},
+		Status:  judgement.Line{State: judgement.NotYet},
 	}
 }
 

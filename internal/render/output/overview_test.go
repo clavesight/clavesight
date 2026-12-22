@@ -7,9 +7,11 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -47,10 +49,16 @@ func TestSummarise(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := summarise(c.report)
-		if !strings.HasPrefix(got.harvest, c.harvest) || got.certificate != c.certificate || got.status != c.status {
-			t.Errorf("%s: got %q / %q / %q, want %q / %q / %q", c.name, got.harvest, got.certificate, got.status, c.harvest, c.certificate, c.status)
+		if !strings.HasPrefix(got.Harvest.String(), c.harvest) || got.Certificate.String() != c.certificate || got.Status.String() != c.status {
+			t.Errorf("%s: got %q / %q / %q, want %q / %q / %q", c.name, got.Harvest.String(), got.Certificate.String(), got.Status.String(), c.harvest, c.certificate, c.status)
 		}
 	}
+}
+
+// asLine reads a summary line written as a report shows it.
+func asLine(text string) judgement.Line {
+	state, reason, _ := strings.Cut(text, " (")
+	return judgement.Line{State: state, Reason: strings.TrimSuffix(reason, ")")}
 }
 
 // TestSummaryColours checks the HTML colours of the summary lines: "not yet"
@@ -69,7 +77,7 @@ func TestSummaryColours(t *testing.T) {
 		"not assessed (the key is not checked)":        `not assessed (the key is not checked)`,
 	}
 	for in, want := range cases {
-		if got := htmlText(summaryValue(in)); got != want {
+		if got := htmlText(summaryValue(asLine(in))); got != want {
 			t.Errorf("htmlText(summaryValue(%q)) = %q, want %q", in, got, want)
 		}
 	}
@@ -82,7 +90,7 @@ func TestStatusColours(t *testing.T) {
 		"exposed (no post-quantum key exchange)": `<span class="bad">not yet</span>`,
 		"partly protected (X25519MLKEM768)":      `<span class="fair">not yet</span>`,
 	} {
-		if got := htmlText(statusValue(overview{harvest: harvest, status: "not yet"})); got != want {
+		if got := htmlText(statusValue(subject.Summary{Harvest: asLine(harvest), Status: asLine("not yet")})); got != want {
 			t.Errorf("with %q: got %q, want %q", harvest, got, want)
 		}
 	}
@@ -114,8 +122,8 @@ func TestSummariseHost(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := summariseHost(list.All(), c.readiness)
-		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
-			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
+		if !strings.HasPrefix(got.Harvest.String(), c.harvest) || !strings.HasPrefix(got.Status.String(), c.status) {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.Harvest.String(), got.Status.String(), c.harvest, c.status)
 		}
 	}
 }
@@ -145,16 +153,16 @@ func TestSummariseClients(t *testing.T) {
 	}
 	for _, c := range tlsCases {
 		got := clientSummary(list.All(), &netreport.Client{TLS: c.report})
-		if !strings.HasPrefix(got.harvest, c.harvest) || !strings.HasPrefix(got.status, c.status) {
-			t.Errorf("TLS %s: got %q / %q, want %q / %q", c.name, got.harvest, got.status, c.harvest, c.status)
+		if !strings.HasPrefix(got.Harvest.String(), c.harvest) || !strings.HasPrefix(got.Status.String(), c.status) {
+			t.Errorf("TLS %s: got %q / %q, want %q / %q", c.name, got.Harvest.String(), got.Status.String(), c.harvest, c.status)
 		}
 	}
 
 	mlkem := sshreport.AlgorithmReport{Name: "mlkem768x25519-sha256", Primitives: []string{"ML-KEM-768", "X25519"}}
 	curve := sshreport.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
 	got := clientSummary(list.All(), &netreport.Client{SSH: &sshreport.ClientReport{KeyExchange: []sshreport.AlgorithmReport{mlkem, curve}}})
-	if !strings.HasPrefix(got.harvest, "partly protected") {
-		t.Errorf("SSH client: got %q", got.harvest)
+	if !strings.HasPrefix(got.Harvest.String(), "partly protected") {
+		t.Errorf("SSH client: got %q", got.Harvest.String())
 	}
 
 	kem := ikereport.AlgorithmReport{Name: "ML-KEM-768", Primitives: []string{"ML-KEM-768"}}
@@ -173,8 +181,8 @@ func TestSummariseClients(t *testing.T) {
 		{"IKEv1", &ikereport.ClientReport{Version: "IKEv1"}, "exposed (IKEv1"},
 	}
 	for _, c := range ikeCases {
-		if got := clientSummary(list.All(), &netreport.Client{IKE: c.report}); !strings.HasPrefix(got.harvest, c.harvest) {
-			t.Errorf("IKE %s: got %q, want %q", c.name, got.harvest, c.harvest)
+		if got := clientSummary(list.All(), &netreport.Client{IKE: c.report}); !strings.HasPrefix(got.Harvest.String(), c.harvest) {
+			t.Errorf("IKE %s: got %q, want %q", c.name, got.Harvest.String(), c.harvest)
 		}
 	}
 }
@@ -184,7 +192,7 @@ func TestSummariseClients(t *testing.T) {
 // not exposed.
 func TestSummariseNoAnswer(t *testing.T) {
 	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3"}}}
-	if got := summarise(report); got.harvest != "unknown (no TLS version was accepted)" || got.status != "unknown" {
+	if got := summarise(report); got.Harvest.String() != "unknown (no TLS version was accepted)" || got.Status.String() != "unknown" {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -195,8 +203,8 @@ func TestSummariseNoAnswer(t *testing.T) {
 func TestSummariseHostNamesEveryProtocol(t *testing.T) {
 	got := summariseHost(list.All(), &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNone})
 	for _, answer := range list.All().HarvestNowAnswers() {
-		if !strings.Contains(got.harvest, answer.Label+" ") {
-			t.Errorf("%q does not name %s", got.harvest, answer.Label)
+		if !strings.Contains(got.Harvest.String(), answer.Label+" ") {
+			t.Errorf("%q does not name %s", got.Harvest.String(), answer.Label)
 		}
 	}
 	if names := list.All().HarvestNowAnswers(); len(names) < 3 || names[0].Protocol != "TLS" || names[1].Protocol != "SSH" {

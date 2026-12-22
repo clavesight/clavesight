@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/hostanswer"
@@ -154,8 +155,8 @@ func (r *Report) Reports() []Item {
 // The words of the harvest now and overall lines, worst first, which is how
 // the reports list and count them.
 var (
-	HarvestWords = []string{"exposed", "partly protected", "unknown", "protected"}
-	OverallWords = []string{"not yet", "unknown", "PQC capable", "PQC safe"}
+	HarvestWords = []string{judgement.Exposed, judgement.PartlyProtected, judgement.Unknown, judgement.Protected}
+	OverallWords = []string{judgement.NotYet, judgement.Unknown, judgement.PQCCapable, judgement.PQCSafe}
 )
 
 // CountWords counts the items with each of the words (HarvestWords or
@@ -283,15 +284,12 @@ func worstFirst(items []Item) {
 // summarised fills in the three answers from the summary lines of an item's
 // own report.
 func (item *Item) summarised(summary subject.Summary) {
-	item.HarvestNow = subject.FirstWord(summary.Harvest)
-	if _, reason, found := strings.Cut(summary.Harvest, " ("); found {
-		item.HarvestReason = strings.TrimSuffix(reason, ")")
-	}
-	item.Proof = subject.FirstWord(summary.Certificate)
+	item.HarvestNow, item.HarvestReason = summary.Harvest.State, summary.Harvest.Reason
+	item.Proof = summary.Certificate.State
 	if item.Proof == "" {
 		item.Proof = "not used"
 	}
-	item.Overall = subject.FirstWord(summary.Status)
+	item.Overall = summary.Status.State
 }
 
 // serverItem answers for one server: what it was scanned as, and the QUIC
@@ -345,13 +343,13 @@ func serverAnswer(subjects subject.Set, server *netreport.Server) (string, []str
 func harvestWord(answer string) string {
 	switch answer {
 	case Yes:
-		return "protected"
+		return judgement.Protected
 	case Partly:
-		return "partly protected"
+		return judgement.PartlyProtected
 	case No:
-		return "exposed"
+		return judgement.Exposed
 	}
-	return "unknown"
+	return judgement.Unknown
 }
 
 // imageItems are the container images found on one machine.

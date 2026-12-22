@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/results"
-	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 )
 
@@ -73,20 +72,5 @@ func TestListenCommand(t *testing.T) {
 				t.Errorf("saved: %v, %s", err, data)
 			}
 		})
-	}
-}
-
-// The heading of a client's summary says it is a client, whatever was read.
-func TestAsClient(t *testing.T) {
-	for service, want := range map[string]string{
-		"TLS":                             "TLS client",
-		"SSH":                             "SSH client",
-		"TLS (after SMTP STARTTLS)":       "TLS client (after SMTP STARTTLS)",
-		"SMTP STARTTLS (TLS not reached)": "SMTP STARTTLS client (TLS not reached)",
-		"":                                "client",
-	} {
-		if got := asClient(output.Brief{Service: service}).Service; got != want {
-			t.Errorf("asClient(%q) = %q, want %q", service, got, want)
-		}
 	}
 }

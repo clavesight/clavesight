@@ -72,8 +72,8 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	names, classicalAccepted := tlsanswer.PostQuantumGroupNames(tls.Groups)
 	const label = "Certificates accepted"
 	post, classical := subject.SignatureKinds(tls.SignatureSchemes)
-	without := func(harvest, status string) subject.Summary {
-		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: label, Certificate: subject.Proof(post, classical)}
+	without := func(state, reason, status string) subject.Summary {
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(post, classical)}
 	}
 	for _, version := range tls.ProtocolVersions {
 		if !strings.HasSuffix(version.Version, " 1.3") {
@@ -82,9 +82,9 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	}
 	if len(names) == 0 {
 		if len(tls.Groups) == 0 && len(tls.ProtocolVersions) == 0 {
-			return without("unknown (no key exchange list was read)", "unknown")
+			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
 		}
-		return without("exposed (no post-quantum key exchange offered)", "not yet")
+		return without(judgement.Exposed, "no post-quantum key exchange offered", judgement.NotYet)
 	}
 	return subject.Decide(names, classicalAccepted, post, classical, label)
 }

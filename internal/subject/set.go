@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 )
 
@@ -183,7 +184,7 @@ func (set Set) ServerSummary(report *netreport.Server) Summary {
 			return s.Summary(report)
 		}
 	}
-	return Summary{Harvest: "unknown", Status: "unknown"}
+	return judgement.UnknownSummary("")
 }
 
 // ClientSummary is ServerSummary for a client; a client that could not be
@@ -194,5 +195,5 @@ func (set Set) ClientSummary(report *netreport.Client) Summary {
 			return s.Summary(report)
 		}
 	}
-	return Summary{Harvest: "unknown", Status: "unknown"}
+	return judgement.UnknownSummary("")
 }

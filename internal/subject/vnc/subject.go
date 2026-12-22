@@ -95,10 +95,10 @@ func usesScannedTLS(t vncreport.TypeReport) bool {
 // exposed.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if len(report.VNC.SecurityTypes) == 0 {
-		return subject.Summary{Harvest: "unknown (no security types were read)", Status: "unknown"}
+		return judgement.UnknownSummary("no security types were read")
 	}
 	if report.TLS == nil {
-		return subject.Summary{Harvest: "exposed (no post-quantum key exchange)", Status: "not yet"}
+		return subject.Summary{Harvest: judgement.Line{State: judgement.Exposed, Reason: "no post-quantum key exchange"}, Status: judgement.Line{State: judgement.NotYet}}
 	}
 	otherWays := false
 	for _, t := range report.VNC.SecurityTypes {

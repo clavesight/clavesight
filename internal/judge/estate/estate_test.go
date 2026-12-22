@@ -158,9 +158,9 @@ func TestAnswersAreTheSummarys(t *testing.T) {
 	item := Build(subjects, []results.Record{server("web.example", "192.0.2.7", *report)}, nil, nil, nil, "r").Servers[0]
 	summary := subjects.ServerSummary(report)
 	for name, pair := range map[string][2]string{
-		"harvest now": {item.HarvestNow, summary.Harvest},
-		"certificate": {item.Proof, summary.Certificate},
-		"overall":     {item.Overall, summary.Status},
+		"harvest now": {item.HarvestNow, summary.Harvest.State},
+		"certificate": {item.Proof, summary.Certificate.State},
+		"overall":     {item.Overall, summary.Status.State},
 	} {
 		if pair[0] == "" || !strings.HasPrefix(pair[1], pair[0]) {
 			t.Errorf("%s: the line has %q, the summary %q", name, pair[0], pair[1])

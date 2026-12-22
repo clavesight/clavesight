@@ -27,9 +27,9 @@ func TestSummary(t *testing.T) {
 	}
 	for _, c := range cases {
 		report := &netreport.Server{SSH: &sshreport.Report{KeyExchange: c.kex, HostKeyAlgorithms: []sshreport.AlgorithmReport{hostKey}}}
-		got := Subject{}.Summary(report)
-		if !strings.HasPrefix(got.Harvest, c.harvest) || !strings.HasPrefix(got.Status, c.status) {
-			t.Errorf("%s: got %q / %q, want %q / %q", c.name, got.Harvest, got.Status, c.harvest, c.status)
+		summary := Subject{}.Summary(report)
+		if !strings.HasPrefix(summary.Harvest.String(), c.harvest) || !strings.HasPrefix(summary.Status.String(), c.status) {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, summary.Harvest.String(), summary.Status.String(), c.harvest, c.status)
 		}
 	}
 }

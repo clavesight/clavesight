@@ -145,14 +145,14 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 		}
 	}
 	const label = "Host key"
-	without := func(harvest, status string) subject.Summary {
-		return subject.Summary{Harvest: harvest, Status: status, CertificateLabel: label, Certificate: subject.Proof(post, classicalSig)}
+	without := func(state, reason, status string) subject.Summary {
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(post, classicalSig)}
 	}
 	if len(names) == 0 {
 		if len(ssh.KeyExchange) == 0 {
-			return without("unknown (no key exchange list was read)", "unknown")
+			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
 		}
-		return without("exposed (no post-quantum key exchange)", "not yet")
+		return without(judgement.Exposed, "no post-quantum key exchange", judgement.NotYet)
 	}
 	return subject.Decide(names, classicalAccepted, post, classicalSig, label)
 }

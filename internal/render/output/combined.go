@@ -19,6 +19,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/estate"
@@ -115,10 +116,10 @@ func writeCombined(text *document, parts []Part) {
 	for _, part := range parts {
 		name, kind, sum := partSummary(text.subjects, part)
 		certificate := "not used"
-		if sum.certificate != "" {
-			certificate = summaryValue(sum.certificate)
+		if sum.Certificate.State != "" {
+			certificate = summaryValue(sum.Certificate)
 		}
-		rows = append(rows, []string{name, kind, summaryValue(sum.harvest), certificate, statusValue(sum)})
+		rows = append(rows, []string{name, kind, summaryValue(sum.Harvest), certificate, statusValue(sum)})
 	}
 	heading(text, "OVERVIEW")
 	namedTable(text, 0, names, rows)
@@ -142,7 +143,7 @@ func writeCombined(text *document, parts []Part) {
 
 // partSummary gives the overview row of a part: its name, its service
 // (servers) or protocol (clients), and its summary lines.
-func partSummary(subjects subject.Set, part Part) (name, kind string, sum overview) {
+func partSummary(subjects subject.Set, part Part) (name, kind string, sum subject.Summary) {
 	switch {
 	case part.Server != nil:
 		target := part.Server.Target
@@ -151,17 +152,21 @@ func partSummary(subjects subject.Set, part Part) (name, kind string, sum overvi
 		client := part.Client.Client
 		return client.IPAddress + " port " + client.Port.String(), clientProtocolText(part.Client), clientSummary(subjects, part.Client)
 	}
-	return part.Name, "scan failed: " + part.Failure, overview{harvest: "unknown", certificate: "unknown", status: "unknown"}
+	return part.Name, "scan failed: " + part.Failure, failedSummary
 }
 
+// failedSummary is the summary of a target whose scan failed.
+var failedSummary = subject.Summary{Harvest: judgement.Line{State: judgement.Unknown},
+	Certificate: judgement.Line{State: judgement.Unknown}, Status: judgement.Line{State: judgement.Unknown}}
+
 // serverSummary gives the summary lines of a server's report.
-func serverSummary(subjects subject.Set, report *netreport.Server) overview {
-	return asOverview(subjects.ServerSummary(report))
+func serverSummary(subjects subject.Set, report *netreport.Server) subject.Summary {
+	return subjects.ServerSummary(report)
 }
 
 // clientSummary gives the summary lines of a client's report.
-func clientSummary(subjects subject.Set, report *netreport.Client) overview {
-	return asOverview(subjects.ClientSummary(report))
+func clientSummary(subjects subject.Set, report *netreport.Client) subject.Summary {
+	return subjects.ClientSummary(report)
 }
 
 // partHeading starts one report of a combined document, with the name of
