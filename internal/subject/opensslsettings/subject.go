@@ -1,8 +1,7 @@
 // Package opensslsettings is the subject (see package subject) of the TLS
 // settings in OpenSSL's configuration files: openssl.cnf, and a file a running
-// program was started with in its place (OPENSSL_CONF). The files are read
-// elsewhere (the libraries, and the host scan once it has the running
-// programs). Here a file that rules out post-quantum key exchange is a part of
+// program was started with in its place (OPENSSL_CONF, started.go). OpenSSL's
+// own are read with the libraries. Here a file that rules out post-quantum key exchange is a part of
 // the TLS answer, and each other OPENSSL_CONF file a row of the Settings
 // table.
 package opensslsettings

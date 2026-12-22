@@ -7,7 +7,7 @@ package java
 // A program can be started with settings that override its Java's files:
 // -Djdk.tls.namedGroups, which chooses the key exchange groups, and
 // -Djava.security.properties, which names a file to add to java.security or
-// to replace it with. The host scan reads them from the running programs, and
+// to replace it with. They are read from the running programs (started.go), and
 // MarkRunning records them on the installation they run on.
 //
 // They only ever weaken the answer: an installation is shared, so one

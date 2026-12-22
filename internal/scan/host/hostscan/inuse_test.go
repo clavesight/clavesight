@@ -14,7 +14,6 @@ import (
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/goprog"
 )
 
 func TestMarkUse(t *testing.T) {
@@ -179,67 +178,4 @@ func TestPortsAreRecordedForEachProgram(t *testing.T) {
 		}
 	}
 	t.Error("no record for the library")
-}
-
-// TestRunningGODEBUG: a Go program is judged by the GODEBUG settings its
-// running copies have, found by their program's path; a program that is not
-// running, or that has no setting, is as its file says.
-func TestRunningGODEBUG(t *testing.T) {
-	built := func(path string) hostreport.GoProgram {
-		return hostreport.GoProgram{Path: path, GoVersion: "go1.25.3", UsesTLS: true, DefaultGODEBUG: "tlsmlkem=0"}
-	}
-	report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{built("/usr/bin/on"), built("/usr/bin/plain"), built("/usr/bin/stopped")}}
-	markGoSettings(report, []running.Process{
-		{Program: "/usr/bin/on", GODEBUG: "tlsmlkem=1"},
-		{Program: "/usr/bin/plain"},
-		{Program: "/usr/bin/other", GODEBUG: "tlsmlkem=1"},
-	}, func(path string) string { return path })
-	goprog.Finder{}.AnswerEntries(report)
-	if got := report.GoPrograms[0].Primitives; got[0] != "Go-TLS-ML-KEM" || report.GoPrograms[0].RunningGODEBUG[0] != "tlsmlkem=1" {
-		t.Errorf("the program run with a setting: %v %v", got, report.GoPrograms[0].RunningGODEBUG)
-	}
-	for _, g := range report.GoPrograms[1:] {
-		if g.Primitives[0] != "Go-TLS-no-post-quantum" || len(g.RunningGODEBUG) != 0 {
-			t.Errorf("%s changed: %v %v", g.Path, g.Primitives, g.RunningGODEBUG)
-		}
-	}
-}
-
-// TestGoUnchecked: a Go program that uses TLS says why a running copy's
-// GODEBUG may have been missed, and says nothing when every copy was seen.
-func TestGoUnchecked(t *testing.T) {
-	all := &running.Result{}
-	unreadable := &running.Result{Processes: []running.Process{{Program: "/usr/bin/tool", EnvironmentUnread: true}}}
-	cases := []struct {
-		name   string
-		result *running.Result
-		goos   string
-		root   scalar.Tri
-		path   string
-		want   string
-	}{
-		{"everything seen", all, "linux", scalar.Yes, "/usr/bin/tool", ""},
-		{"not root", all, "linux", scalar.No, "/usr/bin/tool", hostreport.UncheckedRights},
-		{"hidden processes", &running.Result{Hidden: 1}, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
-		{"refused by name", &running.Result{Protected: 1, Refused: []string{"Tool"}}, "windows", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
-		{"another program refused", &running.Result{Protected: 1, Refused: []string{"lsass.exe"}}, "windows", scalar.Yes, "/usr/bin/tool", ""},
-		{"environment unread", unreadable, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
-		{"no process list", nil, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedNoList},
-		{"not administrator", all, "windows", scalar.No, "/usr/bin/tool", hostreport.UncheckedRights},
-		{"FreeBSD, everything seen", all, "freebsd", scalar.Yes, "/usr/bin/tool", ""},
-		{"another system", all, "darwin", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedSystem},
-	}
-	for _, c := range cases {
-		report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{
-			{Path: c.path, UsesTLS: true}, {Path: "/usr/bin/no-tls"},
-		}}
-		report.Machine.Administrator = c.root
-		markGoUnchecked(report, c.result, c.goos)
-		if got := report.GoPrograms[0].RunningUnchecked; got != c.want {
-			t.Errorf("%s: %q, want %q", c.name, got, c.want)
-		}
-		if got := report.GoPrograms[1].RunningUnchecked; got != "" {
-			t.Errorf("%s: a program without TLS: %q", c.name, got)
-		}
-	}
 }

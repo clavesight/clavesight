@@ -32,7 +32,7 @@ func TestReadFindsParent(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 		t.Skip("not read on this system without more rights")
 	}
-	result, err := Read()
+	result, err := Read(testSettings)
 	if err != nil {
 		t.Fatal(err)
 	}

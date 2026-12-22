@@ -6,8 +6,8 @@ package goprog
 //
 // The environment's settings replace the defaults one at a time:
 // "tlsmlkem=1" turns ML-KEM on in a program built with it off, and
-// "tlsmlkem=0" does the opposite. The host scan reads the variable from the
-// running copies (package running) and MarkRunning records it.
+// "tlsmlkem=0" does the opposite. The variable is read from the running
+// copies (started.go) and MarkRunning records it.
 
 import (
 	"slices"

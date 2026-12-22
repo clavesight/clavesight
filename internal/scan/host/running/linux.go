@@ -32,7 +32,7 @@ import (
 const deleted = " (deleted)"
 
 // Read lists the running programs.
-func Read() (Result, error) {
+func Read(settings []StartSetting) (Result, error) {
 	result := Result{}
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
@@ -55,7 +55,7 @@ func Read() (Result, error) {
 			}
 			continue
 		}
-		readProcess(folder, listening, receiving, &result)
+		readProcess(folder, listening, receiving, settings, &result)
 	}
 	result.Unread = unclaimed(listening, receiving, result.Processes)
 	return result, nil
@@ -120,7 +120,7 @@ func ReadContainer(init int) (Result, error) {
 			continue
 		}
 		if folder := "/proc/" + entry.Name(); same(folder) {
-			readProcess(folder, listening, receiving, &result)
+			readProcess(folder, listening, receiving, nil, &result)
 		}
 	}
 	return result, nil
@@ -136,7 +136,7 @@ func sameNamespace(a, b string) bool {
 
 // readProcess adds the process in a /proc folder to the result, or counts it
 // as hidden if it cannot be read.
-func readProcess(folder string, listening, receiving map[string]socket, result *Result) {
+func readProcess(folder string, listening, receiving map[string]socket, settings []StartSetting, result *Result) {
 	program, err := os.Readlink(folder + "/exe")
 	if err != nil {
 		// Kernel threads have no program; others may have just ended.
@@ -187,8 +187,8 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 		}
 		process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
 	}
-	// Settings it was started with that override files (runtime.go).
-	describeRuntime(&process, folder+"/exe", command, linuxEnvironment(folder), false, startFolder(folder))
+	// Settings it was started with that override files (start.go).
+	describeStart(&process, folder+"/exe", command, linuxEnvironment(folder), false, startFolder(folder), settings)
 	result.Processes = append(result.Processes, process)
 }
 

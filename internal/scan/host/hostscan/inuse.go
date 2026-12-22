@@ -21,24 +21,21 @@ package hostscan
 import (
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
-	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/goprog"
 	"github.com/clavesight/clavesight/internal/subject/libraries"
 )
 
 // collectRunning reads the running programs. It returns nil if they could
 // not be read.
 func collectRunning(report *hostreport.Report) *running.Result {
-	result, err := running.Read()
+	result, err := running.Read(startSettings())
 	if err != nil {
 		report.Notes = append(report.Notes,
 			"Running programs were not checked ("+err.Error()+"), so every find counts in the readiness summary.")
@@ -109,7 +106,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		Complete:   report.Machine.Administrator.IsYes() && result.Hidden == 0,
 		Replaced:   []hostreport.ReplacedLibrary{},
 
-		JavaPrograms: []hostreport.JavaProgram{},
+		JavaPrograms: []hostreport.JavaProgram{}, // the Java finder's (markStarted)
 	}
 	report.Running = info
 
@@ -132,12 +129,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		m[key].Add(program, process.Ports, process.UDPPorts)
 	}
 	for _, process := range result.Processes {
-		name := filepath.Base(process.Program)
-		if process.JavaName != "" {
-			// Every Java program is "java"; what it is called says more.
-			name = process.JavaName
-			info.JavaPrograms = addJavaProgram(info.JavaPrograms, process, javaInstallationOf(process, report.Java, same))
-		}
+		name := process.Called()
 		for _, file := range append([]string{process.Program}, process.Files...) {
 			record(users, same(file), name, process)
 		}
@@ -150,11 +142,6 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 			}
 		}
 	}
-
-	markGoSettings(report, result.Processes, same)
-	markJavaSettings(report, result.Processes, same) // runtime.go
-	readRunningConfigs(report, result.Processes)
-	noteSettingsUnread(report, &result)
 
 	paths := []string{}
 	for path := range replaced {
@@ -196,114 +183,4 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 				hostreport.FileUse{Path: file.path, Programs: total.Programs(), Ports: total.Ports(), UDPPorts: total.UDPPorts(), ProgramPorts: total.ByProgram()})
 		}
 	}
-}
-
-// markGoSettings gives each Go program the GODEBUG settings its running copies
-// have (running.Process.GODEBUG), so that it is judged by what it does when
-// run. A copy with no setting counts too, as it behaves as the file says.
-func markGoSettings(report *hostreport.Report, processes []running.Process, same func(string) string) {
-	byProgram := map[string][]string{}
-	for _, process := range processes {
-		path := same(process.Program)
-		byProgram[path] = append(byProgram[path], process.GODEBUG)
-	}
-	for i := range report.GoPrograms {
-		g := &report.GoPrograms[i]
-		var environments []string
-		for _, path := range append([]string{g.Path}, g.OtherPaths...) {
-			environments = append(environments, byProgram[same(path)]...)
-		}
-		goprog.MarkRunning(g, environments)
-	}
-}
-
-// markGoUnchecked notes, on each Go program that uses TLS, why the GODEBUG
-// setting of a running copy may have been missed. goos is the system scanned
-// and result the running programs, nil if they could not be listed.
-//
-// Without root another user's process cannot even be told apart, so every
-// program is noted then, not only those seen running.
-func markGoUnchecked(report *hostreport.Report, result *running.Result, goos string) {
-	unread := map[string]bool{}
-	if result != nil {
-		for _, process := range result.Processes {
-			if process.EnvironmentUnread {
-				unread[samePath(process.Program)] = true
-			}
-		}
-	}
-	for i := range report.GoPrograms {
-		g := &report.GoPrograms[i]
-		if !g.UsesTLS {
-			continue
-		}
-		switch {
-		case goos != "linux" && goos != "windows" && goos != "freebsd":
-			g.RunningUnchecked = hostreport.UncheckedSystem
-		case result == nil:
-			g.RunningUnchecked = hostreport.UncheckedNoList
-		case containers.Top(g.Path) != "":
-			g.RunningUnchecked = hostreport.UncheckedContainer
-		case !report.Machine.Administrator.IsYes():
-			g.RunningUnchecked = hostreport.UncheckedRights
-		case result.Hidden > 0 || slices.ContainsFunc(result.Refused,
-			func(name string) bool { return strings.EqualFold(name, filepath.Base(g.Path)) }) || slices.ContainsFunc(append([]string{g.Path}, g.OtherPaths...),
-			func(path string) bool { return unread[samePath(path)] }):
-			g.RunningUnchecked = hostreport.UncheckedUnread
-		}
-	}
-}
-
-// javaInstallationOf gives the Java installation a process runs: the one its
-// program is in, or else one it has loaded a file from. A service wrapper
-// (Tomcat's tomcat11.exe) is not part of a Java, and loads its jvm.dll.
-func javaInstallationOf(process running.Process, installations []hostreport.Java, same func(string) string) string {
-	if path := installationOf(same(process.Program), installations, same); path != "" {
-		return path
-	}
-	for _, file := range process.Files {
-		name := strings.ToLower(filepath.Base(file))
-		if name == "jvm.dll" || name == "libjvm.so" {
-			return installationOf(same(file), installations, same)
-		}
-	}
-	return ""
-}
-
-// installationOf gives the Java installation (its folder) that a program file
-// is in, "" if it is in none of them. program has been through same.
-func installationOf(program string, installations []hostreport.Java, same func(string) string) string {
-	for _, j := range installations {
-		if folder := same(j.Path); strings.HasPrefix(program, folder+string(filepath.Separator)) {
-			return j.Path
-		}
-	}
-	return ""
-}
-
-// addJavaProgram adds a running Java program to the list, or counts one more
-// process of it, and the ports it listens on, if it is there already.
-func addJavaProgram(programs []hostreport.JavaProgram, process running.Process, installation string) []hostreport.JavaProgram {
-	for i := range programs {
-		p := &programs[i]
-		if p.Name == process.JavaName && p.Path == process.JavaPath && p.Installation == installation {
-			p.Processes++
-			p.Ports = mergePorts(p.Ports, process.Ports)
-			return programs
-		}
-	}
-	return append(programs, hostreport.JavaProgram{Name: process.JavaName, NameFrom: process.JavaNameFrom, Path: process.JavaPath,
-		Installation: installation, Ports: mergePorts(nil, process.Ports), Processes: 1})
-}
-
-// mergePorts adds ports to a sorted list of them, without repeats.
-func mergePorts(have, more []int) []int {
-	ports := append([]int{}, have...)
-	for _, port := range more {
-		if !slices.Contains(ports, port) {
-			ports = append(ports, port)
-		}
-	}
-	slices.Sort(ports)
-	return ports
 }

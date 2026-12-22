@@ -2,10 +2,10 @@
 
 package running
 
-// readProcessGODEBUG reads a process's GODEBUG by this system's means, for
+// readProcessMode reads a process's MODE by this system's means, for
 // the test.
-func readProcessGODEBUG(pid int, program string) (string, bool) {
+func readProcessMode(pid int, program string) (string, bool) {
 	process := Process{Program: program}
-	describeFreeBSD(pid, &process, nil)
-	return process.GODEBUG, process.EnvironmentUnread
+	describeFreeBSD(pid, &process, nil, testSettings)
+	return process.Settings["MODE"], process.EnvironmentUnread
 }

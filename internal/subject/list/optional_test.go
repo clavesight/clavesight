@@ -16,6 +16,7 @@ package list
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/subject"
@@ -65,6 +66,7 @@ var (
 		meets[subject.Rooting]("Rooting"),
 		meets[subject.Answering]("Answering"),
 		meets[subject.Able]("Able"),
+		meets[subject.Started]("Started"),
 	}
 	finderOptions = []offers{
 		meets[subject.Placed]("Placed"),
@@ -88,6 +90,7 @@ var (
 		meets[subject.Replacing]("Replacing"),
 		meets[subject.Answering]("Answering"),
 		meets[subject.Able]("Able"),
+		meets[subject.Started]("Started"),
 	}
 )
 
@@ -125,17 +128,17 @@ var offered = map[string]map[string][]string{
 		"winhttp":              {"Stacked"},
 		"services":             {"Showing", "Probing", "Concluding"},
 		"service-settings":     {"Showing", "Stacked", "Referring"},
-		"openssl-settings":     {"Described", "Showing", "Stacked"},
+		"openssl-settings":     {"Described", "Showing", "Stacked", "Started"},
 		"windows-crypto":       {"Able"},
 		"machine-certificates": {"Placed", "AfterRunning", "Pathed", "Showing", "Answering"},
 		"certificate-files":    {"Placed", "Showing", "Searcher"},
 	},
 	"finders": {
 		"library":        {"Placed", "Described", "Stacked", "Trailing", "Collecting", "Searcher", "Owning", "Drawn", "Tabled", "Providing", "Listed", "Unowned", "Unanswered", "Referring", "Replacing", "Answering", "Able"},
-		"java":           {"Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Unowned", "Referring", "Answering", "Able"},
+		"java":           {"Placed", "Stacked", "Collecting", "Searcher", "Owning", "Folders", "Drawn", "Tabled", "Providing", "Unowned", "Referring", "Answering", "Able", "Started"},
 		"java-library":   {"Stacked", "Owned", "Tabled", "Listed", "Referring", "Answering", "Able"},
 		"dotnet-program": {"Stacked", "Tabled"},
-		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able"},
+		"go-program":     {"Stacked", "Owned", "Tabled", "Providing", "Crowded", "Referring", "Answering", "Able", "Started"},
 	},
 }
 
@@ -174,5 +177,34 @@ func check[S interface{ Name() string }](t *testing.T, kind string, subjects []S
 		if !used[option.name] && !(kind == "finders" && option.name == "Showing") {
 			t.Errorf("%s: no subject offers %s", kind, option.name)
 		}
+	}
+}
+
+// What is read of a running program's environment and command line is settled
+// here, in one list: both can hold passwords, so a new setting is a decision
+// and not a detail of the subject that wants it.
+func TestStartSettingsAreTheAgreedOnes(t *testing.T) {
+	got := []string{}
+	add := func(s any) {
+		if started, ok := s.(subject.Started); ok {
+			for _, setting := range started.StartSettings() {
+				got = append(got, setting.Name+" from "+strings.Join(setting.Variables, ", "))
+			}
+		}
+	}
+	for _, finder := range All().Finders {
+		add(finder)
+	}
+	for _, host := range All().Hosts {
+		add(host)
+	}
+	want := []string{
+		"jdk.tls.namedGroups from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"java.security.properties from JAVA_TOOL_OPTIONS, JDK_JAVA_OPTIONS, _JAVA_OPTIONS",
+		"GODEBUG from GODEBUG",
+		"OPENSSL_CONF from OPENSSL_CONF",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("settings read:\n%s\nagreed:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

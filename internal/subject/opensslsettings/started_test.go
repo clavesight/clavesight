@@ -1,6 +1,6 @@
 //go:build !windows
 
-package hostscan
+package opensslsettings
 
 import (
 	"os"
@@ -9,8 +9,9 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/scan/host/running"
+	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
+	"github.com/clavesight/clavesight/internal/subject"
 )
 
 // A file named by OPENSSL_CONF is judged by the settings OpenSSL applies to
@@ -30,11 +31,11 @@ func TestRunningOpenSSLConfigs(t *testing.T) {
 	old := write("old.cnf", chain+"MaxProtocol = TLSv1.2\n")
 	unused := write("unused.cnf", "[other]\nGroups = X25519\n")
 	report := &hostreport.Report{}
-	processes := []running.Process{}
+	processes := []processreport.Process{}
 	for _, path := range []string{off, on, old, unused, "relative.cnf"} {
-		processes = append(processes, running.Process{Program: "/usr/sbin/tool", OpenSSLConf: path})
+		processes = append(processes, processreport.Process{Program: "/usr/sbin/tool", Settings: map[string]string{"OPENSSL_CONF": path}})
 	}
-	readRunningConfigs(report, processes)
+	Subject{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: processes}})
 	want := map[string]string{off: "allows no ML-KEM group", on: "", old: "switches TLS 1.3 off", unused: "", "relative.cnf": ""}
 	for _, c := range report.RunningOpenSSLConfigs {
 		got, found := sysconfig.Restricts(c.DefaultSettings)
@@ -47,21 +48,23 @@ func TestRunningOpenSSLConfigs(t *testing.T) {
 	}
 }
 
-// A service wrapper is not in the Java it runs: the JVM it has loaded says
-// which that is, so its options still reach the installation.
-func TestJavaInstallationOfAWrapper(t *testing.T) {
-	same := func(path string) string { return path }
-	installations := []hostreport.Java{{Path: "/opt/jdk"}}
-	for name, test := range map[string]struct {
-		process running.Process
-		want    string
+// OPENSSL_CONF is asked of the programs that read it.
+func TestStartSettings(t *testing.T) {
+	setting := Subject{}.StartSettings()[0]
+	for _, test := range []struct {
+		program processreport.Program
+		want    bool
 	}{
-		"its own java": {running.Process{Program: "/opt/jdk/bin/java"}, "/opt/jdk"},
-		"a wrapper":    {running.Process{Program: "/opt/tomcat/bin/tomcat11", Files: []string{"/usr/lib/libc.so", "/opt/jdk/lib/server/libjvm.so"}}, "/opt/jdk"},
-		"no JVM":       {running.Process{Program: "/usr/bin/tool", Files: []string{"/opt/jdk/lib/other.so"}}, ""},
+		{processreport.Program{Name: "nginx", Files: []string{"/usr/lib64/libcrypto.so.3"}}, true},
+		{processreport.Program{Name: "tool.exe", Files: []string{`C:\App\LibCrypto-3-x64.dll`}}, true},
+		{processreport.Program{Name: "node"}, true},
+		{processreport.Program{Name: "cat", Files: []string{"/usr/lib64/libc.so.6"}}, false},
 	} {
-		if got := javaInstallationOf(test.process, installations, same); got != test.want {
-			t.Errorf("%s: %q, want %q", name, got, test.want)
+		if got := setting.UsedBy(test.program); got != test.want {
+			t.Errorf("%+v: %v", test.program, got)
 		}
+	}
+	if got := setting.Value(processreport.Start{Variables: map[string]string{"OPENSSL_CONF": "my.cnf"}, Folder: "/srv"}); got != "/srv/my.cnf" {
+		t.Errorf("a relative name: %q", got)
 	}
 }

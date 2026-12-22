@@ -506,6 +506,41 @@ type AfterRunning interface {
 	MarkUse(report *hostreport.Report, work Workspace, processes *processreport.Result)
 }
 
+// Started is implemented by a finder or host subject for which it matters how
+// running programs were started: a variable in the environment, or an option,
+// can override the files on the disk.
+type Started interface {
+	// StartSettings are the settings it wants to know. Nothing else is read
+	// from an environment or kept of a command line.
+	StartSettings() []processreport.StartSetting
+
+	// MarkStarted puts what the running programs were started with in the
+	// report. It is called once, after everything has been collected. It
+	// returns what a reader should be told may have been missed if not every
+	// program could be read ("`OPENSSL_CONF`"); nothing if that does not
+	// matter on this machine, or the report says it already.
+	MarkStarted(report *hostreport.Report, started StartedPrograms) []string
+}
+
+// StartedPrograms are the running programs, for Started.
+type StartedPrograms struct {
+	// Result is nil if the running programs could not be listed.
+	Result *processreport.Result
+	// System is the operating system scanned, as Go calls it ("linux").
+	System string
+	// Same puts a path in a form that can be compared with another's: links
+	// followed and, on Windows, in lower case.
+	Same func(path string) string
+}
+
+// Processes are the running programs, none if they could not be listed.
+func (s StartedPrograms) Processes() []processreport.Process {
+	if s.Result == nil {
+		return nil
+	}
+	return s.Result.Processes
+}
+
 // Probing is a host subject that wants this machine's own services connected
 // to. The host scan asks it which ports, connects to them (only if the user
 // asked for that) and puts the results in the report: a subject cannot use

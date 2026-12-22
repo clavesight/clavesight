@@ -3,7 +3,7 @@
 package running
 
 // Read is not supported on this system.
-func Read() (Result, error) { return Result{}, ErrNotSupported }
+func Read(settings []StartSetting) (Result, error) { return Result{}, ErrNotSupported }
 
 // ReadContainer is not supported on this system.
 func ReadContainer(init int) (Result, error) { return Result{}, ErrNotSupported }
