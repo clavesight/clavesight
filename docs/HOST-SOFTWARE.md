@@ -55,7 +55,7 @@ path.
 | Built into programs | Go, Rust, Chrome, Electron, Node.js |
 | Settings | crypto policy, FIPS mode, `openssl.cnf`, `java.security` |
 
-Nothing that is found is ever run. Versions and abilities are read from the
+Nothing found is ever run. Versions and abilities are read from the
 files.
 
 ## Reading the results
