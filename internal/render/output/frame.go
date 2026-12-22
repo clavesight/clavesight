@@ -28,7 +28,6 @@ type headline struct{ label, prefix string }
 func writeHeader(text *document, rows [][]string, line []headline, what string) {
 	if !text.html {
 		table(text, 0, rows)
-		writePlainWarning(text)
 		return
 	}
 	var parts []string
@@ -43,7 +42,6 @@ func writeHeader(text *document, rows [][]string, line []headline, what string) 
 	}
 	closeList(text)
 	fmt.Fprintf(text, "<p class=\"meta\">%s</p>\n", strings.Join(parts, " · "))
-	writeWarning(text)
 	var rest [][]string
 	for _, row := range rows {
 		if !used[row[0]] {
@@ -219,7 +217,7 @@ func WarningLine() string {
 }
 
 // writePlainWarning writes the warning of a text or Markdown report, once,
-// under its facts: Markdown as a quotation (the usual words keep their bold),
+// above its title: Markdown as a quotation (the usual words keep their bold),
 // text as a line. A report in a combined one has none, as the page of
 // them has one. A web page has its own (writeWarning).
 func writePlainWarning(text *document) {
@@ -228,7 +226,7 @@ func writePlainWarning(text *document) {
 		return
 	}
 	if !text.markdown {
-		fmt.Fprintf(text, "\n%s\n", line)
+		fmt.Fprintf(text, "%s\n\n", line)
 		return
 	}
 	if warning == WarningCustom {
@@ -236,12 +234,11 @@ func writePlainWarning(text *document) {
 	} else {
 		line = warningPhrases[0]
 	}
-	fmt.Fprintf(text, "\n> %s\n", line)
+	fmt.Fprintf(text, "> %s\n\n", line)
 }
 
 // writeWarning writes the warning to share a report with care, as a yellow
-// box with an icon, under the report's title: the first thing a reader sees
-// after what the report is of. A report in a card has none: the page it is
+// box with an icon, above the report's title: the first thing a reader sees. A report in a card has none: the page it is
 // on has one.
 func writeWarning(text *document) {
 	if text.combined || warning == WarningNone {

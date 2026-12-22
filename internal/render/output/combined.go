@@ -100,8 +100,6 @@ func writeCombined(text *document, parts []Part) {
 		table(text, 0, [][]string{{"Targets:", scanned}})
 	}
 
-	writePlainWarning(text) // once, not in each report below
-
 	// The overview: one row per part, in order.
 	first := "TARGET"
 	second := "SERVICE"

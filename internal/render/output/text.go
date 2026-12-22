@@ -434,6 +434,13 @@ func title(text *document, words string) {
 	if text.combined {
 		return
 	}
+	// The warning comes first, above the title, so that it is the first thing
+	// read (and is written once: a report in a combined one has no title).
+	if text.html {
+		writeWarning(text)
+	} else {
+		writePlainWarning(text)
+	}
 	if text.html {
 		capitalised := strings.ToUpper(words[:1]) + strings.ToLower(words[1:])
 		if text.pageTitle == "" {

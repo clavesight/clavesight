@@ -59,7 +59,6 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 		return
 	}
 	table(text, 0, [][]string{{"Results file:", report.Source}, {"Made:", made}})
-	writePlainWarning(text)
 	fmt.Fprintln(text)
 	noteAt(text, 0, howToRead)
 

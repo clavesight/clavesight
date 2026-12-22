@@ -691,7 +691,7 @@ func TestReportsHaveTheSameTop(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := page.String()
-	order := []string{"<h1>Clavesight report</h1>", `<p class="meta">`, `<div class="warning" data-random="yes">`, `<details class="facts">`, `</details>`, "How to read this report", `<div class="boxes">`, `<div class="toolbar">`, `<nav class="contents">`, `<details class="section"`}
+	order := []string{`<div class="warning" data-random="yes">`, "<h1>Clavesight report</h1>", `<p class="meta">`, `<details class="facts">`, `</details>`, "How to read this report", `<div class="boxes">`, `<div class="toolbar">`, `<nav class="contents">`, `<details class="section"`}
 	at := 0
 	for _, want := range order {
 		found := strings.Index(text[at:], want)
