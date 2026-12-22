@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -19,17 +18,13 @@ import (
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
-// PostQuantumGroupNames lists the post-quantum TLS 1.3 groups, and says
-// whether a classical group is accepted as well.
-func PostQuantumGroupNames(groups []tlsreport.GroupReport) (names []string, classical bool) {
+// CountGroups counts the TLS 1.3 groups that are post-quantum, and the rest.
+func CountGroups(trust judgement.Trust, groups []tlsreport.GroupReport) *subject.Tally {
+	tally := subject.CountKeyExchanges(trust)
 	for _, group := range groups {
-		if group.IsPostQuantum() {
-			names = append(names, group.Name)
-		} else {
-			classical = true
-		}
+		tally.Add(group.Name, group.Primitives)
 	}
-	return names, classical
+	return tally
 }
 
 // oldVersionAccepted is true if the server accepts any version older than
@@ -54,27 +49,30 @@ func anyVersionAccepted(versions []tlsreport.VersionReport) bool {
 	return false
 }
 
-// Summarise works out the summary lines for a TLS report.
-func Summarise(report *tlsreport.Report) subject.Summary {
-	return SummariseWith(report, false)
+// Summarise works out the summary lines for a TLS report. trust is that of
+// the report it is part of.
+func Summarise(trust judgement.Trust, report *tlsreport.Report) subject.Summary {
+	return SummariseWith(trust, report, false)
 }
 
 // SummariseWith is Summarise for a TLS report that is one way into a server
 // among others: otherWays is true when the server also accepts connections
 // that do not go through this TLS (a VNC server's other security types),
 // which count as classical key exchange.
-func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
-	names, classicalGroup := PostQuantumGroupNames(report.KeyExchange.TLS13Groups)
-	post, classicalScheme := certificateKinds(report)
+func SummariseWith(trust judgement.Trust, report *tlsreport.Report, otherWays bool) subject.Summary {
+	groups := CountGroups(trust, report.KeyExchange.TLS13Groups)
+	if oldVersionAccepted(report.ProtocolVersions) || otherWays {
+		groups.AddOlder()
+	}
+	certificate := certificateKinds(trust, report)
 	// The answers for a server without post-quantum key exchange, which
 	// still has a certificate to speak of.
 	without := func(state, reason, status string) subject.Summary {
 		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status},
-			CertificateLabel: certificateLabel, Certificate: subject.Proof(post, classicalScheme)}
+			CertificateLabel: certificateLabel, Certificate: subject.Proof(certificate)}
 	}
-	classicalAccepted := classicalGroup || oldVersionAccepted(report.ProtocolVersions) || otherWays
 
-	if len(names) == 0 {
+	if !groups.Any() {
 		// The same cases the readiness answer calls unknown (see
 		// Answer), so the two never disagree.
 		for _, problem := range report.Problems {
@@ -88,10 +86,10 @@ func SummariseWith(report *tlsreport.Report, otherWays bool) subject.Summary {
 		if !anyVersionAccepted(report.ProtocolVersions) {
 			return without(judgement.Unknown, "no TLS version was accepted", judgement.Unknown)
 		}
-		return without(judgement.Exposed, "no post-quantum key exchange", judgement.NotYet)
+		return without(judgement.Exposed, groups.Without("no post-quantum key exchange"), judgement.NotYet)
 	}
 
-	return subject.Decide(names, classicalAccepted, post, classicalScheme, certificateLabel)
+	return subject.Decide(groups, certificate, certificateLabel)
 }
 
 const certificateLabel = "Certificate"
@@ -99,20 +97,17 @@ const certificateLabel = "Certificate"
 // certificateKinds says which kinds of certificate a server can prove itself
 // with: from the signature schemes it accepts in TLS 1.3, else in TLS 1.2,
 // else from the keys of the certificates it sent.
-func certificateKinds(report *tlsreport.Report) (post, classical bool) {
+func certificateKinds(trust judgement.Trust, report *tlsreport.Report) *subject.Tally {
 	for _, schemes := range [][]tlsreport.SchemeReport{report.SignatureSchemes.TLS13, report.SignatureSchemes.TLS12} {
-		if post, classical = subject.SignatureKinds(schemes); post || classical {
-			return post, classical
+		if len(schemes) > 0 {
+			return subject.SignatureKinds(trust, schemes)
 		}
 	}
+	keys := subject.CountSignatures(trust)
 	for _, certificate := range report.Certificates {
-		if catalogue.HasSignature(keyPrimitives(certificate.PublicKey)) {
-			post = true
-		} else {
-			classical = true
-		}
+		keys.Add(certificate.PublicKey.Text(), keyPrimitives(certificate.PublicKey))
 	}
-	return post, classical
+	return keys
 }
 
 func keyPrimitives(key certinfo.PublicKeyReport) []string {
@@ -171,7 +166,7 @@ func weaker(strength []string, a, b string) string {
 
 // Answer answers the readiness question for a TLS server scan: does it
 // accept a post-quantum key exchange?
-func Answer(report *tlsreport.Report) subject.Answer {
+func Answer(trust judgement.Trust, report *tlsreport.Report) subject.Answer {
 	newest, hasTLS13 := "", false
 	for _, version := range report.ProtocolVersions {
 		if version.Supported {
@@ -179,9 +174,9 @@ func Answer(report *tlsreport.Report) subject.Answer {
 			hasTLS13 = hasTLS13 || version.Version == "TLS 1.3"
 		}
 	}
-	groups := report.KeyExchange.TLS13Groups
-	if names := PostQuantumGroups(groups); len(names) > 0 {
-		return subject.Answer{Answer: hostreport.ReadyYes, Why: "accepts " + strings.Join(names, ", ")}
+	groups := CountGroups(trust, report.KeyExchange.TLS13Groups)
+	if groups.Any() {
+		return subject.Answer{Answer: hostreport.ReadyYes, Why: "accepts " + groups.List()}
 	}
 	for _, problem := range report.Problems {
 		if strings.Contains(problem, "SCAN STOPPED EARLY") {
@@ -198,19 +193,8 @@ func Answer(report *tlsreport.Report) subject.Answer {
 		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "no TLS version was accepted"}
 	case !hasTLS13:
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "no TLS 1.3 (newest accepted is " + newest + "), which post-quantum key exchange needs"}
-	case len(groups) == 0:
+	case len(report.KeyExchange.TLS13Groups) == 0:
 		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "TLS 1.3 accepted, but its key exchange groups could not be listed"}
 	}
-	return subject.Answer{Answer: hostreport.ReadyNo, Why: "TLS 1.3, but no ML-KEM group accepted"}
-}
-
-// PostQuantumGroups names the groups with a post-quantum key exchange.
-func PostQuantumGroups(groups []tlsreport.GroupReport) []string {
-	names := []string{}
-	for _, group := range groups {
-		if catalogue.HasKEM(group.Primitives) {
-			names = append(names, group.Name)
-		}
-	}
-	return names
+	return subject.Answer{Answer: hostreport.ReadyNo, Why: groups.Without("TLS 1.3, but no ML-KEM group accepted")}
 }

@@ -33,6 +33,7 @@ package vpnconfig
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -203,25 +204,22 @@ func allKeyExchanges(names []string) bool {
 // ML-KEM: either every first key exchange it allows is ML-KEM, or one of
 // its additional rounds allows only ML-KEM (no "none", nothing classical).
 // A proposal naming no key exchange, or strongSwan's default one, does not.
-func (p Proposal) RequiresMLKEM() bool {
+func (p Proposal) RequiresMLKEM() bool { return p.Requires(IsMLKEM) }
+
+// Requires is RequiresMLKEM for the key exchanges that count: those whose
+// IANA number counts says yes to.
+func (p Proposal) Requires(counts func(id int) bool) bool {
 	if p.Default {
 		return false
 	}
-	if onlyMLKEM(p.KeyExchange) {
-		return true
-	}
-	for _, round := range p.Additional {
-		if onlyMLKEM(round) {
-			return true
-		}
-	}
-	return false
+	return only(p.KeyExchange, counts) ||
+		slices.ContainsFunc(p.Additional, func(round []string) bool { return only(round, counts) })
 }
 
 // RequiresMLKEMFirst says whether every first key exchange the proposal
 // allows is ML-KEM, so no additional round is needed for it.
 func (p Proposal) RequiresMLKEMFirst() bool {
-	return !p.Default && onlyMLKEM(p.KeyExchange)
+	return !p.Default && only(p.KeyExchange, IsMLKEM)
 }
 
 // OffersMLKEM says whether the proposal names ML-KEM anywhere.
@@ -236,11 +234,11 @@ func (p Proposal) OffersMLKEM() bool {
 	return false
 }
 
-// onlyMLKEM says whether a list of alternatives is not empty and holds
-// ML-KEM only.
-func onlyMLKEM(names []string) bool {
+// only says whether a list of alternatives is not empty and holds nothing but
+// key exchanges that count.
+func only(names []string, counts func(id int) bool) bool {
 	for _, name := range names {
-		if id, _ := KeyExchangeID(name); !IsMLKEM(id) {
+		if id, _ := KeyExchangeID(name); !counts(id) {
 			return false
 		}
 	}

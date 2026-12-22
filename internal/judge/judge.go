@@ -9,7 +9,9 @@
 // There are two kinds of answer, and they are kept apart on purpose:
 //
 //   - whether something is ready for post-quantum cryptography (package
-//     readiness) is a matter of fact. A policy file cannot change it.
+//     readiness, and each subject's Summary) follows Clavesight's own
+//     standard. A policy file can only make it stricter, by naming algorithms
+//     not to trust (judgement.Trust).
 //   - whether something is acceptable (package policy) is a decision, and
 //     the policy file is where it is made.
 package judge
@@ -25,6 +27,7 @@ import (
 // Server judges a server's report, with those of the redirect and QUIC scans
 // inside it, and keeps the verdicts with each (report.Verdicts).
 func Server(pol *policy.Policy, report *netreport.Server) {
+	report.Trust = pol.Trust() // first: the verdicts and answers ask it
 	report.Verdicts = pol.JudgeServer(report)
 	if report.RedirectScan != nil {
 		Server(pol, report.RedirectScan)
@@ -36,12 +39,14 @@ func Server(pol *policy.Policy, report *netreport.Server) {
 
 // Client judges what a client offered, and keeps the verdicts with it.
 func Client(pol *policy.Policy, report *netreport.Client) {
+	report.Trust = pol.Trust()
 	report.Verdicts = pol.JudgeClient(report)
 }
 
 // Host works out a machine's readiness and judges it, and keeps both with
 // the report (PQReadiness and Verdicts).
 func Host(subjects subject.Set, pol *policy.Policy, report *hostreport.Report) {
-	readiness.AssessSaved(subjects, report) // first: some verdicts repeat what it says of the software
+	report.Trust = pol.Trust()
+	readiness.AssessSaved(subjects, report) // before the verdicts: some repeat what it says of the software
 	report.Verdicts = pol.JudgeHost(report)
 }

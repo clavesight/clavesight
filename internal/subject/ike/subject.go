@@ -8,10 +8,8 @@ package ike
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -71,13 +69,17 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 		f.Note("IKE version", "IKEv1 ("+ike.IKEv1+")", verdict)
 	}
 
+	// The classical exchange is half of a hybrid only if one that is trusted
+	// must go with it.
+	hybrid := ike.RequiresPostQuantum() && count(report.Trust, ike.PostQuantumKeyExchange, ike.KeyExchange).Refused() == ""
+
 	for _, list := range []struct {
 		use        string
 		category   string
 		part       string
 		algorithms []ikereport.AlgorithmReport
 	}{
-		{subject.KeyExchangeUse(ike.RequiresPostQuantum()), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
+		{subject.KeyExchangeUse(hybrid), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
 		{subject.UseKeyExchange, "Post-quantum key exchange", ikereport.PartPostQuantumKeyExchange, ike.PostQuantumKeyExchange},
 		{cipherUse(c, ike.Integrity), "Encryption", ikereport.PartEncryption, ike.Encryption},
 		{"", "PRF", ikereport.PartPRF, ike.PRF},
@@ -110,25 +112,24 @@ func cipherUse(c subject.Classifier, integrity []ikereport.AlgorithmReport) stri
 // assessed.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ike := report.IKE
-	names := []string{}
-	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, ike.PostQuantumKeyExchange...), ike.KeyExchange...) {
-		if catalogue.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
-			names = append(names, algorithm.Name)
-		}
-	}
-	accepted := strings.Join(names, ", ")
+	keys := count(report.Trust, ike.PostQuantumKeyExchange, ike.KeyExchange)
+	accepted := keys.List()
 	// What the server authenticates with is not looked at.
 	summary := func(state, reason, status string) subject.Summary {
 		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: "Certificate", Certificate: judgement.Line{State: judgement.ProofNotChecked}}
 	}
 	state, reason := judgement.PartlyProtected, ""
 	switch {
-	case len(names) == 0 && ike.IKEv2Supported:
-		return summary(judgement.Exposed, "IKEv2 accepts no post-quantum key exchange", judgement.NotYet)
-	case len(names) == 0 && ike.IKEv1Detected:
+	case !keys.Any() && ike.IKEv2Supported:
+		return summary(judgement.Exposed, keys.Without("IKEv2 accepts no post-quantum key exchange"), judgement.NotYet)
+	case !keys.Any() && ike.IKEv1Detected:
 		return summary(judgement.Exposed, "IKEv1 has no post-quantum key exchange", judgement.NotYet)
-	case len(names) == 0:
+	case !keys.Any():
 		return summary(judgement.Unknown, "no IKE answer", judgement.Unknown)
+	case keys.Refused() != "":
+		// Whether or not one is required, a client may choose the one that
+		// is not trusted.
+		reason = accepted + "; also accepted: " + keys.Refused()
 	case ike.PostQuantumRequired == nil:
 		reason = accepted + "; not known whether it is required"
 	case !*ike.PostQuantumRequired:
@@ -141,20 +142,26 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	return summary(state, reason, judgement.NotAssessed)
 }
 
+// count counts the key exchanges in the lists given.
+func count(trust judgement.Trust, lists ...[]ikereport.AlgorithmReport) *subject.Tally {
+	keys := subject.CountKeyExchanges(trust)
+	for _, list := range lists {
+		for _, algorithm := range list {
+			keys.Add(algorithm.Name, algorithm.Primitives)
+		}
+	}
+	return keys
+}
+
 // Readiness answers from the key exchanges the server accepts.
 func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	ike := report.IKE
-	names := []string{}
-	for _, algorithm := range append(append([]ikereport.AlgorithmReport{}, ike.KeyExchange...), ike.PostQuantumKeyExchange...) {
-		if catalogue.HasKEM(algorithm.Primitives) {
-			names = append(names, algorithm.Name)
-		}
-	}
+	keys := count(report.Trust, ike.KeyExchange, ike.PostQuantumKeyExchange)
 	switch {
-	case len(names) > 0:
-		return subject.Answer{Answer: hostreport.ReadyYes, Why: "IKEv2 accepts " + strings.Join(names, ", ")}
+	case keys.Any():
+		return subject.Answer{Answer: hostreport.ReadyYes, Why: "IKEv2 accepts " + keys.List()}
 	case ike.IKEv2Supported:
-		return subject.Answer{Answer: hostreport.ReadyNo, Why: "IKEv2 accepts no ML-KEM key exchange"}
+		return subject.Answer{Answer: hostreport.ReadyNo, Why: keys.Without("IKEv2 accepts no ML-KEM key exchange")}
 	case ike.IKEv1Detected:
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "only IKEv1, which has no post-quantum key exchange"}
 	}

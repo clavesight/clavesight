@@ -29,6 +29,10 @@ type Report struct {
 	// it and never changes the report itself; the writers read both.
 	Verdicts *judgement.Report `json:"-"`
 
+	// Trust says which algorithms count as post-quantum for PQReadiness, with
+	// what the policy file does not trust taken away. Package judge sets it.
+	Trust judgement.Trust `json:"-"`
+
 	// Mode is always "host", so JSON readers can tell these reports from
 	// server reports and client reports ("client").
 	Mode string `json:"mode"`

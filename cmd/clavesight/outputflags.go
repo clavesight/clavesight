@@ -103,6 +103,9 @@ func writeBrief(w io.Writer, name string, b output.Brief) {
 		line(b.CertificateLabel, b.Certificate.String())
 	}
 	line("Overall", b.Status.String())
+	if b.NotTrusted != "" {
+		line("Not trusted", b.NotTrusted)
+	}
 }
 
 // afterScan tells the reader where the results are and how to read them.

@@ -7,9 +7,7 @@ package ike
 import (
 	"fmt"
 	"slices"
-	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -79,7 +77,7 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 			{cipherUse(c, proposal.Integrity), "Encryption", ikereport.PartProposalEncryption, proposal.Encryption},
 			{"", "PRF", ikereport.PartProposalPRF, proposal.PRF},
 			{"", "Integrity", ikereport.PartProposalIntegrity, proposal.Integrity},
-			{subject.KeyExchangeUse(requiresPostQuantum(proposal)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
+			{subject.KeyExchangeUse(requiresPostQuantum(report.Trust, proposal)), "Key exchange", ikereport.PartProposalKeyExchange, proposal.KeyExchange},
 		} {
 			for j := range list.algorithms {
 				a := &list.algorithms[j]
@@ -105,23 +103,28 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 
 // requiresPostQuantum says whether a proposal cannot be used without
 // ML-KEM: every first exchange it offers is ML-KEM, or it has an additional
-// ML-KEM exchange that is not optional.
-func requiresPostQuantum(proposal *ikereport.ClientProposal) bool {
-	classical := slices.ContainsFunc(proposal.KeyExchange, func(a ikereport.AlgorithmReport) bool { return !catalogue.HasKEM(a.Primitives) })
-	if len(proposal.KeyExchange) > 0 && !classical {
-		return true
+// exchange that is not optional and can only be ML-KEM. One that is not
+// trusted counts as classical, as the server may choose it.
+func requiresPostQuantum(trust judgement.Trust, proposal *ikereport.ClientProposal) bool {
+	only := func(list []ikereport.AlgorithmReport) bool {
+		keys := count(trust, list)
+		return keys.Any() && !keys.Classical
 	}
-	for _, round := range proposal.AdditionalKeyExchanges {
-		if round.Optional {
-			continue
-		}
-		for _, algorithm := range round.Algorithms {
-			if catalogue.HasKEM(algorithm.Primitives) {
-				return true
-			}
+	return only(proposal.KeyExchange) ||
+		slices.ContainsFunc(proposal.AdditionalKeyExchanges, func(round ikereport.AdditionalKeyExchange) bool { return !round.Optional && only(round.Algorithms) })
+}
+
+// offered counts every key exchange in a client's proposals, first or
+// additional.
+func offered(trust judgement.Trust, proposals []ikereport.ClientProposal) *subject.Tally {
+	lists := [][]ikereport.AlgorithmReport{}
+	for _, proposal := range proposals {
+		lists = append(lists, proposal.KeyExchange)
+		for _, round := range proposal.AdditionalKeyExchanges {
+			lists = append(lists, round.Algorithms)
 		}
 	}
-	return false
+	return count(trust, lists...)
 }
 
 // Summary works out the two summary lines for an IKE client. A client's
@@ -141,46 +144,33 @@ func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	if ike.Version == "" || len(ike.Proposals) == 0 {
 		return summary(judgement.Unknown, "no proposals were read", judgement.Unknown)
 	}
-	names, required := []string{}, true
-	for _, proposal := range ike.Proposals {
-		offered := append([]ikereport.AlgorithmReport{}, proposal.KeyExchange...)
-		for _, round := range proposal.AdditionalKeyExchanges {
-			offered = append(offered, round.Algorithms...)
-		}
-		for _, algorithm := range offered {
-			if catalogue.HasKEM(algorithm.Primitives) && !slices.Contains(names, algorithm.Name) {
-				names = append(names, algorithm.Name)
-			}
-		}
-		required = required && requiresPostQuantum(&proposal)
+	keys, required := offered(report.Trust, ike.Proposals), true
+	for i := range ike.Proposals {
+		required = required && requiresPostQuantum(report.Trust, &ike.Proposals[i])
 	}
 	switch {
-	case len(names) == 0:
-		return summary(judgement.Exposed, "no post-quantum key exchange offered", judgement.NotYet)
+	case !keys.Any():
+		return summary(judgement.Exposed, keys.Without("no post-quantum key exchange offered"), judgement.NotYet)
 	case required:
-		return summary(judgement.Protected, strings.Join(names, ", "), judgement.NotAssessed)
+		return summary(judgement.Protected, keys.List(), judgement.NotAssessed)
 	}
-	return summary(judgement.PartlyProtected, strings.Join(names, ", ")+"; optional, so a classical exchange alone is still accepted", judgement.NotAssessed)
+	reason := keys.List() + "; optional, so a classical exchange alone is still accepted"
+	if refused := keys.Refused(); refused != "" {
+		reason = keys.List() + "; optional, and " + refused
+	}
+	return summary(judgement.PartlyProtected, reason, judgement.NotAssessed)
 }
 
 // Readiness looks for ML-KEM in any of the client's proposals.
 func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
-	ike := report.IKE
-	for _, proposal := range ike.Proposals {
-		offered := append([]ikereport.AlgorithmReport{}, proposal.KeyExchange...)
-		for _, round := range proposal.AdditionalKeyExchanges {
-			offered = append(offered, round.Algorithms...)
-		}
-		for _, algorithm := range offered {
-			if catalogue.HasKEM(algorithm.Primitives) {
-				return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + algorithm.Name}
-			}
-		}
-	}
-	if ike.Version == "IKEv1" {
+	keys := offered(report.Trust, report.IKE.Proposals)
+	switch {
+	case keys.Any():
+		return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + keys.Names[0]}
+	case report.IKE.Version == "IKEv1":
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "IKEv1, which has no post-quantum key exchange"}
 	}
-	return subject.Answer{Answer: hostreport.ReadyNo, Why: "offers no ML-KEM key exchange"}
+	return subject.Answer{Answer: hostreport.ReadyNo, Why: keys.Without("offers no ML-KEM key exchange")}
 }
 
 // Draw writes every section of an IKE (VPN) client report, as close to an

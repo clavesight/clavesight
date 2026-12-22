@@ -63,7 +63,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 			continue
 		}
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File,
-			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + ". To fix: " + r.Fix})
+			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + subject.ToFix(report.Trust, r.Fix)})
 	}
 	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
 }

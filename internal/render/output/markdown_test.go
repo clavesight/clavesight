@@ -91,7 +91,7 @@ func tlsExample() *netreport.Server {
 				{Version: "TLS 1.0", Supported: false},
 			},
 			KeyExchange: tlsreport.KeyExchangeReport{
-				TLS13Groups: []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum"}},
+				TLS13Groups: []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum", Primitives: []string{"X25519", "ML-KEM-768"}}},
 			},
 			CipherSuites: []tlsreport.CipherSuiteListing{{
 				Version: "TLS 1.2",

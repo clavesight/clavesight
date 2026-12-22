@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 )
 
@@ -26,6 +27,7 @@ type headline struct{ label, prefix string }
 // go in one line, and the rest are folded away under what; in the other
 // formats all of them are a table.
 func writeHeader(text *document, rows [][]string, line []headline, what string) {
+	rows = slices.DeleteFunc(rows, func(row []string) bool { return row[0] == notTrustedLabel && row[1] == "" })
 	if !text.html {
 		table(text, 0, rows)
 		return

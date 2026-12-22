@@ -1,11 +1,14 @@
 package estate
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
@@ -165,5 +168,19 @@ func TestAnswersAreTheSummarys(t *testing.T) {
 		if pair[0] == "" || !strings.HasPrefix(pair[1], pair[0]) {
 			t.Errorf("%s: the line has %q, the summary %q", name, pair[0], pair[1])
 		}
+	}
+}
+
+// TestOverviewSaysWhatIsNotTrusted: the overview carries what its records were
+// judged with, and an empty list, never null, when that is everything.
+func TestOverviewSaysWhatIsNotTrusted(t *testing.T) {
+	record := results.Record{Kind: results.KindServer, Server: &netreport.Server{}}
+	if got := Build(list.All(), []results.Record{record}, nil, nil, nil, "x").DoNotTrust; got == nil || len(got) != 0 {
+		t.Errorf("got %#v, want an empty list", got)
+	}
+	want := []policyinfo.Untrusted{{Name: "lattice", Reason: "weakened"}}
+	record.Server.Trust = judgement.NewTrust(want)
+	if got := Build(list.All(), []results.Record{record}, nil, nil, nil, "x").DoNotTrust; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

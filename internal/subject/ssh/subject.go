@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -128,56 +127,49 @@ func JudgeSymmetric(c subject.Classifier, f subject.Findings, encryption, macs [
 // keys yet, but they are looked for all the same.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ssh := report.SSH
-	names, classicalAccepted := []string{}, false
-	for _, kex := range ssh.KeyExchange {
-		if catalogue.HasKEM(kex.Primitives) {
-			names = append(names, kex.Name)
-		} else {
-			classicalAccepted = true
-		}
-	}
-	post, classicalSig := false, false
-	for _, algorithm := range ssh.HostKeyAlgorithms {
-		if catalogue.HasSignature(algorithm.Primitives) {
-			post = true
-		} else {
-			classicalSig = true
-		}
-	}
+	keys, hostKeys := count(report.Trust, ssh.KeyExchange, ssh.HostKeyAlgorithms)
 	const label = "Host key"
 	without := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(post, classicalSig)}
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(hostKeys)}
 	}
-	if len(names) == 0 {
+	if !keys.Any() {
 		if len(ssh.KeyExchange) == 0 {
 			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
 		}
-		return without(judgement.Exposed, "no post-quantum key exchange", judgement.NotYet)
+		return without(judgement.Exposed, keys.Without("no post-quantum key exchange"), judgement.NotYet)
 	}
-	return subject.Decide(names, classicalAccepted, post, classicalSig, label)
+	return subject.Decide(keys, hostKeys, label)
 }
 
 // Readiness answers for the key exchange list.
 func (Subject) Readiness(report *netreport.Server) subject.Answer {
-	return KeyExchangeAnswer(report.SSH.KeyExchange)
+	return KeyExchangeAnswer(report.Trust, report.SSH.KeyExchange)
+}
+
+// count counts the key exchanges and the host key algorithms of a server or a
+// client.
+func count(trust judgement.Trust, keyExchange, hostKeyAlgorithms []sshreport.AlgorithmReport) (keys, hostKeys *subject.Tally) {
+	keys, hostKeys = subject.CountKeyExchanges(trust), subject.CountSignatures(trust)
+	for _, algorithm := range keyExchange {
+		keys.Add(algorithm.Name, algorithm.Primitives)
+	}
+	for _, algorithm := range hostKeyAlgorithms {
+		hostKeys.Add(algorithm.Name, algorithm.Primitives)
+	}
+	return keys, hostKeys
 }
 
 // KeyExchangeAnswer answers whether an SSH key exchange list has a
 // post-quantum method (ML-KEM or sntrup761), for a server or a client.
-func KeyExchangeAnswer(algorithms []sshreport.AlgorithmReport) subject.Answer {
-	names := []string{}
-	for _, algorithm := range algorithms {
-		if catalogue.HasKEM(algorithm.Primitives) {
-			names = append(names, algorithm.Name)
-		}
-	}
-	if len(names) > 0 {
-		return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + strings.Join(names, ", ")}
-	}
-	if len(algorithms) == 0 {
+func KeyExchangeAnswer(trust judgement.Trust, algorithms []sshreport.AlgorithmReport) subject.Answer {
+	keys, _ := count(trust, algorithms, nil)
+	switch {
+	case keys.Any():
+		return subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + keys.List()}
+	case len(algorithms) == 0:
 		return subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its key exchange list could not be read"}
 	}
-	return subject.Answer{Answer: hostreport.ReadyNo, Why: "no post-quantum key exchange (ML-KEM or sntrup761) offered"}
+	return subject.Answer{Answer: hostreport.ReadyNo, Why: keys.Without("no post-quantum key exchange (ML-KEM or sntrup761) offered")}
 }
 
 // Draw writes every section of the SSH report, with the findings that

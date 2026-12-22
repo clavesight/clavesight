@@ -226,6 +226,7 @@ func listen(address string, options listener.Options, securityPolicy *policy.Pol
 func judgeClient(securityPolicy *policy.Policy, report *netreport.Client) {
 	if fault := crash.Catch(func() { judge.Client(securityPolicy, report) }); fault != nil {
 		report.Problems = append(report.Problems, fault.Error())
+		report.Trust = securityPolicy.Trust()
 		report.Verdicts = &judgement.Verdicts{Policy: securityPolicy.Info()}
 	}
 }

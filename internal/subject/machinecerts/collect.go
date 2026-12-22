@@ -28,10 +28,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
@@ -276,11 +276,12 @@ func certificateUses(c *x509.Certificate) []string {
 // postQuantum says whether the primitives of a key or signature are
 // post-quantum: "yes", "no", or "" if not recognised (an algorithm the
 // policy does not know, such as SLH-DSA or a composite one).
-func postQuantum(primitives []string) string {
+// One that the policy file does not trust is a "no".
+func postQuantum(trust judgement.Trust, primitives []string) string {
 	if len(primitives) == 0 {
 		return ""
 	}
-	if catalogue.HasSignature(primitives) {
+	if trust.HasSignature(primitives) {
 		return hostreport.ReadyYes
 	}
 	return hostreport.ReadyNo
@@ -288,17 +289,21 @@ func postQuantum(primitives []string) string {
 
 // postQuantumAnswer works out a certificate's answer from its key, its
 // signature and its chain (see the file's comment), and says why.
-func postQuantumAnswer(c certreport.MachineCertificate) (answer, why string) {
+func postQuantumAnswer(trust judgement.Trust, c certreport.MachineCertificate) (answer, why string) {
 	yes, no, unknown := 0, 0, 0
 	parts := []string{}
 	add := func(what string, primitives []string) {
-		switch postQuantum(primitives) {
+		switch postQuantum(trust, primitives) {
 		case hostreport.ReadyYes:
 			yes++
 			parts = append(parts, what+" post-quantum")
 		case hostreport.ReadyNo:
 			no++
-			parts = append(parts, what+" classical")
+			if entry, refused := trust.Refusal(primitives); refused {
+				parts = append(parts, what+" "+judgement.NotTrustedReason+" ("+entry.Reason+")")
+			} else {
+				parts = append(parts, what+" classical")
+			}
 		default:
 			unknown++
 			parts = append(parts, what+" not recognised")

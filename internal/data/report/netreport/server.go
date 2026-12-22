@@ -63,6 +63,11 @@ type Server struct {
 	// it elsewhere (package jsonreport).
 	Verdicts *judgement.Verdicts `json:"-"`
 
+	// Trust says which algorithms count as post-quantum for the readiness
+	// answer and the summary, with what the policy file does not trust taken
+	// away. Package judge sets it. It is no fact either.
+	Trust judgement.Trust `json:"-"`
+
 	// Coverage says how much the scan covered. nil in results saved by
 	// earlier versions.
 	Coverage *coverage.Server `json:"coverage"`

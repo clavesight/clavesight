@@ -85,8 +85,9 @@ func writeHostReport(text *document, report *hostreport.Report) {
 	rows = append(rows,
 		[]string{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.UTC().Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
 		[]string{"Policy:", policyText(orNotJudged(report.Verdicts).Policy)},
+		[]string{notTrustedLabel, notTrustedText(report.Trust)},
 	)
-	writeHeader(text, rows, []headline{{"Machine:", ""}, {"System:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Machine details")
+	writeHeader(text, rows, []headline{{"Machine:", ""}, {"System:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}, notTrustedHeadline}, "Machine details")
 
 	// The two summary lines, as in every report; the TLS and SSH readiness
 	// answers are in the brackets of the first.

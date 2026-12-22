@@ -47,7 +47,8 @@ func writeClientReport(text *document, report *netreport.Client) {
 		{"Detection:", report.ProtocolDetection},
 		{"Connected:", report.ConnectedAt.Format("2006-01-02 15:04:05 MST")},
 		{"Policy:", policyText(clientVerdicts(report).Policy)},
-	}, []headline{{"Client:", ""}, {"Protocol:", ""}, {"Connected:", "connected "}, {"Policy:", "policy: "}}, "Client details")
+		{notTrustedLabel, notTrustedText(report.Trust)},
+	}, []headline{{"Client:", ""}, {"Protocol:", ""}, {"Connected:", "connected "}, {"Policy:", "policy: "}, notTrustedHeadline}, "Client details")
 
 	// The protocols that are subjects draw themselves.
 	v := clientVerdicts(report)

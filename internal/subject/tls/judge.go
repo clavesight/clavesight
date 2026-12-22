@@ -54,12 +54,14 @@ func JudgeReport(report *tlsreport.Report, c subject.Classifier, f subject.Serve
 		}
 	}
 
+	failed := map[string]bool{} // the groups the policy fails
 	for i := range report.KeyExchange.TLS13Groups {
 		g := &report.KeyExchange.TLS13Groups[i]
 		verdict := classify(subject.UseKeyExchange, name+" 1.3 key exchange group", g.Name, g.Primitives)
 		f.Judge(tlsreport.PartTLS13Group, g.Name, verdict)
+		failed[g.Name] = verdict.Classification == judgement.NonCompliant
 	}
-	notePreferredClassicalGroup(f, name, report.KeyExchange)
+	notePreferredClassicalGroup(f, name, report.KeyExchange, failed)
 	for i := range report.KeyExchange.LegacyECDHECurves {
 		g := &report.KeyExchange.LegacyECDHECurves[i]
 		verdict := classify(subject.UseKeyExchange, name+" 1.2 ECDHE curve", g.Name, g.Primitives)
@@ -186,14 +188,15 @@ func withoutOwnName(verdict judgement.Verdict, primitives []string) judgement.Ve
 // also accepts: a client that offers both is then likely to be given the
 // classical group, so the post-quantum one protects nothing. (If the server
 // follows the client's order, the client's own first choice wins, so there is
-// nothing to say.) The groups are listed in the server's order in that case.
-func notePreferredClassicalGroup(f subject.ServerFindings, name string, kex tlsreport.KeyExchangeReport) {
+// nothing to say. Nor is there if the policy fails the post-quantum group
+// itself.) The groups are listed in the server's order in that case.
+func notePreferredClassicalGroup(f subject.ServerFindings, name string, kex tlsreport.KeyExchangeReport, failed map[string]bool) {
 	groups := kex.TLS13Groups
 	if kex.TLS13GroupsPreference != tlsreport.PreferenceServer || len(groups) < 2 || groups[0].IsPostQuantum() {
 		return
 	}
 	for _, group := range groups[1:] {
-		if group.IsPostQuantum() {
+		if group.IsPostQuantum() && !failed[group.Name] {
 			line := fmt.Sprintf("%s 1.3 key exchange preference: %s is preferred to %s (the server enforces its own order, so a post-quantum client is likely to be given the classical group)", name, groups[0].Name, group.Name)
 			f.NoteLine(name+" 1.3 key exchange preference", groups[0].Name, line)
 			return

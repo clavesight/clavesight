@@ -72,29 +72,39 @@ Every report is built in three layers, kept apart on purpose:
    X25519 and so on) is non-compliant whatever its size, because a large
    enough quantum computer breaks all of it.
 3. **Readiness.** The yes / partly / no answer to "is this ready for
-   post-quantum cryptography?" is worked out from the **facts**, never from
-   the policy.
+   post-quantum cryptography?" is worked out from the **facts**, by
+   Clavesight's own rules. A policy can make those rules stricter, never
+   looser.
 
 There are two judges on purpose, because they answer different questions:
 
 | | The policy | Readiness |
 |---|---|---|
 | Asks | do *you* allow this? | can this be broken by a quantum computer? |
-| The rules are | yours, in a file you can edit | Clavesight's own, the same for everyone |
+| The rules are | yours, in a file you can edit | Clavesight's own; your file can only take algorithms away |
 | Changes when | your organisation's standard does | what is known about cryptography or a product does |
 | Gives | a verdict on every item | the summary at the top of a report, and the readiness report |
 
 A policy can allow X25519 until your migration, and its findings are then
 compliant. The server is still exposed to "harvest now, decrypt later", and the
-summary still says so. You cannot make a machine look ready by editing a file,
-and two organisations' readiness reports can be compared.
+summary still says so. You cannot make a machine look ready by editing a file.
+
+You can do the opposite. If an algorithm turns out to be weak, name it in your
+policy file, and it
+[stops counting](POLICIES.md#stop-trusting-an-algorithm) at once. Every report
+made with such a policy says so near its top, so nobody mistakes its answers for
+Clavesight's own.
+
+In the code, one type decides which algorithms count as post-quantum: `Trust`, in
+the `internal/data/report/judgement` package. Every answer asks it, and a test
+fails if a new one does not.
 
 Where each layer appears:
 
 | Output | Facts | Policy classifications | Readiness answers |
 |---|---|---|---|
 | Text, Markdown and HTML reports | yes | yes | yes |
-| JSON report | yes | yes, in the `judged` block, with the name of the policy used | yes, in the `judged` block |
+| JSON report | yes | yes, in the `judged` block, with the policy used and what it does not trust | yes, in the `judged` block |
 | Results file | yes | no | no |
 | CBOM | yes | no | no |
 

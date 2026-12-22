@@ -98,8 +98,8 @@ func (Server) Stacks(report *hostreport.Report) []subject.StackPart {
 func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.SSHServers {
 		server := &report.SSHServers[i]
-		if primitive := primitiveOf(report, server.Path, catalogue.SSHServerPQ, catalogue.SSHServerNoPQ); primitive != "" {
-			verdict := c.Classify(subject.ProtocolHost, "OpenSSH server", []string{primitive})
+		if primitives := primitivesOf(report, server.Path, catalogue.SSHServerPQ, catalogue.SSHServerNoPQ); len(primitives) > 0 {
+			verdict := c.Classify(subject.ProtocolHost, "OpenSSH server", primitives)
 			f.Judge(opensshreport.PartOpenSSHServer, server.Path, verdict)
 			f.NoteItem(opensshreport.ServerItem(*server), verdict)
 		}

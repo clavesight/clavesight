@@ -16,7 +16,9 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/httpreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -207,7 +209,8 @@ func writeSummary(text *document, report *netreport.Server) {
 		{"Detection:", report.ProtocolDetection},
 		{"Scanned:", fmt.Sprintf("%s, took %.1f seconds", report.ScanStarted.Format("2006-01-02 15:04:05 MST"), report.ScanDurationSeconds)},
 		{"Policy:", policyText(serverVerdicts(report).Policy)},
-	}, []headline{{"Target:", ""}, {"Service:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}}, "Scan details")
+		{notTrustedLabel, notTrustedText(report.Trust)},
+	}, []headline{{"Target:", ""}, {"Service:", ""}, {"Scanned:", "scanned "}, {"Policy:", "policy: "}, notTrustedHeadline}, "Scan details")
 }
 
 // ---------------------------------------------------------------------------
@@ -224,6 +227,28 @@ func policyText(info *policyinfo.Info) string {
 		text += ", version " + info.Version
 	}
 	return text + " (" + info.Source + ")"
+}
+
+// notTrustedLabel is the row that says which algorithms the policy file does
+// not trust, which every report has near its top, so that a reader sees why
+// its answers are stricter than Clavesight's own. It is left out (writeHeader)
+// when there are none. notTrustedHeadline puts it in a web page's top line.
+const notTrustedLabel = "Not trusted:"
+
+var notTrustedHeadline = headline{notTrustedLabel, "not trusted: "}
+
+// notTrustedText is that row: "lattice (ML-KEM, ML-DSA, sntrup761), by the
+// policy file: weakened in January". It is "" if there are none.
+func notTrustedText(trust judgement.Trust) string {
+	texts := []string{}
+	for _, entry := range trust.DoNotTrust() {
+		name := entry.Name
+		if members := catalogue.FamilyMembers(name); len(members) > 0 {
+			name += " (" + strings.Join(members, ", ") + ")"
+		}
+		texts = append(texts, name+", by the policy file: "+entry.Reason)
+	}
+	return strings.Join(texts, "; ")
 }
 
 // writeFindings writes the policy findings: everything compliant, then
@@ -268,7 +293,7 @@ func writeFindings(text *document, compliant []string, nonCompliant []string, no
 func readableNotes(notes []string) []string {
 	kept := []string{}
 	for _, n := range notes {
-		if n != policy.QuantumNote {
+		if !strings.HasPrefix(n, policy.QuantumMeaning) {
 			kept = append(kept, n)
 		}
 	}

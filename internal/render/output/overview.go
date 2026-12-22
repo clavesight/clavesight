@@ -14,16 +14,9 @@ package output
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/hostanswer"
-	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 )
-
-// summarise works out the summary lines for a TLS report.
-func summarise(report *tlsreport.Report) subject.Summary {
-	return tlsanswer.Summarise(report)
-}
 
 // A client report gets the same lines as a server's, from what the
 // client offered. The server picks from that offer, so:

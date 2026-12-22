@@ -30,7 +30,8 @@ type usage struct {
 }
 
 // ruleKey names a rule: "primitives|P-256", "uses|<use>|P-256" or
-// "algorithms|<protocol>|<name>".
+// "algorithms|<protocol>|<name>", or "do_not_trust|lattice" for an algorithm
+// that is not to be trusted.
 func ruleKey(parts ...string) string {
 	return strings.Join(parts, "|")
 }
@@ -50,6 +51,9 @@ func ruleKeys(p *Policy) map[string]bool {
 		for name := range rules {
 			keys[ruleKey("algorithms", protocol, name)] = true
 		}
+	}
+	for name := range p.Readiness.DoNotTrust {
+		keys[ruleKey("do_not_trust", name)] = true
 	}
 	return keys
 }
@@ -92,6 +96,8 @@ func (p *Policy) UnusedRules() []string {
 			lines = append(lines, "primitive "+parts[1])
 		case "uses":
 			lines = append(lines, "primitive "+parts[2]+", for use "+parts[1])
+		case "do_not_trust":
+			lines = append(lines, "do not trust "+parts[1])
 		case "algorithms":
 			lines = append(lines, parts[1]+" algorithm "+strings.Join(parts[2:], "|"))
 		}
