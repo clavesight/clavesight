@@ -132,9 +132,6 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	}
 }
 
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (Finder) StackKind() string { return hostreport.KindProgram }
-
 // Stacks gives a part for each program that uses TLS: whether it offers
 // the post-quantum key exchange by default.
 func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
@@ -172,12 +169,20 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		parts = append(parts, part)
 	}
-	return parts
+	return subject.OfKind(hostreport.KindProgram, parts)
 }
 
-// Cells gives each program's COMPLIANCE cell: its verdict, and the older
+// Rows is what the Go programs add to the software tables.
+func (f Finder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: f.compliance(report, v, d),
+		Findings:   f.findingsShown(report),
+	}
+}
+
+// compliance gives each program's COMPLIANCE cell: its verdict, and the older
 // behaviours it allows that the policy rejects.
-func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, g := range report.GoPrograms {
 		also := []string{}
@@ -194,10 +199,10 @@ func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Dr
 // nonCompliant is the policy's classification of what it rejects.
 const nonCompliant = "non-compliant"
 
-// TableItems are the programs that are rows of the table: those that use
+// findingsShown are the programs that are rows of the table: those that use
 // TLS, and only where the report has readiness answers (a report saved
 // before they existed has none).
-func (Finder) TableItems(report *hostreport.Report) []string {
+func (Finder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	if report.PQReadiness == nil {
 		return items

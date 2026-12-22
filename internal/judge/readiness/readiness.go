@@ -75,13 +75,6 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 	for _, s := range subjects.Hosts {
 		parts = append(parts, stacks(s, report)...)
 	}
-	// What comes after the machine's other SSH parts: libssh.
-	for _, finder := range subjects.Finders {
-		if trailing, ok := finder.(subject.Trailing); ok {
-			parts = append(parts, trailing.TrailingStacks(report)...)
-		}
-	}
-
 	r.Parts = ApplyUse(subjects, report, parts) // use.go
 	// The parts that depend on those (a listening service's, on the library
 	// it uses).
@@ -221,13 +214,5 @@ func stacks(source any, report *hostreport.Report) []subject.StackPart {
 	if !ok {
 		return nil
 	}
-	parts := stacked.Stacks(report)
-	if kinded, ok := source.(subject.Kinded); ok {
-		for i := range parts {
-			if parts[i].Kind == "" {
-				parts[i].Kind = kinded.StackKind()
-			}
-		}
-	}
-	return parts
+	return stacked.Stacks(report)
 }

@@ -668,21 +668,6 @@ type StackPart struct {
 	Folder bool
 }
 
-// Trailing is implemented by a finder with readiness parts that come after
-// the machine's other SSH parts (libssh's, where they always were), as well
-// as, or instead of, its Stacks. It only keeps the order.
-type Trailing interface {
-	TrailingStacks(report *hostreport.Report) []StackPart
-}
-
-// Kinded is implemented by a Stacked subject or finder whose parts are not
-// libraries: it names their kind (hostreport.KindProgram or KindSetting), so
-// the host report lists them apart from the libraries. A part that already
-// has a kind keeps it.
-type Kinded interface {
-	StackKind() string
-}
-
 // Settings makes stack parts of parts that have no file to watch.
 func Settings(parts []hostreport.PQPart) []StackPart {
 	stack := make([]StackPart, 0, len(parts))
@@ -690,6 +675,16 @@ func Settings(parts []hostreport.PQPart) []StackPart {
 		stack = append(stack, StackPart{PQPart: part})
 	}
 	return stack
+}
+
+// OfKind says what kind of software the parts are, where that is not a
+// library (hostreport.KindProgram, KindRuntime or KindSetting): the host
+// report has a table for each kind.
+func OfKind(kind string, parts []StackPart) []StackPart {
+	for i := range parts {
+		parts[i].Kind = kind
+	}
+	return parts
 }
 
 // HostFindings is Findings for the host report. It can also add a finding
@@ -828,15 +823,37 @@ type Drawn interface {
 	Draw(report *hostreport.Report, v *judgement.Report, r *hostreport.PQReadiness, d Drawing)
 }
 
-// Tabled is implemented by a finder or host subject whose items are rows of
-// the TLS AND SSH SOFTWARE table (the rows themselves come from the readiness
-// parts).
+// Tabled is implemented by a finder or host subject with something to say in
+// the software tables, beyond the rows its readiness parts make.
 type Tabled interface {
-	// Cells gives the COMPLIANCE cell of each row, by the item's path.
-	Cells(report *hostreport.Report, v *judgement.Report, d Drawing) map[string]string
-	// TableItems are the findings' names the table already says in its
-	// rows, so the findings list leaves them out.
-	TableItems(report *hostreport.Report) []string
+	Rows(report *hostreport.Report, v *judgement.Report, d Drawing) TableRows
+}
+
+// TableRows is what a subject adds to the software tables. Each field may be
+// left empty.
+type TableRows struct {
+	// Compliance is the COMPLIANCE cell of each item's row, by its path.
+	Compliance map[string]string
+
+	// Reasons are sentences to add to a row's REASON cell, by RowKey, for
+	// what the policy finds (the readiness parts, which the reasons come
+	// from, do not depend on the policy).
+	Reasons map[string]string
+
+	// Findings are the names of the findings that the rows show already, so
+	// that the list of other findings leaves them out.
+	Findings []string
+
+	// NotFromPackage are the paths of the items that no package owns
+	// (installed by hand or by other software). The PATH column marks them.
+	NotFromPackage []string
+
+	// Extra are rows that are not parts of the answer.
+	Extra []ExtraRow
+
+	// Others are rows for the table of other cryptography libraries. The
+	// report leaves out those whose path has a row in the main tables.
+	Others []OtherLibrary
 }
 
 // ExtraRow is a row of a software table that is not a part of the answer:
@@ -856,22 +873,8 @@ type ExtraRow struct {
 	Ready, Use string
 }
 
-// Extra is implemented by a host subject that adds rows to the software
-// tables beyond its readiness parts.
-type Extra interface {
-	ExtraRows(report *hostreport.Report) []ExtraRow
-}
-
 // RowKey names a row of the software tables by what it is and its file.
 func RowKey(what, path string) string { return what + "\x1f" + path }
-
-// Policied is implemented by a host subject whose rows of the software
-// tables have findings from the policy, which the rows say in their REASON
-// cell (the readiness parts do not depend on the policy).
-type Policied interface {
-	// PolicyReasons gives the sentence to add to a row's reason, by RowKey.
-	PolicyReasons(report *hostreport.Report, v *judgement.Report) map[string]string
-}
 
 // Replacing is implemented by a finder that knows TLS or SSH libraries by
 // their file names, so that the scan can report an old copy that programs
@@ -924,15 +927,6 @@ type Crowded interface {
 	Crowd() (prefix string, limit int, plural string)
 }
 
-// Listed is implemented by a finder whose items are rows of the table of
-// other cryptography libraries (below the main TLS AND SSH SOFTWARE table)
-// when they are not rows of the main one.
-type Listed interface {
-	// Others gives a row for each item that is not already a row of the
-	// main table; counted holds the paths that are.
-	Others(report *hostreport.Report, counted map[string]bool) []OtherLibrary
-}
-
 // Owning is implemented by a finder that does more with the package manager
 // than Owned allows: its items also take facts from the package (a
 // library's upstream version), and the package manager may say that a file
@@ -962,30 +956,10 @@ type Owner struct {
 	Name, Upstream string
 }
 
-// Unowned is implemented by a finder whose items can be files no package
-// owns (installed by hand or by other software), which the table marks in
-// its PATH column.
-type Unowned interface {
-	// NotFromPackage gives the paths of the items no package owns.
-	NotFromPackage(report *hostreport.Report) []string
-}
-
-// Unanswered is implemented by a finder that still lists its items in a
-// report saved before the readiness answers existed, which has none: they
-// are rows of the main table, saying so, and with the policy's verdict.
-type Unanswered interface {
-	// Unanswered gives a row for each item, or none where the report has
-	// readiness answers.
-	Unanswered(report *hostreport.Report) []OtherLibrary
-}
-
 // OtherLibrary is one row of the table of other cryptography libraries.
 type OtherLibrary struct {
 	// Name and About are the first two cells, Where the path.
 	Name, About, Where string
-	// NotFromPackage says that no package owns the file: the table then
-	// marks the path.
-	NotFromPackage bool
 	// Part and Item say where the policy's verdict for it is kept
 	// (judgement.Report.Of(Part, Item)).
 	Part, Item string

@@ -571,9 +571,17 @@ func authorizedKeyProperties(a *hostreport.AuthorizedKeys, verdicts *judgement.R
 	return properties
 }
 
-// Cells gives the COMPLIANCE cell of each server in the TLS AND SSH SOFTWARE
+// Rows is what the SSH servers add to the software tables.
+func (s Server) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: s.compliance(report, v, d),
+		Findings:   s.findingsShown(report),
+	}
+}
+
+// compliance gives the COMPLIANCE cell of each server in the TLS AND SSH SOFTWARE
 // table (subject.Tabled).
-func (Server) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (Server) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, server := range report.SSHServers {
 		if cell := d.PolicyColumn(v.Of(hostreport.PartOpenSSHServer, server.Path), nil); cell != "" {
@@ -583,8 +591,8 @@ func (Server) Cells(report *hostreport.Report, v *judgement.Report, d subject.Dr
 	return cells
 }
 
-// TableItems are the servers that are rows of the table.
-func (Server) TableItems(report *hostreport.Report) []string {
+// findingsShown are the servers that are rows of the table.
+func (Server) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, server := range report.SSHServers {
 		items = append(items, hostreport.OpenSSHServerItem(server))

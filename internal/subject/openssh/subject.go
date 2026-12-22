@@ -230,9 +230,17 @@ func symmetricAssets(ciphers, macs []hostreport.Algorithm) []subject.Asset {
 	return assets
 }
 
-// Cells gives the COMPLIANCE cell of each client in the TLS AND SSH SOFTWARE
+// Rows is what the SSH clients add to the software tables.
+func (c Client) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: c.compliance(report, v, d),
+		Findings:   c.findingsShown(report),
+	}
+}
+
+// compliance gives the COMPLIANCE cell of each client in the TLS AND SSH SOFTWARE
 // table (subject.Tabled).
-func (Client) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (Client) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, client := range report.SSHClients {
 		if cell := d.PolicyColumn(v.Of(hostreport.PartOpenSSHClient, client.Path), nil); cell != "" {
@@ -242,8 +250,8 @@ func (Client) Cells(report *hostreport.Report, v *judgement.Report, d subject.Dr
 	return cells
 }
 
-// TableItems are the clients that are rows of the table.
-func (Client) TableItems(report *hostreport.Report) []string {
+// findingsShown are the clients that are rows of the table.
+func (Client) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, client := range report.SSHClients {
 		items = append(items, hostreport.OpenSSHClientItem(client))

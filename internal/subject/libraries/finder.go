@@ -31,12 +31,9 @@ const Name = "library"
 type Finder struct{}
 
 var (
-	_ subject.Finder     = Finder{}
-	_ subject.Tabled     = Finder{}
-	_ subject.Providing  = Finder{}
-	_ subject.Listed     = Finder{}
-	_ subject.Unowned    = Finder{}
-	_ subject.Unanswered = Finder{}
+	_ subject.Finder    = Finder{}
+	_ subject.Tabled    = Finder{}
+	_ subject.Providing = Finder{}
 )
 
 var _ subject.Referring = Finder{}
@@ -107,8 +104,18 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	}
 }
 
-// Cells gives each library's COMPLIANCE cell: its verdict.
-func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+// Rows is what the libraries add to the software tables.
+func (f Finder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance:     f.compliance(report, v, d),
+		Findings:       f.findingsShown(report),
+		NotFromPackage: f.notFromPackage(report),
+		Others:         f.otherLibraries(report),
+	}
+}
+
+// compliance gives each library's COMPLIANCE cell: its verdict.
+func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, l := range report.Libraries {
 		cells[l.Path] = d.PolicyColumn(v.Of(hostreport.PartLibrary, l.Path), nil)
@@ -116,9 +123,9 @@ func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Dr
 	return cells
 }
 
-// TableItems are all the libraries: the findings list leaves out each one,
+// findingsShown are all the libraries: the findings list leaves out each one,
 // as its row or its line in the table of other libraries says the same.
-func (Finder) TableItems(report *hostreport.Report) []string {
+func (Finder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, l := range report.Libraries {
 		items = append(items, hostreport.LibraryItem(l))
@@ -126,8 +133,8 @@ func (Finder) TableItems(report *hostreport.Report) []string {
 	return items
 }
 
-// NotFromPackage gives the libraries no package owns.
-func (Finder) NotFromPackage(report *hostreport.Report) []string {
+// notFromPackage gives the libraries no package owns.
+func (Finder) notFromPackage(report *hostreport.Report) []string {
 	paths := []string{}
 	for _, l := range report.Libraries {
 		if l.NotFromPackage {
@@ -142,18 +149,12 @@ func title(l hostreport.Library) string {
 	return strings.TrimSpace(l.Name + " " + l.UpstreamVersion)
 }
 
-// Others gives a line of the table of other libraries for each library the
-// readiness answers do not count (a library the answers count has a row in
-// the main table).
-func (Finder) Others(report *hostreport.Report, counted map[string]bool) []subject.OtherLibrary {
+// otherLibraries gives a line of the table of other libraries for each
+// library. The report leaves out those the readiness answers count, which
+// have a row in the main table.
+func (Finder) otherLibraries(report *hostreport.Report) []subject.OtherLibrary {
 	others := []subject.OtherLibrary{}
-	if report.PQReadiness == nil {
-		return others // see Unanswered
-	}
 	for _, l := range report.Libraries {
-		if counted[l.Path] {
-			continue
-		}
 		about := []string{}
 		if l.Description != "" {
 			about = append(about, l.Description)
@@ -171,27 +172,11 @@ func (Finder) Others(report *hostreport.Report, counted map[string]bool) []subje
 			about = append(about, "the file has other names too (see the JSON report)")
 		}
 		others = append(others, subject.OtherLibrary{
-			Name: title(l), About: strings.Join(about, "; "), Where: l.Path, NotFromPackage: l.NotFromPackage,
+			Name: title(l), About: strings.Join(about, "; "), Where: l.Path,
 			Part: hostreport.PartLibrary, Item: l.Path,
 		})
 	}
 	return others
-}
-
-// Unanswered gives the libraries of a report saved before the readiness
-// answers existed: nothing is known either way.
-func (Finder) Unanswered(report *hostreport.Report) []subject.OtherLibrary {
-	rows := []subject.OtherLibrary{}
-	if report.PQReadiness != nil {
-		return rows
-	}
-	for _, l := range report.Libraries {
-		rows = append(rows, subject.OtherLibrary{
-			Name: title(l), Where: l.Path, NotFromPackage: l.NotFromPackage,
-			Part: hostreport.PartLibrary, Item: l.Path,
-		})
-	}
-	return rows
 }
 
 // purpose says what a library not counted in the answers is, when nothing

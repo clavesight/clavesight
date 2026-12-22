@@ -33,8 +33,7 @@ import (
 )
 
 var (
-	_ subject.Stacked  = Finder{}
-	_ subject.Trailing = Finder{}
+	_ subject.Stacked = Finder{}
 )
 
 // Stacks gives the readiness parts of the TLS libraries, the SSH clients with
@@ -147,12 +146,11 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		}
 		parts = append(parts, part)
 	}
-	return parts
+	return append(parts, libsshStacks(report)...)
 }
 
-// TrailingStacks gives the readiness parts of libssh, which come after the
-// machine's other SSH parts (see subject.Trailing).
-func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
+// libsshStacks gives the readiness parts of libssh.
+func libsshStacks(report *hostreport.Report) []subject.StackPart {
 	policySSH, policySSHWhy := policyAllowsTLSOrSSH(report.CryptoPolicy, "SSH")
 	parts := []subject.StackPart{}
 	for _, library := range report.Libraries {

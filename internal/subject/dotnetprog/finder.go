@@ -109,9 +109,6 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	}
 }
 
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (Finder) StackKind() string { return hostreport.KindProgram }
-
 // Stacks gives a part for each program: it will not use TLS 1.3, so not
 // the post-quantum key exchange.
 func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
@@ -120,11 +117,19 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		parts = append(parts, subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework program", What: ".NET Framework program " + filepath.Base(d.Path),
 			Path: d.Path, PostQuantum: hostreport.ReadyNo, Why: d.Why, BySettings: true}, File: d.Path})
 	}
-	return parts
+	return subject.OfKind(hostreport.KindProgram, parts)
 }
 
-// Cells gives each program's COMPLIANCE cell.
-func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+// Rows is what the .NET programs add to the software tables.
+func (f Finder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: f.compliance(report, v, d),
+		Findings:   f.findingsShown(report),
+	}
+}
+
+// compliance gives each program's COMPLIANCE cell.
+func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, p := range report.DotNetPrograms {
 		cells[p.Path] = d.PolicyColumn(v.Of(hostreport.PartDotNetProgram, p.Path), nil)
@@ -132,9 +137,9 @@ func (Finder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Dr
 	return cells
 }
 
-// TableItems are the programs that are rows of the table, and only where
+// findingsShown are the programs that are rows of the table, and only where
 // the report has readiness answers.
-func (Finder) TableItems(report *hostreport.Report) []string {
+func (Finder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	if report.PQReadiness == nil {
 		return items

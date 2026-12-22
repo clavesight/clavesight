@@ -31,7 +31,6 @@ var (
 	_ subject.Owned   = LibraryFinder{}
 	_ subject.Stacked = LibraryFinder{}
 	_ subject.Tabled  = LibraryFinder{}
-	_ subject.Listed  = LibraryFinder{}
 )
 
 var _ subject.Referring = LibraryFinder{}
@@ -156,9 +155,18 @@ func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	return parts
 }
 
-// Cells gives the COMPLIANCE cell of each copy of Bouncy Castle's TLS code
+// Rows is what the libraries in Java archives add to the software tables.
+func (f LibraryFinder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance: f.compliance(report, v, d),
+		Findings:   f.findingsShown(report),
+		Others:     f.otherLibraries(report),
+	}
+}
+
+// compliance gives the COMPLIANCE cell of each copy of Bouncy Castle's TLS code
 // that has a verdict (the other libraries are not rows of the main table).
-func (LibraryFinder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (LibraryFinder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, l := range report.JavaLibraries {
 		if !hostreport.IsBouncyCastleTLS(l) {
@@ -171,9 +179,9 @@ func (LibraryFinder) Cells(report *hostreport.Report, v *judgement.Report, d sub
 	return cells
 }
 
-// TableItems are all the libraries: the findings list leaves out each one
+// findingsShown are all the libraries: the findings list leaves out each one
 // that the table of libraries shows, in either of its tables.
-func (LibraryFinder) TableItems(report *hostreport.Report) []string {
+func (LibraryFinder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, l := range report.JavaLibraries {
 		items = append(items, hostreport.JavaLibraryItem(l))
@@ -197,14 +205,11 @@ var bouncyCastleParts = map[string]string{
 	"bcjmail":     "S/MIME email, with bcprov's algorithms",
 }
 
-// Others gives a row of the table of other libraries for each library that
-// is not Bouncy Castle's TLS part (which the main table shows).
-func (LibraryFinder) Others(report *hostreport.Report, counted map[string]bool) []subject.OtherLibrary {
+// otherLibraries gives a row of the table of other libraries for each library
+// (the report leaves out Bouncy Castle's TLS part, which the main table shows).
+func (LibraryFinder) otherLibraries(report *hostreport.Report) []subject.OtherLibrary {
 	others := []subject.OtherLibrary{}
 	for _, l := range report.JavaLibraries {
-		if counted[hostreport.JavaLibraryPath(l)] {
-			continue
-		}
 		about := "inside a Java archive"
 		if part := bouncyCastleParts[hostreport.JavaLibraryPart(l)]; part != "" && l.Name == "Bouncy Castle" {
 			about += "; " + part

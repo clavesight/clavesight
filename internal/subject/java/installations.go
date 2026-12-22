@@ -36,7 +36,6 @@ var (
 	_ subject.Owning     = InstallationFinder{}
 	_ subject.Stacked    = InstallationFinder{}
 	_ subject.Tabled     = InstallationFinder{}
-	_ subject.Unowned    = InstallationFinder{}
 	_ subject.Providing  = InstallationFinder{}
 	_ subject.Folders    = InstallationFinder{}
 	_ subject.Drawn      = InstallationFinder{}
@@ -44,7 +43,6 @@ var (
 )
 
 var _ subject.Referring = InstallationFinder{}
-var _ subject.Extra = InstallationFinder{}
 
 // MachineRefs says a machine depends on these components (subject.Referring).
 func (InstallationFinder) MachineRefs() []subject.MachineRef {
@@ -203,8 +201,18 @@ func (InstallationFinder) FindOwners(report *hostreport.Report, lookup subject.O
 	return names
 }
 
-// NotFromPackage gives the paths of the installations no package owns.
-func (InstallationFinder) NotFromPackage(report *hostreport.Report) []string {
+// Rows is what the Java installations add to the software tables.
+func (f InstallationFinder) Rows(report *hostreport.Report, v *judgement.Report, d subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Compliance:     f.compliance(report, v, d),
+		Findings:       f.findingsShown(report),
+		NotFromPackage: f.notFromPackage(report),
+		Extra:          f.extraRows(report),
+	}
+}
+
+// notFromPackage gives the paths of the installations no package owns.
+func (InstallationFinder) notFromPackage(report *hostreport.Report) []string {
 	paths := []string{}
 	for _, j := range report.Java {
 		if j.NotFromPackage {
@@ -241,9 +249,6 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 	}
 }
 
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (InstallationFinder) StackKind() string { return hostreport.KindRuntime }
-
 // Stacks gives a part for each installation: whether its TLS offers the
 // post-quantum key exchange.
 func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart {
@@ -267,13 +272,13 @@ func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart 
 		}
 		parts = append(parts, subject.StackPart{PQPart: part, File: j.Path, Folder: true})
 	}
-	return parts
+	return subject.OfKind(hostreport.KindRuntime, parts)
 }
 
-// Cells gives each installation's COMPLIANCE cell, the same in TLS AND SSH
+// compliance gives each installation's COMPLIANCE cell, the same in TLS AND SSH
 // SOFTWARE and in JAVA: its verdict, and the weaknesses its settings still
 // allow that the policy refuses.
-func (InstallationFinder) Cells(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
+func (InstallationFinder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, j := range report.Java {
 		cells[j.Path] = policyCell(j, v, d)
@@ -296,9 +301,9 @@ func policyCell(j hostreport.Java, v *judgement.Report, d subject.Drawing) strin
 	return d.PolicyColumn(verdict, also)
 }
 
-// TableItems are the installations' findings, which the table shows in its
+// findingsShown are the installations' findings, which the table shows in its
 // rows (when the report has readiness answers, which the rows come from).
-func (InstallationFinder) TableItems(report *hostreport.Report) []string {
+func (InstallationFinder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	if report.PQReadiness != nil {
 		for _, j := range report.Java {
@@ -561,12 +566,12 @@ func policyWord(follows scalar.Tri) string {
 // Section says where in the host report the part is drawn (see subject.Sectioned).
 func (InstallationFinder) Section() subject.Section { return subject.SectionPlatforms }
 
-// ExtraRows gives a row for each Java program that was running: a program
+// extraRows gives a row for each Java program that was running: a program
 // has the answer of the Java installation it runs on, which is in the
 // Runtimes table and already counts, so the program's row shows that answer
-// and is not counted again (subject.Extra). Programs that listen are in the
+// and is not counted again (subject.ExtraRow). Programs that listen are in the
 // Services table too.
-func (f InstallationFinder) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
+func (f InstallationFinder) extraRows(report *hostreport.Report) []subject.ExtraRow {
 	if report.Running == nil {
 		return nil
 	}

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/java"
 )
 
@@ -54,16 +56,22 @@ func TestOwnership(t *testing.T) {
 	}
 }
 
-// TestStacksAndOthers checks that only the TLS part is a readiness part,
-// and the others are the rows of the table of other libraries.
+// plain is a Drawing that writes no verdicts.
+type plain struct{ subject.Drawing }
+
+func (plain) PolicyColumn(judgement.Verdict, []string) string { return "" }
+
+// TestStacksAndOthers checks that only the TLS part is a readiness part, and
+// that every library is offered to the table of other libraries (the report
+// leaves out those that have a row of their own).
 func TestStacksAndOthers(t *testing.T) {
 	report := sample()
 	parts := java.LibraryFinder{}.Stacks(report)
 	if len(parts) != 1 || parts[0].File != "/opt/tls.jar" || parts[0].PostQuantum != hostreport.ReadyYes {
 		t.Fatalf("parts %+v", parts)
 	}
-	others := java.LibraryFinder{}.Others(report, map[string]bool{parts[0].Path: true})
-	if len(others) != 2 || others[0].Name != "Bouncy Castle 1.87 (bcprov)" || others[0].Where != "/opt/app.war!WEB-INF/lib/bcprov.jar" {
+	others := java.LibraryFinder{}.Rows(report, &judgement.Report{}, plain{}).Others
+	if len(others) != 3 || others[0].Name != "Bouncy Castle 1.87 (bcprov)" || others[0].Where != "/opt/app.war!WEB-INF/lib/bcprov.jar" {
 		t.Errorf("others %+v", others)
 	}
 }

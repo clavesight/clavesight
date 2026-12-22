@@ -24,6 +24,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/vnc"
@@ -392,6 +393,7 @@ func TestWriteHostText(t *testing.T) {
 				{Subject: "CN=Public One", SHA256Fingerprint: "public1", Source: hostreport.SourceDistribution, PublicKey: certinfo.PublicKeyReport{Algorithm: "ECDSA", Bits: 384, Curve: "P-384"}},
 				{Subject: "CN=Public Two", SHA256Fingerprint: "public2", Source: hostreport.SourceDistribution, PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 2048}}}}},
 		RefusedCAs: []hostreport.RefusedCAs{{Path: "/etc/pki/ca-trust/source/blocklist", Count: 1}}}
+	report.PQReadiness = readiness.Assess(list.All(), report)
 	var text strings.Builder
 	if err := WriteHostText(list.All(), &text, report); err != nil {
 		t.Fatal(err)

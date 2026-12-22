@@ -52,9 +52,6 @@ func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 // for the programs is judged with the programs (package dotnetprog).
 func (Subject) Judge(*hostreport.Report, subject.Classifier, subject.HostFindings) {}
 
-// StackKind says these parts are not libraries (see subject.Kinded).
-func (Subject) StackKind() string { return hostreport.KindRuntime }
-
 // Stacks gives the .NET Framework's entries in the readiness summary. .NET
 // programs use SChannel, which has its own entry, so only what stops them
 // using its ML-KEM is listed.
@@ -78,7 +75,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: ".NET Framework", Version: "3.5", What: ".NET Framework 3.5", PostQuantum: hostreport.ReadyNo,
 			Why: "its programs have no TLS 1.3"})
 	}
-	return subject.Settings(parts)
+	return subject.OfKind(hostreport.KindRuntime, subject.Settings(parts))
 }
 
 // Draw shows the .NET Framework's TLS settings.

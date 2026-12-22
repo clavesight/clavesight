@@ -66,7 +66,7 @@ func TestReadinessPolicyBlocks(t *testing.T) {
 	if r.Answer(hostreport.AnswerTLS) != hostreport.ReadyNo || r.Answer(hostreport.AnswerSSH) != hostreport.ReadyNo {
 		t.Errorf("TLS %s, SSH %s", r.Answer(hostreport.AnswerTLS), r.Answer(hostreport.AnswerSSH))
 	}
-	want := "OpenSSL 3.5.9=no; GnuTLS 3.8.10=no; NSS 3.124.0=no; Java 25.0.5.1=no; OpenSSH server (crypto policy DEFAULT)=no; libssh 0.12.2=no"
+	want := "OpenSSL 3.5.9=no; GnuTLS 3.8.10=no; NSS 3.124.0=no; libssh 0.12.2=no; Java 25.0.5.1=no; OpenSSH server (crypto policy DEFAULT)=no"
 	if got := answers(r); got != want {
 		t.Errorf("parts:\n got %s\nwant %s", got, want)
 	}
@@ -101,8 +101,8 @@ func TestReadinessFIPS(t *testing.T) {
 			FoundBy: "library folder", ProviderFolder: "/usr/local/lib64/ossl-modules"})
 		report.PQReadiness = Assess(list.All(), report)
 		r := report.PQReadiness
-		want := "OpenSSL 3.5.9=" + test.openssl + "; GnuTLS 3.8.10=yes; NSS 3.124.0=yes; OpenSSL 4.1.1=yes; Java 25.0.5.1=no; " +
-			"OpenSSH server (crypto policy DEFAULT)=yes; libssh 0.12.2=yes"
+		want := "OpenSSL 3.5.9=" + test.openssl + "; GnuTLS 3.8.10=yes; NSS 3.124.0=yes; OpenSSL 4.1.1=yes; libssh 0.12.2=yes; Java 25.0.5.1=no; " +
+			"OpenSSH server (crypto policy DEFAULT)=yes"
 		if got := answers(r); got != want || r.Answer(hostreport.AnswerTLS) != test.tls || r.Answer(hostreport.AnswerSSH) != hostreport.ReadyYes {
 			t.Errorf("provider %s:\n got %s (TLS %s, SSH %s)\nwant %s", test.provider, got, r.Answer(hostreport.AnswerTLS), r.Answer(hostreport.AnswerSSH), want)
 		}
@@ -205,7 +205,7 @@ func TestReadinessOtherBackEnds(t *testing.T) {
 	report.CryptoPolicy.NSSSet, report.CryptoPolicy.NSSGroups = true, mlkemGroup            // NSS: yes
 	report.CryptoPolicy.LibsshSet, report.CryptoPolicy.LibsshKeyExchange = true, hybridKex  // libssh: yes
 	report.PQReadiness = Assess(list.All(), report)
-	want := "OpenSSL 3.5.9=no; GnuTLS 3.8.10=no; NSS 3.124.0=yes; Java 25.0.5.1=no; OpenSSH server (crypto policy DEFAULT)=no; libssh 0.12.2=yes"
+	want := "OpenSSL 3.5.9=no; GnuTLS 3.8.10=no; NSS 3.124.0=yes; libssh 0.12.2=yes; Java 25.0.5.1=no; OpenSSH server (crypto policy DEFAULT)=no"
 	if got := answers(report.PQReadiness); got != want {
 		t.Errorf("parts:\n got %s\nwant %s", got, want)
 	}

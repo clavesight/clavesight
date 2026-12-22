@@ -41,9 +41,6 @@ func (Subject) Present(report *hostreport.Report) bool {
 // Readiness gives no parts: see Stacks.
 func (Subject) Readiness(*hostreport.Report) []hostreport.PQPart { return nil }
 
-// StackKind says these parts are settings (see subject.Kinded).
-func (Subject) StackKind() string { return hostreport.KindSetting }
-
 // Stacks gives a part for each file that rules post-quantum key exchange out.
 func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
@@ -59,7 +56,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + restriction.Why})
 		}
 	}
-	return subject.Settings(parts)
+	return subject.OfKind(hostreport.KindSetting, subject.Settings(parts))
 }
 
 // restricts says whether settings rule post-quantum key exchange out.
@@ -68,8 +65,15 @@ func restricts(defaults []string) bool {
 	return found
 }
 
-// ExtraRows gives a row for each other file.
-func (Subject) ExtraRows(report *hostreport.Report) []subject.ExtraRow {
+// Rows is what the OpenSSL configuration files add to the software tables.
+func (s Subject) Rows(report *hostreport.Report, _ *judgement.Report, _ subject.Drawing) subject.TableRows {
+	return subject.TableRows{
+		Extra: s.extraRows(report),
+	}
+}
+
+// extraRows gives a row for each other file.
+func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 	rows := []subject.ExtraRow{}
 	for _, c := range report.RunningOpenSSLConfigs {
 		if restricts(c.DefaultSettings) {
