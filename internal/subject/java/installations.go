@@ -579,6 +579,7 @@ func (f InstallationFinder) extraRows(report *hostreport.Report) []subject.Extra
 	}
 	answers := map[string]hostreport.PQPart{}
 	for _, part := range f.Stacks(report) {
+		part.ApplyTrust(report.Trust)
 		answers[part.File] = part.PQPart
 	}
 	rows := []subject.ExtraRow{}

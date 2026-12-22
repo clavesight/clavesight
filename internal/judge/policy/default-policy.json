@@ -3,6 +3,9 @@
   "name": "Clavesight built-in policy",
   "version": "2026-12-18",
   "description": "A general-purpose starting point, based on RFC 8996 (TLS 1.0/1.1 deprecation), RFC 8247 and RFC 9395 (IKE), and common guidance: anything deprecated is non-compliant. Review it against your organisation's own standard.",
+  "readiness": {
+    "do_not_trust": {}
+  },
   "primitives": {
     "SSL-2.0":   { "classification": "non-compliant", "reason": "broken; prohibited by RFC 6176" },
     "SSL-3.0":   { "classification": "non-compliant", "reason": "broken by the POODLE attack; prohibited by RFC 7568" },

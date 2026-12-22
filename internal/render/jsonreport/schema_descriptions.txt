@@ -54,7 +54,7 @@ readiness_report: The overview of a results file (record "readiness", which only
 
 == jsonreport.Judged: What Clavesight says about one report, by its own rules and your policy.
 clavesight_version: The version of Clavesight whose rules these are, which can be newer than the one that scanned.
-policy: The security policy that gave the verdicts. It has no effect on the summary or the readiness.
+policy: The security policy that gave the verdicts. It can make the summary and the readiness stricter, never looser (see do_not_trust).
 summary: The three lines at the top of a readable report.
 software: What each library, Java, Go program and so on of a machine can do, worked out from what the report says was seen of it.
 verdicts: The policy's verdicts, under the name of the protocol or topic they are about.
@@ -93,6 +93,11 @@ name: Its name.
 version: Its own version, as its author numbers it.
 description: What it is for, as its author puts it.
 source: Where it came from: "built-in", or the policy file.
+do_not_trust: The post-quantum algorithms it says not to trust, which then do not count in the summary or the readiness. Empty if it trusts them all.
+
+== policyinfo.Untrusted: A post-quantum algorithm that the policy says not to trust.
+name: A family ("lattice" or "hash-based"), an algorithm ("ML-KEM") or one size of it ("ML-KEM-768").
+reason: Why, as the policy file puts it.
 
 == hostreport.PQReadiness: Whether a machine can use post-quantum cryptography.
 answers: One answer for each topic.
@@ -137,6 +142,7 @@ machines: The machines, in the same order.
 clients: The clients, in the same order.
 images: The container images found on the machines, in the same order.
 not_scanned: A sentence for each target whose latest scan failed.
+do_not_trust: The post-quantum algorithms the policy says not to trust, so that they do not count in these answers. Empty if it trusts them all.
 
 == estate.Item: One line of the overview.
 name: The server, machine, client or image.

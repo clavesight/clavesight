@@ -91,7 +91,7 @@ func (Subject) AnswerEntries(report *hostreport.Report) {
 	}
 	libreswan, _ := packageVersion(report, libreswanSoftware.pkg)
 	for i := range report.VPN.IPsec {
-		answerIPsec(&report.VPN.IPsec[i], report.FIPSMode.IsYes(), libreswan)
+		answerIPsec(report.Trust, &report.VPN.IPsec[i], report.FIPSMode.IsYes(), libreswan)
 	}
 	for i := range report.VPN.WireGuard {
 		answerWireGuard(&report.VPN.WireGuard[i])

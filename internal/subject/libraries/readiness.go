@@ -42,7 +42,7 @@ var (
 // Stacks gives the readiness parts of the TLS libraries, the SSH clients with
 // their own cryptography, and the TLS built into programs.
 func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
-	policyTLS, policyTLSWhy := policyAllowsTLSOrSSH(report.CryptoPolicy, "TLS")
+	policyTLS := policyAllowsTLSOrSSH(report.CryptoPolicy, "TLS")
 	fipsOn := report.FIPSMode.IsYes()
 	parts := []subject.StackPart{}
 
@@ -65,8 +65,8 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			part.NotKnown("only its file tells whether it was built with ML-KEM, and that was not read")
 		case !slices.Contains(library.Capabilities, catalogue.MLKEM):
 			part.NotReady(noMLKEMWhy(library))
-		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).allowed:
-			part.NotReadyBySettings(libraryPolicyAllows(report, library.Name, policyTLS, policyTLSWhy).why)
+		case inLibraryFolder && followsPolicy(report, library) && !libraryPolicyAllows(report, library.Name, policyTLS).allowed:
+			part.NotReadyBySettings(libraryPolicyAllows(report, library.Name, policyTLS).why)
 		case inLibraryFolder && library.Name == "OpenSSL" && fipsOn && usesFIPSProvider(report, library):
 			part.PostQuantum, part.Why = fipsProviderAnswer(report, library)
 		case library.Name == "GnuTLS" && !(inLibraryFolder && followsPolicy(report, library)):
@@ -101,6 +101,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			switch {
 			case inLibraryFolder && followsPolicy(report, library):
 				part.Why += policyAllowsPhrase
+				part.RestsOn = libraryPolicyAllows(report, library.Name, policyTLS).restsOn
 			case report.CryptoPolicy != nil:
 				// A machine with a crypto policy: say that this copy does
 				// not follow it, so a reader does not take its silence for
@@ -129,6 +130,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			Why:  "this client has no post-quantum key exchange"}, File: library.Path}
 		if len(library.Capabilities) > 0 {
 			part.Ready("has " + strings.Join(library.Capabilities, " and ") + " key exchange")
+			part.RestsOn = catalogue.SSHKeyExchangesOf(library.Capabilities)
 		}
 		parts = append(parts, part)
 	}
@@ -154,7 +156,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 
 // libsshStacks gives the readiness parts of libssh.
 func libsshStacks(report *hostreport.Report) []subject.StackPart {
-	policySSH, policySSHWhy := policyAllowsTLSOrSSH(report.CryptoPolicy, "SSH")
+	policySSH := policyAllowsTLSOrSSH(report.CryptoPolicy, "SSH")
 	parts := []subject.StackPart{}
 	for _, library := range report.Libraries {
 		if library.Name != "libssh" {
@@ -164,10 +166,12 @@ func libsshStacks(report *hostreport.Report) []subject.StackPart {
 		switch {
 		case !slices.Contains(library.Capabilities, catalogue.MLKEM):
 			part.NotReady("libssh has post-quantum key exchange only from " + catalogue.Since(library.Name, catalogue.MLKEM))
-		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).allowed:
-			part.NotReadyBySettings(libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why)
+		case report.CryptoPolicy != nil && library.Package != nil && !libraryPolicyAllows(report, "libssh", policySSH).allowed:
+			part.NotReadyBySettings(libraryPolicyAllows(report, "libssh", policySSH).why)
 		case report.CryptoPolicy != nil && report.CryptoPolicy.LibsshSet && library.Package != nil:
-			part.Ready(libraryPolicyAllows(report, "libssh", policySSH, policySSHWhy).why)
+			allows := libraryPolicyAllows(report, "libssh", policySSH)
+			part.Ready(allows.why)
+			part.RestsOn = allows.restsOn
 		default:
 			part.Ready("has mlkem768x25519-sha256 and sntrup761x25519-sha512")
 		}
@@ -239,28 +243,27 @@ func rustlsProvider(library softwarereport.Library, words string) string {
 var tlsLibraries = map[string]bool{"OpenSSL": true, "LibreSSL": true, "GnuTLS": true, "NSS": true,
 	"wolfSSL": true, "Mbed TLS": true, "Botan": true}
 
-// policyAllowsTLSOrSSH says whether the crypto policy lets TLS (or the SSH
-// server) use a post-quantum key exchange, and says why in words. No
-// crypto policy allows everything.
-func policyAllowsTLSOrSSH(policy *cryptopolicyreport.Policy, protocol string) (bool, string) {
-	if policy == nil {
-		return true, ""
-	}
-	list := policy.TLSGroups
-	if protocol == "SSH" {
-		list = policy.SSHServerKeyExchange
-	}
-	names := postQuantumNames(list)
-	if len(names) == 0 {
-		return false, "the crypto policy " + policy.Name + " allows no post-quantum " + map[string]string{"TLS": "TLS group", "SSH": "SSH key exchange"}[protocol]
-	}
-	return true, "the crypto policy " + policy.Name + " allows " + strings.Join(names, ", ")
-}
-
-// policyAnswer is what the crypto policy says about one library.
+// policyAnswer is what the crypto policy says about one library, or about
+// TLS or SSH in general.
 type policyAnswer struct {
 	allowed bool
 	why     string
+	// restsOn are the post-quantum algorithms it allows, nil if there is no
+	// crypto policy to say.
+	restsOn []string
+}
+
+// policyAllowsTLSOrSSH says whether the crypto policy lets TLS (or the SSH
+// server) use a post-quantum key exchange, and says why in words. No
+// crypto policy allows everything.
+func policyAllowsTLSOrSSH(policy *cryptopolicyreport.Policy, protocol string) policyAnswer {
+	switch {
+	case policy == nil:
+		return policyAnswer{allowed: true}
+	case protocol == "SSH":
+		return listAllows(policy, "", policy.SSHServerKeyExchange, "SSH key exchange")
+	}
+	return listAllows(policy, "", policy.TLSGroups, "TLS group")
 }
 
 // libraryPolicyAllows says whether the crypto policy lets a library use a
@@ -269,39 +272,41 @@ type policyAnswer struct {
 // match OpenSSL's: on AlmaLinux 10 libssh has mlkem768x25519-sha256 and
 // the OpenSSH server does not). Without one, the answer for OpenSSL (TLS)
 // or the OpenSSH server (libssh), given as fallback, stands in.
-func libraryPolicyAllows(report *hostreport.Report, library string, fallback bool, fallbackWhy string) policyAnswer {
+func libraryPolicyAllows(report *hostreport.Report, library string, fallback policyAnswer) policyAnswer {
 	policy := report.CryptoPolicy
 	if policy != nil {
 		switch {
 		case library == "GnuTLS" && policy.GnuTLSSet:
-			return listAllows(policy, "GnuTLS", policy.GnuTLSGroups, "TLS group")
+			return listAllows(policy, "GnuTLS ", policy.GnuTLSGroups, "TLS group")
 		case library == "NSS" && policy.NSSSet:
-			return listAllows(policy, "NSS", policy.NSSGroups, "TLS group")
+			return listAllows(policy, "NSS ", policy.NSSGroups, "TLS group")
 		case library == "libssh" && policy.LibsshSet:
-			return listAllows(policy, "libssh", policy.LibsshKeyExchange, "key exchange")
+			return listAllows(policy, "libssh ", policy.LibsshKeyExchange, "key exchange")
 		}
 	}
-	return policyAnswer{fallback, fallbackWhy}
+	return fallback
 }
 
-// listAllows judges one list of the policy's algorithms.
+// listAllows judges one list of the policy's algorithms. library is whose
+// list it is, with a space after it, or "" for the general one.
 func listAllows(policy *cryptopolicyreport.Policy, library string, list []settingreport.Algorithm, what string) policyAnswer {
-	names := postQuantumNames(list)
-	if len(names) == 0 {
-		return policyAnswer{false, "the crypto policy " + policy.Name + " allows " + library + " no post-quantum " + what}
-	}
-	return policyAnswer{true, "the crypto policy " + policy.Name + " allows " + library + " " + strings.Join(names, ", ")}
-}
-
-// postQuantumNames picks the post-quantum algorithms out of a list.
-func postQuantumNames(list []settingreport.Algorithm) []string {
-	names := []string{}
+	names, restsOn := []string{}, []string{}
 	for _, a := range list {
-		if catalogue.HasKEM(a.Primitives) {
-			names = append(names, a.Name)
+		if !catalogue.HasKEM(a.Primitives) {
+			continue
+		}
+		names = append(names, a.Name)
+		for _, primitive := range a.Primitives {
+			if catalogue.IsKEM(primitive) && !slices.Contains(restsOn, primitive) {
+				restsOn = append(restsOn, primitive)
+			}
 		}
 	}
-	return names
+	allows := "the crypto policy " + policy.Name + " allows " + library
+	if len(names) == 0 {
+		return policyAnswer{why: allows + "no post-quantum " + what}
+	}
+	return policyAnswer{allowed: true, why: allows + strings.Join(names, ", "), restsOn: restsOn}
 }
 
 // followsPolicy says whether a library uses the crypto policy's

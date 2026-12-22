@@ -240,11 +240,11 @@ func keyIdentifiers(d subject.Drawing, subject, authority string) string {
 // decrypt later (HNDL): only the key exchange does. The TLS 1.3 list is
 // used because only TLS 1.3 can offer one.
 func signatureNote(tls13 []tlsreport.SchemeReport) string {
-	post, classical := subject.SignatureKinds(tls13)
+	kinds := subject.SignatureKinds(judgement.Trust{}, tls13) // what is there, whether or not it is trusted
 	switch {
-	case post && classical:
+	case kinds.Any() && kinds.Classical:
 		return "Post-quantum certificate presented; classical signatures are also accepted."
-	case post:
+	case kinds.Any():
 		return "Post-quantum certificate presented."
 	}
 	return "No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents."

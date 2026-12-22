@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -138,9 +139,13 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 		if s.TLS == nil {
 			continue
 		}
-		answer := tlsanswer.Answer(s.TLS)
+		answer := tlsanswer.Answer(report.Trust, s.TLS)
 		why := answer.Why
-		if answer.Answer == hostreport.ReadyNo && s.Container != "" {
+		if answer.Answer == hostreport.ReadyNo && !report.Trust.HasKEM(catalogue.TLSDefault) {
+			// The policy file does not trust what the library and the
+			// settings could offer, so they are not the cause, and changing
+			// them would not help.
+		} else if answer.Answer == hostreport.ReadyNo && s.Container != "" {
 			// The libraries and settings compared are the machine's own.
 			why += ". Cause unknown: the service is in a container, whose libraries and settings are not compared"
 		} else if answer.Answer == hostreport.ReadyNo {
@@ -319,7 +324,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 			groups = append(groups, g.Name)
 		}
 		rows = append(rows, []string{port, program, s.Service, strings.Join(versions, ", "),
-			strings.Join(groups, ", "), tlsanswer.Answer(s.TLS).Answer})
+			strings.Join(groups, ", "), tlsanswer.Answer(report.Trust, s.TLS).Answer})
 	}
 	// What the table leaves out is said above it, to be read before it.
 	for _, s := range check.Services {

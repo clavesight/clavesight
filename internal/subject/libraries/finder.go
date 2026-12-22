@@ -99,7 +99,16 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 		if len(library.Primitives) == 0 {
 			continue
 		}
-		verdict := c.Classify(subject.ProtocolHost, library.Name, library.Primitives)
+		primitives := library.Primitives
+		if slices.Contains(primitives, catalogue.SSHClientPQ) {
+			// The rule for SSH clients goes by what they have in general. One
+			// that has only a key exchange the policy file does not trust is
+			// judged by that instead.
+			if own := catalogue.SSHKeyExchangesOf(library.Capabilities); !report.Trust.HasKEM(own) {
+				primitives = own
+			}
+		}
+		verdict := c.Classify(subject.ProtocolHost, library.Name, primitives)
 		f.Judge(softwarereport.PartLibrary, library.Path, verdict)
 		f.NoteItem(softwarereport.LibraryItem(*library), verdict)
 	}

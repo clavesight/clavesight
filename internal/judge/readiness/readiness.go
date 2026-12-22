@@ -6,8 +6,10 @@
 //
 // It is built from the report alone (Assess), never from the machine or
 // from the policy's classifications, so a saved result gives the same
-// answer anywhere, a later version's better rules reach old results, and a
-// policy file cannot change it. Each part says why it can or cannot. The
+// answer anywhere, and a later version's better rules reach old results. A
+// policy file has one say in it, and only to make it stricter: the
+// algorithms it does not trust do not count (report.Trust, see
+// judgement.Trust). Each part says why it can or cannot. The
 // parts come from the finders and subjects that know their kind (the
 // libraries' in package subject/libraries, which takes the crypto policy and
 // FIPS mode into account); this package gathers them, with the Java
@@ -32,6 +34,12 @@ func AssessSaved(subjects subject.Set, report *hostreport.Report) {
 		return
 	}
 	answerSoftware(subjects, report)
+	if report.Trust.Stricter() {
+		// The saved answer counts algorithms that the policy file does not
+		// trust, and cannot be worked out again. No answer is better than
+		// one that is too good.
+		report.PQReadiness = nil
+	}
 }
 
 // answerSoftware has the finders work out what each piece of software can do.
@@ -76,6 +84,12 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 		parts = append(parts, stacks(s, report)...)
 	}
 	r.Parts = ApplyUse(subjects, report, parts) // use.go
+	// The policy file's say. The parts added below have had it already: they
+	// are not software but settings, services and certificates, whose
+	// subjects ask report.Trust about the algorithms themselves.
+	for i := range r.Parts {
+		r.Parts[i].ApplyTrust(report.Trust)
+	}
 	// The parts that depend on those (a listening service's, on the library
 	// it uses).
 	for _, s := range subjects.Hosts {

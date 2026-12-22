@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 )
 
@@ -24,8 +25,11 @@ type headline struct{ label, prefix string }
 
 // writeHeader writes a report's facts. On a web page the facts named by line
 // go in one line, and the rest are folded away under what; in the other
-// formats all of them are a table.
+// formats all of them are a table. What the policy file does not trust has a
+// line of its own on a web page, in the colour of the text: it changes every
+// answer below it, and must not be missed.
 func writeHeader(text *document, rows [][]string, line []headline, what string) {
+	rows = slices.DeleteFunc(rows, func(row []string) bool { return row[0] == notTrustedLabel && row[1] == "" })
 	if !text.html {
 		table(text, 0, rows)
 		return
@@ -44,7 +48,9 @@ func writeHeader(text *document, rows [][]string, line []headline, what string) 
 	fmt.Fprintf(text, "<p class=\"meta\">%s</p>\n", strings.Join(parts, " · "))
 	var rest [][]string
 	for _, row := range rows {
-		if !used[row[0]] {
+		if row[0] == notTrustedLabel {
+			fmt.Fprintf(text, "<p class=\"not-trusted\"><strong>%s</strong> %s</p>\n", notTrustedLabel, htmlText(row[1]))
+		} else if !used[row[0]] {
 			rest = append(rest, row)
 		}
 	}

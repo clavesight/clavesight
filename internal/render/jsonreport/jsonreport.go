@@ -49,8 +49,9 @@ type Judged struct {
 	// The record says which version scanned.
 	ClavesightVersion string `json:"clavesight_version"`
 
-	// Policy is the security policy the verdicts come from. It has no part in
-	// the summary or the readiness, whose rules are Clavesight's own.
+	// Policy is the security policy the verdicts come from. The rules of the
+	// summary and the readiness are Clavesight's own, and the policy can only
+	// make them stricter, by what its DoNotTrust lists.
 	Policy *policyinfo.Info `json:"policy"`
 
 	// Summary is the three lines that head a readable report.

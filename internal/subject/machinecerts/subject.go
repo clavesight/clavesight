@@ -131,7 +131,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 func (Subject) AnswerEntries(report *hostreport.Report) {
 	for i := range report.Certificates {
 		c := &report.Certificates[i]
-		c.PostQuantum, c.Why = postQuantumAnswer(*c)
+		c.PostQuantum, c.Why = postQuantumAnswer(report.Trust, *c)
 	}
 }
 

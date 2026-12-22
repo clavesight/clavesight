@@ -53,7 +53,7 @@ func TestWriteTextTLS(t *testing.T) {
 				{Version: "TLS 1.0", Supported: false},
 			},
 			KeyExchange: tlsreport.KeyExchangeReport{
-				TLS13Groups:     []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum"}},
+				TLS13Groups:     []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum", Primitives: []string{"X25519", "ML-KEM-768"}}},
 				LegacyDHEGroups: []tlsreport.DHEGroupReport{{Bits: 2048}},
 			},
 			CipherSuites: []tlsreport.CipherSuiteListing{{
@@ -333,7 +333,7 @@ func TestWriteTextRedirect(t *testing.T) {
 func TestWriteTextQUIC(t *testing.T) {
 	version := []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}}
 	tcp := &tlsreport.Report{ProtocolVersions: version}
-	tcp.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}}
+	tcp.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}}
 	quic := &tlsreport.Report{ProtocolVersions: version}
 	quic.KeyExchange.TLS13Groups = []tlsreport.GroupReport{{Name: "x25519", Type: "classical"}}
 	report := &netreport.Server{
@@ -856,7 +856,7 @@ func TestFindingsBeforeDetail(t *testing.T) {
 // findings covering both the security types and the TLS, no "VNC" in the
 // headings, and the security types before the TLS sections.
 func TestWriteTextVNC(t *testing.T) {
-	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
 	tls := &tlsreport.Report{
 		ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 		Problems:         []string{},

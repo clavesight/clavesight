@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -151,7 +152,8 @@ type Rule struct {
 
 // Info gives the details of this policy to put in a report.
 func (p *Policy) Info() *policyinfo.Info {
-	return &policyinfo.Info{Name: p.Name, Version: p.Version, Description: p.Description, Source: p.Source}
+	return &policyinfo.Info{Name: p.Name, Version: p.Version, Description: p.Description, Source: p.Source,
+		DoNotTrust: p.trust.DoNotTrust()}
 }
 
 // CurrentFormat is the version of the policy file's layout. It goes up only
@@ -187,6 +189,12 @@ type Policy struct {
 	// Uses classifies primitives differently for one use (see
 	// policyUses), overriding Primitives for that use only.
 	Uses map[string]map[string]Rule `json:"uses,omitempty"`
+
+	// Readiness makes the readiness answers stricter (readiness.go).
+	Readiness Readiness `json:"readiness"`
+
+	// trust is Readiness as the answers and the verdicts ask it (settle).
+	trust judgement.Trust
 
 	// subjects are what the policy judges reports with, and whose protocol
 	// and algorithm names a policy file may use (see Default and Load).
@@ -241,6 +249,9 @@ func Load(path string, subjects subject.Set) (*Policy, error) {
 	// Accept names spelt loosely ("p256", "SHA_256") as the names
 	// clavesight reports, before anything else looks at them.
 	if err := spellPrimitivesProperly(p); err != nil {
+		return nil, fmt.Errorf("policy file %s: %w", path, err)
+	}
+	if err := p.settleReadiness(); err != nil {
 		return nil, fmt.Errorf("policy file %s: %w", path, err)
 	}
 	algorithmWarnings, err := spellAlgorithmsProperly(p)
@@ -461,6 +472,9 @@ func (p *Policy) with(changes *Policy) *Policy {
 		Primitives:  map[string]Rule{},
 		Algorithms:  map[string]map[string]Rule{},
 		Uses:        map[string]map[string]Rule{},
+		// The built-in policy distrusts nothing, so there is nothing to merge.
+		Readiness: changes.Readiness,
+		trust:     changes.trust,
 	}
 	for name, rule := range p.Primitives {
 		result.Primitives[name] = rule
@@ -503,8 +517,9 @@ func (p *Policy) Classify(protocol string, name string, primitives []string) Ver
 // the policy's "uses" section gets that rule; otherwise a rule under the
 // more general use (useParent), if any; otherwise its general rule.
 func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives []string) Verdict {
-	// A rule for this exact algorithm wins.
-	if rule, found := p.Algorithms[protocol][name]; found {
+	// A rule for this exact algorithm wins, except over what the policy says
+	// not to trust.
+	if rule, found := p.Algorithms[protocol][name]; found && !slices.ContainsFunc(primitives, p.distrusts) {
 		p.noteUse("algorithms", protocol, name)
 		return judgement.Because(rule.Classification, rule.Reason)
 	}
@@ -519,7 +534,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	hybrid := false
 	if use == UseKeyExchange {
 		for _, primitive := range primitives {
-			if catalogue.IsKEM(primitive) {
+			if catalogue.IsKEM(primitive) && !p.distrusts(primitive) {
 				hybrid = true
 			}
 		}
@@ -556,9 +571,22 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	return Verdict{Classification: worst, Reasons: reasons}
 }
 
+// distrusts says whether a primitive rests only on algorithms that the policy
+// says not to trust.
+func (p *Policy) distrusts(primitive string) bool {
+	_, refused := p.trust.Refusal(catalogue.RestsOn(primitive))
+	return refused
+}
+
 // ruleFor finds the rule for a primitive used in the given way: the most
 // specific use first, then its more general use, then the general rule.
 func (p *Policy) ruleFor(use string, primitive string) (Rule, bool) {
+	// What the policy says not to trust fails, whatever its rules say, so
+	// that the verdicts and the readiness answers agree.
+	if entry, refused := p.trust.Refusal(catalogue.RestsOn(primitive)); refused {
+		p.noteUse("do_not_trust", entry.Name)
+		return Rule{Classification: NonCompliant, Reason: judgement.NotTrustedReason + ": " + entry.Reason}, true
+	}
 	// A mode the policy bans outright stays banned whatever the MAC, so
 	// that a user's ban is not undone by the built-in strong-mac rules.
 	if use == UseStrongMAC && p.Primitives[primitive].Classification == NonCompliant {

@@ -10,7 +10,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
@@ -73,39 +72,24 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 // Summary works out the two summary lines for an SSH client.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ssh := report.SSH
-	names, classicalAccepted := []string{}, false
-	for _, kex := range ssh.KeyExchange {
-		if catalogue.HasKEM(kex.Primitives) {
-			names = append(names, kex.Name)
-		} else {
-			classicalAccepted = true
-		}
-	}
-	post, classicalSig := false, false
-	for _, algorithm := range ssh.HostKeyAlgorithms {
-		if catalogue.HasSignature(algorithm.Primitives) {
-			post = true
-		} else {
-			classicalSig = true
-		}
-	}
+	keys, hostKeys := count(report.Trust, ssh.KeyExchange, ssh.HostKeyAlgorithms)
 	const label = "Host keys accepted"
 	without := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(post, classicalSig)}
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(hostKeys)}
 	}
-	if len(names) == 0 {
+	if !keys.Any() {
 		if len(ssh.KeyExchange) == 0 {
 			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
 		}
-		return without(judgement.Exposed, "no post-quantum key exchange offered", judgement.NotYet)
+		return without(judgement.Exposed, keys.Without("no post-quantum key exchange offered"), judgement.NotYet)
 	}
-	return subject.Decide(names, classicalAccepted, post, classicalSig, label)
+	return subject.Decide(keys, hostKeys, label)
 }
 
 // Readiness answers from the key exchange list the client offered, and
 // names the client by its banner.
 func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
-	answer := KeyExchangeAnswer(report.SSH.KeyExchange)
+	answer := KeyExchangeAnswer(report.Trust, report.SSH.KeyExchange)
 	answer.Service = "SSH " + strings.TrimPrefix(report.SSH.ClientBanner, "SSH-2.0-")
 	return answer
 }

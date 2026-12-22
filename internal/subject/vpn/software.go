@@ -111,7 +111,8 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, program := range report.VPNSoftware {
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: readinessProtocol, Path: program.Program, Name: program.Name, Version: program.Version,
-			What: softwarereport.VersionText(program.Name, program.Version)}, File: program.Program}
+			What:    softwarereport.VersionText(program.Name, program.Version),
+			RestsOn: catalogue.KEMsOf(catalogue.MLKEM)}, File: program.Program}
 		switch {
 		case !vercmp.Readable(program.Version):
 			part.NotKnown("version not known")

@@ -359,8 +359,9 @@ them.
 | Certificate or host key | what proves who a system is |
 | Overall | the two together |
 
-Your security policy plays no part. For key exchange, a post-quantum one means
-ML-KEM, or for SSH also sntrup761:
+Your security policy's verdicts play no part, but an algorithm it
+[does not trust](POLICIES.md#stop-trusting-an-algorithm) does not count. For key
+exchange, a post-quantum one means ML-KEM, or for SSH also sntrup761:
 
 | What | How it is judged |
 | --- | --- |
@@ -371,10 +372,9 @@ ML-KEM, or for SSH also sntrup761:
 
 A machine also lists the certificates found on it, and which service uses each.
 
-The answers for a machine's TLS and SSH software are worked out when the file
-is read, so an improved rule in a newer Clavesight reaches old scans. Answers
-for VPN connections, encrypted volumes and certificates stay as the scan found
-them, as do all answers from version 0.4.0 or earlier.
+A machine's answers are worked out when the file is read, so an improved rule in
+a newer Clavesight reaches old scans. Only answers from version 0.4.0 or earlier
+stay as they were saved.
 
 ### Every report at once
 

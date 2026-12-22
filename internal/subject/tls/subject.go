@@ -53,14 +53,14 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 // (HTTP/3) service it advertised as well, if that was scanned.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if report.QUICScan != nil && report.QUICScan.TLS != nil {
-		return tlsanswer.WithQUIC(tlsanswer.Summarise(report.TLS), tlsanswer.Summarise(report.QUICScan.TLS))
+		return tlsanswer.WithQUIC(tlsanswer.Summarise(report.Trust, report.TLS), tlsanswer.Summarise(report.Trust, report.QUICScan.TLS))
 	}
-	return tlsanswer.Summarise(report.TLS)
+	return tlsanswer.Summarise(report.Trust, report.TLS)
 }
 
 // Readiness answers whether the server accepts a post-quantum key exchange.
 func (Subject) Readiness(report *netreport.Server) subject.Answer {
-	return tlsanswer.Answer(report.TLS)
+	return tlsanswer.Answer(report.Trust, report.TLS)
 }
 
 // Certificates are those of the TLS report.

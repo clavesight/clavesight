@@ -11,6 +11,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -19,7 +20,7 @@ import (
 // no post-quantum key exchange, a hybrid one next to classical fallbacks,
 // and a server that accepts nothing classical.
 func TestSummarise(t *testing.T) {
-	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
 	classicalGroup := tlsreport.GroupReport{Name: "x25519", Type: "classical"}
 	post := tlsreport.SchemeReport{Primitives: []string{"ML-DSA-65"}}
 	classical := tlsreport.SchemeReport{Primitives: []string{"ECDSA", "P-256"}}
@@ -48,7 +49,7 @@ func TestSummarise(t *testing.T) {
 		{"nothing classical", build([]tlsreport.GroupReport{hybrid}, []tlsreport.SchemeReport{post}, tls13Only), "protected", "post-quantum", "PQC safe"},
 	}
 	for _, c := range cases {
-		got := summarise(c.report)
+		got := tlsanswer.Summarise(judgement.Trust{}, c.report)
 		if !strings.HasPrefix(got.Harvest.String(), c.harvest) || got.Certificate.String() != c.certificate || got.Status.String() != c.status {
 			t.Errorf("%s: got %q / %q / %q, want %q / %q / %q", c.name, got.Harvest.String(), got.Certificate.String(), got.Status.String(), c.harvest, c.certificate, c.status)
 		}
@@ -132,7 +133,7 @@ func TestSummariseHost(t *testing.T) {
 // client protects its connections only if it offers nothing classical, and
 // an IKE client's additional key exchange counts only if it is required.
 func TestSummariseClients(t *testing.T) {
-	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}
+	hybrid := tlsreport.GroupReport{Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}
 	classicalGroup := tlsreport.GroupReport{Name: "x25519", Type: "classical"}
 	tls13 := []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}}
 	withTLS12 := []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}, {Version: "TLS 1.2", Supported: true}}
@@ -192,7 +193,7 @@ func TestSummariseClients(t *testing.T) {
 // not exposed.
 func TestSummariseNoAnswer(t *testing.T) {
 	report := &tlsreport.Report{ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3"}}}
-	if got := summarise(report); got.Harvest.String() != "unknown (no TLS version was accepted)" || got.Status.String() != "unknown" {
+	if got := tlsanswer.Summarise(judgement.Trust{}, report); got.Harvest.String() != "unknown (no TLS version was accepted)" || got.Status.String() != "unknown" {
 		t.Errorf("got %+v", got)
 	}
 }

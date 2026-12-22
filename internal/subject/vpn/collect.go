@@ -38,8 +38,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
+	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/vpn/vpnconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 	"github.com/clavesight/clavesight/internal/util/wording"
@@ -110,11 +112,24 @@ func describeIPsec(c vpnconfig.IKEConnection) vpnreport.IPsecConnection {
 
 // answerIPsec fills in an entry's answer, from what the entry
 // records: its proposals are parsed again as they were when it was read.
-func answerIPsec(entry *vpnreport.IPsecConnection, fips bool, libreswan string) {
+// trust is what counts as post-quantum: a connection that requires ML-KEM is
+// not ready if a peer can agree one that is not trusted.
+func answerIPsec(trust judgement.Trust, entry *vpnreport.IPsecConnection, fips bool, libreswan string) {
 	c := vpnconfig.IKEConnection{Software: entry.Software, IKEVersion: entry.IKEVersion,
 		Proposals: entry.Proposals, AddsDefault: entry.AddsDefault,
 		Parsed: vpnconfig.ParseProposals(entry.Software, entry.Proposals)}
 	entry.PostQuantum, entry.Why = ipsecAnswer(c, fips, libreswan)
+	if entry.PostQuantum != hostreport.ReadyYes {
+		return
+	}
+	trusted := func(id int) bool { return trust.HasKEM(ikereport.DescribeKeyExchange(id).Primitives) }
+	if slices.ContainsFunc(c.Parsed, func(p vpnconfig.Proposal) bool { return !p.Requires(trusted) }) {
+		keys := subject.CountKeyExchanges(trust)
+		for _, a := range entry.KeyExchange {
+			keys.Add(a.Name, a.Primitives)
+		}
+		entry.PostQuantum, entry.Why = hostreport.ReadyNo, entry.Why+", but "+keys.Refused()
+	}
 }
 
 // ipsecAnswer works out whether a connection's key exchange always

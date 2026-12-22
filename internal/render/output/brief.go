@@ -16,6 +16,10 @@ type Brief struct {
 	Detail   string // more about it, shown in brackets: "after SMTP STARTTLS"; often ""
 	Client   bool   // the report is on a client
 	subject.Summary
+
+	// NotTrusted says which algorithms the policy file does not trust, "" if
+	// it trusts them all.
+	NotTrusted string
 }
 
 // Service is what was found, for a list of briefs of one kind: "TLS (after
@@ -34,16 +38,16 @@ func (b Brief) Heading() string {
 
 // BriefServer gives the summary lines of a server's report.
 func BriefServer(subjects subject.Set, report *netreport.Server) Brief {
-	return Brief{Protocol: report.Service, Summary: serverSummary(subjects, report)}
+	return Brief{Protocol: report.Service, Summary: serverSummary(subjects, report), NotTrusted: notTrustedText(report.Trust)}
 }
 
 // BriefClient gives the summary lines of a client's report.
 func BriefClient(subjects subject.Set, report *netreport.Client) Brief {
 	protocol, detail := clientProtocol(report)
-	return Brief{Protocol: protocol, Detail: detail, Client: true, Summary: clientSummary(subjects, report)}
+	return Brief{Protocol: protocol, Detail: detail, Client: true, Summary: clientSummary(subjects, report), NotTrusted: notTrustedText(report.Trust)}
 }
 
 // BriefHost gives the summary lines of a machine's report.
 func BriefHost(subjects subject.Set, report *hostreport.Report) Brief {
-	return Brief{Protocol: "this machine", Summary: summariseHost(subjects, report.PQReadiness)}
+	return Brief{Protocol: "this machine", Summary: summariseHost(subjects, report.PQReadiness), NotTrusted: notTrustedText(report.Trust)}
 }

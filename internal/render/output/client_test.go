@@ -38,7 +38,7 @@ func TestWriteClientTextTLS(t *testing.T) {
 		ALPNProtocols:       []string{"h2", "http/1.1"},
 		ProtocolVersions:    []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 		CipherSuites:        []tlsreport.CipherSuiteReport{{ID: "0x1301", Name: "TLS_AES_128_GCM_SHA256"}},
-		Groups:              []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)"}},
+		Groups:              []tlsreport.GroupReport{{ID: "0x11EC", Name: "X25519MLKEM768", Type: "hybrid post-quantum (ML-KEM + elliptic curve)", Primitives: []string{"X25519", "ML-KEM-768"}}},
 		KeyShares:           []tlsreport.KeyShareReport{{ID: "0x11EC", Name: "X25519MLKEM768", KeyBytes: 1216}},
 		SignatureSchemes:    []tlsreport.SchemeReport{{ID: "0x0807", Name: "ed25519"}},
 		Signals:             []string{"GREASE: random placeholder values"},

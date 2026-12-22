@@ -106,7 +106,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 			otherWays = true
 		}
 	}
-	return tlsanswer.SummariseWith(report.TLS, otherWays)
+	return tlsanswer.SummariseWith(report.Trust, report.TLS, otherWays)
 }
 
 // Readiness answers for a VNC server. Only its TLS types can use
@@ -124,7 +124,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 		}
 		return subject.Answer{Answer: hostreport.ReadyNo, Why: "no VNC security type offered has post-quantum key exchange"}
 	}
-	answered := tlsanswer.Answer(report.TLS)
+	answered := tlsanswer.Answer(report.Trust, report.TLS)
 	others := []string{}
 	for _, t := range types {
 		if !t.Subtype {

@@ -1,6 +1,10 @@
 package hostreport
 
 import (
+	"slices"
+
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
@@ -80,6 +84,14 @@ type PQPart struct {
 	// reports do not say what it would take to change an answer.
 	BySettings bool `json:"-"`
 
+	// RestsOn are the post-quantum algorithms that the answer depends on
+	// ("ML-KEM-768"), for the policy file's say in it (ApplyTrust). A part
+	// that leaves it empty rests on what its protocol offers by default.
+	RestsOn []string `json:"-"`
+	// NotTrusted says that the part would be ready if the policy file trusted
+	// what it rests on.
+	NotTrusted bool `json:"-"`
+
 	// Use says whether it was in use during the scan (UseListening,
 	// UseRunning, UseLinked, UseNotSeen, or "" if that cannot be told).
 	Use string `json:"use,omitempty"`
@@ -137,6 +149,44 @@ func (p *PQPart) NotReadyBySettings(why string) {
 
 // NotKnown marks the part as one that could not be told either way.
 func (p *PQPart) NotKnown(why string) { p.PostQuantum, p.Why, p.BySettings = ReadyUnknown, why, false }
+
+// defaultKeyExchange is what a protocol's software offers unless the part
+// says otherwise. A protocol that is not here must say so itself: its answer
+// may rest on no post-quantum algorithm at all (WireGuard's pre-shared keys,
+// a disk's cipher).
+var defaultKeyExchange = map[string][]string{
+	AnswerTLS: catalogue.TLSDefault,
+	AnswerSSH: catalogue.SSHDefault,
+}
+
+// ApplyTrust gives the policy file its say: a part that rests only on
+// algorithms the file does not trust is not ready, whatever its software can
+// do. One whose answer is not known is not ready either, as the best it could
+// be is not trusted. A part that is not ready already stays as it is.
+func (p *PQPart) ApplyTrust(trust judgement.Trust) {
+	if !trust.Stricter() || p.PostQuantum == ReadyNo {
+		return
+	}
+	if len(p.RestsOn) == 0 {
+		p.RestsOn = defaultKeyExchange[p.Protocol]
+	}
+	names := []string{}
+	for _, primitive := range p.RestsOn {
+		if _, refused := trust.Refusal([]string{primitive}); refused && !slices.Contains(names, primitive) {
+			names = append(names, primitive)
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+	why := p.Why + "; but " + judgement.NotTrusted(names)
+	if trust.HasKEM(p.RestsOn) {
+		p.Why = why // the rest is enough for the answer it has
+		return
+	}
+	p.NotReady(why)
+	p.NotTrusted = true
+}
 
 // bundledMark goes after the name of a library that came with other software
 // ("NSS 3.125.1 (bundled copy)"). It is part of the name, not of the reason,

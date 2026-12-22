@@ -360,10 +360,10 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 			return nil, false
 		}
 		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, Name: "OpenSSH server", Version: version, What: softwarereport.VersionText("OpenSSH server", version), Path: server.Path}
-		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
+		part.PostQuantum, part.Why, part.RestsOn = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
 			part.Name, part.What = "Windows OpenSSH server", softwarereport.VersionText("Windows OpenSSH server", version)
-			part.PostQuantum, part.Why = windowsKexAnswer(server.KexSetting, version)
+			part.PostQuantum, part.Why, part.RestsOn = windowsKexAnswer(server.KexSetting, version)
 		}
 		if server.KexSetIn != "" {
 			part.Why += " (set in " + server.KexSetIn + ")"
@@ -382,10 +382,11 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 	switch {
 	case report.CryptoPolicy != nil && len(report.CryptoPolicy.SSHServerKeyExchange) > 0 && (report.PackageManager == "" || hasPackage(report, "openssh-server")):
 		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Name: "OpenSSH server", What: "OpenSSH server (crypto policy " + report.CryptoPolicy.Name + ")"}
-		allowed, why := policyAllowsKex(report.CryptoPolicy)
+		allowed, why, restsOn := policyAllowsKex(report.CryptoPolicy)
 		why += " (`sshd_config` not read)"
 		if allowed {
 			part.Ready(why)
+			part.RestsOn = restsOn
 		} else {
 			part.NotReady(why)
 		}
@@ -413,7 +414,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 // policyAllowsKex says whether the crypto policy lets the SSH server use a
 // post-quantum key exchange, and says why in words. (The readiness code in
 // hostscan has the same rule for TLS and libssh.)
-func policyAllowsKex(policy *cryptopolicyreport.Policy) (bool, string) {
+func policyAllowsKex(policy *cryptopolicyreport.Policy) (allowed bool, why string, restsOn []string) {
 	names := []string{}
 	for _, a := range policy.SSHServerKeyExchange {
 		if catalogue.HasKEM(a.Primitives) {
@@ -421,9 +422,9 @@ func policyAllowsKex(policy *cryptopolicyreport.Policy) (bool, string) {
 		}
 	}
 	if len(names) == 0 {
-		return false, "the crypto policy " + policy.Name + " allows no post-quantum SSH key exchange"
+		return false, "the crypto policy " + policy.Name + " allows no post-quantum SSH key exchange", nil
 	}
-	return true, "the crypto policy " + policy.Name + " allows " + strings.Join(names, ", ")
+	return true, "the crypto policy " + policy.Name + " allows " + strings.Join(names, ", "), postQuantumOf(names)
 }
 
 // upstreamOf is the upstream version of a package's version: "1:9.9p1-3"

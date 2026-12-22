@@ -14,9 +14,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -29,6 +31,7 @@ type findings struct {
 	acceptable   []finding
 	nonCompliant []finding
 	notCovered   []string
+	trust        judgement.Trust
 	quantum      bool // a verdict gave QuantumReason, so the report needs QuantumNote
 
 	// rank gives each name the scanner knows its place in the scanner's
@@ -96,7 +99,36 @@ const QuantumReason = "quantum-vulnerable"
 const NoPostQuantumReason = "no post-quantum key exchange"
 
 // QuantumNote explains QuantumReason, in the notes of a report that has it.
-const QuantumNote = "quantum-vulnerable: broken by a quantum computer (Shor's algorithm). Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
+// QuantumMeaning is the part of it that never changes (see quantumNote).
+const (
+	QuantumMeaning = "quantum-vulnerable: broken by a quantum computer (Shor's algorithm)."
+	QuantumNote    = QuantumMeaning + " Replace key exchange with ML-KEM, and signatures and certificates with ML-DSA or SLH-DSA."
+)
+
+// quantumNote is QuantumNote, whose advice names only algorithms that the
+// policy trusts.
+func quantumNote(trust judgement.Trust) string {
+	if !trust.Stricter() {
+		return QuantumNote
+	}
+	advice := []string{}
+	if trust.HasKEM(catalogue.TLSDefault) {
+		advice = append(advice, "key exchange with "+catalogue.MLKEM)
+	}
+	signatures := []string{}
+	for _, name := range []string{catalogue.MLDSA, catalogue.SLHDSA} {
+		if !slices.ContainsFunc(trust.DoNotTrust(), func(entry policyinfo.Untrusted) bool { return catalogue.Covers(entry.Name, name) }) {
+			signatures = append(signatures, name)
+		}
+	}
+	if len(signatures) > 0 {
+		advice = append(advice, "signatures and certificates with "+strings.Join(signatures, " or "))
+	}
+	if len(advice) == 0 {
+		return QuantumMeaning
+	}
+	return QuantumMeaning + " Replace " + strings.Join(advice, ", and ") + "."
+}
 
 // note records a verdict in the summary lists if it needs attention.
 // category says what kind of thing it is, for example "Cipher suite".
@@ -272,8 +304,8 @@ func pluralCategory(category string) string {
 func groupReason(verdict Verdict) string {
 	parts := []string{}
 	for _, reason := range verdict.Reasons {
-		if reason.Text == QuantumReason {
-			parts = append(parts, QuantumReason)
+		if reason.Text == QuantumReason || strings.HasPrefix(reason.Text, judgement.NotTrustedReason) {
+			parts = append(parts, reason.Text) // true of every member, whatever its primitives
 		} else {
 			parts = append(parts, reason.String())
 		}
@@ -302,7 +334,7 @@ func (f *findings) finish() *judgement.Report {
 	f.judged.NonCompliant = orEmpty(f.nonCompliantLines())
 	f.judged.NotCovered = orEmpty(f.notCovered)
 	if f.quantum {
-		f.judged.Notes = []string{QuantumNote}
+		f.judged.Notes = []string{quantumNote(f.trust)}
 	}
 	return f.judged
 }
@@ -383,6 +415,7 @@ func (p *Policy) JudgeServer(report *netreport.Server) *judgement.Verdicts {
 			if ranked, ok := s.(subject.Ranked); ok {
 				f = rankedFindings(ranked.BestFirst())
 			}
+			f.trust = p.trust
 			s.Judge(report, p, subjectFindings{f})
 			if verdicts.Subjects == nil {
 				verdicts.Subjects = map[string]*judgement.Report{}
@@ -404,6 +437,7 @@ func (p *Policy) JudgeClient(report *netreport.Client) *judgement.Verdicts {
 			if ranked, ok := s.(subject.Ranked); ok {
 				f = rankedFindings(ranked.BestFirst())
 			}
+			f.trust = p.trust
 			s.Judge(report, p, subjectFindings{f})
 			if verdicts.Subjects == nil {
 				verdicts.Subjects = map[string]*judgement.Report{}

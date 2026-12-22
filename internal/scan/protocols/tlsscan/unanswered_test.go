@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 )
@@ -54,7 +55,7 @@ func TestScanServerGoingQuietIsUnknown(t *testing.T) {
 	if !found {
 		t.Fatalf("no problem about unanswered offers: %v", report.Problems)
 	}
-	if answer := tlsanswer.Answer(report); answer.Answer != hostreport.ReadyUnknown {
+	if answer := tlsanswer.Answer(judgement.Trust{}, report); answer.Answer != hostreport.ReadyUnknown {
 		t.Errorf("answer %q (%s), want unknown", answer.Answer, answer.Why)
 	}
 }

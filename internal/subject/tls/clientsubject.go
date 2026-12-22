@@ -69,38 +69,38 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 // Summary works out the two summary lines for a TLS client.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	tls := report.TLS
-	names, classicalAccepted := tlsanswer.PostQuantumGroupNames(tls.Groups)
+	groups := tlsanswer.CountGroups(report.Trust, tls.Groups)
 	const label = "Certificates accepted"
-	post, classical := subject.SignatureKinds(tls.SignatureSchemes)
+	certificates := subject.SignatureKinds(report.Trust, tls.SignatureSchemes)
 	without := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(post, classical)}
+		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(certificates)}
 	}
 	for _, version := range tls.ProtocolVersions {
 		if !strings.HasSuffix(version.Version, " 1.3") {
-			classicalAccepted = true // TLS 1.2 and older have no post-quantum key exchange
+			groups.AddOlder() // TLS 1.2 and older have no post-quantum key exchange
 		}
 	}
-	if len(names) == 0 {
+	if !groups.Any() {
 		if len(tls.Groups) == 0 && len(tls.ProtocolVersions) == 0 {
 			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
 		}
-		return without(judgement.Exposed, "no post-quantum key exchange offered", judgement.NotYet)
+		return without(judgement.Exposed, groups.Without("no post-quantum key exchange offered"), judgement.NotYet)
 	}
-	return subject.Decide(names, classicalAccepted, post, classical, label)
+	return subject.Decide(groups, certificates, label)
 }
 
 // Readiness looks for a post-quantum group in what the client offered.
 func (ClientSubject) Readiness(report *netreport.Client) subject.Answer {
 	tls := report.TLS
 	var answer subject.Answer
-	names := tlsanswer.PostQuantumGroups(tls.Groups)
+	groups := tlsanswer.CountGroups(report.Trust, tls.Groups)
 	switch {
-	case len(names) > 0:
-		answer = subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + strings.Join(names, ", ")}
+	case groups.Any():
+		answer = subject.Answer{Answer: hostreport.ReadyYes, Why: "offers " + groups.List()}
 	case len(tls.ProtocolVersions) == 0:
 		answer = subject.Answer{Answer: hostreport.ReadyUnknown, Why: "its offer could not be read"}
 	default:
-		answer = subject.Answer{Answer: hostreport.ReadyNo, Why: "offers no ML-KEM group"}
+		answer = subject.Answer{Answer: hostreport.ReadyNo, Why: groups.Without("offers no ML-KEM group")}
 	}
 	if name := tls.ServerNameRequested; name != "" {
 		answer.Why += " (asked for " + name + ")"
@@ -185,11 +185,11 @@ const orderNote = "In the client's order of preference."
 // signatureNote says in one sentence what the signature schemes a client
 // accepts mean.
 func signatureNote(schemes []tlsreport.SchemeReport) string {
-	post, classical := subject.SignatureKinds(schemes)
+	kinds := subject.SignatureKinds(judgement.Trust{}, schemes) // what is there, whether or not it is trusted
 	switch {
-	case post && classical:
+	case kinds.Any() && kinds.Classical:
 		return "Post-quantum certificates accepted; classical ones too."
-	case post:
+	case kinds.Any():
 		return "Only post-quantum certificates accepted."
 	}
 	return "Only classical certificates accepted. This does not matter for harvest now, decrypt later, which only the key exchange prevents."

@@ -1,5 +1,10 @@
 package subject
 
+import (
+	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
+)
+
 // The uses a subject classifies something as, where the policy has
 // different rules for each (see ClassAs in Classifier). The policy's own
 // names for them are these; its documentation says what each means.
@@ -27,4 +32,14 @@ func KeyExchangeUse(requiresPostQuantum bool) string {
 		return UseHybridClassical
 	}
 	return UseKeyExchange
+}
+
+// ToFix is the advice at the end of a setting's reason: how to have it allow
+// post-quantum key exchange. It is "" when the policy file does not trust the
+// key exchange that following the advice would switch on.
+func ToFix(trust judgement.Trust, advice string) string {
+	if !trust.HasKEM(catalogue.TLSDefault) {
+		return ""
+	}
+	return ". To fix: " + advice
 }

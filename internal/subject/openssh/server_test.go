@@ -31,7 +31,7 @@ func TestKexAnswer(t *testing.T) {
 		{"-sntrup761*,mlkem*", "10.0", hostreport.ReadyNo},
 		{"^curve25519-sha256", "10.0", hostreport.ReadyYes},
 	} {
-		if got, why := kexAnswer(test.setting, test.version); got != test.want {
+		if got, why, _ := kexAnswer(test.setting, test.version); got != test.want {
 			t.Errorf("%q with %q: %s (%s), want %s", test.setting, test.version, got, why, test.want)
 		}
 	}
@@ -111,7 +111,7 @@ func TestWindowsKexAnswer(t *testing.T) {
 		{"curve25519-sha256", "10.0", hostreport.ReadyNo},
 		{"", "", hostreport.ReadyUnknown},
 	} {
-		if got, why := windowsKexAnswer(test.setting, test.version); got != test.want {
+		if got, why, _ := windowsKexAnswer(test.setting, test.version); got != test.want {
 			t.Errorf("%q with %q: %s (%s)", test.setting, test.version, got, why)
 		}
 	}

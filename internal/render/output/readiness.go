@@ -53,14 +53,18 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	title(text, "CLAVESIGHT READINESS REPORT")
 	made := report.Made.UTC().Format("2006-01-02 15:04:05 UTC")
 	if overview != "" { // a web page: one line, and how to read it folded away (frame.go)
-		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}},
+		writeHeader(text, [][]string{{"Results file:", report.Source}, {"Made:", made}, {notTrustedLabel, notTrustedText(report.Trust)}},
 			[]headline{{"Results file:", ""}, {"Made:", "made "}}, "")
 		writeHowToRead(text, howToRead+" The search box and the Show menu find rows, and the contents list jumps to a table.")
 		closeList(text)
 		fmt.Fprintln(text, overview)
 		return
 	}
-	table(text, 0, [][]string{{"Results file:", report.Source}, {"Made:", made}})
+	rows := [][]string{{"Results file:", report.Source}, {"Made:", made}}
+	if not := notTrustedText(report.Trust); not != "" {
+		rows = append(rows, []string{notTrustedLabel, not})
+	}
+	table(text, 0, rows)
 	fmt.Fprintln(text)
 	noteAt(text, 0, howToRead)
 
@@ -73,7 +77,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	text.refLetter = "S"
 	heading(text, "SERVERS")
 	explain(text, "Every server in the results file, with the answers of its own summary.")
-	rows := [][]string{{"SERVER", "SERVICE", "HARVEST NOW", "CERTIFICATE OR HOST KEY", "OVERALL", "REASON", "MACHINE"}}
+	rows = [][]string{{"SERVER", "SERVICE", "HARVEST NOW", "CERTIFICATE OR HOST KEY", "OVERALL", "REASON", "MACHINE"}}
 	for _, item := range report.Servers {
 		harvest, proof, overall := itemAnswers(item)
 		rows = append(rows, []string{item.Name, item.Service, harvest, proof, overall, harvestReason(item), machineText(item)})

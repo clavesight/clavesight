@@ -25,6 +25,7 @@ type hostFindings struct {
 
 	nonCompliant itemList
 	notCovered   itemList
+	trust        judgement.Trust
 	quantum      bool // a verdict gave QuantumReason
 }
 
@@ -167,7 +168,7 @@ func commonFirstWord(problems []findingProblem) string {
 // change the report. The order of the calls below is the order of the
 // findings.
 func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
-	f := &hostFindings{judged: &judgement.Report{Policy: p.Info(), Subjects: map[string]*judgement.Report{}}}
+	f := &hostFindings{trust: p.trust, judged: &judgement.Report{Policy: p.Info(), Subjects: map[string]*judgement.Report{}}}
 
 	p.judgeFinders(report, f)
 	p.judgeSubjects(report, f)
@@ -179,7 +180,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 func (f *hostFindings) finish() *judgement.Report {
 	f.judged.NonCompliant, f.judged.NotCovered = f.nonCompliant.lines(), f.notCovered.lines()
 	if f.quantum {
-		f.judged.Notes = []string{QuantumNote}
+		f.judged.Notes = []string{quantumNote(f.trust)}
 	}
 	return f.judged
 }
@@ -187,7 +188,7 @@ func (f *hostFindings) finish() *judgement.Report {
 // subject lets one subject judge, recording what it says with the machine's
 // verdicts and again on its own, under its name.
 func (f *hostFindings) subject(name string, judge func(subject.HostFindings)) {
-	own := &hostFindings{judged: &judgement.Report{}}
+	own := &hostFindings{trust: f.trust, judged: &judgement.Report{}}
 	judge(hostSubjectFindings{f, own})
 	if len(own.judged.Items) > 0 || len(own.nonCompliant.items) > 0 || len(own.notCovered.items) > 0 {
 		f.judged.Subjects[name] = own.finish()

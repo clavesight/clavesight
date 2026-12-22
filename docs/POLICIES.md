@@ -10,6 +10,7 @@ organisation's standard.
 - [What the built-in policy says](#what-the-built-in-policy-says)
 - [Reading the results](#reading-the-results)
 - [Write your own policy](#write-your-own-policy)
+- [Stop trusting an algorithm](#stop-trusting-an-algorithm)
 - [How certificates are judged](#how-certificates-are-judged)
 - [Check your policy](#check-your-policy)
 - [Next](#next)
@@ -21,8 +22,9 @@ clavesight policy write > my-policy.json                           # copy the bu
 clavesight example.com 443 --policy my-policy.json --full   # scan with yours
 ```
 
-Policies change only the verdicts, never the facts or the
-[readiness answers](INTERNALS.md#facts-policy-and-readiness). You can judge saved
+Policies change the verdicts, never the facts. They can also make the
+[readiness answers](INTERNALS.md#facts-policy-and-readiness) stricter, if you
+[stop trusting an algorithm](#stop-trusting-an-algorithm). You can judge saved
 results again, such as `clavesight report --policy my-policy.json --name web01`.
 
 ## What the built-in policy says
@@ -223,6 +225,64 @@ An algorithm name that is not close to any known one gets no warning, as a
 server can offer something new. `host` names are not checked when the file is
 loaded. `clavesight policy write` lists every primitive.
 
+## Stop trusting an algorithm
+
+Post-quantum algorithms are young, and one of them may turn out to be weaker than
+expected. If that happens, you do not have to wait for a new version of
+Clavesight. Name the algorithm in your policy file, and say why:
+
+```json
+{
+  "name": "Built-in policy, without lattice cryptography",
+  "extends_default": true,
+  "readiness": {
+    "do_not_trust": {
+      "lattice": "weakened by the attack published in January"
+    }
+  }
+}
+```
+
+The algorithm then stops counting everywhere: in the summary, the readiness
+answers and the verdicts. Each report gives your reason near its top:
+
+```text
+Not trusted:  lattice (ML-KEM, ML-DSA, sntrup761), by the policy file: weakened by the attack
+              published in January
+
+Harvest now, decrypt later:  exposed (X25519MLKEM768 is not trusted by the policy file)
+```
+
+You do not need to scan again. Judge the results you have already saved:
+
+```sh
+clavesight report results.jsonl --policy my-policy.json
+```
+
+You can name a whole family, one algorithm, or one size of it:
+
+| Name | What stops counting |
+| --- | --- |
+| `lattice` | ML-KEM, ML-DSA and sntrup761, which rest on the same kind of mathematics |
+| `hash-based` | SLH-DSA |
+| `ML-KEM`, `ML-DSA`, `SLH-DSA`, `sntrup761` | that algorithm, in every size |
+| `ML-KEM-768`, `ML-DSA-44` and so on | that size only |
+
+Some points to know:
+
+- **A hybrid counts as its classical half.** Without ML-KEM, X25519MLKEM768
+  protects no more than X25519 does.
+- **Software is judged by what it offers unless told otherwise.** For TLS that is
+  ML-KEM-768, and for SSH both ML-KEM-768 and sntrup761. If you stop trusting
+  ML-KEM alone, an SSH server that also has sntrup761 is still ready.
+- **`do_not_trust` wins over every other rule** in the file.
+- **A mistake stops Clavesight.** An unknown name, or one without a reason, is an
+  error and not a warning, as your answers would otherwise be too good.
+- **You can only make the answers stricter.** A policy file cannot add an
+  algorithm that Clavesight does not count.
+- **A machine scanned with version 0.4.0 or earlier** has no readiness answer
+  under such a policy, as its results do not hold enough to work one out again.
+
 ## How certificates are judged
 
 Each certificate's key and signature are judged by its place in the chain: the
@@ -256,7 +316,8 @@ clavesight policy check my-policy.json results.jsonl
 
 It judges the newest result of every server, client and machine again, and lists
 the rules in your file that decided nothing. Either no result used that name, or
-a more specific rule always won. It is a prompt to look, not a list of
+a more specific rule always won. An algorithm you do not trust is listed too, if
+no result used it. It is a prompt to look, not a list of
 mistakes. Add `--site NAME` to use one site only.
 
 ## Next

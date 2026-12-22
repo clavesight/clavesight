@@ -1388,6 +1388,13 @@
           },
           "type": "array"
         },
+        "do_not_trust": {
+          "description": "The post-quantum algorithms the policy says not to trust, so that they do not count in these answers. Empty if it trusts them all.",
+          "items": {
+            "$ref": "#/$defs/policyinfo.Untrusted"
+          },
+          "type": "array"
+        },
         "images": {
           "description": "The container images found on the machines, in the same order.",
           "items": {
@@ -1428,6 +1435,7 @@
       },
       "required": [
         "clients",
+        "do_not_trust",
         "images",
         "machines",
         "made",
@@ -3406,7 +3414,7 @@
               "type": "null"
             }
           ],
-          "description": "The security policy that gave the verdicts. It has no effect on the summary or the readiness."
+          "description": "The security policy that gave the verdicts. It can make the summary and the readiness stricter, never looser (see do_not_trust)."
         },
         "quic_scan": {
           "$ref": "#/$defs/jsonreport.Judged",
@@ -4889,6 +4897,13 @@
           "description": "What it is for, as its author puts it.",
           "type": "string"
         },
+        "do_not_trust": {
+          "description": "The post-quantum algorithms it says not to trust, which then do not count in the summary or the readiness. Empty if it trusts them all.",
+          "items": {
+            "$ref": "#/$defs/policyinfo.Untrusted"
+          },
+          "type": "array"
+        },
         "name": {
           "description": "Its name.",
           "type": "string"
@@ -4903,8 +4918,27 @@
         }
       },
       "required": [
+        "do_not_trust",
         "name",
         "source"
+      ],
+      "type": "object"
+    },
+    "policyinfo.Untrusted": {
+      "description": "A post-quantum algorithm that the policy says not to trust.",
+      "properties": {
+        "name": {
+          "description": "A family (\"lattice\" or \"hash-based\"), an algorithm (\"ML-KEM\") or one size of it (\"ML-KEM-768\").",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why, as the policy file puts it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "reason"
       ],
       "type": "object"
     },

@@ -45,6 +45,9 @@ type Client struct {
 	// Server.Verdicts).
 	Verdicts *judgement.Verdicts `json:"-"`
 
+	// Trust says which algorithms count as post-quantum (see Server.Trust).
+	Trust judgement.Trust `json:"-"`
+
 	// Coverage says how much the scan covered. nil in results saved by
 	// earlier versions.
 	Coverage *coverage.Client `json:"coverage"`

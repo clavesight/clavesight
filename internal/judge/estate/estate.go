@@ -8,8 +8,9 @@
 // same code as the report's (subject.Set and package hostanswer), so the two
 // cannot disagree. Item.Answer keeps the older, narrower question, "can
 // post-quantum key exchange be used?", for programs that read the JSON. All
-// of it is worked out from the facts in the reports; the security policy
-// plays no part.
+// of it is worked out from the facts in the reports. The security policy's
+// verdicts play no part, but the algorithms it does not trust do not count
+// (judgement.Trust).
 //
 // Build collects everything once; the writers in package output
 // (readiness.go, readiness_csv.go and readiness_html.go) only lay it out, so
@@ -25,6 +26,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/hostanswer"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -52,6 +54,12 @@ type Report struct {
 
 	// NotScanned lists targets whose latest scan failed.
 	NotScanned []string `json:"not_scanned"`
+
+	// DoNotTrust is what the policy file says not to trust, which the answers
+	// follow; empty for Clavesight's own standard. Trust is the same for the
+	// writers.
+	DoNotTrust []policyinfo.Untrusted `json:"do_not_trust"`
+	Trust      judgement.Trust        `json:"-"`
 
 	// Answers describes the answers of their own that a machine can have,
 	// in the order the reports show them.
@@ -181,6 +189,22 @@ func NoSoftware(items []Item) int {
 	return count
 }
 
+// trustOf is what the records were judged with, which is the same for all:
+// one policy judges them (package judge).
+func trustOf(servers, clients, hosts []results.Record) judgement.Trust {
+	for _, record := range slices.Concat(servers, clients, hosts) {
+		switch {
+		case record.Server != nil:
+			return record.Server.Trust
+		case record.Client != nil:
+			return record.Client.Trust
+		case record.Host != nil:
+			return record.Host.Trust
+		}
+	}
+	return judgement.Trust{}
+}
+
 // Build makes the report from the newest records (results.Latest).
 func Build(subjects subject.Set, servers, clients, hosts []results.Record, failed []string, source string) *Report {
 	report := &Report{
@@ -193,6 +217,9 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 		NotScanned: append([]string{}, failed...),
 		Answers:    subjects.MachineAnswers(),
 	}
+
+	report.Trust = trustOf(servers, clients, hosts)
+	report.DoNotTrust = report.Trust.DoNotTrust()
 
 	// The machines first, so servers can be linked to them.
 	machines := map[string]*Item{} // by results.HostKey

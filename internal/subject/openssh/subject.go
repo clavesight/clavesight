@@ -82,8 +82,8 @@ func (Client) Stacks(report *hostreport.Report) []subject.StackPart {
 func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.SSHClients {
 		client := &report.SSHClients[i]
-		if primitive := primitiveOf(report, client.Path, catalogue.SSHClientPQ, catalogue.SSHClientNoPQ); primitive != "" {
-			verdict := c.Classify(subject.ProtocolHost, "OpenSSH client", []string{primitive})
+		if primitives := primitivesOf(report, client.Path, catalogue.SSHClientPQ, catalogue.SSHClientNoPQ); len(primitives) > 0 {
+			verdict := c.Classify(subject.ProtocolHost, "OpenSSH client", primitives)
 			f.Judge(opensshreport.PartOpenSSHClient, client.Path, verdict)
 			f.NoteItem(opensshreport.ClientItem(*client), verdict)
 		}
@@ -111,26 +111,30 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	}
 }
 
-// primitiveOf gives the policy's rule name for the server or client whose
+// primitivesOf gives the policy's rule name for the server or client whose
 // settings are at path, from its readiness answer: pq when it
-// uses a post-quantum key exchange, noPQ when it does not, and "" when
-// that is not known (then it is not classified).
-func primitiveOf(report *hostreport.Report, path, pq, noPQ string) string {
+// uses a post-quantum key exchange, noPQ when it does not, and none when
+// that is not known (then it is not classified). One that uses only key
+// exchanges the policy file does not trust is judged by those, so that the
+// verdict says which.
+func primitivesOf(report *hostreport.Report, path, pq, noPQ string) []string {
 	if report.PQReadiness == nil {
-		return ""
+		return nil
 	}
 	for _, part := range report.PQReadiness.Parts {
 		if part.Protocol != hostreport.AnswerSSH || part.Path != path {
 			continue
 		}
-		switch part.PostQuantum {
-		case hostreport.ReadyYes:
-			return pq
-		case hostreport.ReadyNo:
-			return noPQ
+		switch {
+		case part.NotTrusted:
+			return part.RestsOn
+		case part.PostQuantum == hostreport.ReadyYes:
+			return []string{pq}
+		case part.PostQuantum == hostreport.ReadyNo:
+			return []string{noPQ}
 		}
 	}
-	return ""
+	return nil
 }
 
 // Draw shows each client's key exchange setting, the ciphers and MACs, the

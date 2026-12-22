@@ -74,7 +74,7 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 // has it, and else those of the strict one.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if report.TLS == nil {
-		return tlsanswer.Summarise(report.MSSQLStrict)
+		return tlsanswer.Summarise(report.Trust, report.MSSQLStrict)
 	}
 	return tls.Subject{}.Summary(report)
 }
@@ -84,7 +84,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 func (Subject) Readiness(report *netreport.Server) subject.Answer {
 	switch {
 	case report.TLS != nil && report.MSSQLStrict != nil:
-		first, second := tlsanswer.Answer(report.TLS), tlsanswer.Answer(report.MSSQLStrict)
+		first, second := tlsanswer.Answer(report.Trust, report.TLS), tlsanswer.Answer(report.Trust, report.MSSQLStrict)
 		answer := first.Answer
 		if first.Answer != second.Answer {
 			answer = hostreport.ReadyPartly
@@ -94,7 +94,7 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 		}
 		return subject.Answer{Answer: answer, Reasons: []string{"TDS 7 mode: " + first.Why, "TDS 8 strict mode: " + second.Why}}
 	case report.MSSQLStrict != nil:
-		return tlsanswer.Answer(report.MSSQLStrict)
+		return tlsanswer.Answer(report.Trust, report.MSSQLStrict)
 	}
 	return tls.Subject{}.Readiness(report)
 }
@@ -105,11 +105,11 @@ func (Subject) Readiness(report *netreport.Server) subject.Answer {
 func (Subject) Draw(report *netreport.Server, v *judgement.Report, all subject.Verdicts, d subject.Drawing) {
 	if report.TLS != nil {
 		d.Banner("SQL SERVER, USUAL ENCRYPTION (TDS 7.x: TLS INSIDE TDS PACKETS)", "SQL Server, usual encryption (TDS 7.x: TLS inside TDS packets)")
-		tls.DrawReport(d, report.TLS, all.Of(tls.Name), tlsanswer.Summarise(report.TLS))
+		tls.DrawReport(d, report.TLS, all.Of(tls.Name), tlsanswer.Summarise(report.Trust, report.TLS))
 	}
 	if report.MSSQLStrict != nil {
 		d.Banner("SQL SERVER, STRICT ENCRYPTION (TDS 8.0: TLS FROM THE FIRST BYTE)", "SQL Server, strict encryption (TDS 8.0: TLS from the first byte)")
-		tls.DrawReport(d, report.MSSQLStrict, v, tlsanswer.Summarise(report.MSSQLStrict))
+		tls.DrawReport(d, report.MSSQLStrict, v, tlsanswer.Summarise(report.Trust, report.MSSQLStrict))
 	}
 }
 

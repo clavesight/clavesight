@@ -74,8 +74,9 @@ func isPQKex(name string) bool {
 // kexAnswer judges a KexAlgorithms setting. version is the server's ("" if
 // not known), needed when sshd's default list is part of the answer: no
 // setting, or one starting "+" (add to the default), "^" (put first) or
-// "-" (remove from it; these may use wildcards).
-func kexAnswer(setting, version string) (string, string) {
+// "-" (remove from it; these may use wildcards). restsOn are the
+// post-quantum algorithms of the key exchanges that make it ready.
+func kexAnswer(setting, version string) (answer, why string, restsOn []string) {
 	operator := ""
 	if setting != "" && strings.ContainsRune("+-^", rune(setting[0])) {
 		operator, setting = setting[:1], setting[1:]
@@ -108,15 +109,15 @@ func kexAnswer(setting, version string) (string, string) {
 			}
 		}
 		if len(allowed) > 0 {
-			return hostreport.ReadyYes, "`KexAlgorithms` allows " + strings.Join(allowed, ", ")
+			return hostreport.ReadyYes, "`KexAlgorithms` allows " + strings.Join(allowed, ", "), postQuantumOf(allowed)
 		}
 		if operator == "" && len(names) > 0 {
-			return hostreport.ReadyNo, "`KexAlgorithms` lists no post-quantum key exchange"
+			return hostreport.ReadyNo, "`KexAlgorithms` lists no post-quantum key exchange", nil
 		}
 	}
 
 	if !vercmp.Readable(version) {
-		return hostreport.ReadyUnknown, "sshd's default key exchanges apply, and its version is not known"
+		return hostreport.ReadyUnknown, "sshd's default key exchanges apply, and its version is not known", nil
 	}
 	left := []string{}
 	for _, kex := range catalogue.OpenSSHKeyExchanges {
@@ -126,11 +127,24 @@ func kexAnswer(setting, version string) (string, string) {
 	}
 	switch {
 	case len(left) > 0:
-		return hostreport.ReadyYes, "sshd's default key exchanges include " + strings.Join(left, ", ")
+		return hostreport.ReadyYes, "sshd's default key exchanges include " + strings.Join(left, ", "), postQuantumOf(left)
 	case operator == "-" && vercmp.AtLeast(version, 9, 0):
-		return hostreport.ReadyNo, "`KexAlgorithms` removes every post-quantum key exchange"
+		return hostreport.ReadyNo, "`KexAlgorithms` removes every post-quantum key exchange", nil
 	}
-	return hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0"
+	return hostreport.ReadyNo, "post-quantum key exchange on by default only from OpenSSH 9.0", nil
+}
+
+// postQuantumOf gives the post-quantum algorithms in key exchanges, each once.
+func postQuantumOf(names []string) []string {
+	found := []string{}
+	for _, name := range names {
+		for _, primitive := range sshreport.KeyExchangePrimitives(name) {
+			if catalogue.IsKEM(primitive) && !slices.Contains(found, primitive) {
+				found = append(found, primitive)
+			}
+		}
+	}
+	return found
 }
 
 // windowsKexAnswer judges Microsoft's build, which got post-quantum key
@@ -140,9 +154,9 @@ func kexAnswer(setting, version string) (string, string) {
 // Win32-OpenSSH) added mlkem768x25519-sha256 and sntrup761x25519-sha512 in
 // 10.0: both its 10.0 and 10.4 previews offer them by default (checked
 // with network scans).
-func windowsKexAnswer(setting, version string) (string, string) {
+func windowsKexAnswer(setting, version string) (answer, why string, restsOn []string) {
 	if vercmp.Readable(version) && !catalogue.WindowsOpenSSHIsPQ(version) {
-		return hostreport.ReadyNo, "Microsoft's OpenSSH has post-quantum key exchange only from 10.0"
+		return hostreport.ReadyNo, "Microsoft's OpenSSH has post-quantum key exchange only from 10.0", nil
 	}
 	return kexAnswer(setting, version)
 }

@@ -13,6 +13,7 @@ package schannel
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -72,17 +73,21 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 func part(s *windowsreport.SChannel) hostreport.PQPart {
 	part := hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: windowsreport.NameSChannel, Version: strconv.Itoa(s.WindowsBuild), What: windowsreport.NameSChannel + " (build " + strconv.Itoa(s.WindowsBuild) + ")",
 		PostQuantum: hostreport.ReadyNo, Why: "SChannel's group list has no ML-KEM group"}
+	ready := false
 	for _, g := range s.Groups {
-		mlkem := false
-		for _, primitive := range g.Primitives {
-			mlkem = mlkem || catalogue.IsKEM(primitive)
-		}
-		if !mlkem {
+		if !catalogue.HasKEM(g.Primitives) {
 			continue
 		}
 		if g.Status == windowsreport.StatusEnabled {
-			part.Ready(g.Name + " is switched on")
-			return part
+			if !ready { // the first is named; the answer rests on them all
+				part.Ready(g.Name + " is switched on")
+				ready = true
+			}
+			part.RestsOn = append(part.RestsOn, slices.DeleteFunc(slices.Clone(g.Primitives), func(p string) bool { return !catalogue.IsKEM(p) })...)
+			continue
+		}
+		if ready {
+			continue
 		}
 		part.BySettings = true
 		part.Why = "the ML-KEM groups are not switched on (" + g.Name + ": " + g.Status + ")"

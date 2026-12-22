@@ -48,7 +48,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	for _, c := range report.OpenSSLConfigs {
 		if restriction, found := sysconfig.Restricts(c.DefaultSettings); found {
 			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, Name: "OpenSSL configuration", What: "OpenSSL configuration", Path: c.Path,
-				PostQuantum: hostreport.ReadyNo, Why: restriction.Why + ", for programs that do not set their own. To fix: remove the line, or " + restriction.Fix})
+				PostQuantum: hostreport.ReadyNo, Why: restriction.Why + ", for programs that do not set their own" + subject.ToFix(report.Trust, "remove the line, or "+restriction.Fix)})
 		}
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
