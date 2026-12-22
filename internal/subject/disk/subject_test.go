@@ -60,7 +60,7 @@ func TestJudge(t *testing.T) {
 // public-key cryptography can unlock is not ready.
 func TestReadiness(t *testing.T) {
 	report := &hostreport.Report{DiskEncryption: &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{volume()}}}
-	if got := readiness.Assess(list.All(), report).DataAtRest; got != hostreport.ReadyNo {
+	if got := readiness.Assess(list.All(), report).Answer(hostreport.AnswerDisk); got != hostreport.ReadyNo {
 		t.Errorf("data at rest = %q, want %q", got, hostreport.ReadyNo)
 	}
 }

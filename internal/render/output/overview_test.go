@@ -106,18 +106,18 @@ func TestSummariseHost(t *testing.T) {
 		harvest, status string
 	}{
 		{"old report", nil, "unknown", "unknown"},
-		{"nothing found", &hostreport.PQReadiness{TLS: none, SSH: none}, "unknown (no TLS, SSH or VPN software found)", "unknown"},
-		{"all ready, classical certificates", &hostreport.PQReadiness{TLS: yes, SSH: yes, Certificates: no},
+		{"nothing found", &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, none, hostreport.AnswerSSH, none)}, "unknown (no TLS, SSH or VPN software found)", "unknown"},
+		{"all ready, classical certificates", &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, yes, hostreport.AnswerSSH, yes, hostreport.AnswerCertificate, no)},
 			"protected (TLS ready, SSH ready, VPN none found)", "not yet"},
-		{"all ready, no certificates", &hostreport.PQReadiness{TLS: yes, SSH: none, Certificates: none},
+		{"all ready, no certificates", &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, yes, hostreport.AnswerSSH, none, hostreport.AnswerCertificate, none)},
 			"protected (TLS ready, SSH none found, VPN none found)", "PQC safe"},
-		{"some ready", &hostreport.PQReadiness{TLS: partly, SSH: yes, Certificates: partly},
+		{"some ready", &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, partly, hostreport.AnswerSSH, yes, hostreport.AnswerCertificate, partly)},
 			"partly protected (TLS partly, SSH ready, VPN none found)", "PQC capable"},
-		{"VPN not ready", &hostreport.PQReadiness{TLS: yes, SSH: yes, VPN: no, Certificates: none},
+		{"VPN not ready", &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, yes, hostreport.AnswerSSH, yes, hostreport.AnswerVPN, no, hostreport.AnswerCertificate, none)},
 			"partly protected (TLS ready, SSH ready, VPN not ready)", "PQC capable"},
-		{"VPN ready", &hostreport.PQReadiness{TLS: yes, SSH: none, VPN: yes, Certificates: none},
+		{"VPN ready", &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, yes, hostreport.AnswerSSH, none, hostreport.AnswerVPN, yes, hostreport.AnswerCertificate, none)},
 			"protected (TLS ready, SSH none found, VPN ready)", "PQC safe"},
-		{"none ready", &hostreport.PQReadiness{TLS: no, SSH: no, Certificates: yes},
+		{"none ready", &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, no, hostreport.AnswerSSH, no, hostreport.AnswerCertificate, yes)},
 			"exposed (TLS not ready, SSH not ready, VPN none found)", "not yet"},
 	}
 	for _, c := range cases {
@@ -201,7 +201,7 @@ func TestSummariseNoAnswer(t *testing.T) {
 // reader can tell "none found" from "not looked for". They come from one
 // list (Set.HarvestNowAnswers), so a protocol added there appears here.
 func TestSummariseHostNamesEveryProtocol(t *testing.T) {
-	got := summariseHost(list.All(), &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNone})
+	got := summariseHost(list.All(), &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyYes, hostreport.AnswerSSH, hostreport.ReadyNone)})
 	for _, answer := range list.All().HarvestNowAnswers() {
 		if !strings.Contains(got.Harvest.String(), answer.Label+" ") {
 			t.Errorf("%q does not name %s", got.Harvest.String(), answer.Label)

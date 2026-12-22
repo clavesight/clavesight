@@ -147,7 +147,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 				why += ". Settings of this program that rule ML-KEM out (some may belong to its other ports): " + lines
 			}
 		}
-		found = append(found, hostreport.PQPart{Protocol: "TLS", What: title(s), PostQuantum: answer.Answer, Why: why,
+		found = append(found, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: title(s), PostQuantum: answer.Answer, Why: why,
 			Use: hostreport.UseListening, UsedBy: strings.Join(s.Programs, ", ") + "; listening on " + strconv.Itoa(s.Port),
 			Kind: hostreport.KindService})
 	}
@@ -238,13 +238,13 @@ func librariesOf(report *hostreport.Report, s hostreport.Service, parts []hostre
 	}
 	found := []hostreport.PQPart{}
 	for _, part := range parts {
-		if part.Protocol == "TLS" && part.Path != "" && used[part.Path] {
+		if part.Protocol == hostreport.AnswerTLS && part.Path != "" && used[part.Path] {
 			found = append(found, part)
 		}
 	}
 	if len(found) == 0 && report.Machine.OS == "windows" {
 		for _, part := range parts {
-			if part.Protocol == "TLS" && strings.HasPrefix(part.What, "Windows SChannel") {
+			if part.Protocol == hostreport.AnswerTLS && strings.HasPrefix(part.What, "Windows SChannel") {
 				found = append(found, part)
 			}
 		}

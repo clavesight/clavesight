@@ -51,7 +51,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !tlsLibraries[library.Name] || library.Description == libfiles.InsideCryptography || withoutTLS(library) {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: hostreport.VersionText(library.Name, library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
 		// Copies found by the disk search are bundled with other software:
 		// they follow neither the crypto policy nor (as far as is known)
 		// FIPS mode.
@@ -120,7 +120,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if library.Description != libfiles.InsideSSHClient || judged {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", Path: library.Path, OtherNames: len(library.OtherPaths), PostQuantum: hostreport.ReadyNo,
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, Path: library.Path, OtherNames: len(library.OtherPaths), PostQuantum: hostreport.ReadyNo,
 			What: hostreport.VersionText(library.Name, library.UpstreamVersion) + " client (" + filepath.Base(library.Path) + ")",
 			Why:  "this client has no post-quantum key exchange"}, File: library.Path}
 		if len(library.Capabilities) > 0 {
@@ -134,7 +134,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if library.Name != "rustls" && library.Name != "BoringSSL" {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", Path: library.Path, OtherNames: len(library.OtherPaths), What: builtInName(library)}, File: library.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, Path: library.Path, OtherNames: len(library.OtherPaths), What: builtInName(library)}, File: library.Path}
 		switch {
 		case slices.Contains(library.Capabilities, "ML-KEM"):
 			part.Ready("supports ML-KEM" + rustlsProvider(library, ", through "))
@@ -157,7 +157,7 @@ func (Finder) TrailingStacks(report *hostreport.Report) []subject.StackPart {
 		if library.Name != "libssh" {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "SSH", What: hostreport.VersionText("libssh", library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerSSH, What: hostreport.VersionText("libssh", library.UpstreamVersion), Path: library.Path, OtherNames: len(library.OtherPaths)}, File: library.Path}
 		switch {
 		case !slices.Contains(library.Capabilities, "ML-KEM"):
 			part.NotReady("libssh has post-quantum key exchange only from 0.12")

@@ -58,17 +58,9 @@ type Report struct {
 	Answers []subject.MachineAnswer `json:"-"`
 }
 
-// AnswerFor is a machine's own answer for the parts' protocol ("VPN"), "" if
-// it has none.
-func (item Item) AnswerFor(protocol string) string {
-	switch protocol {
-	case "VPN":
-		return item.VPN
-	case "Disk":
-		return item.DataAtRest
-	}
-	return item.OtherAnswers[protocol]
-}
+// AnswerFor is a machine's answer for a topic (hostreport.AnswerVPN), "" if it
+// has none.
+func (item Item) AnswerFor(id string) string { return item.Answers.Of(id) }
 
 // Item is one server, machine or client.
 type Item struct {
@@ -95,17 +87,10 @@ type Item struct {
 	// items with one Record. A container image has none.
 	Record *results.Record `json:"-"`
 
-	// TLS, SSH and VPN are a machine's answers about key exchange (VPN
-	// only where VPN settings were found). DataAtRest (encrypted disks) is
-	// shown beside them but does not change Answer.
-	TLS        string `json:"tls,omitempty"`
-	SSH        string `json:"ssh,omitempty"`
-	VPN        string `json:"vpn,omitempty"`
-	DataAtRest string `json:"data_at_rest,omitempty"`
-
-	// OtherAnswers are a machine's answers from checks that have no field
-	// above, by the protocol of their parts (see AnswerFor).
-	OtherAnswers map[string]string `json:"other_answers,omitempty"`
+	// Answers are a machine's or an image's answers, topic by topic. Those
+	// with HarvestNow make up Answer; the others (encrypted disks, the
+	// machine's certificates) are shown beside it.
+	Answers hostreport.Answers `json:"answers,omitempty"`
 
 	// Reasons say why Answer is what it is. For a machine they are the
 	// parts that are not ready (or all of them, if it is ready).
@@ -119,12 +104,10 @@ type Item struct {
 	RunsOnHarvestNow string `json:"runs_on_harvest_now,omitempty"`
 	NotLinked        string `json:"not_linked,omitempty"`
 
-	// Certificates is the host scan's answer for the machine's own
-	// certificates, and CertificateLines one line for each, with the
-	// service that uses it. For information only: they never change Answer
-	// (a certificate's signature matters when a quantum computer can break
-	// it, not for traffic recorded today).
-	Certificates     string   `json:"certificates,omitempty"`
+	// CertificateLines are one line for each of the machine's own
+	// certificates, with the service that uses it. For information only: they
+	// never change Answer (a certificate's signature matters when a quantum
+	// computer can break it, not for traffic recorded today).
 	CertificateLines []string `json:"certificate_lines,omitempty"`
 
 	// TPM is a machine's security chip, for information only.
@@ -359,9 +342,9 @@ func imageItems(record results.Record) []Item {
 		return items
 	}
 	for _, image := range record.Host.PQReadiness.Images {
-		answer := combine(image.TLS, image.SSH)
+		answer := combine(image.Answers.Of(hostreport.AnswerTLS), image.Answers.Of(hostreport.AnswerSSH))
 		item := Item{Name: image.Name, Site: record.Site, Service: "on " + results.HostLabel(record),
-			TLS: image.TLS, SSH: image.SSH, Answer: answer, HarvestNow: harvestWord(answer),
+			Answers: image.Answers, Answer: answer, HarvestNow: harvestWord(answer),
 			Reasons: []string{}, Checked: record.SavedAt}
 		for _, part := range hostreport.GroupParts(image.Parts) {
 			if item.Answer == Yes || part.PostQuantum != Yes {
@@ -393,7 +376,7 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 		item.Reasons = []string{"scanned by an older version of clavesight: run \"clavesight host\" there again"}
 		return item
 	}
-	item.TLS, item.SSH, item.VPN, item.DataAtRest = readiness.TLS, readiness.SSH, readiness.VPN, readiness.DataAtRest
+	item.Answers = readiness.Answers
 	counted := []string{}
 	for _, own := range subjects.HarvestNowAnswers() {
 		counted = append(counted, readiness.Answer(own.Protocol))
@@ -403,12 +386,6 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 		if !own.HarvestNow {
 			beside[own.Protocol] = true
 		}
-		if other, found := readiness.Other[own.Protocol]; found {
-			if item.OtherAnswers == nil {
-				item.OtherAnswers = map[string]string{}
-			}
-			item.OtherAnswers[own.Protocol] = other
-		}
 	}
 	item.Answer = combine(counted...)
 
@@ -417,14 +394,13 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 	parts := slices.Clone(readiness.Parts)
 	sort.SliceStable(parts, func(i, j int) bool { return rank[parts[i].Use] < rank[parts[j].Use] })
 
-	item.Certificates = readiness.Certificates
 	for _, part := range parts {
-		if part.Protocol == "Certificate" {
+		if part.Protocol == hostreport.AnswerCertificate {
 			item.CertificateLines = append(item.CertificateLines, certificateLine(part))
 		}
 	}
 	for _, part := range hostreport.GroupParts(parts) {
-		if part.Protocol == "Certificate" {
+		if part.Protocol == hostreport.AnswerCertificate {
 			continue // listed on their own, for information
 		}
 		if (item.Answer == Yes && !beside[part.Protocol]) || part.PostQuantum != Yes {

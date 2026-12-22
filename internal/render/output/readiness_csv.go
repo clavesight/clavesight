@@ -35,7 +35,7 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 	// columns programs already read stay where they are.
 	added := []string{}
 	for _, own := range report.Answers {
-		if own.Protocol != "VPN" && own.Protocol != "Disk" {
+		if own.Protocol != hostreport.AnswerVPN && own.Protocol != hostreport.AnswerDisk {
 			added = append(added, own.Protocol)
 			header = append(header, strings.ReplaceAll(strings.ToLower(own.Label), " ", "_"))
 		}
@@ -43,10 +43,10 @@ func WriteReadinessCSV(w io.Writer, report *estate.Report) error {
 	write(header...)
 	rows := func(kind string, items []estate.Item) {
 		for _, item := range items {
-			cells := []string{kind, answerCell(item.Answer), item.Name, item.Site, item.Service, answerCell(item.TLS), answerCell(item.SSH), answerCell(item.DataAtRest),
+			cells := []string{kind, answerCell(item.Answer), item.Name, item.Site, item.Service, answerCell(item.AnswerFor(hostreport.AnswerTLS)), answerCell(item.AnswerFor(hostreport.AnswerSSH)), answerCell(item.AnswerFor(hostreport.AnswerDisk)),
 				strings.Join(item.Reasons, "; "), item.RunsOn, answerCell(item.RunsOnAnswer),
 				strings.Join(item.Serves, "; "), item.Checked.Format("2006-01-02T15:04:05Z07:00"), item.TPM,
-				answerCell(item.Certificates), strings.Join(item.CertificateLines, "; "), answerCell(item.VPN),
+				answerCell(item.AnswerFor(hostreport.AnswerCertificate)), strings.Join(item.CertificateLines, "; "), answerCell(item.AnswerFor(hostreport.AnswerVPN)),
 				item.HarvestNow, item.Proof, item.Overall}
 			for _, protocol := range added {
 				cells = append(cells, answerCell(item.AnswerFor(protocol)))

@@ -66,7 +66,7 @@ func (Subject) Present(report *hostreport.Report) bool { return len(report.Certi
 
 // ReadinessAnswer describes the answer the parts below make up.
 func (Subject) ReadinessAnswer() subject.MachineAnswer {
-	return subject.MachineAnswer{Protocol: "Certificate", Label: "Certificates", Information: true}
+	return subject.MachineAnswer{Protocol: hostreport.AnswerCertificate, Label: "Certificates", Information: true}
 }
 
 // Judge classifies the key and signature of each of the machine's own

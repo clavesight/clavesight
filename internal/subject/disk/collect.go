@@ -66,7 +66,7 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 func diskParts(d *hostreport.DiskEncryption) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, v := range d.Volumes {
-		part := hostreport.PQPart{Protocol: "Disk", What: v.Format + " volume", Path: v.Device, PostQuantum: hostreport.ReadyYes}
+		part := hostreport.PQPart{Protocol: hostreport.AnswerDisk, What: v.Format + " volume", Path: v.Device, PostQuantum: hostreport.ReadyYes}
 		if v.MappedAs != "" {
 			part.What += " " + v.MappedAs
 		}
@@ -94,10 +94,10 @@ func diskParts(d *hostreport.DiskEncryption) []hostreport.PQPart {
 		parts = append(parts, part)
 	}
 	if d.NotChecked != "" {
-		parts = append(parts, hostreport.PQPart{Protocol: "Disk", What: "encrypted volumes", PostQuantum: hostreport.ReadyUnknown, Why: d.NotChecked})
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerDisk, What: "encrypted volumes", PostQuantum: hostreport.ReadyUnknown, Why: d.NotChecked})
 	}
 	if d.DisksNotReadable > 0 {
-		parts = append(parts, hostreport.PQPart{Protocol: "Disk", What: wording.Count(d.DisksNotReadable, "disk") + " not readable",
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerDisk, What: wording.Count(d.DisksNotReadable, "disk") + " not readable",
 			PostQuantum: hostreport.ReadyUnknown, Why: "run as root to look for encrypted volumes that are not open"})
 	}
 	return parts

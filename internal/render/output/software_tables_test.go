@@ -370,7 +370,7 @@ func TestContainerImagesSentence(t *testing.T) {
 	report := func(folders []hostreport.ContainerFolder, running *hostreport.RunningPrograms) string {
 		r := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01", OS: "linux"}, Running: running,
 			ContainerFolders: folders, PQReadiness: &hostreport.PQReadiness{Parts: parts,
-				Images: []hostreport.ImageReadiness{{Name: "Podman image nginx:alpine", TLS: "yes", SSH: "none"}}},
+				Images: []hostreport.ImageReadiness{{Name: "Podman image nginx:alpine", Answers: hostreport.NewAnswers(hostreport.AnswerTLS, "yes", hostreport.AnswerSSH, "none")}}},
 			DiskSearch: &hostreport.DiskSearch{}, Problems: []string{}}
 		var out strings.Builder
 		if err := WriteHostText(list.All(), &out, r); err != nil {

@@ -50,7 +50,7 @@ func testReport() *Report {
 	}
 	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyNo, SSH: hostreport.ReadyYes, Parts: []hostreport.PQPart{
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyNo, hostreport.AnswerSSH, hostreport.ReadyYes), Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 1.1.1", PostQuantum: hostreport.ReadyNo, Why: "too old"},
 			{Protocol: "SSH", What: "OpenSSH", PostQuantum: hostreport.ReadyYes, Why: "fine"},
 		}},
@@ -100,7 +100,7 @@ func TestBuild(t *testing.T) {
 func TestCertificatesAreInformation(t *testing.T) {
 	host := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "web"},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyYes, Certificates: hostreport.ReadyNo,
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyYes, hostreport.AnswerSSH, hostreport.ReadyYes, hostreport.AnswerCertificate, hostreport.ReadyNo),
 			Parts: []hostreport.PQPart{
 				{Protocol: "TLS", What: "OpenSSL 3.5", PostQuantum: hostreport.ReadyYes, Why: "has ML-KEM"},
 				{Protocol: "Certificate", What: "web.example (private key: key file)", PostQuantum: hostreport.ReadyNo,
@@ -114,8 +114,8 @@ func TestCertificatesAreInformation(t *testing.T) {
 	if machine.Answer != Yes {
 		t.Errorf("answer %s: certificates changed it", machine.Answer)
 	}
-	if machine.Certificates != hostreport.ReadyNo || len(machine.CertificateLines) != 2 {
-		t.Fatalf("certificates: %q %v", machine.Certificates, machine.CertificateLines)
+	if machine.AnswerFor(hostreport.AnswerCertificate) != hostreport.ReadyNo || len(machine.CertificateLines) != 2 {
+		t.Fatalf("certificates: %q %v", machine.AnswerFor(hostreport.AnswerCertificate), machine.CertificateLines)
 	}
 	if !strings.Contains(machine.CertificateLines[0], "[used by nginx, running]") ||
 		!strings.Contains(machine.CertificateLines[1], "[named by Apache, not running]") {

@@ -34,7 +34,7 @@ func Summarise(subjects subject.Set, r *hostreport.PQReadiness) subject.Summary 
 		// Reports saved before readiness existed have no answers.
 		return judgement.UnknownSummary("this report has no readiness answers")
 	}
-	result := subject.Summary{CertificateLabel: "Certificates", Certificate: certificates(r.Certificates)}
+	result := subject.Summary{CertificateLabel: "Certificates", Certificate: certificates(r.Answer(hostreport.AnswerCertificate))}
 	with := func(harvest, reason, status string) subject.Summary {
 		result.Harvest, result.Status = judgement.Line{State: harvest, Reason: reason}, judgement.Line{State: status}
 		return result
@@ -82,11 +82,11 @@ func Summarise(subjects subject.Set, r *hostreport.PQReadiness) subject.Summary 
 	switch {
 	case harvest == judgement.Exposed:
 		status = judgement.NotYet
-	case r.Certificates == hostreport.ReadyNo:
+	case r.Answer(hostreport.AnswerCertificate) == hostreport.ReadyNo:
 		status = judgement.NotYet
-	case r.Certificates == hostreport.ReadyUnknown:
+	case r.Answer(hostreport.AnswerCertificate) == hostreport.ReadyUnknown:
 		status = judgement.NotYet
-	case r.Certificates == hostreport.ReadyPartly:
+	case r.Answer(hostreport.AnswerCertificate) == hostreport.ReadyPartly:
 		status = judgement.PQCCapable
 	case harvest == judgement.Protected:
 		status = judgement.PQCSafe // every certificate post-quantum, or none

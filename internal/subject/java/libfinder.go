@@ -145,7 +145,7 @@ func (LibraryFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !hostreport.IsBouncyCastleTLS(l) {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + hostreport.JavaLibraryPart(l) + ")",
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: strings.TrimSpace("Bouncy Castle TLS "+l.Version) + " (" + hostreport.JavaLibraryPart(l) + ")",
 			Path: hostreport.JavaLibraryPath(l)}, File: l.Archive}
 		switch hostreport.BouncyCastleTLSPrimitive(l) {
 		case hostreport.PrimitiveBCTLSFirst:

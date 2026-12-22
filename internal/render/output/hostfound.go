@@ -136,7 +136,7 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 		shown := []hostreport.PQPart{}
 		for _, part := range r.Parts {
 			counted[part.Path] = true
-			if part.Protocol == "TLS" || part.Protocol == "SSH" {
+			if part.Protocol == hostreport.AnswerTLS || part.Protocol == hostreport.AnswerSSH {
 				shown = append(shown, part)
 			}
 		}
@@ -160,7 +160,7 @@ func gatherSoftware(text *document, report *hostreport.Report) *software {
 	for _, source := range extras {
 		if extra, ok := source.(subject.Extra); ok {
 			for _, row := range extra.ExtraRows(report) {
-				group := stackGroupOf(hostreport.PQPart{Protocol: "TLS", Kind: row.Kind})
+				group := stackGroupOf(hostreport.PQPart{Protocol: hostreport.AnswerTLS, Kind: row.Kind})
 				answer, shown, verdict := noEffect, noEffect, classification(row.Path)
 				if row.Ready != "" {
 					// The runtime's row has the verdict, and says it once.

@@ -433,7 +433,7 @@ func TestWriteHostText(t *testing.T) {
 func TestHostReportLayout(t *testing.T) {
 	report := &hostreport.Report{Mode: "host",
 		Machine:     hostreport.Machine{HostName: "web01"},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNo, Certificates: hostreport.ReadyNo},
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyYes, hostreport.AnswerSSH, hostreport.ReadyNo, hostreport.AnswerCertificate, hostreport.ReadyNo)},
 		Problems:    []string{}}
 	var out strings.Builder
 	if err := WriteHostText(list.All(), &out, report); err != nil {
@@ -543,7 +543,7 @@ func TestHostCryptographyFound(t *testing.T) {
 			{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcpkix-jdk18on", Version: "1.80", Archive: "/opt/app/bcpkix.jar"},
 			{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/app/shop.war", Inside: "WEB-INF/lib/bctls.jar",
 				Capabilities: []string{java.CapabilityBCTLS, java.CapabilityBCTLSHybridFirst}}},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyPartly, SSH: hostreport.ReadyNone, Parts: []hostreport.PQPart{
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyPartly, hostreport.AnswerSSH, hostreport.ReadyNone), Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 3.5.9", Path: "/usr/lib/libcrypto.so.3", PostQuantum: hostreport.ReadyYes, Why: "has ML-KEM"},
 			{Protocol: "TLS", What: "Bouncy Castle TLS 1.87 (bctls)", Path: "/opt/app/shop.war!WEB-INF/lib/bctls.jar", PostQuantum: hostreport.ReadyYes, Why: "offers X25519MLKEM768 first by default"},
 			{Protocol: "TLS", What: "Java 17.0.19", Path: "/usr/lib/jvm/java-17", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
@@ -606,7 +606,7 @@ func TestHostFindingsInTable(t *testing.T) {
 	library := hostreport.Library{Name: "OpenSSL", UpstreamVersion: "1.1.1n", Path: "/usr/lib/libcrypto.so.1.1"}
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{HostName: "web01"},
 		Libraries: []hostreport.Library{library}, Java: []hostreport.Java{java},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyNo, Parts: []hostreport.PQPart{
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyNo), Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "OpenSSL 1.1.1n", Path: library.Path, PostQuantum: hostreport.ReadyNo, Why: "no ML-KEM before OpenSSL 3.5"},
 			{Protocol: "TLS", What: "Java 17.0.19", Path: java.Path, PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"}}},
 		Verdicts: judgedWith([]string{

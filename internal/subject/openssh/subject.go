@@ -117,7 +117,7 @@ func primitiveOf(report *hostreport.Report, path, pq, noPQ string) string {
 		return ""
 	}
 	for _, part := range report.PQReadiness.Parts {
-		if part.Protocol != "SSH" || part.Path != path {
+		if part.Protocol != hostreport.AnswerSSH || part.Path != path {
 			continue
 		}
 		switch part.PostQuantum {

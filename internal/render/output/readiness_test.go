@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
@@ -25,10 +26,11 @@ func readinessReport() *estate.Report {
 			{Name: "ready.example:443", Service: "HTTPS", Answer: estate.Yes, Reasons: []string{"accepts X25519MLKEM768"},
 				HarvestNow: "protected", Proof: "post-quantum", Overall: "PQC safe"},
 		},
-		Machines: []estate.Item{{Name: "box", Service: "Debian 13", Answer: estate.Partly, TLS: estate.No, SSH: estate.Yes,
+		Machines: []estate.Item{{Name: "box", Service: "Debian 13", Answer: estate.Partly,
+			Answers:    hostreport.NewAnswers(hostreport.AnswerTLS, estate.No, hostreport.AnswerSSH, estate.Yes, hostreport.AnswerCertificate, estate.No),
 			HarvestNow: "partly protected", Proof: "not post-quantum", Overall: "not yet",
 			Reasons: []string{"TLS: OpenSSL 1.1.1 too old"}, Serves: []string{"old.example:443"},
-			Certificates: estate.No, CertificateLines: []string{"web.example: RSA 2048 [used by nginx, running]"}}},
+			CertificateLines: []string{"web.example: RSA 2048 [used by nginx, running]"}}},
 		NotScanned: []string{"gone.example port 443: refused"},
 	}
 }
@@ -114,7 +116,7 @@ func TestReadinessHostileNames(t *testing.T) {
 	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code | cell \x1b[2J \r \u009b *bold* _it_ ~~gone~~ &amp; \\"
 	item := estate.Item{Name: hostile, Service: hostile, Answer: estate.No, Reasons: []string{hostile}, RunsOn: hostile, Serves: []string{hostile},
 		HarvestReason: hostile,
-		TPM:           hostile, Certificates: estate.No, CertificateLines: []string{hostile}}
+		TPM:           hostile, Answers: hostreport.NewAnswers(hostreport.AnswerCertificate, estate.No), CertificateLines: []string{hostile}}
 	report := &estate.Report{Source: hostile, Servers: []estate.Item{item}, Machines: []estate.Item{item},
 		Clients: []estate.Item{item}, Images: []estate.Item{item}, NotScanned: []string{hostile}}
 

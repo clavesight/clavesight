@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/judge/estate"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -217,8 +218,8 @@ func writeReadinessMachine(text *document, item estate.Item, answers []subject.M
 	subheading(text, name)
 	harvest, proof, overall := itemAnswers(item)
 	rows := [][]string{{"Harvest now, decrypt later:", harvest}, {"Certificates:", proof}, {"Overall:", overall}}
-	if item.TLS != "" {
-		rows = append(rows, []string{"TLS:", answerText(item.TLS)}, []string{"SSH:", answerText(item.SSH)})
+	if item.AnswerFor(hostreport.AnswerTLS) != "" {
+		rows = append(rows, []string{"TLS:", answerText(item.AnswerFor(hostreport.AnswerTLS))}, []string{"SSH:", answerText(item.AnswerFor(hostreport.AnswerSSH))})
 	}
 	for _, own := range answers { // VPN, data at rest
 		if answer := item.AnswerFor(own.Protocol); answer != "" {

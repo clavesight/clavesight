@@ -63,7 +63,7 @@ func TestJudge(t *testing.T) {
 // TestCountsTowardsSSH checks the client's part is in the machine's SSH
 // answer, which is worked out with the libraries'.
 func TestCountsTowardsSSH(t *testing.T) {
-	if got := readiness.Assess(list.All(), sample()).SSH; got != hostreport.ReadyNo {
+	if got := readiness.Assess(list.All(), sample()).Answer(hostreport.AnswerSSH); got != hostreport.ReadyNo {
 		t.Errorf("SSH answer = %q, want %q", got, hostreport.ReadyNo)
 	}
 }
@@ -76,13 +76,13 @@ func TestServerParts(t *testing.T) {
 		Packages:   []hostreport.Package{{Name: "openssh-server", Version: "1:10.0p1-7"}},
 		SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config"}}}
 	report.PQReadiness = readiness.Assess(list.All(), report)
-	if r := report.PQReadiness; r.SSH != hostreport.ReadyNo {
-		t.Errorf("SSH %s: %+v", r.SSH, r.Parts)
+	if r := report.PQReadiness; r.Answer(hostreport.AnswerSSH) != hostreport.ReadyNo {
+		t.Errorf("SSH %s: %+v", r.Answer(hostreport.AnswerSSH), r.Parts)
 	}
 	report.Packages = nil
 	report.PQReadiness = readiness.Assess(list.All(), report)
-	if r := report.PQReadiness; r.SSH != hostreport.ReadyNone {
-		t.Errorf("without the package: %s", r.SSH)
+	if r := report.PQReadiness; r.Answer(hostreport.AnswerSSH) != hostreport.ReadyNone {
+		t.Errorf("without the package: %s", r.Answer(hostreport.AnswerSSH))
 	}
 }
 

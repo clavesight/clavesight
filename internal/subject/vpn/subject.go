@@ -26,7 +26,7 @@ import (
 const Name = "vpn"
 
 // readinessProtocol is what the machine's summary calls these parts.
-const readinessProtocol = "VPN"
+const readinessProtocol = hostreport.AnswerVPN
 
 // Subject is the VPN settings as a subject. It holds nothing.
 type Subject struct{}
@@ -135,8 +135,8 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 	vpn := report.VPN
 	d.Heading("CONNECTIONS")
 	d.Explain("The VPN connections set up on this machine (strongSwan, Libreswan, WireGuard), and whether each would keep recorded traffic secret from a quantum computer.")
-	if r != nil && r.VPN != "" {
-		d.Table(2, [][]string{{"Post-quantum (VPN):", d.AnswerText(r.VPN)}})
+	if r != nil && r.Answer(readinessProtocol) != "" {
+		d.Table(2, [][]string{{"Post-quantum (VPN):", d.AnswerText(r.Answer(readinessProtocol))}})
 	}
 	for _, c := range vpn.IPsec {
 		d.Subheading(c.Software + " connection " + c.Name)

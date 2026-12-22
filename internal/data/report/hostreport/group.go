@@ -47,7 +47,7 @@ func GroupParts(parts []PQPart) []PartGroup {
 		// The report may come from Windows and be read elsewhere, so both
 		// kinds of slash end a folder. Disks are never merged.
 		file := part.Path[strings.LastIndexAny(part.Path, `/\`)+1:]
-		if part.Protocol == "Disk" {
+		if part.Protocol == AnswerDisk {
 			file = part.Path
 		}
 		k := key{part.Protocol, part.What, strings.ToLower(file), part.PostQuantum, part.Why, part.Use, part.UsedBy, part.In}

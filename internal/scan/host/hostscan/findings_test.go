@@ -101,8 +101,8 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("parts:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if report.PQReadiness.TLS != hostreport.ReadyPartly {
-		t.Errorf("TLS answer %q, want partly", report.PQReadiness.TLS)
+	if report.PQReadiness.Answer(hostreport.AnswerTLS) != hostreport.ReadyPartly {
+		t.Errorf("TLS answer %q, want partly", report.PQReadiness.Answer(hostreport.AnswerTLS))
 	}
 	verdicts := []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.NonCompliant, policy.Recommended}
 	for i, l := range report.JavaLibraries {

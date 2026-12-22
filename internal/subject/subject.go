@@ -319,6 +319,11 @@ type MachineAnswer struct {
 	FromStacks bool
 }
 
+// With is the answer as a machine's readiness holds it, given its value.
+func (a MachineAnswer) With(value string) hostreport.TopicAnswer {
+	return hostreport.TopicAnswer{ID: a.Protocol, Label: a.Label, Answer: value, HarvestNow: a.HarvestNow}
+}
+
 // Host is one section of the machine's host report (hostreport.Report),
 // for example the VPN settings.
 type Host interface {

@@ -25,9 +25,9 @@ func (m madeUp) ReadinessAnswer() subject.MachineAnswer { return m.answer }
 func TestAnswerOfAMadeUpSubject(t *testing.T) {
 	for _, harvestNow := range []bool{true, false} {
 		own := subject.MachineAnswer{Protocol: "Tinc", Label: "Tinc", HarvestNow: harvestNow}
-		readiness := &hostreport.PQReadiness{TLS: hostreport.ReadyYes, SSH: hostreport.ReadyNone,
+		readiness := &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyYes, hostreport.AnswerSSH, hostreport.ReadyNone),
 			Parts: []hostreport.PQPart{{Protocol: "Tinc", What: "tinc network", PostQuantum: hostreport.ReadyNo, Why: "made up"}}}
-		readiness.SetAnswer("Tinc", hostreport.ReadyNo)
+		readiness.Answers.Set(own.With(hostreport.ReadyNo))
 		record := results.Record{Host: &hostreport.Report{PQReadiness: readiness}}
 
 		report := estate.Build(subject.Set{Hosts: []subject.Host{stackanswers.NewTLS(), stackanswers.NewSSH(), madeUp{answer: own}}}, nil, nil, []results.Record{record}, nil, "test")

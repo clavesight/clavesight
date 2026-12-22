@@ -49,13 +49,13 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range report.OpenSSLConfigs {
 		if c.Restriction != "" {
-			parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: "OpenSSL configuration", Path: c.Path,
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: "OpenSSL configuration", Path: c.Path,
 				PostQuantum: hostreport.ReadyNo, Why: c.Restriction + ", for programs that do not set their own. To fix: remove the line" + fix(c.Restriction)})
 		}
 	}
 	for _, c := range report.RunningOpenSSLConfigs {
 		if c.Restriction != "" {
-			parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: rowName(c), Path: c.Path,
+			parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(c), Path: c.Path,
 				PostQuantum: hostreport.ReadyNo, Why: "named by `OPENSSL_CONF`: " + c.Restriction})
 		}
 	}

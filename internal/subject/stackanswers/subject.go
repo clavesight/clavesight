@@ -59,8 +59,8 @@ type SSH struct{ answer }
 
 // NewTLS and NewSSH make the subjects (their Protocol is the one thing in
 // them).
-func NewTLS() TLS { return TLS{answer{"TLS"}} }
-func NewSSH() SSH { return SSH{answer{"SSH"}} }
+func NewTLS() TLS { return TLS{answer{hostreport.AnswerTLS}} }
+func NewSSH() SSH { return SSH{answer{hostreport.AnswerSSH}} }
 
 func (TLS) Name() string { return TLSName }
 func (SSH) Name() string { return SSHName }

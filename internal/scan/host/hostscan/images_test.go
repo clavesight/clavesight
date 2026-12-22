@@ -28,7 +28,7 @@ func TestImageAnswers(t *testing.T) {
 	}, report.ReadinessFacts.Images)
 	answers := map[string]string{}
 	for _, image := range got {
-		answers[image.Name] = image.TLS
+		answers[image.Name] = image.Answers.Of(hostreport.AnswerTLS)
 	}
 	if answers["old"] != hostreport.ReadyNo || answers["updated"] != hostreport.ReadyYes || answers["empty"] != hostreport.ReadyNone {
 		t.Errorf("%v", answers)

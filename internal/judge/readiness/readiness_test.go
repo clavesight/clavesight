@@ -59,8 +59,8 @@ func TestReadinessPolicyBlocks(t *testing.T) {
 	report := redHat(classicalGroups, classicalKex, "3.0.7")
 	report.PQReadiness = Assess(list.All(), report)
 	r := report.PQReadiness
-	if r.TLS != hostreport.ReadyNo || r.SSH != hostreport.ReadyNo {
-		t.Errorf("TLS %s, SSH %s", r.TLS, r.SSH)
+	if r.Answer(hostreport.AnswerTLS) != hostreport.ReadyNo || r.Answer(hostreport.AnswerSSH) != hostreport.ReadyNo {
+		t.Errorf("TLS %s, SSH %s", r.Answer(hostreport.AnswerTLS), r.Answer(hostreport.AnswerSSH))
 	}
 	want := "OpenSSL 3.5.9=no; GnuTLS 3.8.10=no; NSS 3.124.0=no; Java 25.0.5.1=no; OpenSSH server (crypto policy DEFAULT)=no; libssh 0.12.2=no"
 	if got := answers(r); got != want {
@@ -99,8 +99,8 @@ func TestReadinessFIPS(t *testing.T) {
 		r := report.PQReadiness
 		want := "OpenSSL 3.5.9=" + test.openssl + "; GnuTLS 3.8.10=yes; NSS 3.124.0=yes; OpenSSL 4.1.1=yes; Java 25.0.5.1=no; " +
 			"OpenSSH server (crypto policy DEFAULT)=yes; libssh 0.12.2=yes"
-		if got := answers(r); got != want || r.TLS != test.tls || r.SSH != hostreport.ReadyYes {
-			t.Errorf("provider %s:\n got %s (TLS %s, SSH %s)\nwant %s", test.provider, got, r.TLS, r.SSH, want)
+		if got := answers(r); got != want || r.Answer(hostreport.AnswerTLS) != test.tls || r.Answer(hostreport.AnswerSSH) != hostreport.ReadyYes {
+			t.Errorf("provider %s:\n got %s (TLS %s, SSH %s)\nwant %s", test.provider, got, r.Answer(hostreport.AnswerTLS), r.Answer(hostreport.AnswerSSH), want)
 		}
 		if !strings.Contains(r.Parts[0].Why, "FIPS provider "+test.provider) {
 			t.Errorf("why: %q", r.Parts[0].Why)
@@ -131,8 +131,8 @@ func TestReadinessDebian(t *testing.T) {
 	r := report.PQReadiness
 	want := "GnuTLS 3.8.9=no; OpenSSL 1.1.1n (bundled copy)=no; OpenSSL 3.0.16 in node=no; LibreSSL 3.9.2=no; Go program new (go1.25.3)=yes; Go program old (go1.23.1)=no; " +
 		"OpenSSH server 10.0 (package openssh-server)=yes"
-	if got := answers(r); got != want || r.TLS != hostreport.ReadyPartly || r.SSH != hostreport.ReadyYes {
-		t.Errorf("\n got %s (TLS %s, SSH %s)\nwant %s", got, r.TLS, r.SSH, want)
+	if got := answers(r); got != want || r.Answer(hostreport.AnswerTLS) != hostreport.ReadyPartly || r.Answer(hostreport.AnswerSSH) != hostreport.ReadyYes {
+		t.Errorf("\n got %s (TLS %s, SSH %s)\nwant %s", got, r.Answer(hostreport.AnswerTLS), r.Answer(hostreport.AnswerSSH), want)
 	}
 	if r.Parts[0].Why != "built without ML-KEM (no leancrypto or liboqs)" {
 		t.Errorf("why: %q", r.Parts[0].Why)
@@ -149,8 +149,8 @@ func TestReadinessWindows(t *testing.T) {
 	for status, want := range map[string]string{hostreport.StatusEnabled: hostreport.ReadyYes, hostreport.StatusDisabled: hostreport.ReadyNo} {
 		report := &hostreport.Report{SChannel: group(status)}
 		report.PQReadiness = Assess(list.All(), report)
-		if r := report.PQReadiness; r.TLS != want || r.SSH != hostreport.ReadyNone {
-			t.Errorf("%s: TLS %s, SSH %s (%s)", status, r.TLS, r.SSH, answers(r))
+		if r := report.PQReadiness; r.Answer(hostreport.AnswerTLS) != want || r.Answer(hostreport.AnswerSSH) != hostreport.ReadyNone {
+			t.Errorf("%s: TLS %s, SSH %s (%s)", status, r.Answer(hostreport.AnswerTLS), r.Answer(hostreport.AnswerSSH), answers(r))
 		}
 	}
 }
@@ -174,8 +174,8 @@ func TestOverallAndUpstream(t *testing.T) {
 func TestPackageVersionIsLibrarys(t *testing.T) {
 	report := &hostreport.Report{Libraries: []hostreport.Library{{Name: "NSS", FoundBy: "disk search"}}}
 	report.PQReadiness = Assess(list.All(), report)
-	if got := answers(report.PQReadiness); got != "NSS (bundled copy)=unknown" || report.PQReadiness.TLS != hostreport.ReadyUnknown {
-		t.Errorf("%s %s", got, report.PQReadiness.TLS)
+	if got := answers(report.PQReadiness); got != "NSS (bundled copy)=unknown" || report.PQReadiness.Answer(hostreport.AnswerTLS) != hostreport.ReadyUnknown {
+		t.Errorf("%s %s", got, report.PQReadiness.Answer(hostreport.AnswerTLS))
 	}
 }
 

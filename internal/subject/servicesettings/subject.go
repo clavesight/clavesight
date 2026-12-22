@@ -64,7 +64,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !r.Counts() {
 			continue
 		}
-		parts = append(parts, hostreport.PQPart{Protocol: "TLS", What: rowName(r.Setting), Path: r.Setting.File,
+		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: rowName(r.Setting), Path: r.Setting.File,
 			PostQuantum: hostreport.ReadyNo, Why: settingWhere(r.Setting) + " " + r.Why + ". To fix: " + r.Fix})
 	}
 	return subject.Settings(parts)

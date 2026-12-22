@@ -149,7 +149,7 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 		if !g.UsesTLS {
 			continue
 		}
-		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path, OtherNames: len(g.OtherPaths)}, File: g.Path}
+		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path, OtherNames: len(g.OtherPaths)}, File: g.Path}
 		// Settings in the environment of the running program replace its
 		// defaults, so the words say where the answer comes from.
 		runs := len(g.RunningGODEBUG) > 0

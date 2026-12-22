@@ -68,7 +68,7 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 
 // part judges Windows' SChannel by its TLS groups.
 func part(s *hostreport.SChannel) hostreport.PQPart {
-	part := hostreport.PQPart{Protocol: "TLS", What: "Windows SChannel (build " + strconv.Itoa(s.WindowsBuild) + ")",
+	part := hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: "Windows SChannel (build " + strconv.Itoa(s.WindowsBuild) + ")",
 		PostQuantum: hostreport.ReadyNo, Why: "SChannel's group list has no ML-KEM group"}
 	for _, g := range s.Groups {
 		mlkem := false

@@ -35,7 +35,7 @@ func TestReadinessVPNSoftware(t *testing.T) {
 	}
 	for _, test := range tests {
 		report := &hostreport.Report{FIPSMode: scalar.No, VPNSoftware: test.software, VPN: test.vpn}
-		if got := Assess(list.All(), report).VPN; got != test.want {
+		if got := Assess(list.All(), report).Answer(hostreport.AnswerVPN); got != test.want {
 			t.Errorf("%s: VPN %q, want %q", test.name, got, test.want)
 		}
 	}

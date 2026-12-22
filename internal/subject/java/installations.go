@@ -252,7 +252,7 @@ func (InstallationFinder) StackKind() string { return hostreport.KindRuntime }
 func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, j := range report.Java {
-		part := hostreport.PQPart{Protocol: "TLS", What: hostreport.VersionText("Java", j.Version), Path: j.Path}
+		part := hostreport.PQPart{Protocol: hostreport.AnswerTLS, What: hostreport.VersionText("Java", j.Version), Path: j.Path}
 		switch {
 		case slices.Contains(j.Capabilities, CapabilityTLSMLKEM):
 			part.Ready("TLS offers X25519MLKEM768")
@@ -419,7 +419,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 	plain := map[string]string{} // the answer alone ("yes"), for sorting
 	if readiness != nil {
 		for _, part := range readiness.Parts {
-			if part.Protocol == "TLS" {
+			if part.Protocol == hostreport.AnswerTLS {
 				answers[part.Path] = withNote(d.AnswerText(part.PostQuantum), part.Why)
 				plain[part.Path] = part.PostQuantum
 			}

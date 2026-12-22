@@ -1173,7 +1173,7 @@ func TestReadinessAndProvides(t *testing.T) {
 		Java: []hostreport.Java{{Path: "/opt/jdk-27", Version: "27.0.1.1", Capabilities: []string{"TLS 1.3", "ML-KEM in TLS"}, Primitives: []string{}}},
 		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true, Primitives: []string{"Go-TLS-ML-KEM"},
 			Capabilities: []string{}, CryptoModules: []string{}}},
-		PQReadiness: &hostreport.PQReadiness{TLS: hostreport.ReadyPartly, SSH: hostreport.ReadyYes, Parts: []hostreport.PQPart{
+		PQReadiness: &hostreport.PQReadiness{Answers: hostreport.NewAnswers(hostreport.AnswerTLS, hostreport.ReadyPartly, hostreport.AnswerSSH, hostreport.ReadyYes), Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "GnuTLS 3.8.9", Path: "/opt/old/libgnutls.so.30", PostQuantum: "no", Why: "built without ML-KEM"}}},
 	}
 	bom := BuildHost(list.All(), report)

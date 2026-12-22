@@ -22,7 +22,7 @@ const Name = "disk"
 
 // readinessProtocol is what the machine's summary calls these parts, and
 // the name its "data at rest" answer is set under.
-const readinessProtocol = "Disk"
+const readinessProtocol = hostreport.AnswerDisk
 
 // Subject is the disk encryption as a subject. It holds nothing.
 type Subject struct{}
@@ -104,8 +104,8 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 	d.Heading("DISK ENCRYPTION")
 	d.Explain("Encrypted disks, and whether the way each is unlocked would stand up to a quantum computer.")
 	rows := [][]string{}
-	if r != nil && r.DataAtRest != "" {
-		rows = append(rows, []string{"Post-quantum (disk unlock):", d.AnswerText(r.DataAtRest)})
+	if r != nil && r.Answer(readinessProtocol) != "" {
+		rows = append(rows, []string{"Post-quantum (disk unlock):", d.AnswerText(r.Answer(readinessProtocol))})
 	}
 	if disks.NotChecked != "" {
 		d.Table(2, append(rows, []string{"Not checked:", disks.NotChecked}))

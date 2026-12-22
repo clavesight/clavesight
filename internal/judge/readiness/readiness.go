@@ -43,7 +43,7 @@ func reportParts(parts []subject.StackPart) []hostreport.PQPart {
 
 // Assess works out the readiness summary from a report.
 func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadiness {
-	r := &hostreport.PQReadiness{}
+	r := &hostreport.PQReadiness{Answers: hostreport.Answers{}}
 	// The entries' own answers first, as the parts below repeat them.
 	for _, s := range subjects.Hosts {
 		if answering, ok := s.(subject.Answering); ok {
@@ -83,7 +83,7 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 	// of the subjects below.
 	for _, answer := range subjects.HarvestNowAnswers() {
 		if answer.FromStacks {
-			r.SetAnswer(answer.Protocol, Overall(r.Parts, answer.Protocol, complete))
+			r.Answers.Set(answer.With(Overall(r.Parts, answer.Protocol, complete)))
 		}
 	}
 	// The subjects that give parts of their own (disk encryption) or with
@@ -96,7 +96,7 @@ func Assess(subjects subject.Set, report *hostreport.Report) *hostreport.PQReadi
 		}
 		if answer := s.ReadinessAnswer(); answer.Protocol != "" && !answer.FromStacks {
 			if value := Overall(r.Parts, answer.Protocol, complete); s.Present(report) || value != hostreport.ReadyNone {
-				r.SetAnswer(answer.Protocol, value)
+				r.Answers.Set(answer.With(value))
 			}
 		}
 	}
@@ -148,7 +148,7 @@ func ImageAnswers(parts []hostreport.PQPart, images []hostreport.ContainerImage)
 			continue
 		}
 		result = append(result, hostreport.ImageReadiness{Name: image.Name, Parts: own,
-			TLS: Overall(own, "TLS", false), SSH: Overall(own, "SSH", false)})
+			Answers: hostreport.NewAnswers(hostreport.AnswerTLS, Overall(own, hostreport.AnswerTLS, false), hostreport.AnswerSSH, Overall(own, hostreport.AnswerSSH, false))})
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result
