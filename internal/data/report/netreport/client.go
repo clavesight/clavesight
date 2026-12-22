@@ -22,10 +22,16 @@ import (
 type Client struct {
 	// Mode is always "client", so JSON readers can tell these reports
 	// from server scans.
-	Mode               string                  `json:"mode"`
-	ListeningOn        string                  `json:"listening_on"`
-	Client             ClientAddress           `json:"client"`
-	Protocol           string                  `json:"protocol,omitempty"`
+	Mode        string        `json:"mode"`
+	ListeningOn string        `json:"listening_on"`
+	Client      ClientAddress `json:"client"`
+	Protocol    string        `json:"protocol,omitempty"`
+
+	// Introduced is how the client introduced itself, in its own words (an
+	// SSH client's banner), where its protocol has it do so. It tells
+	// apart two programs at one address. The protocol's subject sets it.
+	Introduced string `json:"introduced,omitempty"`
+
 	StartTLS           string                  `json:"starttls,omitempty"`
 	ProtocolDetection  string                  `json:"protocol_detection"`
 	ConnectedAt        time.Time               `json:"connected_at"`

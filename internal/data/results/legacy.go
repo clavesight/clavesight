@@ -27,6 +27,9 @@ func convert(record *Record, line []byte) {
 		}
 		convertServer(record.Server)
 	}
+	if client := record.Client; client != nil && client.Introduced == "" && client.SSH != nil {
+		client.Introduced = client.SSH.ClientBanner
+	}
 	if record.Host != nil {
 		var saved struct {
 			Host legacyHost `json:"host_report"`
@@ -46,11 +49,13 @@ type legacyServer struct {
 	TLSStrict *tlsreport.Report `json:"tls_strict"`
 }
 
-// convertServer says how a server was reached, for a record that does not.
+// convertServer says how a server was reached and the name it was asked for,
+// for a record that does not.
 // TLS inside OpenVPN is the one protocol that can be over either, and those
 // records named UDP only in the service's name.
 func convertServer(server *netreport.Server) {
 	for ; server != nil; server = server.RedirectScan {
+		server.NoteName()
 		if server.Target.Transport == "" {
 			server.Target.Transport = server.Transport()
 			if strings.HasPrefix(server.Service, "OpenVPN over UDP") {

@@ -186,12 +186,14 @@ host: The host name or address, as you typed it.
 port: The port.
 ip_address: The address connected to.
 transport: What the protocol was carried over; absent in results from older releases. {tcp|udp}
+name: The name the server was asked for (in TLS, the server name sent), where that is not the host.
 
 == netreport.Client: A client seen in listening mode.
 mode: Always "client". {client}
 listening_on: The address and port Clavesight listened on.
 client: The client's address.
 protocol: The protocol the client spoke. {tls|quic|dtls|ssh|ike}
+introduced: How the client introduced itself, in its own words: an SSH client's banner. Absent for protocols without one.
 starttls: For a client that started in plain text, the protocol it used to ask for TLS. {smtp|imap|pop3|ftp|ldap|rdp|postgres|mysql|mssql|xmpp|xmpp-server|nntp|managesieve|irc|lmtp|openvpn}
 protocol_detection: A sentence saying how Clavesight recognised the protocol.
 connected_at: When the client connected.

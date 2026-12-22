@@ -190,7 +190,7 @@ func TestScanThroughSTARTTLS(t *testing.T) {
 	}()
 
 	host, port, _ := net.SplitHostPort(listener.Addr().String())
-	report, err := Scan(Options{Host: host, Port: port, Timeout: 2 * time.Second})
+	report, err := Scan(Options{Host: host, Port: port, ServerName: "mail.example", Timeout: 2 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,6 +200,9 @@ func TestScanThroughSTARTTLS(t *testing.T) {
 	}
 	if len(report.TLS.Problems) != 0 {
 		t.Errorf("unexpected problems: %v", report.TLS.Problems)
+	}
+	if report.Target.Name != "mail.example" {
+		t.Errorf("the name asked for: %q", report.Target.Name)
 	}
 	supported := map[string]bool{}
 	for _, version := range report.TLS.ProtocolVersions {

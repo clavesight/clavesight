@@ -134,7 +134,7 @@ func TestServeDetectsEachClient(t *testing.T) {
 	if r.Protocol != subject.ProtocolSSH || r.SSH == nil || !strings.Contains(r.ProtocolDetection, "sent nothing") {
 		t.Fatalf("client 3: %+v", r)
 	}
-	if r.SSH.ClientBanner != "SSH-2.0-PatientClient" || len(r.SSH.KeyExchange) != 1 || r.SSH.KeyExchange[0].Name != "mlkem768x25519-sha256" {
+	if r.SSH.ClientBanner != "SSH-2.0-PatientClient" || r.Introduced != r.SSH.ClientBanner || len(r.SSH.KeyExchange) != 1 || r.SSH.KeyExchange[0].Name != "mlkem768x25519-sha256" {
 		t.Errorf("client 3: %+v", r.SSH)
 	}
 

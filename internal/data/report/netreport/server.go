@@ -1,6 +1,7 @@
 package netreport
 
 import (
+	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
@@ -75,6 +76,12 @@ type Target struct {
 	// Transport is what the protocol was carried over, TransportTCP or
 	// TransportUDP. Read it with Server.Transport.
 	Transport string `json:"transport,omitempty"`
+
+	// Name is the name the server was asked for, where that is not the
+	// host: one address can hold many sites, each a server of its own. A
+	// subject whose protocol asks for something by name (a database, say)
+	// sets it; NoteName does for TLS.
+	Name string `json:"name,omitempty"`
 }
 
 // The values of Target.Transport.
@@ -82,6 +89,16 @@ const (
 	TransportTCP = "tcp"
 	TransportUDP = "udp"
 )
+
+// NoteName sets the target's name from the server name sent in TLS, if it is
+// not set already and is not just the host again.
+func (s *Server) NoteName() {
+	for _, tls := range []*tlsreport.Report{s.TLS, s.MSSQLStrict} {
+		if s.Target.Name == "" && tls != nil && !strings.EqualFold(tls.ServerNameSent, s.Target.Host) {
+			s.Target.Name = tls.ServerNameSent
+		}
+	}
+}
 
 // Transport says whether the server was scanned over TCP or UDP: as
 // recorded, or if it was not, as the protocol tells.

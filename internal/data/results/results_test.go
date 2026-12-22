@@ -38,7 +38,7 @@ func TestAppendAndRead(t *testing.T) {
 	file.Close()
 	Append(path, NewErrorRecord("b.example", "22", errors.New("connection refused"), laptop, ""))
 	Append(path, NewClientRecord(&netreport.Client{Client: netreport.ClientAddress{IPAddress: "192.0.2.9"}, Protocol: "ssh",
-		SSH: &sshreport.ClientReport{ClientBanner: "SSH-2.0-OpenSSH_10.0"}}, laptop, "leeds"))
+		Introduced: "SSH-2.0-OpenSSH_10.0", SSH: &sshreport.ClientReport{ClientBanner: "SSH-2.0-OpenSSH_10.0"}}, laptop, "leeds"))
 
 	records, warnings, err := Read(path)
 	if err != nil {
@@ -64,6 +64,7 @@ func TestLatest(t *testing.T) {
 
 	sniReport := server("192.0.2.1", "443", "with SNI")
 	sniReport.TLS.ServerNameSent = "www.example"
+	sniReport.NoteName() // as a scan does
 
 	records := []Record{
 		record(NewServerRecord(server("a.example", "443", "old"), laptop, ""), 0),
@@ -444,8 +445,11 @@ func TestTransport(t *testing.T) {
 	for _, udp := range []Record{
 		server("tls", "OpenVPN over UDP (TLS control channel)", "udp"),
 	} {
-		if key := ServerKey(udp); key != web+"/udp" {
-			t.Errorf("key %q, want %q", key, web+"/udp")
+		if key := ServerKey(udp); key != web+"/udp/tls" {
+			t.Errorf("key %q, want %q", key, web+"/udp/tls")
+		}
+		if key, want := ServerKey(server("ike", "IKE", "")), web+"/udp/ike"; key != want {
+			t.Errorf("key %q, want %q", key, want) // UDP, though the record does not say
 		}
 		if label := ServerLabel(udp); label != "vpn.example.com:443 over UDP" {
 			t.Errorf("label %q", label)
@@ -458,10 +462,6 @@ func TestTransport(t *testing.T) {
 		if key := ServerKey(tcp); key != web {
 			t.Errorf("key %q, want %q", key, web)
 		}
-	}
-	// IKE is always UDP, so its key is what it was.
-	if key := ServerKey(server("ike", "IKE", "udp")); key != web {
-		t.Errorf("IKE key %q, want %q", key, web)
 	}
 }
 

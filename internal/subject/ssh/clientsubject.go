@@ -44,6 +44,7 @@ func (ClientSubject) SilentReason() string {
 // ReadClient reads what the client offers (client.go).
 func (ClientSubject) ReadClient(report *netreport.Client, in *bufio.Reader, out io.Writer) {
 	report.SSH = ScanClient(in, out)
+	report.Introduced = report.SSH.ClientBanner
 }
 
 func (ClientSubject) Present(report *netreport.Client) bool { return report.SSH != nil }

@@ -130,3 +130,22 @@ func TestEarlierStrictSQLServer(t *testing.T) {
 		t.Errorf("the strict report: %+v", server.MSSQLStrict)
 	}
 }
+
+// TestEarlierIdentityIsRead: up to format 3 the name a server was asked for
+// and an SSH client's introduction were only inside the protocol's own
+// report. The keys must come out as they did then, or a rescan would sit
+// beside the old result instead of replacing it.
+func TestEarlierIdentityIsRead(t *testing.T) {
+	for line, want := range map[string]string{
+		`{"record":"server","server_report":{"target":{"host":"192.0.2.10","port":443},"protocol":"tls","tls":{"server_name_sent":"WWW.example.com"}}}`:      "192.0.2.10:443:www.example.com",
+		`{"record":"server","server_report":{"target":{"host":"www.example.com","port":443},"protocol":"tls","tls":{"server_name_sent":"www.example.com"}}}`: "www.example.com:443",
+	} {
+		if key := ServerKey(readLine(t, line)); key != want {
+			t.Errorf("key %q, want %q", key, want)
+		}
+	}
+	client := readLine(t, `{"record":"client","client_report":{"listening_on":":22","client":{"ip_address":"192.0.2.9","port":5},"protocol":"ssh","ssh":{"client_banner":"SSH-2.0-PuTTY"}}}`)
+	if key := ClientKey(client); !strings.HasPrefix(key, "192.0.2.9>:22:ssh:SSH-2.0-PuTTY|") {
+		t.Errorf("client key %q", key)
+	}
+}

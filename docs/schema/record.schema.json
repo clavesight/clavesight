@@ -5853,6 +5853,10 @@
           ],
           "description": "The client's IKE offer."
         },
+        "introduced": {
+          "description": "How the client introduced itself, in its own words: an SSH client's banner. Absent for protocols without one.",
+          "type": "string"
+        },
         "listening_on": {
           "description": "The address and port Clavesight listened on.",
           "type": "string"
@@ -6193,6 +6197,10 @@
         },
         "ip_address": {
           "description": "The address connected to.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name the server was asked for (in TLS, the server name sent), where that is not the host.",
           "type": "string"
         },
         "port": {

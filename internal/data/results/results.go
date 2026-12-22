@@ -534,32 +534,26 @@ func BySite(records []Record, site string) []Record {
 // ServerKey identifies a server, for example:
 //
 //	www.example.com:443                    an ordinary server
-//	192.0.2.10:443:www.example.com         the TLS server name sent was not the host
+//	192.0.2.10:443:www.example.com         asked for by a name that is not the host
+//	www.example.com:443/udp/quic           a service over UDP
 //	10.0.0.5:443|site=london               scanned with --site london
 //	localhost:443|machine=3f2a9c0d41b7e865 a local target, which depends on the machine
 func ServerKey(record Record) string {
 	report := record.Server
 	key := strings.ToLower(report.Target.Host) + ":" + report.Target.Port.String()
-	if report.TLS != nil && report.TLS.ServerNameSent != "" && !strings.EqualFold(report.TLS.ServerNameSent, report.Target.Host) {
-		key += ":" + strings.ToLower(report.TLS.ServerNameSent)
+	if report.Target.Name != "" {
+		key += ":" + strings.ToLower(report.Target.Name)
 	}
-	// QUIC (UDP) and TLS (TCP) on one port are two different services.
-	if report.Protocol == netreport.ProtocolQUIC {
-		key += "/quic"
-	}
-	if report.Protocol == netreport.ProtocolDTLS {
-		key += "/dtls"
-	}
-	// So are OpenVPN over UDP and a TLS server on the same TCP port. (IKE
-	// runs over UDP only, so its key needs nothing added.)
-	if report.Protocol == netreport.ProtocolTLS && report.Transport() == netreport.TransportUDP {
-		key += "/udp"
+	// What answers over UDP is another service than what answers over TCP
+	// on a port of the same number.
+	if report.Transport() == netreport.TransportUDP {
+		key += "/udp/" + report.Protocol
 	}
 	return key + placeKey(needsMachine(report.Target.Host, record), record)
 }
 
 // ClientKey identifies a client: its IP address, the address it connected
-// to, its protocol, for SSH its banner, then the site and the machine. The
+// to, its protocol, how it introduced itself, then the site and the machine. The
 // machine is always included, because a listener belongs to the machine
 // it runs on: ":8443" on two machines is two different places.
 func ClientKey(record Record) string {
@@ -568,8 +562,8 @@ func ClientKey(record Record) string {
 	if report.StartTLS != "" {
 		key += "+" + report.StartTLS
 	}
-	if report.SSH != nil && report.SSH.ClientBanner != "" {
-		key += ":" + report.SSH.ClientBanner
+	if report.Introduced != "" {
+		key += ":" + report.Introduced
 	}
 	return key + placeKey(true, record)
 }
@@ -637,8 +631,8 @@ func ServerLabel(record Record) string {
 	if strings.Contains(report.Target.Host, ":") {
 		label = "[" + report.Target.Host + "]:" + report.Target.Port.String()
 	}
-	if report.TLS != nil && report.TLS.ServerNameSent != "" && !strings.EqualFold(report.TLS.ServerNameSent, report.Target.Host) {
-		label += " (" + report.TLS.ServerNameSent + ")"
+	if report.Target.Name != "" {
+		label += " (" + report.Target.Name + ")"
 	}
 	if report.Protocol == netreport.ProtocolQUIC {
 		label += " over QUIC"

@@ -184,6 +184,7 @@ func Scan(options Options) (*netreport.Server, error) {
 	}
 	// A protocol that can use either (OpenVPN) has said which already.
 	report.Target.Transport = report.Transport()
+	report.NoteName()
 	report.Coverage = serverCoverage(report, options) // coverage.go
 
 	report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
