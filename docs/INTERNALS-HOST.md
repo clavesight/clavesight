@@ -66,7 +66,9 @@ finds:
   ML-KEM depends on which crypto provider it was built with;
 - **Go programs**, from the build information every Go program carries: the
   Go version, whether it uses TLS, and any settings that undo Go's
-  post-quantum defaults;
+  post-quantum defaults, and, on Linux as root, the `GODEBUG` setting in the
+  environment of a running copy, which replaces them (only that setting is
+  kept, and only for Go programs);
 - **Java installations** and **cryptography libraries inside Java archives**
   (Bouncy Castle and others, including archives inside archives, with a limit
   on how much is unpacked from each archive on disk). Bouncy

@@ -150,11 +150,22 @@ func (Finder) Stacks(report *hostreport.Report) []subject.StackPart {
 			continue
 		}
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: "TLS", What: "Go program " + filepath.Base(g.Path) + " (" + g.GoVersion + ")", Path: g.Path, OtherNames: len(g.OtherPaths)}, File: g.Path}
+		// Settings in the environment of the running program replace its
+		// defaults, so the words say where the answer comes from.
+		runs := len(g.RunningGODEBUG) > 0
 		switch {
+		case slices.Contains(g.Primitives, mlkemPrimitive) && runs:
+			part.Ready("offers X25519MLKEM768 when run (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + ")")
 		case slices.Contains(g.Primitives, mlkemPrimitive):
 			part.Ready("offers X25519MLKEM768 by default")
 		case slices.Contains(g.Primitives, kyberPrimitive):
 			part.NotReady("offers only the pre-standard Kyber draft")
+		case runs:
+			if _, bySettings := noPostQuantum(g.GoVersion); bySettings {
+				part.NotReadyBySettings("ML-KEM switched off when run (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + ")")
+			} else {
+				part.NotReady("offers no post-quantum key exchange (GODEBUG " + strings.Join(g.RunningGODEBUG, " or ") + " when run)")
+			}
 		default:
 			if reason, bySettings := noPostQuantum(g.GoVersion); bySettings {
 				part.NotReadyBySettings(reason)
@@ -224,6 +235,9 @@ func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 		}
 		if g.DefaultGODEBUG != "" {
 			properties = append(properties, subject.Property{Name: "clavesight:default-godebug", Value: g.DefaultGODEBUG})
+		}
+		for _, setting := range g.RunningGODEBUG {
+			properties = append(properties, subject.Property{Name: "clavesight:running-godebug", Value: setting})
 		}
 		for _, module := range g.CryptoModules {
 			properties = append(properties, subject.Property{Name: "clavesight:crypto-module", Value: module})

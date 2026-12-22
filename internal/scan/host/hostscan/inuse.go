@@ -30,6 +30,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/goprog"
 )
 
 // collectRunning reads the running programs. It returns nil if they could
@@ -145,6 +146,8 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		}
 	}
 
+	markGoSettings(report, result.Processes, same)
+
 	paths := []string{}
 	for path := range replaced {
 		paths = append(paths, path)
@@ -184,6 +187,25 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 			report.ReadinessFacts.Files = append(report.ReadinessFacts.Files,
 				hostreport.FileUse{Path: file.path, Programs: total.Programs(), Ports: total.Ports(), UDPPorts: total.UDPPorts(), ProgramPorts: total.ByProgram()})
 		}
+	}
+}
+
+// markGoSettings gives each Go program the GODEBUG settings its running copies
+// have (running.Process.GODEBUG), so that it is judged by what it does when
+// run. A copy with no setting counts too, as it behaves as the file says.
+func markGoSettings(report *hostreport.Report, processes []running.Process, same func(string) string) {
+	byProgram := map[string][]string{}
+	for _, process := range processes {
+		path := same(process.Program)
+		byProgram[path] = append(byProgram[path], process.GODEBUG)
+	}
+	for i := range report.GoPrograms {
+		g := &report.GoPrograms[i]
+		var environments []string
+		for _, path := range append([]string{g.Path}, g.OtherPaths...) {
+			environments = append(environments, byProgram[same(path)]...)
+		}
+		goprog.ApplyRunning(g, environments)
 	}
 }
 
