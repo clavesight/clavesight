@@ -6,9 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -21,14 +25,14 @@ func TestSavedAnswersAreWorkedOutAgain(t *testing.T) {
 	report := &hostreport.Report{
 		FIPSMode:       scalar.No,
 		ReadinessFacts: &hostreport.ReadinessFacts{},
-		Packages:       []hostreport.Package{{Name: "libreswan", Version: "5.4.1-1.el10"}},
-		Certificates:   []hostreport.MachineCertificate{{Subject: "CN=a", SelfSigned: true}},
-		VPN: &hostreport.VPNSettings{
-			IPsec: []hostreport.IPsecConnection{
+		Packages:       []softwarereport.Package{{Name: "libreswan", Version: "5.4.1-1.el10"}},
+		Certificates:   []certreport.MachineCertificate{{Subject: "CN=a", SelfSigned: true}},
+		VPN: &vpnreport.Settings{
+			IPsec: []vpnreport.IPsecConnection{
 				{Software: "strongSwan", Name: "a", IKEVersion: "IKEv2", ESPProposals: []string{}, KeyExchange: []ikereport.AlgorithmReport{}, Proposals: "aes256gcm16-prfsha384-mlkem768!"},
 				{Software: "Libreswan", Name: "b", IKEVersion: "IKEv2", ESPProposals: []string{}, KeyExchange: []ikereport.AlgorithmReport{}, Proposals: "aes256-sha2;dh19+mlkem768"},
 			},
-			WireGuard: []hostreport.WireGuardTunnel{{Name: "wg0", KeyExchange: []hostreport.Algorithm{}, Peers: 2, PeersWithPresharedKey: 1}, {Name: "wg1", KeyExchange: []hostreport.Algorithm{}}},
+			WireGuard: []vpnreport.WireGuardTunnel{{Name: "wg0", KeyExchange: []settingreport.Algorithm{}, Peers: 2, PeersWithPresharedKey: 1}, {Name: "wg1", KeyExchange: []settingreport.Algorithm{}}},
 		},
 	}
 	report.PQReadiness = readiness.Assess(list.All(), report)
@@ -70,19 +74,11 @@ func TestSavedAnswersAreWorkedOutAgain(t *testing.T) {
 }
 
 // A field that looks like an answer must either be left out of records
-// (`json:"-"`), and be listed here as such, or be something only the
-// scanned machine could say.
+// (`json:"-"`), or be something only the scanned machine could say, and be
+// listed here as such.
 func TestNoNewAnswerFields(t *testing.T) {
-	allowed := map[string]bool{
-		// Left out of records.
-		"MachineCertificate.PostQuantum": true, "MachineCertificate.Why": true,
-		"IPsecConnection.PostQuantum": true, "IPsecConnection.Why": true,
-		"WireGuardTunnel.PostQuantum": true, "WireGuardTunnel.Why": true,
-		"PQPart.PostQuantum": true, "PQPart.Why": true, // inside pq_readiness
-		// Facts.
-		"SSHClientOverride.PostQuantum": true, // the setting names a post-quantum exchange
-		"DotNetProgram.Why":             true, // what the program's own files say
-	}
+	// Those in records are facts: what the program's own files say.
+	allowed := map[string]bool{"dotnetreport.Program.Why": true}
 	seen := map[reflect.Type]bool{}
 	var walk func(reflect.Type)
 	walk = func(t_ reflect.Type) {
@@ -100,8 +96,8 @@ func TestNoNewAnswerFields(t *testing.T) {
 				if !field.IsExported() || name == "-" {
 					continue
 				}
-				if (name == "post_quantum" || name == "why") && !allowed[t_.Name()+"."+field.Name] {
-					t.Errorf("%s.%s looks like an answer: records hold facts only", t_.Name(), field.Name)
+				if (name == "post_quantum" || name == "why") && !allowed[t_.String()+"."+field.Name] {
+					t.Errorf("%s.%s looks like an answer: records hold facts only", t_, field.Name)
 				}
 				walk(field.Type)
 			}

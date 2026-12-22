@@ -13,8 +13,11 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -83,8 +86,8 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 }
 
 // reportProgram turns a Go program into the report's form.
-func reportProgram(p Program) hostreport.GoProgram {
-	return hostreport.GoProgram{
+func reportProgram(p Program) goreport.Program {
+	return goreport.Program{
 		Path: p.Path, GoVersion: p.GoVersion, MainModule: p.MainModule, Version: p.Version,
 		UsesTLS: p.UsesTLS, DefaultGODEBUG: p.DefaultGODEBUG, CryptoModules: p.CryptoModules,
 		FIPSModule: p.FIPSModule, BoringCrypto: p.BoringCrypto,
@@ -101,7 +104,7 @@ func (Finder) Files(report *hostreport.Report) []string {
 
 func (Finder) Paths(report *hostreport.Report) []string { return Finder{}.Files(report) }
 
-func (Finder) SetPackage(report *hostreport.Report, path string, p *hostreport.Package) {
+func (Finder) SetPackage(report *hostreport.Report, path string, p *softwarereport.Package) {
 	for i := range report.GoPrograms {
 		if report.GoPrograms[i].Path == path {
 			report.GoPrograms[i].Package = p
@@ -114,10 +117,10 @@ func (Finder) SetPackage(report *hostreport.Report, path string, p *hostreport.P
 func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.GoPrograms {
 		g := &report.GoPrograms[i]
-		where := hostreport.GoItem(*g)
+		where := goreport.ProgramItem(*g)
 		if len(g.Primitives) > 0 {
 			verdict := c.Classify(subject.ProtocolHost, "Go", g.Primitives)
-			f.Judge(hostreport.PartGoProgram, g.Path, verdict)
+			f.Judge(goreport.PartGoProgram, g.Path, verdict)
 			f.NoteItem(where, verdict)
 		}
 		for k := range g.Checks {
@@ -126,7 +129,7 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 				continue
 			}
 			verdict := c.Classify(subject.ProtocolHost, check.Name, check.Primitives)
-			f.Judge(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name), verdict)
+			f.Judge(goreport.PartGoCheck, settingreport.CheckItem(g.Path, check.Name), verdict)
 			f.NoteAbout(where, "allows "+check.Name+" ("+check.Setting+")", verdict)
 		}
 	}
@@ -187,11 +190,11 @@ func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subje
 	for _, g := range report.GoPrograms {
 		also := []string{}
 		for _, check := range g.Checks {
-			if check.Status == "allowed" && v.Of(hostreport.PartGoCheck, hostreport.CheckItem(g.Path, check.Name)).Classification == nonCompliant {
+			if check.Status == "allowed" && v.Of(goreport.PartGoCheck, settingreport.CheckItem(g.Path, check.Name)).Classification == nonCompliant {
 				also = append(also, check.Name)
 			}
 		}
-		cells[g.Path] = d.PolicyColumn(v.Of(hostreport.PartGoProgram, g.Path), also)
+		cells[g.Path] = d.PolicyColumn(v.Of(goreport.PartGoProgram, g.Path), also)
 	}
 	return cells
 }
@@ -209,14 +212,14 @@ func (Finder) findingsShown(report *hostreport.Report) []string {
 	}
 	for _, g := range report.GoPrograms {
 		if g.UsesTLS {
-			items = append(items, hostreport.GoItem(g))
+			items = append(items, goreport.ProgramItem(g))
 		}
 	}
 	return items
 }
 
 // ref is the program's reference in the CBOM.
-func ref(g hostreport.GoProgram) string { return "go:" + g.Path + "@" + g.GoVersion }
+func ref(g goreport.Program) string { return "go:" + g.Path + "@" + g.GoVersion }
 
 // AddToCBOM adds a component of type "application" for each program.
 func (Finder) AddToCBOM(report *hostreport.Report, b subject.CBOM) {

@@ -14,6 +14,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
@@ -98,24 +100,24 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 		server := &report.SSHServers[i]
 		if primitive := primitiveOf(report, server.Path, catalogue.SSHServerPQ, catalogue.SSHServerNoPQ); primitive != "" {
 			verdict := c.Classify(subject.ProtocolHost, "OpenSSH server", []string{primitive})
-			f.Judge(hostreport.PartOpenSSHServer, server.Path, verdict)
-			f.NoteItem(hostreport.OpenSSHServerItem(*server), verdict)
+			f.Judge(opensshreport.PartOpenSSHServer, server.Path, verdict)
+			f.NoteItem(opensshreport.ServerItem(*server), verdict)
 		}
 	}
 	for _, server := range report.SSHServers {
 		for i := range server.KeyExchange {
 			algorithm := &server.KeyExchange[i]
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.Judge(hostreport.PartSSHDKex, algorithm.Name, verdict)
+			f.Judge(opensshreport.PartSSHDKex, algorithm.Name, verdict)
 			f.Note(server.KexSetIn+" allows SSH server key exchange", algorithm.Name, verdict)
 		}
 		for i := range server.HostKeyAlgorithms {
 			algorithm := &server.HostKeyAlgorithms[i]
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, algorithm.Name, algorithm.Primitives)
-			f.Judge(hostreport.PartSSHDHostAlgo, algorithm.Name, verdict)
+			f.Judge(opensshreport.PartSSHDHostAlgo, algorithm.Name, verdict)
 			f.Note(server.HostKeyAlgorithmsSetIn+" allows SSH server host key algorithm", algorithm.Name, verdict)
 		}
-		judgeSymmetric(c, f, "SSH server", cipherUse(c, server.MACsSetting, server.Unreadable, server.MACs), server.CiphersSetIn, hostreport.PartSSHDCipher, server.Ciphers, server.MACsSetIn, hostreport.PartSSHDMAC, server.MACs)
+		judgeSymmetric(c, f, "SSH server", cipherUse(c, server.MACsSetting, server.Unreadable, server.MACs), server.CiphersSetIn, opensshreport.PartSSHDCipher, server.Ciphers, server.MACsSetIn, opensshreport.PartSSHDMAC, server.MACs)
 		for i := range server.HostKeys {
 			key := &server.HostKeys[i]
 			if key.Type == "" {
@@ -126,7 +128,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 				name += " " + strconv.Itoa(int(key.Bits))
 			}
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, name, key.Algorithm.Primitives)
-			f.Judge(hostreport.PartSSHDHostKey, key.Path, verdict)
+			f.Judge(opensshreport.PartSSHDHostKey, key.Path, verdict)
 			f.Note("SSH server host key "+key.Path, name, verdict)
 		}
 	}
@@ -141,12 +143,12 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			}
 			key := certinfo.KeyText(cert.KeyKind, int(cert.Bits), cert.Curve)
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseEndEntity, key, cert.Key.Primitives)
-			f.Judge(hostreport.PartHostCertKey, cert.Path, verdict)
+			f.Judge(opensshreport.PartHostCertKey, cert.Path, verdict)
 			f.Note("SSH host certificate "+cert.Path+" key", key, verdict)
 
 			authority := certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), cert.AuthorityCurve)
 			verdict = c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, authority, cert.Authority.Primitives)
-			f.Judge(hostreport.PartHostCertAuthority, cert.Path, verdict)
+			f.Judge(opensshreport.PartHostCertAuthority, cert.Path, verdict)
 			f.Note("SSH host certificate "+cert.Path+" authority key", authority, verdict)
 		}
 	}
@@ -160,7 +162,7 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			}
 			name := certinfo.KeyText(key.Kind, int(key.Bits), key.Curve)
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
-			f.Judge(hostreport.PartUserCA, hostreport.AuthorityItem(key.File, name), verdict)
+			f.Judge(opensshreport.PartUserCA, opensshreport.AuthorityItem(key.File, name), verdict)
 			f.Note("SSH user certificate authority key in "+key.File, name, verdict)
 		}
 		if server.AuthorizedKeys != nil {
@@ -171,10 +173,10 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 
 // judgeSymmetric classifies the ciphers and MACs a setting allows. who is
 // "SSH server" or "SSH client", for the summary line.
-func judgeSymmetric(c subject.Classifier, f subject.Findings, who, use, ciphersSetIn, cipherPart string, ciphers []hostreport.Algorithm, macsSetIn, macPart string, macs []hostreport.Algorithm) {
+func judgeSymmetric(c subject.Classifier, f subject.Findings, who, use, ciphersSetIn, cipherPart string, ciphers []settingreport.Algorithm, macsSetIn, macPart string, macs []settingreport.Algorithm) {
 	for _, list := range []struct {
 		use, setIn, what, part string
-		algorithms             []hostreport.Algorithm
+		algorithms             []settingreport.Algorithm
 	}{
 		{use, ciphersSetIn, "cipher", cipherPart, ciphers},
 		{"", macsSetIn, "MAC", macPart, macs},
@@ -207,12 +209,12 @@ func addToVerdict(verdict, reason string) string {
 // default list or reorders it, the default's hmac-sha1 can be chosen too.
 // A "-" setting removes names from the default, and what is left is not
 // worked out here.
-func cipherUse(c subject.Classifier, setting, unreadable string, macs []hostreport.Algorithm) string {
+func cipherUse(c subject.Classifier, setting, unreadable string, macs []settingreport.Algorithm) string {
 	if unreadable != "" || strings.HasPrefix(setting, "-") {
 		return ""
 	}
 	if setting == "" || strings.HasPrefix(setting, "+") || strings.HasPrefix(setting, "^") {
-		macs = append(slices.Clip(macs), hostreport.Algorithm{Name: weakestDefaultMAC,
+		macs = append(slices.Clip(macs), settingreport.Algorithm{Name: weakestDefaultMAC,
 			Primitives: sshreport.MACPrimitives(weakestDefaultMAC)})
 	}
 	verdicts := []judgement.Verdict{}
@@ -229,7 +231,7 @@ const weakestDefaultMAC = "hmac-sha1"
 // judgeAuthorizedKeys classifies the keys that can log in: each kind, each
 // certificate authority, and of the keys listed by user those that are poor
 // (see isPoorKey), which alone get a verdict and a finding.
-func judgeAuthorizedKeys(a *hostreport.AuthorizedKeys, c subject.Classifier, f subject.HostFindings) {
+func judgeAuthorizedKeys(a *opensshreport.AuthorizedKeys, c subject.Classifier, f subject.HostFindings) {
 	judge := func(use, algorithm string, bits int, curve string) judgement.Verdict {
 		return c.ClassifyAs(subject.ProtocolSSH, use, certinfo.KeyText(algorithm, bits, curve),
 			certinfo.KeyPrimitives(algorithm, bits, curve))
@@ -237,20 +239,20 @@ func judgeAuthorizedKeys(a *hostreport.AuthorizedKeys, c subject.Classifier, f s
 	for i := range a.Kinds {
 		kind := &a.Kinds[i]
 		verdict := judge(subject.UseEndEntity, kind.Algorithm, int(kind.Bits), kind.Curve)
-		f.Judge(hostreport.PartAuthorizedKind, kind.Key, verdict)
+		f.Judge(opensshreport.PartAuthorizedKind, kind.Key, verdict)
 	}
 	for _, k := range a.ByUser() {
 		verdict := judge(subject.UseEndEntity, k.Algorithm, int(k.Bits), k.Curve)
 		if !isPoorKey(verdict) {
 			continue
 		}
-		f.Judge(hostreport.PartPoorAuthorized, k.Key, verdict)
+		f.Judge(opensshreport.PartPoorAuthorized, k.Key, verdict)
 		f.NoteAbout("SSH authorized keys of "+k.User+" in "+k.File, "key "+k.Key, verdict)
 	}
 	for i := range a.Authorities {
 		k := &a.Authorities[i]
 		verdict := judge(subject.UseCertificateAuthorityRoot, k.Algorithm, int(k.Bits), k.Curve)
-		f.Judge(hostreport.PartAuthorizedAuthority, k.Key, verdict)
+		f.Judge(opensshreport.PartAuthorizedAuthority, k.Key, verdict)
 		f.NoteAbout("SSH authorized keys of "+k.User+" in "+k.File, "certificate authority key "+k.Key, verdict)
 	}
 }
@@ -306,12 +308,12 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		d.Table(4, rows)
 		rows = [][]string{}
 		for _, a := range server.KeyExchange {
-			rows = append(rows, []string{a.Name, d.VerdictCell(v.Of(hostreport.PartSSHDKex, a.Name))})
+			rows = append(rows, []string{a.Name, d.VerdictCell(v.Of(opensshreport.PartSSHDKex, a.Name))})
 		}
 		for _, a := range server.HostKeyAlgorithms {
-			rows = append(rows, []string{a.Name + " (host key algorithm)", d.VerdictCell(v.Of(hostreport.PartSSHDHostAlgo, a.Name))})
+			rows = append(rows, []string{a.Name + " (host key algorithm)", d.VerdictCell(v.Of(opensshreport.PartSSHDHostAlgo, a.Name))})
 		}
-		rows = append(rows, layout.SymmetricRows(d, v, hostreport.PartSSHDCipher, server.Ciphers, hostreport.PartSSHDMAC, server.MACs)...)
+		rows = append(rows, layout.SymmetricRows(d, v, opensshreport.PartSSHDCipher, server.Ciphers, opensshreport.PartSSHDMAC, server.MACs)...)
 		if len(rows) > 0 {
 			d.Label(4, layout.AlgorithmsLabel(len(server.KeyExchange)+len(server.HostKeyAlgorithms) > 0))
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
@@ -324,7 +326,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 				rows = append(rows, []string{key.Path, key.Note})
 				continue
 			}
-			verdict := d.VerdictCell(v.Of(hostreport.PartSSHDHostKey, key.Path))
+			verdict := d.VerdictCell(v.Of(opensshreport.PartSSHDHostKey, key.Path))
 			if key.NotOffered {
 				verdict = addToVerdict(verdict, "not offered, because `HostKeyAlgorithms` leaves it out")
 			}
@@ -348,7 +350,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		drawHostCertificates(d, v, report, server)
 		if len(server.UserCAKeys) > 0 {
 			d.Subheading(partTitle(report, server, "Trusted user certificate authorities (TrustedUserCAKeys)"))
-			layout.AuthorityKeys(d, "", server.UserCAKeys, v, hostreport.PartUserCA)
+			layout.AuthorityKeys(d, "", server.UserCAKeys, v, opensshreport.PartUserCA)
 		}
 		drawAuthorizedKeys(d, report, server, v)
 	}
@@ -357,7 +359,7 @@ func (Server) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 // partTitle is the heading of a part of a server's settings. With more than
 // one server the file is named, so that a reader knows whose host keys or
 // authorized keys they are.
-func partTitle(report *hostreport.Report, server hostreport.SSHServer, name string) string {
+func partTitle(report *hostreport.Report, server opensshreport.Server, name string) string {
 	if len(report.SSHServers) > 1 {
 		return name + " (" + server.Path + ")"
 	}
@@ -365,7 +367,7 @@ func partTitle(report *hostreport.Report, server hostreport.SSHServer, name stri
 }
 
 // drawHostCertificates shows the certificates the HostCertificate lines name.
-func drawHostCertificates(d subject.Drawing, v *judgement.Report, report *hostreport.Report, server hostreport.SSHServer) {
+func drawHostCertificates(d subject.Drawing, v *judgement.Report, report *hostreport.Report, server opensshreport.Server) {
 	if len(server.HostCertificates) == 0 {
 		return
 	}
@@ -381,18 +383,18 @@ func drawHostCertificates(d subject.Drawing, v *judgement.Report, report *hostre
 		}
 		d.Label(4, cert.Path)
 		d.Table(6, [][]string{
-			{"Key:", certinfo.KeyText(cert.KeyKind, int(cert.Bits), "") + d.VerdictSuffix(v.Of(hostreport.PartHostCertKey, cert.Path))},
+			{"Key:", certinfo.KeyText(cert.KeyKind, int(cert.Bits), "") + d.VerdictSuffix(v.Of(opensshreport.PartHostCertKey, cert.Path))},
 			{"Certificate ID:", cert.KeyID},
 			{"Valid for names:", d.NoneIfEmpty(strings.Join(cert.Principals, ", "))},
 			{"Valid:", valid},
 			{"Signed by key:", certinfo.KeyText(cert.AuthorityKind, int(cert.AuthorityBits), "") + ", " + cert.AuthoritySHA256 +
-				d.VerdictSuffix(v.Of(hostreport.PartHostCertAuthority, cert.Path))},
+				d.VerdictSuffix(v.Of(opensshreport.PartHostCertAuthority, cert.Path))},
 		})
 	}
 }
 
 // versionedProgram is the sshd program with its version, if known.
-func versionedProgram(server hostreport.SSHServer) string {
+func versionedProgram(server opensshreport.Server) string {
 	if server.Version == "" {
 		return server.Program + " (version not known)"
 	}
@@ -401,7 +403,7 @@ func versionedProgram(server hostreport.SSHServer) string {
 
 // drawAuthorizedKeys shows the keys that can log in to an SSH server: the
 // poor ones by user, the rest only counted.
-func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server hostreport.SSHServer, v *judgement.Report) {
+func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server opensshreport.Server, v *judgement.Report) {
 	a := server.AuthorizedKeys
 	if a == nil || (a.Keys == 0 && a.NotRead == 0 && a.Command == "") {
 		return
@@ -427,7 +429,7 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server hos
 			for _, n := range k.Lines {
 				lines = append(lines, fmt.Sprint(n))
 			}
-			judged := v.Of(hostreport.PartPoorAuthorized, k.Key)
+			judged := v.Of(opensshreport.PartPoorAuthorized, k.Key)
 			rows = append(rows, []string{k.User, fmt.Sprintf("%d × %s", len(k.Lines), k.Key),
 				k.File + " (line " + strings.Join(lines, ", ") + ")", d.ExtraReasonsCell(judged)})
 		}
@@ -437,7 +439,7 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server hos
 	if len(a.Authorities) > 0 {
 		rows := [][]string{}
 		for _, k := range a.Authorities {
-			judged := v.Of(hostreport.PartAuthorizedAuthority, k.Key)
+			judged := v.Of(opensshreport.PartAuthorizedAuthority, k.Key)
 			rows = append(rows, []string{k.User, k.Key, fmt.Sprintf("%s (line %d)", k.File, k.Line), d.RootVerdict(judged)})
 		}
 		d.Label(4, "Certificate authorities trusted for logging in (cert-authority lines):")
@@ -449,7 +451,7 @@ func drawAuthorizedKeys(d subject.Drawing, report *hostreport.Report, server hos
 // how many keys of the kind, for how many users, and the policy's verdict. A
 // result saved before every key was recorded by user has no count of users,
 // which is then left empty.
-func authorizedKindRows(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judgement.Report) [][]string {
+func authorizedKindRows(d subject.Drawing, a *opensshreport.AuthorizedKeys, v *judgement.Report) [][]string {
 	users := usersByKind(a)
 	rows := [][]string{}
 	for _, kind := range a.Kinds {
@@ -457,13 +459,13 @@ func authorizedKindRows(d subject.Drawing, a *hostreport.AuthorizedKeys, v *judg
 		if a.UserKeys != nil {
 			count = strconv.Itoa(users[kind.Key])
 		}
-		rows = append(rows, []string{kind.Key, strconv.Itoa(kind.Count), count, d.VerdictCell(v.Of(hostreport.PartAuthorizedKind, kind.Key))})
+		rows = append(rows, []string{kind.Key, strconv.Itoa(kind.Count), count, d.VerdictCell(v.Of(opensshreport.PartAuthorizedKind, kind.Key))})
 	}
 	return rows
 }
 
 // usersByKind counts the users that have a key of each kind.
-func usersByKind(a *hostreport.AuthorizedKeys) map[string]int {
+func usersByKind(a *opensshreport.AuthorizedKeys) map[string]int {
 	seen := map[[2]string]bool{}
 	count := map[string]int{}
 	for _, k := range a.UserKeys {
@@ -528,7 +530,7 @@ func (Server) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 
 // authorityAssets are the certificate authority keys a server or client
 // trusts, as signature algorithm components.
-func authorityAssets(keys []hostreport.SSHAuthorityKey) []subject.Asset {
+func authorityAssets(keys []opensshreport.AuthorityKey) []subject.Asset {
 	assets := []subject.Asset{}
 	for _, key := range keys {
 		if key.Note != "" {
@@ -544,7 +546,7 @@ func authorityAssets(keys []hostreport.SSHAuthorityKey) []subject.Asset {
 // report does: the keys counted by kind (clavesight:ssh-authorized-keys),
 // and only the poor ones by user (clavesight:ssh-poor-authorized-keys) and
 // the certificate authorities (clavesight:ssh-authorized-authority).
-func authorizedKeyProperties(a *hostreport.AuthorizedKeys, verdicts *judgement.Report) []subject.Property {
+func authorizedKeyProperties(a *opensshreport.AuthorizedKeys, verdicts *judgement.Report) []subject.Property {
 	if a == nil || (a.Keys == 0 && a.NotRead == 0) {
 		return nil
 	}
@@ -584,7 +586,7 @@ func (s Server) Rows(report *hostreport.Report, v *judgement.Report, d subject.D
 func (Server) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, server := range report.SSHServers {
-		if cell := d.PolicyColumn(v.Of(hostreport.PartOpenSSHServer, server.Path), nil); cell != "" {
+		if cell := d.PolicyColumn(v.Of(opensshreport.PartOpenSSHServer, server.Path), nil); cell != "" {
 			cells[server.Path] = cell
 		}
 	}
@@ -595,7 +597,7 @@ func (Server) compliance(report *hostreport.Report, v *judgement.Report, d subje
 func (Server) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, server := range report.SSHServers {
-		items = append(items, hostreport.OpenSSHServerItem(server))
+		items = append(items, opensshreport.ServerItem(server))
 	}
 	return items
 }

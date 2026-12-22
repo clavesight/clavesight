@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -58,7 +59,7 @@ func (Finder) Recognise(report *hostreport.Report, path, full string, found subj
 		return false
 	}
 	if below, why := program.StaysBelowTLS13(systemDefault(report.DotNet)); below && !underSystemRoot(full) {
-		report.DotNetPrograms = append(report.DotNetPrograms, hostreport.DotNetProgram{
+		report.DotNetPrograms = append(report.DotNetPrograms, dotnetreport.Program{
 			Path: path, Target: program.Target, Config: program.Config, Why: why,
 			Primitives: []string{PrimitiveBelowTLS13}})
 	}
@@ -74,7 +75,7 @@ func underSystemRoot(path string) bool {
 // systemDefault says whether the registry makes every .NET Framework
 // program use the system's TLS versions (SystemDefaultTlsVersions is 1 for
 // 64-bit and 32-bit programs alike).
-func systemDefault(d *hostreport.DotNetFramework) bool {
+func systemDefault(d *dotnetreport.Framework) bool {
 	if d == nil {
 		return false
 	}
@@ -104,8 +105,8 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 	for i := range report.DotNetPrograms {
 		d := &report.DotNetPrograms[i]
 		verdict := c.Classify(subject.ProtocolHost, policyName, d.Primitives)
-		f.Judge(hostreport.PartDotNetProgram, d.Path, verdict)
-		f.NoteItem(hostreport.DotNetItem(*d), verdict)
+		f.Judge(dotnetreport.PartDotNetProgram, d.Path, verdict)
+		f.NoteItem(dotnetreport.ProgramItem(*d), verdict)
 	}
 }
 
@@ -132,7 +133,7 @@ func (f Finder) Rows(report *hostreport.Report, v *judgement.Report, d subject.D
 func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, p := range report.DotNetPrograms {
-		cells[p.Path] = d.PolicyColumn(v.Of(hostreport.PartDotNetProgram, p.Path), nil)
+		cells[p.Path] = d.PolicyColumn(v.Of(dotnetreport.PartDotNetProgram, p.Path), nil)
 	}
 	return cells
 }
@@ -145,7 +146,7 @@ func (Finder) findingsShown(report *hostreport.Report) []string {
 		return items
 	}
 	for _, d := range report.DotNetPrograms {
-		items = append(items, hostreport.DotNetItem(d))
+		items = append(items, dotnetreport.ProgramItem(d))
 	}
 	return items
 }

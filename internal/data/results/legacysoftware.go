@@ -10,8 +10,11 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -57,8 +60,8 @@ func (l *legacySoftware) convert(host *hostreport.Report) {
 }
 
 // evidence gives what must have been seen in a library's file.
-func (l legacyAbilities) evidence(name, version, description string) hostreport.LibraryEvidence {
-	seen := hostreport.LibraryEvidence{LookedFor: []string{}, FoundInFile: []string{}, BuiltWith: []string{}}
+func (l legacyAbilities) evidence(name, version, description string) softwarereport.LibraryEvidence {
+	seen := softwarereport.LibraryEvidence{LookedFor: []string{}, FoundInFile: []string{}, BuiltWith: []string{}}
 	switch name {
 	case catalogue.Rustls:
 		// "built into a Rust program, with aws-lc-rs 1.13.1", or "..., with
@@ -97,7 +100,7 @@ func (l legacyAbilities) evidence(name, version, description string) hostreport.
 // java gives what was seen of a Java installation: whether its files had the
 // post-quantum group, which only shows where it overruled the version, and
 // whether it had only the NSS FIPS module's cryptography.
-func (l legacyAbilities) java(j *hostreport.Java) {
+func (l legacyAbilities) java(j *javareport.Installation) {
 	has := func(primitive string) bool { return slices.Contains(l.Primitives, primitive) }
 	j.NSSFIPSOnly = has("Java-FIPS-no-post-quantum")
 	can, _ := catalogue.Java(catalogue.JavaEvidence{Vendor: j.Vendor, Version: j.Version})
@@ -136,7 +139,7 @@ func (l legacyAbilities) archive() []string {
 
 // goProgram gives which FIPS module a Go program was built with. What its TLS
 // does follows from its version and settings, which the record has.
-func (l legacyAbilities) goProgram(g *hostreport.GoProgram) {
+func (l legacyAbilities) goProgram(g *goreport.Program) {
 	for _, capability := range l.Capabilities {
 		if module, found := strings.CutPrefix(capability, "Go FIPS 140-3 module ("); found {
 			g.FIPSModule = strings.TrimSuffix(module, ")")

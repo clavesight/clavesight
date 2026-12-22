@@ -18,6 +18,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/layout"
 )
@@ -82,18 +84,18 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 		client := &report.SSHClients[i]
 		if primitive := primitiveOf(report, client.Path, catalogue.SSHClientPQ, catalogue.SSHClientNoPQ); primitive != "" {
 			verdict := c.Classify(subject.ProtocolHost, "OpenSSH client", []string{primitive})
-			f.Judge(hostreport.PartOpenSSHClient, client.Path, verdict)
-			f.NoteItem(hostreport.OpenSSHClientItem(*client), verdict)
+			f.Judge(opensshreport.PartOpenSSHClient, client.Path, verdict)
+			f.NoteItem(opensshreport.ClientItem(*client), verdict)
 		}
 	}
 	for _, client := range report.SSHClients {
 		for i := range client.KeyExchange {
 			algorithm := &client.KeyExchange[i]
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.Judge(hostreport.PartSSHClientKex, algorithm.Name, verdict)
+			f.Judge(opensshreport.PartSSHClientKex, algorithm.Name, verdict)
 			f.Note(client.KexSetIn+" allows SSH client key exchange", algorithm.Name, verdict)
 		}
-		judgeSymmetric(c, f, "SSH client", cipherUse(c, client.MACsSetting, client.Unreadable, client.MACs), client.CiphersSetIn, hostreport.PartSSHCipher, client.Ciphers, client.MACsSetIn, hostreport.PartSSHMAC, client.MACs)
+		judgeSymmetric(c, f, "SSH client", cipherUse(c, client.MACsSetting, client.Unreadable, client.MACs), client.CiphersSetIn, opensshreport.PartSSHCipher, client.Ciphers, client.MACsSetIn, opensshreport.PartSSHMAC, client.MACs)
 	}
 	for _, client := range report.SSHClients {
 		for i := range client.HostAuthorities {
@@ -103,7 +105,7 @@ func (Client) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			}
 			name := certinfo.KeyText(key.Kind, int(key.Bits), key.Curve)
 			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseCertificateAuthorityRoot, name, key.Algorithm.Primitives)
-			f.Judge(hostreport.PartHostCA, hostreport.AuthorityItem(key.File, name), verdict)
+			f.Judge(opensshreport.PartHostCA, opensshreport.AuthorityItem(key.File, name), verdict)
 			f.Note("SSH host certificate authority key in "+key.File, name, verdict)
 		}
 	}
@@ -157,14 +159,14 @@ func (Client) Draw(report *hostreport.Report, v *judgement.Report, _ *hostreport
 		d.Table(4, rows)
 		rows = [][]string{}
 		for _, a := range client.KeyExchange {
-			rows = append(rows, []string{a.Name, d.VerdictCell(v.Of(hostreport.PartSSHClientKex, a.Name))})
+			rows = append(rows, []string{a.Name, d.VerdictCell(v.Of(opensshreport.PartSSHClientKex, a.Name))})
 		}
-		rows = append(rows, layout.SymmetricRows(d, v, hostreport.PartSSHCipher, client.Ciphers, hostreport.PartSSHMAC, client.MACs)...)
+		rows = append(rows, layout.SymmetricRows(d, v, opensshreport.PartSSHCipher, client.Ciphers, opensshreport.PartSSHMAC, client.MACs)...)
 		if len(rows) > 0 {
 			d.Label(4, layout.AlgorithmsLabel(len(client.KeyExchange) > 0))
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
-		layout.AuthorityKeys(d, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities, v, hostreport.PartHostCA)
+		layout.AuthorityKeys(d, "Trusted host certificate authorities (@cert-authority):", client.HostAuthorities, v, opensshreport.PartHostCA)
 		if len(client.UserIncludes) > 0 {
 			d.Line(4, "Not read (a user's own files): "+strings.Join(client.UserIncludes, ", "))
 		}
@@ -212,12 +214,12 @@ func (Client) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 // components a network scan of an SSH server gives (the cipher's name is
 // part of its reference, so one cipher is one component however many
 // settings name it).
-func symmetricAssets(ciphers, macs []hostreport.Algorithm) []subject.Asset {
+func symmetricAssets(ciphers, macs []settingreport.Algorithm) []subject.Asset {
 	assets := []subject.Asset{}
 	for _, list := range []struct {
 		kind string
 		role subject.Role
-		list []hostreport.Algorithm
+		list []settingreport.Algorithm
 	}{
 		{"encryption", subject.Encryption, ciphers},
 		{"mac", subject.MAC, macs},
@@ -243,7 +245,7 @@ func (c Client) Rows(report *hostreport.Report, v *judgement.Report, d subject.D
 func (Client) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, client := range report.SSHClients {
-		if cell := d.PolicyColumn(v.Of(hostreport.PartOpenSSHClient, client.Path), nil); cell != "" {
+		if cell := d.PolicyColumn(v.Of(opensshreport.PartOpenSSHClient, client.Path), nil); cell != "" {
 			cells[client.Path] = cell
 		}
 	}
@@ -254,7 +256,7 @@ func (Client) compliance(report *hostreport.Report, v *judgement.Report, d subje
 func (Client) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, client := range report.SSHClients {
-		items = append(items, hostreport.OpenSSHClientItem(client))
+		items = append(items, opensshreport.ClientItem(client))
 	}
 	return items
 }

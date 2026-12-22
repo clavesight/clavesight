@@ -8,7 +8,7 @@ package servicesettings
 import (
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
@@ -16,14 +16,14 @@ import (
 var openLDAP = service{
 	names: []string{serviceconf.SlapdFile.Name},
 	read:  readOpenLDAP,
-	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		// "olc" starts the names in the configuration database.
 		if strings.TrimPrefix(s.Name, "olc") == "tlsecname" {
 			return groupList(s.Value)
 		}
 		return "", ""
 	},
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if strings.TrimPrefix(s.Name, "olc") == "tlsprotocolmin" {
 			return []string{openldapVersions[s.Value]}
 		}
@@ -36,8 +36,8 @@ var openldapVersions = map[string]string{"3.0": "SSLv3", "3.1": "TLSv1", "3.2": 
 	"3.3": "TLSv1.2", "3.4": "TLSv1.3"}
 
 // readOpenLDAP gives the TLS settings of a slapd that has a certificate.
-func readOpenLDAP(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func readOpenLDAP(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	layout, prefix := serviceconf.SlapdDatabase, "olc"
 	if !installed(root, layout.Programs) {
 		return found

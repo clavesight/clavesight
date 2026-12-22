@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
@@ -68,9 +70,9 @@ func TestMachineCertificateAnswers(t *testing.T) {
 		Pool:         []*x509.Certificate{pqRoot, classicalRoot},
 		Certificates: []certificates.Own{own(pqLeaf), own(mixedLeaf), own(classicLeaf), own(selfSigned)},
 	}
-	got := map[string]hostreport.MachineCertificate{}
+	got := map[string]certreport.MachineCertificate{}
 	for _, c := range answered(describe(read, time.Now())) {
-		got[hostreport.ShortName(c.Subject)] = c
+		got[certinfo.ShortName(c.Subject)] = c
 	}
 	for name, want := range map[string]string{
 		"pq-leaf": hostreport.ReadyYes, "mixed-leaf": hostreport.ReadyPartly, "classic-leaf": hostreport.ReadyNo, "self": hostreport.ReadyNo,
@@ -100,13 +102,13 @@ func TestMachineCertificateAnswers(t *testing.T) {
 		Pool: []*x509.Certificate{pqRoot}, Certificates: []certificates.Own{own(mixedLeaf)}}, time.Now()))}
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 	leaf := report.Certificates[0].SHA256Fingerprint
-	if class(report, hostreport.PartMachineKey, leaf) == "" || class(report, hostreport.PartMachineSignature, leaf) == "" {
+	if class(report, certreport.PartMachineKey, leaf) == "" || class(report, certreport.PartMachineSignature, leaf) == "" {
 		t.Errorf("not classified: %+v", report.Certificates[0])
 	}
 	expired := &hostreport.Report{Certificates: describe(&certificates.Result{
 		Certificates: []certificates.Own{own(classicLeaf)}}, time.Now().Add(48*time.Hour))}
 	expired.Verdicts = policy.Default(list.All()).JudgeHost(expired)
-	if !expired.Certificates[0].Expired || class(expired, hostreport.PartMachineKey, expired.Certificates[0].SHA256Fingerprint) != "" {
+	if !expired.Certificates[0].Expired || class(expired, certreport.PartMachineKey, expired.Certificates[0].SHA256Fingerprint) != "" {
 		t.Errorf("an expired certificate was judged: %+v", expired.Certificates[0])
 	}
 
@@ -118,7 +120,7 @@ func TestMachineCertificateAnswers(t *testing.T) {
 }
 
 // describe turns what was read into report entries, as the scan does.
-func describe(read *certificates.Result, now time.Time) []hostreport.MachineCertificate {
+func describe(read *certificates.Result, now time.Time) []certreport.MachineCertificate {
 	described, _ := machinecerts.DescribeIn(read, now, "")
 	return described
 }
@@ -130,7 +132,7 @@ func class(report *hostreport.Report, part, item string) string {
 
 // answered gives described certificates their answers, as the readiness
 // assessment does.
-func answered(certificates []hostreport.MachineCertificate) []hostreport.MachineCertificate {
+func answered(certificates []certreport.MachineCertificate) []certreport.MachineCertificate {
 	machinecerts.Subject{}.AnswerEntries(&hostreport.Report{Certificates: certificates})
 	return certificates
 }

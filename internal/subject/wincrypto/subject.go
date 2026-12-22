@@ -17,6 +17,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -53,16 +54,16 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 // not be read. It is apart from Collect so that any system can test it.
 func record(report *hostreport.Report, files []SystemFile, problems []string, algorithms []Algorithm, err error) {
 	report.Problems = append(report.Problems, problems...)
-	windowsCrypto := &hostreport.WindowsCrypto{SystemFiles: []hostreport.WindowsFile{}, CNGAlgorithms: []hostreport.CNGAlgorithm{}}
+	windowsCrypto := &windowsreport.Crypto{SystemFiles: []windowsreport.File{}, CNGAlgorithms: []windowsreport.CNGAlgorithm{}}
 	for _, f := range files {
-		windowsCrypto.SystemFiles = append(windowsCrypto.SystemFiles, hostreport.WindowsFile{
+		windowsCrypto.SystemFiles = append(windowsCrypto.SystemFiles, windowsreport.File{
 			Name: f.Name, Path: f.Path, Version: f.Version, Description: f.Description, Role: f.Role})
 	}
 	if err != nil {
 		report.Problems = append(report.Problems, "could not list CNG's algorithms: "+err.Error())
 	}
 	for _, a := range algorithms {
-		windowsCrypto.CNGAlgorithms = append(windowsCrypto.CNGAlgorithms, hostreport.CNGAlgorithm{Name: a.Name, Kind: a.Kind})
+		windowsCrypto.CNGAlgorithms = append(windowsCrypto.CNGAlgorithms, windowsreport.CNGAlgorithm{Name: a.Name, Kind: a.Kind})
 	}
 	report.WindowsCrypto = windowsCrypto
 }
@@ -72,7 +73,7 @@ func (Subject) Abilities(report *hostreport.Report) []hostreport.Ability {
 	if report.WindowsCrypto == nil {
 		return nil
 	}
-	return []hostreport.Ability{{Part: hostreport.PartWindowsCrypto, Item: "CNG", Name: "Windows cryptography (CNG)",
+	return []hostreport.Ability{{Part: windowsreport.PartWindowsCrypto, Item: "CNG", Name: "Windows cryptography (CNG)",
 		Capabilities: Capabilities(report.WindowsCrypto.CNGAlgorithms)}}
 }
 

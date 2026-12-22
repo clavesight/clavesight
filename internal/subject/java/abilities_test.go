@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 )
 
 func TestRunningSettings(t *testing.T) {
@@ -21,8 +21,8 @@ func TestRunningSettings(t *testing.T) {
 	}
 	base := write("java.security", "jdk.tls.disabledAlgorithms=SSLv3, TLSv1\n")
 	refusing := write("refusing", "jdk.tls.disabledAlgorithms=X25519MLKEM768\n")
-	installation := func() hostreport.Java {
-		return hostreport.Java{Path: folder, SettingsFiles: []string{base}, Version: "27.0.1",
+	installation := func() javareport.Installation {
+		return javareport.Installation{Path: folder, SettingsFiles: []string{base}, Version: "27.0.1",
 			TLSDisabledAlgorithms: []string{"SSLv3", "TLSv1"}}
 	}
 	cases := []struct {

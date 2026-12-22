@@ -10,8 +10,9 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 )
 
 // write writes a sample file under root.
@@ -48,7 +49,7 @@ jdk.tls.disabledAlgorithms=MD5withRSA, SHA1withRSA, SHA1withECDSA, RSA keySize <
 `
 
 // statuses gives "name=status" for each check, for comparing.
-func statuses(checks []hostreport.Check) map[string]string {
+func statuses(checks []settingreport.Check) map[string]string {
 	result := map[string]string{}
 	for _, c := range checks {
 		result[c.Name] = c.Status
@@ -57,7 +58,7 @@ func statuses(checks []hostreport.Check) map[string]string {
 }
 
 // worked is an installation as the report has it, with what it does worked out.
-func worked(i Installation) hostreport.Java {
+func worked(i Installation) javareport.Installation {
 	j := ToReport(i)
 	answer(&j)
 	return j

@@ -37,7 +37,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
@@ -54,10 +54,10 @@ const (
 // Status values for a protocol version, cipher suite, group or signature
 // scheme.
 const (
-	StatusEnabled      = hostreport.StatusEnabled
-	StatusDisabled     = hostreport.StatusDisabled
-	StatusOnRequest    = hostreport.StatusOnRequest
-	StatusNotSupported = hostreport.StatusNotSupported
+	StatusEnabled      = windowsreport.StatusEnabled
+	StatusDisabled     = windowsreport.StatusDisabled
+	StatusOnRequest    = windowsreport.StatusOnRequest
+	StatusNotSupported = windowsreport.StatusNotSupported
 )
 
 // SChannel is what SChannel allows on this machine.

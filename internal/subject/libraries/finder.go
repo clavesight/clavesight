@@ -21,6 +21,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -99,8 +100,8 @@ func (Finder) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 			continue
 		}
 		verdict := c.Classify(subject.ProtocolHost, library.Name, library.Primitives)
-		f.Judge(hostreport.PartLibrary, library.Path, verdict)
-		f.NoteItem(hostreport.LibraryItem(*library), verdict)
+		f.Judge(softwarereport.PartLibrary, library.Path, verdict)
+		f.NoteItem(softwarereport.LibraryItem(*library), verdict)
 	}
 }
 
@@ -118,7 +119,7 @@ func (f Finder) Rows(report *hostreport.Report, v *judgement.Report, d subject.D
 func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subject.Drawing) map[string]string {
 	cells := map[string]string{}
 	for _, l := range report.Libraries {
-		cells[l.Path] = d.PolicyColumn(v.Of(hostreport.PartLibrary, l.Path), nil)
+		cells[l.Path] = d.PolicyColumn(v.Of(softwarereport.PartLibrary, l.Path), nil)
 	}
 	return cells
 }
@@ -128,7 +129,7 @@ func (Finder) compliance(report *hostreport.Report, v *judgement.Report, d subje
 func (Finder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	for _, l := range report.Libraries {
-		items = append(items, hostreport.LibraryItem(l))
+		items = append(items, softwarereport.LibraryItem(l))
 	}
 	return items
 }
@@ -145,7 +146,7 @@ func (Finder) notFromPackage(report *hostreport.Report) []string {
 }
 
 // title is a library's name and version, as the tables show it.
-func title(l hostreport.Library) string {
+func title(l softwarereport.Library) string {
 	return strings.TrimSpace(l.Name + " " + l.UpstreamVersion)
 }
 
@@ -173,7 +174,7 @@ func (Finder) otherLibraries(report *hostreport.Report) []subject.OtherLibrary {
 		}
 		others = append(others, subject.OtherLibrary{
 			Name: title(l), About: strings.Join(about, "; "), Where: l.Path,
-			Part: hostreport.PartLibrary, Item: l.Path,
+			Part: softwarereport.PartLibrary, Item: l.Path,
 		})
 	}
 	return others
@@ -196,7 +197,7 @@ func purpose(name string) string {
 // ref is the library's reference in the CBOM. It includes the package
 // version where there is one, since that is the more exact (RHEL changes
 // the package without changing the upstream version).
-func ref(l hostreport.Library) string {
+func ref(l softwarereport.Library) string {
 	version := l.UpstreamVersion
 	if l.Package != nil {
 		version = l.Package.Version

@@ -17,6 +17,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
@@ -66,7 +67,7 @@ func TestAuthorizedKeys(t *testing.T) {
 		"not a key at all\n")
 
 	a := openssh.ReadAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "", true)
-	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
+	report := &hostreport.Report{SSHServers: []opensshreport.Server{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	if a.Users != 3 || a.Keys != 6 {
@@ -90,12 +91,12 @@ func TestAuthorizedKeys(t *testing.T) {
 		t.Errorf("user keys %+v, poor %+v", a.UserKeys, a.Poor)
 	}
 	// A result saved by an earlier version has only the poor ones.
-	old := &hostreport.AuthorizedKeys{Poor: a.PoorKeys(report.Verdicts)}
+	old := &opensshreport.AuthorizedKeys{Poor: a.PoorKeys(report.Verdicts)}
 	if got := old.PoorKeys(report.Verdicts); len(got) != len(old.Poor) {
 		t.Errorf("poor keys of an earlier result: %+v", got)
 	}
 	if len(a.Authorities) != 1 || a.Authorities[0].User != "carol" || a.Authorities[0].Key != "Ed25519" ||
-		class(report, hostreport.PartAuthorizedAuthority, a.Authorities[0].Key) != policy.NonCompliant {
+		class(report, opensshreport.PartAuthorizedAuthority, a.Authorities[0].Key) != policy.NonCompliant {
 		t.Errorf("authorities: %+v", a.Authorities)
 	}
 	kinds := map[string]int{}

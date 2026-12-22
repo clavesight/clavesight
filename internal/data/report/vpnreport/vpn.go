@@ -1,11 +1,14 @@
-package hostreport
+// Package vpnreport is the part of a machine's report about its VPNs: the
+// IPsec connections, the WireGuard tunnels and the software.
+package vpnreport
 
 import (
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 )
 
-// VPNSettings is what the machine's VPN settings say.
-type VPNSettings struct {
+// Settings is what the machine's VPN settings say.
+type Settings struct {
 	IPsec     []IPsecConnection `json:"ipsec"`
 	WireGuard []WireGuardTunnel `json:"wireguard"`
 	// NotRead lists settings files or folders that exist but could not be
@@ -13,9 +16,9 @@ type VPNSettings struct {
 	NotRead []string `json:"not_read"`
 }
 
-// VPNProgram is IPsec software found on the machine: what it is, which
+// Program is IPsec software found on the machine: what it is, which
 // version, and the daemon that runs it.
-type VPNProgram struct {
+type Program struct {
 	Name string `json:"name"` // "strongSwan" or "Libreswan"
 	// Version is the software's own version ("5.4.2"), from its package.
 	// Empty if no package was found (built from source).
@@ -62,9 +65,16 @@ type WireGuardTunnel struct {
 	PeersWithPresharedKey int `json:"peers_with_preshared_key"`
 	PeersKeyElsewhere     int `json:"peers_preshared_key_elsewhere"`
 
-	KeyExchange []Algorithm `json:"key_exchange"` // X25519, always
+	KeyExchange []settingreport.Algorithm `json:"key_exchange"` // X25519, always
 	// PostQuantum and Why are worked out from the peer counts, and records
 	// leave them out (Report.Facts).
 	PostQuantum string `json:"-"` // "yes", "no", "unknown"; "" with no peers
 	Why         string `json:"-"`
 }
+
+// The names the policy's verdicts use for these (judgement.Item.Part), and in
+// each comment what the item is.
+const (
+	PartVPNKex       = "vpn_ipsec_kex" // the algorithm's name
+	PartWireGuardKex = "wireguard_kex" // the algorithm's name
+)

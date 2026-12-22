@@ -25,6 +25,8 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
@@ -73,7 +75,7 @@ func collectSoftware(report *hostreport.Report, root string) {
 		if program == "" && !installed {
 			continue
 		}
-		report.VPNSoftware = append(report.VPNSoftware, hostreport.VPNProgram{Name: s.name, Version: version, Program: program})
+		report.VPNSoftware = append(report.VPNSoftware, vpnreport.Program{Name: s.name, Version: version, Program: program})
 	}
 }
 
@@ -109,7 +111,7 @@ func softwareParts(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, program := range report.VPNSoftware {
 		part := subject.StackPart{PQPart: hostreport.PQPart{Protocol: readinessProtocol, Path: program.Program, Name: program.Name, Version: program.Version,
-			What: hostreport.VersionText(program.Name, program.Version)}, File: program.Program}
+			What: softwarereport.VersionText(program.Name, program.Version)}, File: program.Program}
 		switch {
 		case !vercmp.Readable(program.Version):
 			part.NotKnown("version not known")

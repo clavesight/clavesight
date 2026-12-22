@@ -14,14 +14,14 @@ package servicesettings
 // Settings given for one port in master.cf ("-o name=value") are not read.
 
 import (
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"regexp"
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 )
 
@@ -29,7 +29,7 @@ var postfix = service{
 	names:       []string{serviceconf.Postfix.Name},
 	read:        readPostfix,
 	restriction: postfixRestriction,
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if strings.HasSuffix(s.Name, "_protocols") {
 			return postfixNamed(s.Value)
 		}
@@ -95,8 +95,8 @@ var postfixLevels = []string{"encrypt", "dane-only", "fingerprint", "verify", "s
 
 // readPostfix gives the TLS settings of a Postfix that uses TLS, to receive
 // mail or to send it.
-func readPostfix(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func readPostfix(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	layout := serviceconf.Postfix
 	if !installed(root, layout.Programs) {
 		return found
@@ -127,7 +127,7 @@ func readPostfix(root string) []hostreport.ServiceSetting {
 		// Mail it sends leaves the machine, whatever it listens on.
 		local := !reachable && client == "none"
 
-		add := func(s hostreport.ServiceSetting) {
+		add := func(s servicereport.Setting) {
 			s.Service, s.Programs, s.Version, s.LocalOnly = layout.Name, layout.Programs, version, local
 			found = append(found, s)
 		}
@@ -136,7 +136,7 @@ func readPostfix(root string) []hostreport.ServiceSetting {
 		case set:
 			add(s)
 		case known && minor < 10:
-			add(hostreport.ServiceSetting{File: config.Main, Name: postfixCurves, Value: postfixOldCurves, Default: true})
+			add(servicereport.Setting{File: config.Main, Name: postfixCurves, Value: postfixOldCurves, Default: true})
 		}
 		names := []string{postfixFFDHE}
 		if server != "none" {
@@ -162,7 +162,7 @@ func readPostfix(root string) []hostreport.ServiceSetting {
 
 // postfixRestriction is restriction for Postfix's settings, which needs the
 // other settings too.
-func postfixRestriction(s hostreport.ServiceSetting, all []hostreport.ServiceSetting) (why, fix string) {
+func postfixRestriction(s servicereport.Setting, all []servicereport.Setting) (why, fix string) {
 	if strings.Contains(s.Value, "$") {
 		return "", ""
 	}

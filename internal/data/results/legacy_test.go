@@ -10,6 +10,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
 // readLine reads one record as a results file of its own.
@@ -100,11 +101,11 @@ func TestEarlierSoftwareIsRead(t *testing.T) {
 			{"path":"/j/22","version":"21.0.5","capabilities":["TLS 1.3"],"primitives":["Java-9-to-23"]}],
 		"java_libraries":[{"name":"Bouncy Castle","capabilities":["ML-KEM","X25519MLKEM768 in TLS (offered first)"]}],
 		"go_programs":[{"path":"/g","go_version":"go1.25.1","capabilities":["Go FIPS 140-3 module (v1.0.0)"],"primitives":[]}]}}`, "\n", "")).Host
-	evidence := func(found, with []string, looked ...string) hostreport.LibraryEvidence {
-		return hostreport.LibraryEvidence{LookedFor: append([]string{}, looked...), FoundInFile: found, BuiltWith: with}
+	evidence := func(found, with []string, looked ...string) softwarereport.LibraryEvidence {
+		return softwarereport.LibraryEvidence{LookedFor: append([]string{}, looked...), FoundInFile: found, BuiltWith: with}
 	}
 	none := []string{}
-	for i, want := range []hostreport.LibraryEvidence{
+	for i, want := range []softwarereport.LibraryEvidence{
 		evidence(none, none, "ML-KEM"), evidence([]string{"ML-KEM"}, none, "ML-KEM"), evidence(none, none),
 		evidence(none, []string{"ring 0.17.14"}), evidence(none, []string{"aws-lc-rs 1.9.0", "rustls-post-quantum"}),
 	} {

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 )
 
 // The Go version and GODEBUG settings come from a program's own file.
@@ -25,7 +25,7 @@ func FuzzMarkRunning(f *testing.F) {
 	f.Add("tlsmlkem=0", "tlsmlkem=1", "go1.25.3")
 	f.Add("", "=,,a=b=c", "devel go1.")
 	f.Fuzz(func(t *testing.T, defaults, environment, goVersion string) {
-		g := hostreport.GoProgram{GoVersion: goVersion, UsesTLS: true, DefaultGODEBUG: defaults}
+		g := goreport.Program{GoVersion: goVersion, UsesTLS: true, DefaultGODEBUG: defaults}
 		MarkRunning(&g, []string{environment, ""})
 		answer(&g)
 		if _, known := catalogue.GoVersion(goVersion); known != (len(g.Primitives) == 1) {

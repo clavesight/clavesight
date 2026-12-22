@@ -14,6 +14,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
@@ -33,14 +35,14 @@ func orEmpty(list []string) []string {
 // HostKeyAlgorithms, leaving out a leading "+", "-" or "^" and the names
 // that come from the crypto policy (already listed there). Names with
 // wildcards are kept as written, with no primitives.
-func allowedNames(setting, setIn string, primitives func(string) []string) []hostreport.Algorithm {
-	names := []hostreport.Algorithm{}
+func allowedNames(setting, setIn string, primitives func(string) []string) []settingreport.Algorithm {
+	names := []settingreport.Algorithm{}
 	if strings.HasPrefix(setIn, "/etc/crypto-policies/") || strings.HasPrefix(setting, "-") {
 		return names
 	}
 	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
 		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, hostreport.Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
+			names = append(names, settingreport.Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
 		}
 	}
 	return names
@@ -51,14 +53,14 @@ func allowedNames(setting, setIn string, primitives func(string) []string) []hos
 // setting removes names from the default, so it lists none. Unlike the
 // key exchange names, those from the crypto policy are listed here too, as
 // the crypto policy section does not show ciphers and MACs.
-func symmetricNames(setting string, primitives func(string) []string) []hostreport.Algorithm {
-	names := []hostreport.Algorithm{}
+func symmetricNames(setting string, primitives func(string) []string) []settingreport.Algorithm {
+	names := []settingreport.Algorithm{}
 	if strings.HasPrefix(setting, "-") {
 		return names
 	}
 	for _, name := range strings.Split(strings.TrimLeft(setting, "+^"), ",") {
 		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, hostreport.Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
+			names = append(names, settingreport.Algorithm{Name: name, Primitives: orEmpty(primitives(name))})
 		}
 	}
 	return names
@@ -150,15 +152,15 @@ func windowsKexAnswer(setting, version string) (string, string) {
 // hosts file, where the authorities are the lines that start with
 // "@cert-authority" followed by a host pattern. Other lines of a known hosts
 // file (plain host keys, "@revoked") are not authorities and are left out.
-func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAuthorityKey {
+func readAuthorityKeys(root, file string, knownHosts bool) []opensshreport.AuthorityKey {
 	data, err := regularfile.Read(filepath.Join(root, file))
 	if err != nil {
 		if knownHosts && os.IsNotExist(err) {
 			return nil // most machines have no such file
 		}
-		return []hostreport.SSHAuthorityKey{{File: file, Algorithm: hostreport.Algorithm{Primitives: []string{}}, Note: "could not read " + file}}
+		return []opensshreport.AuthorityKey{{File: file, Algorithm: settingreport.Algorithm{Primitives: []string{}}, Note: "could not read " + file}}
 	}
-	keys := []hostreport.SSHAuthorityKey{}
+	keys := []opensshreport.AuthorityKey{}
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -172,7 +174,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAutho
 			}
 			hosts, line = fields[1], strings.Join(fields[2:], " ")
 		}
-		authority := hostreport.SSHAuthorityKey{File: file, Hosts: hosts, Algorithm: hostreport.Algorithm{Primitives: []string{}}}
+		authority := opensshreport.AuthorityKey{File: file, Hosts: hosts, Algorithm: settingreport.Algorithm{Primitives: []string{}}}
 		report, ok := sshkey.ParseFile([]byte(line))
 		if !ok {
 			authority.Note = "a line in " + file + " holds no key Clavesight understands"
@@ -181,7 +183,7 @@ func readAuthorityKeys(root, file string, knownHosts bool) []hostreport.SSHAutho
 		}
 		authority.Type, authority.Kind, authority.Bits, authority.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
 		authority.SHA256Fingerprint = report.SHA256Fingerprint
-		authority.Algorithm = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))}
+		authority.Algorithm = settingreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))}
 		keys = append(keys, authority)
 	}
 	return keys

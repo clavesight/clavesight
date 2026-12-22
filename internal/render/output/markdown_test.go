@@ -12,11 +12,14 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
@@ -284,16 +287,16 @@ func TestWriteHostMarkdown(t *testing.T) {
 	report := &hostreport.Report{Mode: "host",
 		Machine: hostreport.Machine{HostName: "web01", OSName: "Red Hat Enterprise Linux 9.9 (Plow)", OSID: "rhel",
 			Addresses: []string{"10.0.0.5"}, Administrator: scalar.No},
-		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
-			Package: &hostreport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
+		Libraries: []softwarereport.Library{{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3",
+			Package: &softwarereport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
 		}},
 		Verdicts: judgedWith([]string{"Library: OpenSSL 1.0.2"},
-			[4]string{hostreport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
-			[4]string{hostreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"}),
+			[4]string{softwarereport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
+			[4]string{cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"}),
 		Notes:    []string{"a note"},
 		FIPSMode: scalar.No, PackageManager: "rpm",
-		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
-			TLSVersions:   []hostreport.Algorithm{{Name: "TLS 1.2"}},
+		CryptoPolicy: &cryptopolicyreport.Policy{Name: "DEFAULT:PQ", Files: []string{"/etc/crypto-policies/back-ends/opensslcnf.config"},
+			TLSVersions:   []settingreport.Algorithm{{Name: "TLS 1.2"}},
 			TLSGroupsNote: "not set by the policy"},
 	}
 	report.PQReadiness = readiness.Assess(list.All(), report)

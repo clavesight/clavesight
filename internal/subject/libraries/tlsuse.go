@@ -8,7 +8,7 @@ package libraries
 import (
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
 // tlsUnused says whether the programs found that need a library use only its
@@ -16,7 +16,7 @@ import (
 // library is left out of the TLS answer only on evidence. Call it after the
 // linking is worked out, and only when the whole disk was searched: the
 // program that uses the TLS could be in a folder left out.
-func (s *search) tlsUnused(library hostreport.Library) bool {
+func (s *search) tlsUnused(library softwarereport.Library) bool {
 	if len(library.LinkedBy) == 0 {
 		return false
 	}

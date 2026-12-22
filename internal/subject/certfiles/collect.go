@@ -39,6 +39,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/certificates"
@@ -236,7 +237,7 @@ func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, 
 			left.add(leftBundles)
 			return
 		case file.Encrypted:
-			report.CertificateFiles = append(report.CertificateFiles, hostreport.CertificateFile{
+			report.CertificateFiles = append(report.CertificateFiles, certreport.CertificateFile{
 				Path: path, Owner: owner, Format: file.Format,
 				NotRead:    "its certificates are encrypted with a password, which is not guessed",
 				PrivateKey: keystoreKeys(file.PrivateKeys)})
@@ -276,7 +277,7 @@ func collectCertificateFiles(report *hostreport.Report, work subject.Workspace, 
 
 	for _, reason := range leftOutOrder {
 		if count := left[reason]; count > 0 {
-			report.FilesLeftOut = append(report.FilesLeftOut, hostreport.FilesLeftOut{Reason: reason, Files: count})
+			report.FilesLeftOut = append(report.FilesLeftOut, certreport.FilesLeftOut{Reason: reason, Files: count})
 		}
 	}
 }
@@ -304,9 +305,9 @@ func keystoreKeys(count int) string {
 }
 
 // certificateFileFrom describes one certificate found in a file.
-func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyText string, now time.Time) hostreport.CertificateFile {
+func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyText string, now time.Time) certreport.CertificateFile {
 	key := certinfo.DescribePublicKey(c)
-	return hostreport.CertificateFile{
+	return certreport.CertificateFile{
 		Path: path, Owner: owner, Format: format,
 		Subject: certinfo.DistinguishedName(c.Subject), Issuer: certinfo.DistinguishedName(c.Issuer),
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter, Expired: now.After(c.NotAfter),
@@ -319,12 +320,12 @@ func certificateFileFrom(path, owner, format string, c *x509.Certificate, keyTex
 
 // keyFileFrom turns a described key into a report entry. The .pub file it
 // was described from is named as on the machine (path is).
-func keyFileFrom(path, owner string, key keyfiles.Key) hostreport.KeyFile {
+func keyFileFrom(path, owner string, key keyfiles.Key) certreport.KeyFile {
 	from := ""
 	if key.From != "" {
 		from = path + ".pub"
 	}
-	return hostreport.KeyFile{
+	return certreport.KeyFile{
 		Path: path, Owner: owner, Format: key.Format,
 		Algorithm: key.Algorithm, Bits: scalar.Bits(key.Bits), Curve: key.Curve,
 		SSHType: key.SSHType, SHA256Fingerprint: key.SHA256Fingerprint,
@@ -431,7 +432,7 @@ func addStoreCertificates(report *hostreport.Report, found []certificates.StoreC
 	left := map[string]int{}
 	for _, s := range found {
 		if s.NotRead != "" {
-			report.StoreCertificates = append(report.StoreCertificates, hostreport.CertificateFile{
+			report.StoreCertificates = append(report.StoreCertificates, certreport.CertificateFile{
 				Path: s.Store, Owner: "machine", Format: "Windows certificate store", Store: s.Name, NotRead: s.NotRead})
 			continue
 		}
@@ -453,7 +454,7 @@ func addStoreCertificates(report *hostreport.Report, found []certificates.StoreC
 	}
 	for _, reason := range []string{leftTrusted, leftMachine, leftRefused} {
 		if left[reason] > 0 {
-			report.StoreCertificatesLeftOut = append(report.StoreCertificatesLeftOut, hostreport.StoreLeftOut{Reason: reason, Certificates: left[reason]})
+			report.StoreCertificatesLeftOut = append(report.StoreCertificatesLeftOut, certreport.StoreLeftOut{Reason: reason, Certificates: left[reason]})
 		}
 	}
 }

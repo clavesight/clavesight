@@ -16,9 +16,12 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/judge/tlsanswer"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/servicesettings"
@@ -73,7 +76,7 @@ func title(s entry) string {
 
 // programs names who listens: the programs, and the kind of Java server one
 // of them is, where told ("java: Tomcat").
-func programs(s hostreport.Service) string {
+func programs(s servicereport.Service) string {
 	text := strings.Join(s.Programs, ", ")
 	if s.Application != "" {
 		text += ": " + s.Application
@@ -96,7 +99,7 @@ func where(s entry) string {
 
 // service is the report's entry, under a name that lets it be embedded (see
 // subject.ReportService).
-type service = hostreport.Service
+type service = servicereport.Service
 
 // entry is a service as the readiness parts, the judging, the table and the
 // CBOM treat it: the port's default answer, or what one of its other sites
@@ -110,7 +113,7 @@ type entry struct {
 // entries of their own (site set, TLS the site's), so that a site is treated
 // like a port. A machine whose ports have no other sites gets one entry for
 // each service.
-func entries(check *hostreport.ServiceCheck) []entry {
+func entries(check *servicereport.Check) []entry {
 	all := []entry{}
 	for _, s := range check.Services {
 		all = append(all, entry{service: s})
@@ -157,7 +160,7 @@ func (Subject) Conclude(report *hostreport.Report, parts []hostreport.PQPart) []
 // cause says what stops a service that is not ready, as far as the library
 // it uses tells. The settings that rule it out, where they are read, are
 // named after it (settingLines).
-func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) string {
+func cause(report *hostreport.Report, s servicereport.Service, parts []hostreport.PQPart) string {
 	used := librariesOf(report, s, parts)
 	if s.Application != "" {
 		// A Java program does its own TLS. Libraries it has loaded besides
@@ -202,7 +205,7 @@ func cause(report *hostreport.Report, s hostreport.Service, parts []hostreport.P
 func javaParts(parts []hostreport.PQPart) []hostreport.PQPart {
 	var java []hostreport.PQPart
 	for _, part := range parts {
-		if part.Name == hostreport.NameJava {
+		if part.Name == javareport.NameJava {
 			java = append(java, part)
 		}
 	}
@@ -212,7 +215,7 @@ func javaParts(parts []hostreport.PQPart) []hostreport.PQPart {
 // settingLines names the settings of the service's programs that rule
 // post-quantum key exchange out. Which server or virtual host block belongs
 // to the port is not worked out, so all of them are named.
-func settingLines(report *hostreport.Report, s hostreport.Service) string {
+func settingLines(report *hostreport.Report, s servicereport.Service) string {
 	lines := []string{}
 	for _, r := range servicesettings.Restrictions(report) {
 		// A layout may give a program with its folder ("postfix/master");
@@ -227,7 +230,7 @@ func settingLines(report *hostreport.Report, s hostreport.Service) string {
 // librariesOf are the parts for the TLS libraries a service's programs have
 // loaded (or, for a Go or Java program, the program or installation itself).
 // On Windows a service with none of its own uses Windows' SChannel.
-func librariesOf(report *hostreport.Report, s hostreport.Service, parts []hostreport.PQPart) []hostreport.PQPart {
+func librariesOf(report *hostreport.Report, s servicereport.Service, parts []hostreport.PQPart) []hostreport.PQPart {
 	used := map[string]bool{} // the files the service's programs use
 	if report.ReadinessFacts != nil {
 		for _, file := range report.ReadinessFacts.Files {
@@ -244,7 +247,7 @@ func librariesOf(report *hostreport.Report, s hostreport.Service, parts []hostre
 	}
 	if len(found) == 0 && report.Machine.OS == "windows" {
 		for _, part := range parts {
-			if part.Protocol == hostreport.AnswerTLS && part.Name == hostreport.NameSChannel {
+			if part.Protocol == hostreport.AnswerTLS && part.Name == windowsreport.NameSChannel {
 				found = append(found, part)
 			}
 		}
@@ -340,7 +343,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 }
 
 // unnamed says whether the program listening on the port could not be told.
-func unnamed(s hostreport.Service) bool {
+func unnamed(s servicereport.Service) bool {
 	return slices.Contains(s.Programs, processreport.UnknownProgram)
 }
 

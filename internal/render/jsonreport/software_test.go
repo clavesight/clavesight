@@ -4,7 +4,10 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
@@ -15,11 +18,11 @@ import (
 // the JSON can put what a library can do beside what the policy says of it.
 func TestSoftwareMatchesVerdicts(t *testing.T) {
 	report := &hostreport.Report{
-		Libraries: []hostreport.Library{{Name: "OpenSSL", UpstreamVersion: "1.1.1", Path: "/usr/lib/libcrypto.so.1.1", FoundBy: "library folder"}},
-		Java:      []hostreport.Java{{Path: "/usr/lib/jvm/java-11", Version: "11.0.20"}},
-		JavaLibraries: []hostreport.JavaLibrary{{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/opt/shop.war",
+		Libraries: []softwarereport.Library{{Name: "OpenSSL", UpstreamVersion: "1.1.1", Path: "/usr/lib/libcrypto.so.1.1", FoundBy: "library folder"}},
+		Java:      []javareport.Installation{{Path: "/usr/lib/jvm/java-11", Version: "11.0.20"}},
+		JavaLibraries: []javareport.Library{{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/opt/shop.war",
 			Inside: "WEB-INF/lib/bcprov.jar"}},
-		GoPrograms: []hostreport.GoProgram{{Path: "/usr/bin/tool", GoVersion: "go1.21.1", UsesTLS: true}},
+		GoPrograms: []goreport.Program{{Path: "/usr/bin/tool", GoVersion: "go1.21.1", UsesTLS: true}},
 	}
 	report.PQReadiness = readiness.Assess(list.All(), report)
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
@@ -29,7 +32,7 @@ func TestSoftwareMatchesVerdicts(t *testing.T) {
 		return slices.ContainsFunc(document.Judged.Software, func(a hostreport.Ability) bool { return a.Part == part && a.Item == item })
 	}
 	judged := 0
-	for _, part := range []string{hostreport.PartLibrary, hostreport.PartJava, hostreport.PartJavaLibrary, hostreport.PartGoProgram} {
+	for _, part := range []string{softwarereport.PartLibrary, javareport.PartJava, javareport.PartJavaLibrary, goreport.PartGoProgram} {
 		for _, subject := range report.Verdicts.Subjects {
 			for _, verdict := range subject.Items {
 				if verdict.Part != part {

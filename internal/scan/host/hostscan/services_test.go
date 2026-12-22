@@ -15,8 +15,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -79,7 +81,7 @@ func TestProbeServicesLeavesMySQLAlone(t *testing.T) {
 			conn.Close()
 		}
 	}()
-	service := hostreport.Service{Address: "127.0.0.1", Protocol: "tls", Programs: []string{"haproxy"}}
+	service := servicereport.Service{Address: "127.0.0.1", Protocol: "tls", Programs: []string{"haproxy"}}
 	service.Port = listener.Addr().(*net.TCPAddr).Port
 	target := &subject.ProbeTarget{ReportService: service}
 	probeService(target, "test-machine")
@@ -117,7 +119,7 @@ func startTwoSites(t *testing.T) (portText string, port int) {
 
 // probeSites runs the service probe with a web server configuration written
 // at file under a temporary root, and gives the one service found.
-func probeWithConfig(t *testing.T, file, config string, port int) hostreport.Service {
+func probeWithConfig(t *testing.T, file, config string, port int) servicereport.Service {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Dir(filepath.Join(root, file)), 0o755); err != nil {
@@ -175,9 +177,9 @@ func TestProbeServicesBySiteNameFromCertificates(t *testing.T) {
 	}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"New.example.com", "old.example.com", "*.example.com", "test-machine"},
-			UsedBy: []hostreport.CertificateService{
+			UsedBy: []certreport.Service{
 				{Service: "HAProxy", Use: hostreport.UseListening, Ports: []int{port}},
 				{Service: "HAProxy", Use: hostreport.UseNotSeen, Ports: []int{port + 1}},
 			},
@@ -202,9 +204,9 @@ func TestProbeServicesByBindingHost(t *testing.T) {
 	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"*.example.com"},
-			UsedBy: []hostreport.CertificateService{
+			UsedBy: []certreport.Service{
 				{Service: "IIS (HTTP.sys)", Host: "old.example.com", Use: hostreport.UseListening, Ports: []int{port}},
 			},
 		}},
@@ -242,9 +244,9 @@ func TestProbeServicesRefusingDefault(t *testing.T) {
 	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"a.example.com", "b.example.com"},
-			UsedBy:   []hostreport.CertificateService{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
+			UsedBy:   []certreport.Service{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
 		}},
 	}
 	probeServices(report, t.TempDir(), processes)
@@ -284,9 +286,9 @@ func TestProbeServicesSaysWhichNamesFailed(t *testing.T) {
 	processes := &processreport.Result{Processes: []processreport.Process{{Program: "/usr/sbin/nginx", Ports: []int{port}}}}
 	report := &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "test-machine"},
-		Certificates: []hostreport.MachineCertificate{{
+		Certificates: []certreport.MachineCertificate{{
 			DNSNames: []string{"bad.example.com"},
-			UsedBy:   []hostreport.CertificateService{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
+			UsedBy:   []certreport.Service{{Service: "nginx", Use: hostreport.UseListening, Ports: []int{port}}},
 		}},
 	}
 	probeServices(report, t.TempDir(), processes)

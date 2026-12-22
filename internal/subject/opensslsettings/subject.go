@@ -12,6 +12,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -35,7 +36,7 @@ func (Subject) ReadinessAnswer() subject.MachineAnswer { return subject.MachineA
 
 func (Subject) Present(report *hostreport.Report) bool {
 	return len(report.RunningOpenSSLConfigs) > 0 ||
-		slices.ContainsFunc(report.OpenSSLConfigs, func(c hostreport.OpenSSLConfig) bool { return restricts(c.DefaultSettings) })
+		slices.ContainsFunc(report.OpenSSLConfigs, func(c opensslreport.Config) bool { return restricts(c.DefaultSettings) })
 }
 
 // Readiness gives no parts: see Stacks.
@@ -95,7 +96,7 @@ func (Subject) extraRows(report *hostreport.Report) []subject.ExtraRow {
 }
 
 // rowName names the programs a file was given to, the first few of them.
-func rowName(c hostreport.RunningOpenSSLConfig) string {
+func rowName(c opensslreport.RunningConfig) string {
 	names := c.Programs
 	if len(names) > 3 {
 		names = append(names[:3:3], "others")

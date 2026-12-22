@@ -8,6 +8,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -49,16 +50,16 @@ func orEmpty(list []string) []string {
 // describe turns SChannel's settings into the report's form, with the
 // network scan's names and primitives (classified later, with everything
 // else).
-func describe(s *SChannel) *hostreport.SChannel {
-	described := &hostreport.SChannel{
-		WindowsBuild: s.Build, Protocols: []hostreport.SChannelEntry{},
-		CipherSuites: []hostreport.SChannelEntry{}, CipherSuitesFrom: s.CipherSuitesFrom,
-		Groups: []hostreport.SChannelEntry{}, GroupsFrom: s.GroupsFrom,
-		SignatureSchemes: []hostreport.SChannelEntry{}, SignatureSchemesFrom: s.SignatureSchemesFrom,
-		KeySizes: []hostreport.SChannelKeySize{}, OtherSettings: s.OtherSettings, RegistryKeys: s.Keys,
+func describe(s *SChannel) *windowsreport.SChannel {
+	described := &windowsreport.SChannel{
+		WindowsBuild: s.Build, Protocols: []windowsreport.SChannelEntry{},
+		CipherSuites: []windowsreport.SChannelEntry{}, CipherSuitesFrom: s.CipherSuitesFrom,
+		Groups: []windowsreport.SChannelEntry{}, GroupsFrom: s.GroupsFrom,
+		SignatureSchemes: []windowsreport.SChannelEntry{}, SignatureSchemesFrom: s.SignatureSchemesFrom,
+		KeySizes: []windowsreport.SChannelKeySize{}, OtherSettings: s.OtherSettings, RegistryKeys: s.Keys,
 	}
-	entry := func(setting SChannelSetting, name string, primitives []string) hostreport.SChannelEntry {
-		e := hostreport.SChannelEntry{Name: name, Side: setting.Side, Status: setting.Status, Setting: setting.Setting, Primitives: orEmpty(primitives)}
+	entry := func(setting SChannelSetting, name string, primitives []string) windowsreport.SChannelEntry {
+		e := windowsreport.SChannelEntry{Name: name, Side: setting.Side, Status: setting.Status, Setting: setting.Setting, Primitives: orEmpty(primitives)}
 		if name != setting.Name {
 			e.WindowsName = setting.Name
 		}
@@ -92,7 +93,7 @@ func describe(s *SChannel) *hostreport.SChannel {
 		return false
 	}
 	for _, size := range s.KeySizes {
-		keySize := hostreport.SChannelKeySize{Name: size.Name, Bits: size.Bits, Setting: size.Setting, Primitives: []string{}}
+		keySize := windowsreport.SChannelKeySize{Name: size.Name, Bits: size.Bits, Setting: size.Setting, Primitives: []string{}}
 		switch {
 		case strings.HasPrefix(size.Name, "Diffie-Hellman") && usable("TLS_DHE_"):
 			keySize.Primitives = []string{tlsreport.FFDHPrimitive(size.Bits)}

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -62,7 +62,7 @@ func TestProbeServiceConnectsOnlyByItsWay(t *testing.T) {
 	}()
 
 	way := &elsewhere{to: inside.Listener.Addr().String()}
-	service := &subject.ProbeTarget{Via: way, ReportService: hostreport.Service{
+	service := &subject.ProbeTarget{Via: way, ReportService: servicereport.Service{
 		Address: "127.0.0.1", Port: outside.Addr().(*net.TCPAddr).Port,
 		Transport: netreport.TransportTCP, Protocol: "tls", Container: "Podman container test",
 	}}

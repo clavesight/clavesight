@@ -1,0 +1,63 @@
+// Package cryptopolicyreport is the part of a machine's report about Red
+// Hat's system-wide crypto policy.
+package cryptopolicyreport
+
+import "github.com/clavesight/clavesight/internal/data/report/settingreport"
+
+// Policy is Red Hat's system-wide crypto policy: its name, and the
+// algorithms it allows, named and classified as the network scan names
+// and classifies them (so "allowed here" and "offered by a server" can be
+// compared directly).
+type Policy struct {
+	// Name is the policy as set ("DEFAULT:PQ"): Base ("DEFAULT") plus
+	// SubPolicies (["PQ"]).
+	Name        string   `json:"name"`
+	Base        string   `json:"base"`
+	SubPolicies []string `json:"sub_policies"`
+
+	// What OpenSSL may use for TLS. When the policy sets no groups (RHEL
+	// 8), TLSGroups is empty and TLSGroupsNote says OpenSSL's own defaults
+	// apply.
+	TLSVersions         []settingreport.Algorithm `json:"tls_versions"`
+	TLSGroups           []settingreport.Algorithm `json:"tls_groups"`
+	TLSGroupsNote       string                    `json:"tls_groups_note,omitempty"`
+	TLSSignatureSchemes []settingreport.Algorithm `json:"tls_signature_schemes"`
+
+	// What the OpenSSH server may use.
+	SSHServerKeyExchange []settingreport.Algorithm `json:"ssh_server_key_exchange"`
+	SSHServerHostKeys    []settingreport.Algorithm `json:"ssh_server_host_key_algorithms"`
+
+	// What the other libraries may use, named and classified like the
+	// lists above: GnuTLS's and NSS's key exchange groups, libssh's and the
+	// OpenSSH client's key exchanges. A list is empty when the policy does
+	// not set one (the library's own default then applies).
+	GnuTLSGroups         []settingreport.Algorithm `json:"gnutls_groups"`
+	NSSGroups            []settingreport.Algorithm `json:"nss_groups"`
+	LibsshKeyExchange    []settingreport.Algorithm `json:"libssh_key_exchange"`
+	SSHClientKeyExchange []settingreport.Algorithm `json:"ssh_client_key_exchange"`
+
+	// Which of those lists the policy really sets, as the readiness
+	// answer for that library needs to tell "none allowed" from "not set".
+	GnuTLSSet    bool `json:"gnutls_set"`
+	NSSSet       bool `json:"nss_set"`
+	LibsshSet    bool `json:"libssh_set"`
+	SSHClientSet bool `json:"ssh_client_set"`
+
+	// Files are the policy files these come from.
+	Files []string `json:"files"`
+}
+
+// The names the policy's verdicts use for these (judgement.Item.Part), and in
+// each comment what the item is.
+const (
+	// What the crypto policy allows; the item is the algorithm's name.
+	PartPolicyTLSVersion   = "crypto_policy_tls_version"
+	PartPolicyTLSGroup     = "crypto_policy_tls_group"
+	PartPolicyTLSScheme    = "crypto_policy_tls_signature_scheme"
+	PartPolicySSHKex       = "crypto_policy_ssh_server_kex"
+	PartPolicySSHHostKey   = "crypto_policy_ssh_server_host_key"
+	PartPolicyGnuTLSGroup  = "crypto_policy_gnutls_group"
+	PartPolicyNSSGroup     = "crypto_policy_nss_group"
+	PartPolicyLibsshKex    = "crypto_policy_libssh_kex"
+	PartPolicySSHClientKex = "crypto_policy_ssh_client_kex"
+)

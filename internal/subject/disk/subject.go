@@ -12,6 +12,7 @@ package disk
 import (
 	"fmt"
 
+	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -83,7 +84,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		v := &report.DiskEncryption.Volumes[i]
 		if len(v.Primitives) > 0 {
 			verdict := c.Classify(subject.ProtocolHost, v.Algorithm, v.Primitives)
-			f.Judge(hostreport.PartDiskVolume, v.Device, verdict)
+			f.Judge(diskreport.PartDiskVolume, v.Device, verdict)
 			f.Note("Disk encryption", v.Algorithm+" ("+v.Device+")", verdict)
 		}
 		for k := range v.Unlock {
@@ -92,7 +93,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 				continue
 			}
 			verdict := c.ClassifyAs(subject.ProtocolHost, subject.UseKeyExchange, method.Type, method.Primitives)
-			f.Judge(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(v.Device, method.Type), verdict)
+			f.Judge(diskreport.PartDiskUnlock, diskreport.UnlockItem(v.Device, method.Type), verdict)
 			f.Note("Disk unlock", method.Type+" ("+v.Device+")", verdict)
 		}
 	}
@@ -140,14 +141,14 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 			continue
 		}
 		rows = append(rows, []string{"Cipher:", fmt.Sprintf("%s (%s, %d-bit key)", volume.Algorithm, volume.Cipher, volume.KeyBits) +
-			d.VerdictSuffix(v.Of(hostreport.PartDiskVolume, volume.Device))})
+			d.VerdictSuffix(v.Of(diskreport.PartDiskVolume, volume.Device))})
 		d.Table(4, rows)
 		d.Label(4, "Unlocked by:")
 		unlock := [][]string{{"METHOD", "PUBLIC-KEY?", d.VerdictColumn(), "DETAIL"}}
 		for _, m := range volume.Unlock {
 			// Only a public-key method is judged (a passphrase is not).
 			verdict := ""
-			if judged := v.Of(hostreport.PartDiskUnlock, hostreport.DiskUnlockItem(volume.Device, m.Type)); judged.Classification != "" {
+			if judged := v.Of(diskreport.PartDiskUnlock, diskreport.UnlockItem(volume.Device, m.Type)); judged.Classification != "" {
 				verdict = d.VerdictCell(judged)
 			}
 			unlock = append(unlock, []string{m.Type, m.PublicKey.YesNo(), verdict, m.Detail})

@@ -7,6 +7,8 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -18,11 +20,11 @@ import (
 // answer is not known is left unjudged.
 func TestClassifyOpenSSH(t *testing.T) {
 	report := &hostreport.Report{
-		SSHServers: []hostreport.SSHServer{
+		SSHServers: []opensshreport.Server{
 			{Path: "/etc/ssh/sshd_config", Version: "10.0"},
 			{Path: "/usr/local/etc/sshd_config", Version: "8.4"},
 		},
-		SSHClients: []hostreport.SSHClient{{Path: "/etc/ssh/ssh_config", Version: "8.4"}},
+		SSHClients: []opensshreport.Client{{Path: "/etc/ssh/ssh_config", Version: "8.4"}},
 		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
 			{Protocol: "SSH", Path: "/etc/ssh/sshd_config", PostQuantum: hostreport.ReadyYes},
 			{Protocol: "SSH", Path: "/usr/local/etc/sshd_config", PostQuantum: hostreport.ReadyUnknown},
@@ -31,18 +33,18 @@ func TestClassifyOpenSSH(t *testing.T) {
 	}
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
-	if got := class(report, hostreport.PartOpenSSHServer, report.SSHServers[0].Path); got != policy.Recommended {
+	if got := class(report, opensshreport.PartOpenSSHServer, report.SSHServers[0].Path); got != policy.Recommended {
 		t.Errorf("OpenSSH server 10.0: got %q, want %q", got, policy.Recommended)
 	}
-	if got := class(report, hostreport.PartOpenSSHServer, report.SSHServers[1].Path); got != "" {
+	if got := class(report, opensshreport.PartOpenSSHServer, report.SSHServers[1].Path); got != "" {
 		t.Errorf("OpenSSH server with no answer: got %q, want nothing", got)
 	}
 	client := report.SSHClients[0]
-	verdict := report.Verdicts.Of(hostreport.PartOpenSSHClient, client.Path)
+	verdict := report.Verdicts.Of(opensshreport.PartOpenSSHClient, client.Path)
 	if verdict.Classification != policy.NonCompliant || verdict.Reason() == "" {
 		t.Errorf("OpenSSH client 8.4: got %q (%q), want %q with a reason", verdict.Classification, verdict.Reason(), policy.NonCompliant)
 	}
-	want := hostreport.OpenSSHClientItem(client) + " (" + verdict.Reason() + ")"
+	want := opensshreport.ClientItem(client) + " (" + verdict.Reason() + ")"
 	if !slices.Contains(report.Verdicts.NonCompliant, want) {
 		t.Errorf("findings %q lack %q", report.Verdicts.NonCompliant, want)
 	}
@@ -52,7 +54,7 @@ func TestClassifyOpenSSH(t *testing.T) {
 // judged on having ML-KEM's classes, whatever its archive is called, and
 // that its other parts, which hold no algorithms, are left unjudged.
 func TestClassifyBouncyCastle(t *testing.T) {
-	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
+	report := &hostreport.Report{JavaLibraries: []javareport.Library{
 		{Name: "Bouncy Castle", Artifact: "org.bouncycastle:bcprov-jdk18on", Version: "1.80", Archive: "/a.jar", FoundInFile: []string{"ML-KEM", "ML-DSA"}},
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.64", Archive: "/soapui/lib/bcprov-jdk15on-1.64.jar", FoundInFile: []string{}},
 		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.80", Archive: "/c.jar"},
@@ -62,14 +64,14 @@ func TestClassifyBouncyCastle(t *testing.T) {
 
 	want := []string{policy.Recommended, policy.NonCompliant, ""}
 	for i, l := range report.JavaLibraries {
-		got := class(report, hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l))
+		got := class(report, javareport.PartJavaLibrary, javareport.LibraryItem(l))
 		if got != want[i] {
 			t.Errorf("%s %s (%s): got %q, want %q", l.Name, l.Version, l.Artifact, got, want[i])
 		}
 	}
 	old := report.JavaLibraries[1]
-	reason := report.Verdicts.Of(hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(old)).Reason()
-	if item := hostreport.JavaLibraryItem(old) + " (" + reason + ")"; !slices.Contains(report.Verdicts.NonCompliant, item) {
+	reason := report.Verdicts.Of(javareport.PartJavaLibrary, javareport.LibraryItem(old)).Reason()
+	if item := javareport.LibraryItem(old) + " (" + reason + ")"; !slices.Contains(report.Verdicts.NonCompliant, item) {
 		t.Errorf("findings %q lack %q", report.Verdicts.NonCompliant, item)
 	}
 }
@@ -78,7 +80,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 // the TLS answer and is judged by the policy on what its TLS offers by
 // default (java/bctls.go), and that the other parts stay out of the answer.
 func TestBouncyCastleTLSPart(t *testing.T) {
-	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
+	report := &hostreport.Report{JavaLibraries: []javareport.Library{
 		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/shop.war", Inside: "WEB-INF/lib/bctls.jar",
 			FoundInFile: []string{"ML-KEM", catalogue.ArchiveTLS, "X25519MLKEM768", catalogue.ArchiveHybridFirst}},
 		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.84", Archive: "/b.jar", FoundInFile: []string{catalogue.ArchiveTLS, "X25519MLKEM768"}},
@@ -107,7 +109,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 	}
 	verdicts := []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.NonCompliant, policy.Recommended}
 	for i, l := range report.JavaLibraries {
-		got := class(report, hostreport.PartJavaLibrary, hostreport.JavaLibraryItem(l))
+		got := class(report, javareport.PartJavaLibrary, javareport.LibraryItem(l))
 		if got != verdicts[i] {
 			t.Errorf("%s (%s): got %q, want %q", l.Version, l.Artifact, got, verdicts[i])
 		}

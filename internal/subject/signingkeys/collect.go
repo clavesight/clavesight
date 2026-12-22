@@ -22,6 +22,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/signingreport"
 	"github.com/clavesight/clavesight/internal/scan/host/packages"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -66,10 +67,10 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 
 // signingKeysFrom reads each keyring and lists its keys, each key once
 // with every file it was found in.
-func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostreport.SigningKey {
-	keys := []hostreport.SigningKey{}
+func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []signingreport.Key {
+	keys := []signingreport.Key{}
 	at := map[string]int{} // a key's place in keys, by manager and fingerprint
-	add := func(key hostreport.SigningKey, source hostreport.KeySource) {
+	add := func(key signingreport.Key, source signingreport.KeySource) {
 		id := key.Manager + " " + key.Fingerprint
 		if key.Fingerprint == "" {
 			id = key.Manager + " file " + source.File
@@ -78,15 +79,15 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostrepor
 			keys[i].TrustedBy = append(keys[i].TrustedBy, source)
 			return
 		}
-		key.TrustedBy = []hostreport.KeySource{source}
+		key.TrustedBy = []signingreport.KeySource{source}
 		at[id] = len(keys)
 		keys = append(keys, key)
 	}
 
 	for _, keyring := range keyrings {
-		source := hostreport.KeySource{File: keyring.Path, Repositories: keyring.Repositories, AllRepositories: keyring.AllRepositories}
+		source := signingreport.KeySource{File: keyring.Path, Repositories: keyring.Repositories, AllRepositories: keyring.AllRepositories}
 		if keyring.Fingerprint != "" { // FreeBSD pkg: only a fingerprint
-			add(hostreport.SigningKey{Manager: keyring.Manager, Fingerprint: keyring.Fingerprint,
+			add(signingreport.Key{Manager: keyring.Manager, Fingerprint: keyring.Fingerprint,
 				NotRead: "only its SHA-256 fingerprint is kept on the machine; the repository sends the key itself"}, source)
 			continue
 		}
@@ -99,13 +100,13 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostrepor
 				if errors.Is(err, os.ErrNotExist) {
 					why = "the file is missing, so its repositories cannot be used"
 				}
-				add(hostreport.SigningKey{Manager: keyring.Manager, NotRead: why}, source)
+				add(signingreport.Key{Manager: keyring.Manager, NotRead: why}, source)
 				continue
 			}
 		}
 		if keyring.Manager == "pkg" { // a "pubkey" file: a PEM public key
 			algorithm, bits, curve, err := ReadPEMPublicKey(data)
-			key := hostreport.SigningKey{Manager: "pkg", Algorithm: algorithm, Bits: scalar.Bits(bits), Curve: curve}
+			key := signingreport.Key{Manager: "pkg", Algorithm: algorithm, Bits: scalar.Bits(bits), Curve: curve}
 			if err != nil {
 				key.NotRead = "not read: " + err.Error()
 			}
@@ -114,10 +115,10 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostrepor
 		}
 		found, err := ReadKeyring(data)
 		if err != nil {
-			add(hostreport.SigningKey{Manager: keyring.Manager, NotRead: "not read: " + err.Error()}, source)
+			add(signingreport.Key{Manager: keyring.Manager, NotRead: "not read: " + err.Error()}, source)
 		}
 		for _, k := range found {
-			add(hostreport.SigningKey{
+			add(signingreport.Key{
 				Manager: keyring.Manager, Algorithm: k.Algorithm, Bits: scalar.Bits(k.Bits), Curve: k.Curve,
 				Fingerprint: k.Fingerprint, Name: k.UserID, Subkey: k.Subkey,
 				Created: k.Created, Expires: k.Expires, Revoked: k.Revoked,
@@ -129,11 +130,11 @@ func signingKeysFrom(root string, keyrings []Keyring, now time.Time) []hostrepor
 }
 
 // secureBootFrom turns what was read into the report's form.
-func secureBootFrom(read *SecureBoot, now time.Time) *hostreport.SecureBootReport {
+func secureBootFrom(read *SecureBoot, now time.Time) *signingreport.SecureBoot {
 	if read == nil {
 		return nil
 	}
-	result := &hostreport.SecureBootReport{State: read.State, Note: read.Problem}
+	result := &signingreport.SecureBoot{State: read.State, Note: read.Problem}
 	switch {
 	case read.NotUEFI:
 		result.State = "not UEFI"
@@ -176,13 +177,13 @@ func secureBootFrom(read *SecureBoot, now time.Time) *hostreport.SecureBootRepor
 // trusted but none of the 2023 ones that replace them ("Windows UEFI CA
 // 2023", "Microsoft UEFI CA 2023", "Microsoft Corporation KEK 2K CA
 // 2023"). Microsoft signs new boot software only with those.
-func missing2023(keys []hostreport.SecureBootKey) bool {
+func missing2023(keys []signingreport.SecureBootKey) bool {
 	has2011, has2023 := false, false
 	for _, k := range keys {
 		if !strings.Contains(k.Subject, "O=Microsoft Corporation") {
 			continue
 		}
-		name := hostreport.ShortName(k.Subject)
+		name := certinfo.ShortName(k.Subject)
 		has2011 = has2011 || strings.HasSuffix(name, " 2011")
 		has2023 = has2023 || strings.HasSuffix(name, " 2023")
 	}
@@ -190,8 +191,8 @@ func missing2023(keys []hostreport.SecureBootKey) bool {
 }
 
 // secureBootKey describes one certificate or bare RSA key.
-func secureBootKey(variable string, entry SignatureEntry, now time.Time) hostreport.SecureBootKey {
-	key := hostreport.SecureBootKey{Variable: variable, Owner: entry.Owner, Kind: entry.Kind}
+func secureBootKey(variable string, entry SignatureEntry, now time.Time) signingreport.SecureBootKey {
+	key := signingreport.SecureBootKey{Variable: variable, Owner: entry.Owner, Kind: entry.Kind}
 	if entry.Kind == "RSA-2048" { // the 256-byte modulus alone
 		key.PublicKey = &certinfo.PublicKeyReport{Algorithm: "RSA", Bits: scalar.Bits(new(big.Int).SetBytes(entry.Data).BitLen())}
 		sum := sha256.Sum256(entry.Data)
@@ -224,11 +225,11 @@ func joinNote(note, more string) string {
 }
 
 // kernelKeysReport turns what was read into the report's form.
-func kernelKeysReport(read *KernelKeys) *hostreport.KernelKeysReport {
+func kernelKeysReport(read *KernelKeys) *signingreport.KernelKeys {
 	if read == nil {
 		return nil
 	}
-	r := &hostreport.KernelKeysReport{Kernel: read.Release, Refused: read.Refused, Note: read.NotRead}
+	r := &signingreport.KernelKeys{Kernel: read.Release, Refused: read.Refused, Note: read.NotRead}
 	required := []string{}
 	if read.Forced {
 		required = append(required, "the kernel's build (CONFIG_MODULE_SIG_FORCE)")
@@ -253,7 +254,7 @@ func kernelKeysReport(read *KernelKeys) *hostreport.KernelKeysReport {
 		r.Hash = hashName(read.Hash)
 	}
 	for _, k := range read.Keys {
-		r.Keys = append(r.Keys, hostreport.KernelKey{Keyring: k.Keyring, Name: k.Name, KeyID: k.KeyID,
+		r.Keys = append(r.Keys, signingreport.KernelKey{Keyring: k.Keyring, Name: k.Name, KeyID: k.KeyID,
 			Algorithm: k.Algorithm, Bits: scalar.Bits(curveBits(k.Curve)), Curve: k.Curve})
 	}
 	return r

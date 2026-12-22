@@ -1,5 +1,9 @@
 package hostreport
 
+import (
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+)
+
 // Ability is what one piece of software on a machine can do. It is worked out
 // from what the record says of the software, by this version's rules (package
 // catalogue), so it is in the JSON report's "judged" block and never in a
@@ -21,5 +25,5 @@ type Ability struct {
 	Primitives   []string `json:"primitives"`
 
 	// Checks are the known weaknesses looked for in its settings.
-	Checks []Check `json:"checks"`
+	Checks []settingreport.Check `json:"checks"`
 }

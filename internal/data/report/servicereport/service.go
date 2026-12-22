@@ -1,10 +1,13 @@
-package hostreport
+// Package servicereport is the part of a machine's report about its services:
+// the TLS settings of those installed, and what connecting to those listening
+// showed.
+package servicereport
 
 import "github.com/clavesight/clavesight/internal/data/report/tlsreport"
 
-// ServiceCheck is the result of connecting to the services listening on the
+// Check is the result of connecting to the services listening on the
 // machine, to see what they accept.
-type ServiceCheck struct {
+type Check struct {
 	Services []Service `json:"services"`
 }
 
@@ -58,8 +61,8 @@ type SiteResult struct {
 	TLS  *tlsreport.Report `json:"tls"`
 }
 
-// ServiceSetting is one TLS setting in a service's configuration, as written.
-type ServiceSetting struct {
+// Setting is one TLS setting in a service's configuration, as written.
+type Setting struct {
 	Service string `json:"service"` // "nginx", "Apache"
 	// Programs are the names of the service's programs.
 	Programs []string `json:"programs"`

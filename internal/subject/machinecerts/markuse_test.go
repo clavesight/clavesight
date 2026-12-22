@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -24,10 +25,10 @@ func (k keptOnly) Kept(key string) any {
 // TestMarkUse checks that each certificate's service is marked as
 // listening, running or not seen, from the running programs.
 func TestMarkUse(t *testing.T) {
-	services := func(names ...string) (certificates []hostreport.MachineCertificate, kept *state) {
+	services := func(names ...string) (certificates []certreport.MachineCertificate, kept *state) {
 		kept = &state{}
 		for _, name := range names {
-			certificates = append(certificates, hostreport.MachineCertificate{UsedBy: []hostreport.CertificateService{{Service: name}}})
+			certificates = append(certificates, certreport.MachineCertificate{UsedBy: []certreport.Service{{Service: name}}})
 			kept.signs = append(kept.signs, []serviceSigns{{programs: []string{name}}})
 		}
 		return certificates, kept

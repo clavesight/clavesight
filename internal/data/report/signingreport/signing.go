@@ -1,4 +1,7 @@
-package hostreport
+// Package signingreport is the part of a machine's report about the keys it
+// trusts to sign software: its package managers', Secure Boot's and the
+// kernel's.
+package signingreport
 
 import (
 	"time"
@@ -7,10 +10,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 )
 
-// SigningKey is one key a package manager trusts: an OpenPGP key (apt,
+// Key is one key a package manager trusts: an OpenPGP key (apt,
 // rpm), its signing subkeys listed on their own, or one of FreeBSD pkg's
 // trusted keys.
-type SigningKey struct {
+type Key struct {
 	// Manager is "apt", "rpm" or "pkg".
 	Manager string `json:"manager"`
 
@@ -52,8 +55,8 @@ type KeySource struct {
 	AllRepositories bool     `json:"all_repositories"`
 }
 
-// SecureBootReport is Secure Boot's state and the keys it trusts.
-type SecureBootReport struct {
+// SecureBoot is Secure Boot's state and the keys it trusts.
+type SecureBoot struct {
 	// State is "on", "off", "setup mode" (no platform key: anything can
 	// enrol keys), "not UEFI" (the machine starts the older way, with no
 	// Secure Boot) or "not read".
@@ -97,9 +100,9 @@ type SecureBootKey struct {
 	SignatureAlgorithm string                    `json:"signature_algorithm,omitempty"`
 }
 
-// KernelKeysReport is how the Linux kernel checks the modules (drivers)
+// KernelKeys is how the Linux kernel checks the modules (drivers)
 // it loads, and the keys it trusts for that.
-type KernelKeysReport struct {
+type KernelKeys struct {
 	Kernel string `json:"kernel"`
 	// ModuleSignatures is "required", "checked, not required" (an
 	// unsigned module still loads, and marks the kernel "tainted"), "not
@@ -130,3 +133,30 @@ type KernelKey struct {
 	Bits      scalar.Bits `json:"bits"`
 	Curve     string      `json:"curve,omitempty"`
 }
+
+// The names the policy's verdicts use for these (judgement.Item.Part), and in
+// each comment what the item is.
+const (
+	PartKernelHash    = "kernel_module_hash" // the hash's name
+	PartKernelKey     = "kernel_key"         // KernelKeyItem
+	PartSigningKey    = "signing_key"        // KeyItem
+	PartSecureBootKey = "secure_boot_key"    // SecureBootItem
+)
+
+// KernelKeyItem is one of the kernel's keys, as judged.
+func KernelKeyItem(keyring, name, key string) string {
+	return keyring + ": " + name + " (" + key + ")"
+}
+
+// KeyItem is a package-signing key, as judged: its manager,
+// fingerprint and key, or where it is trusted if it has no fingerprint.
+func KeyItem(k Key, key string) string {
+	id := k.Fingerprint
+	if id == "" && len(k.TrustedBy) > 0 {
+		id = k.TrustedBy[0].File
+	}
+	return k.Manager + " " + id + " (" + key + ")"
+}
+
+// SecureBootItem is a Secure Boot key, as judged.
+func SecureBootItem(variable, fingerprint string) string { return variable + ": " + fingerprint }

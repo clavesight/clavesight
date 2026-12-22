@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/subject/disk/diskcrypt"
@@ -31,7 +32,7 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 	} else {
 		result, err = diskcrypt.Read(root)
 	}
-	report.DiskEncryption = &hostreport.DiskEncryption{Volumes: []hostreport.EncryptedVolume{}, DisksNotReadable: result.Unreadable}
+	report.DiskEncryption = &diskreport.Encryption{Volumes: []diskreport.Volume{}, DisksNotReadable: result.Unreadable}
 	if err != nil {
 		report.DiskEncryption.NotChecked = err.Error()
 		if !errors.Is(err, diskcrypt.ErrNeedsAdministrator) {
@@ -40,11 +41,11 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 		return
 	}
 	for _, found := range result.Volumes {
-		volume := hostreport.EncryptedVolume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
-			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []hostreport.UnlockMethod{}}
+		volume := diskreport.Volume{Device: found.Device, MappedAs: found.MappedAs, Format: found.Format,
+			Cipher: found.Cipher, KeyBits: scalar.Bits(found.KeyBits), Unprotected: found.Unprotected, Unread: found.Unread, Unlock: []diskreport.UnlockMethod{}}
 		volume.Algorithm, volume.Primitives = diskcrypt.CipherName(found.Cipher, found.KeyBits)
 		for _, m := range found.Unlock {
-			method := hostreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: scalar.No}
+			method := diskreport.UnlockMethod{Type: m.Type, Detail: m.Detail, PublicKey: scalar.No}
 			switch {
 			case m.Unknown:
 				method.PublicKey = scalar.Unknown
@@ -63,7 +64,7 @@ func collectDiskEncryption(report *hostreport.Report, root string) {
 }
 
 // diskParts are the "data at rest" parts of the readiness summary.
-func diskParts(d *hostreport.DiskEncryption) []hostreport.PQPart {
+func diskParts(d *diskreport.Encryption) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, v := range d.Volumes {
 		part := hostreport.PQPart{Protocol: hostreport.AnswerDisk, Name: v.Format, What: v.Format + " volume", Path: v.Device, PostQuantum: hostreport.ReadyYes}

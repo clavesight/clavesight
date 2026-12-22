@@ -3,6 +3,7 @@ package dotnet
 import (
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -16,16 +17,16 @@ func (Subject) Collect(report *hostreport.Report, root string, _ subject.Workspa
 	if d == nil {
 		return
 	}
-	described := &hostreport.DotNetFramework{Version: d.Version, Version35: d.Has35, Settings: []hostreport.DotNetSetting{}}
+	described := &dotnetreport.Framework{Version: d.Version, Version35: d.Has35, Settings: []dotnetreport.Setting{}}
 	for _, s := range d.Settings {
-		described.Settings = append(described.Settings, hostreport.DotNetSetting(s))
+		described.Settings = append(described.Settings, dotnetreport.Setting(s))
 	}
 	report.DotNet = described
 	report.Notes = append(report.Notes, dotNetNotes(described)...)
 }
 
 // dotNetNotes says what the settings mean for old programs.
-func dotNetNotes(d *hostreport.DotNetFramework) []string {
+func dotNetNotes(d *dotnetreport.Framework) []string {
 	notSet, weak := []string{}, []string{}
 	for _, s := range d.Settings {
 		if s.Runtime != "v4.0.30319" {

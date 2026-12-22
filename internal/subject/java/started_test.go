@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -47,7 +48,7 @@ func TestStartSettings(t *testing.T) {
 // which that is, so its options still reach the installation.
 func TestInstallationOfAWrapper(t *testing.T) {
 	same := func(path string) string { return path }
-	installations := []hostreport.Java{{Path: "/opt/jdk"}}
+	installations := []javareport.Installation{{Path: "/opt/jdk"}}
 	for name, test := range map[string]struct {
 		process processreport.Process
 		want    string
@@ -65,7 +66,7 @@ func TestInstallationOfAWrapper(t *testing.T) {
 // The running programs are listed, and their options recorded on the
 // installation they run on.
 func TestMarkStarted(t *testing.T) {
-	report := &hostreport.Report{Java: []hostreport.Java{{Path: "/opt/jdk"}}, Running: &hostreport.RunningPrograms{}}
+	report := &hostreport.Report{Java: []javareport.Installation{{Path: "/opt/jdk"}}, Running: &hostreport.RunningPrograms{}}
 	process := processreport.Process{Program: "/opt/jdk/bin/java", JavaName: "payroll", Ports: []int{8443},
 		Settings: map[string]string{namedGroupsProperty: "x25519", securityFileProperty: "=relative"}}
 	started := subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{process, process}}, Same: func(path string) string { return path }}

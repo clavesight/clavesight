@@ -4,8 +4,12 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -14,16 +18,16 @@ import (
 // A saved result holds no readiness answer. Worked out again from the
 // record alone, it must be the one the scan gave.
 func TestSavedReportGivesTheSameReadiness(t *testing.T) {
-	groups := []hostreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}}
+	groups := []settingreport.Algorithm{{Name: "x25519", Primitives: []string{"X25519"}}}
 	report := &hostreport.Report{
 		FIPSMode: scalar.No,
-		Libraries: []hostreport.Library{
+		Libraries: []softwarereport.Library{
 			{Name: "OpenSSL", UpstreamVersion: "3.5.9", Path: "/usr/lib64/libcrypto.so.3.5.9", FoundBy: "library folder"},
 			{Name: "GnuTLS", UpstreamVersion: "3.8.10", Path: "/usr/lib64/libgnutls.so.30", FoundBy: "library folder",
-				LibraryEvidence: hostreport.LibraryEvidence{LookedFor: []string{"ML-KEM"}, FoundInFile: []string{"ML-KEM"}}},
+				LibraryEvidence: softwarereport.LibraryEvidence{LookedFor: []string{"ML-KEM"}, FoundInFile: []string{"ML-KEM"}}},
 		},
-		CryptoPolicy: &hostreport.CryptoPolicy{Name: "DEFAULT", GnuTLSSet: true, GnuTLSGroups: groups},
-		Java:         []hostreport.Java{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1"}},
+		CryptoPolicy: &cryptopolicyreport.Policy{Name: "DEFAULT", GnuTLSSet: true, GnuTLSGroups: groups},
+		Java:         []javareport.Installation{{Path: "/usr/lib/jvm/java-25-openjdk", Version: "25.0.5.1"}},
 	}
 	report.Machine.Administrator = scalar.Yes
 	report.ContainerFolders = []hostreport.ContainerFolder{{Folder: "/usr/lib/jvm", Is: "an image"}}

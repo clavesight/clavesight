@@ -19,6 +19,8 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -40,14 +42,14 @@ type RunSettings struct {
 // MarkRunning records what the programs running on an installation were
 // started with, each different set of settings once. The files they name are
 // read now, while they are there.
-func MarkRunning(installation *hostreport.Java, runs []RunSettings, fipsOn bool) {
+func MarkRunning(installation *javareport.Installation, runs []RunSettings, fipsOn bool) {
 	done := []RunSettings{}
 	for _, run := range runs {
 		if slices.Contains(done, run) {
 			continue
 		}
 		done = append(done, run)
-		record := hostreport.JavaRun{Program: run.Program, NamedGroups: run.NamedGroups, SecurityFile: run.SecurityFile, SecurityReplaces: run.SecurityReplaces,
+		record := javareport.Run{Program: run.Program, NamedGroups: run.NamedGroups, SecurityFile: run.SecurityFile, SecurityReplaces: run.SecurityReplaces,
 			TLSDisabledAlgorithms: []string{}, CertPathDisabledAlgorithms: []string{}}
 		if run.SecurityFile != "" && len(installation.SettingsFiles) > 0 {
 			readRunFile(&record, installation, fipsOn)
@@ -58,25 +60,25 @@ func MarkRunning(installation *hostreport.Java, runs []RunSettings, fipsOn bool)
 
 // readRunFile reads the security file a program was started with, on top of
 // the installation's own settings or in their place.
-func readRunFile(run *hostreport.JavaRun, installation *hostreport.Java, fipsOn bool) {
+func readRunFile(run *javareport.Run, installation *javareport.Installation, fipsOn bool) {
 	locate := func(path string) string { return path }
 	base, err := readSettings(locate, installation.Path, installation.SettingsFiles[0], fipsOn)
 	if err != nil {
-		run.SecurityStatus = hostreport.SecurityNotRead
+		run.SecurityStatus = javareport.SecurityNotRead
 		return
 	}
 	if base.values["security.overridePropertiesFile"] == "false" {
-		run.SecurityStatus = hostreport.SecurityIgnored
+		run.SecurityStatus = javareport.SecurityIgnored
 		return
 	}
 	if run.SecurityReplaces {
 		base.values = map[string]string{}
 	}
 	if base.load(locate, run.SecurityFile, map[string]string{"java.home": installation.Path}, 0) != nil {
-		run.SecurityStatus = hostreport.SecurityNotRead
+		run.SecurityStatus = javareport.SecurityNotRead
 		return
 	}
-	run.SecurityStatus = hostreport.SecurityRead
+	run.SecurityStatus = javareport.SecurityRead
 	run.TLSDisabledAlgorithms, run.CertPathDisabledAlgorithms = inForce(base.values, tlsSetting), inForce(base.values, certPathSetting)
 }
 
@@ -103,7 +105,7 @@ func (InstallationFinder) Abilities(report *hostreport.Report) []hostreport.Abil
 		if note == "" {
 			note = strings.Join(j.RunningSettings, "; ")
 		}
-		list = append(list, hostreport.Ability{Part: hostreport.PartJava, Item: j.Path, Name: hostreport.NameJava, Version: j.Version,
+		list = append(list, hostreport.Ability{Part: javareport.PartJava, Item: j.Path, Name: javareport.NameJava, Version: j.Version,
 			Capabilities: j.Capabilities, Note: note, Primitives: j.Primitives, Checks: j.Checks})
 	}
 	return list
@@ -111,13 +113,13 @@ func (InstallationFinder) Abilities(report *hostreport.Report) []hostreport.Abil
 
 // answer works out an installation's Capabilities and the fields that go with
 // them.
-func answer(j *hostreport.Java) {
+func answer(j *javareport.Installation) {
 	seen := catalogue.JavaEvidence{Vendor: j.Vendor, Version: j.Version, HybridGroup: j.HybridGroupInFiles,
 		NSSFIPS: j.NSSFIPSOnly, Refused: refusesHybrid(j.TLSDisabledAlgorithms)}
 	can, limit := catalogue.Java(seen)
 	j.CapabilitiesNote, j.MLKEMSwitchedOff = limitNotes[limit], limit == catalogue.JavaRefuses
 
-	j.Checks = []hostreport.Check{}
+	j.Checks = []settingreport.Check{}
 	if len(j.SettingsFiles) > 0 { // otherwise the settings could not be read
 		j.Checks = runChecks(j.TLSDisabledAlgorithms, j.CertPathDisabledAlgorithms)
 	}
@@ -130,9 +132,9 @@ func answer(j *hostreport.Java) {
 			off = append(off, run.Program+" is run with `-Djdk.tls.namedGroups`, which names no ML-KEM group")
 		}
 		switch run.SecurityStatus {
-		case hostreport.SecurityNotRead:
+		case javareport.SecurityNotRead:
 			j.RunningSettings = append(j.RunningSettings, run.Program+" is run with its own security file, "+run.SecurityFile+", which could not be read")
-		case hostreport.SecurityRead:
+		case javareport.SecurityRead:
 			if offers && refusesHybrid(run.TLSDisabledAlgorithms) {
 				off = append(off, run.Program+" is run with "+run.SecurityFile+", which refuses "+catalogue.HybridGroup)
 			}
@@ -152,9 +154,9 @@ func answer(j *hostreport.Java) {
 
 // weakenChecks changes each check that the installation's settings pass and a
 // program's own do not, and gives their names.
-func weakenChecks(checks []hostreport.Check, run hostreport.JavaRun) (allowed []string) {
+func weakenChecks(checks []settingreport.Check, run javareport.Run) (allowed []string) {
 	for _, own := range runChecks(run.TLSDisabledAlgorithms, run.CertPathDisabledAlgorithms) {
-		i := slices.IndexFunc(checks, func(c hostreport.Check) bool { return c.Name == own.Name })
+		i := slices.IndexFunc(checks, func(c settingreport.Check) bool { return c.Name == own.Name })
 		if i >= 0 && checks[i].Status == Disabled && own.Status != Disabled {
 			checks[i].Status, checks[i].Detail = own.Status, "when "+run.Program+" is run"
 			allowed = append(allowed, own.Name)
@@ -167,7 +169,7 @@ func weakenChecks(checks []hostreport.Check, run hostreport.JavaRun) (allowed []
 func (LibraryFinder) AnswerEntries(report *hostreport.Report) {
 	for i := range report.JavaLibraries {
 		l := &report.JavaLibraries[i]
-		can := catalogue.JavaLibrary(l.Name, hostreport.JavaLibraryPart(*l), l.FoundInFile)
+		can := catalogue.JavaLibrary(l.Name, javareport.LibraryPart(*l), l.FoundInFile)
 		l.Capabilities, l.Primitives = can.Capabilities, can.Primitives
 	}
 }
@@ -176,7 +178,7 @@ func (LibraryFinder) AnswerEntries(report *hostreport.Report) {
 func (LibraryFinder) Abilities(report *hostreport.Report) []hostreport.Ability {
 	list := []hostreport.Ability{}
 	for _, l := range report.JavaLibraries {
-		list = append(list, hostreport.Ability{Part: hostreport.PartJavaLibrary, Item: hostreport.JavaLibraryItem(l), Name: l.Name, Version: l.Version,
+		list = append(list, hostreport.Ability{Part: javareport.PartJavaLibrary, Item: javareport.LibraryItem(l), Name: l.Name, Version: l.Version,
 			Capabilities: l.Capabilities, Primitives: l.Primitives})
 	}
 	return list

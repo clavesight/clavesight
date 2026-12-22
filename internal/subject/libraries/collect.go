@@ -9,6 +9,8 @@ import (
 	"slices"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -34,7 +36,7 @@ func (Finder) Collect(report *hostreport.Report, root string, work subject.Works
 	found, problems := libfiles.Find(root)
 	report.Problems = append(report.Problems, problems...)
 	for _, f := range found {
-		report.Libraries = append(report.Libraries, hostreport.Library{
+		report.Libraries = append(report.Libraries, softwarereport.Library{
 			Name:            f.Name,
 			UpstreamVersion: f.Version,
 			Path:            f.Path,
@@ -121,7 +123,7 @@ func readOpenSSLConfigs(report *hostreport.Report, root string, openSSL openSSLF
 				}
 			}
 		}
-		report.OpenSSLConfigs = append(report.OpenSSLConfigs, hostreport.OpenSSLConfig{
+		report.OpenSSLConfigs = append(report.OpenSSLConfigs, opensslreport.Config{
 			Path: config.Path, Libraries: users[folder], UsesCryptoPolicy: config.UsesCryptoPolicy,
 			Includes: config.Includes, Providers: config.Providers, AutomaticProviders: automatic,
 			Settings: config.Settings, DefaultSettings: config.DefaultSettings(),

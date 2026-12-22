@@ -68,7 +68,7 @@ type ArchiveLibrary struct {
 	Inside  string
 
 	IdentifiedBy string // "pom.properties", "manifest", "file name" or "class files (shaded)"
-	// FoundInFile is what its class files hold (hostreport.JavaLibrary).
+	// FoundInFile is what its class files hold (javareport.Library).
 	FoundInFile []string
 }
 

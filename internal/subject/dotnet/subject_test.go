@@ -3,11 +3,12 @@ package dotnet
 import (
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/dotnetreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 )
 
 func TestReadiness(t *testing.T) {
-	d := &hostreport.DotNetFramework{Version: "4.8", Settings: []hostreport.DotNetSetting{
+	d := &dotnetreport.Framework{Version: "4.8", Settings: []dotnetreport.Setting{
 		{Runtime: "v4.0.30319", Programs: "64-bit"},
 		{Runtime: "v4.0.30319", Programs: "32-bit", SystemDefaultTLSVersions: "1"},
 	}}

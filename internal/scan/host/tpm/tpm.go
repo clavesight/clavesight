@@ -18,12 +18,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/diskreport"
 )
 
 // Info describes the TPM. It is the host report's type, so what is read
 // here goes into the report unchanged.
-type Info = hostreport.TPM
+type Info = diskreport.TPM
 
 var errReply = errors.New("the TPM's answer could not be read")
 

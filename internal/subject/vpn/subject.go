@@ -16,6 +16,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/ike"
 	"github.com/clavesight/clavesight/internal/subject/layout"
@@ -115,7 +116,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		for i := range connection.KeyExchange {
 			algorithm := &connection.KeyExchange[i]
 			verdict := c.ClassifyAs(subject.ProtocolIKE, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.Judge(hostreport.PartVPNKex, algorithm.Name, verdict)
+			f.Judge(vpnreport.PartVPNKex, algorithm.Name, verdict)
 			f.Note(connection.ProposalsSetIn+" allows "+connection.Software+" key exchange", algorithm.Name, verdict)
 		}
 	}
@@ -123,7 +124,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 		for i := range tunnel.KeyExchange {
 			algorithm := &tunnel.KeyExchange[i]
 			verdict := c.ClassifyAs(subject.ProtocolIKE, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
-			f.Judge(hostreport.PartWireGuardKex, algorithm.Name, verdict)
+			f.Judge(vpnreport.PartWireGuardKex, algorithm.Name, verdict)
 			f.Note(tunnel.File+" uses WireGuard key exchange", algorithm.Name, verdict)
 		}
 	}
@@ -157,7 +158,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		for _, a := range c.KeyExchange {
 			names = append(names, a.Name)
 		}
-		if rows := layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartVPNKex); len(rows) > 0 {
+		if rows := layout.AlgorithmRows(d, names, "(key exchange)", v, vpnreport.PartVPNKex); len(rows) > 0 {
 			d.NamedTable(6, layout.AlgorithmColumns(d), rows)
 		}
 	}
@@ -176,7 +177,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, r *hostrepor
 		for _, a := range t.KeyExchange {
 			names = append(names, a.Name)
 		}
-		d.NamedTable(6, layout.AlgorithmColumns(d), layout.AlgorithmRows(d, names, "(key exchange)", v, hostreport.PartWireGuardKex))
+		d.NamedTable(6, layout.AlgorithmColumns(d), layout.AlgorithmRows(d, names, "(key exchange)", v, vpnreport.PartWireGuardKex))
 	}
 	if len(vpn.NotRead) > 0 {
 		d.Line(2, "Not readable (run as root to read them): "+strings.Join(vpn.NotRead, ", "))

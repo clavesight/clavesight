@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // summary writes each setting as "name value [default] [local] [restricts]".
@@ -19,7 +20,7 @@ func summary(root string) []string {
 		if s.LocalOnly {
 			line += " local"
 		}
-		if len(Restrictions(&hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{s}})) > 0 {
+		if len(Restrictions(&hostreport.Report{ServiceSettings: []servicereport.Setting{s}})) > 0 {
 			line += " restricts"
 		}
 		got = append(got, line)
@@ -76,7 +77,7 @@ func TestMySQL(t *testing.T) {
 
 // A service that takes local connections only does not count.
 func TestLocalOnlyNotCounted(t *testing.T) {
-	report := &hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{
+	report := &hostreport.Report{ServiceSettings: []servicereport.Setting{
 		{Service: "PostgreSQL", Version: "16", Name: "ssl_ecdh_curve", Value: "prime256v1", Default: true, LocalOnly: true},
 	}}
 	if parts := (Subject{}).Stacks(report); len(parts) != 0 {

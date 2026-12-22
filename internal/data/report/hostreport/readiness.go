@@ -1,5 +1,9 @@
 package hostreport
 
+import (
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+)
+
 // The answers, for the whole machine and for each part.
 const (
 	ReadyYes     = "yes"
@@ -97,13 +101,6 @@ type PQPart struct {
 	Kind string `json:"kind,omitempty"`
 }
 
-// The names of the software that other checks look for among the parts
-// (PQPart.Name).
-const (
-	NameJava     = "Java"
-	NameSChannel = "Windows SChannel"
-)
-
 // The kinds of part. A library (OpenSSL, GnuTLS, SChannel, libssh) is the
 // empty kind.
 const (
@@ -141,14 +138,6 @@ func (p *PQPart) NotReadyBySettings(why string) {
 // NotKnown marks the part as one that could not be told either way.
 func (p *PQPart) NotKnown(why string) { p.PostQuantum, p.Why, p.BySettings = ReadyUnknown, why, false }
 
-// VersionText is "OpenSSL 3.5.9", or the name alone without a version.
-func VersionText(name, version string) string {
-	if version == "" {
-		return name
-	}
-	return name + " " + version
-}
-
 // bundledMark goes after the name of a library that came with other software
 // ("NSS 3.125.1 (bundled copy)"). It is part of the name, not of the reason,
 // since it says which copy this is, whatever the answer.
@@ -165,5 +154,5 @@ func (p PQPart) Title() string {
 // SoftwarePart starts a part for a piece of software, described by its name
 // and version.
 func SoftwarePart(answer, name, version string) PQPart {
-	return PQPart{Protocol: answer, Name: name, Version: version, What: VersionText(name, version)}
+	return PQPart{Protocol: answer, Name: name, Version: version, What: softwarereport.VersionText(name, version)}
 }

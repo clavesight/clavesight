@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject/list"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
@@ -31,7 +32,7 @@ func TestAuthorizedMLDSAKey(t *testing.T) {
 		"cert-authority,principals=\"dave\" "+strings.TrimSpace(mldsaKey)+"\n")
 
 	a := openssh.ReadAuthorizedKeys(root, ".ssh/authorized_keys", "", true)
-	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
+	report := &hostreport.Report{SSHServers: []opensshreport.Server{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
 	if a.Keys != 2 || len(a.Kinds) != 1 || a.Kinds[0].Key != "ML-DSA-44+Ed25519" || a.Kinds[0].Count != 1 {
@@ -47,7 +48,7 @@ func TestAuthorizedMLDSAKey(t *testing.T) {
 
 // TestUsersByKind: a user with several keys of a kind counts once.
 func TestUsersByKind(t *testing.T) {
-	a := &hostreport.AuthorizedKeys{UserKeys: []hostreport.UserKey{{User: "a", Key: "Ed25519"}, {User: "a", Key: "Ed25519"},
+	a := &opensshreport.AuthorizedKeys{UserKeys: []opensshreport.UserKey{{User: "a", Key: "Ed25519"}, {User: "a", Key: "Ed25519"},
 		{User: "b", Key: "Ed25519"}, {User: "b", Key: "DSA"}}}
 	got := openssh.UsersByKind(a)
 	if got["Ed25519"] != 2 || got["DSA"] != 1 || len(got) != 2 {
@@ -57,11 +58,11 @@ func TestUsersByKind(t *testing.T) {
 
 // TestPartTitleNamesTheServerOnlyWhenThereAreSeveral.
 func TestPartTitleNamesTheServerOnlyWhenThereAreSeveral(t *testing.T) {
-	one := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config"}}}
+	one := &hostreport.Report{SSHServers: []opensshreport.Server{{Path: "/etc/ssh/sshd_config"}}}
 	if got := openssh.PartTitle(one, one.SSHServers[0], "Host keys"); got != "Host keys" {
 		t.Errorf("one server: %q", got)
 	}
-	two := &hostreport.Report{SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config"}, {Path: "/opt/ssh/sshd_config"}}}
+	two := &hostreport.Report{SSHServers: []opensshreport.Server{{Path: "/etc/ssh/sshd_config"}, {Path: "/opt/ssh/sshd_config"}}}
 	if got := openssh.PartTitle(two, two.SSHServers[1], "Host keys"); got != "Host keys (/opt/ssh/sshd_config)" {
 		t.Errorf("two servers: %q", got)
 	}

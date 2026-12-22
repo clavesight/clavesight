@@ -14,7 +14,9 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -26,7 +28,7 @@ var (
 // MarkRunning records the GODEBUG settings of a program's running copies, one
 // string for each (an empty one is a copy with no setting). A program that
 // does not use TLS takes no notice of them.
-func MarkRunning(program *hostreport.GoProgram, environments []string) {
+func MarkRunning(program *goreport.Program, environments []string) {
 	if !program.UsesTLS {
 		return
 	}
@@ -52,7 +54,7 @@ func (Finder) AnswerEntries(report *hostreport.Report) {
 func (Finder) Abilities(report *hostreport.Report) []hostreport.Ability {
 	list := []hostreport.Ability{}
 	for _, g := range report.GoPrograms {
-		list = append(list, hostreport.Ability{Part: hostreport.PartGoProgram, Item: g.Path, Name: baseName(g.Path), Version: g.Version,
+		list = append(list, hostreport.Ability{Part: goreport.PartGoProgram, Item: g.Path, Name: baseName(g.Path), Version: g.Version,
 			Capabilities: g.Capabilities, Primitives: g.Primitives, Checks: g.Checks})
 	}
 	return list
@@ -61,8 +63,8 @@ func (Finder) Abilities(report *hostreport.Report) []hostreport.Ability {
 // answer works out a program's Capabilities, Primitives and Checks. Without
 // TLS, or with a version of Go that cannot be read, only its FIPS module is
 // known.
-func answer(g *hostreport.GoProgram) {
-	g.Capabilities, g.Primitives, g.Checks = []string{}, []string{}, []hostreport.Check{}
+func answer(g *goreport.Program) {
+	g.Capabilities, g.Primitives, g.Checks = []string{}, []string{}, []settingreport.Check{}
 	if g.FIPSModule != "" {
 		g.Capabilities = append(g.Capabilities, "Go FIPS 140-3 module ("+g.FIPSModule+")")
 	}
@@ -106,7 +108,7 @@ func answer(g *hostreport.GoProgram) {
 
 // waysRun gives the settings in force for each way the program is run: its
 // defaults alone, if no running copy has settings of its own.
-func waysRun(g *hostreport.GoProgram) []map[string]string {
+func waysRun(g *goreport.Program) []map[string]string {
 	defaults := parseGODEBUG(g.DefaultGODEBUG)
 	ways := []map[string]string{}
 	if g.RunningWithout || len(g.RunningGODEBUG) == 0 {
@@ -136,15 +138,15 @@ func overlay(defaults map[string]string, environment string) map[string]string {
 // not all seen.
 func uncheckedText(why string) string {
 	switch why {
-	case hostreport.UncheckedSystem:
+	case goreport.UncheckedSystem:
 		return "Clavesight does not read it on this system"
-	case hostreport.UncheckedNoList:
+	case goreport.UncheckedNoList:
 		return "running programs could not be listed"
-	case hostreport.UncheckedContainer:
+	case goreport.UncheckedContainer:
 		return "copies in containers are not looked at"
-	case hostreport.UncheckedRights:
+	case goreport.UncheckedRights:
 		return "the scan was not run as root or administrator"
-	case hostreport.UncheckedUnread:
+	case goreport.UncheckedUnread:
 		return "some running programs could not be read"
 	}
 	return strings.ReplaceAll(why, "-", " ") // a word from a later version

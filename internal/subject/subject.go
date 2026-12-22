@@ -10,7 +10,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/util/connect"
 )
 
@@ -554,7 +557,7 @@ type Probing interface {
 // ReportService is the report's entry for a listening port. It has this name
 // so that it can be embedded: a Service has a field called Service, which an
 // embedded field of that name would hide.
-type ReportService = hostreport.Service
+type ReportService = servicereport.Service
 
 // ProbeTarget is a listening port that a Probing subject wants connected to:
 // the report's entry for it, and what the connecting needs to know that the
@@ -803,7 +806,7 @@ type Owned interface {
 	// Paths are the paths to ask about.
 	Paths(report *hostreport.Report) []string
 	// SetPackage records the package that owns the file at path.
-	SetPackage(report *hostreport.Report, path string, p *hostreport.Package)
+	SetPackage(report *hostreport.Report, path string, p *softwarereport.Package)
 }
 
 // Folders is implemented by a finder whose items are folders (a Java
@@ -907,7 +910,7 @@ type MachineRef struct {
 // certificates a machine trusts. The CBOM of many machines uses them to link
 // a server's certificate chain to the machines that trust its root.
 type Rooting interface {
-	TrustedRoots(report *hostreport.Report) []hostreport.TrustedRoot
+	TrustedRoots(report *hostreport.Report) []trustreport.Root
 }
 
 // Providing is implemented by a finder whose items can provide algorithms,
@@ -950,7 +953,7 @@ type OwnerLookup interface {
 // Owner is the package that owns a file.
 type Owner struct {
 	// Package is the package in the report's form.
-	Package *hostreport.Package
+	Package *softwarereport.Package
 	// Name is the package's name, and Upstream the version it carries of the
 	// software itself (without the distribution's release number).
 	Name, Upstream string

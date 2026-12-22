@@ -19,6 +19,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/judge/policy"
@@ -85,7 +86,7 @@ func TestCertificateFiles(t *testing.T) {
 	_, _, machineKey := testCertificate(t, "machine")
 	machineKeyPath := write("private/machine.key", machineKey) // a machine certificate's key
 
-	report := &hostreport.Report{Certificates: []hostreport.MachineCertificate{{SHA256Fingerprint: "elsewhere",
+	report := &hostreport.Report{Certificates: []certreport.MachineCertificate{{SHA256Fingerprint: "elsewhere",
 		KeyLocation: certificates.KeyFile, KeyProvider: machineKeyPath}}}
 	found := newWorkspace()
 	search := certfiles.Subject{}.Search(report, "/", found)
@@ -104,7 +105,7 @@ func TestCertificateFiles(t *testing.T) {
 	within := func(path string) string {
 		return strings.TrimPrefix(filepath.ToSlash(path), filepath.ToSlash(folder)+"/")
 	}
-	byPath := map[string][]hostreport.CertificateFile{}
+	byPath := map[string][]certreport.CertificateFile{}
 	for _, c := range report.CertificateFiles {
 		byPath[within(c.Path)] = append(byPath[within(c.Path)], c)
 	}
@@ -112,14 +113,14 @@ func TestCertificateFiles(t *testing.T) {
 		t.Errorf("certificate files: %v", byPath)
 	}
 	if c := byPath["app/server.crt"]; len(c) != 1 || c[0].PrivateKey != "key file next to it: server.key" ||
-		c[0].Owner != "machine" && !strings.HasPrefix(c[0].Owner, "user ") || class(report, hostreport.PartCertificateFileKey, c[0].SHA256Fingerprint) == "" {
+		c[0].Owner != "machine" && !strings.HasPrefix(c[0].Owner, "user ") || class(report, certreport.PartCertificateFileKey, c[0].SHA256Fingerprint) == "" {
 		t.Errorf("server.crt: %+v", c)
 	}
 	if c := byPath["app/combined.pem"]; len(c) != 1 || c[0].PrivateKey != "in the same file" || !strings.Contains(c[0].Subject, "combined") {
 		t.Errorf("combined.pem: %+v", c)
 	}
 
-	keys := map[string]hostreport.KeyFile{}
+	keys := map[string]certreport.KeyFile{}
 	for _, k := range report.KeyFiles {
 		keys[within(k.Path)] = k
 	}
@@ -127,7 +128,7 @@ func TestCertificateFiles(t *testing.T) {
 		t.Errorf("key files: %+v", keys)
 	}
 	if k := keys["app/alone.key"]; k.Algorithm != "ECDSA" || k.Curve != "P-256" || k.Encrypted != scalar.No ||
-		class(report, hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve))) == "" {
+		class(report, certreport.PartKeyFile, certreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve))) == "" {
 		t.Errorf("alone.key: %+v", k)
 	}
 	if k := keys["app/.ssh/id_ed25519"]; k.Algorithm != "Ed25519" || !strings.HasSuffix(k.DescribedFrom, "id_ed25519.pub") {

@@ -14,9 +14,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/data/tlsport"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -122,7 +122,7 @@ func (Subject) Targets(processes processreport.Result) []subject.ProbeTarget {
 			address = "127.0.0.1"
 		}
 		sort.Strings(l.programs)
-		target := subject.ProbeTarget{Home: l.home, ReportService: hostreport.Service{
+		target := subject.ProbeTarget{Home: l.home, ReportService: servicereport.Service{
 			Port: port, Transport: netreport.TransportTCP, Address: address, Programs: l.programs, Application: l.application}}
 		// Its own server on loopback is safe to probe (see isMySQL).
 		target.IsMySQLServer = slices.ContainsFunc(l.programs, isMySQL) && net.ParseIP(address).IsLoopback()

@@ -44,7 +44,7 @@ const schemaFile = "../../../docs/schema/record.schema.json"
 type node = map[string]any
 
 // typeName names a type as the schema's definitions do, for example
-// "hostreport.Library".
+// "softwarereport.Library".
 func typeName(t reflect.Type) string {
 	return path.Base(t.PkgPath()) + "." + t.Name()
 }

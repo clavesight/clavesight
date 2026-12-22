@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -17,9 +18,9 @@ func TestEnvironmentServices(t *testing.T) {
 	machine := func(id, group string) results.Record {
 		return results.Record{Kind: "host", MachineID: id, Host: &hostreport.Report{
 			Machine: hostreport.Machine{HostName: "web" + id, OS: "linux"},
-			ServiceSettings: []hostreport.ServiceSetting{{Service: "nginx", Programs: []string{"nginx"},
+			ServiceSettings: []servicereport.Setting{{Service: "nginx", Programs: []string{"nginx"},
 				File: "/etc/nginx/nginx.conf", Line: 3, Name: "ssl_ecdh_curve", Value: group}},
-			ServiceCheck: &hostreport.ServiceCheck{Services: []hostreport.Service{
+			ServiceCheck: &servicereport.Check{Services: []servicereport.Service{
 				{Port: 443, Programs: []string{"nginx"}, TLS: &tlsreport.Report{
 					ProtocolVersions: []tlsreport.VersionReport{{Version: "TLS 1.3", Supported: true}},
 					KeyExchange:      tlsreport.KeyExchangeReport{TLS13Groups: []tlsreport.GroupReport{{Name: group, Primitives: []string{group}}}},

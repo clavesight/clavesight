@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/subject/java"
 )
@@ -33,7 +35,7 @@ func TestRecogniseCountsDamagedArchives(t *testing.T) {
 // sample is two libraries in one archive and Bouncy Castle's TLS part in
 // another.
 func sample() *hostreport.Report {
-	report := &hostreport.Report{JavaLibraries: []hostreport.JavaLibrary{
+	report := &hostreport.Report{JavaLibraries: []javareport.Library{
 		{Name: "Bouncy Castle", Artifact: "bcprov", Version: "1.87", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcprov.jar", FoundInFile: []string{"ML-KEM"}},
 		{Name: "Bouncy Castle", Artifact: "bcpkix", Version: "1.87", Archive: "/opt/app.war", Inside: "WEB-INF/lib/bcpkix.jar", FoundInFile: []string{}},
 		{Name: "Bouncy Castle", Artifact: "bctls", Version: "1.87", Archive: "/opt/tls.jar", FoundInFile: []string{"TLS", "X25519MLKEM768", "X25519MLKEM768 first"}},
@@ -50,7 +52,7 @@ func TestOwnership(t *testing.T) {
 	if len(paths) != 2 || paths[0] != "/opt/app.war" || paths[1] != "/opt/tls.jar" {
 		t.Fatalf("paths %v", paths)
 	}
-	java.LibraryFinder{}.SetPackage(report, "/opt/app.war", &hostreport.Package{Name: "app"})
+	java.LibraryFinder{}.SetPackage(report, "/opt/app.war", &softwarereport.Package{Name: "app"})
 	if report.JavaLibraries[0].Package == nil || report.JavaLibraries[1].Package == nil || report.JavaLibraries[2].Package != nil {
 		t.Errorf("packages %+v", report.JavaLibraries)
 	}

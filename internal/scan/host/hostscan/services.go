@@ -16,9 +16,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
@@ -42,7 +44,7 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 		report.Problems = append(report.Problems, "services were not checked: the running programs could not be read")
 		return
 	}
-	check := &hostreport.ServiceCheck{Services: []hostreport.Service{}}
+	check := &servicereport.Check{Services: []servicereport.Service{}}
 	roots := []string{}
 	targets := []subject.ProbeTarget{}
 	// shared is set for a container on this machine's network: its ports
@@ -219,7 +221,7 @@ func notEntered(err error) string {
 // for). The names in the certificates the services use are added for the
 // ports those services listen on: whatever the proxy, they are the names
 // clients ask for.
-func webNames(root string, certificates []hostreport.MachineCertificate, container string, homes map[string][]string) map[int]*serviceconf.WebPort {
+func webNames(root string, certificates []certreport.MachineCertificate, container string, homes map[string][]string) map[int]*serviceconf.WebPort {
 	names := map[int]*serviceconf.WebPort{}
 	entry := func(port int) *serviceconf.WebPort {
 		if names[port] == nil {
@@ -307,7 +309,7 @@ func probeSites(service *subject.ProbeTarget, names []string, already string, re
 			// site that answers like the default.
 			service.NamesSkipped = append(service.NamesSkipped, "no answer for "+name+": "+other.NotChecked)
 		case !sameAnswer(service.TLS, other.TLS):
-			service.Sites = append(service.Sites, hostreport.SiteResult{Name: name, TLS: other.TLS})
+			service.Sites = append(service.Sites, servicereport.SiteResult{Name: name, TLS: other.TLS})
 		}
 	}
 	if service.TLS == nil { // no name got an answer either: the first reason stands

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
@@ -19,7 +19,7 @@ var mySQL = service{
 	names:   []string{"MariaDB", "MySQL"},
 	read:    readMySQL,
 	builtIn: builtInGroups,
-	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		switch s.Name {
 		case builtInGroups:
 			return "are classical only, and MySQL 8 has no setting for them", "use a release that can (not MySQL 8)"
@@ -30,7 +30,7 @@ var mySQL = service{
 		}
 		return "", ""
 	},
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if s.Name == "tls_version" {
 			return strings.Split(s.Value, ",")
 		}
@@ -52,7 +52,7 @@ func mysqlName(word string) string { return strings.ReplaceAll(word, "-", "_") }
 var mysqlDataFolders = []string{"/var/lib/mysql", "/var/db/mysql"}
 
 // readMySQL gives the TLS settings of MariaDB or MySQL.
-func readMySQL(root string) []hostreport.ServiceSetting {
+func readMySQL(root string) []servicereport.Setting {
 	layout := serviceconf.MariaDB // the configuration of both
 	mariaDB := installed(root, []string{"mariadbd"})
 	if !mariaDB && !installed(root, []string{"mysqld"}) {
@@ -87,8 +87,8 @@ func readMySQL(root string) []hostreport.ServiceSetting {
 			}
 		}
 	}
-	found := []hostreport.ServiceSetting{}
-	add := func(s hostreport.ServiceSetting) {
+	found := []servicereport.Setting{}
+	add := func(s servicereport.Setting) {
 		s.Service, s.Programs, s.Version, s.LocalOnly = service, layout.Programs, version, local
 		found = append(found, s)
 	}
@@ -100,7 +100,7 @@ func readMySQL(root string) []hostreport.ServiceSetting {
 	}
 	// MySQL 8 chooses its key exchange groups itself, with no setting.
 	if !mariaDB && vercmp.Major(version) == 8 {
-		add(hostreport.ServiceSetting{File: main, Name: builtInGroups, Value: "P-256, P-384, P-521", Default: true})
+		add(servicereport.Setting{File: main, Name: builtInGroups, Value: "P-256, P-384, P-521", Default: true})
 	}
 	return found
 }

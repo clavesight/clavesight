@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 )
 
 // statuses gives "name=status (setting)" for each check.
-func statuses(list []hostreport.Check) string {
+func statuses(list []settingreport.Check) string {
 	parts := []string{}
 	for _, c := range list {
 		parts = append(parts, c.Name+"="+c.Status+" ("+c.Setting+")")

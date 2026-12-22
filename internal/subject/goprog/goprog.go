@@ -29,7 +29,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 )
 
@@ -135,10 +135,10 @@ var weaknesses = []weakness{
 
 // checks works out each weakness: allowed if the program's Go version is
 // older than the fix, or its default GODEBUG brings it back.
-func checks(version int, godebug map[string]string) []hostreport.Check {
-	list := []hostreport.Check{}
+func checks(version int, godebug map[string]string) []settingreport.Check {
+	list := []settingreport.Check{}
 	for _, w := range weaknesses {
-		check := hostreport.Check{Name: w.name, Status: "disabled", Primitives: w.primitives}
+		check := settingreport.Check{Name: w.name, Status: "disabled", Primitives: w.primitives}
 		value, set := godebug[w.key]
 		switch {
 		case version < w.fixedIn:

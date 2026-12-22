@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -105,7 +106,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		Complete:   report.Machine.Administrator.IsYes() && result.Hidden == 0,
 		Replaced:   []hostreport.ReplacedLibrary{},
 
-		JavaPrograms: []hostreport.JavaProgram{}, // the Java finder's (markStarted)
+		JavaPrograms: []javareport.Program{}, // the Java finder's (markStarted)
 	}
 	report.Running = info
 

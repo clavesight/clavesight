@@ -1,13 +1,14 @@
 package libraries
 
 // What each library can do. A record holds what was seen of a library
-// (hostreport.LibraryEvidence); package catalogue says what follows from it.
+// (softwarereport.LibraryEvidence); package catalogue says what follows from it.
 
 import (
 	"slices"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -18,12 +19,12 @@ var (
 )
 
 // EvidenceOf is what was seen in a library's file, in the report's form.
-func EvidenceOf(f libfiles.Found) hostreport.LibraryEvidence {
-	return hostreport.LibraryEvidence{LookedFor: orEmpty(f.LookedFor), FoundInFile: orEmpty(f.FoundInFile), BuiltWith: orEmpty(f.BuiltWith)}
+func EvidenceOf(f libfiles.Found) softwarereport.LibraryEvidence {
+	return softwarereport.LibraryEvidence{LookedFor: orEmpty(f.LookedFor), FoundInFile: orEmpty(f.FoundInFile), BuiltWith: orEmpty(f.BuiltWith)}
 }
 
 // evidence puts what was seen of a library in the catalogue's form.
-func evidence(name, version string, seen hostreport.LibraryEvidence) catalogue.Evidence {
+func evidence(name, version string, seen softwarereport.LibraryEvidence) catalogue.Evidence {
 	return catalogue.Evidence{Name: name, Version: version,
 		LookedFor: seen.LookedFor, FoundInFile: seen.FoundInFile, BuiltWith: seen.BuiltWith}
 }
@@ -52,7 +53,7 @@ func (Finder) AnswerEntries(report *hostreport.Report) {
 func (Finder) Abilities(report *hostreport.Report) []hostreport.Ability {
 	list := []hostreport.Ability{}
 	for _, l := range report.Libraries {
-		list = append(list, hostreport.Ability{Part: hostreport.PartLibrary, Item: l.Path, Name: l.Name, Version: l.UpstreamVersion,
+		list = append(list, hostreport.Ability{Part: softwarereport.PartLibrary, Item: l.Path, Name: l.Name, Version: l.UpstreamVersion,
 			Capabilities: l.Capabilities, Primitives: l.Primitives})
 	}
 	return list

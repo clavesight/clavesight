@@ -32,7 +32,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/util/wording"
@@ -40,9 +40,9 @@ import (
 
 // Kinds of store.
 const (
-	KindSystem      = hostreport.TrustStoreSystem // the system's own store
-	KindOpenSSLFile = "OpenSSL CA file"           // an OpenSSL's OPENSSLDIR/cert.pem
-	KindOpenSSLDir  = "OpenSSL CA folder"         // an OpenSSL's OPENSSLDIR/certs/
+	KindSystem      = trustreport.StoreSystem // the system's own store
+	KindOpenSSLFile = "OpenSSL CA file"       // an OpenSSL's OPENSSLDIR/cert.pem
+	KindOpenSSLDir  = "OpenSSL CA folder"     // an OpenSSL's OPENSSLDIR/certs/
 
 	// KindApplicationBundle is a list of CAs that a program or package
 	// carries for itself, such as Python's certifi: found by the disk

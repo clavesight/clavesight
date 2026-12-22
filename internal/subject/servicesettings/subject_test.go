@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 func TestRestrictions(t *testing.T) {
@@ -44,8 +45,8 @@ func TestRestrictions(t *testing.T) {
 			service = "nginx"
 		}
 		why, fix := "", ""
-		setting := hostreport.ServiceSetting{Service: service, Name: test.name, Value: test.value}
-		for _, r := range Restrictions(&hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{setting}}) {
+		setting := servicereport.Setting{Service: service, Name: test.name, Value: test.value}
+		for _, r := range Restrictions(&hostreport.Report{ServiceSettings: []servicereport.Setting{setting}}) {
 			why, fix = r.Why, r.Fix
 		}
 		if (why != "") != test.restricts || (why != "") != (fix != "") {

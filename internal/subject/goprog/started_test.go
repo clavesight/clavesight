@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -14,10 +15,10 @@ import (
 // running copies have, found by their program's path; a program that is not
 // running, or that has no setting, is as its file says.
 func TestRunningGODEBUG(t *testing.T) {
-	built := func(path string) hostreport.GoProgram {
-		return hostreport.GoProgram{Path: path, GoVersion: "go1.25.3", UsesTLS: true, DefaultGODEBUG: "tlsmlkem=0"}
+	built := func(path string) goreport.Program {
+		return goreport.Program{Path: path, GoVersion: "go1.25.3", UsesTLS: true, DefaultGODEBUG: "tlsmlkem=0"}
 	}
-	report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{built("/usr/bin/on"), built("/usr/bin/plain"), built("/usr/bin/stopped")}}
+	report := &hostreport.Report{GoPrograms: []goreport.Program{built("/usr/bin/on"), built("/usr/bin/plain"), built("/usr/bin/stopped")}}
 	Finder{}.MarkStarted(report, subject.StartedPrograms{Result: &processreport.Result{Processes: []processreport.Process{
 		{Program: "/usr/bin/on", Settings: map[string]string{"GODEBUG": "tlsmlkem=1"}},
 		{Program: "/usr/bin/plain"},
@@ -48,18 +49,18 @@ func TestGoUnchecked(t *testing.T) {
 		want   string
 	}{
 		{"everything seen", all, "linux", scalar.Yes, "/usr/bin/tool", ""},
-		{"not root", all, "linux", scalar.No, "/usr/bin/tool", hostreport.UncheckedRights},
-		{"hidden processes", &processreport.Result{Hidden: 1}, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
-		{"refused by name", &processreport.Result{Protected: 1, Refused: []string{"Tool"}}, "windows", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
+		{"not root", all, "linux", scalar.No, "/usr/bin/tool", goreport.UncheckedRights},
+		{"hidden processes", &processreport.Result{Hidden: 1}, "linux", scalar.Yes, "/usr/bin/tool", goreport.UncheckedUnread},
+		{"refused by name", &processreport.Result{Protected: 1, Refused: []string{"Tool"}}, "windows", scalar.Yes, "/usr/bin/tool", goreport.UncheckedUnread},
 		{"another program refused", &processreport.Result{Protected: 1, Refused: []string{"lsass.exe"}}, "windows", scalar.Yes, "/usr/bin/tool", ""},
-		{"environment unread", unreadable, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedUnread},
-		{"no process list", nil, "linux", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedNoList},
-		{"not administrator", all, "windows", scalar.No, "/usr/bin/tool", hostreport.UncheckedRights},
+		{"environment unread", unreadable, "linux", scalar.Yes, "/usr/bin/tool", goreport.UncheckedUnread},
+		{"no process list", nil, "linux", scalar.Yes, "/usr/bin/tool", goreport.UncheckedNoList},
+		{"not administrator", all, "windows", scalar.No, "/usr/bin/tool", goreport.UncheckedRights},
 		{"FreeBSD, everything seen", all, "freebsd", scalar.Yes, "/usr/bin/tool", ""},
-		{"another system", all, "darwin", scalar.Yes, "/usr/bin/tool", hostreport.UncheckedSystem},
+		{"another system", all, "darwin", scalar.Yes, "/usr/bin/tool", goreport.UncheckedSystem},
 	}
 	for _, c := range cases {
-		report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{
+		report := &hostreport.Report{GoPrograms: []goreport.Program{
 			{Path: c.path, UsesTLS: true}, {Path: "/usr/bin/no-tls"},
 		}}
 		report.Machine.Administrator = c.root

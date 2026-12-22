@@ -10,8 +10,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
+	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
@@ -73,7 +79,7 @@ func TestScanThisMachine(t *testing.T) {
 	}
 
 	// Lists show as [] in the JSON, never null.
-	data, _ := json.Marshal(report)
+	data, _ := json.Marshal(results.NewHostRecord(report, results.Origin{}, ""))
 	for _, field := range []string{"libraries", "packages", "openssl_configs", "trust_stores", "refused_cas", "java", "non_compliant", "not_covered_by_policy", "notes", "problems"} {
 		if strings.Contains(string(data), `"`+field+`":null`) {
 			t.Errorf("JSON has %s: null", field)
@@ -133,7 +139,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 
 	libraries := []string{}
 	for _, l := range report.Libraries {
-		libraries = append(libraries, l.Name+" "+l.UpstreamVersion+" "+class(report, hostreport.PartLibrary, l.Path)+" "+l.Description)
+		libraries = append(libraries, l.Name+" "+l.UpstreamVersion+" "+class(report, softwarereport.PartLibrary, l.Path)+" "+l.Description)
 	}
 	if got := strings.Join(libraries, "; "); got != "GnuTLS 3.6.16 non-compliant ; OpenSSL 1.1.1k non-compliant FIPS build" {
 		t.Errorf("libraries: %s", got)
@@ -143,23 +149,23 @@ func TestScanSampleRHEL8(t *testing.T) {
 	if c == nil {
 		t.Fatal("no crypto policy")
 	}
-	names := func(part string, list []hostreport.Algorithm) string {
+	names := func(part string, list []settingreport.Algorithm) string {
 		parts := []string{}
 		for _, a := range list {
 			parts = append(parts, a.Name+"="+class(report, part, a.Name))
 		}
 		return strings.Join(parts, ", ")
 	}
-	if got := names(hostreport.PartPolicyTLSVersion, c.TLSVersions); got != "TLS 1.2=non-compliant, TLS 1.3=recommended" {
+	if got := names(cryptopolicyreport.PartPolicyTLSVersion, c.TLSVersions); got != "TLS 1.2=non-compliant, TLS 1.3=recommended" {
 		t.Errorf("versions: %s", got)
 	}
 	if len(c.TLSGroups) != 0 || !strings.Contains(c.TLSGroupsNote, "OpenSSL's own default") {
 		t.Errorf("groups: %v %q", c.TLSGroups, c.TLSGroupsNote)
 	}
-	if got := names(hostreport.PartPolicyTLSScheme, c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=non-compliant, ed25519=non-compliant, rsa_pkcs1_sha1 (legacy)=non-compliant" {
+	if got := names(cryptopolicyreport.PartPolicyTLSScheme, c.TLSSignatureSchemes); got != "ecdsa_secp256r1_sha256=non-compliant, ed25519=non-compliant, rsa_pkcs1_sha1 (legacy)=non-compliant" {
 		t.Errorf("signatures: %s", got)
 	}
-	if got := names(hostreport.PartPolicySSHKex, c.SSHServerKeyExchange); got != "curve25519-sha256=non-compliant, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
+	if got := names(cryptopolicyreport.PartPolicySSHKex, c.SSHServerKeyExchange); got != "curve25519-sha256=non-compliant, diffie-hellman-group14-sha1=non-compliant, made-up-kex=unclassified" {
 		t.Errorf("SSH key exchange: %s", got)
 	}
 
@@ -183,7 +189,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 		t.Fatalf("Java: %+v", report.Java)
 	}
 	j := report.Java[0]
-	if j.Version != "17.0.21.1" || class(report, hostreport.PartJava, j.Path) != "non-compliant" || j.FollowsCryptoPolicy != scalar.Yes {
+	if j.Version != "17.0.21.1" || class(report, javareport.PartJava, j.Path) != "non-compliant" || j.FollowsCryptoPolicy != scalar.Yes {
 		t.Errorf("Java: %+v", j)
 	}
 	// java.config replaces the TLS list, which no longer refuses TLS_RSA_*.
@@ -191,7 +197,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 		t.Errorf("no TLS_RSA finding:\n%s", all)
 	}
 	for _, check := range j.Checks {
-		if check.Status == "disabled" && class(report, hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)) != "" {
+		if check.Status == "disabled" && class(report, javareport.PartJavaCheck, settingreport.CheckItem(j.Path, check.Name)) != "" {
 			t.Errorf("a disabled check was classified: %+v", check)
 		}
 	}
@@ -311,7 +317,7 @@ func TestScanSampleDiskSearch(t *testing.T) {
 		t.Fatalf("Go programs: %+v", report.GoPrograms)
 	}
 	g := report.GoPrograms[0]
-	if g.Path != "/opt/vendor/bin-tool" || !g.UsesTLS || class(report, hostreport.PartGoProgram, g.Path) == "" || len(g.Checks) == 0 {
+	if g.Path != "/opt/vendor/bin-tool" || !g.UsesTLS || class(report, goreport.PartGoProgram, g.Path) == "" || len(g.Checks) == 0 {
 		t.Errorf("Go program: %+v", g)
 	}
 	if !strings.Contains(strings.Join(report.Verdicts.NonCompliant, "\n"), "Library: OpenSSL 1.1.1w") {

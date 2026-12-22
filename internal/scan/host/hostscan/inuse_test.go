@@ -11,6 +11,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -66,7 +67,7 @@ func TestLinkedCounts(t *testing.T) {
 		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, File: "/lib/libcrypto.so.1.1"},
 		{PQPart: hostreport.PQPart{Protocol: "TLS", PostQuantum: hostreport.ReadyNo}, File: "/lib/libcrypto.so.1.0.2"},
 	}
-	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}, Libraries: []hostreport.Library{
+	report := &hostreport.Report{Machine: hostreport.Machine{Administrator: scalar.Yes}, Libraries: []softwarereport.Library{
 		{Path: "/lib/libcrypto.so.3"},
 		{Path: "/lib/libcrypto.so.1.1", LinkedBy: []string{"/usr/bin/backup", "/usr/lib/python2.7/_ssl.so"}},
 		{Path: "/lib/libcrypto.so.1.0.2"},

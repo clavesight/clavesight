@@ -10,6 +10,9 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/list"
@@ -18,15 +21,15 @@ import (
 // sample is a client set to use only a classical key exchange, trusting one
 // host certificate authority.
 func sample() *hostreport.Report {
-	return &hostreport.Report{SSHClients: []hostreport.SSHClient{{
+	return &hostreport.Report{SSHClients: []opensshreport.Client{{
 		Path: "/etc/ssh/ssh_config", Program: "/usr/bin/ssh", Version: "8.7",
 		KexSetting: "ecdh-sha2-nistp256", KexSetIn: "/etc/ssh/ssh_config",
-		KeyExchange:  []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
+		KeyExchange:  []settingreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
 		CiphersSetIn: "/etc/ssh/ssh_config", CiphersSetting: "aes256-ctr",
-		Ciphers: []hostreport.Algorithm{{Name: "aes256-ctr", Primitives: []string{"AES-256", "CTR"}}},
-		HostAuthorities: []hostreport.SSHAuthorityKey{{File: "/etc/ssh/ssh_known_hosts", Hosts: "*", Kind: "RSA", Bits: 2048,
-			Algorithm: hostreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
-		Overrides: []hostreport.SSHClientOverride{},
+		Ciphers: []settingreport.Algorithm{{Name: "aes256-ctr", Primitives: []string{"AES-256", "CTR"}}},
+		HostAuthorities: []opensshreport.AuthorityKey{{File: "/etc/ssh/ssh_known_hosts", Hosts: "*", Kind: "RSA", Bits: 2048,
+			Algorithm: settingreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
+		Overrides: []opensshreport.ClientOverride{},
 	}}}
 }
 
@@ -40,16 +43,16 @@ func TestJudge(t *testing.T) {
 	report.PQReadiness = readiness.Assess(list.All(), report)
 	verdicts := policy.Default(list.All()).JudgeHost(report)
 
-	if verdicts.Of(hostreport.PartSSHClientKex, "ecdh-sha2-nistp256").Classification == "" {
+	if verdicts.Of(opensshreport.PartSSHClientKex, "ecdh-sha2-nistp256").Classification == "" {
 		t.Errorf("the key exchange was not judged")
 	}
-	if verdicts.Of(hostreport.PartSSHCipher, "aes256-ctr").Classification == "" {
+	if verdicts.Of(opensshreport.PartSSHCipher, "aes256-ctr").Classification == "" {
 		t.Errorf("the cipher was not judged")
 	}
-	if verdicts.Of(hostreport.PartOpenSSHClient, "/etc/ssh/ssh_config").Classification == "" {
+	if verdicts.Of(opensshreport.PartOpenSSHClient, "/etc/ssh/ssh_config").Classification == "" {
 		t.Errorf("OpenSSH itself was not judged")
 	}
-	if verdicts.Of(hostreport.PartHostCA, hostreport.AuthorityItem("/etc/ssh/ssh_known_hosts", certinfo.KeyText("RSA", 2048, ""))).Classification == "" {
+	if verdicts.Of(opensshreport.PartHostCA, opensshreport.AuthorityItem("/etc/ssh/ssh_known_hosts", certinfo.KeyText("RSA", 2048, ""))).Classification == "" {
 		t.Errorf("the authority key was not judged")
 	}
 	lines := strings.Join(append(append([]string{}, verdicts.NonCompliant...), verdicts.NotCovered...), "\n")
@@ -73,8 +76,8 @@ func TestCountsTowardsSSH(t *testing.T) {
 // a removed server do not count.
 func TestServerParts(t *testing.T) {
 	report := &hostreport.Report{PackageManager: "dpkg",
-		Packages:   []hostreport.Package{{Name: "openssh-server", Version: "1:10.0p1-7"}},
-		SSHServers: []hostreport.SSHServer{{Path: "/etc/ssh/sshd_config", KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config"}}}
+		Packages:   []softwarereport.Package{{Name: "openssh-server", Version: "1:10.0p1-7"}},
+		SSHServers: []opensshreport.Server{{Path: "/etc/ssh/sshd_config", KexSetting: "curve25519-sha256", KexSetIn: "/etc/ssh/sshd_config"}}}
 	report.PQReadiness = readiness.Assess(list.All(), report)
 	if r := report.PQReadiness; r.Answer(hostreport.AnswerSSH) != hostreport.ReadyNo {
 		t.Errorf("SSH %s: %+v", r.Answer(hostreport.AnswerSSH), r.Parts)
@@ -90,21 +93,21 @@ func TestServerParts(t *testing.T) {
 // cipher and host key, and OpenSSH itself, are judged with the summary
 // lines the report has always had.
 func TestServerJudge(t *testing.T) {
-	report := &hostreport.Report{SSHServers: []hostreport.SSHServer{{
+	report := &hostreport.Report{SSHServers: []opensshreport.Server{{
 		Path: "/etc/ssh/sshd_config", Program: "/usr/sbin/sshd", Version: "8.7",
 		KexSetting: "ecdh-sha2-nistp256", KexSetIn: "/etc/ssh/sshd_config",
-		KeyExchange:       []hostreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
-		HostKeyAlgorithms: []hostreport.Algorithm{{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}, HostKeyAlgorithmsSetIn: "/etc/ssh/sshd_config",
-		CiphersSetIn: "/etc/ssh/sshd_config", Ciphers: []hostreport.Algorithm{{Name: "aes256-ctr", Primitives: []string{"AES-256", "CTR"}}},
-		HostKeys: []hostreport.SSHHostKey{{Path: "/etc/ssh/ssh_host_rsa_key", Type: "ssh-rsa", Kind: "RSA", Bits: 2048,
-			Algorithm: hostreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
+		KeyExchange:       []settingreport.Algorithm{{Name: "ecdh-sha2-nistp256", Primitives: []string{"ECDH", "P-256"}}},
+		HostKeyAlgorithms: []settingreport.Algorithm{{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}, HostKeyAlgorithmsSetIn: "/etc/ssh/sshd_config",
+		CiphersSetIn: "/etc/ssh/sshd_config", Ciphers: []settingreport.Algorithm{{Name: "aes256-ctr", Primitives: []string{"AES-256", "CTR"}}},
+		HostKeys: []opensshreport.HostKey{{Path: "/etc/ssh/ssh_host_rsa_key", Type: "ssh-rsa", Kind: "RSA", Bits: 2048,
+			Algorithm: settingreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
 	}}}
 	report.PQReadiness = readiness.Assess(list.All(), report)
 	verdicts := policy.Default(list.All()).JudgeHost(report)
 
 	for part, item := range map[string]string{
-		hostreport.PartSSHDKex: "ecdh-sha2-nistp256", hostreport.PartSSHDHostAlgo: "ssh-rsa", hostreport.PartSSHDCipher: "aes256-ctr",
-		hostreport.PartSSHDHostKey: "/etc/ssh/ssh_host_rsa_key", hostreport.PartOpenSSHServer: "/etc/ssh/sshd_config",
+		opensshreport.PartSSHDKex: "ecdh-sha2-nistp256", opensshreport.PartSSHDHostAlgo: "ssh-rsa", opensshreport.PartSSHDCipher: "aes256-ctr",
+		opensshreport.PartSSHDHostKey: "/etc/ssh/ssh_host_rsa_key", opensshreport.PartOpenSSHServer: "/etc/ssh/sshd_config",
 	} {
 		if verdicts.Of(part, item).Classification == "" {
 			t.Errorf("%s %q was not judged", part, item)

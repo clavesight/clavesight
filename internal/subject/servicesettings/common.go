@@ -4,14 +4,14 @@ package servicesettings
 
 import (
 	"debug/elf"
-	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/regularfile"
 	"github.com/clavesight/clavesight/internal/scan/host/rootfs"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
+	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 )
 
 // The words the answers share.
@@ -136,7 +136,7 @@ func usesGnuTLS(root string, files []string) bool {
 }
 
 // effective is the last value of each setting of a configuration.
-type effective map[string]hostreport.ServiceSetting
+type effective map[string]servicereport.Setting
 
 // add reads the lines of a configuration into the values. key gives the name
 // a setting is kept under, for a program that takes one setting by two names
@@ -148,7 +148,7 @@ func (e effective) add(config *serviceconf.Config, key func(string) string) {
 			if key != nil {
 				word = key(word)
 			}
-			e[word] = hostreport.ServiceSetting{File: file, Line: line.Number, Name: line.Word, Value: lineValue(line)}
+			e[word] = servicereport.Setting{File: file, Line: line.Number, Name: line.Word, Value: lineValue(line)}
 		}
 	})
 }

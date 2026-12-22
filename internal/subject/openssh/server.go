@@ -13,7 +13,11 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/sshkey"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
@@ -78,7 +82,7 @@ func collectServers(report *hostreport.Report, root string) {
 	policy, _ := cryptopolicy.Read(root) // an error is reported with the crypto policy
 	// Every key read from the authorized keys files, until they are sorted
 	// into each server's lists below.
-	keysOf := map[*hostreport.AuthorizedKeys][]authorizedKey{}
+	keysOf := map[*opensshreport.AuthorizedKeys][]authorizedKey{}
 	defer func() { sortAuthorizedKeys(keysOf) }()
 	for _, place := range sshdPlaces() {
 		program, version, windowsBuild := "", "", false
@@ -98,11 +102,11 @@ func collectServers(report *hostreport.Report, root string) {
 			}
 			config = &sysconfig.SSHDConfig{Path: configPath, Files: []string{}}
 		}
-		server := hostreport.SSHServer{
+		server := opensshreport.Server{
 			Software: "OpenSSH", Path: config.Path, Files: config.Files,
 			Program: program, Version: version, WindowsBuild: windowsBuild,
 			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile,
-			Unreadable: config.Unreadable, KeyExchange: []hostreport.Algorithm{}, HostKeyAlgorithms: []hostreport.Algorithm{},
+			Unreadable: config.Unreadable, KeyExchange: []settingreport.Algorithm{}, HostKeyAlgorithms: []settingreport.Algorithm{},
 			HostKeyAlgorithmsSetting: config.HostKeyAlgorithms, HostKeyAlgorithmsSetIn: config.HostKeyAlgorithmsFile,
 			HostKeysUnreadable: config.HostKeysUnreadable,
 		}
@@ -120,7 +124,7 @@ func collectServers(report *hostreport.Report, root string) {
 			for _, name := range strings.Split(strings.TrimLeft(server.KexSetting, "+^"), ",") {
 				if name = strings.TrimSpace(name); name != "" {
 					server.KeyExchange = append(server.KeyExchange,
-						hostreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
+						settingreport.Algorithm{Name: name, Primitives: orEmpty(sshreport.KeyExchangePrimitives(name))})
 				}
 			}
 		}
@@ -209,7 +213,7 @@ func hostKeyOffered(keyType, setting, version string, hasCertificate bool) bool 
 
 // hasCertificate says whether one of the HostCertificate files is for a key
 // of this type.
-func hasCertificate(certificates []hostreport.SSHHostCertificate, keyType string) bool {
+func hasCertificate(certificates []opensshreport.HostCertificate, keyType string) bool {
 	for _, c := range certificates {
 		if c.Type == certificateForm(keyType) {
 			return true
@@ -250,11 +254,11 @@ func matchesAny(patterns []string, name string) bool {
 
 // readSSHHostCertificates describes the certificates the HostCertificate
 // lines name. now is the time to judge expiry by.
-func readSSHHostCertificates(root string, named []string, now time.Time) []hostreport.SSHHostCertificate {
-	found := []hostreport.SSHHostCertificate{}
+func readSSHHostCertificates(root string, named []string, now time.Time) []opensshreport.HostCertificate {
+	found := []opensshreport.HostCertificate{}
 	for _, file := range named {
-		cert := hostreport.SSHHostCertificate{Path: file, Principals: []string{}, Key: hostreport.Algorithm{Primitives: []string{}},
-			Authority: hostreport.Algorithm{Primitives: []string{}}}
+		cert := opensshreport.HostCertificate{Path: file, Principals: []string{}, Key: settingreport.Algorithm{Primitives: []string{}},
+			Authority: settingreport.Algorithm{Primitives: []string{}}}
 		data, err := regularfile.Read(filepath.Join(root, file))
 		if err != nil {
 			cert.Note = "could not read " + file
@@ -269,7 +273,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 		}
 		c := report.Certificate
 		cert.Type, cert.KeyKind, cert.Bits, cert.Curve = report.KeyType, report.Algorithm, report.Bits, report.Curve
-		cert.Key = hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))}
+		cert.Key = settingreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))}
 		cert.KeyID, cert.Serial, cert.ValidAfter, cert.ValidBefore = c.KeyID, c.Serial, c.ValidAfter, c.ValidBefore
 		cert.Principals = c.ValidPrincipals
 		if end, err := time.Parse(time.RFC3339, c.ValidBefore); err == nil && end.Before(now) {
@@ -277,7 +281,7 @@ func readSSHHostCertificates(root string, named []string, now time.Time) []hostr
 		}
 		cert.AuthorityKind, cert.AuthorityBits, cert.AuthorityCurve, cert.AuthoritySHA256 =
 			c.SigningKeyAlgorithm, c.SigningKeyBits, c.SigningKeyCurve, c.SigningKeySHA256
-		cert.Authority = hostreport.Algorithm{Name: c.SigningKeyType,
+		cert.Authority = settingreport.Algorithm{Name: c.SigningKeyType,
 			Primitives: orEmpty(certinfo.KeyPrimitives(c.SigningKeyAlgorithm, int(c.SigningKeyBits), c.SigningKeyCurve))}
 		found = append(found, cert)
 	}
@@ -291,8 +295,8 @@ var defaultHostKeyFiles = []string{"ssh_host_rsa_key", "ssh_host_ecdsa_key", "ss
 // readSSHHostKeys describes the server's host keys. configFolder is where
 // sshd_config is, which is also where the default key files are. Only the
 // public halves (.pub) are read.
-func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSHHostKey {
-	keys := []hostreport.SSHHostKey{}
+func readSSHHostKeys(root, configFolder string, named []string) []opensshreport.HostKey {
+	keys := []opensshreport.HostKey{}
 	explicit := len(named) > 0
 	if !explicit {
 		for _, name := range defaultHostKeyFiles {
@@ -308,21 +312,21 @@ func readSSHHostKeys(root, configFolder string, named []string) []hostreport.SSH
 			// worth saying.
 			_, statErr := os.Stat(filepath.Join(root, path))
 			if explicit || statErr == nil {
-				keys = append(keys, hostreport.SSHHostKey{Path: path, Algorithm: hostreport.Algorithm{Primitives: []string{}},
+				keys = append(keys, opensshreport.HostKey{Path: path, Algorithm: settingreport.Algorithm{Primitives: []string{}},
 					Note: "public key file " + path + ".pub could not be read"})
 			}
 			continue
 		}
 		report, ok := sshkey.ParseFile(data)
 		if !ok {
-			keys = append(keys, hostreport.SSHHostKey{Path: path, Algorithm: hostreport.Algorithm{Primitives: []string{}},
+			keys = append(keys, opensshreport.HostKey{Path: path, Algorithm: settingreport.Algorithm{Primitives: []string{}},
 				Note: path + ".pub holds no key Clavesight understands"})
 			continue
 		}
-		keys = append(keys, hostreport.SSHHostKey{
+		keys = append(keys, opensshreport.HostKey{
 			Path: path, Type: report.KeyType, Kind: report.Algorithm, Bits: report.Bits, Curve: report.Curve,
 			SHA256Fingerprint: report.SHA256Fingerprint,
-			Algorithm:         hostreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))},
+			Algorithm:         settingreport.Algorithm{Name: report.KeyType, Primitives: orEmpty(certinfo.KeyPrimitives(report.Algorithm, int(report.Bits), report.Curve))},
 		})
 	}
 	return keys
@@ -355,10 +359,10 @@ func serverParts(report *hostreport.Report) (parts []hostreport.PQPart, ok bool)
 		if server.Unreadable != "" {
 			return nil, false
 		}
-		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, Name: "OpenSSH server", Version: version, What: hostreport.VersionText("OpenSSH server", version), Path: server.Path}
+		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, Name: "OpenSSH server", Version: version, What: softwarereport.VersionText("OpenSSH server", version), Path: server.Path}
 		part.PostQuantum, part.Why = kexAnswer(server.KexSetting, version)
 		if server.WindowsBuild {
-			part.Name, part.What = "Windows OpenSSH server", hostreport.VersionText("Windows OpenSSH server", version)
+			part.Name, part.What = "Windows OpenSSH server", softwarereport.VersionText("Windows OpenSSH server", version)
 			part.PostQuantum, part.Why = windowsKexAnswer(server.KexSetting, version)
 		}
 		if server.KexSetIn != "" {
@@ -409,7 +413,7 @@ func fallbackServerParts(report *hostreport.Report) (parts []hostreport.PQPart) 
 // policyAllowsKex says whether the crypto policy lets the SSH server use a
 // post-quantum key exchange, and says why in words. (The readiness code in
 // hostscan has the same rule for TLS and libssh.)
-func policyAllowsKex(policy *hostreport.CryptoPolicy) (bool, string) {
+func policyAllowsKex(policy *cryptopolicyreport.Policy) (bool, string) {
 	names := []string{}
 	for _, a := range policy.SSHServerKeyExchange {
 		if catalogue.HasKEM(a.Primitives) {

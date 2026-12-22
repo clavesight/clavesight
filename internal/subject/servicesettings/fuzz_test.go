@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 )
 
 // FuzzRead gives every program's configuration the same text: a file on a
@@ -40,8 +41,8 @@ func FuzzJudge(f *testing.F) {
 	f.Add("nginx", "ssl_conf_command", "Groups", "")
 	f.Add("Exim", "tls_eccurve", "<;", "-1")
 	f.Fuzz(func(t *testing.T, service, name, value, version string) {
-		s := hostreport.ServiceSetting{Service: service, Name: name, Value: value, Version: version}
-		report := &hostreport.Report{ServiceSettings: []hostreport.ServiceSetting{s}}
+		s := servicereport.Setting{Service: service, Name: name, Value: value, Version: version}
+		report := &hostreport.Report{ServiceSettings: []servicereport.Setting{s}}
 		Restrictions(report)
 		Subject{}.Stacks(report)
 		versionsNamed(s)

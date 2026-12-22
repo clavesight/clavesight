@@ -17,8 +17,10 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/subject"
 )
@@ -91,15 +93,15 @@ func (InstallationFinder) Collect(report *hostreport.Report, root string, _ subj
 }
 
 // ToReport turns an installation into the report's form.
-func ToReport(f Installation) hostreport.Java {
-	return hostreport.Java{
+func ToReport(f Installation) javareport.Installation {
+	return javareport.Installation{
 		Path: f.Path, Version: f.Version, Vendor: f.Vendor, ImageType: f.ImageType,
 		FoundBy: f.FoundBy, VersionFrom: f.VersionFrom,
 		HybridGroupInFiles: f.HybridGroup, NSSFIPSOnly: f.NSSFIPSOnly,
 		FollowsCryptoPolicy: f.FollowsCryptoPolicy, CryptoPolicyHow: f.CryptoPolicyHow,
 		SettingsFiles: f.SettingsFiles, Providers: f.Providers, ProvidersNote: f.ProvidersNote,
 		TLSDisabledAlgorithms: f.TLSDisabledAlgorithms, CertPathDisabledAlgorithms: f.CertPathDisabledAlgorithms,
-		Running: []hostreport.JavaRun{},
+		Running: []javareport.Run{},
 	}
 }
 
@@ -227,10 +229,10 @@ func (InstallationFinder) notFromPackage(report *hostreport.Report) []string {
 func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for i := range report.Java {
 		j := &report.Java[i]
-		where := hostreport.JavaItem(*j)
+		where := javareport.InstallationItem(*j)
 		if len(j.Primitives) > 0 {
 			verdict := c.Classify(subject.ProtocolHost, "Java", j.Primitives)
-			f.Judge(hostreport.PartJava, j.Path, verdict)
+			f.Judge(javareport.PartJava, j.Path, verdict)
 			f.NoteItem(where, verdict)
 		}
 		for k := range j.Checks {
@@ -239,7 +241,7 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 				continue
 			}
 			verdict := c.Classify(subject.ProtocolHost, check.Name, check.Primitives)
-			f.Judge(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name), verdict)
+			f.Judge(javareport.PartJavaCheck, settingreport.CheckItem(j.Path, check.Name), verdict)
 			what := "allows " + check.Name
 			if check.Detail != "" {
 				what += " (" + check.Detail + ")"
@@ -254,7 +256,7 @@ func (InstallationFinder) Judge(report *hostreport.Report, c subject.Classifier,
 func (InstallationFinder) Stacks(report *hostreport.Report) []subject.StackPart {
 	parts := []subject.StackPart{}
 	for _, j := range report.Java {
-		part := hostreport.SoftwarePart(hostreport.AnswerTLS, hostreport.NameJava, j.Version)
+		part := hostreport.SoftwarePart(hostreport.AnswerTLS, javareport.NameJava, j.Version)
 		part.Path = j.Path
 		switch {
 		case slices.Contains(j.Capabilities, catalogue.JavaTLSMLKEM):
@@ -287,14 +289,14 @@ func (InstallationFinder) compliance(report *hostreport.Report, v *judgement.Rep
 }
 
 // policyCell is an installation's COMPLIANCE cell.
-func policyCell(j hostreport.Java, v *judgement.Report, d subject.Drawing) string {
+func policyCell(j javareport.Installation, v *judgement.Report, d subject.Drawing) string {
 	also := []string{}
 	for _, check := range j.Checks {
-		if check.Status != "disabled" && v.Of(hostreport.PartJavaCheck, hostreport.CheckItem(j.Path, check.Name)).Classification == judgement.NonCompliant {
+		if check.Status != "disabled" && v.Of(javareport.PartJavaCheck, settingreport.CheckItem(j.Path, check.Name)).Classification == judgement.NonCompliant {
 			also = append(also, check.Name)
 		}
 	}
-	verdict := v.Of(hostreport.PartJava, j.Path)
+	verdict := v.Of(javareport.PartJava, j.Path)
 	if verdict.Classification == "" {
 		return d.NotAssessed("")
 	}
@@ -307,7 +309,7 @@ func (InstallationFinder) findingsShown(report *hostreport.Report) []string {
 	items := []string{}
 	if report.PQReadiness != nil {
 		for _, j := range report.Java {
-			items = append(items, hostreport.JavaItem(j))
+			items = append(items, javareport.InstallationItem(j))
 		}
 	}
 	return items
@@ -324,7 +326,7 @@ func (InstallationFinder) Provides(report *hostreport.Report, b subject.CBOM) {
 }
 
 // componentRef is an installation's reference in the CBOM.
-func componentRef(j hostreport.Java) string {
+func componentRef(j javareport.Installation) string {
 	refVersion := j.Version
 	if j.Package != nil {
 		refVersion = j.Package.Version
@@ -432,7 +434,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 	// 2026-12-11: they were in the order found). A copy is sorted, not the
 	// report.
 	installations := slices.Clone(report.Java)
-	rank := func(j hostreport.Java) int {
+	rank := func(j javareport.Installation) int {
 		if order, known := answerOrder[plain[j.Path]]; known {
 			return order
 		}
@@ -443,7 +445,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 		if rank(ja) != rank(jb) {
 			return rank(ja) < rank(jb)
 		}
-		if pa, pb := classOrder(v.Of(hostreport.PartJava, ja.Path).Classification), classOrder(v.Of(hostreport.PartJava, jb.Path).Classification); pa != pb {
+		if pa, pb := classOrder(v.Of(javareport.PartJava, ja.Path).Classification), classOrder(v.Of(javareport.PartJava, jb.Path).Classification); pa != pb {
 			return pa < pb
 		}
 		return newerVersion(ja.Version, jb.Version)
@@ -452,7 +454,7 @@ func (InstallationFinder) Draw(report *hostreport.Report, v *judgement.Report, r
 	// policy (update-crypto-policies, on the Red Hat family), not
 	// clavesight's: shown only where there is one, as elsewhere every
 	// row would say "not applicable".
-	systemPolicy := slices.ContainsFunc(installations, func(j hostreport.Java) bool {
+	systemPolicy := slices.ContainsFunc(installations, func(j javareport.Installation) bool {
 		return j.FollowsCryptoPolicy != scalar.Unknown
 	})
 
@@ -601,7 +603,7 @@ func (f InstallationFinder) extraRows(report *hostreport.Report) []subject.Extra
 
 // javaProgramUse is the IN USE BY cell of a Java program: that it was
 // running, and the ports it listens on.
-func javaProgramUse(program hostreport.JavaProgram) string {
+func javaProgramUse(program javareport.Program) string {
 	use := "Running"
 	if len(program.Ports) > 0 {
 		ports := []string{}
@@ -615,7 +617,7 @@ func javaProgramUse(program hostreport.JavaProgram) string {
 
 // nameSource says where a program's name came from, so that a reader can
 // judge it.
-func nameSource(program hostreport.JavaProgram) string {
+func nameSource(program javareport.Program) string {
 	switch program.NameFrom {
 	case "known server":
 		return "Clavesight recognises it as " + program.Name + " from how it was started."

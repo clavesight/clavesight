@@ -8,20 +8,20 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/servicereport"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
 )
 
 var dovecot = service{
 	names: []string{serviceconf.Dovecot.Name},
 	read:  readDovecot,
-	restriction: func(s hostreport.ServiceSetting, _ []hostreport.ServiceSetting) (why, fix string) {
+	restriction: func(s servicereport.Setting, _ []servicereport.Setting) (why, fix string) {
 		if s.Name == "ssl_curve_list" {
 			return groupList(s.Value)
 		}
 		return "", ""
 	},
-	versions: func(s hostreport.ServiceSetting) []string {
+	versions: func(s servicereport.Setting) []string {
 		if s.Name == "ssl_min_protocol" {
 			return []string{s.Value}
 		}
@@ -35,19 +35,19 @@ var dovecotSettings = []string{"ssl_curve_list", "ssl_min_protocol", "ssl_cipher
 // readDovecot gives the TLS settings of a Dovecot that has TLS on. A setting
 // inside a block ("local_name x {") is for part of the server: it is listed
 // beside the general one and does not take its place.
-func readDovecot(root string) []hostreport.ServiceSetting {
-	found := []hostreport.ServiceSetting{}
+func readDovecot(root string) []servicereport.Setting {
+	found := []servicereport.Setting{}
 	layout := serviceconf.Dovecot
 	if !installed(root, layout.Programs) {
 		return found
 	}
 	for _, config := range layout.Open(root) {
-		general, inBlocks, onInBlock := effective{}, []hostreport.ServiceSetting{}, false
+		general, inBlocks, onInBlock := effective{}, []servicereport.Setting{}, false
 		config.Read(func(file string, lines []serviceconf.Line) {
 			depth := 0
 			for _, line := range lines {
 				value := lineValue(line)
-				setting := hostreport.ServiceSetting{File: file, Line: line.Number, Name: line.Word, Value: value}
+				setting := servicereport.Setting{File: file, Line: line.Number, Name: line.Word, Value: value}
 				switch {
 				case line.Word == "}":
 					depth--
@@ -67,7 +67,7 @@ func readDovecot(root string) []hostreport.ServiceSetting {
 		}
 		listen, set := general["listen"]
 		local := set && localOnly(listen.Value)
-		settings := []hostreport.ServiceSetting{}
+		settings := []servicereport.Setting{}
 		for _, name := range dovecotSettings {
 			if s, set := general[name]; set {
 				settings = append(settings, s)

@@ -6,7 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 )
 
 // TestMergeNames checks that hard links to one file are listed once, with
@@ -32,17 +34,17 @@ func TestMergeNames(t *testing.T) {
 		}
 	}
 
-	library := func(path, name string) hostreport.Library {
-		return hostreport.Library{Name: name, Path: path, FoundBy: "disk search", LinkedBy: []string{}}
+	library := func(path, name string) softwarereport.Library {
+		return softwarereport.Library{Name: name, Path: path, FoundBy: "disk search", LinkedBy: []string{}}
 	}
 	needed := library(third, "OpenSSL")
 	needed.LinkedBy = []string{"/usr/bin/b", "/usr/bin/a"}
 	report := &hostreport.Report{
-		Libraries: []hostreport.Library{
+		Libraries: []softwarereport.Library{
 			library(first, "OpenSSL"), library(first, "BoringSSL"), library(namesake, "OpenSSL"),
 			library(separate, "OpenSSL"), needed,
 		},
-		GoPrograms: []hostreport.GoProgram{{Path: first}, {Path: third}},
+		GoPrograms: []goreport.Program{{Path: first}, {Path: third}},
 		ReadinessFacts: &hostreport.ReadinessFacts{Files: []hostreport.FileUse{
 			{Path: third, Programs: []string{"sh"}, Ports: []int{22}},
 			{Path: separate, Programs: []string{"copy"}},

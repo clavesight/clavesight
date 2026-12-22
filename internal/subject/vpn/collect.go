@@ -38,6 +38,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/ikereport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/vpnreport"
 	"github.com/clavesight/clavesight/internal/subject/vpn/vpnconfig"
 	"github.com/clavesight/clavesight/internal/util/vercmp"
 	"github.com/clavesight/clavesight/internal/util/wording"
@@ -49,7 +51,7 @@ func collectVPN(report *hostreport.Report, root string) {
 	if runtime.GOOS == "windows" {
 		return
 	}
-	vpn := &hostreport.VPNSettings{IPsec: []hostreport.IPsecConnection{}, WireGuard: []hostreport.WireGuardTunnel{}}
+	vpn := &vpnreport.Settings{IPsec: []vpnreport.IPsecConnection{}, WireGuard: []vpnreport.WireGuardTunnel{}}
 
 	connections := []vpnconfig.IKEConnection{}
 	for _, path := range []string{"/etc/swanctl/swanctl.conf", "/etc/strongswan/swanctl/swanctl.conf", "/usr/local/etc/swanctl/swanctl.conf"} {
@@ -93,8 +95,8 @@ func collectVPN(report *hostreport.Report, root string) {
 
 // describeIPsec turns a connection into its report entry (its answer comes
 // from answerIPsec).
-func describeIPsec(c vpnconfig.IKEConnection) hostreport.IPsecConnection {
-	entry := hostreport.IPsecConnection{Software: c.Software, Name: c.Name, File: c.File, IKEVersion: c.IKEVersion,
+func describeIPsec(c vpnconfig.IKEConnection) vpnreport.IPsecConnection {
+	entry := vpnreport.IPsecConnection{Software: c.Software, Name: c.Name, File: c.File, IKEVersion: c.IKEVersion,
 		Proposals: c.Proposals, AddsDefault: c.AddsDefault, ESPProposals: c.ESPProposals, KeyExchange: []ikereport.AlgorithmReport{}}
 	if c.Proposals != "" {
 		entry.ProposalsSetIn = c.ProposalsFile
@@ -108,7 +110,7 @@ func describeIPsec(c vpnconfig.IKEConnection) hostreport.IPsecConnection {
 
 // answerIPsec fills in an entry's answer, from what the entry
 // records: its proposals are parsed again as they were when it was read.
-func answerIPsec(entry *hostreport.IPsecConnection, fips bool, libreswan string) {
+func answerIPsec(entry *vpnreport.IPsecConnection, fips bool, libreswan string) {
 	c := vpnconfig.IKEConnection{Software: entry.Software, IKEVersion: entry.IKEVersion,
 		Proposals: entry.Proposals, AddsDefault: entry.AddsDefault,
 		Parsed: vpnconfig.ParseProposals(entry.Software, entry.Proposals)}
@@ -161,15 +163,15 @@ func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer
 
 // describeWireGuard turns a tunnel into its report entry (its answer comes
 // from answerWireGuard).
-func describeWireGuard(t vpnconfig.WireGuardTunnel) hostreport.WireGuardTunnel {
-	return hostreport.WireGuardTunnel{Name: t.Name, File: t.File, Source: t.Source, Peers: t.Peers,
+func describeWireGuard(t vpnconfig.WireGuardTunnel) vpnreport.WireGuardTunnel {
+	return vpnreport.WireGuardTunnel{Name: t.Name, File: t.File, Source: t.Source, Peers: t.Peers,
 		PeersWithPresharedKey: t.WithPresharedKey, PeersKeyElsewhere: t.PresharedKeyUnknown,
-		KeyExchange: []hostreport.Algorithm{{Name: "X25519", Primitives: []string{"X25519"}}}}
+		KeyExchange: []settingreport.Algorithm{{Name: "X25519", Primitives: []string{"X25519"}}}}
 }
 
 // answerWireGuard fills in a tunnel's answer, from its peer counts. A
 // tunnel with no peers carries no traffic, and has no answer.
-func answerWireGuard(entry *hostreport.WireGuardTunnel) {
+func answerWireGuard(entry *vpnreport.WireGuardTunnel) {
 	without := entry.Peers - entry.PeersWithPresharedKey - entry.PeersKeyElsewhere
 	entry.PostQuantum = ""
 	switch {
@@ -187,7 +189,7 @@ func answerWireGuard(entry *hostreport.WireGuardTunnel) {
 }
 
 // vpnParts are the "VPN" parts of the readiness summary.
-func vpnParts(v *hostreport.VPNSettings) []hostreport.PQPart {
+func vpnParts(v *vpnreport.Settings) []hostreport.PQPart {
 	parts := []hostreport.PQPart{}
 	for _, c := range v.IPsec {
 		parts = append(parts, hostreport.PQPart{Protocol: hostreport.AnswerVPN, Name: c.Software, Item: c.Name, What: c.Software + " connection " + c.Name, Path: c.File, PostQuantum: c.PostQuantum, Why: c.Why})

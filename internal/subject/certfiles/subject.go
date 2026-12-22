@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
+	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
@@ -113,7 +114,7 @@ func (*search) Finish() {}
 // tables still list every one. A single such certificate is named.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for _, list := range []struct {
-		certificates []hostreport.CertificateFile
+		certificates []certreport.CertificateFile
 		where        string
 	}{{report.CertificateFiles, "in files"}, {report.StoreCertificates, "in Windows certificate stores"}} {
 		var roots []quantumRoot
@@ -159,7 +160,7 @@ func noteQuantumRoots(roots []quantumRoot, where string, f subject.HostFindings)
 // Windows store. If it is a root CA certificate that fails only for its
 // quantum-vulnerable key, it does not note the finding but returns it, with
 // true, for the caller to count.
-func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classifier, f subject.HostFindings) (quantumRoot, bool) {
+func judgeCertificateFile(c *certreport.CertificateFile, classify subject.Classifier, f subject.HostFindings) (quantumRoot, bool) {
 	if c.PublicKey == nil || c.Expired {
 		return quantumRoot{}, false
 	}
@@ -170,26 +171,26 @@ func judgeCertificateFile(c *hostreport.CertificateFile, classify subject.Classi
 	case c.CA:
 		use, role = subject.UseCertificateAuthorityIntermediate, "intermediate CA certificate "
 	}
-	item := hostreport.CertificateFileItem(*c)
+	item := certreport.CertificateFileItem(*c)
 	key := c.PublicKey
-	verdict := classify.ClassifyAs(subject.ProtocolTLS, use, hostreport.KeyText(*key)+" in "+role+c.Subject,
+	verdict := classify.ClassifyAs(subject.ProtocolTLS, use, key.Text()+" in "+role+c.Subject,
 		certinfo.KeyPrimitives(key.Algorithm, int(key.Bits), key.Curve))
-	f.Judge(hostreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
+	f.Judge(certreport.PartCertificateFileKey, c.SHA256Fingerprint, verdict)
 	if use == subject.UseCertificateAuthorityRoot && verdict.FailsOnlyFor(judgement.RootKeyReason) {
-		return quantumRoot{item, "key " + hostreport.KeyText(*key), c.SHA256Fingerprint, verdict}, true
+		return quantumRoot{item, "key " + key.Text(), c.SHA256Fingerprint, verdict}, true
 	}
-	f.NoteAbout(item, "key "+hostreport.KeyText(*key), verdict)
+	f.NoteAbout(item, "key "+key.Text(), verdict)
 	if !c.SelfSigned {
 		verdict = classify.ClassifyAs(subject.ProtocolTLS, use, certinfo.SignatureName(c.SignatureAlgorithm)+" on "+role+c.Subject,
 			certinfo.CertificateSignaturePrimitives(c.SignatureAlgorithm))
-		f.Judge(hostreport.PartCertificateFileSig, c.SHA256Fingerprint, verdict)
+		f.Judge(certreport.PartCertificateFileSig, c.SHA256Fingerprint, verdict)
 		f.NoteAbout(item, "signature "+certinfo.SignatureName(c.SignatureAlgorithm), verdict)
 	}
 	return quantumRoot{}, false
 }
 
 // judgeKeyFile classifies one private key file.
-func judgeKeyFile(k *hostreport.KeyFile, classify subject.Classifier, f subject.HostFindings) {
+func judgeKeyFile(k *certreport.KeyFile, classify subject.Classifier, f subject.HostFindings) {
 	if k.Algorithm == "" || strings.HasPrefix(k.Algorithm, "not known") {
 		return // encrypted PKCS #8: the kind of key is not known
 	}
@@ -200,8 +201,8 @@ func judgeKeyFile(k *hostreport.KeyFile, classify subject.Classifier, f subject.
 	text := certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)
 	verdict := classify.ClassifyAs(protocol, subject.UseEndEntity, text+" in key file "+k.Path,
 		certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve))
-	f.Judge(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, text), verdict)
-	f.NoteAbout(hostreport.PrivateKeyFileItem(*k), "key "+text, verdict)
+	f.Judge(certreport.PartKeyFile, certreport.KeyFileItem(k.Path, text), verdict)
+	f.NoteAbout(certreport.KeyFileName(*k), "key "+text, verdict)
 }
 
 // Draw writes the sections that have something to show, one compact row
@@ -265,7 +266,7 @@ func drawStoreCertificates(report *hostreport.Report, v *judgement.Report, d sub
 
 // certificateCells are a certificate's SUBJECT, KEY, SIGNATURE, VALID TO,
 // PRIVATE KEY and COMPLIANCE cells, for a certificate file or a store.
-func certificateCells(c hostreport.CertificateFile, v *judgement.Report, d subject.Drawing) []string {
+func certificateCells(c certreport.CertificateFile, v *judgement.Report, d subject.Drawing) []string {
 	if c.NotRead != "" {
 		return []string{"not read: " + c.NotRead, "", "", "", c.PrivateKey, ""}
 	}
@@ -293,15 +294,15 @@ func certificateCells(c hostreport.CertificateFile, v *judgement.Report, d subje
 
 // verdictCell is a certificate's COMPLIANCE cell: its key's and its
 // signature's verdicts, as one when they agree.
-func verdictCell(c hostreport.CertificateFile, v *judgement.Report, d subject.Drawing) string {
+func verdictCell(c certreport.CertificateFile, v *judgement.Report, d subject.Drawing) string {
 	if c.Expired {
 		return d.NotAssessed("expired")
 	}
 	if c.PublicKey == nil {
 		return ""
 	}
-	key := v.Of(hostreport.PartCertificateFileKey, c.SHA256Fingerprint)
-	signature := v.Of(hostreport.PartCertificateFileSig, c.SHA256Fingerprint)
+	key := v.Of(certreport.PartCertificateFileKey, c.SHA256Fingerprint)
+	signature := v.Of(certreport.PartCertificateFileSig, c.SHA256Fingerprint)
 	if c.SelfSigned || signature.Classification == "" || signature.Classification == key.Classification {
 		reasons := []string{}
 		for _, reason := range []string{d.ExtraReasons(key), d.ExtraReasons(signature)} {
@@ -319,7 +320,7 @@ func verdictCell(c hostreport.CertificateFile, v *judgement.Report, d subject.Dr
 }
 
 // drawKeyFiles lists the private key files found.
-func drawKeyFiles(keys []hostreport.KeyFile, v *judgement.Report, d subject.Drawing) {
+func drawKeyFiles(keys []certreport.KeyFile, v *judgement.Report, d subject.Drawing) {
 	if len(keys) == 0 {
 		return
 	}
@@ -341,7 +342,7 @@ func drawKeyFiles(keys []hostreport.KeyFile, v *judgement.Report, d subject.Draw
 		if k.Encrypted == scalar.Unknown {
 			password = "not known"
 		}
-		judged := v.Of(hostreport.PartKeyFile, hostreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
+		judged := v.Of(certreport.PartKeyFile, certreport.KeyFileItem(k.Path, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
 		rows = append(rows, []string{k.Path, k.Owner, key, format, password, d.ExtraReasonsCell(judged)})
 	}
 	d.NamedTable(2, []string{"PATH", "OWNER", "KEY", "FORMAT", "PASSWORD", d.VerdictColumn()}, rows)
@@ -393,7 +394,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 }
 
 // addCertificateFiles adds certificates found in files or Windows stores.
-func addCertificateFiles(files []hostreport.CertificateFile, b subject.CBOM) {
+func addCertificateFiles(files []certreport.CertificateFile, b subject.CBOM) {
 	for _, c := range files {
 		text := ""
 		if c.NotRead != "" {

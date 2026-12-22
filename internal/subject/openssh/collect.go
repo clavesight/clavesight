@@ -22,6 +22,9 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensshreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
@@ -79,10 +82,10 @@ func collectClients(report *hostreport.Report, root string) {
 			// No file: the client's defaults apply.
 			config = &sysconfig.SSHClientConfig{Path: place.config, Files: []string{}}
 		}
-		client := hostreport.SSHClient{
+		client := opensshreport.Client{
 			Software: "OpenSSH", Path: config.Path, Files: config.Files, Program: place.program, Version: version, WindowsBuild: windowsBuild,
 			KexSetting: config.KexAlgorithms, KexSetIn: config.KexFile, Unreadable: config.Unreadable,
-			KeyExchange: []hostreport.Algorithm{}, Overrides: []hostreport.SSHClientOverride{}, UserIncludes: config.UserIncludes,
+			KeyExchange: []settingreport.Algorithm{}, Overrides: []opensshreport.ClientOverride{}, UserIncludes: config.UserIncludes,
 		}
 		// The names the file itself allows. Those from the crypto policy
 		// are already listed and classified there.
@@ -92,7 +95,7 @@ func collectClients(report *hostreport.Report, root string) {
 		client.Ciphers = symmetricNames(client.CiphersSetting, sshreport.CipherPrimitives)
 		client.MACs = symmetricNames(client.MACsSetting, sshreport.MACPrimitives)
 		for _, other := range config.HostSettings {
-			client.Overrides = append(client.Overrides, hostreport.SSHClientOverride{
+			client.Overrides = append(client.Overrides, opensshreport.ClientOverride{
 				File: other.File, Condition: other.Condition, Value: other.Value,
 			})
 		}
@@ -127,10 +130,10 @@ func clientParts(report *hostreport.Report) []hostreport.PQPart {
 		if client.Unreadable != "" {
 			continue
 		}
-		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, Name: "OpenSSH client", Version: client.Version, What: hostreport.VersionText("OpenSSH client", client.Version), Path: client.Path}
+		part := hostreport.PQPart{Protocol: hostreport.AnswerSSH, Kind: hostreport.KindProgram, Name: "OpenSSH client", Version: client.Version, What: softwarereport.VersionText("OpenSSH client", client.Version), Path: client.Path}
 		part.PostQuantum, part.Why = kexAnswer(client.KexSetting, client.Version)
 		if client.WindowsBuild {
-			part.Name, part.What = "Windows OpenSSH client", hostreport.VersionText("Windows OpenSSH client", client.Version)
+			part.Name, part.What = "Windows OpenSSH client", softwarereport.VersionText("Windows OpenSSH client", client.Version)
 			part.PostQuantum, part.Why = windowsKexAnswer(client.KexSetting, client.Version)
 		}
 		part.Why = strings.ReplaceAll(part.Why, "sshd's", "ssh's")
@@ -147,7 +150,7 @@ func clientParts(report *hostreport.Report) []hostreport.PQPart {
 
 // overrideText says how many settings apply to some connections or users
 // only.
-func overrideText(overrides []hostreport.SSHClientOverride) string {
+func overrideText(overrides []opensshreport.ClientOverride) string {
 	if len(overrides) == 1 {
 		return "1 other setting applies only to some hosts"
 	}

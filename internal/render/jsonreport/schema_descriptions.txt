@@ -530,7 +530,7 @@ addresses: The machine's own IP addresses, loopback and link-local ones left out
 internal_addresses: The addresses on networks inside the machine, for containers or virtual machines.
 administrator: Whether the scan ran with administrator (root) rights; null if not known.
 
-== hostreport.Library: A cryptography library.
+== softwarereport.Library: A cryptography library.
 name: The library's usual name, such as "OpenSSL".
 upstream_version: The version its authors gave it, read from the file.
 path: Where the library file is.
@@ -546,7 +546,7 @@ linked_by: The programs and modules that use this file, as their own files say.
 provider_folder: Where this OpenSSL loads its providers from.
 follows_fips_mode: Whether it switches to its FIPS provider when the system is in FIPS mode.
 
-== hostreport.Package: An installed package or program.
+== softwarereport.Package: An installed package or program.
 manager: The package manager, such as "rpm".
 name: The package's name.
 version: The full version, with the distribution's release number.
@@ -585,7 +585,7 @@ complete: Whether Clavesight could see every program, so that "not seen" means s
 replaced: Libraries replaced on disk whose old copy programs still run.
 java_programs: The Java programs that were running, each with the name a person would give it.
 
-== hostreport.JavaProgram: A Java program that was running.
+== javareport.Program: A Java program that was running.
 name: What the program is called, such as "Apache Kafka" or "Tomcat".
 name_from: Where the name came from {known server|jar manifest|jar file name|main class}.
 path: The jar or server folder that gave the name; empty if none.
@@ -609,19 +609,19 @@ built_with: What the file says it was built with, or by, such as "ring 0.17.14" 
 folder: The folder.
 is: The folder's container or image.
 
-== hostreport.TPM: The machine's security chip.
+== diskreport.TPM: The machine's security chip.
 version: The TPM version. {1.2|2.0|unknown}
 manufacturer: Who made it.
 model: The maker's vendor string.
 firmware: Its firmware version.
 note: A sentence saying why details are missing.
 
-== hostreport.DiskEncryption: The encrypted volumes.
+== diskreport.Encryption: The encrypted volumes.
 volumes: Each encrypted volume.
 not_checked: A sentence saying why Clavesight could not list the volumes.
 disks_not_readable: Disks Clavesight could not look at.
 
-== hostreport.EncryptedVolume: An encrypted volume.
+== diskreport.Volume: An encrypted volume.
 device: The device or drive.
 mapped_as: The name the system gives the unlocked volume.
 format: The encryption format. {LUKS1|LUKS2|BitLocker}
@@ -632,22 +632,22 @@ algorithm: The data cipher by its real strength, such as "AES-256-XTS".
 unlock: The ways you can unlock the volume.
 unread: A sentence saying why Clavesight could not read the details.
 
-== hostreport.UnlockMethod: A way to unlock an encrypted volume.
+== diskreport.UnlockMethod: A way to unlock an encrypted volume.
 type: The kind of method, in words.
 detail: More about it, in words.
 public_key: Whether it relies on public-key cryptography; null if not known.
 
-== hostreport.VPNSettings: VPN settings.
+== vpnreport.Settings: VPN settings.
 ipsec: The IPsec connections.
 wireguard: The WireGuard tunnels.
 not_read: Settings files or folders that exist but could not be read.
 
-== hostreport.VPNProgram: IPsec software found.
+== vpnreport.Program: IPsec software found.
 name: The software. {strongSwan|Libreswan}
 version: Its version, from its package.
 program: The daemon's file; empty if only the package was found.
 
-== hostreport.IPsecConnection: An IPsec connection.
+== vpnreport.IPsecConnection: An IPsec connection.
 software: The software it belongs to. {strongSwan|Libreswan}
 name: The connection's name.
 file: The settings file.
@@ -658,7 +658,7 @@ adds_default_proposals: Whether the software adds its default proposals to the l
 esp_proposals: The ESP proposals, as written.
 key_exchange: The key exchanges the proposals name.
 
-== hostreport.WireGuardTunnel: A WireGuard tunnel.
+== vpnreport.WireGuardTunnel: A WireGuard tunnel.
 name: The tunnel's name.
 file: The settings file.
 source: The tunnel's manager. {wg-quick|systemd-networkd|NetworkManager}
@@ -667,7 +667,7 @@ peers_with_preshared_key: Peers with a pre-shared key.
 peers_preshared_key_elsewhere: Peers whose pre-shared key is kept outside the file.
 key_exchange: The key exchange, always X25519.
 
-== hostreport.CryptoPolicy: Red Hat's system-wide crypto policy.
+== cryptopolicyreport.Policy: Red Hat's system-wide crypto policy.
 name: The policy as set, such as "DEFAULT:PQ".
 base: The base policy.
 sub_policies: The sub-policies added to it.
@@ -687,10 +687,10 @@ libssh_set: Whether the policy sets libssh_key_exchange.
 ssh_client_set: Whether the policy sets ssh_client_key_exchange.
 files: The policy files these come from.
 
-== hostreport.Algorithm: An algorithm named in a setting.
+== settingreport.Algorithm: An algorithm named in a setting.
 name: The name as the setting uses it.
 
-== hostreport.SSHServer: An SSH server's settings.
+== opensshreport.Server: An SSH server's settings.
 software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}
 path: Its sshd_config.
 files: Every settings file read.
@@ -716,7 +716,7 @@ authorized_keys: A summary of users' keys that can log in; null if not looked at
 host_keys_unreadable: A file that could not be read, so host_keys may be incomplete.
 unreadable: A file that could not be read, so the setting is not known.
 
-== hostreport.SSHClient: An SSH client's settings.
+== opensshreport.Client: An SSH client's settings.
 software: The SSH software they belong to; absent in results from older releases, which read OpenSSH only. {OpenSSH}
 path: Its ssh_config.
 files: Every settings file read.
@@ -737,12 +737,12 @@ overrides: KexAlgorithms settings for particular hosts or conditions.
 user_includes: Include lines naming users' own files, which are not read.
 unreadable: A file that could not be read, so the setting is not known.
 
-== hostreport.SSHClientOverride: An SSH client setting for particular hosts.
+== opensshreport.ClientOverride: An SSH client setting for particular hosts.
 file: The file it is in.
 condition: The Host or Match line it is under.
 value: The setting's value.
 
-== hostreport.SSHAuthorityKey: A certificate authority key SSH trusts.
+== opensshreport.AuthorityKey: A certificate authority key SSH trusts.
 file: The file it is in.
 hosts: The host pattern it applies to, for a known hosts line.
 note: A sentence saying why Clavesight could not describe the key.
@@ -751,7 +751,7 @@ kind: The key's family, such as "RSA".
 comment: The comment on the key.
 algorithm: The key type as a network scan names it.
 
-== hostreport.SSHHostKey: A server's host key.
+== opensshreport.HostKey: A server's host key.
 path: The private key file named in the settings.
 type: The SSH key type.
 kind: The key's family, such as "RSA".
@@ -759,7 +759,7 @@ algorithm: The key type as a network scan names it.
 not_offered: Whether no configured algorithm uses this key, so it is not presented.
 note: A sentence saying why Clavesight could not describe the key.
 
-== hostreport.SSHHostCertificate: A server's OpenSSH host certificate.
+== opensshreport.HostCertificate: A server's OpenSSH host certificate.
 path: The certificate file named in the settings.
 note: A sentence saying why Clavesight could not describe the file.
 type: The certificate's type.
@@ -776,7 +776,7 @@ authority_bits: The size of the authority's key, in bits.
 authority_curve: The curve of the authority's key.
 authority_sha256_fingerprint: The fingerprint of the authority's key.
 
-== hostreport.AuthorizedKeys: A summary of users' SSH keys that can log in.
+== opensshreport.AuthorizedKeys: A summary of users' SSH keys that can log in.
 files: The AuthorizedKeysFile setting in force.
 command: An AuthorizedKeysCommand, which Clavesight never runs, so it cannot list its keys.
 users: Users with at least one key.
@@ -787,26 +787,26 @@ poor: Only older releases wrote this: the keys their policy called poor.
 authorities: Lines that trust a certificate authority.
 not_read: Users whose files could not be read.
 
-== hostreport.AuthorizedKeyKind: A count of keys of one kind.
+== opensshreport.AuthorizedKeyKind: A count of keys of one kind.
 key: The kind, such as "RSA 3072 bits".
 algorithm: The key's algorithm.
 count: How many there are.
 
-== hostreport.UserKey: A user's key.
+== opensshreport.UserKey: A user's key.
 user: The user.
 file: The file it is in.
 lines: The line numbers.
 key: The kind of key.
 algorithm: The key's algorithm.
 
-== hostreport.AuthorizedAuthority: A line in a user's file that trusts an authority.
+== opensshreport.AuthorizedAuthority: A line in a user's file that trusts an authority.
 user: The user.
 file: The file it is in.
 line: The line number.
 key: The kind of key.
 algorithm: The key's algorithm.
 
-== hostreport.OpenSSLConfig: An OpenSSL configuration file.
+== opensslreport.Config: An OpenSSL configuration file.
 path: The file.
 libraries: The OpenSSL library files that use it.
 uses_crypto_policy: Whether it includes the system crypto policy's settings.
@@ -816,7 +816,7 @@ automatic_providers: Providers OpenSSL loads by itself, whatever the file says.
 settings: TLS settings made in the file itself.
 default_settings: Those of the settings that OpenSSL applies to every TLS connection.
 
-== hostreport.SChannel: Windows' own TLS settings.
+== windowsreport.SChannel: Windows' own TLS settings.
 windows_build: The Windows build whose defaults Clavesight used.
 dll: SChannel's file.
 protocols: Each TLS version, as a server and as a client.
@@ -830,56 +830,56 @@ key_sizes: The smallest keys accepted.
 other_settings: Registry values Clavesight shows but does not apply to the lists.
 registry_keys: The registry keys read.
 
-== hostreport.SChannelEntry: One item SChannel allows or refuses.
+== windowsreport.SChannelEntry: One item SChannel allows or refuses.
 name: The name.
 windows_name: The name Windows uses.
 side: For a protocol, which side it applies to. {server|client}
 status: Whether Windows allows it. {enabled|disabled|only if an application asks for it|not supported by this Windows}
 setting: The source of the status.
 
-== hostreport.SChannelKeySize: The smallest key SChannel accepts.
+== windowsreport.SChannelKeySize: The smallest key SChannel accepts.
 name: Which kind of key, and for which side.
 bits: The smallest size, in bits.
 setting: The source of the size.
 
-== hostreport.WindowsCrypto: Windows' cryptography files and algorithms.
+== windowsreport.Crypto: Windows' cryptography files and algorithms.
 system_files: Windows' cryptography files.
 cng_algorithms: The public-key algorithms CNG offers.
 
-== hostreport.WindowsFile: A Windows cryptography file.
+== windowsreport.File: A Windows cryptography file.
 name: The file's name.
 path: Where it is.
 version: Its version.
 description: Its description.
 role: The file's purpose.
 
-== hostreport.CNGAlgorithm: An algorithm CNG offers.
+== windowsreport.CNGAlgorithm: An algorithm CNG offers.
 name: The name CNG gives it.
 kind: The kind of algorithm, such as "signature", in words.
 
-== hostreport.DotNetFramework: The .NET Framework and its TLS settings.
+== dotnetreport.Framework: The .NET Framework and its TLS settings.
 version: The 4.x version.
 has_3_5: Whether .NET Framework 3.5 is installed.
 settings: Its TLS settings.
 
-== hostreport.DotNetSetting: A .NET Framework TLS setting.
+== dotnetreport.Setting: A .NET Framework TLS setting.
 runtime: The runtime it applies to.
 programs: The programs it applies to, 64-bit or 32-bit.
 system_default_tls_versions: The SystemDefaultTlsVersions value; empty if not set.
 sch_use_strong_crypto: The SchUseStrongCrypto value; empty if not set.
 
-== hostreport.DotNetProgram: A .NET Framework program with TLS settings of its own.
+== dotnetreport.Program: A .NET Framework program with TLS settings of its own.
 path: The program.
 built_for: The .NET Framework version it was built for.
 config: Its configuration file.
 why: A sentence saying what in the program's files matters.
 
-== hostreport.WinHTTPSetting: WinHTTP's protocol setting.
+== windowsreport.WinHTTPSetting: WinHTTP's protocol setting.
 programs: The programs it applies to. {64-bit|32-bit}
 protocols: The TLS versions it allows.
 allows_tls_1_3: Whether it allows TLS 1.3.
 
-== hostreport.Java: A Java installation.
+== javareport.Installation: A Java installation.
 running: The programs that were running on this Java with options that change its TLS settings.
 path: The installation folder.
 version: Its version.
@@ -898,7 +898,7 @@ security_providers_note: A sentence about the providers.
 tls_disabled_algorithms: The setting that refuses algorithms for TLS.
 certpath_disabled_algorithms: The setting that refuses algorithms in certificates.
 
-== hostreport.JavaRun: Options a running Java program was started with.
+== javareport.Run: Options a running Java program was started with.
 program: The program.
 named_groups: The key exchange groups it was told to use (-Djdk.tls.namedGroups).
 security_file: The settings file it was told to read (-Djava.security.properties).
@@ -907,7 +907,7 @@ security_file_status: What came of that file; absent without one. {read|not read
 tls_disabled_algorithms: The setting that refuses algorithms for TLS, as in force for this program; empty unless the file was read.
 certpath_disabled_algorithms: The setting that refuses algorithms in certificates, as in force for this program; empty unless the file was read.
 
-== hostreport.Check: Whether a Java or a Go program refuses a known weakness.
+== settingreport.Check: Whether a Java or a Go program refuses a known weakness.
 name: The weakness.
 setting: The setting the answer comes from.
 status: The result. {disabled|partly disabled|allowed}
@@ -920,7 +920,7 @@ name: What it is called.
 version: Its version, where known.
 note: Why something you might expect is missing.
 
-== hostreport.GoProgram: A Go program.
+== goreport.Program: A Go program.
 path: The program.
 other_paths: Further names of the same file (hard links), which is listed once.
 go_version: The Go version it was built with.
@@ -935,7 +935,7 @@ running_godebug_unchecked: Why the GODEBUG setting of a running copy of the prog
 running_godebug: The GODEBUG settings in the environment of running copies of the program, one for each different setting. They replace the defaults when it runs. Empty where the scan could not read them.
 crypto_modules: Cryptography modules built in.
 
-== hostreport.JavaLibrary: A cryptography library inside a Java archive.
+== javareport.Library: A cryptography library inside a Java archive.
 name: The library's name.
 artifact: The name of its archive or artifact.
 version: Its version.
@@ -960,10 +960,10 @@ link_files: Programs and libraries read for the libraries they need.
 link_seconds: How long working that out took.
 whole_disk: Whether Clavesight searched the whole machine.
 
-== hostreport.ServiceCheck: Results from connecting to the machine's services.
+== servicereport.Check: Results from connecting to the machine's services.
 services: Each listening port Clavesight considered.
 
-== hostreport.Service: One listening service.
+== servicereport.Service: One listening service.
 port: The port.
 transport: What the port uses; absent in results from older releases, which looked at TCP only. {tcp}
 address: The address Clavesight connected to.
@@ -977,11 +977,11 @@ tls: The service's TLS scan results; null if none.
 sites: Other host names on the port that answer differently.
 names_skipped: Sentences saying why Clavesight did not try some host names.
 
-== hostreport.SiteResult: The answer for one host name on a port.
+== servicereport.SiteResult: The answer for one host name on a port.
 name: The server name sent.
 tls: TLS scan results for that name.
 
-== hostreport.ServiceSetting: A TLS setting of an installed service.
+== servicereport.Setting: A TLS setting of an installed service.
 service: The service, such as "nginx".
 programs: The names of its programs.
 file: The settings file.
@@ -992,7 +992,7 @@ version: The service's version, where the meaning depends on it.
 default: Whether the setting is not in the file, so value is the service's default.
 local_only: Whether the service takes connections from this machine only.
 
-== hostreport.TrustStore: A list of trusted certificate authorities.
+== trustreport.Store: A list of trusted certificate authorities.
 kind: Whose list it is. {system|OpenSSL CA file|OpenSSL CA folder|Java cacerts|Java jssecacerts|application CA bundle}
 path: The file, folder or registry store.
 also_at: Other places holding exactly the same certificates.
@@ -1006,10 +1006,10 @@ not_self_signed_left_out: Certificates that are not self-signed, not listed.
 not_in_system_store: Roots trusted here that the system store does not trust.
 missing_added_locally: Locally added authorities that this Java list does not have.
 
-== hostreport.MissingRoot: A locally added authority missing from a Java list.
+== trustreport.MissingRoot: A locally added authority missing from a Java list.
 added_in: The file it was added from.
 
-== hostreport.TrustedRoot: A trusted root certificate.
+== trustreport.Root: A trusted root certificate.
 signature_algorithm: The root's own signature, which nothing relies on.
 not_a_ca: Whether it is self-signed but not an authority's certificate.
 not_in_system_store: Whether the system store does not trust it.
@@ -1019,12 +1019,12 @@ friendly_name: The name Windows shows.
 trusted_for: The uses Windows trusts it for; none listed means any.
 limits: Microsoft's limits on trusting it, as sentences.
 
-== hostreport.RefusedCAs: Authorities the system refuses.
+== trustreport.RefusedCAs: Authorities the system refuses.
 path: The file or folder.
 count: How many there are.
 note: A sentence with more about the list.
 
-== hostreport.MachineCertificate: A certificate the machine holds for its own use.
+== certreport.MachineCertificate: A certificate the machine holds for its own use.
 store: Where Clavesight found it.
 owner: Whether it belongs to the machine or to a user.
 container: The running container it is in; empty for the machine's own.
@@ -1039,17 +1039,17 @@ private_key: Where the private key is, in words.
 key_provider: The Windows key provider holding it.
 used_by: The services whose settings name this certificate.
 
-== hostreport.CertificateService: A service that uses a certificate.
+== certreport.Service: A service that uses a certificate.
 service: The service.
 config: The settings file naming the certificate.
 host: The host name it is used for; empty for any.
 use: Whether the service was running; empty if not checked. {listening|running|not seen}
 ports: The ports it listens on for other machines.
 
-== hostreport.CertificateLink: A certificate authority in a machine certificate's chain.
+== certreport.Link: A certificate authority in a machine certificate's chain.
 root: Whether it is the root.
 
-== hostreport.CertificateFile: A certificate found in a file or store.
+== certreport.CertificateFile: A certificate found in a file or store.
 path: The file, or the registry key of a Windows store.
 owner: Whose it is, in words.
 format: The file's format. {PEM|DER|PKCS #12|JKS|JCEKS|Windows certificate store}
@@ -1059,7 +1059,7 @@ not_read: A sentence saying why Clavesight could not read the file.
 ca: Whether it is an authority's certificate.
 private_key: Where its private key is, in words, if known.
 
-== hostreport.KeyFile: A private key found in a file.
+== certreport.KeyFile: A private key found in a file.
 path: The file.
 owner: Whose it is, in words.
 format: The file's format. {PKCS #8|PKCS #1|SEC1|OpenSSL DSA|OpenSSH|PuTTY|PEM (OpenSSL's older encrypted form)|SSH}
@@ -1068,15 +1068,15 @@ ssh_type: The SSH key type, for an SSH key.
 encrypted: Whether a password protects the key; null if the file was not opened.
 described_from: The public file the key was described from.
 
-== hostreport.FilesLeftOut: Certificate files counted but not listed.
+== certreport.FilesLeftOut: Certificate files counted but not listed.
 reason: Why they were left out.
 files: How many there are.
 
-== hostreport.StoreLeftOut: Store certificates counted but not listed.
+== certreport.StoreLeftOut: Store certificates counted but not listed.
 reason: Why they were left out.
 certificates: How many there are.
 
-== hostreport.SigningKey: A key trusted to sign packages.
+== signingreport.Key: A key trusted to sign packages.
 manager: The package manager. {apt|rpm|pkg}
 algorithm: The key's algorithm; empty where not_read says why.
 not_read: A sentence saying why Clavesight could not read the key.
@@ -1089,12 +1089,12 @@ expired: Whether it has expired, which means the machine accepts nothing it sign
 revoked: Whether it has been revoked.
 trusted_by: The files it was found in, with the repositories that use them.
 
-== hostreport.KeySource: Where a signing key was found.
+== signingreport.KeySource: Where a signing key was found.
 file: The file, or the rpm database.
 repositories: The repositories that use it.
 all_repositories: Whether it applies to every repository that names no keys of its own.
 
-== hostreport.SecureBootReport: Secure Boot.
+== signingreport.SecureBoot: Secure Boot.
 state: Whether Secure Boot is on. {on|off|setup mode|not UEFI|not read}
 note: A sentence with more about the state.
 keys: The certificates and keys the firmware trusts.
@@ -1102,14 +1102,14 @@ allowed_hashes: Boot programs allowed by their hash.
 refused_hashes: Hashes that are refused.
 refused_certificates: Certificates that are refused.
 
-== hostreport.SecureBootKey: A certificate or key Secure Boot trusts.
+== signingreport.SecureBootKey: A certificate or key Secure Boot trusts.
 variable: The list it is in. {PK|KEK|db|MokListRT}
 owner: The entry's owner, by name where known, otherwise by GUID.
 kind: A certificate, or a bare key. {X.509|RSA-2048}
 not_read: A sentence saying why Clavesight could not read it.
 past_not_after: Whether its end date has passed. Firmware ignores dates, so the key still works.
 
-== hostreport.KernelKeysReport: The kernel's module checks and keys.
+== signingreport.KernelKeys: The kernel's module checks and keys.
 kernel: The kernel version.
 module_signatures: Whether modules must be signed. {required|checked, not required|not checked|not known}
 required_by: The reason signatures are required.
@@ -1118,7 +1118,7 @@ keys: The keys in the kernel's keyrings.
 refused: Entries in the keyring of refused keys.
 note: A sentence with more about the keys.
 
-== hostreport.KernelKey: A key in a kernel keyring.
+== signingreport.KernelKey: A key in a kernel keyring.
 keyring: The keyring it is in. {.builtin_trusted_keys|.secondary_trusted_keys|.machine|.platform|.ima}
 name: The key's name.
 key_id: The key's identifier.
@@ -1154,7 +1154,7 @@ options: The options that change what the scan looks at. See disk_search for the
 probe_services: Whether --probe-services was given.
 include_caches: Whether -include-caches was given.
 
-== hostreport.RunningOpenSSLConfig: A configuration file named by the OPENSSL_CONF of running programs.
+== opensslreport.RunningConfig: A configuration file named by the OPENSSL_CONF of running programs.
 path: The file.
 programs: The programs that were started with the file.
 read: Whether the file could be read.

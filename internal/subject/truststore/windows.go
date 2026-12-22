@@ -34,7 +34,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/scan/host/certread"
 )
 
@@ -50,10 +50,10 @@ type Registry interface {
 // locally by an administrator, or, on Windows, set by group policy or
 // Active Directory.
 const (
-	SourceDistribution    = hostreport.SourceDistribution
-	SourceAddedLocally    = hostreport.SourceAddedLocally
-	SourceGroupPolicy     = hostreport.SourceGroupPolicy
-	SourceActiveDirectory = hostreport.SourceActiveDirectory
+	SourceDistribution    = trustreport.SourceDistribution
+	SourceAddedLocally    = trustreport.SourceAddedLocally
+	SourceGroupPolicy     = trustreport.SourceGroupPolicy
+	SourceActiveDirectory = trustreport.SourceActiveDirectory
 )
 
 // windowsStore is one registry store of trusted roots.

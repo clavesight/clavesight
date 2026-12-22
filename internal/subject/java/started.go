@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/javareport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -101,7 +102,7 @@ func (InstallationFinder) MarkStarted(report *hostreport.Report, started subject
 // installationOfProcess gives the Java installation a process runs: the one its
 // program is in, or else one it has loaded a file from. A service wrapper
 // (Tomcat's tomcat11.exe) is not part of a Java, and loads its jvm.dll.
-func installationOfProcess(process processreport.Process, installations []hostreport.Java, same func(string) string) string {
+func installationOfProcess(process processreport.Process, installations []javareport.Installation, same func(string) string) string {
 	if path := installationOf(same(process.Program), installations, same); path != "" {
 		return path
 	}
@@ -116,7 +117,7 @@ func installationOfProcess(process processreport.Process, installations []hostre
 
 // installationOf gives the Java installation (its folder) that a program file
 // is in, "" if it is in none of them. program has been through same.
-func installationOf(program string, installations []hostreport.Java, same func(string) string) string {
+func installationOf(program string, installations []javareport.Installation, same func(string) string) string {
 	for _, j := range installations {
 		if folder := same(j.Path); strings.HasPrefix(program, folder+string(filepath.Separator)) {
 			return j.Path
@@ -127,7 +128,7 @@ func installationOf(program string, installations []hostreport.Java, same func(s
 
 // addJavaProgram adds a running Java program to the list, or counts one more
 // process of it, and the ports it listens on, if it is there already.
-func addJavaProgram(programs []hostreport.JavaProgram, process processreport.Process, installation string) []hostreport.JavaProgram {
+func addJavaProgram(programs []javareport.Program, process processreport.Process, installation string) []javareport.Program {
 	for i := range programs {
 		p := &programs[i]
 		if p.Name == process.JavaName && p.Path == process.JavaPath && p.Installation == installation {
@@ -136,7 +137,7 @@ func addJavaProgram(programs []hostreport.JavaProgram, process processreport.Pro
 			return programs
 		}
 	}
-	return append(programs, hostreport.JavaProgram{Name: process.JavaName, NameFrom: process.JavaNameFrom, Path: process.JavaPath,
+	return append(programs, javareport.Program{Name: process.JavaName, NameFrom: process.JavaNameFrom, Path: process.JavaPath,
 		Installation: installation, Ports: mergePorts(nil, process.Ports), Processes: 1})
 }
 

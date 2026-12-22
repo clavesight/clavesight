@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
@@ -102,19 +103,19 @@ func (Finder) MarkStarted(report *hostreport.Report, started subject.StartedProg
 //
 // Without root another user's process cannot even be told apart, so every
 // program is noted then, not only those seen running.
-func unchecked(report *hostreport.Report, g *hostreport.GoProgram, started subject.StartedPrograms, missed bool) string {
+func unchecked(report *hostreport.Report, g *goreport.Program, started subject.StartedPrograms, missed bool) string {
 	refused := func(name string) bool { return strings.EqualFold(name, filepath.Base(g.Path)) }
 	switch {
 	case started.System != "linux" && started.System != "windows" && started.System != "freebsd":
-		return hostreport.UncheckedSystem
+		return goreport.UncheckedSystem
 	case started.Result == nil:
-		return hostreport.UncheckedNoList
+		return goreport.UncheckedNoList
 	case containers.Top(g.Path) != "":
-		return hostreport.UncheckedContainer
+		return goreport.UncheckedContainer
 	case !report.Machine.Administrator.IsYes():
-		return hostreport.UncheckedRights
+		return goreport.UncheckedRights
 	case missed || started.Result.Hidden > 0 || slices.ContainsFunc(started.Result.Refused, refused):
-		return hostreport.UncheckedUnread
+		return goreport.UncheckedUnread
 	}
 	return ""
 }

@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 )
 
 // Only a WinHTTP setting that keeps TLS 1.3 out is a finding.
 func TestStacks(t *testing.T) {
-	report := &hostreport.Report{WinHTTP: []hostreport.WinHTTPSetting{
+	report := &hostreport.Report{WinHTTP: []windowsreport.WinHTTPSetting{
 		{Programs: "64-bit", Protocols: []string{"TLS 1.2"}, AllowsTLS13: false},
 		{Programs: "32-bit", Protocols: []string{"TLS 1.2", "TLS 1.3"}, AllowsTLS13: true},
 	}}

@@ -72,25 +72,9 @@ func Scan(options Options) *hostreport.Report {
 		options.root = "/"
 	}
 
-	report := &hostreport.Report{
-		Mode:           "host",
-		ScanStarted:    started.UTC().Truncate(time.Second),
-		Libraries:      []hostreport.Library{},
-		Packages:       []hostreport.Package{},
-		OpenSSLConfigs: []hostreport.OpenSSLConfig{},
-
-		RunningOpenSSLConfigs: []hostreport.RunningOpenSSLConfig{},
-		SSHServers:            []hostreport.SSHServer{},
-		SSHClients:            []hostreport.SSHClient{},
-		TrustStores:           []hostreport.TrustStore{},
-		RefusedCAs:            []hostreport.RefusedCAs{},
-		Java:                  []hostreport.Java{},
-		GoPrograms:            []hostreport.GoProgram{},
-		DotNetPrograms:        []hostreport.DotNetProgram{},
-		JavaLibraries:         []hostreport.JavaLibrary{},
-		Notes:                 []string{},
-		Problems:              []string{},
-	}
+	// A list left nil here becomes an empty one when the report is made into a
+	// record (package emptylists), so none has to be started.
+	report := &hostreport.Report{Mode: "host", ScanStarted: started.UTC().Truncate(time.Second)}
 
 	report.Machine = describeMachine(options, report)
 	if report.Machine.Administrator.IsNo() {

@@ -20,6 +20,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
+	"github.com/clavesight/clavesight/internal/data/report/signingreport"
 	"github.com/clavesight/clavesight/internal/subject"
 )
 
@@ -99,10 +100,10 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 // judgeKernelKeys classifies the kernel's trusted keys as "software-signing"
 // keys, and the hash its modules are signed with. An RSA key whose size is
 // not known (the kernel does not show it) is judged as RSA only.
-func judgeKernelKeys(k *hostreport.KernelKeysReport, c subject.Classifier, f subject.HostFindings) {
+func judgeKernelKeys(k *signingreport.KernelKeys, c subject.Classifier, f subject.HostFindings) {
 	if k.Hash != "" {
 		verdict := c.Classify(subject.ProtocolTLS, k.Hash, []string{k.Hash})
-		f.Judge(hostreport.PartKernelHash, k.Hash, verdict)
+		f.Judge(signingreport.PartKernelHash, k.Hash, verdict)
 		f.NoteAbout("Kernel module signatures", "hash "+k.Hash, verdict)
 	}
 	for i := range k.Keys {
@@ -113,14 +114,14 @@ func judgeKernelKeys(k *hostreport.KernelKeysReport, c subject.Classifier, f sub
 		}
 		text := certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)
 		verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" in "+kernelKeyItem(*key), primitives)
-		f.Judge(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, text), verdict)
+		f.Judge(signingreport.PartKernelKey, signingreport.KernelKeyItem(key.Keyring, key.Name, text), verdict)
 		f.NoteAbout(kernelKeyItem(*key), "key "+text, verdict)
 	}
 }
 
 // kernelKeyItem names a kernel key in the findings ("Kernel key in
 // .builtin_trusted_keys (AlmaLinux kernel signing key)").
-func kernelKeyItem(k hostreport.KernelKey) string {
+func kernelKeyItem(k signingreport.KernelKey) string {
 	return "Kernel key in " + k.Keyring + " (" + k.Name + ")"
 }
 
@@ -130,14 +131,14 @@ func kernelKeyItem(k hostreport.KernelKey) string {
 //
 // A key that fails only for being quantum-vulnerable does not get its finding
 // noted: it is returned, with true, for Judge to count.
-func judgeSigningKey(k *hostreport.SigningKey, c subject.Classifier, f subject.HostFindings) (heldKey, bool) {
+func judgeSigningKey(k *signingreport.Key, c subject.Classifier, f subject.HostFindings) (heldKey, bool) {
 	if k.Algorithm == "" || k.Expired || k.Revoked {
 		return heldKey{}, false
 	}
 	text := certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)
 	verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" "+signingKeyItem(*k),
 		certinfo.KeyPrimitives(k.Algorithm, int(k.Bits), k.Curve))
-	f.Judge(hostreport.PartSigningKey, hostreport.SigningKeyItem(*k, text), verdict)
+	f.Judge(signingreport.PartSigningKey, signingreport.KeyItem(*k, text), verdict)
 	if verdict.FailsOnlyFor(judgement.PublisherKeyReason) {
 		return heldKey{k.Manager, k.Fingerprint, signingKeyItem(*k), "key " + text, verdict}, true
 	}
@@ -174,21 +175,21 @@ func noteHeldKeys(manager string, keys []heldKey, f subject.HostFindings) {
 // firmware does not check dates. Only the key is classified: the certificate
 // is trusted because it is in the variable, not because of its signature, as
 // for a root.
-func judgeSecureBootKey(k *hostreport.SecureBootKey, c subject.Classifier, f subject.HostFindings) {
+func judgeSecureBootKey(k *signingreport.SecureBootKey, c subject.Classifier, f subject.HostFindings) {
 	if k.PublicKey == nil {
 		return
 	}
-	text := hostreport.KeyText(*k.PublicKey)
+	text := k.PublicKey.Text()
 	verdict := c.ClassifyAs(subject.ProtocolTLS, useSoftwareSigning, text+" in "+secureBootKeyItem(*k),
 		certinfo.KeyPrimitives(k.PublicKey.Algorithm, int(k.PublicKey.Bits), k.PublicKey.Curve))
-	f.Judge(hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint), verdict)
+	f.Judge(signingreport.PartSecureBootKey, signingreport.SecureBootItem(k.Variable, k.SHA256Fingerprint), verdict)
 	f.NoteAbout(secureBootKeyItem(*k), "key "+text, verdict)
 }
 
 // signingKeyItem names a package-signing key in the findings ("Package
 // signing key (apt) 6ED0E7B82643E131 (Debian Archive Automatic Signing
 // Key...)").
-func signingKeyItem(k hostreport.SigningKey) string {
+func signingKeyItem(k signingreport.Key) string {
 	id := k.Fingerprint
 	if len(id) > 16 {
 		id = id[len(id)-16:]
@@ -205,8 +206,8 @@ func signingKeyItem(k hostreport.SigningKey) string {
 
 // secureBootKeyItem names a Secure Boot key in the findings ("Secure Boot db
 // key (Microsoft Windows Production PCA 2011)").
-func secureBootKeyItem(k hostreport.SecureBootKey) string {
-	name := hostreport.ShortName(k.Subject)
+func secureBootKeyItem(k signingreport.SecureBootKey) string {
+	name := certinfo.ShortName(k.Subject)
 	if name == "" {
 		name = k.Kind + " key " + k.SHA256Fingerprint[:min(16, len(k.SHA256Fingerprint))]
 	}
@@ -266,7 +267,7 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 		case !k.Expires.IsZero():
 			expires = formatDate(k.Expires)
 		}
-		judged := v.Of(hostreport.PartSigningKey, hostreport.SigningKeyItem(k, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
+		judged := v.Of(signingreport.PartSigningKey, signingreport.KeyItem(k, certinfo.KeyText(k.Algorithm, int(k.Bits), k.Curve)))
 		verdict := signingVerdict(d, judged)
 		switch {
 		case k.Revoked:
@@ -286,7 +287,7 @@ func drawSigningKeys(report *hostreport.Report, v *judgement.Report, d subject.D
 }
 
 // drawSecureBoot lists Secure Boot's state and keys.
-func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subject.Drawing) {
+func drawSecureBoot(s *signingreport.SecureBoot, v *judgement.Report, d subject.Drawing) {
 	if s == nil {
 		return
 	}
@@ -331,7 +332,7 @@ func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subje
 						validTo += " (passed)"
 					}
 				}
-				verdict = signingVerdict(d, v.Of(hostreport.PartSecureBootKey, hostreport.SecureBootItem(k.Variable, k.SHA256Fingerprint)))
+				verdict = signingVerdict(d, v.Of(signingreport.PartSecureBootKey, signingreport.SecureBootItem(k.Variable, k.SHA256Fingerprint)))
 			}
 			rows = append(rows, []string{k.Variable, k.Owner, subjectName, key, validTo, verdict})
 		}
@@ -341,7 +342,7 @@ func drawSecureBoot(s *hostreport.SecureBootReport, v *judgement.Report, d subje
 
 // drawKernelKeys shows how the Linux kernel checks its modules, and the keys
 // it trusts.
-func drawKernelKeys(k *hostreport.KernelKeysReport, v *judgement.Report, d subject.Drawing) {
+func drawKernelKeys(k *signingreport.KernelKeys, v *judgement.Report, d subject.Drawing) {
 	if k == nil {
 		return
 	}
@@ -355,7 +356,7 @@ func drawKernelKeys(k *hostreport.KernelKeysReport, v *judgement.Report, d subje
 		signatures += " (by " + k.RequiredBy + ")"
 	}
 	if k.Hash != "" {
-		signatures += "; signed with " + k.Hash + ": " + d.ExtraReasonsCell(v.Of(hostreport.PartKernelHash, k.Hash))
+		signatures += "; signed with " + k.Hash + ": " + d.ExtraReasonsCell(v.Of(signingreport.PartKernelHash, k.Hash))
 	}
 	d.Line(2, signatures+" (kernel "+k.Kernel+")")
 	// What the list leaves out is said above it, to be read before it.
@@ -376,7 +377,7 @@ func drawKernelKeys(k *hostreport.KernelKeysReport, v *judgement.Report, d subje
 			if key.Algorithm == "RSA" && key.Bits == 0 {
 				algorithm += " (size not shown by the kernel)"
 			}
-			judged := v.Of(hostreport.PartKernelKey, hostreport.KernelKeyItem(key.Keyring, key.Name, certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)))
+			judged := v.Of(signingreport.PartKernelKey, signingreport.KernelKeyItem(key.Keyring, key.Name, certinfo.KeyText(key.Algorithm, int(key.Bits), key.Curve)))
 			rows = append(rows, []string{key.Keyring, key.Name, algorithm, signingVerdict(d, judged)})
 		}
 		d.NamedTable(2, []string{"KEYRING", "NAME", "KEY", d.VerdictColumn()}, rows)
@@ -428,7 +429,7 @@ func shortFingerprint(fingerprint string) string {
 }
 
 // trustedByText says where a key was found, and for which repositories.
-func trustedByText(sources []hostreport.KeySource) string {
+func trustedByText(sources []signingreport.KeySource) string {
 	parts := []string{}
 	for _, s := range sources {
 		part := s.File
@@ -458,7 +459,7 @@ func (Subject) AddToCBOM(report *hostreport.Report, b subject.CBOM) {
 // addSigningKeys adds the keys the package managers trust to sign packages,
 // each as a public key. A FreeBSD pkg key, of which only a fingerprint is
 // kept, is a property only.
-func addSigningKeys(keys []hostreport.SigningKey, b subject.CBOM) {
+func addSigningKeys(keys []signingreport.Key, b subject.CBOM) {
 	for _, k := range keys {
 		places := []string{}
 		for _, source := range k.TrustedBy {
@@ -504,7 +505,7 @@ func addSigningKeys(keys []hostreport.SigningKey, b subject.CBOM) {
 
 // addSecureBoot adds Secure Boot's state and its certificates and bare keys,
 // each said on the machine with the list it is in.
-func addSecureBoot(s *hostreport.SecureBootReport, b subject.CBOM) {
+func addSecureBoot(s *signingreport.SecureBoot, b subject.CBOM) {
 	if s == nil {
 		return
 	}
@@ -557,7 +558,7 @@ func addSecureBoot(s *hostreport.SecureBootReport, b subject.CBOM) {
 // addKernelKeys adds how Linux checks its modules and the keys in its
 // keyrings, each as a public key, said on the machine with its keyring. The
 // kernel does not show their sizes.
-func addKernelKeys(k *hostreport.KernelKeysReport, b subject.CBOM) {
+func addKernelKeys(k *signingreport.KernelKeys, b subject.CBOM) {
 	if k == nil {
 		return
 	}

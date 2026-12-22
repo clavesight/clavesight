@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/linking"
@@ -284,8 +285,8 @@ func mayEmbed(path string) bool {
 
 // diskLibrary turns a library found by the disk search into the report's
 // form.
-func diskLibrary(f libfiles.Found) hostreport.Library {
-	return hostreport.Library{
+func diskLibrary(f libfiles.Found) softwarereport.Library {
+	return softwarereport.Library{
 		Name: f.Name, UpstreamVersion: f.Version, Path: f.Path, Description: f.Description, NoTLS: f.NoTLS,
 		FoundBy: "disk search", LibraryEvidence: EvidenceOf(f),
 	}

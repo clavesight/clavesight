@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 )
 
@@ -21,7 +22,7 @@ func TestRenameMounted(t *testing.T) {
 	}
 	web, db := mounted[0].Path(), mounted[1].Path()
 	report := &hostreport.Report{
-		Libraries:  []hostreport.Library{{Path: "/run/clavesight-mount-x/1/lib/libssl.so.3"}},
+		Libraries:  []softwarereport.Library{{Path: "/run/clavesight-mount-x/1/lib/libssl.so.3"}},
 		DiskSearch: &hostreport.DiskSearch{Started: []string{"/", "/run/clavesight-mount-x/1"}},
 		Problems:   []string{"could not read /run/clavesight-mount-x/10/etc/shadow"},
 	}

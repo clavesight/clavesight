@@ -22,7 +22,7 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/catalogue"
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/settingreport"
 )
 
 // The check results.
@@ -157,9 +157,9 @@ var javaRSASuites = []string{
 }
 
 // runChecks runs every check on the two settings, as in force.
-func runChecks(tlsDisabled, certPathDisabled []string) []hostreport.Check {
+func runChecks(tlsDisabled, certPathDisabled []string) []settingreport.Check {
 	tls, certPath := parseList(tlsDisabled), parseList(certPathDisabled)
-	checks := []hostreport.Check{}
+	checks := []settingreport.Check{}
 
 	// simple adds a check that one of the names refuses completely.
 	simple := func(name, setting string, l list, primitives []string, names ...string) {
@@ -167,11 +167,11 @@ func runChecks(tlsDisabled, certPathDisabled []string) []hostreport.Check {
 		if l.fully(names) {
 			status = Disabled
 		}
-		checks = append(checks, hostreport.Check{Name: name, Setting: setting, Primitives: primitives, Status: status})
+		checks = append(checks, settingreport.Check{Name: name, Setting: setting, Primitives: primitives, Status: status})
 	}
 	// keySize adds a check that keys under a size are refused.
 	keySize := func(name, setting string, l list, primitives []string, algorithm string, needed int) {
-		check := hostreport.Check{Name: name, Setting: setting, Primitives: primitives, Status: Allowed}
+		check := settingreport.Check{Name: name, Setting: setting, Primitives: primitives, Status: Allowed}
 		switch minimum := l.minimumKeySize(algorithm); {
 		case l.fully([]string{algorithm}) || minimum >= needed:
 			check.Status = Disabled
@@ -187,7 +187,7 @@ func runChecks(tlsDisabled, certPathDisabled []string) []hostreport.Check {
 	simple("TLS 1.1", tlsSetting, tls, []string{"TLS-1.1"}, "TLSv1.1")
 	// RSA key exchange: refused by "TLS_RSA_*", or (as RHEL 10's crypto
 	// policy does) by naming each TLS_RSA suite Java would otherwise use.
-	rsa := hostreport.Check{Name: "RSA key exchange (TLS_RSA_* cipher suites)", Setting: tlsSetting, Primitives: []string{"RSA-key-transport"}, Status: Allowed}
+	rsa := settingreport.Check{Name: "RSA key exchange (TLS_RSA_* cipher suites)", Setting: tlsSetting, Primitives: []string{"RSA-key-transport"}, Status: Allowed}
 	named := []string{}
 	for _, suite := range javaRSASuites {
 		if tls.fully([]string{suite}) {
@@ -203,7 +203,7 @@ func runChecks(tlsDisabled, certPathDisabled []string) []hostreport.Check {
 	}
 	checks = append(checks, rsa)
 	simple("Static ECDH key exchange", tlsSetting, tls, []string{"ECDH-static"}, "ECDH")
-	anonymous := hostreport.Check{Name: "Anonymous key exchange", Setting: tlsSetting, Primitives: []string{"anonymous"}, Status: Allowed}
+	anonymous := settingreport.Check{Name: "Anonymous key exchange", Setting: tlsSetting, Primitives: []string{"anonymous"}, Status: Allowed}
 	if tls.fully([]string{"anon"}) || (tls.fully([]string{"DH_anon"}) && tls.fully([]string{"ECDH_anon"})) {
 		anonymous.Status = Disabled
 	}
@@ -212,7 +212,7 @@ func runChecks(tlsDisabled, certPathDisabled []string) []hostreport.Check {
 
 	// SHA-1 signatures in the TLS handshake: refused by "SHA1", or by
 	// both the RSA and ECDSA forms (by either of their names).
-	sha1Handshake := hostreport.Check{Name: "SHA-1 handshake signatures", Setting: tlsSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
+	sha1Handshake := settingreport.Check{Name: "SHA-1 handshake signatures", Setting: tlsSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
 	handshake := "usage HandshakeSignature"
 	if tls.fully([]string{"SHA1"}, handshake) ||
 		(tls.fully([]string{"SHA1withRSA", "rsa_pkcs1_sha1"}, handshake) && tls.fully([]string{"SHA1withECDSA", "ecdsa_sha1"}, handshake)) {
@@ -221,7 +221,7 @@ func runChecks(tlsDisabled, certPathDisabled []string) []hostreport.Check {
 	checks = append(checks, sha1Handshake)
 
 	// Certificate chains.
-	sha1Certificates := hostreport.Check{Name: "SHA-1 certificate signatures", Setting: certPathSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
+	sha1Certificates := settingreport.Check{Name: "SHA-1 certificate signatures", Setting: certPathSetting, Primitives: []string{"SHA-1"}, Status: Allowed}
 	switch partial := certPath.limited("SHA1"); {
 	case certPath.fully([]string{"SHA1"}) || (certPath.fully([]string{"SHA1withRSA"}) && certPath.fully([]string{"SHA1withECDSA"})):
 		sha1Certificates.Status = Disabled

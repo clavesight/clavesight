@@ -1,17 +1,20 @@
-package hostreport
+// Package trustreport is the part of a machine's report about the certificate
+// authorities it trusts, and those it refuses.
+package trustreport
 
 import (
+	"strings"
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 )
 
-// TrustStoreSystem is the Kind of the system's own trust store, for the
+// StoreSystem is the Kind of the system's own trust store, for the
 // reports. The trust store reader's truststore.KindSystem is this value.
-const TrustStoreSystem = "system"
+const StoreSystem = "system"
 
-// TrustStore is one list of trusted CAs.
-type TrustStore struct {
+// Store is one list of trusted CAs.
+type Store struct {
 	// Kind is "system" (the system's own store, or on Windows one of the
 	// registry stores), "OpenSSL CA file" (an OpenSSL's
 	// OPENSSLDIR/cert.pem), "OpenSSL CA folder" (its certs/ folder of
@@ -42,10 +45,10 @@ type TrustStore struct {
 	Note string `json:"note,omitempty"`
 
 	// Roots are the root CAs trusted, in the store's order.
-	Roots []TrustedRoot `json:"roots"`
+	Roots []Root `json:"roots"`
 
 	// AddedLocally counts the roots an administrator added (see
-	// TrustedRoot.Source). ExpiredLeftOut and NotSelfSignedLeftOut count
+	// Root.Source). ExpiredLeftOut and NotSelfSignedLeftOut count
 	// the certificates left out of Roots.
 	AddedLocally         int `json:"added_locally"`
 	ExpiredLeftOut       int `json:"expired_left_out"`
@@ -74,8 +77,8 @@ type MissingRoot struct {
 	AddedIn           string `json:"added_in"` // the file it was added from
 }
 
-// TrustedRoot is one root CA in a trust store.
-type TrustedRoot struct {
+// Root is one root CA in a trust store.
+type Root struct {
 	Subject           string    `json:"subject"`
 	SHA256Fingerprint string    `json:"sha256_fingerprint"`
 	SubjectKeyID      string    `json:"subject_key_id,omitempty"` // hex; links it to the certificates it issued
@@ -97,7 +100,7 @@ type TrustedRoot struct {
 	NotACA bool `json:"not_a_ca"`
 
 	// NotInSystemStore: the system store does not trust this root (set
-	// for Java lists and CA bundles only; see TrustStore.NotInSystemStore).
+	// for Java lists and CA bundles only; see Store.NotInSystemStore).
 	NotInSystemStore bool `json:"not_in_system_store"`
 
 	// Source is "distribution" (from the system's, or Microsoft's, list
@@ -146,3 +149,21 @@ const (
 	SourceGroupPolicy     = "group policy"
 	SourceActiveDirectory = "Active Directory"
 )
+
+// The names the policy's verdicts use for these (judgement.Item.Part), and in
+// each comment what the item is.
+const (
+	// Certificates and keys; the item is the SHA-256 fingerprint unless
+	// said otherwise. A certificate's role is fixed by the certificate, so
+	// the fingerprint decides the verdict.
+	PartTrustedRoot = "trusted_root_key"
+)
+
+// RootName names a root in the findings: its subject, or its fingerprint
+// if it has none.
+func RootName(r Root) string {
+	if strings.TrimSpace(r.Subject) != "" {
+		return r.Subject
+	}
+	return "SHA-256 " + r.SHA256Fingerprint
+}

@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/opensslreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/scan/host/sysconfig"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -45,7 +46,7 @@ func (Subject) MarkStarted(report *hostreport.Report, started subject.StartedPro
 	}
 	sort.Strings(paths)
 	for _, path := range paths {
-		found := hostreport.RunningOpenSSLConfig{Path: path, Programs: users[path], Settings: []string{}, DefaultSettings: []string{}}
+		found := opensslreport.RunningConfig{Path: path, Programs: users[path], Settings: []string{}, DefaultSettings: []string{}}
 		sort.Strings(found.Programs)
 		// A name that is not full is not read: the folder is not known.
 		if filepath.IsAbs(path) {

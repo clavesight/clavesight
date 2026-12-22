@@ -14,6 +14,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/data/report/softwarereport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 )
@@ -301,7 +302,7 @@ func TestEmptyListsAreWrittenAsLists(t *testing.T) {
 		}
 	}
 	// And no list is left nil anywhere in the record.
-	record := NewHostRecord(&hostreport.Report{Mode: "host", Libraries: []hostreport.Library{{}}}, laptop, "")
+	record := NewHostRecord(&hostreport.Report{Mode: "host", Libraries: []softwarereport.Library{{}}}, laptop, "")
 	if path := nilList("record", reflect.ValueOf(record.Host)); path != "" {
 		t.Errorf("a list is nil: %s", path)
 	}

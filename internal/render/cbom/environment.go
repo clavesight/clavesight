@@ -31,9 +31,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/data/report/trustreport"
 	"github.com/clavesight/clavesight/internal/data/results"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/wording"
@@ -194,7 +194,7 @@ func ownRef(kind subject.MachineRef, host, ref string) string {
 // belongs to the client: that says nothing about whether the machine
 // connects to the server.
 func (b *builder) linkRoots(servers, hosts []results.Record) {
-	roots := map[string]hostreport.TrustedRoot{} // by SHA-256 fingerprint
+	roots := map[string]trustreport.Root{} // by SHA-256 fingerprint
 	bySubject := map[string][]string{}
 	for _, record := range hosts {
 		for _, host := range b.subjects.Hosts {

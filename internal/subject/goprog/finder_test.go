@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/clavesight/clavesight/internal/data/report/goreport"
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/subject/goprog"
 )
 
 // sample is a Go program that uses TLS with the post-quantum default.
 func sample() *hostreport.Report {
-	return &hostreport.Report{GoPrograms: []hostreport.GoProgram{{
+	return &hostreport.Report{GoPrograms: []goreport.Program{{
 		Path: "/usr/bin/tool", GoVersion: "go1.25.3", UsesTLS: true,
 		Primitives: []string{"Go-TLS-ML-KEM"},
 	}}}
@@ -63,15 +64,15 @@ func TestCrowd(t *testing.T) {
 
 // ranWith is a program of Go 1.25 built with ML-KEM switched off, as Docker's
 // is, given the GODEBUG settings of its running copies.
-func ranWith(defaults string, version string, environments ...string) hostreport.GoProgram {
-	g := hostreport.GoProgram{Path: "/usr/bin/tool", GoVersion: version, UsesTLS: true, DefaultGODEBUG: defaults, FIPSModule: "v1.0.0"}
+func ranWith(defaults string, version string, environments ...string) goreport.Program {
+	g := goreport.Program{Path: "/usr/bin/tool", GoVersion: version, UsesTLS: true, DefaultGODEBUG: defaults, FIPSModule: "v1.0.0"}
 	goprog.MarkRunning(&g, environments)
 	return answered(g)
 }
 
 // answered is a program with what it does worked out.
-func answered(g hostreport.GoProgram) hostreport.GoProgram {
-	report := &hostreport.Report{GoPrograms: []hostreport.GoProgram{g}}
+func answered(g goreport.Program) goreport.Program {
+	report := &hostreport.Report{GoPrograms: []goreport.Program{g}}
 	goprog.Finder{}.AnswerEntries(report)
 	return report.GoPrograms[0]
 }
@@ -118,7 +119,7 @@ func TestRunningSettings(t *testing.T) {
 // TestRunningSettingsChangeNothingElse: with no setting, no TLS or no version
 // that can be read, a program is as the file says.
 func TestRunningSettingsChangeNothingElse(t *testing.T) {
-	for name, g := range map[string]hostreport.GoProgram{
+	for name, g := range map[string]goreport.Program{
 		"no setting": ranWith("tlsmlkem=0", "go1.25.3", "", ""),
 		"no copies":  ranWith("tlsmlkem=0", "go1.25.3"),
 		"old Go":     ranWith("", "go1.22.1", "tlsmlkem=1"),
@@ -136,7 +137,7 @@ func TestRunningSettingsChangeNothingElse(t *testing.T) {
 	if g := ranWith("", "go1.22.1", "tlsmlkem=1"); g.Primitives[0] != "Go-TLS-no-post-quantum" {
 		t.Errorf("Go 1.22: %v", g.Primitives)
 	}
-	g := hostreport.GoProgram{GoVersion: "go1.25.3", UsesTLS: false}
+	g := goreport.Program{GoVersion: "go1.25.3", UsesTLS: false}
 	goprog.MarkRunning(&g, []string{"tlsmlkem=1"})
 	g = answered(g)
 	if len(g.RunningGODEBUG) != 0 || len(g.Primitives) != 0 {
@@ -146,7 +147,7 @@ func TestRunningSettingsChangeNothingElse(t *testing.T) {
 
 // TestRunningSettingsInTheStacks: the readiness part says where its answer comes from.
 func TestRunningSettingsInTheStacks(t *testing.T) {
-	r := &hostreport.Report{GoPrograms: []hostreport.GoProgram{
+	r := &hostreport.Report{GoPrograms: []goreport.Program{
 		ranWith("tlsmlkem=0", "go1.25.3", "tlsmlkem=1"),
 	}}
 	parts := goprog.Finder{}.Stacks(r)
@@ -161,7 +162,7 @@ func TestRunningSettingsInTheStacks(t *testing.T) {
 }
 
 // allowedChecks lists the older behaviours a program allows.
-func allowedChecks(g hostreport.GoProgram) string {
+func allowedChecks(g goreport.Program) string {
 	list := []string{}
 	for _, c := range g.Checks {
 		if c.Status == "allowed" {
