@@ -88,7 +88,7 @@ func writeReadiness(text *document, report *estate.Report, overview string) {
 	explain(text, "Every machine scanned with \"clavesight host\", with the answers of its own summary.")
 	if len(report.Machines) == 0 {
 		note(text, "(none found)")
-		note(text, "Run \"clavesight host\" on each machine to see why its servers are not protected.")
+		note(text, "Run \"clavesight host\" on each machine to see why its servers are not ready.")
 	}
 	for _, item := range report.Machines {
 		writeReadinessMachine(text, item, report.Answers)

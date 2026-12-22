@@ -37,9 +37,9 @@ ordinary certificate):
 
 ```text
 127.0.0.1 port 8443 (HTTPS (TLS))
-  Harvest now, decrypt later: partly protected (offers X25519MLKEM768; still accepts older key exchange)
-  Certificate:                not post-quantum
-  Overall:                    not yet
+  Key exchange:          PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
+  Certificate:           Classical
+  Overall:               Ready
 
 Nothing was saved (--no-save). To see the full report, scan again with --full.
 ```
@@ -62,27 +62,40 @@ The summary has three lines. This one is from a server with no post-quantum key 
 
 ```text
 example.com port 443 (TLS)
-  Harvest now, decrypt later: exposed (no post-quantum key exchange)
-  Certificate:                not post-quantum
-  Overall:                    not yet
+  Key exchange:          No PQ (no post-quantum key exchange)
+  Certificate:           Classical
+  Overall:               Key exchange not ready
 ```
 
-**Harvest now, decrypt later:** can traffic recorded today be read once there
-is a large quantum computer?
+"PQ" is short for post-quantum: safe from a future quantum computer. "Classical"
+is everything older.
+
+**Key exchange** is how the two sides agree their encryption keys. It matters
+most, because traffic recorded today can be decrypted once there is a large
+quantum computer. This is called "harvest now, decrypt later".
 
 | Answer | Meaning |
 | --- | --- |
-| protected | the server accepts only post-quantum key exchange |
-| partly protected | it accepts it, but a client can still connect without |
-| exposed | it accepts none |
+| PQ only | the server accepts nothing but post-quantum key exchange |
+| PQ with fallback | a client that prefers post-quantum gets it. Others get classical |
+| Classical preferred | the server supports post-quantum, but chooses classical first |
+| No PQ | it has no post-quantum key exchange |
 
-**Certificate** (for SSH, **Host key**) is what proves who a server is:
-*post-quantum*, *not post-quantum*, or *post-quantum and older* if it has both.
+**Certificate** (for SSH, **Host key**) is what proves who a server is: *PQ*,
+*Classical*, or *PQ with fallback* if it has both. A classical one puts no
+recorded traffic at risk.
 
-**Overall** puts the two together. Post-quantum certificates are still rare (as
-of December 2026), so few servers can be *PQC safe* yet. (*PQC safe* is the
-report's short name for a server that uses post-quantum cryptography in every
-part.)
+**Overall** puts the two together:
+
+| Answer | Meaning |
+| --- | --- |
+| Ready | there is nothing to do under the policy in use |
+| Certificate not ready | the key exchange is ready, but the policy asks for a post-quantum certificate |
+| Key exchange not ready | start here: the key exchange is *No PQ* or *Classical preferred* |
+
+Post-quantum certificates are still rare (as of December 2026), so the standard
+policy accepts classical ones. To see what is left for later, add
+`--policy strict`.
 
 For the reasons behind them, print the full report by adding `--full`:
 
@@ -91,10 +104,9 @@ For the reasons behind them, print the full report by adding `--full`:
 ```
 
 Below the same three lines, each thing the server accepts is marked
-**recommended**, **acceptable** or **non-compliant**, with the reason. The
-built-in policy judges RSA and elliptic curves as non-compliant, because a
-quantum computer breaks them. If that is too strict for you,
-[change the policy](POLICIES.md).
+**compliant** or **non-compliant**. A reason after "compliant" says what would be
+better. If your organisation has its own standard,
+[write a policy for it](POLICIES.md).
 
 For a page that is easier to read and to send to others:
 
@@ -102,8 +114,8 @@ For a page that is easier to read and to send to others:
 ./clavesight example.com 443 --format html > example.html
 ```
 
-[This example report](examples/server-report.md) shows a server that is partly
-protected.
+[This example report](examples/server-report.md) shows a server that gives
+post-quantum key exchange to every client that prefers it.
 
 ## Scan the machine you are on
 

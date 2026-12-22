@@ -119,22 +119,22 @@ arrived and who sent it.
 ## The JSON report and its `judged` block
 
 `--format json` prints the record above with one more field, `judged`. It holds
-everything that Clavesight worked out, so what was seen and what was concluded
-never mix. It is made afresh each time, with the policy you give and the rules
+everything that Clavesight worked out. It is made afresh each time, with the policy you give and the rules
 of the version you run.
 
 | In `judged` | What it holds |
 | --- | --- |
 | `clavesight_version` | the version whose rules these are, which can be newer than the one that scanned |
 | `policy` | the security policy used, and in `do_not_trust` the algorithms it [does not trust](POLICIES.md#stop-trusting-an-algorithm) |
-| `summary` | the three lines at the top of a report: `harvest_now`, `certificate` and `overall`, each with a `state` (a fixed word) and a `reason` (a sentence) |
+| `summary` | the three lines at the top of a report: `key_exchange`, `certificate` and `overall`, each with a `state` (a fixed word) and a `reason` (a sentence) |
 | `verdicts` | the policy's verdicts, by protocol for a server or client (`tls`, `ssh`) and by topic for a machine (`library`, `openssh-server`, `machine-certificates`) |
 | `readiness` | for a machine: an answer on each topic, and the parts they come from |
 | `software` | for a machine: what each library, Java, Go program and so on can do |
 | `redirect_scan`, `quic_scan` | the same again for a scan inside a server's report |
 
-`verdicts` follow the policy. It can only make `summary` and `readiness`
-stricter, and never changes `software`
+`verdicts` follow the policy. In `summary`, it decides whether a classical
+certificate can be ready. What it does not trust counts in neither `summary` nor
+`readiness`. It never changes `software`
 ([why](INTERNALS.md#facts-policy-and-readiness)).
 
 **To find what a verdict is about,** match its `part` and `item`. `part` names the

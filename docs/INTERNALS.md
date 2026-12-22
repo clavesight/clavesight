@@ -65,41 +65,61 @@ Every report is built in three layers, kept apart on purpose:
    the X25519MLKEM768 group", "this is OpenSSL 3.0.7 in this file, from
    this package".
 2. **Policy.** A policy file (JSON) gives each fact a classification:
-   *recommended*, *acceptable* or *non-compliant*. Rules change more often
-   than code, so they live in a file you can edit
-   (`clavesight policy write` prints the built-in one). The built-in policy
-   is a post-quantum policy: classical public-key cryptography (RSA, ECDSA,
-   X25519 and so on) is non-compliant whatever its size, because a large
-   enough quantum computer breaks all of it.
+   *compliant*, *compliant but not preferred* or *non-compliant*. Rules change
+   more often than code, so they live in a file you can edit
+   (`clavesight policy write` prints a built-in one).
 3. **Readiness.** The yes / partly / no answer to "is this ready for
    post-quantum cryptography?" is worked out from the **facts**, by
-   Clavesight's own rules. A policy can make those rules stricter, never
-   looser.
+   Clavesight's own rules. A policy can say that classical certificates are
+   accepted or refused, and which algorithms not to trust. It can never make
+   classical key exchange count as ready.
 
 There are two judges on purpose, because they answer different questions:
 
 | | The policy | Readiness |
 |---|---|---|
 | Asks | do *you* allow this? | can this be broken by a quantum computer? |
-| The rules are | yours, in a file you can edit | Clavesight's own; your file can only take algorithms away |
+| The rules are | yours, in a file you can edit | Clavesight's own; your file can take algorithms away, and say whether classical certificates are accepted |
 | Changes when | your organisation's standard does | what is known about cryptography or a product does |
 | Gives | a verdict on every item | the summary at the top of a report, and the readiness report |
 
 A policy can allow X25519 until your migration, and its findings are then
-compliant. The server is still exposed to "harvest now, decrypt later", and the
-summary still says so. You cannot make a machine look ready by editing a file.
+compliant. Traffic to the server can still be recorded now and decrypted later,
+and the summary still says **No PQ**.
 
-You can do the opposite. If an algorithm turns out to be weak, name it in your
+### Two built-in policies, and no more
+
+Each built-in policy answers one question:
+
+| Policy | The question |
+| --- | --- |
+| `standard` | is this as good as a well-run public system can be today? |
+| `strict` | is this ready for the next step, which not everyone can take yet? |
+
+Both ask the same of key exchange: does a client that prefers post-quantum get
+it? A server that keeps classical for the other clients has done its part. One
+that chooses classical first has not.
+
+A rule moves from `strict` to `standard` once every public system can follow it.
+Classical certificates are the first example: post-quantum ones cannot be bought
+from a public authority yet. A standard that asks another question belongs in a
+policy file, not in a third built-in policy.
+
+### Stop trusting an algorithm
+
+A policy can also make the answers stricter. If an algorithm turns out to be weak, name it in your
 policy file, and it
 [stops counting](POLICIES.md#stop-trusting-an-algorithm) at once. Every report
 made with such a policy says so near its top, so nobody mistakes its answers for
 Clavesight's own.
 
-In the code, one type decides which algorithms count as post-quantum: `Trust`, in
+### In the code
+
+One type decides which algorithms count as post-quantum: `Trust`, in
 the `internal/data/report/judgement` package. Every answer asks it, and a test
 fails if a new one does not.
 
-Where each layer appears:
+### Where each layer appears
 
 | Output | Facts | Policy classifications | Readiness answers |
 |---|---|---|---|
@@ -143,7 +163,7 @@ next time a report is made.
   `--site`, so private addresses reused in different networks do not get
   mixed up.
 - **Readiness report:** `clavesight report results.jsonl` takes the newest result for
-  each server, client and machine, and lists what is most exposed first.
+  each server, client and machine, and lists what most needs changing first.
 - **CBOM:** a CycloneDX Cryptography Bill of Materials, for one report or
   (from `clavesight report`) for the whole environment. It lists all the cryptography
   found, not only what matters for post-quantum, and links server

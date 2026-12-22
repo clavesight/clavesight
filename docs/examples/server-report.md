@@ -1,42 +1,48 @@
+> **Share with care.** This report describes weaknesses in the systems it covers, so think before sharing or saving.
+
 # Clavesight report
 
 - **Target:** 127.0.0.1 port 14443 (IP address 127.0.0.1)
 - **Service:** TLS
 - **Detection:** chosen by user
 - **Scanned:** 2026-12-19 19:32:06 UTC, took 0.1 seconds
-- **Policy:** Clavesight built-in policy, version 2026-12-18 (built-in)
+- **Policy:** Clavesight standard policy, version 2026-12-22 (built-in)
 
 - **Server name sent:** server.example.com
 
-- **Harvest now, decrypt later:** ⚠️ partly protected (offers X25519MLKEM768; still accepts older key exchange)
-- **Certificate:** ⚠️ not post-quantum
-- **Overall:** ⚠️ not yet
+- **Key exchange:** ✅ PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
+- **Certificate:** ⚠️ Classical
+- **Overall:** ✅ Ready
 
 ## Compliant findings
 
-Everything the policy classifies as recommended or acceptable, with the reason where the policy gives one.
+Everything that follows the policy. Where something else would be better, the reason says why.
 
-- ✅ Protocol version: TLS 1.3 (recommended)
-- ✅ TLS 1.3 key exchange group: X25519MLKEM768 (recommended)
-- ✅ 2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)
-- ⚠️ TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+- ✅ Protocol version: TLS 1.3 (compliant)
+- ✅ TLS 1.3 key exchange group: X25519MLKEM768 (compliant)
+- ✅ 2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (compliant)
+- ⚠️ Protocol version: TLS 1.2 (compliant; fallback for clients without post-quantum)
+- ⚠️ 7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (compliant; fallback for clients without post-quantum)
+- ⚠️ 5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (compliant; fallback for clients without post-quantum)
+- ⚠️ TLS 1.2 DHE group: 2048-bit prime (compliant; FFDH-2048: fallback for clients without post-quantum)
+- ⚠️ 3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (compliant; post-quantum certificates and keys are not yet widely available)
+- ⚠️ 3 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (compliant; post-quantum certificates and keys are not yet widely available)
+- ⚠️ 3 TLS 1.2 signature schemes: rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (compliant; post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)
+- ⚠️ TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (compliant; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+- ⚠️ 4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256 (compliant; fallback for clients without post-quantum)
+- ⚠️ 2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256 (compliant; fallback for clients without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)
+- ⚠️ 2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256 (compliant; fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)
+- ⚠️ 2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (compliant; fallback for clients without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)
+- ⚠️ Certificate key: RSA 2048 bits in certificate CN=server.example.com (compliant; RSA: post-quantum certificates and keys are not yet widely available)
 
 ## Non-compliant findings
 
 Everything the policy classifies as non-compliant, with the reason.
 
-- ❌ Protocol version: TLS 1.2 (no post-quantum key exchange)
-- ❌ 7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (quantum-vulnerable)
-- ❌ 5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (quantum-vulnerable)
-- ❌ TLS 1.2 DHE group: 2048-bit prime (FFDH-2048: quantum-vulnerable)
-- ❌ 3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (quantum-vulnerable)
-- ❌ 6 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512, rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (quantum-vulnerable)
-- ❌ TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3)
-- ❌ 10 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (quantum-vulnerable)
+- ❌ TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (SHA-224: legacy hash; not allowed in TLS 1.3)
 - ❌ 4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward secrecy; quantum-vulnerable)
-- ❌ 4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_128_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)
+- ❌ 4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_128_CBC_SHA (HMAC-SHA-1: deprecated)
 - ❌ 2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_CBC_SHA, TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)
-- ❌ Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)
 
 ## Protocol versions
 
@@ -44,8 +50,8 @@ The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 
 
 | VERSION | OFFERED | COMPLIANCE |
 |---|---|---|
-| TLS 1.3 | yes | ✅ recommended |
-| TLS 1.2 | yes | ❌ **non-compliant** (no post-quantum key exchange) |
+| TLS 1.3 | yes | ✅ compliant |
+| TLS 1.2 | yes | ⚠️ compliant (fallback for clients without post-quantum) |
 | TLS 1.1 | no |  |
 | TLS 1.0 | no |  |
 
@@ -59,14 +65,14 @@ The server enforces its own order: this is its preference.
 
 | NAME | TYPE | ID | COMPLIANCE |
 |---|---|---|---|
-| X25519MLKEM768 | hybrid post-quantum (ML-KEM + elliptic curve) | 0x11EC | ✅ recommended |
-| x25519 | elliptic curve | 0x001D | ❌ **non-compliant** (X25519: quantum-vulnerable) |
-| secp256r1 (P-256) | elliptic curve | 0x0017 | ❌ **non-compliant** (P-256: quantum-vulnerable) |
-| x448 | elliptic curve | 0x001E | ❌ **non-compliant** (X448: quantum-vulnerable) |
-| secp384r1 (P-384) | elliptic curve | 0x0018 | ❌ **non-compliant** (P-384: quantum-vulnerable) |
-| secp521r1 (P-521) | elliptic curve | 0x0019 | ❌ **non-compliant** (P-521: quantum-vulnerable) |
-| ffdhe2048 | finite-field Diffie-Hellman | 0x0100 | ❌ **non-compliant** (FFDH-2048: quantum-vulnerable) |
-| ffdhe3072 | finite-field Diffie-Hellman | 0x0101 | ❌ **non-compliant** (FFDH-3072: quantum-vulnerable) |
+| X25519MLKEM768 | hybrid post-quantum (ML-KEM + elliptic curve) | 0x11EC | ✅ compliant |
+| x25519 | elliptic curve | 0x001D | ⚠️ compliant (X25519: fallback for clients without post-quantum) |
+| secp256r1 (P-256) | elliptic curve | 0x0017 | ⚠️ compliant (P-256: fallback for clients without post-quantum) |
+| x448 | elliptic curve | 0x001E | ⚠️ compliant (X448: fallback for clients without post-quantum) |
+| secp384r1 (P-384) | elliptic curve | 0x0018 | ⚠️ compliant (P-384: fallback for clients without post-quantum) |
+| secp521r1 (P-521) | elliptic curve | 0x0019 | ⚠️ compliant (P-521: fallback for clients without post-quantum) |
+| ffdhe2048 | finite-field Diffie-Hellman | 0x0100 | ⚠️ compliant (FFDH-2048: fallback for clients without post-quantum) |
+| ffdhe3072 | finite-field Diffie-Hellman | 0x0101 | ⚠️ compliant (FFDH-3072: fallback for clients without post-quantum) |
 
 ### TLS 1.2 and older: ECDHE curves
 
@@ -74,17 +80,17 @@ The server follows the client's order: Clavesight offered best to worst.
 
 | NAME | ID | COMPLIANCE |
 |---|---|---|
-| x25519 | 0x001D | ❌ **non-compliant** (X25519: quantum-vulnerable) |
-| x448 | 0x001E | ❌ **non-compliant** (X448: quantum-vulnerable) |
-| secp256r1 (P-256) | 0x0017 | ❌ **non-compliant** (P-256: quantum-vulnerable) |
-| secp384r1 (P-384) | 0x0018 | ❌ **non-compliant** (P-384: quantum-vulnerable) |
-| secp521r1 (P-521) | 0x0019 | ❌ **non-compliant** (P-521: quantum-vulnerable) |
+| x25519 | 0x001D | ⚠️ compliant (X25519: fallback for clients without post-quantum) |
+| x448 | 0x001E | ⚠️ compliant (X448: fallback for clients without post-quantum) |
+| secp256r1 (P-256) | 0x0017 | ⚠️ compliant (P-256: fallback for clients without post-quantum) |
+| secp384r1 (P-384) | 0x0018 | ⚠️ compliant (P-384: fallback for clients without post-quantum) |
+| secp521r1 (P-521) | 0x0019 | ⚠️ compliant (P-521: fallback for clients without post-quantum) |
 
 ### TLS 1.2 and older: DHE prime sizes
 
 | SIZE | COMPLIANCE |
 |---|---|
-| 2048 bits | ❌ **non-compliant** (FFDH-2048: quantum-vulnerable) |
+| 2048 bits | ⚠️ compliant (FFDH-2048: fallback for clients without post-quantum) |
 
 ### TLS 1.2 and older: other
 
@@ -100,9 +106,9 @@ The server follows the client's order: Clavesight offered best to worst.
 
 | NAME | KEY EXCHANGE | AUTHENTICATION | ID | COMPLIANCE |
 |---|---|---|---|---|
-| TLS_AES_256_GCM_SHA384 | see TLS 1.3 groups | see TLS 1.3 signature schemes | 0x1302 | ✅ recommended |
-| TLS_CHACHA20_POLY1305_SHA256 | see TLS 1.3 groups | see TLS 1.3 signature schemes | 0x1303 | ✅ recommended |
-| TLS_AES_128_GCM_SHA256 | see TLS 1.3 groups | see TLS 1.3 signature schemes | 0x1301 | ⚠️ acceptable (AES-128: Grover's algorithm halves its strength, so AES-256 is preferred) |
+| TLS_AES_256_GCM_SHA384 | see TLS 1.3 groups | see TLS 1.3 signature schemes | 0x1302 | ✅ compliant |
+| TLS_CHACHA20_POLY1305_SHA256 | see TLS 1.3 groups | see TLS 1.3 signature schemes | 0x1303 | ✅ compliant |
+| TLS_AES_128_GCM_SHA256 | see TLS 1.3 groups | see TLS 1.3 signature schemes | 0x1301 | ⚠️ compliant (AES-128: Grover's algorithm halves its strength, so AES-256 is preferred) |
 
 ### TLS 1.2
 
@@ -110,24 +116,24 @@ The server follows the client's order: Clavesight offered best to worst.
 
 | NAME | KEY EXCHANGE | AUTHENTICATION | ID | COMPLIANCE |
 |---|---|---|---|---|
-| TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 | ECDHE | RSA | 0xC030 | ❌ **non-compliant** (ECDHE, RSA: quantum-vulnerable) |
-| TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256 | ECDHE | RSA | 0xCCA8 | ❌ **non-compliant** (ECDHE, RSA: quantum-vulnerable) |
-| TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 | ECDHE | RSA | 0xC02F | ❌ **non-compliant** (ECDHE, RSA: quantum-vulnerable) |
-| TLS_DHE_RSA_WITH_AES_256_GCM_SHA384 | DHE | RSA | 0x009F | ❌ **non-compliant** (DHE, RSA: quantum-vulnerable) |
-| TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256 | DHE | RSA | 0xCCAA | ❌ **non-compliant** (DHE, RSA: quantum-vulnerable) |
-| TLS_DHE_RSA_WITH_AES_128_GCM_SHA256 | DHE | RSA | 0x009E | ❌ **non-compliant** (DHE, RSA: quantum-vulnerable) |
+| TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 | ECDHE | RSA | 0xC030 | ⚠️ compliant (ECDHE: fallback for clients without post-quantum) |
+| TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256 | ECDHE | RSA | 0xCCA8 | ⚠️ compliant (ECDHE: fallback for clients without post-quantum) |
+| TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 | ECDHE | RSA | 0xC02F | ⚠️ compliant (ECDHE: fallback for clients without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred) |
+| TLS_DHE_RSA_WITH_AES_256_GCM_SHA384 | DHE | RSA | 0x009F | ⚠️ compliant (DHE: fallback for clients without post-quantum) |
+| TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256 | DHE | RSA | 0xCCAA | ⚠️ compliant (DHE: fallback for clients without post-quantum) |
+| TLS_DHE_RSA_WITH_AES_128_GCM_SHA256 | DHE | RSA | 0x009E | ⚠️ compliant (DHE: fallback for clients without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred) |
 | TLS_RSA_WITH_AES_256_GCM_SHA384 | RSA | RSA | 0x009D | ❌ **non-compliant** (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable) |
 | TLS_RSA_WITH_AES_128_GCM_SHA256 | RSA | RSA | 0x009C | ❌ **non-compliant** (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable) |
-| TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384 | ECDHE | RSA | 0xC028 | ❌ **non-compliant** (ECDHE, RSA: quantum-vulnerable) |
-| TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256 | ECDHE | RSA | 0xC027 | ❌ **non-compliant** (ECDHE, RSA: quantum-vulnerable) |
-| TLS_DHE_RSA_WITH_AES_256_CBC_SHA256 | DHE | RSA | 0x006B | ❌ **non-compliant** (DHE, RSA: quantum-vulnerable) |
-| TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 | DHE | RSA | 0x0067 | ❌ **non-compliant** (DHE, RSA: quantum-vulnerable) |
+| TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384 | ECDHE | RSA | 0xC028 | ⚠️ compliant (ECDHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred) |
+| TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256 | ECDHE | RSA | 0xC027 | ⚠️ compliant (ECDHE: fallback for clients without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred) |
+| TLS_DHE_RSA_WITH_AES_256_CBC_SHA256 | DHE | RSA | 0x006B | ⚠️ compliant (DHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred) |
+| TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 | DHE | RSA | 0x0067 | ⚠️ compliant (DHE: fallback for clients without post-quantum; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred) |
 | TLS_RSA_WITH_AES_256_CBC_SHA256 | RSA | RSA | 0x003D | ❌ **non-compliant** (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable) |
 | TLS_RSA_WITH_AES_128_CBC_SHA256 | RSA | RSA | 0x003C | ❌ **non-compliant** (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable) |
-| TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA | ECDHE | RSA | 0xC014 | ❌ **non-compliant** (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated) |
-| TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA | ECDHE | RSA | 0xC013 | ❌ **non-compliant** (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated) |
-| TLS_DHE_RSA_WITH_AES_256_CBC_SHA | DHE | RSA | 0x0039 | ❌ **non-compliant** (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated) |
-| TLS_DHE_RSA_WITH_AES_128_CBC_SHA | DHE | RSA | 0x0033 | ❌ **non-compliant** (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated) |
+| TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA | ECDHE | RSA | 0xC014 | ❌ **non-compliant** (HMAC-SHA-1: deprecated) |
+| TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA | ECDHE | RSA | 0xC013 | ❌ **non-compliant** (HMAC-SHA-1: deprecated) |
+| TLS_DHE_RSA_WITH_AES_256_CBC_SHA | DHE | RSA | 0x0039 | ❌ **non-compliant** (HMAC-SHA-1: deprecated) |
+| TLS_DHE_RSA_WITH_AES_128_CBC_SHA | DHE | RSA | 0x0033 | ❌ **non-compliant** (HMAC-SHA-1: deprecated) |
 | TLS_RSA_WITH_AES_256_CBC_SHA | RSA | RSA | 0x0035 | ❌ **non-compliant** (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated) |
 | TLS_RSA_WITH_AES_128_CBC_SHA | RSA | RSA | 0x002F | ❌ **non-compliant** (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated) |
 
@@ -135,27 +141,27 @@ The server follows the client's order: Clavesight offered best to worst.
 
 The algorithms for proving a server's identity. A server can only use one that matches the key in its certificate.
 
-No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents.
+No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends on the key exchange.
 
 ### TLS 1.3
 
 | NAME | ID | COMPLIANCE |
 |---|---|---|
-| rsa_pss_rsae_sha256 | 0x0804 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pss_rsae_sha384 | 0x0805 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pss_rsae_sha512 | 0x0806 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
+| rsa_pss_rsae_sha256 | 0x0804 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available) |
+| rsa_pss_rsae_sha384 | 0x0805 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available) |
+| rsa_pss_rsae_sha512 | 0x0806 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available) |
 
 ### TLS 1.2
 
 | NAME | ID | COMPLIANCE |
 |---|---|---|
-| rsa_pss_rsae_sha256 | 0x0804 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pss_rsae_sha384 | 0x0805 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pss_rsae_sha512 | 0x0806 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pkcs1_sha256 | 0x0401 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pkcs1_sha384 | 0x0501 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pkcs1_sha512 | 0x0601 | ❌ **non-compliant** (RSA: quantum-vulnerable) |
-| rsa_pkcs1_sha224 (legacy) | 0x0301 | ❌ **non-compliant** (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3) |
+| rsa_pss_rsae_sha256 | 0x0804 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available) |
+| rsa_pss_rsae_sha384 | 0x0805 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available) |
+| rsa_pss_rsae_sha512 | 0x0806 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available) |
+| rsa_pkcs1_sha256 | 0x0401 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred) |
+| rsa_pkcs1_sha384 | 0x0501 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred) |
+| rsa_pkcs1_sha512 | 0x0601 | ⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred) |
+| rsa_pkcs1_sha224 (legacy) | 0x0301 | ❌ **non-compliant** (SHA-224: legacy hash; not allowed in TLS 1.3) |
 
 ## Certificates
 
@@ -167,7 +173,7 @@ The certificates the server sent, and the certificate authorities above each one
 - **Issuer:** CN=server.example.com
 - **Host names:** server.example.com
 - **Valid:** 2026-12-19 to 2027-03-19
-- **Public key:** RSA 2048 bits \[❌ **non-compliant** (RSA: quantum-vulnerable)\]
+- **Public key:** RSA 2048 bits \[⚠️ compliant (RSA: post-quantum certificates and keys are not yet widely available)\]
 - **Signed with:** RSA with SHA-256 (self-signed: the signature is not relied on, so not classified)
 - **SHA-256:** 5246a99a3cc3b64fbcdc231d4c55c4ead78caba914fe69574e6f390c98cca2f0
 - **Issuer found:** (self-signed)

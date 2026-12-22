@@ -43,7 +43,7 @@ see [when you need to](SERVERS.md#protocols).
 
 | VPN | What you get | Port | NAME |
 | --- | --- | --- | --- |
-| IKEv2 / IPsec | full scan, including ML-KEM. Tried with strongSwan, Windows, OPNsense | UDP 500, 4500 | `ike` |
+| IKEv2 / IPsec | full scan, including ML-KEM. Tried with strongSwan, Windows, OPNsense, FortiGate | UDP 500, 4500 | `ike` |
 | IKEv1, L2TP over IPsec | detected, non-compliant; algorithms not listed | UDP 500, 4500 | `ike` |
 | OpenVPN | full TLS scan. Tried with 2.6 and OPNsense | 1194 | `openvpn` |
 | SSTP and SSL VPN portals | scanned as TLS (below) | 443 | `tls` |
@@ -54,6 +54,31 @@ see [when you need to](SERVERS.md#protocols).
 **WireGuard** always uses X25519, so there is nothing to list, and it ignores
 anyone who does not know its public key. It is not quantum-safe without a
 pre-shared key, which cannot be seen from outside.
+
+### What an IKE scan tells you
+
+IKEv2 adds a post-quantum exchange to a classical one, or uses ML-KEM on its
+own. Clavesight offers the server ML-KEM first and classical second, and sees
+which one it chooses:
+
+| The server | Key exchange |
+| --- | --- |
+| requires ML-KEM and does not allow IKEv1 | PQ only |
+| chooses ML-KEM when it is offered first, or requires it but still allows IKEv1 | PQ with fallback |
+| chooses classical although ML-KEM is offered first | Classical preferred |
+| accepts ML-KEM, but its choice could not be seen | Unknown |
+
+Some servers go by their own order and others by the client's. With the second
+kind, check your clients too: `clavesight listen` shows what they
+[ask for first](LISTENING.md).
+
+A server can have other settings for callers that it knows, such as another
+office. The scan sees only those for an unknown caller.
+
+The certificate is *Not checked*, as the scan does not see the key that the server
+signs in with. Under the strict policy, the overall answer is then *Unknown*.
+Results saved by earlier versions did not record what the server chooses, so scan
+again if `clavesight report` says *Unknown*.
 
 ### SSL VPN products
 

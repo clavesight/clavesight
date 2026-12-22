@@ -24,7 +24,7 @@ sudo clavesight host --full
 strongSwan connection cstest
   IKE version:    IKEv2
   IKE proposals:  aes256gcm16-prfsha384-ecp256-ke1_mlkem768-ke1_none
-  Post-quantum:   not ready (offers ML-KEM-768 only as an option, so a peer without it is still accepted)
+  Post-quantum:   ready (asks for ML-KEM-768 first, and accepts a peer without it)
 ```
 
 ## VPN
@@ -43,15 +43,18 @@ An older one is **not ready** even before a connection is set up. Copies that no
 
 ### IPsec connections (strongSwan, Libreswan)
 
-A connection is ready only if every proposal it allows **requires** ML-KEM, for
-example strongSwan's `ecp256-ke1_mlkem768` or Libreswan's `;addke1=ml_kem_768`.
+A connection is ready if a peer that supports ML-KEM gets it: its **first**
+proposal must ask for ML-KEM, ahead of any choice without it. Examples are
+strongSwan's `ecp256-ke1_mlkem768` and Libreswan's `;addke1=ml_kem_768`.
+
+It may accept a peer without ML-KEM as a fallback, such as with `ke1_none` after
+the ML-KEM choice, or a classical proposal after the first. The reason says so.
 
 | These are not ready | Why |
 | --- | --- |
-| ML-KEM as an option (`ke1_none`, `+none`, or beside a classical choice) | a peer without it is still accepted |
+| a classical choice first (`ke1_none-ke1_mlkem768`, or a classical proposal before the one with ML-KEM) | a peer that supports both gets classical |
 | no proposals of its own | neither program's defaults include ML-KEM |
-| IKEv1, or IKEv1 also accepted | IKEv1 has no post-quantum exchange |
-| strongSwan `ipsec.conf` with `ike=` not ending in `!` | the defaults are added |
+| IKEv1 only | IKEv1 has no post-quantum exchange |
 | Libreswan in FIPS mode | it will not load the connection |
 | Libreswan 5.4 and 5.4.1 | a peer can skip the ML-KEM step |
 
@@ -63,13 +66,14 @@ files cannot show whether that key was shared safely.
 
 **Check some tunnels by hand.** Rosenpass and Mullvad add a fresh pre-shared
 key while the tunnel runs. It is never written to a file, so such a tunnel
-shows as not ready although it is protected. The same applies to a key added by
+shows as not ready although it is safe. The same applies to a key added by
 `wg set` or a `PostUp` command.
 
 ### What is read
 
 Only files are read. No program is run, and private keys are never read. A
-policy file does not change the VPN answer.
+policy file changes the VPN answer only if it
+[stops trusting](POLICIES.md#stop-trusting-an-algorithm) ML-KEM.
 
 | VPN | Files |
 | --- | --- |
@@ -101,7 +105,7 @@ could someone with a copy of the disk open it one day with a quantum computer?
 **One "yes" method exposes a volume**, even if it also has a passphrase. A
 method that must be combined with another does not count. A BitLocker volume with protection suspended is not ready: its key is on the disk.
 
-A TPM 1.2 never stores its public key on the disk, so it is less exposed than
+A TPM 1.2 never stores its public key on the disk, so it is at less risk than
 network unlock. It still relies on RSA.
 
 Only the cipher and the kinds of unlock are recorded: no keys, passwords or

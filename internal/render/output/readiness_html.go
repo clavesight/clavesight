@@ -171,7 +171,7 @@ func overviewData(report *estate.Report, parts map[string][]int) map[string]any 
 		"ReportCount": reportCount(parts),
 		"Sections": []readinessSection{
 			pageSection("Servers", "Server", "Service", "No server scans in the results file.", "S", report.Servers),
-			pageSection("Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not protected.", "M", report.Machines),
+			pageSection("Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not ready.", "M", report.Machines),
 			pageSection("Container images", "Image", "Machine", "No container images found by the host scans.", "I", report.Images),
 			pageSection("Clients", "Client", "Protocol", "No clients in the results file (clavesight listen records them).", "C", report.Clients),
 		},

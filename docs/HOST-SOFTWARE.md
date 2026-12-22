@@ -139,9 +139,9 @@ shows.
 
 ### OpenSSL
 
-| Version | Built-in policy |
+| Version | Built-in policies |
 | --- | --- |
-| 3.5 and later | recommended |
+| 3.5 and later | compliant |
 | 3.0 to 3.4 | non-compliant: no built-in ML-KEM or ML-DSA |
 | 1.1 and older | non-compliant: no longer supported (Red Hat still fixes 1.1 in RHEL 8) |
 
@@ -208,9 +208,9 @@ registry and the disk search. For each it shows the version, vendor, package,
 security providers, the list of trusted certificate authorities and whether it
 follows the crypto policy.
 
-| Java | Built-in policy |
+| Java | Built-in policies |
 | --- | --- |
-| 27 and later | recommended: offers ML-KEM in TLS by default |
+| 27 and later | compliant: offers ML-KEM in TLS by default |
 | 8 to 26 | non-compliant: no ML-KEM in TLS, unless the vendor added it |
 | 7 and older | non-compliant: no TLS 1.3 |
 
@@ -249,8 +249,8 @@ own TLS, so it has its own row and counts in the TLS answer:
 
 | Version | Answer | Policy rule (verdict) |
 | --- | --- | --- |
-| 1.87 and later | ready | `Bouncy-Castle-TLS-with-ML-KEM` (recommended) |
-| 1.81 to 1.86 | ready | `Bouncy-Castle-TLS-ML-KEM-after-classical` (acceptable) |
+| 1.87 and later | ready | `Bouncy-Castle-TLS-with-ML-KEM` (compliant) |
+| 1.81 to 1.86 | ready | `Bouncy-Castle-TLS-ML-KEM-after-classical` (compliant, but not preferred) |
 | 1.80 and older, or the FIPS edition | not ready | `Bouncy-Castle-TLS-without-ML-KEM` (non-compliant) |
 
 With 1.81 to 1.86, a client gets ML-KEM only from a server that prefers it,
@@ -343,7 +343,7 @@ not counted, as Python's own TLS uses the system's OpenSSL.
 with Go 1.24 had ML-KEM switched off and TLS 1.0 allowed;
 `GODEBUG=tlsmlkem=1` turns it back on. Run as root, Clavesight reads only
 `GODEBUG` from a running Go program's environment, which can hold
-passwords. A Go program is recommended if it offers ML-KEM.
+passwords. A Go program is compliant if it offers ML-KEM.
 
 The search for code built into programs reads every program of 1 MB or more,
 so it is slow.

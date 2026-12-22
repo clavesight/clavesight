@@ -45,6 +45,13 @@ TLS 1.3 server with an ML-DSA-65 certificate (nginx, OpenSSL 3.5.10, Debian 13).
 - Go's own client gets "handshake failure" (it does not offer ML-DSA in `signature_algorithms_cert`), so Clavesight's own small TLS 1.3 client reads the certificate chain; it matched `openssl s_client`.
 - The server's signature is not verified.
 
+### Post-quantum key exchange only
+
+TLS 1.3 servers that accept none of the usual elliptic curve groups (`openssl s_server`, OpenSSL 3.5, 2026-12-22).
+
+- X25519MLKEM768 alone, with an ML-DSA-65 certificate: reported as *PQ only*. Before, Clavesight found no TLS at all.
+- brainpoolP256r1 alone: reported as *No PQ*. Its signature schemes cannot be tested.
+
 ### TLS 1.2 curves with an ECDSA certificate
 
 TLS 1.2 curves of a server with an ECDSA P-256 certificate (`openssl s_server`, OpenSSL 3.5.10).
@@ -261,6 +268,7 @@ IKEv2 / IPsec VPN (UDP ports 500 and 4500).
 - ML-KEM as the first exchange: 768 and 1024 alone were reported as required, and 768 in one proposal with ECP-384 as optional.
 - ML-KEM-512 alone was reported as required, with the server's own choice checked.
 - strongSwan connecting to listening mode with the same ML-KEM-768 proposals was reported the same way.
+- Which one the server chooses when a client offers ML-KEM first and classical second (2026-12-22): strongSwan 6.0.6 (AlmaLinux 10) goes by the order of its own proposals, and FortiOS 8.0.3 (FortiGate virtual machine) by the client's. With ML-KEM optional, both were reported correctly: *Classical preferred* for strongSwan with a classical proposal first, and *PQ with fallback* for the FortiGate.
 - Other vendors have not been tried.
 
 ### PPTP
