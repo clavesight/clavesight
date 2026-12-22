@@ -32,6 +32,7 @@ import (
 	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/openvpn"
 	"github.com/clavesight/clavesight/internal/util/crash"
+	"github.com/clavesight/clavesight/internal/util/textfile"
 )
 
 // target is one line of a targets file.
@@ -107,16 +108,14 @@ func loadTargetKeys(targets []target, name string) error {
 }
 
 // readTargetsFrom reads the list described at the top of this file. Input
-// that starts with "<" (after any spaces, or the invisible "byte order mark"
-// some Windows tools put at the start of a file) is nmap's XML output, or
-// some other XML: it is refused, with a pointer to "clavesight nmap-to-list".
+// that starts with "<" (after any spaces) is nmap's XML output, or some other
+// XML: it is refused, with a pointer to "clavesight nmap-to-list".
 func readTargetsFrom(input io.Reader, name string) ([]target, error) {
 	// Look at the start without taking it out of the reader, so the list
 	// is read from the very beginning (and the line numbers in error
 	// messages stay right).
-	reader := bufio.NewReaderSize(input, 64*1024)
+	reader := bufio.NewReaderSize(textfile.Reader(input), 64*1024)
 	start, _ := reader.Peek(64 * 1024) // less, if the input is shorter
-	start = bytes.TrimPrefix(start, []byte(byteOrderMark))
 	start = bytes.TrimLeft(start, " \t\r\n")
 	if bytes.HasPrefix(start, []byte("<")) {
 		return nil, fmt.Errorf("%s looks like XML (nmap's output?), not a list of targets. Clavesight no longer scans nmap's output directly: "+
@@ -124,10 +123,6 @@ func readTargetsFrom(input io.Reader, name string) ([]target, error) {
 	}
 	return parseTargets(reader, name)
 }
-
-// byteOrderMark is an invisible character that some Windows tools (such
-// as Notepad and PowerShell) put at the very start of a text file.
-const byteOrderMark = "\uFEFF"
 
 // parseTargets reads targets, one per line (see the top of this file).
 // name is the file's name, for error messages.
@@ -137,7 +132,9 @@ func parseTargets(reader io.Reader, name string) ([]target, error) {
 	for number := 1; lines.Scan(); number++ {
 		// Split the line into fields. A # that is not in quotes starts a
 		// comment, so a blank or comment-only line has no fields.
-		fields, err := splitFields(strings.TrimPrefix(lines.Text(), byteOrderMark))
+		// The mark Windows puts at the start of a file is in the middle of a
+		// list that was joined from several.
+		fields, err := splitFields(strings.TrimPrefix(lines.Text(), "\uFEFF"))
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: %v", name, number, err)
 		}

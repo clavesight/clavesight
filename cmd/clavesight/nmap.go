@@ -45,6 +45,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/clavesight/clavesight/internal/util/textfile"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
@@ -88,7 +89,7 @@ func parseNmapXML(reader io.Reader, name string) ([]nmapEntry, error) {
 
 	// Read one <host> at a time, so the rest of the document (scan
 	// settings, timings, script output) never needs to be understood.
-	decoder := xml.NewDecoder(reader)
+	decoder := xml.NewDecoder(textfile.Reader(reader)) // PowerShell may have saved it
 	sawNmap := false
 	for {
 		token, err := decoder.Token()

@@ -66,7 +66,7 @@ func TestParseTargetsMistakes(t *testing.T) {
 // TestReadTargetsList checks that a plain list is still recognised, with a
 // byte order mark, and that line numbers count the blank lines at the top.
 func TestReadTargetsList(t *testing.T) {
-	targets, err := readTargetsFrom(strings.NewReader(byteOrderMark+"\n\nwww.example.com 443\n"), "list.txt")
+	targets, err := readTargetsFrom(strings.NewReader("\uFEFF\n\nwww.example.com 443\n"), "list.txt")
 	if err != nil || len(targets) != 1 || targets[0].Host != "www.example.com" || targets[0].Line != 3 {
 		t.Errorf("got %+v, %v", targets, err)
 	}

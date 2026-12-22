@@ -25,9 +25,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"hash"
-	"os"
 	"strings"
 	"time"
+
+	"github.com/clavesight/clavesight/internal/util/textfile"
 )
 
 // Key is the contents of a key file.
@@ -36,7 +37,7 @@ type Key [256]byte
 // LoadKey reads an "OpenVPN Static key V1" file. The key may also be pasted
 // from a client configuration (between <tls-auth> or <tls-crypt> tags).
 func LoadKey(path string) (*Key, error) {
-	data, err := os.ReadFile(path)
+	data, err := textfile.ReadFile(path) // PowerShell may have saved it
 	if err != nil {
 		return nil, err
 	}

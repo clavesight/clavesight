@@ -124,9 +124,11 @@ known only through LDAP/SSSD or mDNS (`.local`): scan those by IP address, with
 The examples say `clavesight`: on Windows type `clavesight.exe`, and on Linux or
 macOS `./clavesight` from the current folder.
 
-Windows PowerShell 5.1 saves `> file.json` as UTF-16, which some tools refuse.
-Use `cmd.exe`, PowerShell 7, or `| Out-File -Encoding utf8 file.json`. The
-results file is always UTF-8.
+Windows PowerShell 5.1, the one that comes with Windows, saves `> file.json` as
+UTF-16, and may garble letters and symbols that are not plain English.
+Clavesight reads such a file, but some other tools refuse it. To avoid both, use
+`cmd.exe` or PowerShell 7. The results file is always UTF-8, and new results
+cannot be added to one saved as UTF-16.
 
 ## Before you scan
 
