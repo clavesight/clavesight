@@ -73,16 +73,29 @@ Every report is built in three layers, kept apart on purpose:
    enough quantum computer breaks all of it.
 3. **Readiness.** The yes / partly / no answer to "is this ready for
    post-quantum cryptography?" is worked out from the **facts**, never from
-   the policy. A policy file can change how findings are coloured, but it
-   cannot make a machine look ready when it is not.
+   the policy.
+
+There are two judges on purpose, because they answer different questions:
+
+| | The policy | Readiness |
+|---|---|---|
+| Asks | do *you* allow this? | can this be broken by a quantum computer? |
+| The rules are | yours, in a file you can edit | Clavesight's own, the same for everyone |
+| Changes when | your organisation's standard does | what is known about cryptography or a product does |
+| Gives | a verdict on every item | the summary at the top of a report, and the readiness report |
+
+A policy can allow X25519 until your migration, and its findings are then
+compliant. The server is still exposed to "harvest now, decrypt later", and the
+summary still says so. You cannot make a machine look ready by editing a file,
+and two organisations' readiness reports can be compared.
 
 Where each layer appears:
 
 | Output | Facts | Policy classifications | Readiness answers |
 |---|---|---|---|
 | Text, Markdown and HTML reports | yes | yes | yes |
-| JSON report | yes | yes, in a `verdicts` section of their own, with the name of the policy used | yes (host scans) |
-| Results file | yes | no | yes (host scans) |
+| JSON report | yes | yes, in the `judged` block, with the name of the policy used | yes, in the `judged` block |
+| Results file | yes | no | no |
 | CBOM | yes | no | no |
 
 The CBOM holds facts only. It is meant to be passed to other systems, which
@@ -93,11 +106,20 @@ kind of rating it keeps is each algorithm's strength from published tables:
 (FIPS 203 and 204), which are standard CycloneDX fields. Reports made later
 from a results file work the readiness answers out again from the facts.
 
-In the code, the scanners' report types hold facts only. The policy reads a
-report and returns its verdicts beside it, each one naming what it judges by
-a *part* and an *item* (the `internal/data/report/judgement` package); it never writes into
-the report. The text, Markdown and web page writers read both, which means a report can
-be judged again, by another policy, without being scanned again.
+In the code, every command works in the same three steps, kept apart:
+
+| Step | Package | What it does |
+|---|---|---|
+| Scan | `internal/scan` | gathers facts. It is not given a policy, and a test stops it from importing any judging code |
+| Judge | `internal/judge` | works out the verdicts and the readiness, for a report just made or one read from a results file |
+| Draw | `internal/render` | writes the text, Markdown, web page, JSON or CBOM |
+
+A verdict names what it judges by a *part* and an *item* (the
+`internal/data/report/judgement` package) and is kept beside the facts, never
+written into them. What Clavesight knows about products, such as which version
+of each library first had ML-KEM, is in one package,
+`internal/data/catalogue`. A correction there reaches every saved result the
+next time a report is made.
 
 ---
 
@@ -144,6 +166,8 @@ be judged again, by another policy, without being scanned again.
   folders, so no network, test machine or other outside service is
   needed. Real products are tried by hand; the results are in
   [TESTED.md](TESTED.md).
+- **The JSON schema** is made from the program's own types, and a test fails
+  if the two differ.
 - **The pages in `docs/`** are tested too: each needs its title, introduction,
   contents list and "Next", stays within a length limit, and has no broken
   links (`internal/doccheck`).
@@ -171,4 +195,4 @@ be judged again, by another policy, without being scanned again.
 
 - [How a network scan works](INTERNALS-NETWORK.md): servers and clients.
 - [How a host scan works](INTERNALS-HOST.md): what is read on a machine.
-- [The results file's records](SCHEMA.md): what a saved record holds.
+- [The results file and the JSON report](SCHEMA.md): what a record holds.

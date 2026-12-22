@@ -50,7 +50,7 @@ To also print the full report, add `--full`. For another format than text, add
 | `--full` | a readable report | the terminal |
 | `--format markdown` | the same report as Markdown | a ticket, wiki or pull request |
 | `--format html` | one web page | a browser or an email attachment |
-| `--format json` | every detail as [JSON](#the-json-report-facts-and-verdicts) | other programs |
+| `--format json` | every detail as [JSON](#the-json-report) | other programs |
 | `--format cbom` | a [CBOM](CBOM.md), a standard list of your cryptography | inventory tools |
 | `--compact` | with `json` or `cbom`: one line, not indented | sending to another program |
 | `--warning WORDS` | for the warning to share with care, in `text`, `markdown` and `html`, not in the data formats: `random` (the default; only a web page changes its words), `fixed`, `off` or your own words | an organisation's own wording |
@@ -76,24 +76,32 @@ Both mark each verdict with a colour or a symbol, and a web page folds its
 sections away so a long report is easy to read. See
 [Web pages and Markdown reports](WEB-REPORTS.md).
 
-### The JSON report: facts and verdicts
+### The JSON report
 
-The JSON report has two layers. `verdicts` is what your
-[security policy](POLICIES.md) says. Everything else is what the scan saw.
+The JSON report has two layers. The report itself (`server_report`,
+`client_report` or `host_report`) is what the scan saw, exactly as the
+[results file](#the-results-file) keeps it. `judged` is what Clavesight and your
+[security policy](POLICIES.md) make of it.
 
 ```json
 {
-  "target": { "host": "example.com", "port": 443 },
-  "tls": { "key_exchange": { "tls13_groups": [ { "name": "X25519MLKEM768" } ] } },
-  "verdicts": {
+  "record": "server",
+  "format": 4,
+  "server_report": {
+    "target": { "host": "example.com", "port": 443 },
+    "tls": { "key_exchange": { "tls13_groups": [ { "name": "X25519MLKEM768" } ] } }
+  },
+  "judged": {
     "policy": { "name": "Clavesight built-in policy", "source": "built-in" },
-    "tls": {
-      "items": [
-        { "part": "tls13_group", "item": "X25519MLKEM768", "classification": "recommended" }
-      ],
-      "compliant": ["TLS 1.3 key exchange group: X25519MLKEM768 (recommended)"],
-      "non_compliant": [],
-      "not_covered": []
+    "summary": { "harvest_now": { "state": "protected", "reason": "offers X25519MLKEM768" } },
+    "verdicts": {
+      "tls": {
+        "items": [
+          { "part": "tls13_group", "item": "X25519MLKEM768", "classification": "recommended" }
+        ],
+        "compliant": ["TLS 1.3 key exchange group: X25519MLKEM768 (recommended)"],
+        "non_compliant": []
+      }
     }
   }
 }
@@ -102,35 +110,19 @@ The JSON report has two layers. `verdicts` is what your
 For example, list what is non-compliant with [jq](https://jqlang.org):
 
 ```sh
-clavesight example.com 443 --format json | jq -r '.verdicts.tls.non_compliant[]'
+clavesight example.com 443 --format json | jq -r '.judged.verdicts.tls.non_compliant[]'
 ```
 
-**Reading the facts:**
-
-| You see | It means |
-| --- | --- |
-| a number | a port or a key size |
-| `true` or `false` | yes or no |
-| `null` | not known, or does not apply. `"bits": null` is a key with no size |
-| `[]` | an empty list |
-| text left out | there was none |
-
-**Reading the verdicts:**
-
-- Each entry of `items` names the list it judges (`part`, such as
-  `cipher_suite`) and the entry in it (`item`: an algorithm, a certificate's
-  SHA-256 fingerprint, a file's path). Something not judged has no entry.
+- `null` means not known, or does not apply: `"bits": null` is a key with no size.
+- An `items` entry names the list it judges (`part`) and the entry in it
+  (`item`). Something not judged has no entry.
 - `notes` holds the policy's notes, such as what "quantum-vulnerable" means.
-- A server or client has one judgement for each protocol (`verdicts.tls`,
-  `verdicts.ssh` and so on). A scan inside it, after a redirect or over QUIC,
-  has its own `verdicts`.
-- A machine has a single judgement, directly under `verdicts`.
 - An SSH server's `authorized_keys` lists every key that can log in, under
-  `user_keys`, by user, file, kind and line number. Weak ones have a verdict
-  with the part `poor_authorized_key`.
+  `user_keys`. Weak ones have a verdict with the part `poor_authorized_key`.
 
-Version 0.4.0 and earlier put each verdict beside its fact. Programs that read
-that layout need changing.
+[The results file and the JSON report](SCHEMA.md) describes every field.
+Version 0.7.1 and earlier had another layout, so a program that reads it needs
+changing.
 
 ### Certificate details
 
@@ -229,7 +221,7 @@ The file is "JSON Lines": one complete JSON record on each line, so jq,
 PowerShell's `ConvertFrom-Json` or a text editor can read it. Each record
 holds:
 
-- the full facts, without verdicts;
+- the full facts, without the `judged` block;
 - the record's format number and the Clavesight version that wrote it;
 - when it was saved, which machine made it, and the site if you gave one;
 - for a target that could not be scanned, the error.

@@ -21,7 +21,8 @@ newest result for each:
 
 ```sh
 clavesight report results.jsonl --format json |
-  jq -r '.servers[], .machines[], .clients[] | [.answer, .name] | @tsv'
+  jq -r '.readiness_report | .servers[], .machines[], .clients[]
+    | [.answer, .name] | @tsv'
 ```
 
 ```text
@@ -36,17 +37,23 @@ yes	192.0.2.10:443 (www.example.com)
 | what is ready and what is not | `report results.jsonl --format json` | one document, newest results only |
 | everything about one server | `example.com 443 --format json` | one document |
 | everything about this machine | `host --format json` | one document |
+| everything about everything | `report results.jsonl --full --format json` | one document on each line, the overview first |
 | every scan you have made | the results file | one record on each line, facts only |
 
 You can also get a server's or machine's document later, without scanning again:
 add `--name NAME` to `report results.jsonl --format json`.
+
+Each document has what the scan saw in `server_report`, `client_report` or
+`host_report`, and what Clavesight made of it in `judged`. See
+[the JSON report](REPORTS.md#the-json-report).
 
 In PowerShell, read a report into a variable first. The first line makes sure
 that names with accents arrive intact:
 
 ```powershell
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$report = .\clavesight.exe report results.jsonl --format json | Out-String | ConvertFrom-Json
+$document = .\clavesight.exe report results.jsonl --format json | Out-String | ConvertFrom-Json
+$report = $document.readiness_report
 $all = @($report.servers) + @($report.machines) + @($report.clients) + @($report.images)
 ```
 
@@ -65,25 +72,25 @@ you have several questions:
 clavesight report results.jsonl --format json > ready.json
 ```
 
-It holds four lists: `servers`, `machines`, `clients` and `images` (container
-images). Each entry has a `name`, a `service` and these answers:
+Its `readiness_report` holds four lists: `servers`, `machines`, `clients` and
+`images` (container images). Each entry has a `name`, a `service` and these
+answers:
 
 | Field | Values |
 | --- | --- |
-| `harvest_now` | `exposed`, `partly protected`, `protected` or `unknown` |
-| `certificate_or_host_key` | `post-quantum`, `post-quantum and older`, `not post-quantum`, `unknown`, `not checked`, `none found` or `not used` |
-| `overall` | `not yet`, `PQC capable`, `PQC safe` or `unknown` |
+| `summary.harvest_now.state` | `exposed`, `partly protected`, `protected` or `unknown` |
+| `summary.certificate.state` | `post-quantum`, `post-quantum and older`, `not post-quantum`, `unknown`, `not checked` or `none found`; empty if the protocol has neither certificate nor host key |
+| `summary.overall.state` | `not yet`, `PQC capable`, `PQC safe` or `unknown` |
 | `answer` | whether a post-quantum key exchange can be used: `yes`, `partly`, `no`, `unknown` or `none`. `reasons` says why |
 
 A web server and the QUIC (HTTP/3) service it advertised share one entry. A
-container image has `harvest_now` and `answer` only. Add `--full` to have the
-full reports too, as `reports.servers`, `reports.machines` and
-`reports.clients`.
+container image has `summary.harvest_now` and `answer` only. A machine's
+`answers` has one entry for each topic: TLS, SSH, VPN and so on.
 
 **Everything that is not fully ready:**
 
 ```sh
-jq -r '.servers[], .machines[], .clients[], .images[]
+jq -r '.readiness_report | .servers[], .machines[], .clients[], .images[]
   | select(.answer == "no" or .answer == "partly")
   | [.answer, .name, .service] | @tsv' ready.json
 ```
@@ -95,7 +102,7 @@ $all | Where-Object { $_.answer -in 'no', 'partly' } | Format-Table answer, name
 **The reasons, one on each line:**
 
 ```sh
-jq -r '.servers[], .machines[], .clients[], .images[]
+jq -r '.readiness_report | .servers[], .machines[], .clients[], .images[]
   | select(.answer != "yes")
   | .name as $name | .reasons[] | [$name, .] | @tsv' ready.json
 ```
@@ -115,7 +122,7 @@ $all | Where-Object { $_.answer -ne 'yes' } | ForEach-Object {
 scan ran, whatever it found, so test the answer yourself:
 
 ```sh
-jq -e '[.servers[] | select(.answer == "no")] | length == 0' ready.json
+jq -e '[.readiness_report.servers[] | select(.answer == "no")] | length == 0' ready.json
 ```
 
 ```powershell
@@ -127,10 +134,11 @@ that list too, so a server that is down does not pass.
 
 ## What is in use on a machine
 
-A machine's report lists its TLS, SSH and other software under
-`pq_readiness.parts`. Each part says whether it can use post-quantum
-cryptography (`post_quantum`) and, where known, which programs use it. Its
-certificates are parts too, with a `protocol` of `Certificate`.
+A machine's document lists its TLS, SSH and other software under
+`judged.readiness.parts`. Each part says whether it can use post-quantum
+cryptography (`post_quantum`) and, where known, which `programs` use it and the
+`ports` they listen on. Its certificates are parts too, with an `answer_id` of
+`Certificate`.
 
 | `use` | Meaning |
 | --- | --- |
@@ -138,29 +146,29 @@ certificates are parts too, with a `protocol` of `Certificate`.
 | `running` | a program using it is running |
 | `linked` | an installed program is built to use it, but none was seen running |
 | `not seen` | no user was found |
-| missing | it cannot be told |
+| missing | not known |
 
 **Software that is not ready and in use now:**
 
 ```sh
 clavesight host --probe-services --format json > machine.json
-jq -r '.pq_readiness.parts[]
-  | select(.protocol != "Certificate" and .post_quantum == "no"
+jq -r '.judged.readiness.parts[]
+  | select(.answer_id != "Certificate" and .post_quantum == "no"
       and (.use == "listening" or .use == "running"))
-  | [.what, .used_by] | @tsv' machine.json
+  | [.what, (.programs | join(", ")), (.ports | join(", "))] | @tsv' machine.json
 ```
 
 ```text
-service on port 3306 (mariadbd, mysqld)	mariadbd, mysqld; listening on 3306
-service on port 8444 (nginx)	nginx; listening on 8444
+service on port 3306 (mariadbd, mysqld)	mariadbd, mysqld	3306
+service on port 8444 (nginx)	nginx	8444
 ```
 
 ```powershell
 $machine = .\clavesight.exe host --probe-services --format json | Out-String | ConvertFrom-Json
-$machine.pq_readiness.parts |
-  Where-Object { $_.protocol -ne 'Certificate' -and $_.post_quantum -eq 'no' -and
+$machine.judged.readiness.parts |
+  Where-Object { $_.answer_id -ne 'Certificate' -and $_.post_quantum -eq 'no' -and
     $_.use -in 'listening', 'running' } |
-  Format-Table what, used_by -Wrap
+  Format-Table what, programs, ports -Wrap
 ```
 
 [`--probe-services`](HOST-SERVICES.md) connects to the services listening on the
@@ -171,11 +179,13 @@ use.
 **The machine's certificates, soonest to expire first:**
 
 ```sh
-jq -r '.certificates[] | [.not_after, .post_quantum, .subject] | @tsv' machine.json | sort
+jq -r '.host_report.certificates[]
+  | [.not_after, .public_key.algorithm, .subject] | @tsv' machine.json | sort
 ```
 
 ```powershell
-$machine.certificates | Sort-Object not_after | Format-Table not_after, post_quantum, subject
+$machine.host_report.certificates | Sort-Object not_after |
+  Format-Table not_after, @{ Name = 'key'; Expression = { $_.public_key.algorithm } }, subject
 ```
 
 ## Across every server you scanned
@@ -234,7 +244,7 @@ so ask for the server's report:
 
 ```sh
 clavesight report results.jsonl --name example.com:443 --format json |
-  jq -r '.verdicts.tls.non_compliant[]'
+  jq -r '.judged.verdicts.tls.non_compliant[]'
 ```
 
 ## Limits
@@ -242,9 +252,9 @@ clavesight report results.jsonl --name example.com:443 --format json |
 | Limit | What to do |
 | --- | --- |
 | `reasons` and other sentences are written for people, and their wording changes | decide on `answer` and `post_quantum`, not on text |
-| the report's fields have no published schema yet, and may change between releases | run your script again after you upgrade |
-| the results file's records [keep their fields](SCHEMA.md), but hold no answers | use `clavesight report` for answers |
-| several targets in one run print one JSON document after another | jq reads them; in PowerShell, use the results file |
+| the [published layout](SCHEMA.md) is still a draft | check `format`, and run your script again after you upgrade |
+| the results file's records hold no answers | use `clavesight report` for answers |
+| several targets in one run print one document on each line | jq reads them; in PowerShell, convert each line, as for the results file |
 
 These reports list your weak systems. Keep the files you save as safe as the
 results file.
@@ -252,5 +262,5 @@ results file.
 ## Next
 
 - [Reports and results](REPORTS.md): every format, and what "ready" means.
-- [The results file's records](SCHEMA.md): each field, for programs that store
-  results.
+- [The results file and the JSON report](SCHEMA.md): each field, for programs
+  that store results.
