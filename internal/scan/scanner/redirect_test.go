@@ -90,6 +90,7 @@ func redirectingServer(t *testing.T, target func() string) string {
 }
 
 func TestFollowRedirect(t *testing.T) {
+	t.Parallel()
 	finalPort := redirectingServer(t, func() string { return "" })
 	firstPort := redirectingServer(t, func() string { return "https://127.0.0.1:" + finalPort + "/portal" })
 
@@ -123,6 +124,7 @@ func TestFollowRedirect(t *testing.T) {
 }
 
 func TestRedirectCircle(t *testing.T) {
+	t.Parallel()
 	// Two servers that send visitors to each other: each is scanned once.
 	var portA, portB string
 	portA = redirectingServer(t, func() string { return "https://127.0.0.1:" + portB + "/" })
@@ -164,6 +166,7 @@ func requestCounter(t *testing.T) (string, *int32) {
 }
 
 func TestRedirectCheckModes(t *testing.T) {
+	t.Parallel()
 	// The test server's port is random, so it is not a usual web port.
 	port, count := requestCounter(t)
 	scan := func(mode string) *netreport.Server {
