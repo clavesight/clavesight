@@ -99,7 +99,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report := Scan(Options{root: root, Policy: noP256CA})
+	report := scanAndJudge(Options{root: root}, noP256CA)
 
 	if len(report.TrustStores) != 1 {
 		t.Fatalf("want one store, got %+v", report.TrustStores)
@@ -308,7 +308,7 @@ func TestApplicationCABundles(t *testing.T) {
 	write(t, filepath.Join(root, "opt/venv/lib/python3.12/site-packages/certifi/cacert.pem"), system+company.pem())
 	write(t, filepath.Join(root, "opt/private/cacert.pem"), company.pem()) // one certificate
 
-	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
+	report := scanAndJudge(Options{root: root}, policy.Default(list.All()))
 	if len(report.TrustStores) != 2 {
 		t.Fatalf("want the system store and certifi, got %+v", report.TrustStores)
 	}
@@ -347,7 +347,7 @@ func TestNodeAndOtherBundleNames(t *testing.T) {
 	write(t, filepath.Join(root, "opt/venv/lib/python3.12/site-packages/grpc/_cython/_credentials/roots.pem"), a.pem()+b.pem()+d.pem())
 	write(t, filepath.Join(root, "opt/other/cert.pem"), a.pem()+b.pem()+c.pem()+d.pem())
 
-	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
+	report := scanAndJudge(Options{root: root}, policy.Default(list.All()))
 	var nodeStore, grpc, certPem *hostreport.TrustStore
 	for i := range report.TrustStores {
 		store := &report.TrustStores[i]

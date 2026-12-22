@@ -9,8 +9,7 @@
 // connection is read once, described, and refused. TLS is decoded by
 // tlsscan.ScanClient; every other protocol is a client subject that says how
 // it is recognised and read (subject.StreamListener), so this package names
-// none of them. The same tables and security policy are used as in the
-// server scan.
+// none of them. The same tables are used as in the server scan.
 //
 // Clients are handled one at a time, in the order they connect. Others
 // wait in the operating system's queue meanwhile, which is fine for the
@@ -40,7 +39,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/coverage"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/scan/scanner"
@@ -174,10 +172,6 @@ type Options struct {
 
 	// Timeout is how long to wait for each client's messages.
 	Timeout time.Duration
-
-	// Policy classifies what the clients offer. If nil, the built-in
-	// policy is used.
-	Policy *policy.Policy
 }
 
 // How listening mode treats a failed Accept: wait acceptRetryWait and try
@@ -193,9 +187,6 @@ var acceptRetryWait = time.Second
 func Serve(listener net.Listener, options Options, handle func(*netreport.Client) error) error {
 	if options.Timeout == 0 {
 		options.Timeout = 5 * time.Second
-	}
-	if options.Policy == nil {
-		options.Policy = policy.Default(subjects)
 	}
 	if options.Protocol == "" {
 		options.Protocol = ProtocolAuto
@@ -230,10 +221,9 @@ func Serve(listener net.Listener, options Options, handle func(*netreport.Client
 		var report *netreport.Client
 		fault := crash.Catch(func() {
 			report = handleClient(conn, listener.Addr().String(), listeningPort, options)
-			report.Verdicts = options.Policy.JudgeClient(report)
 		})
 		if fault != nil {
-			report = faultReport(listener.Addr().String(), conn.RemoteAddr(), options.Policy, fault)
+			report = faultReport(listener.Addr().String(), conn.RemoteAddr(), fault)
 			report.Coverage = clientCoverage(report, options.Timeout)
 		}
 		conn.Close()
@@ -260,10 +250,9 @@ func newReport(listeningOn string, client net.Addr) *netreport.Client {
 
 // faultReport is the report on a client whose reading hit a fault in the
 // scanner: it says so, and listening goes on.
-func faultReport(listeningOn string, client net.Addr, securityPolicy *policy.Policy, fault error) *netreport.Client {
+func faultReport(listeningOn string, client net.Addr, fault error) *netreport.Client {
 	report := newReport(listeningOn, client)
 	report.Problems = append(report.Problems, fault.Error())
-	report.Verdicts = securityPolicy.JudgeClient(report)
 	return report
 }
 
@@ -409,9 +398,6 @@ func isPostgresRequest(code uint32) bool {
 // answer comes. A repeat (same conversation) is answered again but not
 // reported again.
 func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Client) error) error {
-	if options.Policy == nil {
-		options.Policy = policy.Default(subjects)
-	}
 	_, port, _ := net.SplitHostPort(conn.LocalAddr().String())
 	listener, found := udpListener(options.Protocol, port)
 	how := "chosen by user"
@@ -451,7 +437,7 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		report.ProtocolDetection = how
 		var reply []byte
 		if fault := crash.Catch(func() { reply = listener.ReadDatagram(report, datagram) }); fault != nil {
-			report = faultReport(conn.LocalAddr().String(), client, options.Policy, fault)
+			report = faultReport(conn.LocalAddr().String(), client, fault)
 			report.Coverage = clientCoverage(report, options.Timeout)
 			report.Protocol, report.ProtocolDetection = listener.Name(), how
 		}
@@ -464,7 +450,6 @@ func ServeUDP(conn net.PacketConn, options Options, handle func(*netreport.Clien
 		answered[conversation] = reply
 
 		report.Coverage = clientCoverage(report, options.Timeout)
-		report.Verdicts = options.Policy.JudgeClient(report)
 		handled++
 		if err := handle(report); err != nil {
 			return err

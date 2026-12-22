@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/libfiles"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -119,14 +118,14 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		}
 		return known[path]
 	}
-	users := map[string]*readiness.Usage{}
-	replaced := map[string]*readiness.Usage{} // old copies still loaded
-	copies := map[string]string{}             // where each old copy can be read, if anywhere
-	record := func(m map[string]*readiness.Usage, key, program string, process running.Process) {
+	users := map[string]*usage{}
+	replaced := map[string]*usage{} // old copies still loaded
+	copies := map[string]string{}   // where each old copy can be read, if anywhere
+	record := func(m map[string]*usage, key, program string, process running.Process) {
 		if m[key] == nil {
-			m[key] = readiness.NewUsage()
+			m[key] = newUsage()
 		}
-		m[key].Add(program, process.Ports, process.UDPPorts)
+		m[key].add(program, process.Ports, process.UDPPorts)
 	}
 	for _, process := range result.Processes {
 		name := process.Called()
@@ -172,10 +171,10 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		}
 		done[file.path] = true
 		wanted := same(file.path)
-		total := readiness.NewUsage()
+		total := newUsage()
 		for path, u := range users {
 			if path == wanted || (file.folder && strings.HasPrefix(path, wanted+string(filepath.Separator))) {
-				total.Merge(u)
+				total.merge(u)
 			}
 		}
 		if len(total.Programs()) > 0 {

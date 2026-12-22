@@ -27,6 +27,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/host/hostscan"
 	"github.com/clavesight/clavesight/internal/scan/machineid"
@@ -111,7 +112,6 @@ func (o *hostOptions) run(command *cobra.Command) error {
 	// and the saved record agree.
 	origin := machineid.ThisMachine(o.machine)
 	options := hostscan.Options{
-		Policy:          securityPolicy,
 		MachineName:     o.machine,
 		MachineID:       origin.ID,
 		MachineIDSource: origin.IDSource,
@@ -122,6 +122,7 @@ func (o *hostOptions) run(command *cobra.Command) error {
 		DebugPrivilege:  o.debugPrivilege,
 	}
 	report := scanShowingProgress(options)
+	judge.Host(subjects, securityPolicy, report)
 	record := results.NewHostRecord(report, origin, o.site)
 
 	var failed error

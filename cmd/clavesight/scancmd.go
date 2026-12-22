@@ -97,7 +97,7 @@ func (o *scanOptions) run(command *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	options, err := sharedScanOptions(o, securityPolicy)
+	options, err := sharedScanOptions(o)
 	if err != nil {
 		return err
 	}
@@ -111,12 +111,12 @@ func (o *scanOptions) run(command *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return runScans(o, targets, parallel, options, dest, machineid.ThisMachine(o.machine))
+	return runScans(o, targets, parallel, options, securityPolicy, dest, machineid.ThisMachine(o.machine))
 }
 
 // sharedScanOptions are the settings every server is scanned with (a line of
 // --targets may change some of them).
-func sharedScanOptions(o *scanOptions, securityPolicy *policy.Policy) (scanner.Options, error) {
+func sharedScanOptions(o *scanOptions) (scanner.Options, error) {
 	var openVPNKey *openvpn.Key
 	if o.openVPNKeyFile != "" {
 		key, err := openvpn.LoadKey(o.openVPNKeyFile)
@@ -129,7 +129,6 @@ func sharedScanOptions(o *scanOptions, securityPolicy *policy.Policy) (scanner.O
 		Protocol:   o.protocol,
 		ServerName: o.serverName,
 		Timeout:    o.timeout,
-		Policy:     securityPolicy,
 
 		FollowRedirects: o.followRedirects,
 		RedirectCheck:   o.redirectCheck,
@@ -168,7 +167,7 @@ func chooseTargets(o *scanOptions, args []string) ([]target, int, error) {
 // saved as soon as it is ready. The reader gets a summary (the summary lines
 // for one server, a line each for a list), or, if asked for (see
 // printOptions.wanted), the full reports.
-func runScans(o *scanOptions, targets []target, parallel int, options scanner.Options, dest destination, origin results.Origin) error {
+func runScans(o *scanOptions, targets []target, parallel int, options scanner.Options, securityPolicy *policy.Policy, dest destination, origin results.Origin) error {
 	format := o.format
 	messages := dest.messages()
 
@@ -202,7 +201,7 @@ func runScans(o *scanOptions, targets []target, parallel int, options scanner.Op
 	// soon as it is ready; a target that fails does not stop the others.
 	printed, finished := 0, 0
 	lastName := ""
-	scanTargets(targets, options, parallel, func(place int, t target, report *netreport.Server, scanErr error) {
+	scanTargets(targets, options, securityPolicy, parallel, func(place int, t target, report *netreport.Server, scanErr error) {
 		finished++
 		targetSite := o.site
 		if t.Site != "" {

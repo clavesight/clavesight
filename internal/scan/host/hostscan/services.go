@@ -20,7 +20,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/processreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/serviceconf"
@@ -38,7 +37,7 @@ const probeTimeout = 3 * time.Second
 //
 // root is where the configuration files are read from, to learn the host
 // names a web server answers to on each port.
-func probeServices(report *hostreport.Report, root string, processes *processreport.Result, pol *policy.Policy) {
+func probeServices(report *hostreport.Report, root string, processes *processreport.Result) {
 	if processes == nil {
 		report.Problems = append(report.Problems, "services were not checked: the running programs could not be read")
 		return
@@ -89,10 +88,10 @@ func probeServices(report *hostreport.Report, root string, processes *processrep
 		before := service.ReportService
 		what := "checking the service on " + net.JoinHostPort(service.Address, strconv.Itoa(service.Port))
 		if !guard(report, what, func() {
-			refused := probeService(service, report.Machine.HostName, pol)
+			refused := probeService(service, report.Machine.HostName)
 			if web := names[roots[i]+"|"+service.Container][service.Port]; web != nil {
 				service.NamesSkipped = web.Skipped
-				probeSites(service, web.Names, report.Machine.HostName, refused, pol)
+				probeSites(service, web.Names, report.Machine.HostName, refused)
 			}
 		}) {
 			service.ReportService = before
@@ -285,7 +284,7 @@ func webNames(root string, certificates []hostreport.MachineCertificate, contain
 // refused is set: the first name that is answered takes the default's place,
 // and the others are compared with it. A port that did not answer for any
 // other reason, such as one that does not speak TLS, is left alone.
-func probeSites(service *subject.ProbeTarget, names []string, already string, refused bool, pol *policy.Policy) {
+func probeSites(service *subject.ProbeTarget, names []string, already string, refused bool) {
 	if service.TLS == nil && !refused {
 		return
 	}
@@ -296,12 +295,12 @@ func probeSites(service *subject.ProbeTarget, names []string, already string, re
 		}
 		if service.TLS == nil {
 			service.NotChecked = ""
-			probeNamed(service, name, pol)
+			probeNamed(service, name)
 			continue
 		}
 		other := *service
 		other.TLS, other.NotChecked = nil, ""
-		probeNamed(&other, name, pol)
+		probeNamed(&other, name)
 		switch {
 		case other.TLS == nil:
 			// Said, not dropped: a site that could not be tried is not a
@@ -334,12 +333,12 @@ func sameAnswer(a, b *tlsreport.Report) bool {
 // name first, as some servers answer only to a name, and if that gets
 // nowhere the scan is made again without one. refused says the port did not
 // answer either way (as opposed to answering, or not being TLS).
-func probeService(service *subject.ProbeTarget, hostName string, pol *policy.Policy) (refused bool) {
+func probeService(service *subject.ProbeTarget, hostName string) (refused bool) {
 	// failure is why the first attempt got nowhere: the second, without a
 	// name, can fail only because it has none.
 	var failure string
 	for _, name := range []string{hostName, ""} {
-		done, why := attempt(service, name, pol)
+		done, why := attempt(service, name)
 		if done {
 			return false
 		}
@@ -353,8 +352,8 @@ func probeService(service *subject.ProbeTarget, hostName string, pol *policy.Pol
 
 // probeNamed scans one port with one server name, and records what it
 // accepted or why not.
-func probeNamed(service *subject.ProbeTarget, name string, pol *policy.Policy) {
-	if done, why := attempt(service, name, pol); !done {
+func probeNamed(service *subject.ProbeTarget, name string) {
+	if done, why := attempt(service, name); !done {
 		service.NotChecked = why
 	}
 }
@@ -362,10 +361,10 @@ func probeNamed(service *subject.ProbeTarget, name string, pol *policy.Policy) {
 // attempt scans the port once with the given server name. It says whether
 // that settled the matter (the service's result, or NotChecked, is set), and
 // if not, why the attempt failed.
-func attempt(service *subject.ProbeTarget, name string, pol *policy.Policy) (done bool, failure string) {
+func attempt(service *subject.ProbeTarget, name string) (done bool, failure string) {
 	result, err := scanner.Scan(scanner.Options{
 		Host: service.Address, Port: strconv.Itoa(service.Port), Protocol: service.Protocol, ServerName: name,
-		Timeout: probeTimeout, Policy: pol, Via: service.Via,
+		Timeout: probeTimeout, Via: service.Via,
 		// Only this port: no web request, and no QUIC.
 		RedirectCheck: scanner.RedirectOff, QUICCheck: scanner.QUICCheckOff,
 		// Anything that greets as MySQL is left alone, unless it is

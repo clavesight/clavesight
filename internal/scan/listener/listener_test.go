@@ -21,8 +21,11 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
+	"github.com/clavesight/clavesight/internal/judge"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/subject"
+	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // kexInitPacket builds a minimal unencrypted SSH packet holding a KEXINIT
@@ -91,6 +94,7 @@ func TestServeDetectsEachClient(t *testing.T) {
 
 	reports := []*netreport.Client{}
 	err = Serve(socket, Options{Count: 4, Timeout: 5 * time.Second}, func(report *netreport.Client) error {
+		judge.Client(policy.Default(list.All()), report) // as "clavesight listen" does
 		reports = append(reports, report)
 		return nil
 	})
@@ -298,6 +302,7 @@ func TestServeIKE(t *testing.T) {
 
 	reports := []*netreport.Client{}
 	err = ServeUDP(socket, Options{Protocol: subject.ProtocolIKE, Count: 2}, func(r *netreport.Client) error {
+		judge.Client(policy.Default(list.All()), r)
 		reports = append(reports, r)
 		return nil
 	})

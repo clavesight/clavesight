@@ -66,3 +66,21 @@ func TestReadersDoNotDependOnSubjects(t *testing.T) {
 		}
 	}
 }
+
+// TestScanningDoesNotJudge: a scan gathers facts, and package judge works out
+// the answers afterwards, the same way for a new scan and a saved one. A
+// scanner that knew the policy could come to record a different thing under a
+// different one. (tlsanswer only reads facts: subjects use it to draw.)
+func TestScanningDoesNotJudge(t *testing.T) {
+	const internal = "github.com/clavesight/clavesight/internal/"
+	out, err := exec.Command("go", "list", "-deps", internal+"scan/...").Output()
+	if err != nil {
+		t.Fatalf("go list -deps: %v", err)
+	}
+	for _, dependency := range strings.Fields(string(out)) {
+		switch path := strings.TrimPrefix(dependency, internal); path {
+		case "judge", "judge/policy", "judge/readiness", "judge/estate":
+			t.Errorf("scanning depends on %s: judge the report after the scan instead (package judge)", path)
+		}
+	}
+}

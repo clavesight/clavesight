@@ -12,10 +12,18 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
+	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/policy"
 	libsubject "github.com/clavesight/clavesight/internal/subject/libraries"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
+
+// scanAndJudge scans and then judges, as "clavesight host" does.
+func scanAndJudge(options Options, pol *policy.Policy) *hostreport.Report {
+	report := Scan(options)
+	judge.Host(list.All(), pol, report)
+	return report
+}
 
 func TestParseOSRelease(t *testing.T) {
 	// The start of the os-release file in Red Hat's UBI 9 image.
@@ -44,8 +52,8 @@ PRETTY_NAME="Red Hat Enterprise Linux 9.9 (Plow)"
 func TestScanThisMachine(t *testing.T) {
 	// An empty folder for the disk search, so the test does not walk the
 	// whole machine it runs on.
-	report := Scan(Options{MachineName: "test-box", MachineID: "0123456789abcdef", MachineIDSource: "option",
-		SearchPaths: []string{t.TempDir()}})
+	report := scanAndJudge(Options{MachineName: "test-box", MachineID: "0123456789abcdef", MachineIDSource: "option",
+		SearchPaths: []string{t.TempDir()}}, policy.Default(list.All()))
 
 	m := report.Machine
 	if report.Mode != "host" || m.HostName != "test-box" || m.MachineID != "0123456789abcdef" ||
@@ -121,7 +129,7 @@ func TestScanSampleRHEL8(t *testing.T) {
 	write(t, filepath.Join(root, "etc/crypto-policies/back-ends/java.config"),
 		"jdk.tls.disabledAlgorithms=SSLv3, TLSv1, TLSv1.1, anon, ECDH, DH keySize < 2048, SHA1\njdk.certpath.disabledAlgorithms=SHA1, MD5, RSA keySize < 2048, EC keySize < 256\n")
 
-	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
+	report := scanAndJudge(Options{root: root}, policy.Default(list.All()))
 
 	libraries := []string{}
 	for _, l := range report.Libraries {
@@ -211,7 +219,7 @@ func TestScanSampleRHELFIPS(t *testing.T) {
 	write(t, filepath.Join(root, "usr/local/ssl/openssl.cnf"), cnf)
 	write(t, filepath.Join(root, "proc/sys/crypto/fips_enabled"), "1\n")
 
-	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
+	report := scanAndJudge(Options{root: root}, policy.Default(list.All()))
 	if !report.FIPSMode.IsYes() || len(report.OpenSSLConfigs) != 2 {
 		t.Fatalf("FIPS %s, configs %+v", report.FIPSMode.OnOff(), report.OpenSSLConfigs)
 	}
@@ -234,7 +242,7 @@ func TestScanSampleRHELFIPS(t *testing.T) {
 
 	// Out of FIPS mode, nothing is loaded automatically.
 	write(t, filepath.Join(root, "proc/sys/crypto/fips_enabled"), "0\n")
-	report = Scan(Options{root: root, Policy: policy.Default(list.All())})
+	report = scanAndJudge(Options{root: root}, policy.Default(list.All()))
 	for _, config := range report.OpenSSLConfigs {
 		if len(config.AutomaticProviders) != 0 {
 			t.Errorf("not in FIPS mode: %+v", config)
@@ -273,7 +281,7 @@ func TestScanSampleDiskSearch(t *testing.T) {
 	program, _ := os.ReadFile(self)
 	os.WriteFile(filepath.Join(root, "opt/vendor/bin-tool"), program, 0o755)
 
-	report := Scan(Options{root: root, Policy: policy.Default(list.All())})
+	report := scanAndJudge(Options{root: root}, policy.Default(list.All()))
 
 	if report.DiskSearch == nil || report.DiskSearch.Files < 6 {
 		t.Fatalf("disk search: %+v", report.DiskSearch)

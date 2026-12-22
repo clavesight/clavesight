@@ -20,7 +20,6 @@ import (
 	"sort"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 )
 
@@ -122,26 +121,26 @@ func shareUse(report *hostreport.Report, kept string, others []string) {
 	if report.ReadinessFacts == nil {
 		return
 	}
-	usage := readiness.NewUsage()
+	together := newUsage()
 	files := []hostreport.FileUse{}
 	for _, file := range report.ReadinessFacts.Files {
 		if file.Path == kept || slices.Contains(others, file.Path) {
 			for _, program := range file.Programs {
-				usage.Add(program, nil, nil)
+				together.add(program, nil, nil)
 			}
 			if len(file.ProgramPorts) == 0 {
-				usage.AddPorts(file.Ports, file.UDPPorts) // an earlier version: no more is known
+				together.addPorts(file.Ports, file.UDPPorts) // an earlier version: no more is known
 			}
 			for _, own := range file.ProgramPorts {
-				usage.Add(own.Program, own.Ports, own.UDPPorts)
+				together.add(own.Program, own.Ports, own.UDPPorts)
 			}
 		}
 		if file.Path != kept {
 			files = append(files, file)
 		}
 	}
-	if programs := usage.Programs(); len(programs) > 0 {
-		files = append(files, hostreport.FileUse{Path: kept, Programs: programs, Ports: usage.Ports(), UDPPorts: usage.UDPPorts(), ProgramPorts: usage.ByProgram()})
+	if programs := together.Programs(); len(programs) > 0 {
+		files = append(files, hostreport.FileUse{Path: kept, Programs: programs, Ports: together.Ports(), UDPPorts: together.UDPPorts(), ProgramPorts: together.ByProgram()})
 	}
 	report.ReadinessFacts.Files = files
 }

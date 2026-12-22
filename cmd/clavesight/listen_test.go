@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 )
 
@@ -62,7 +63,7 @@ func TestListenCommand(t *testing.T) {
 			options := listener.Options{Protocol: listener.ProtocolAuto, Count: c.count, Timeout: 2 * time.Second}
 			dest := destination{path: "clients.jsonl"}
 			printed := printedBy(t, func() {
-				if err := listen(address, options, c.format, false, c.wantReport, dest, results.Origin{}, ""); err != nil {
+				if err := listen(address, options, policy.Default(subjects), c.format, false, c.wantReport, dest, results.Origin{}, ""); err != nil {
 					t.Error(err)
 				}
 			})

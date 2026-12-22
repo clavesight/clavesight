@@ -16,11 +16,15 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/clavesight/clavesight/internal/data/report/judgement"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
+	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/render/output"
 	"github.com/clavesight/clavesight/internal/scan/listener"
 	"github.com/clavesight/clavesight/internal/scan/machineid"
+	"github.com/clavesight/clavesight/internal/util/crash"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
 
@@ -82,9 +86,9 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 	if err != nil {
 		return err
 	}
-	options := listener.Options{Protocol: o.protocol, Count: o.count, Timeout: o.timeout, Policy: securityPolicy}
+	options := listener.Options{Protocol: o.protocol, Count: o.count, Timeout: o.timeout}
 	origin := machineid.ThisMachine(o.machine)
-	if err := listen(address, options, o.format, o.compact, o.wanted(), dest, origin, o.site); err != nil {
+	if err := listen(address, options, securityPolicy, o.format, o.compact, o.wanted(), dest, origin, o.site); err != nil {
 		return failure{err}
 	}
 	return nil
@@ -99,7 +103,7 @@ func (o *listenOptions) run(command *cobra.Command, address string) error {
 // printed together as one page or document when the last client is done,
 // or when Ctrl-C is pressed. The protocol and count have already been
 // checked by the command.
-func listen(address string, options listener.Options, format string, compact, wantReport bool, dest destination, origin results.Origin, site string) error {
+func listen(address string, options listener.Options, securityPolicy *policy.Policy, format string, compact, wantReport bool, dest destination, origin results.Origin, site string) error {
 	// Say what is happening on stderr, so it stays out of the report.
 	waitingFor := "until stopped with Ctrl-C"
 	if options.Count > 0 {
@@ -117,6 +121,7 @@ func listen(address string, options listener.Options, format string, compact, wa
 	printReport := func(report *netreport.Client) error {
 		printed++
 		lastClient = report.Client.IPAddress
+		judgeClient(securityPolicy, report)
 		record := results.NewClientRecord(report, origin, site)
 		if err := dest.save(record); err != nil {
 			return err
@@ -213,4 +218,14 @@ func listen(address string, options listener.Options, format string, compact, wa
 		err = printErr
 	}
 	return err
+}
+
+// judgeClient judges what one client offered. What it offered came from
+// outside, so a fault here must not end the listening: it becomes a problem
+// in that client's report.
+func judgeClient(securityPolicy *policy.Policy, report *netreport.Client) {
+	if fault := crash.Catch(func() { judge.Client(securityPolicy, report) }); fault != nil {
+		report.Problems = append(report.Problems, fault.Error())
+		report.Verdicts = &judgement.Verdicts{Policy: securityPolicy.Info()}
+	}
 }

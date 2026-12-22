@@ -393,20 +393,6 @@ func (p *Policy) JudgeServer(report *netreport.Server) *judgement.Verdicts {
 	return verdicts
 }
 
-// JudgeSavedServer judges a server's report read back from a results file,
-// and keeps the verdicts with it (report.Verdicts), and those of a redirect
-// or QUIC scan inside it with theirs. A scan judges each of these as it
-// finishes it; a saved report holds facts only, so it is judged again here.
-func (p *Policy) JudgeSavedServer(report *netreport.Server) {
-	report.Verdicts = p.JudgeServer(report)
-	if report.RedirectScan != nil {
-		p.JudgeSavedServer(report.RedirectScan)
-	}
-	if report.QUICScan != nil {
-		p.JudgeSavedServer(report.QUICScan)
-	}
-}
-
 // JudgeClient judges every protocol report in a client's report, and
 // returns the verdicts.
 func (p *Policy) JudgeClient(report *netreport.Client) *judgement.Verdicts {

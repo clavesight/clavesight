@@ -37,8 +37,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/render/cbom"
 	"github.com/clavesight/clavesight/internal/render/jsonreport"
 	"github.com/clavesight/clavesight/internal/render/output"
@@ -135,20 +135,17 @@ func writeHost(w io.Writer, report *hostreport.Report, format string, compact bo
 }
 
 // judgeRecords judges every record read from a results file with the
-// policy. A record holds facts only, so this is where its verdicts (and a
-// machine's post-quantum readiness, by this version's rules) are worked
-// out, the same judging a scan does when it is done. "report" and
+// policy, as a new scan's report is judged (package judge). "report" and
 // "policy check" both read records through it, so they cannot disagree.
 func judgeRecords(servers, clients, hosts []results.Record, pol *policy.Policy) {
 	for _, record := range servers {
-		pol.JudgeSavedServer(record.Server)
+		judge.Server(pol, record.Server)
 	}
 	for _, record := range clients {
-		record.Client.Verdicts = pol.JudgeClient(record.Client)
+		judge.Client(pol, record.Client)
 	}
 	for _, record := range hosts {
-		readiness.AssessSaved(subjects, record.Host)
-		record.Host.Verdicts = pol.JudgeHost(record.Host)
+		judge.Host(subjects, pol, record.Host)
 	}
 }
 

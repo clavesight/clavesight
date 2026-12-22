@@ -14,9 +14,7 @@ import (
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject"
-	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
 // elsewhere is a way to connect that sends every connection to one address,
@@ -68,9 +66,8 @@ func TestProbeServiceConnectsOnlyByItsWay(t *testing.T) {
 		Address: "127.0.0.1", Port: outside.Addr().(*net.TCPAddr).Port,
 		Transport: netreport.TransportTCP, Protocol: "tls", Container: "Podman container test",
 	}}
-	pol := policy.Default(list.All())
-	refused := probeService(service, "test-machine", pol)
-	probeSites(service, []string{"another.example"}, "test-machine", refused, pol)
+	refused := probeService(service, "test-machine")
+	probeSites(service, []string{"another.example"}, "test-machine", refused)
 
 	if service.TLS == nil {
 		t.Fatalf("the service was not scanned: %s", service.NotChecked)

@@ -31,8 +31,8 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/netreport"
 	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/data/results"
+	"github.com/clavesight/clavesight/internal/judge"
 	"github.com/clavesight/clavesight/internal/judge/policy"
-	"github.com/clavesight/clavesight/internal/judge/readiness"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -450,12 +450,11 @@ func checkRecord(t *testing.T, name string, record results.Record, words bool) {
 	pol := policy.Default(list.All())
 	switch record.Kind {
 	case results.KindServer:
-		pol.JudgeSavedServer(record.Server)
+		judge.Server(pol, record.Server)
 	case results.KindClient:
-		record.Client.Verdicts = pol.JudgeClient(record.Client)
+		judge.Client(pol, record.Client)
 	case results.KindHost:
-		readiness.AssessSaved(list.All(), record.Host)
-		record.Host.Verdicts = pol.JudgeHost(record.Host)
+		judge.Host(list.All(), pol, record.Host)
 	}
 	checkJSON(t, name+", printed", New(list.All(), record), words)
 }

@@ -33,7 +33,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/tlsport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/scan/protocols/starttls"
 	"github.com/clavesight/clavesight/internal/scan/protocols/tlsscan"
 	"github.com/clavesight/clavesight/internal/subject"
@@ -45,11 +44,10 @@ import (
 // STARTTLS protocols (smtp, ldap, rdp and so on) are listed in the starttls
 // package and can be used here too.
 //
-// The names a policy file also uses come from the policy package, so that the
-// two cannot differ.
+// The protocols a report can name (package netreport).
 const (
 	ProtocolAuto = "auto"
-	ProtocolTLS  = policy.ProtocolTLS
+	ProtocolTLS  = netreport.ProtocolTLS
 
 	// ProtocolQUIC is TLS 1.3 inside QUIC, over UDP (HTTP/3 and others).
 	ProtocolQUIC = netreport.ProtocolQUIC
@@ -101,10 +99,6 @@ type Options struct {
 	// Timeout is how long to wait for each connection and reply.
 	Timeout time.Duration
 
-	// Policy classifies what the scan finds. If nil, the built-in policy
-	// is used.
-	Policy *policy.Policy
-
 	// FollowRedirects says whether to scan the server an HTTPS redirect
 	// points to, if it is in the same domain (see redirect.go). Without
 	// it, the redirect is only reported.
@@ -148,15 +142,13 @@ type Options struct {
 	advertisedQUIC bool
 }
 
-// Scan scans one server. It returns an error only if the scan could not
+// Scan scans one server and reports what it saw. It passes no judgement on
+// it: that is package judge's work. It returns an error only if the scan could not
 // start at all (unknown host, nothing listening, and so on).
 func Scan(options Options) (*netreport.Server, error) {
 	started := time.Now()
 	if options.Timeout == 0 {
 		options.Timeout = 5 * time.Second
-	}
-	if options.Policy == nil {
-		options.Policy = policy.Default(subjects)
 	}
 
 	// Look the host up once, so every connection goes to the same machine
@@ -193,8 +185,6 @@ func Scan(options Options) (*netreport.Server, error) {
 	// A protocol that can use either (OpenVPN) has said which already.
 	report.Target.Transport = report.Transport()
 	report.Coverage = serverCoverage(report, options) // coverage.go
-	// The redirect and QUIC scans, if any, were judged by their own Scan.
-	report.Verdicts = options.Policy.JudgeServer(report)
 
 	report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
 	return report, nil
@@ -287,8 +277,8 @@ func scanWithoutGuess(report *netreport.Server, options Options, address string,
 	return nil
 }
 
-// runScan scans with the protocol chosen, puts its results in the report and
-// classifies them with the policy.
+// runScan scans with the protocol chosen, and puts its results in the
+// report.
 func runScan(report *netreport.Server, options Options, address string) error {
 	switch report.Protocol {
 	case ProtocolTLS:
@@ -301,7 +291,7 @@ func runScan(report *netreport.Server, options Options, address string) error {
 		}
 		if report.StartTLS == starttls.MSSQL {
 			// SQL Server: scan both ways of starting TLS.
-			scanSQLServer(report, s, options.Policy)
+			scanSQLServer(report, s)
 			break
 		}
 		if report.StartTLS != "" {
