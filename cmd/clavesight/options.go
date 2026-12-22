@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/clavesight/clavesight/internal/judge/policy"
+	"github.com/clavesight/clavesight/internal/render/output"
 )
 
 // hide leaves an option working but out of the help.
@@ -31,6 +32,8 @@ type printOptions struct {
 	format      string // the format chosen, set by check
 	compact     bool
 	policyFile  string
+	noWarning   bool // --no-warning
+	noRandom    bool // --no-random-warning
 }
 
 // addTo declares the options. full and formats describe --full and --format
@@ -39,6 +42,8 @@ func (p *printOptions) addTo(flags *pflag.FlagSet, full, formats string) {
 	flags.BoolVar(&p.full, "full", false, full)
 	flags.StringVar(&p.formatTyped, "format", "", formats)
 	flags.BoolVar(&p.compact, "compact", false, "with --format json or cbom, print the JSON on one line")
+	flags.BoolVar(&p.noWarning, "no-warning", false, "with --format html, leave out the warning to share the report with care")
+	flags.BoolVar(&p.noRandom, "no-random-warning", false, "with --format html, always show the usual warning, not a random one")
 	flags.StringVar(&p.policyFile, "policy", "", "judge with the security policy in this `FILE`, not the built-in one")
 }
 
@@ -55,6 +60,18 @@ func (p *printOptions) check(what string, allowed []string) error {
 	}
 	if p.compact && format != formatJSON && format != formatCBOM {
 		return errors.New("--compact only changes --format json and --format cbom; add one of them")
+	}
+	if (p.noWarning || p.noRandom) && format != formatHTML {
+		return errors.New("--no-warning and --no-random-warning only change --format html; add it")
+	}
+	if p.noWarning && p.noRandom {
+		return errors.New("--no-warning leaves the warning out, so --no-random-warning has nothing to change; give one of them")
+	}
+	switch {
+	case p.noWarning:
+		output.SetWarning(output.WarningNone)
+	case p.noRandom:
+		output.SetWarning(output.WarningFixed)
 	}
 	return nil
 }

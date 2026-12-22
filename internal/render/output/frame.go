@@ -8,10 +8,15 @@ package output
 // tables of facts: they have no folding.
 
 import (
+	_ "embed"
+	"encoding/json"
 	"fmt"
 	"html"
 	"strings"
 )
+
+//go:embed warning.js
+var warningJS string
 
 // headline says which fact of a report goes in the line under its title, and
 // the words that come before its value there.
@@ -117,17 +122,84 @@ func contentsList(entries []contentsEntry) string {
 	return list.String()
 }
 
-// shareWithCare warns that a report lists weaknesses.
-const shareWithCare = "This report describes weaknesses in the systems it covers, so think before sharing or saving."
+// Warning says what a web report shows to warn that it should be shared with
+// care.
+type Warning int
+
+const (
+	// WarningRandom shows the usual warning, and the page changes it to one of
+	// the others (warningPhrases) each time it is opened.
+	WarningRandom Warning = iota
+	// WarningFixed always shows the usual warning, the first of warningPhrases.
+	WarningFixed
+	// WarningNone shows no warning.
+	WarningNone
+)
+
+// warning is what the reports written from now on show. The command line sets
+// it once, before any report is written (SetWarning); it is not changed
+// while one is being written. A package setting spares every Write function
+// an argument that only web reports use.
+var warning = WarningRandom
+
+// SetWarning chooses the warning that web reports show.
+func SetWarning(w Warning) { warning = w }
+
+// warningPhrases are the words of the warning. The first is the usual one,
+// written into the page; with WarningRandom the page's script swaps in one of
+// them, chosen at random each time the page is opened, to catch the eye of
+// a reader who has stopped seeing the usual one. Text between ** ** is bold.
+// Each is plain text, with no markup, as the script writes it into the page
+// with textContent (see warning.js; TestWarningPhrasesAreText checks them).
+var warningPhrases = []string{
+	"**Share with care.** This report describes weaknesses in the systems it covers, so think before sharing or saving.",
+	"**Share with care.** This report is a map of where the doors are unlocked, so choose who gets a copy.",
+	"**Mind where this goes.** Everything here is as useful to an attacker as it is to you.",
+	"**Check the recipient twice.** A list of weak spots is a gift to the wrong reader.",
+	"**Not for the shared folder.** Please keep this out of email threads, chat channels and any screenshot you would not show a stranger.",
+	"**Share on purpose.** What you do with this page matters as much as what it says.",
+	"**Handle with care.** This report is only as private as the last place you put it.",
+	"In the right hands, a fix list. In the wrong hands, a way in. **Share with care.**",
+	"**This report knows where the cracks are.** Be picky about who else does.",
+}
+
+// warningMarkup turns a phrase into HTML: the text between ** ** in <strong>.
+func warningMarkup(phrase string) string {
+	var out strings.Builder
+	for i, piece := range strings.Split(phrase, "**") {
+		if i%2 == 1 {
+			out.WriteString("<strong>" + htmlText(piece) + "</strong>")
+		} else {
+			out.WriteString(htmlText(piece))
+		}
+	}
+	return out.String()
+}
+
+// warningScript is the script that swaps in a random phrase. It reads the
+// phrases from warningPhrases, so that they are written once, and builds the
+// page's elements with createElement and textContent, never innerHTML.
+func warningScript() string {
+	list, err := json.Marshal(warningPhrases)
+	if err != nil { // a list of strings always marshals
+		panic(err)
+	}
+	return strings.Replace(warningJS, "PHRASES", string(list), 1)
+}
 
 // writeWarning writes the warning to share a report with care, as a yellow
-// box with an icon, under the report's title. A report in a card has none:
-// the page it is on has one.
+// box with an icon, under the report's title: the first thing a reader sees
+// after what the report is of. A report in a card has none: the page it is
+// on has one.
 func writeWarning(text *document) {
-	if text.combined {
+	if text.combined || warning == WarningNone {
 		return
 	}
-	fmt.Fprintf(text, "<div class=\"warning\"><span class=\"icon\" aria-hidden=\"true\">⚠</span> <strong>Share with care.</strong> %s</div>\n", htmlText(shareWithCare))
+	random := ""
+	if warning == WarningRandom {
+		random = " data-random=\"yes\""
+	}
+	fmt.Fprintf(text, "<div class=\"warning\"%s><span class=\"icon\" aria-hidden=\"true\">⚠</span> <span class=\"words\">%s</span></div>\n", random, warningMarkup(warningPhrases[0]))
 }
 
 // howToReadReport explains the answers at the top of a host, server or

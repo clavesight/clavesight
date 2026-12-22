@@ -40,7 +40,7 @@ var (
 		"p": {"class", "id", "hidden"}, "table": {"class"}, "span": {"class", "aria-hidden"}, "th": {"scope", "class"}, "td": {"class", "data-sort"}, "li": {"class"},
 		"nav": {"class"}, "a": {"href"}, "h2": {"id"},
 		"h1":      {"id"}, // the reports of a combined page
-		"details": {"class", "name", "open"}, "div": {"class", "id", "popover", "data-part"},
+		"details": {"class", "name", "open"}, "div": {"class", "id", "popover", "data-part", "data-random"},
 		"button": {"type", "class", "popovertarget", "popovertargetaction", "aria-label", "title"},
 		"input":  {"type", "id", "placeholder", "aria-label"},
 		// The readiness overview: what a row says of itself, for the
@@ -53,7 +53,7 @@ var (
 		"good": true, "fair": true, "bad": true, "unknown": true,
 		"mark-good": true, "mark-fair": true, "mark-bad": true,
 		"contents": true, "report": true, "boxes": true, "box": true, "what": true, "says": true,
-		"meta": true, "facts": true, "toolbar": true, "count": true, "warning": true, "icon": true, // the top of every report (frame.go)
+		"meta": true, "facts": true, "toolbar": true, "count": true, "warning": true, "icon": true, "words": true, // the top of every report (frame.go)
 		"band":    true, // a report of a combined page
 		"section": true, "section-body": true, "showall": true, "more": true, "popup": true, "close": true,
 		"path": true,                                                // a cell of a column of paths
@@ -691,7 +691,7 @@ func TestReportsHaveTheSameTop(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := page.String()
-	order := []string{"<h1>Clavesight report</h1>", `<p class="meta">`, `<div class="warning">`, `<details class="facts">`, `</details>`, "How to read this report", `<div class="boxes">`, `<div class="toolbar">`, `<nav class="contents">`, `<details class="section"`}
+	order := []string{"<h1>Clavesight report</h1>", `<p class="meta">`, `<div class="warning" data-random="yes">`, `<details class="facts">`, `</details>`, "How to read this report", `<div class="boxes">`, `<div class="toolbar">`, `<nav class="contents">`, `<details class="section"`}
 	at := 0
 	for _, want := range order {
 		found := strings.Index(text[at:], want)
@@ -710,7 +710,7 @@ func TestReportsHaveTheSameTop(t *testing.T) {
 	if err := WriteCombinedHTML(list.All(), &many, []Part{{Server: tlsExample()}, {Server: tlsExample()}}); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(many.String(), `<div class="warning">`) != 1 || strings.Count(many.String(), "How to read this report") != 1 {
+	if strings.Count(many.String(), `<div class="warning" data-random="yes">`) != 1 || strings.Count(many.String(), "How to read this report") != 1 {
 		t.Error("a page of several reports should have one warning and one explanation")
 	}
 	// Text and Markdown keep the table of facts, with nothing folded.
@@ -720,5 +720,57 @@ func TestReportsHaveTheSameTop(t *testing.T) {
 	}
 	if !strings.Contains(plain.String(), "Detection:") || strings.Contains(plain.String(), "<details") {
 		t.Error("the text report should keep every fact in its table")
+	}
+}
+
+// TestWarningPhrasesAreText: the script writes each phrase into the page with
+// textContent, but a phrase is also written into the markup, so each must be
+// plain words with bold marked by ** ** in pairs, and the first is the usual one.
+func TestWarningPhrasesAreText(t *testing.T) {
+	if !strings.HasPrefix(warningPhrases[0], "**Share with care.**") {
+		t.Error("the first phrase should be the usual warning")
+	}
+	seen := map[string]bool{}
+	for _, phrase := range warningPhrases {
+		if strings.ContainsAny(phrase, "<>&\"'`\\") || strings.Count(phrase, "**")%2 != 0 || !strings.Contains(phrase, "**") {
+			t.Errorf("phrase %q should be plain text with a bold part", phrase)
+		}
+		if seen[phrase] {
+			t.Errorf("phrase %q is repeated", phrase)
+		}
+		seen[phrase] = true
+	}
+	if len(warningPhrases) < 5 {
+		t.Error("too few phrases to be worth swapping")
+	}
+	if !strings.Contains(pageScript, `"**Share with care.** This report is a map`) {
+		t.Error("the page script lacks the phrases")
+	}
+}
+
+// TestWarningChoice: a page can have the random warning, always the usual one,
+// or none, and the usual words are in the markup whichever phrase the script
+// picks.
+func TestWarningChoice(t *testing.T) {
+	defer SetWarning(WarningRandom)
+	for _, test := range []struct {
+		choice      Warning
+		box, random bool
+	}{{WarningRandom, true, true}, {WarningFixed, true, false}, {WarningNone, false, false}} {
+		SetWarning(test.choice)
+		var page strings.Builder
+		if err := WriteHTML(list.All(), &page, tlsExample()); err != nil {
+			t.Fatal(err)
+		}
+		text := page.String()
+		if got := strings.Contains(text, `<div class="warning"`); got != test.box {
+			t.Errorf("choice %d: warning box is %v, want %v", test.choice, got, test.box)
+		}
+		if got := strings.Contains(text, `data-random="yes"`); got != test.random {
+			t.Errorf("choice %d: data-random is %v, want %v", test.choice, got, test.random)
+		}
+		if test.box && !strings.Contains(text, "<strong>Share with care.</strong> This report describes weaknesses") {
+			t.Errorf("choice %d: the usual words are missing", test.choice)
+		}
 	}
 }

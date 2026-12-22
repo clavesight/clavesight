@@ -53,6 +53,7 @@ To also print the full report, add `--full`. For another format than text, add
 | `--format json` | every detail as [JSON](#the-json-report-facts-and-verdicts) | other programs |
 | `--format cbom` | a [CBOM](CBOM.md), a standard list of your cryptography | inventory tools |
 | `--compact` | with `json` or `cbom`: one line, not indented | sending to another program |
+| `--no-random-warning`, `--no-warning` | with `html`: the usual warning to share with care, always, or none | a page another program processes |
 
 ```sh
 clavesight example.com 443 --format html > example.html

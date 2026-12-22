@@ -113,7 +113,7 @@ const cellScript = `
 // shortens cells, then the overview's (overview.js) and the search of one
 // report (search.js), each of which only does anything on a page that has
 // its search box.
-var pageScript = cellScript + overviewScript + searchScript
+var pageScript = cellScript + overviewScript + searchScript + warningScript()
 
 // scriptHash is the page script's SHA-256 hash, as the policy writes it.
 var scriptHash = func() string {
