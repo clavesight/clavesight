@@ -135,7 +135,7 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 		if process.JavaName != "" {
 			// Every Java program is "java"; what it is called says more.
 			name = process.JavaName
-			info.JavaPrograms = addJavaProgram(info.JavaPrograms, process, installationOf(same(process.Program), report.Java, same))
+			info.JavaPrograms = addJavaProgram(info.JavaPrograms, process, javaInstallationOf(process, report.Java, same))
 		}
 		for _, file := range append([]string{process.Program}, process.Files...) {
 			record(users, same(file), name, process)
@@ -253,6 +253,22 @@ func markGoUnchecked(report *hostreport.Report, result *running.Result, goos str
 			g.RunningUnchecked = "some running programs could not be read"
 		}
 	}
+}
+
+// javaInstallationOf gives the Java installation a process runs: the one its
+// program is in, or else one it has loaded a file from. A service wrapper
+// (Tomcat's tomcat11.exe) is not part of a Java, and loads its jvm.dll.
+func javaInstallationOf(process running.Process, installations []hostreport.Java, same func(string) string) string {
+	if path := installationOf(same(process.Program), installations, same); path != "" {
+		return path
+	}
+	for _, file := range process.Files {
+		name := strings.ToLower(filepath.Base(file))
+		if name == "jvm.dll" || name == "libjvm.so" {
+			return installationOf(same(file), installations, same)
+		}
+	}
+	return ""
 }
 
 // installationOf gives the Java installation (its folder) that a program file

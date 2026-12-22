@@ -30,7 +30,7 @@ func markJavaSettings(report *hostreport.Report, processes []running.Process, sa
 		if process.JavaNamedGroups == "" && process.JavaSecurityFile == "" {
 			continue
 		}
-		installation := installationOf(same(process.Program), report.Java, same)
+		installation := javaInstallationOf(process, report.Java, same)
 		runs[installation] = append(runs[installation], java.RunSettings{Program: programName(process),
 			NamedGroups: process.JavaNamedGroups, SecurityFile: process.JavaSecurityFile, SecurityReplaces: process.JavaSecurityReplaces})
 	}

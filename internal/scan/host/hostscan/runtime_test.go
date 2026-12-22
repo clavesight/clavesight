@@ -44,3 +44,22 @@ func TestRunningOpenSSLConfigs(t *testing.T) {
 		}
 	}
 }
+
+// A service wrapper is not in the Java it runs: the JVM it has loaded says
+// which that is, so its options still reach the installation.
+func TestJavaInstallationOfAWrapper(t *testing.T) {
+	same := func(path string) string { return path }
+	installations := []hostreport.Java{{Path: "/opt/jdk"}}
+	for name, test := range map[string]struct {
+		process running.Process
+		want    string
+	}{
+		"its own java": {running.Process{Program: "/opt/jdk/bin/java"}, "/opt/jdk"},
+		"a wrapper":    {running.Process{Program: "/opt/tomcat/bin/tomcat11", Files: []string{"/usr/lib/libc.so", "/opt/jdk/lib/server/libjvm.so"}}, "/opt/jdk"},
+		"no JVM":       {running.Process{Program: "/usr/bin/tool", Files: []string{"/opt/jdk/lib/other.so"}}, ""},
+	} {
+		if got := javaInstallationOf(test.process, installations, same); got != test.want {
+			t.Errorf("%s: %q, want %q", name, got, test.want)
+		}
+	}
+}
