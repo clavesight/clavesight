@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clavesight/clavesight/internal/data/catalogue"
 	"github.com/clavesight/clavesight/internal/data/certinfo"
 	"github.com/clavesight/clavesight/internal/data/report/certreport"
 	"github.com/clavesight/clavesight/internal/data/report/cryptopolicyreport"
@@ -211,6 +212,26 @@ func linuxMachine() *hostreport.Report {
 			{Name: "wg0", File: "/etc/wireguard/wg0.conf", Source: "wg-quick", Peers: 3, PeersWithPresharedKey: 1, PeersKeyElsewhere: 1, KeyExchange: []settingreport.Algorithm{{Name: "Curve25519", Primitives: []string{"X25519"}}}, PostQuantum: hostreport.ReadyNo, Why: "1 peer has no pre-shared key"},
 			{Name: "wg1", File: "/etc/wireguard/wg1.conf", Source: "systemd-networkd", KeyExchange: []settingreport.Algorithm{{Name: "Curve25519", Primitives: []string{"X25519"}}}}}}
 	r.VPNSoftware = []vpnreport.Program{{Name: "strongSwan", Version: "6.0.6", Program: "/usr/sbin/charon"}}
+	// Libraries: used by a listening program, linked to only, not used, in a
+	// container, and one replaced on disk while its old copy still runs.
+	library := func(path, name, version string, mlkem bool) softwarereport.Library {
+		l := softwarereport.Library{Name: name, UpstreamVersion: version, Path: path, Primitives: []string{}}
+		if mlkem {
+			l.Capabilities = []string{catalogue.MLKEM}
+		}
+		return l
+	}
+	linked := library("/usr/lib64/libgnutls.so.30", "GnuTLS", "3.8.9", false)
+	linked.LinkedBy = []string{"/usr/bin/wget"}
+	r.Libraries = []softwarereport.Library{library("/usr/lib64/libssl.so.3", "OpenSSL", "3.5.1", true), linked, library("/opt/old/libssl.so.1.1", "OpenSSL", "1.1.1k", false), library("/srv/web/usr/lib/libssl.so.3", "OpenSSL", "3.0.2", false)}
+	r.ContainerFolders = []hostreport.ContainerFolder{{Folder: "/srv/web", Is: "Podman container web"}, {Folder: "/srv", Is: "Podman volume srv"}}
+	r.ReadinessFacts = &hostreport.ReadinessFacts{
+		Files:  []hostreport.FileUse{{Path: "/usr/lib64/libssl.so.3", Programs: []string{"nginx"}, Ports: []int{443}}},
+		Images: []hostreport.ContainerImage{{Name: "Podman image web:1", Layers: []string{"/srv/web"}}, {Name: "Podman image empty:1", Layers: []string{"/srv/none"}}}}
+	r.Running.Seen = 40
+	r.Running.Replaced = []hostreport.ReplacedLibrary{
+		{Path: "/usr/lib64/libssl.so.3.2", Programs: []string{"old-daemon"}, Ports: []int{8883}, Name: "OpenSSL", Version: "3.2.2"},
+		{Path: "/usr/lib64/libssl.so.3.4", Programs: []string{"older-daemon"}}}
 	r.Notes, r.Problems = []string{"A note."}, []string{"A problem."}
 	return r
 }

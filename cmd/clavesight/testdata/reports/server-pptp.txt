@@ -1,0 +1,162 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     host.example port 1 (IP address 192.0.2.1)
+Service:    
+Detection:  
+Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  No PQ (PPTP has no post-quantum key exchange)
+Overall:       Key exchange not ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none found, but the scan had problems: see PROBLEMS below)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * VPN protocol: PPTP (PPTP: no public-key cryptography; MS-CHAPv2 and MPPE's RC4 are broken; replace
+    with IKEv2/IPsec or a TLS VPN)
+
+PPTP VPN SERVER
+---------------
+  What the PPTP server said about itself, and what protects connections to it.
+  Server found:       yes
+  Server reply:       accepted
+  Protocol version:   1.0
+  Host name:          pptp
+  Vendor:             Example
+  Firmware revision:  7
+  Security:           MS-CHAPv2 and RC4 [non-compliant (PPTP: no public-key cryptography; MS-CHAPv2 and
+                      MPPE's RC4 are broken; replace with IKEv2/IPsec or a TLS VPN)]
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A problem.
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "pptp": {
+      "items": [
+        {
+          "part": "pptp",
+          "item": "PPTP",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "PPTP"
+              ],
+              "text": "no public-key cryptography; MS-CHAPv2 and MPPE's RC4 are broken; replace with IKEv2/IPsec or a TLS VPN"
+            }
+          ]
+        }
+      ],
+      "compliant": [],
+      "non_compliant": [
+        "VPN protocol: PPTP (PPTP: no public-key cryptography; MS-CHAPv2 and MPPE's RC4 are broken; replace with IKEv2/IPsec or a TLS VPN)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "target",
+      "name": "host.example:1",
+      "properties": [
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.1"
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:pptp",
+      "name": "PPTP",
+      "description": "MS-CHAPv2 and RC4",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "version": "1.0"
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:server-reply",
+          "value": "accepted"
+        },
+        {
+          "name": "clavesight:host-name",
+          "value": "pptp"
+        },
+        {
+          "name": "clavesight:vendor",
+          "value": "Example"
+        },
+        {
+          "name": "clavesight:firmware-revision",
+          "value": "7"
+        }
+      ]
+    }
+  ]
+}

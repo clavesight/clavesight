@@ -1,0 +1,137 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     host.example port 1 (IP address 192.0.2.1)
+Service:    
+Detection:  
+Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+Key exchange:  Unknown (it answered, but accepted nothing offered over IKEv2)
+Certificate:   Not checked
+Overall:       Unknown
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  (none)
+
+PROTOCOL VERSIONS
+-----------------
+  The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a
+  post-quantum key exchange.
+  IKEv2:  answered in IKEv2 but accepted nothing offered: IKEv2 may be switched off, or on with other
+          algorithms
+  IKEv1:  not detected
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  Additional key exchange (post-quantum)
+    (none found)
+  First key exchange
+    (none found)
+
+ENCRYPTION
+----------
+  The ciphers that can encrypt the messages. They do not need to change for post-quantum readiness, apart
+  from preferring 256-bit keys.
+  (none found)
+
+PRF (key derivation)
+--------------------
+  How the keys are derived from the agreed secret.
+  (none found)
+
+INTEGRITY (used with non-AEAD encryption)
+-----------------------------------------
+  How each message is checked for tampering, when the cipher does not do it itself.
+  (none found)
+
+AUTHENTICATION
+--------------
+  How the two sides prove who they are.
+  Server asks for certificates:  no
+  Signature hash algorithms
+    (none found)
+
+SERVER'S CHOICE
+---------------
+  What the server picked when offered everything: its own preference.
+  Not determined: the server did not accept the full offer (see PROBLEMS).
+
+FEATURES ANNOUNCED
+------------------
+  Optional IKE features announced in the exchange.
+  (none found)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "ike": {
+      "items": null,
+      "compliant": [],
+      "non_compliant": [],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "target",
+      "name": "host.example:1",
+      "properties": [
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.1"
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    }
+  },
+  "components": []
+}

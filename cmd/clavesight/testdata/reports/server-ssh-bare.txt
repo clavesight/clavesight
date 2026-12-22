@@ -1,0 +1,145 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     host.example port 1 (IP address 192.0.2.1)
+Service:    
+Detection:  
+Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+Server banner:  odd banner
+
+Key exchange:  Unknown (no key exchange list was read)
+Host key:      Unknown
+Overall:       Unknown
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  (none)
+
+KEY EXCHANGE
+------------
+  How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to
+  protect traffic recorded today.
+  (none found)
+
+ENCRYPTION
+----------
+  The ciphers that can encrypt the messages. They do not need to change for post-quantum readiness, apart
+  from preferring 256-bit keys.
+  (none found)
+
+INTEGRITY (MAC)
+---------------
+  How each message is checked for tampering, when the cipher does not do it itself.
+  (none found)
+
+COMPRESSION
+-----------
+  Whether the data is compressed before it is encrypted. Not cryptography, so not rated.
+  (none found)
+
+HOST KEY ALGORITHMS
+-------------------
+  The kinds of host key that can prove the server's identity.
+  (none found)
+
+PROTOCOL FEATURES SIGNALLED
+---------------------------
+  Names in the key exchange list that announce extensions rather than algorithms.
+  (none found)
+
+HOST KEYS
+---------
+  The server's own keys, which prove its identity to clients.
+  (none found)
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  (none)
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "ssh": {
+      "items": null,
+      "compliant": [],
+      "non_compliant": [],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "target",
+      "name": "host.example:1",
+      "properties": [
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.1"
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:SSH 2.0",
+      "name": "SSH 2.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "ssh",
+          "version": "2.0"
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:server-banner",
+          "value": "odd banner"
+        }
+      ]
+    }
+  ]
+}

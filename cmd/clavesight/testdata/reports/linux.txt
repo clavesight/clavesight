@@ -26,22 +26,45 @@ TLS
   SOFTWARE
     Whether each can use post-quantum key exchange, and whether it meets the policy. Certificates, which
     prove who a server is, are judged separately in CERTIFICATES AND KEYS.
-    Note: the IN USE BY column covers all 0 processes that were running during the scan. Software that
+    Note: the IN USE BY column covers all 40 processes that were running during the scan. Software that
           nothing was using is listed too, but an unused copy cannot carry traffic, so it does not count
           towards the overall answer at the top of the report. The exception is software that programs on
           the disk need ("installed software links to it"): they can start at any time, so it counts.
+          Libraries inside container images are marked with their image in the PATH column, and always
+          count.
+
+    Libraries (1 of 4 ready)
+      NAME            FOR  POST-QUANTUM  COMPLIANCE
+      OpenSSL 3.5.1   TLS  ready         compliant
+      GnuTLS 3.8.9    TLS  unknown       not assessed
+          Reason:      Only its file tells whether it was built with ML-KEM, and that was not read
+          In use by:   No running program uses it, but installed software links to it: wget
+          Path:        /usr/lib64/libgnutls.so.30
+      OpenSSL 1.1.1k  TLS  not ready     non-compliant
+          Reason:      No ML-KEM before OpenSSL 3.5
+          Compliance:  (end of life upstream since September 2023, though RHEL 8 still receives Red Hat
+                       fixes; no post-quantum algorithms)
+          In use by:   No running program uses it, and the disk was not fully searched, so installed
+                       software may link to it
+          Path:        /opt/old/libssl.so.1.1
+      OpenSSL 3.0.2   TLS  not ready     non-compliant
+          Reason:      No ML-KEM before OpenSSL 3.5
+          In use by:   No running program uses it, and the disk was not fully searched, so installed
+                       software may link to it
+          Path:        [Podman container web] /srv/web/usr/lib/libssl.so.3
 
     Services (1 of 3 ready)
       NAME                                         FOR  POST-QUANTUM  COMPLIANCE    PATH
       service on port 443 (nginx)                  TLS  ready         not assessed
       service on port 443 (nginx) for old.example  TLS  not ready     not assessed
           Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
-                       Cause unknown: the TLS library it uses was not identified. Settings of this
-                       program that rule ML-KEM out (some may belong to its other ports): `ssl_protocols`
-                       at /etc/nginx/nginx.conf line 3: to fix, allow `TLSv1.3`, or remove the line;
-                       `ssl_ecdh_curve` at /etc/nginx/nginx.conf line 4: to fix, remove the line, or add
-                       `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if its TLS library is OpenSSL 3.5
-                       or later (an older one does not know the name, and the server may not start)
+                       Cause: its settings or the service itself, not the library (OpenSSL 3.5.1 can do
+                       ML-KEM). Settings of this program that rule ML-KEM out (some may belong to its
+                       other ports): `ssl_protocols` at /etc/nginx/nginx.conf line 3: to fix, allow
+                       `TLSv1.3`, or remove the line; `ssl_ecdh_curve` at /etc/nginx/nginx.conf line 4:
+                       to fix, remove the line, or add `X25519MLKEM768` (or `SecP256r1MLKEM768`) to it if
+                       its TLS library is OpenSSL 3.5 or later (an older one does not know the name, and
+                       the server may not start)
           In use by:   nginx; listening on 443
       service on port 8443 (java: Tomcat) in web   TLS  not ready     not assessed
           Reason:      No TLS 1.3 (newest accepted is TLS 1.2), which post-quantum key exchange needs.
@@ -70,7 +93,8 @@ TLS
                    To fix: remove the line, or add `X25519MLKEM768` to it
           Path:    /etc/ssl/openssl.cnf
       OpenSSL configuration of one, two, three, others  TLS  not ready
-          Reason: Named by `OPENSSL_CONF`: `Groups = X25519` allows no ML-KEM group   Path: /srv/run.cnf
+          Reason:  Named by `OPENSSL_CONF`: `Groups = X25519` allows no ML-KEM group
+          Path:    [Podman volume srv] /srv/run.cnf
       Apache setting `sslprotocol`                      TLS  no effect seen
           Reason:  Line 9 (`sslprotocol all -SSLv3`): nothing seen that holds it back. Non-compliant by
                    the policy: protocol version TLS 1.0 (TLS-1.0: deprecated by RFC 8996); version TLS
@@ -82,6 +106,11 @@ TLS
           Path:    /etc/haproxy/haproxy.cfg
       OpenSSL configuration of hidden                   TLS  no effect seen
           Reason: Named by `OPENSSL_CONF`, and could not be read   Path: /srv/hidden.cnf
+
+      Updated on disk but still running the old copy (restart these):
+      LIBRARY                   STILL USED BY
+      /usr/lib64/libssl.so.3.2  old-daemon
+      /usr/lib64/libssl.so.3.4  older-daemon
 
   CRYPTO POLICY
     The system-wide setting that decides which TLS algorithms the system's own libraries allow.

@@ -1,6 +1,38 @@
 {
   "items": [
     {
+      "part": "library",
+      "item": "/usr/lib64/libssl.so.3",
+      "classification": "compliant",
+      "reasons": null
+    },
+    {
+      "part": "library",
+      "item": "/opt/old/libssl.so.1.1",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "OpenSSL-1.1"
+          ],
+          "text": "end of life upstream since September 2023, though RHEL 8 still receives Red Hat fixes; no post-quantum algorithms"
+        }
+      ]
+    },
+    {
+      "part": "library",
+      "item": "/srv/web/usr/lib/libssl.so.3",
+      "classification": "non-compliant",
+      "reasons": [
+        {
+          "primitives": [
+            "OpenSSL-3.0-to-3.4"
+          ],
+          "text": "no post-quantum key exchange"
+        }
+      ]
+    },
+    {
       "part": "signing_key",
       "item": "rpm 0123456789ABCDEF0123456789ABCDEF01234567 (RSA 4096 bits)",
       "classification": "non-compliant",
@@ -789,6 +821,8 @@
   ],
   "compliant": null,
   "non_compliant": [
+    "Library: OpenSSL 1.1.1k (/opt/old/libssl.so.1.1) (OpenSSL-1.1: end of life upstream since September 2023, though RHEL 8 still receives Red Hat fixes; no post-quantum algorithms)",
+    "Library: OpenSSL 3.0.2 (/srv/web/usr/lib/libssl.so.3) (OpenSSL-3.0-to-3.4: no post-quantum key exchange)",
     "2 package-signing keys (rpm) (quantum-vulnerable, and only the publisher can replace the key)",
     "Secure Boot PK key (Maker PK): key RSA 4096 bits (RSA: quantum-vulnerable, and only the publisher can replace the key)",
     "Secure Boot db key (Company Boot): key RSA 1024 bits (RSA: quantum-vulnerable, and only the publisher can replace the key; RSA-1024: RSA key too small)",

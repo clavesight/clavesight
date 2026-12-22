@@ -1,0 +1,222 @@
+Share with care. This report describes weaknesses in the systems it covers, so think before sharing or
+saving.
+
+CLAVESIGHT REPORT
+=================
+Target:     host.example port 1 (IP address 192.0.2.1)
+Service:    
+Detection:  
+Scanned:    2026-01-02 03:04:05 UTC, took 0.0 seconds
+Policy:     Clavesight standard policy, version (date) (built-in)
+
+VNC protocol version:  RFB 3.8
+
+Key exchange:  No PQ (no post-quantum key exchange)
+Overall:       Key exchange not ready
+
+COMPLIANT FINDINGS
+------------------
+  Everything that follows the policy. Where something else would be better, the reason says why.
+  (none found, but the scan had problems: see PROBLEMS below)
+
+NON-COMPLIANT FINDINGS
+----------------------
+  Everything the policy classifies as non-compliant, with the reason.
+  * Security type: None (VNC-no-password: anyone can connect without a password; VNC-no-encryption: the
+    VNC session is not encrypted)
+  * Security type: VNC password (VNC-no-encryption: the VNC session is not encrypted)
+  * Security type: RSA-AES (RSA-key-transport: no forward secrecy; SHA-1: deprecated)
+  * Security type: VeNCrypt X509None (VNC-no-password: anyone can connect without a password)
+
+SECURITY TYPES
+--------------
+  The ways the server offers to log in and protect the session.
+  NAME               KEY SIZE  COMPLIANCE
+  None                         non-compliant (VNC-no-password: anyone can connect without a password;
+                               VNC-no-encryption: the VNC session is not encrypted)
+  VNC password                 non-compliant (VNC-no-encryption: the VNC session is not encrypted)
+  RSA-AES                      non-compliant (RSA-key-transport: no forward secrecy; SHA-1: deprecated)
+  VeNCrypt                     see the TLS sections below
+  VeNCrypt X509None            non-compliant (VNC-no-password: anyone can connect without a password)
+
+NOTES
+-----
+  Other things the scan found, which may be worth knowing.
+  * A note.
+
+PROBLEMS
+--------
+  What the scan could not do, so the report may be incomplete there.
+  * A problem.
+
+=== VERDICTS ===
+{
+  "Policy": {
+    "name": "Clavesight standard policy",
+    "version": "2026-12-22",
+    "description": "Is this as good as a well-run public system can be today? Key exchange must be post-quantum for every client that supports it. Classical key exchange for the others, and classical certificates, are accepted until everyone can replace them. Anything deprecated is non-compliant (RFC 8996 for TLS 1.0 and 1.1, RFC 8247 and RFC 9395 for IKE). Review it against your organisation's own standard.",
+    "source": "built-in",
+    "do_not_trust": []
+  },
+  "Subjects": {
+    "vnc": {
+      "items": [
+        {
+          "part": "security_type",
+          "item": "None",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "VNC-no-password"
+              ],
+              "text": "anyone can connect without a password"
+            },
+            {
+              "primitives": [
+                "VNC-no-encryption"
+              ],
+              "text": "the VNC session is not encrypted"
+            }
+          ]
+        },
+        {
+          "part": "security_type",
+          "item": "VNC password",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "VNC-no-encryption"
+              ],
+              "text": "the VNC session is not encrypted"
+            }
+          ]
+        },
+        {
+          "part": "security_type",
+          "item": "RSA-AES",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "RSA-key-transport"
+              ],
+              "text": "no forward secrecy"
+            },
+            {
+              "primitives": [
+                "SHA-1"
+              ],
+              "text": "deprecated"
+            }
+          ]
+        },
+        {
+          "part": "security_type",
+          "item": "VeNCrypt X509None",
+          "classification": "non-compliant",
+          "reasons": [
+            {
+              "primitives": [
+                "VNC-no-password"
+              ],
+              "text": "anyone can connect without a password"
+            }
+          ]
+        }
+      ],
+      "compliant": [],
+      "non_compliant": [
+        "Security type: None (VNC-no-password: anyone can connect without a password; VNC-no-encryption: the VNC session is not encrypted)",
+        "Security type: VNC password (VNC-no-encryption: the VNC session is not encrypted)",
+        "Security type: RSA-AES (RSA-key-transport: no forward secrecy; SHA-1: deprecated)",
+        "Security type: VeNCrypt X509None (VNC-no-password: anyone can connect without a password)"
+      ],
+      "not_covered": [],
+      "not_judged": [],
+      "notes": null
+    }
+  }
+}
+
+=== CBOM ===
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:(different every time)",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "clavesight",
+          "version": "dev",
+          "description": "scans a server, or reads what a client offers, and reports the cryptographic capabilities"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "target",
+      "name": "host.example:1",
+      "properties": [
+        {
+          "name": "clavesight:ip-address",
+          "value": "192.0.2.1"
+        },
+        {
+          "name": "clavesight:protocol-detection",
+          "value": ""
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "clavesight:note",
+        "value": "A note."
+      },
+      {
+        "name": "clavesight:problem",
+        "value": "A problem."
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "protocol:VNC",
+      "name": "VNC (RFB 3.8)",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other"
+        }
+      },
+      "properties": [
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "None"
+        },
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "VNC password"
+        },
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "RSA-AES"
+        },
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "VeNCrypt"
+        },
+        {
+          "name": "clavesight:vnc-security-type",
+          "value": "VeNCrypt X509None"
+        }
+      ]
+    }
+  ]
+}
