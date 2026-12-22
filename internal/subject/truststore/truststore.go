@@ -370,7 +370,7 @@ var systemStores = []systemStore{
 	{"/var/lib/ca-certificates/ca-bundle.pem",
 		"SUSE: made by update-ca-certificates"},
 	{"/etc/ssl/cert.pem",
-		"FreeBSD: the base system's store, made by certctl (on Linux, usually a link to the system store)"},
+		"FreeBSD: the base system's store, made by certctl; macOS: the list its curl and openssl use, not the keychain that Safari and most apps use (on Linux, usually a link to the system store)"},
 	{"/usr/local/share/certs/ca-root-nss.crt",
 		"FreeBSD: the ca_root_nss package's list, used by software from packages"},
 }

@@ -153,7 +153,12 @@ func TestFindRHEL9(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the sample layout is a Linux one")
 	}
-	root := t.TempDir()
+	// The real folder: on a Mac the temporary one is reached through a link,
+	// and what is found is named by where it really is.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	home := "/usr/lib/jvm/java-21-openjdk-21.0.13.1.2-1.2.el9.x86_64"
 	javaProgram(t, root, home)
 	write(t, root, home+"/release", "IMPLEMENTOR=\"Red Hat, Inc.\"\nJAVA_VERSION=\"21.0.13.1\"\n")

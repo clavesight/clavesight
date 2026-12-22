@@ -80,7 +80,7 @@ Download the file for your system from the
 | System | Notes |
 | --- | --- |
 | Linux, Windows, FreeBSD | tested |
-| macOS | builds are provided but have not been tested; machine scans do not read libraries or packages |
+| macOS | tested on one Intel Mac with macOS 26; the Apple silicon build has not been run. Machine scans do not read libraries or packages |
 
 [Getting the program](docs/README.md#getting-the-program) explains how to check
 a download, how to respond to warnings from Windows or macOS, and how to build

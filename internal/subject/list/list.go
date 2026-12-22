@@ -18,6 +18,7 @@ import (
 	"github.com/clavesight/clavesight/internal/subject/java"
 	"github.com/clavesight/clavesight/internal/subject/libraries"
 	"github.com/clavesight/clavesight/internal/subject/machinecerts"
+	"github.com/clavesight/clavesight/internal/subject/macostls"
 	"github.com/clavesight/clavesight/internal/subject/mssql"
 	"github.com/clavesight/clavesight/internal/subject/openssh"
 	"github.com/clavesight/clavesight/internal/subject/opensslsettings"
@@ -96,6 +97,7 @@ var hosts = []subject.Host{
 	schannel.Subject{},
 	dotnet.Subject{},
 	winhttp.Subject{},
+	macostls.Subject{},
 	wincrypto.Subject{},
 	// The machine's certificates come last: their readiness parts always
 	// followed every other subject's.

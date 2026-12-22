@@ -357,6 +357,11 @@ DTLS (`--protocol dtls`, UDP).
 - Built-in SSH 9.5: no post-quantum key exchange.
 - Remote Desktop: TLS 1.0 to 1.3, RSA key transport, SHA-1 signatures, no post-quantum group.
 
+### TLS clients on macOS 26.7.3 (Intel)
+
+- Mac apps' TLS (`nscurl`): X25519MLKEM768, x25519, P-256, P-384 and P-521, with TLS 1.2 and 1.3.
+- macOS's own `curl` 8.7.1 (LibreSSL 3.3.6): no post-quantum group, and still TLS 1.0, RC4 and 3DES.
+
 ### Browsers and PuTTY on Windows 11 26H2 (listening mode)
 
 - Chrome 159 and Firefox 162 (headless) both offered TLS 1.3 and 1.2 with X25519MLKEM768 first and its key share, and Encrypted Client Hello.
@@ -455,7 +460,8 @@ DTLS (`--protocol dtls`, UDP).
 | `nmap-to-list` | nmap 7.95 |
 | Environment CBOM | three nginx servers, an OpenSSH server, an unreachable target and a listening-mode client; it validates against CycloneDX 1.7 (2026-12-12; 1.6 before) |
 | Machines and sites | a local TLS server scanned as two machines and at two sites |
-| Machine ID | read on Linux (tested); the Windows and macOS code builds, but has not been tried on a real machine |
+| Machine ID | read on Linux, Windows, FreeBSD and macOS |
+| macOS 26.7.3 on Intel (2026-12-22, a virtual machine) | scanning, listening, and a scan of the machine itself, as an ordinary user and as root. The SSH settings reported agreed with `ssh -G`. The Apple silicon build has not been run |
 | Connection features (2026-12-12) | a local mail server (port 25) and a local RDP server (port 3389), which do encrypt-then-MAC; www.google.com, which does not; none stapled OCSP, and all refused compression. Go's server in the tests, with stapling and session tickets |
 | Retrying with ALPN names | a stand-in only; no real product that needs it has been found |
 

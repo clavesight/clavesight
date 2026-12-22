@@ -130,6 +130,7 @@ var offered = map[string]map[string][]string{
 		"schannel":             {"Sectioned", "Showing", "Stacked"},
 		"dotnet-framework":     {"Sectioned", "Described", "Stacked"},
 		"winhttp":              {"Stacked"},
+		"macos-tls":            {"Stacked"},
 		"services":             {"Sectioned", "Showing", "Probing", "Concluding"},
 		"service-settings":     {"Sectioned", "Showing", "Stacked", "Tabled", "Referring"},
 		"openssl-settings":     {"Described", "Showing", "Stacked", "Tabled", "Started"},

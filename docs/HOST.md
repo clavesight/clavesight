@@ -5,7 +5,7 @@ machine: the software that makes encrypted connections, its settings, its
 certificates and its disks. It tells you what is ready for post-quantum
 cryptography (encryption that a quantum computer cannot break) and what is not.
 
-It runs on Linux, Windows, FreeBSD and macOS. On macOS it does not read libraries or packages. It only reads: apart from writing its results file, it changes nothing on the machine, so you can run it on a live server. It makes no network connections unless
+It runs on Linux, Windows and FreeBSD, and partly on [macOS](#limits). It only reads: apart from writing its results file, it changes nothing on the machine, so you can run it on a live server. It makes no network connections unless
 you ask for them with [`--probe-services`](HOST-SERVICES.md).
 
 ## Contents
@@ -263,7 +263,10 @@ loaded.
   container images always count.
 - **Stopped containers and virtual machines are only partly covered.** See
   [containers](#containers).
-- **macOS libraries and packages are not read.**
+- **On macOS, libraries, packages and running programs are not read.** The TLS
+  that macOS brings is judged by the version of macOS: Mac apps offer
+  post-quantum key exchange from macOS 26, and its `curl` and `openssl` do not.
+  Certificates in the keychain are not read either.
 - **A large machine may scan more slowly.** A scan asks Go, the language
   Clavesight is written in, to keep its memory under 256 MiB. It can use more
   when it needs to, but then spends more time freeing memory. To raise the

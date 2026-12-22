@@ -51,13 +51,13 @@ type hostSample struct {
 
 // unjudgedSubjects are the subjects whose facts the policy has no rule for.
 var unjudgedSubjects = map[string]bool{"dotnet-framework": true,
-	"openssl-settings": true, "winhttp": true, "windows-crypto": true, "packages": true}
+	"openssl-settings": true, "winhttp": true, "macos-tls": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
 var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
 
 // notInCBOM are the subjects whose facts are not in the CBOM.
-var notInCBOM = map[string]bool{"winhttp": true}
+var notInCBOM = map[string]bool{"winhttp": true, "macos-tls": true}
 
 // answerOnly are the subjects that only declare an answer (subject.MachineAnswer)
 // that other subjects' parts make up: they have no part of their own in the
@@ -134,6 +134,9 @@ var hostSamples = []hostSample{
 	}},
 	{"winhttp", "WinHTTP (64-bit programs)", func(r *hostreport.Report) {
 		r.WinHTTP = []windowsreport.WinHTTPSetting{{Programs: "64-bit", Protocols: []string{"TLS 1.0", "TLS 1.2"}}}
+	}},
+	{"macos-tls", "macOS 26.7.3", func(r *hostreport.Report) {
+		r.Machine.OS, r.Machine.OSVersion = "darwin", "26.7.3"
 	}},
 	{"crypto-policy", "SAMPLE-POLICY", func(r *hostreport.Report) {
 		r.CryptoPolicy = &cryptopolicyreport.Policy{

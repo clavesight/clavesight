@@ -4,7 +4,6 @@ package libraries
 // libfiles), and the openssl.cnf that each OpenSSL among them reads.
 
 import (
-	"fmt"
 	"runtime"
 	"slices"
 
@@ -29,8 +28,8 @@ func ReadsFolders() bool {
 // the report already.
 func (Finder) Collect(report *hostreport.Report, root string, work *subject.Workspace) {
 	if !ReadsFolders() {
-		report.Notes = append(report.Notes, fmt.Sprintf(
-			"The system's library folders are only searched on Linux, FreeBSD and Windows so far, not on %s (the disk search covers every system).", runtime.GOOS))
+		report.Notes = append(report.Notes, // only macOS, of the systems Clavesight is built for
+			"The system's library folders are only searched on Linux, FreeBSD and Windows so far, not on macOS (the disk search covers every system).")
 		return
 	}
 	found, problems := libfiles.Find(root)

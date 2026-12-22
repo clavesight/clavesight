@@ -39,8 +39,8 @@ Java, services, settings), best first:
 | BoringSSL in chrome | ready | Supports ML-KEM | Not seen running |
 | Java 27.0.1.0.3 | ready | TLS offers X25519MLKEM768 | Not seen running |
 
-In the web page, a "?" beside a reason explains it. The full tables also show what each is for, the policy's verdict and where the
-file is.
+In the web page, a "?" beside a reason explains it. The full tables add its purpose, the verdict and the
+path.
 
 ## What is found
 
@@ -50,11 +50,12 @@ file is.
 | Building blocks | Libgcrypt, Nettle, liboqs |
 | Java | each installation, and libraries inside Java archives |
 | Windows | SChannel, .NET, WinHTTP, installed programs |
+| macOS | its own TLS, by version |
 | Bundled copies | libraries that came inside an application |
 | Built into programs | Go, Rust, Chrome, Electron, Node.js |
 | Settings | crypto policy, FIPS mode, `openssl.cnf`, `java.security` |
 
-Nothing that is found is ever run. Versions and abilities are read from the
+Nothing found is ever run. Versions and abilities are read from the
 files.
 
 ## Reading the results
@@ -373,7 +374,7 @@ so it is slow.
   file made to unpack to gigabytes cannot hold up the scan. Ordinary archives
   unpack to little more than their own size.
 - **Windows users who are not logged on** are not looked at.
-- **macOS libraries and packages** are not read.
+- **macOS libraries** are not read.
 - **FIPS mode inside a container** is the host machine's setting.
 
 ## Reference
