@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
+	"github.com/clavesight/clavesight/internal/data/report/scalar"
 	"github.com/clavesight/clavesight/internal/scan/host/containers"
 	"github.com/clavesight/clavesight/internal/scan/host/running"
 	"github.com/clavesight/clavesight/internal/scan/host/tpm"
@@ -168,7 +169,7 @@ func Scan(options Options) *hostreport.Report {
 	step("naming the containers", func() { nameContainers(report, options.root) }) // containers.go
 	report.Coverage = hostCoverage(report, options)                                // coverage.go
 
-	report.ScanDurationSeconds = time.Since(started).Seconds()
+	report.ScanDurationSeconds = scalar.Seconds(time.Since(started))
 	return report
 }
 

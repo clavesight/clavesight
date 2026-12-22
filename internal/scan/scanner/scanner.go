@@ -187,7 +187,7 @@ func Scan(options Options) (*netreport.Server, error) {
 	report.NoteName()
 	report.Coverage = serverCoverage(report, options) // coverage.go
 
-	report.ScanDurationSeconds = time.Since(started).Round(time.Millisecond).Seconds()
+	report.ScanDurationSeconds = scalar.Seconds(time.Since(started))
 	return report, nil
 }
 

@@ -3,6 +3,7 @@ package scalar
 import (
 	"encoding/json"
 	"testing"
+	"time"
 )
 
 // holder has one of each type, as a record would.
@@ -100,4 +101,18 @@ func FuzzRead(f *testing.F) {
 		var h holder
 		_ = json.Unmarshal([]byte(text), &h)
 	})
+}
+
+// A length of time is written to the millisecond, with no rounding noise.
+func TestSeconds(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		0:                          "0",
+		2119 * time.Millisecond:    "2.119", // Duration.Seconds gives 2.1189999999999998
+		2118600 * time.Microsecond: "2.119",
+		90 * time.Second:           "90",
+	} {
+		if got, err := json.Marshal(Seconds(d)); err != nil || string(got) != want {
+			t.Errorf("%v: %s, %v; want %s", d, got, err, want)
+		}
+	}
 }
