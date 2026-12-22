@@ -21,6 +21,9 @@ const (
 	NonCompliant = "non-compliant"
 	// NotCovered has no rule in the policy.
 	NotCovered = "not-covered"
+	// NotJudged could not be judged: the verdict turns on something that the
+	// scan could not find out, which the reason names.
+	NotJudged = "not-judged"
 )
 
 // RootKeyReason is how the built-in policy ends the reason for the key of a
@@ -98,10 +101,12 @@ type Report struct {
 	Items []Item `json:"items"`
 
 	// Compliant and NonCompliant sum up the verdicts, one line per kind of
-	// item, best first; NotCovered lists what the policy has no rule for.
+	// item, best first; NotCovered lists what the policy has no rule for,
+	// and NotJudged what could not be judged (see NotJudged above).
 	Compliant    []string `json:"compliant"`
 	NonCompliant []string `json:"non_compliant"`
 	NotCovered   []string `json:"not_covered"`
+	NotJudged    []string `json:"not_judged"`
 
 	// Notes are the policy's own notes (what "quantum-vulnerable" means),
 	// shown after the notes the scanner made.

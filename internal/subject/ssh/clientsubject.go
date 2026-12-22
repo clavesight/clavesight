@@ -54,9 +54,11 @@ func (ClientSubject) BestFirst() []string { return sshreport.BestFirst() }
 // Judge classifies everything the client offered.
 func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f subject.Findings) {
 	ssh := report.SSH
+	// The client's order decides which method is used.
+	fallback := subject.FallbackInOrder(c, Name, exchanges(ssh.KeyExchange))
 	for i := range ssh.KeyExchange {
 		a := &ssh.KeyExchange[i]
-		verdict := c.ClassifyAs(Name, subject.UseKeyExchange, a.Name, a.Primitives)
+		verdict := fallback.Classify(c, Name, subject.UseKeyExchange, a.Name, a.Primitives)
 		f.Judge(sshreport.PartKeyExchange, a.Name, verdict)
 		f.Note("Key exchange", a.Name, verdict)
 	}

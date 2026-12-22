@@ -224,6 +224,27 @@
       "P-521":           { "classification": "compliant" },
       "ECDHE":           { "classification": "compliant" }
     },
+    "classical-fallback": {
+      "TLS-1.2":         { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "DTLS-1.2":        { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "ECDHE":           { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "DHE":             { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "X25519":          { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "X448":            { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "P-256":           { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "P-384":           { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "P-521":           { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "secp256k1":       { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "brainpoolP256r1": { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "brainpoolP384r1": { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "brainpoolP512r1": { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "FFDH-2048":       { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "FFDH-3072":       { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "FFDH-4096":       { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "FFDH-6144":       { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "FFDH-8192":       { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" },
+      "FFDH-server-chosen": { "classification": "compliant-not-preferred", "reason": "fallback for clients without post-quantum" }
+    },
     "software-signing": {
       "RSA":             { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the publisher can replace the key" },
       "RSA-2048":        { "classification": "non-compliant", "reason": "quantum-vulnerable, and only the publisher can replace the key" },

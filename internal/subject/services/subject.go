@@ -271,7 +271,7 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 			continue
 		}
 		accepted := tlsreport.Report{ProtocolVersions: s.TLS.ProtocolVersions, CipherSuites: s.TLS.CipherSuites}
-		tls.JudgeReport(&accepted, c, findings{title(s), f})
+		tls.JudgeWith(&accepted, tls.FallbackOf(s.TLS.KeyExchange, c), c, findings{title(s), f})
 	}
 }
 
@@ -344,6 +344,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 		d.Note("(no service answered with TLS)")
 	}
 	listFindings(d, "Non-compliant:", v.NonCompliant)
+	listFindings(d, "Could not be judged:", v.NotJudged)
 	listFindings(d, "Not covered by the policy:", v.NotCovered)
 }
 

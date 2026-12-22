@@ -160,6 +160,7 @@ func writeOtherFindings(text *document, report *hostreport.Report, tabled []stri
 	}
 	verdicts := orNotJudged(report.Verdicts)
 	writeList(text, "OTHER NON-COMPLIANT FINDINGS", "Non-compliant items not shown in the sections above.", other(verdicts.NonCompliant))
+	writeList(text, "COULD NOT BE JUDGED", "Items whose verdict depends on something the scan could not find out.", other(verdicts.NotJudged))
 	writeList(text, "NOT COVERED BY POLICY", "Items the policy has no rule for, so they are neither compliant nor non-compliant.", other(verdicts.NotCovered))
 }
 

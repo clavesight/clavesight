@@ -37,6 +37,14 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 	tls := report.TLS
 	classify := func(use, category, name string, primitives []string) judgement.Verdict {
 		verdict := c.ClassifyAs(Name, use, name, primitives)
+		f.Note(category, name, verdict)
+		return verdict
+	}
+	// A client lists its groups in its order of preference, so what is
+	// classical is a fallback if a post-quantum group comes first.
+	fallback := subject.FallbackInOrder(c, Name, exchanges(tls.Groups))
+	classical := func(use, category, name string, primitives []string) judgement.Verdict {
+		verdict := fallback.Classify(c, Name, use, name, primitives)
 		if category == "Protocol version" {
 			verdict = withoutOwnName(verdict, primitives)
 		}
@@ -46,15 +54,15 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 
 	for i := range tls.ProtocolVersions {
 		v := &tls.ProtocolVersions[i]
-		f.Judge(tlsreport.PartVersion, v.Version, classify("", "Protocol version", v.Version, v.Primitives))
+		f.Judge(tlsreport.PartVersion, v.Version, classical("", "Protocol version", v.Version, v.Primitives))
 	}
 	for i := range tls.CipherSuites {
 		s := &tls.CipherSuites[i]
-		f.Judge(tlsreport.PartCipherSuite, s.Name, classify("", "Cipher suite", s.Name, s.Primitives))
+		f.Judge(tlsreport.PartCipherSuite, s.Name, classical("", "Cipher suite", s.Name, SuitePrimitives(s.Primitives)))
 	}
 	for i := range tls.Groups {
 		g := &tls.Groups[i]
-		f.Judge(tlsreport.PartGroup, g.Name, classify(subject.UseKeyExchange, "Key exchange group", g.Name, g.Primitives))
+		f.Judge(tlsreport.PartGroup, g.Name, classical(subject.UseKeyExchange, "Key exchange group", g.Name, g.Primitives))
 	}
 	for i := range tls.SignatureSchemes {
 		s := &tls.SignatureSchemes[i]

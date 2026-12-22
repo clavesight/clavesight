@@ -77,11 +77,12 @@ items: One verdict for each thing judged. This is the data; the lists below say 
 compliant: What the policy accepts, best first. Always empty for a machine.
 non_compliant: What the policy rejects.
 not_covered: What the policy has no rule for.
+not_judged: What could not be judged, because the scan could not find out something that the verdict depends on.
 
 == judgement.Item: The verdict on one thing in the report.
 part: The part of the report it is in.
 item: Which one, by its name, path or fingerprint in the report.
-classification: The verdict. {compliant|compliant-not-preferred|non-compliant|not-covered}
+classification: The verdict. {compliant|compliant-not-preferred|non-compliant|not-covered|not-judged}
 reasons: Why, one entry for each different reason.
 
 == judgement.Reason: One reason for a verdict.

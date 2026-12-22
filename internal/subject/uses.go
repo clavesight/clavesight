@@ -16,6 +16,10 @@ const (
 	UseCertificateAuthorityIntermediate = "certificate-authority-intermediate"
 	UseHybridClassical                  = "hybrid-classical"
 	UseSoftwareSigning                  = "software-signing"
+	// UseClassicalFallback: classical key exchange, and the versions that
+	// have no other, where whoever prefers post-quantum gets it
+	// (fallback.go).
+	UseClassicalFallback = "classical-fallback"
 	// UseStrongMAC and UseWeakMAC: an SSH or IKE cipher whose MAC is
 	// chosen separately (see CipherUse).
 	UseStrongMAC = "strong-mac"

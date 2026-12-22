@@ -3479,7 +3479,8 @@
             "compliant",
             "compliant-not-preferred",
             "non-compliant",
-            "not-covered"
+            "not-covered",
+            "not-judged"
           ],
           "type": "string"
         },
@@ -3592,6 +3593,13 @@
           },
           "type": "array"
         },
+        "not_judged": {
+          "description": "What could not be judged, because the scan could not find out something that the verdict depends on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "notes": {
           "description": "Sentences for you to read that help explain the results.",
           "items": {
@@ -3605,6 +3613,7 @@
         "items",
         "non_compliant",
         "not_covered",
+        "not_judged",
         "notes"
       ],
       "type": "object"

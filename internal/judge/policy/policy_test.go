@@ -907,10 +907,12 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 // per category, while a finding with another reason (a small key) and a lone
 // finding stay on their own, and each group in the report keeps its verdict.
 func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
+	// The server puts a classical group first, so none is only a fallback.
 	report := &tlsreport.Report{KeyExchange: tlsreport.KeyExchangeReport{
+		TLS13GroupsPreference: tlsreport.PreferenceServer,
 		TLS13Groups: []tlsreport.GroupReport{
-			{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}},
 			{Name: "x25519", Primitives: []string{"X25519"}},
+			{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}},
 			{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}},
 			{Name: "ffdhe1024", Primitives: []string{"FFDH-1024"}},
 		},
@@ -921,7 +923,7 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 	class := func(i int) string {
 		return verdicts.Of(tlsreport.PartTLS13Group, report.KeyExchange.TLS13Groups[i].Name).Classification
 	}
-	if class(0) == NonCompliant || class(1) != NonCompliant || class(2) != NonCompliant {
+	if class(1) == NonCompliant || class(0) != NonCompliant || class(2) != NonCompliant {
 		t.Errorf("each group keeps its own verdict: %+v", verdicts.Items)
 	}
 	all := strings.Join(verdicts.NonCompliant, "\n")

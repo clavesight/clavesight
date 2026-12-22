@@ -257,30 +257,31 @@ func notTrustedText(trust judgement.Trust) string {
 //
 // If the scan had problems, "none" may only mean "none found so far", so
 // the reader is pointed at the problems.
-func writeFindings(text *document, compliant []string, nonCompliant []string, notCovered []string, problems []string) {
+func writeFindings(text *document, v *judgement.Report, problems []string) {
 	section(text, "COMPLIANT FINDINGS")
 	switch {
-	case len(compliant) == 0 && len(problems) > 0:
+	case len(v.Compliant) == 0 && len(problems) > 0:
 		note(text, "(none found, but the scan had problems: see PROBLEMS below)")
-	case len(compliant) == 0:
+	case len(v.Compliant) == 0:
 		note(text, "(none)")
 	}
-	for _, finding := range compliant {
+	for _, finding := range v.Compliant {
 		findingBullet(text, compliantLevel(finding), finding)
 	}
 
 	section(text, "NON-COMPLIANT FINDINGS")
 	switch {
-	case len(nonCompliant) == 0 && len(problems) > 0:
+	case len(v.NonCompliant) == 0 && len(problems) > 0:
 		note(text, "(none found, but the scan had problems: see PROBLEMS below)")
-	case len(nonCompliant) == 0:
+	case len(v.NonCompliant) == 0:
 		note(text, "(none)")
 	}
-	for _, finding := range nonCompliant {
+	for _, finding := range v.NonCompliant {
 		findingBullet(text, levelBad, finding)
 	}
-	// Gaps in the policy are only worth a section when there are some.
-	writeList(text, "NOT COVERED BY POLICY", "", notCovered)
+	// What the scan could not find out, and gaps in the policy, are only worth a section when there are some.
+	writeList(text, "COULD NOT BE JUDGED", "", v.NotJudged)
+	writeList(text, "NOT COVERED BY POLICY", "", v.NotCovered)
 }
 
 // readableNotes gives the notes a readable report shows: all of them but

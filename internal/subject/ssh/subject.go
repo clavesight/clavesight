@@ -68,9 +68,13 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 		return verdict
 	}
 
+	// The client's list decides which method is used (RFC 4253, section 7.1),
+	// so a server that has a post-quantum one has done its part.
+	fallback := subject.FallbackIfAny(c, Name, exchanges(ssh.KeyExchange))
 	for i := range ssh.KeyExchange {
 		a := &ssh.KeyExchange[i]
-		verdict := classify(subject.UseKeyExchange, "Key exchange", a.Name, a.Primitives)
+		verdict := fallback.Classify(c, Name, subject.UseKeyExchange, a.Name, a.Primitives)
+		f.Note("Key exchange", a.Name, verdict)
 		f.Judge(sshreport.PartKeyExchange, a.Name, verdict)
 	}
 	for i := range ssh.HostKeyAlgorithms {
@@ -93,6 +97,16 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 			f.Judge(sshreport.PartHostCAKey, cert.SigningKeySHA256, verdict)
 		}
 	}
+}
+
+// exchanges is a list of key exchange methods as subject.Fallback's functions
+// take it.
+func exchanges(methods []sshreport.AlgorithmReport) []subject.Exchange {
+	list := make([]subject.Exchange, 0, len(methods))
+	for _, method := range methods {
+		list = append(list, subject.Exchange{Name: method.Name, Primitives: method.Primitives})
+	}
+	return list
 }
 
 // JudgeSymmetric classifies the ciphers and MACs of an SSH server or

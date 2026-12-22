@@ -148,13 +148,14 @@ func (s Subject) Draw(report *netreport.Server, v *judgement.Report, all subject
 
 	// The VNC and TLS findings, notes and problems together. The notes of
 	// each part come with the policy's own for it.
-	merged := &judgement.Report{Compliant: v.Compliant, NonCompliant: v.NonCompliant, NotCovered: v.NotCovered}
+	merged := &judgement.Report{Compliant: v.Compliant, NonCompliant: v.NonCompliant, NotCovered: v.NotCovered, NotJudged: v.NotJudged}
 	notes := append(append([]string{}, vnc.Notes...), v.Notes...)
 	problems := vnc.Problems
 	if tlsReport != nil {
 		merged.Compliant = append(append([]string{}, v.Compliant...), tlsVerdicts.Compliant...)
 		merged.NonCompliant = append(append([]string{}, v.NonCompliant...), tlsVerdicts.NonCompliant...)
 		merged.NotCovered = append(append([]string{}, v.NotCovered...), tlsVerdicts.NotCovered...)
+		merged.NotJudged = append(append([]string{}, v.NotJudged...), tlsVerdicts.NotJudged...)
 		notes = append(append(notes, tlsReport.Notes...), tlsVerdicts.Notes...)
 		problems = append(append([]string{}, problems...), tlsReport.Problems...)
 	}

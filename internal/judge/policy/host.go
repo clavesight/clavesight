@@ -25,6 +25,7 @@ type hostFindings struct {
 
 	nonCompliant itemList
 	notCovered   itemList
+	notJudged    itemList
 	trust        judgement.Trust
 	quantum      bool // a verdict gave QuantumReason
 }
@@ -70,6 +71,8 @@ func (f *hostFindings) noteAbout(item, problem string, verdict Verdict) {
 		f.nonCompliant.add(item, problem, verdict)
 	case NotCovered:
 		f.notCovered.add(item, problem, verdict)
+	case NotJudged:
+		f.notJudged.add(item, problem, verdict)
 	}
 }
 
@@ -179,6 +182,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 // finish fills in the judgement's summary lists and notes, and returns it.
 func (f *hostFindings) finish() *judgement.Report {
 	f.judged.NonCompliant, f.judged.NotCovered = f.nonCompliant.lines(), f.notCovered.lines()
+	f.judged.NotJudged = f.notJudged.lines()
 	if f.quantum {
 		f.judged.Notes = []string{quantumNote(f.trust)}
 	}
@@ -190,7 +194,7 @@ func (f *hostFindings) finish() *judgement.Report {
 func (f *hostFindings) subject(name string, judge func(subject.HostFindings)) {
 	own := &hostFindings{trust: f.trust, judged: &judgement.Report{}}
 	judge(hostSubjectFindings{f, own})
-	if len(own.judged.Items) > 0 || len(own.nonCompliant.items) > 0 || len(own.notCovered.items) > 0 {
+	if len(own.judged.Items) > 0 || len(own.nonCompliant.items) > 0 || len(own.notCovered.items) > 0 || len(own.notJudged.items) > 0 {
 		f.judged.Subjects[name] = own.finish()
 	}
 }

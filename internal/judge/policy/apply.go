@@ -31,6 +31,7 @@ type findings struct {
 	notPreferred []finding
 	nonCompliant []finding
 	notCovered   []string
+	notJudged    []finding
 	trust        judgement.Trust
 	quantum      bool // a verdict gave QuantumReason, so the report needs QuantumNote
 
@@ -98,6 +99,11 @@ const QuantumReason = "quantum-vulnerable"
 // CRYPTOGRAPHY FOUND table gives each one's detail in its WHY column.
 const NoPostQuantumReason = "no post-quantum key exchange"
 
+// FallbackReason is the reason the built-in policy gives for classical key
+// exchange that is only a fallback (UseClassicalFallback), and the reason
+// given for a group of findings with it. A test checks that the two agree.
+const FallbackReason = "fallback for clients without post-quantum"
+
 // QuantumNote explains QuantumReason, in the notes of a report that has it.
 // QuantumMeaning is the part of it that never changes (see quantumNote).
 const (
@@ -149,6 +155,8 @@ func (f *findings) note(category string, name string, verdict Verdict) {
 		f.nonCompliant = addFinding(f.nonCompliant, item)
 	case NotCovered:
 		f.notCovered = appendOnce(f.notCovered, line)
+	case NotJudged:
+		f.notJudged = addFinding(f.notJudged, item)
 	}
 }
 
@@ -305,7 +313,7 @@ func pluralCategory(category string) string {
 func groupReason(verdict Verdict) string {
 	parts := []string{}
 	for _, reason := range verdict.Reasons {
-		if reason.Text == QuantumReason || strings.HasPrefix(reason.Text, judgement.NotTrustedReason) {
+		if reason.Text == QuantumReason || reason.Text == FallbackReason || strings.HasPrefix(reason.Text, judgement.NotTrustedReason) {
 			parts = append(parts, reason.Text) // true of every member, whatever its primitives
 		} else {
 			parts = append(parts, reason.String())
@@ -334,6 +342,7 @@ func (f *findings) finish() *judgement.Report {
 	f.judged.Compliant = orEmpty(f.compliantLines())
 	f.judged.NonCompliant = orEmpty(f.nonCompliantLines())
 	f.judged.NotCovered = orEmpty(f.notCovered)
+	f.judged.NotJudged = orEmpty(groupedLines(f.bestFirst(f.notJudged)))
 	if f.quantum {
 		f.judged.Notes = []string{quantumNote(f.trust)}
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/report/windowsreport"
 	"github.com/clavesight/clavesight/internal/subject"
+	tlssubject "github.com/clavesight/clavesight/internal/subject/tls"
 )
 
 // Name is the subject's name.
@@ -103,23 +104,32 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 	if s == nil {
 		return
 	}
+	// Windows' own order of the groups decides, for what is switched on.
+	enabled := []subject.Exchange{}
+	for _, group := range s.Groups {
+		if group.Status == windowsreport.StatusEnabled {
+			enabled = append(enabled, subject.Exchange{Name: group.Name, Primitives: group.Primitives})
+		}
+	}
+	fallback := subject.FallbackInOrder(c, subject.ProtocolTLS, enabled)
 	for i := range s.Protocols {
 		version := &s.Protocols[i]
-		judgeEntry(c, f, "", windowsreport.PartSChannelProtocol, windowsreport.ProtocolSideItem(version.Name, version.Side), version, "allows "+version.Name+" ("+version.Side+")")
+		judgeEntry(c, f, fallback, "", windowsreport.PartSChannelProtocol, windowsreport.ProtocolSideItem(version.Name, version.Side), version, "allows "+version.Name+" ("+version.Side+")")
 	}
 	lists := []struct {
-		use     string // see Classifier.ClassifyAs
-		what    string
-		part    string
-		entries []windowsreport.SChannelEntry
+		fallback subject.Fallback // whether what is classical is a fallback
+		use      string           // see Classifier.ClassifyAs
+		what     string
+		part     string
+		entries  []windowsreport.SChannelEntry
 	}{
-		{"", "allows cipher suite ", windowsreport.PartSChannelSuite, s.CipherSuites},
-		{subject.UseKeyExchange, "allows group ", windowsreport.PartSChannelGroup, s.Groups},
-		{subject.UseEndEntity, "allows signature scheme ", windowsreport.PartSChannelScheme, s.SignatureSchemes},
+		{fallback, "", "allows cipher suite ", windowsreport.PartSChannelSuite, s.CipherSuites},
+		{fallback, subject.UseKeyExchange, "allows group ", windowsreport.PartSChannelGroup, s.Groups},
+		{subject.NotFallback, subject.UseEndEntity, "allows signature scheme ", windowsreport.PartSChannelScheme, s.SignatureSchemes},
 	}
 	for _, list := range lists {
 		for i := range list.entries {
-			judgeEntry(c, f, list.use, list.part, list.entries[i].Name, &list.entries[i], list.what+list.entries[i].Name)
+			judgeEntry(c, f, list.fallback, list.use, list.part, list.entries[i].Name, &list.entries[i], list.what+list.entries[i].Name)
 		}
 	}
 	for i := range s.KeySizes {
@@ -136,11 +146,15 @@ func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.
 // judgeEntry classifies one SChannel entry that can be used: enabled, or
 // used when an application asks for it (which the finding says). Disabled
 // and unsupported entries are not classified.
-func judgeEntry(c subject.Classifier, f subject.HostFindings, use, part, item string, e *windowsreport.SChannelEntry, what string) {
+func judgeEntry(c subject.Classifier, f subject.HostFindings, fallback subject.Fallback, use, part, item string, e *windowsreport.SChannelEntry, what string) {
 	if e.Status != windowsreport.StatusEnabled && e.Status != windowsreport.StatusOnRequest {
 		return
 	}
-	verdict := c.ClassifyAs(subject.ProtocolTLS, use, e.Name, e.Primitives)
+	primitives := e.Primitives
+	if part == windowsreport.PartSChannelSuite {
+		primitives = tlssubject.SuitePrimitives(primitives)
+	}
+	verdict := fallback.Classify(c, subject.ProtocolTLS, use, e.Name, primitives)
 	f.Judge(part, item, verdict)
 	if e.Status == windowsreport.StatusOnRequest {
 		what += " (" + e.Status + ")"

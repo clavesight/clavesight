@@ -13,6 +13,7 @@ package servicesettings
 
 import (
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -133,8 +134,14 @@ func (Subject) Shown() subject.Shown { return subject.Shown{Starts: []string{tit
 // lists are shown but not judged.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for _, s := range report.ServiceSettings {
-		for _, version := range versionsNamed(s) {
-			verdict := c.ClassifyAs(subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
+		// TLS 1.2 is a fallback only beside TLS 1.3, which alone has
+		// post-quantum key exchange, and only if the software has it.
+		versions, fallback := versionsNamed(s), subject.NotFallback
+		if slices.Contains(versions, "TLS 1.3") {
+			fallback = subject.MachineTLSFallback(report)
+		}
+		for _, version := range versions {
+			verdict := fallback.Classify(c, subject.ProtocolTLS, "", version, []string{strings.Replace(version, " ", "-", 1)})
 			f.Judge(partVersion, version, verdict)
 			if !s.LocalOnly {
 				f.NoteAbout(titleStart+s.Service+" at "+Where(s), "Protocol version "+version, verdict)

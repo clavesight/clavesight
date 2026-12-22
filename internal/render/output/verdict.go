@@ -66,7 +66,7 @@ func classLevel(classification string) string {
 		return levelFair
 	case policy.NonCompliant:
 		return levelBad
-	case policy.NotCovered:
+	case policy.NotCovered, policy.NotJudged:
 		return levelUnknown
 	}
 	return ""
@@ -87,6 +87,8 @@ func readableClass(classification string) string {
 		return "compliant"
 	case policy.NotCovered:
 		return "not covered"
+	case policy.NotJudged:
+		return "not judged"
 	}
 	return classification
 }
@@ -166,7 +168,7 @@ func clientVerdicts(report *netreport.Client) *judgement.Verdicts {
 // with the report's problems.
 func writeVerdictFindings(text *document, v *judgement.Report, problems []string) {
 	v = orNotJudged(v)
-	writeFindings(text, v.Compliant, v.NonCompliant, v.NotCovered, problems)
+	writeFindings(text, v, problems)
 }
 
 // notesWith gives a report's notes: the scanner's, then the policy's own.

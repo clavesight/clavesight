@@ -42,6 +42,7 @@ const (
 	NotPreferred = judgement.NotPreferred
 	NonCompliant = judgement.NonCompliant
 	NotCovered   = judgement.NotCovered
+	NotJudged    = judgement.NotJudged
 )
 
 // Protocol names used in the "algorithms" part of a policy file. The
@@ -92,6 +93,14 @@ const (
 	// KEM (see catalogue.IsKEM); the general rules for such a primitive
 	// are in force everywhere else, so a plain X25519 still fails.
 	UseHybridClassical = subject.UseHybridClassical
+	// UseClassicalFallback: classical key exchange (a group, or a cipher
+	// suite's ECDHE or DHE), and TLS 1.2, of a server or client that also has
+	// post-quantum key exchange, where whoever prefers that gets it. Only
+	// those without it are given the classical one. The same things are
+	// judged by the general rules when that is not so (see package subject,
+	// Fallback, which decides). A policy file refuses fallback by making
+	// these rules non-compliant.
+	UseClassicalFallback = subject.UseClassicalFallback
 	// UseSoftwareSigning: a key the machine trusts to sign the software
 	// it installs or starts: package-signing keys (apt, rpm) and Secure
 	// Boot's keys. Like a root's key, only its publisher (the
@@ -118,14 +127,24 @@ const (
 // file.
 var policyUses = []string{UseKeyExchange, UseEndEntity, UseCertificateAuthority,
 	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate, UseHybridClassical, UseSoftwareSigning,
-	UseStrongMAC, UseWeakMAC}
+	UseStrongMAC, UseWeakMAC, UseClassicalFallback}
 
 // useParent gives the more general use whose rules apply when a specific
 // use has no rule for a primitive.
 var useParent = map[string]string{
 	UseCertificateAuthorityRoot:         UseCertificateAuthority,
 	UseCertificateAuthorityIntermediate: UseCertificateAuthority,
+	UseClassicalFallback:                UseKeyExchange,
 }
+
+// yieldingUses are the uses whose built-in rules give way to a more general
+// rule in a file that extends the built-in policy: a file that says "P-256"
+// is non-compliant means everywhere, and must not be undone by a built-in rule
+// that accepts P-256 as a fallback. The other uses are about how two parts
+// work together (a hybrid, a cipher and its MAC), which a rule about one part
+// says nothing of.
+var yieldingUses = []string{UseClassicalFallback, UseEndEntity, UseCertificateAuthority,
+	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate}
 
 // policyProtocols lists the protocol names allowed in the "algorithms"
 // part of a policy file.
@@ -510,11 +529,30 @@ func (p *Policy) with(changes *Policy) *Policy {
 				result.Uses[use] = map[string]Rule{}
 			}
 			for name, rule := range primitives {
+				if source == p && changes.overrules(use, name) {
+					continue
+				}
 				result.Uses[use][name] = rule
 			}
 		}
 	}
 	return result
+}
+
+// overrules says whether a file that extends the built-in policy has a more
+// general rule for a primitive, which replaces the built-in rule for one use
+// (yieldingUses).
+func (changes *Policy) overrules(use, primitive string) bool {
+	if !slices.Contains(yieldingUses, use) {
+		return false
+	}
+	for parent := useParent[use]; parent != ""; parent = useParent[parent] {
+		if _, found := changes.Uses[parent][primitive]; found {
+			return true
+		}
+	}
+	_, found := changes.Primitives[primitive]
+	return found
 }
 
 // Classify classifies one algorithm, given the protocol, the algorithm's
@@ -544,7 +582,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// In a hybrid key exchange, the classical primitives are judged as the
 	// classical half of a hybrid (see UseHybridClassical).
 	hybrid := false
-	if use == UseKeyExchange {
+	if use == UseKeyExchange || use == UseClassicalFallback {
 		for _, primitive := range primitives {
 			if catalogue.IsKEM(primitive) && !p.distrusts(primitive) {
 				hybrid = true

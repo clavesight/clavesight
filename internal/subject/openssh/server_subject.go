@@ -98,9 +98,11 @@ func (Server) Judge(report *hostreport.Report, c subject.Classifier, f subject.H
 		}
 	}
 	for _, server := range report.SSHServers {
+		// The client's order decides, not the server's.
+		fallback := subject.FallbackIfAny(c, subject.ProtocolSSH, subject.SettingExchanges(server.KeyExchange))
 		for i := range server.KeyExchange {
 			algorithm := &server.KeyExchange[i]
-			verdict := c.ClassifyAs(subject.ProtocolSSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+			verdict := fallback.Classify(c, subject.ProtocolSSH, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
 			f.Judge(opensshreport.PartSSHDKex, algorithm.Name, verdict)
 			f.Note(server.KexSetIn+" allows SSH server key exchange", algorithm.Name, verdict)
 		}
