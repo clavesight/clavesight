@@ -26,7 +26,12 @@ func TestFind(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the library folders in this test are Linux ones; a Windows build searches its own")
 	}
-	root := t.TempDir()
+	// The real folder: on a Mac the temporary one is reached through a link,
+	// and what is found is named by where it really is.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	lib := filepath.Join(root, "usr/lib64")
 	fakeLibrary(t, filepath.Join(lib, "libcrypto.so.3.5.9"),
 		`OpenSSL 3.5.9 29 Sep 2026 OPENSSLDIR: "/etc/pki/tls" MODULESDIR: "/usr/lib64/ossl-modules"`)
