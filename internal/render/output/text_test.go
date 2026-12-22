@@ -70,7 +70,7 @@ func TestWriteTextTLS(t *testing.T) {
 		},
 	}
 	verdicts := judged(
-		[4]string{tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(2048), "acceptable", ""},
+		[4]string{tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(2048), "compliant-not-preferred", ""},
 		[4]string{tlsreport.PartEndEntityKey, "ab12", "non-compliant", "P-256: moving away from P-256"})
 	verdicts.NonCompliant = []string{"Certificate key: ECDSA P-256 (moving away from P-256)"}
 	verdicts.NotCovered = []string{"Cipher suite: TLS_MYSTERY"}
@@ -89,7 +89,7 @@ func TestWriteTextTLS(t *testing.T) {
 		"TLS 1.0  no",
 		"X25519MLKEM768",
 		"TLS 1.2 and older: DHE prime sizes",
-		"2048 bits  acceptable",
+		"2048 bits  compliant (not preferred)",
 		"Policy:     Test policy, version 1 (built-in)",
 		"NON-COMPLIANT FINDINGS\n----------------------\n  Everything the policy classifies as non-compliant, with the reason.\n  * Certificate key: ECDSA P-256",
 		"NOT COVERED BY POLICY\n---------------------\n  Items the policy has no rule for, so they are neither compliant nor non-compliant.\n  * Cipher suite: TLS_MYSTERY",
@@ -167,7 +167,7 @@ func TestWriteTextOracle(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"Harvest now, decrypt later:  exposed (Oracle Net has no post-quantum key exchange)",
+		"Key exchange:  No PQ (Oracle Net has no post-quantum key exchange)",
 		"ORACLE NET LISTENER",
 		"Listener found:    yes",
 		"Listener version:  19.0.0.0.0",
@@ -206,7 +206,7 @@ func TestWriteTextPPTP(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"Harvest now, decrypt later:  exposed (PPTP has no post-quantum key exchange)",
+		"Key exchange:  No PQ (PPTP has no post-quantum key exchange)",
 		"PPTP VPN SERVER",
 		"Server found:       yes",
 		"Vendor:             Linux",
@@ -269,7 +269,7 @@ func TestWriteTextIKE(t *testing.T) {
 		},
 	}
 	verdicts := judged(
-		[4]string{ikereport.PartEncryption, "AES-GCM-16 (256-bit key)", "recommended", ""},
+		[4]string{ikereport.PartEncryption, "AES-GCM-16 (256-bit key)", "compliant", ""},
 		[4]string{ikereport.PartEncryption, "3DES", "non-compliant", "64-bit block size; deprecated"})
 	verdicts.NonCompliant = []string{"Encryption: 3DES (64-bit block size; deprecated)"}
 	report.Verdicts = &judgement.Verdicts{Subjects: map[string]*judgement.Report{"ike": verdicts}}
@@ -357,7 +357,9 @@ func TestWriteTextQUIC(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"partly protected (TLS protected, QUIC exposed)",
+		"Key exchange:  PQ only (X25519MLKEM768)",
+		"HTTP/3:        Key exchange not ready (a service of its own: see the QUIC report below)",
+		"Key exchange:  No PQ (no post-quantum key exchange)",
 		`advertised (h3=":443"; ma=86400): scanned: see the QUIC report`,
 		"QUIC (HTTP/3): WWW.EXAMPLE.TEST UDP PORT 443",
 		"advertised by the HTTPS server on www.example.test port 443 (Alt-Svc)",
@@ -377,10 +379,10 @@ func TestWriteHostText(t *testing.T) {
 			Package: &softwarereport.Package{Manager: "rpm", Name: "openssl-libs", Version: "3.5.9-1.el9_9"},
 		}},
 		Verdicts: judged(
-			[4]string{softwarereport.PartLibrary, "/usr/lib64/libcrypto.so.3", "recommended"},
-			[4]string{cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", "acceptable", "TLS-1.2: TLS 1.3 is preferred"},
+			[4]string{softwarereport.PartLibrary, "/usr/lib64/libcrypto.so.3", "compliant"},
+			[4]string{cryptopolicyreport.PartPolicyTLSVersion, "TLS 1.2", "compliant-not-preferred", "TLS-1.2: TLS 1.3 is preferred"},
 			[4]string{cryptopolicyreport.PartPolicyTLSScheme, "rsa_pkcs1_sha1 (legacy)", "non-compliant", "SHA-1"},
-			[4]string{trustreport.PartTrustedRoot, "fine", "recommended"},
+			[4]string{trustreport.PartTrustedRoot, "fine", "compliant"},
 			[4]string{trustreport.PartTrustedRoot, "p256", "non-compliant", "P-256 CA"},
 			[4]string{trustreport.PartTrustedRoot, "public1", "non-compliant", "ECDSA: " + judgement.RootKeyReason},
 			[4]string{trustreport.PartTrustedRoot, "public2", "non-compliant", "RSA: " + judgement.RootKeyReason}),
@@ -408,9 +410,9 @@ func TestWriteHostText(t *testing.T) {
 	}
 	for _, want := range []string{"CLAVESIGHT HOST REPORT", "web01", "0123456789abcdef (from system)",
 		"Red Hat Enterprise Linux 9.9 (Plow) (rhel)", "10.0.0.5, 2001:db8::5", "Administrator:", "no",
-		"TLS\n---", "SOFTWARE", "OpenSSL 3.5.9", "recommended",
+		"TLS\n---", "SOFTWARE", "OpenSSL 3.5.9", "compliant",
 		"FIPS mode:", "Packages from:",
-		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with `update-crypto-policies`)", "TLS 1.2", "acceptable (TLS-1.2: TLS 1.3 is preferred)", "Not set by the policy: OpenSSL's own default groups apply.",
+		"CRYPTO POLICY", "Policy:     DEFAULT:PQ (set with `update-crypto-policies`)", "TLS 1.2", "compliant (TLS-1.2: TLS 1.3 is preferred)", "Not set by the policy: OpenSSL's own default groups apply.",
 		"rsa_pkcs1_sha1 (legacy)", "non-compliant (SHA-1)",
 		"\n  OPENSSL CONFIGURATION\n    The settings file OpenSSL reads, which can change what programs using OpenSSL offer.\n\n    /etc/pki/tls/openssl.cnf\n", "Uses the crypto policy:", "Providers switched on:", "default",
 		"TRUST STORES", "STORE", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "system", "IDENTICAL COPIES", "/etc/pki/tls/cert.pem", "2 expired",
@@ -450,9 +452,9 @@ func TestHostReportLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := out.String()
-	order := []string{"Policy:", "Harvest now, decrypt later:  partly protected (TLS ready, SSH not ready, VPN none found)",
-		"Certificates:                not post-quantum",
-		"Overall:                     not yet",
+	order := []string{"Policy:", "Key exchange:  PQ in some software (TLS ready, SSH not ready, VPN none found)",
+		"Certificates:  Classical",
+		"Overall:       Key exchange not ready",
 		"PROBLEMS\n--------\n  What the scan could not do, so the report may be incomplete there.\n  (none)"}
 	last := -1
 	for _, want := range order {
@@ -562,24 +564,24 @@ func TestHostCryptographyFound(t *testing.T) {
 				PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}}}}},
 		DiskSearch: &hostreport.DiskSearch{},
 		Problems:   []string{}}
-	recommended := func(part, item string) [4]string { return [4]string{part, item, "recommended"} }
+	compliant := func(part, item string) [4]string { return [4]string{part, item, "compliant"} }
 	report.Verdicts = judged(
-		recommended(softwarereport.PartLibrary, "/usr/lib/libcrypto.so.3"),
-		recommended(softwarereport.PartLibrary, "/usr/lib/libgcrypt.so.20"),
-		recommended(javareport.PartJavaLibrary, javareport.LibraryItem(report.JavaLibraries[0])),
-		recommended(javareport.PartJavaLibrary, javareport.LibraryItem(report.JavaLibraries[2])),
-		[4]string{trustreport.PartTrustedRoot, "ours", "acceptable"})
+		compliant(softwarereport.PartLibrary, "/usr/lib/libcrypto.so.3"),
+		compliant(softwarereport.PartLibrary, "/usr/lib/libgcrypt.so.20"),
+		compliant(javareport.PartJavaLibrary, javareport.LibraryItem(report.JavaLibraries[0])),
+		compliant(javareport.PartJavaLibrary, javareport.LibraryItem(report.JavaLibraries[2])),
+		[4]string{trustreport.PartTrustedRoot, "ours", "compliant-not-preferred"})
 	var out strings.Builder
 	if err := WriteHostText(list.All(), &out, report); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
 	order := []string{"Policy:", "Overall:", "WHAT WAS SEARCHED", "Searched:", "TLS\n---", "SOFTWARE", "NAME", "POST-QUANTUM", "IN USE BY",
-		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "recommended", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
+		"OpenSSL 3.5.9", "Bouncy Castle TLS 1.87 (bctls)", "compliant", "/opt/app/shop.war!WEB-INF/lib/bctls.jar", "Java 17.0.19",
 		"Locally added root certificates:", "CN=Our Root", "/usr/local/share/ca-certificates", "/etc/ssl/certs/ca-certificates.crt",
-		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.\n", "NAME", "WHAT IT IS",
-		"Libgcrypt 1.11.0", "can do: ML-KEM", "recommended",
-		"Bouncy Castle 1.80 (bcprov)", "the algorithms", "recommended", "/usr/share/java/bcprov-1.80.jar",
+		"OTHER CRYPTOGRAPHY LIBRARIES\n----------------------------\n  Not used for TLS or SSH, therefore not part of the \"Key exchange\" answer.\n", "NAME", "WHAT IT IS",
+		"Libgcrypt 1.11.0", "can do: ML-KEM", "compliant",
+		"Bouncy Castle 1.80 (bcprov)", "the algorithms", "compliant", "/usr/share/java/bcprov-1.80.jar",
 		"Bouncy Castle 1.80 (bcpkix)", "certificates and signed messages, with bcprov's algorithms", "not assessed",
 		"PROBLEMS"}
 	last := -1
@@ -655,7 +657,7 @@ func TestHostTrustStoresOneRowPerRoot(t *testing.T) {
 	ours := trustreport.Root{Subject: "CN=Our Root", SHA256Fingerprint: "ab12", Source: trustreport.SourceAddedLocally,
 		AddedFrom: "/usr/local/share/ca-certificates", PublicKey: certinfo.PublicKeyReport{Algorithm: "RSA", Bits: 4096}}
 	report := &hostreport.Report{Mode: "host", Machine: hostreport.Machine{OS: "linux"}, Problems: []string{},
-		Verdicts: judged([4]string{trustreport.PartTrustedRoot, "ab12", "acceptable", "RSA, RSA-4096: no post-quantum root CA exists yet"}),
+		Verdicts: judged([4]string{trustreport.PartTrustedRoot, "ab12", "compliant-not-preferred", "RSA, RSA-4096: no post-quantum root CA exists yet"}),
 		TrustStores: []trustreport.Store{
 			{Kind: "system", Path: "/etc/ssl/certs/ca-certificates.crt", AddedLocally: 1, Roots: []trustreport.Root{ours},
 				AlsoAt: []string{"/usr/lib/ssl/cert.pem", "/opt/app/ca.pem"}, Links: []string{"/usr/lib/ssl/cert.pem"}},
@@ -671,7 +673,7 @@ func TestHostTrustStoresOneRowPerRoot(t *testing.T) {
 		t.Errorf("the root should be one row:\n%s", text)
 	}
 	for _, want := range []string{"/etc/ssl/certs/ca-certificates.crt, /etc/ssl/certs/java/cacerts", "1 (1 added locally)",
-		"RSA 4096 bits", "acceptable  ", "LINKED FROM", "IDENTICAL COPIES", "/usr/lib/ssl/cert.pem  /opt/app/ca.pem",
+		"RSA 4096 bits", "compliant (not preferred)  ", "LINKED FROM", "IDENTICAL COPIES", "/usr/lib/ssl/cert.pem  /opt/app/ca.pem",
 		"Java cacerts (note 1)", "application CA bundle (note 2)", "application CA bundle (note 1)",
 		"Note 1: Java's own list.", "Note 2: Found by the disk search."} {
 		if !strings.Contains(text, want) {
@@ -740,7 +742,7 @@ func TestHostJavaTables(t *testing.T) {
 		Verdicts: judged(
 			[4]string{javareport.PartJava, "/usr/lib/jvm/java-11", "non-compliant", "Java-9-to-23: no post-quantum key exchange"},
 			[4]string{javareport.PartJavaCheck, settingreport.CheckItem("/usr/lib/jvm/java-11", "RSA key exchange"), "non-compliant"},
-			[4]string{javareport.PartJava, "/usr/lib/jvm/java-27", "recommended"}),
+			[4]string{javareport.PartJava, "/usr/lib/jvm/java-27", "compliant"}),
 		PQReadiness: &hostreport.PQReadiness{Parts: []hostreport.PQPart{
 			{Protocol: "TLS", What: "Java 11.0.20", Path: "/usr/lib/jvm/java-11", PostQuantum: hostreport.ReadyNo, Why: "X25519MLKEM768 is not in this Java's TLS code"},
 			{Protocol: "TLS", What: "Java 27.0.1", Path: "/usr/lib/jvm/java-27", PostQuantum: hostreport.ReadyYes, Why: "TLS offers ML-KEM"}}}}
@@ -751,7 +753,7 @@ func TestHostJavaTables(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{"JAVA          POST-QUANTUM                                               COMPLIANCE",
 		"Java 11.0.20  not ready (X25519MLKEM768 is not in this Java's TLS code)  non-compliant; also allows: RSA key exchange  /usr/lib/jvm/java-11",
-		"Java 27.0.1   ready (TLS offers ML-KEM)", "recommended", "SUN, SunEC", "TRUST STORE"} {
+		"Java 27.0.1   ready (TLS offers ML-KEM)", "compliant", "SUN, SunEC", "TRUST STORE"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
@@ -781,7 +783,8 @@ func TestHostJavaTables(t *testing.T) {
 // TestPolicyOrder checks the order within one answer: the policy's best
 // verdict first, "not assessed" last.
 func TestPolicyOrder(t *testing.T) {
-	cells := []string{"not assessed", "non-compliant (end of life)", "unclassified", "acceptable", "recommended", "non-compliant; also allows: SHA-1"}
+	cells := []string{notAssessed(""), classText(policy.NonCompliant, "end of life"), classText(policy.NotCovered, ""),
+		classText(policy.NotPreferred, "a reason"), classText(policy.Compliant, ""), classText(policy.NonCompliant, "") + "; also allows: SHA-1"}
 	for i, want := range []int{4, 2, 3, 1, 0, 2} {
 		if got := policyOrder(cells[i]); got != want {
 			t.Errorf("%q: got %d, want %d", cells[i], got, want)
@@ -877,7 +880,7 @@ func TestWriteTextVNC(t *testing.T) {
 			Problems: []string{},
 		},
 	}
-	tlsVerdicts := judged([4]string{tlsreport.PartTLS13Group, "X25519MLKEM768", "recommended", ""})
+	tlsVerdicts := judged([4]string{tlsreport.PartTLS13Group, "X25519MLKEM768", "compliant", ""})
 	tlsVerdicts.NonCompliant = []string{"Certificate key: RSA 2048 bits (RSA: quantum-vulnerable)"}
 	vncVerdicts := judged([4]string{vncreport.PartSecurityType, "VNC password", "non-compliant", "VNC-no-encryption: the session is not encrypted"})
 	vncVerdicts.NonCompliant = []string{"Security type: VNC password (the session is not encrypted)"}
@@ -889,8 +892,8 @@ func TestWriteTextVNC(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"VNC protocol version:  RFB 3.8",
-		// The password type is a classical way in, so only partly protected.
-		"Harvest now, decrypt later:  partly protected (offers X25519MLKEM768; still accepts older key exchange)",
+		// The password type is a classical way in, so not "PQ only".
+		"Key exchange:  PQ with fallback (X25519MLKEM768; also accepts classical key exchange)",
 		"* Security type: VNC password",
 		"* Certificate key: RSA 2048 bits",
 		"SECURITY TYPES",
@@ -900,7 +903,7 @@ func TestWriteTextVNC(t *testing.T) {
 			t.Errorf("output is missing %q\n--- output ---\n%s", want, text)
 		}
 	}
-	if strings.Count(text, "Harvest now, decrypt later:") != 1 || strings.Count(text, "NON-COMPLIANT FINDINGS") != 1 {
+	if strings.Count(text, "Key exchange:") != 1 || strings.Count(text, "NON-COMPLIANT FINDINGS") != 1 {
 		t.Errorf("expected one set of summary lines and findings:\n%s", text)
 	}
 	if strings.Contains(text, "VNC NOTES") || strings.Contains(text, "VNC PROBLEMS") || strings.Contains(text, "VNC: ") {

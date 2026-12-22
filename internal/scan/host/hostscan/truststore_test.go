@@ -95,7 +95,7 @@ func TestTrustStoresRHEL(t *testing.T) {
 	// A policy that also refuses P-256 roots (the built-in one accepts every
 	// root of a sound size).
 	policyFile := filepath.Join(t.TempDir(), "no-p256-roots.json")
-	write(t, policyFile, `{"name": "no P-256 roots", "extends_default": true, "uses": {"certificate-authority-root": {
+	write(t, policyFile, `{"name": "no P-256 roots", "extends": "strict", "uses": {"certificate-authority-root": {
 		"P-256": {"classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out"}}}}`)
 	noP256CA, err := policy.Load(policyFile, list.All())
 	if err != nil {

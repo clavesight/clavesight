@@ -28,8 +28,59 @@ func BestFirst() []string { return tlsreport.BestFirst() }
 // JudgeReport classifies everything in a TLS report: c classifies, f
 // records. It never changes the report.
 func JudgeReport(report *tlsreport.Report, c subject.Classifier, f subject.ServerFindings) {
+	JudgeWith(report, FallbackOf(report.KeyExchange, c), c, f)
+}
+
+// FallbackOf says whether the classical key exchange a server accepts, and
+// TLS 1.2, are only a fallback (see subject.Fallback). In TLS 1.3 the server
+// chooses the group, either by its own order or by the client's.
+func FallbackOf(kex tlsreport.KeyExchangeReport, c subject.Classifier) subject.Fallback {
+	groups := exchanges(kex.TLS13Groups)
+	switch any := subject.FallbackIfAny(c, Name, groups); {
+	case any == subject.NotFallback:
+		return any // no post-quantum group at all
+	case kex.TLS13GroupsPreference == tlsreport.PreferenceClient:
+		return any
+	case kex.TLS13GroupsPreference == tlsreport.PreferenceServer:
+		return subject.FallbackInOrder(c, Name, groups)
+	case !slices.ContainsFunc(kex.TLS13Groups, func(g tlsreport.GroupReport) bool { return !g.IsPostQuantum() }):
+		return any // only post-quantum groups, so any order gives one
+	}
+	return subject.FallbackUnknown
+}
+
+// exchanges is a list of groups as subject.Fallback's functions take it.
+func exchanges(groups []tlsreport.GroupReport) []subject.Exchange {
+	list := make([]subject.Exchange, 0, len(groups))
+	for _, group := range groups {
+		list = append(list, subject.Exchange{Name: group.Name, Primitives: group.Primitives})
+	}
+	return list
+}
+
+// SuitePrimitives are the primitives a cipher suite is judged by: all but the
+// kind of key that signs its handshake (RSA or ECDSA). That key is the one in
+// the certificate, and is judged once, there. With RSA key transport the RSA
+// key does the key exchange itself, so it stays. A DSA key, or no
+// authentication at all, is a weakness of the suite whatever the certificate.
+func SuitePrimitives(primitives []string) []string {
+	if slices.Contains(primitives, "RSA-key-transport") {
+		return primitives
+	}
+	return slices.DeleteFunc(slices.Clone(primitives), func(p string) bool { return p == "RSA" || p == "ECDSA" })
+}
+
+// JudgeWith is JudgeReport for a report whose groups are kept elsewhere, so
+// that the caller says whether classical key exchange is a fallback.
+func JudgeWith(report *tlsreport.Report, fallback subject.Fallback, c subject.Classifier, f subject.ServerFindings) {
 	classify := func(use, category, name string, primitives []string) judgement.Verdict {
 		verdict := c.ClassifyAs(Name, use, name, primitives)
+		f.Note(category, name, verdict)
+		return verdict
+	}
+	// classical is classify for what may be classical key exchange.
+	classical := func(use, category, name string, primitives []string) judgement.Verdict {
+		verdict := fallback.Classify(c, Name, use, name, primitives)
 		if category == "Protocol version" {
 			verdict = withoutOwnName(verdict, primitives)
 		}
@@ -49,7 +100,7 @@ func JudgeReport(report *tlsreport.Report, c subject.Classifier, f subject.Serve
 	for i := range report.ProtocolVersions {
 		v := &report.ProtocolVersions[i]
 		if v.Supported {
-			verdict := classify("", "Protocol version", v.Version, v.Primitives)
+			verdict := classical("", "Protocol version", v.Version, v.Primitives)
 			f.Judge(tlsreport.PartVersion, v.Version, verdict)
 		}
 	}
@@ -57,19 +108,19 @@ func JudgeReport(report *tlsreport.Report, c subject.Classifier, f subject.Serve
 	failed := map[string]bool{} // the groups the policy fails
 	for i := range report.KeyExchange.TLS13Groups {
 		g := &report.KeyExchange.TLS13Groups[i]
-		verdict := classify(subject.UseKeyExchange, name+" 1.3 key exchange group", g.Name, g.Primitives)
+		verdict := classical(subject.UseKeyExchange, name+" 1.3 key exchange group", g.Name, g.Primitives)
 		f.Judge(tlsreport.PartTLS13Group, g.Name, verdict)
 		failed[g.Name] = verdict.Classification == judgement.NonCompliant
 	}
 	notePreferredClassicalGroup(f, name, report.KeyExchange, failed)
 	for i := range report.KeyExchange.LegacyECDHECurves {
 		g := &report.KeyExchange.LegacyECDHECurves[i]
-		verdict := classify(subject.UseKeyExchange, name+" 1.2 ECDHE curve", g.Name, g.Primitives)
+		verdict := classical(subject.UseKeyExchange, name+" 1.2 ECDHE curve", g.Name, g.Primitives)
 		f.Judge(tlsreport.PartECDHECurve, g.Name, verdict)
 	}
 	for i := range report.KeyExchange.LegacyDHEGroups {
 		g := &report.KeyExchange.LegacyDHEGroups[i]
-		verdict := classify(subject.UseKeyExchange, name+" 1.2 DHE group", fmt.Sprintf("%d-bit prime", g.Bits), g.Primitives)
+		verdict := classical(subject.UseKeyExchange, name+" 1.2 DHE group", fmt.Sprintf("%d-bit prime", g.Bits), g.Primitives)
 		f.Judge(tlsreport.PartDHEGroup, tlsreport.DHEGroupItem(g.Bits), verdict)
 	}
 
@@ -96,7 +147,7 @@ func JudgeReport(report *tlsreport.Report, c subject.Classifier, f subject.Serve
 		listing := &report.CipherSuites[i]
 		for j := range listing.Suites {
 			s := &listing.Suites[j]
-			verdict := classify("", listing.Version+" cipher suite", s.Name, s.Primitives)
+			verdict := classical("", listing.Version+" cipher suite", s.Name, SuitePrimitives(s.Primitives))
 			f.Judge(tlsreport.PartCipherSuite, tlsreport.CipherSuiteItem(listing.Version, s.Name), verdict)
 		}
 	}

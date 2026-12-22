@@ -16,6 +16,10 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/vncreport"
 )
 
+// HTTP3Service is the Service of a QUICScan: what a web server advertises over
+// QUIC is always HTTP/3. A port scanned as QUIC on its own may be anything.
+const HTTP3Service = "HTTP/3 (QUIC)"
+
 // Server is the complete result of scanning one server. Normally exactly
 // one of TLS, SSH, IKE, Oracle and PPTP is filled in, depending on
 // Protocol. StartTLS

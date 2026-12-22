@@ -25,9 +25,9 @@ clavesight example.com 443
 
 ```text
 example.com port 443 (TLS)
-  Harvest now, decrypt later: exposed (no post-quantum key exchange)
-  Certificate:                not post-quantum
-  Overall:                    not yet
+  Key exchange:          No PQ (no post-quantum key exchange)
+  Certificate:           Classical
+  Overall:               Key exchange not ready
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight report --name example.com:443
@@ -54,9 +54,9 @@ seconds and 50 to 80 connections.
 | `--sni NAME` | TLS only: the server name to ask for, such as `--sni www.example.com` when you scan an IP address |
 | `--timeout TIME` | how long to wait for each reply (default `5s`), such as `--timeout 10s` |
 
-The word `net` in `clavesight net example.com 443` is the default, so you can
-leave it out. You need it only for a server literally named `host` or `net`,
-such as `clavesight net host 443`. (`clavesight host` [scans this
+The command `scan` in `clavesight scan example.com 443` is the default, so you
+can leave it out. You need it only for a server with the name of a command, such
+as `clavesight scan host 443`. (`clavesight host` [scans this
 machine](HOST.md).)
 
 ## Reading the results
@@ -69,14 +69,15 @@ Service:    HTTPS (TLS)
 
 COMPLIANT FINDINGS
 ------------------
-  * Protocol version: TLS 1.3 (recommended)
-  * TLS 1.3 key exchange group: X25519MLKEM768 (recommended)
+  * Protocol version: TLS 1.3 (compliant)
+  * TLS 1.3 key exchange group: X25519MLKEM768 (compliant)
+  * Protocol version: TLS 1.2 (compliant; fallback for clients without post-quantum)
+  * 2 TLS 1.3 key exchange groups: x25519, secp256r1 (P-256) (compliant; fallback for clients
+    without post-quantum)
 
 NON-COMPLIANT FINDINGS
 ----------------------
-  * Protocol version: TLS 1.2 (no post-quantum key exchange)
-  * 2 TLS 1.3 key exchange groups: x25519, secp256r1 (P-256) (quantum-vulnerable)
-  * Certificate key: ECDSA P-256 in certificate CN=example.com (ECDSA, P-256: quantum-vulnerable)
+  * Protocol version: TLS 1.0 (deprecated by RFC 8996)
 ```
 
 Start with those two lists: what is already good, then what needs to change.
@@ -86,32 +87,39 @@ and anything that went wrong.
 
 ### The answers
 
-Every report starts with three lines. **Key exchange** is how two computers agree
-their encryption keys.
+Every report starts with three lines. "PQ" is short for post-quantum: safe from a
+future quantum computer. "Classical" is everything older.
 
-**Harvest now, decrypt later:** could someone record the traffic today and
-decrypt it with a future quantum computer? Only the key exchange matters here.
-
-| Answer | Meaning |
-| --- | --- |
-| protected | only post-quantum key exchange is accepted |
-| partly protected | post-quantum is accepted, but so are classical groups or TLS 1.2 |
-| exposed | no post-quantum key exchange |
-
-**Certificate** (for SSH, **Host key**) is what proves who the server is:
-*post-quantum*, *not post-quantum*, *post-quantum and older* if it has both,
-*unknown*, or *not checked* for VPN (IKE) servers.
-
-**Overall** puts the two together:
+**Key exchange** is how two computers agree their encryption keys. It decides
+whether traffic recorded today can be decrypted by a future quantum computer
+("harvest now, decrypt later"):
 
 | Answer | Meaning |
 | --- | --- |
-| PQC safe | protected, a post-quantum certificate, and nothing older accepted |
-| PQC capable | post-quantum key exchange and certificate are offered; older ones are still accepted |
-| not yet | something is missing; the two lines above say what |
+| PQ only | the server accepts nothing but post-quantum key exchange |
+| PQ with fallback | a client that prefers post-quantum gets it. Others get classical encryption |
+| Unknown | the scan could not tell |
+| Classical preferred | the server supports post-quantum, but chooses classical first |
+| Encryption optional | it also accepts connections with no encryption, which anyone can read today |
+| No PQ | it has no post-quantum key exchange |
 
-Post-quantum certificates (ML-DSA signatures) are still rare, and no SSH server
-has a post-quantum host key yet, so most servers show *not yet*, as expected.
+*PQ with fallback* is as good as *PQ only* here.
+
+**Certificate** (for SSH, **Host key**) is what proves who the server is: *PQ*,
+*Classical*, *PQ with fallback* if it has both, *Unknown*, or *Not checked* for
+VPN (IKE) servers.
+
+**Overall** puts the two together, under your [security policy](POLICIES.md):
+
+| Answer | Meaning |
+| --- | --- |
+| Ready | there is nothing to do under this policy |
+| Certificate not ready | the key exchange is ready, but the policy asks for a post-quantum certificate |
+| Key exchange not ready | the key exchange is one of the last three above |
+| Unknown | one of the two lines above is not known, and it matters |
+
+Post-quantum certificates and host keys are still rare, so the standard policy
+accepts classical ones. `--policy strict` does not.
 
 ### Signatures
 
@@ -129,25 +137,17 @@ chooses:
 | follows the client's order | the order Clavesight offered, best first. It says nothing about the server |
 
 Watch for a server that ranks a classical group (such as x25519) above a
-post-quantum one. A client that offers both is likely to get the classical one,
-so the post-quantum group protects nothing. The summary says so.
+post-quantum one. A client that offers both gets the classical one, so the
+post-quantum group protects nothing. The summary then says *Classical
+preferred*. Changing the order in the server's settings is usually enough.
 
 In SSH the client's list always decides, so the report shows no preference.
 
 ### IKE (IPsec VPNs)
 
-IKEv2 adds a post-quantum exchange to a classical one, or uses ML-KEM on its
-own. What matters is whether the server **requires** it:
-
-| The server | Harvest now, decrypt later |
-| --- | --- |
-| requires ML-KEM and does not allow IKEv1 | protected |
-| offers ML-KEM but does not require it, or this could not be determined | partly protected: a client can use a classical group alone |
-
-The same applies to a VPN client's proposal. The overall line says *not
-assessed*, as the scan does not see the key the server signs in with. Results
-saved by v0.4.0 and earlier did not check whether ML-KEM was required, so
-`clavesight report` does not assume it was.
+Clavesight offers a VPN server ML-KEM first and classical second, and reports
+which one it chooses. [VPNs](PROTOCOLS.md#what-an-ike-scan-tells-you) explains the
+answers.
 
 ## Protocols
 
@@ -322,11 +322,11 @@ so Clavesight scans it too.
 | Where | What you see |
 | --- | --- |
 | Full report | a QUIC report after the HTTPS one |
-| The summary lines | they cover both. If they differ, the report shows the weaker and names both: `partly protected (TLS protected, QUIC exposed)` |
-| [Readiness report](REPORTS.md#post-quantum-readiness-report) | one line for both, with their answers combined |
+| The summary | an answer for each |
+| [Readiness report](REPORTS.md#post-quantum-readiness-report) | a line for each |
 | [CBOM](CBOM.md) | both, with QUIC named `TLS 1.3 (QUIC on www.example.com UDP port 443)` |
 
-If you also scanned the QUIC service on its own, that scan has its own
+If you also scanned the QUIC service on its own, the newest scan of it gets the
 line.
 
 The header is seen only when [the web request](#when-the-request-is-made) is
@@ -455,5 +455,5 @@ scan.
 ## Next
 
 - [Reports and results](REPORTS.md): formats and the readiness report.
-- [Security policies](POLICIES.md): change what counts as acceptable.
+- [Security policies](POLICIES.md): choose or write the standard to judge by.
 - [Listening mode](LISTENING.md): find out what clients offer.

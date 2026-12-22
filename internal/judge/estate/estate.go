@@ -2,8 +2,8 @@
 // environment from a results file: which servers, clients and machines are
 // not ready, why, and which server runs on which machine.
 //
-// Each item has the three answers that head its own report (Summary): harvest now,
-// decrypt later (key exchange: ML-KEM, or sntrup761 for SSH); its
+// Each item has the three answers that head its own report (Summary): its key
+// exchange (whether ML-KEM, or sntrup761 for SSH, is used where it can be); its
 // certificate or host key; and the two together, overall. They come from the
 // same code as the report's (subject.Set and package hostanswer), so the two
 // cannot disagree. Item.Answer keeps the older, narrower question, "can
@@ -61,27 +61,30 @@ type Report struct {
 	DoNotTrust []policyinfo.Untrusted `json:"do_not_trust"`
 	Trust      judgement.Trust        `json:"-"`
 
+	// Policy is the one the answers follow, nil if nothing was judged.
+	Policy *policyinfo.Info `json:"policy,omitempty"`
+
 	// Answers describes the answers of their own that a machine can have,
 	// in the order the reports show them.
 	Answers []subject.MachineAnswer `json:"-"`
 }
 
-// HarvestNow, Proof and Overall are the words of the three summary lines,
-// without their reasons: "partly protected", "not post-quantum", "not yet".
-func (item Item) HarvestNow() string { return item.Summary.Harvest.State }
-func (item Item) Overall() string    { return item.Summary.Status.State }
+// KeyExchange, Proof and Overall are the words of the three summary lines,
+// without their reasons: "PQ with fallback", "Classical", "Ready".
+func (item Item) KeyExchange() string { return item.Summary.KeyExchange.State }
+func (item Item) Overall() string     { return item.Summary.Status.State }
 
-// Proof is "not used" for a protocol with no certificates or keys, and "" for
+// Proof is "Not used" for a protocol with no certificates or keys, and "" for
 // a container image, which has no such line.
 func (item Item) Proof() string {
 	if item.Summary.Certificate.State == "" && item.Overall() != "" {
-		return "not used"
+		return "Not used"
 	}
 	return item.Summary.Certificate.State
 }
 
-// HarvestReason is the reason the summary gives for HarvestNow.
-func (item Item) HarvestReason() string { return item.Summary.Harvest.Reason }
+// KeyExchangeReason is the reason the summary gives for KeyExchange.
+func (item Item) KeyExchangeReason() string { return item.Summary.KeyExchange.Reason }
 
 // AnswerFor is a machine's answer for a topic (hostreport.AnswerVPN), "" if it
 // has none.
@@ -103,9 +106,11 @@ type Item struct {
 	RecordID string `json:"record_id"`
 
 	// Record is the saved result the item was made from, so that its full
-	// report can follow the overview. A server that redirected has two
-	// items with one Record. A container image has none.
+	// report can follow the overview. A server that redirected, or that
+	// advertised HTTP/3, has two items with one Record: inside marks the one
+	// whose scan is inside the other's. A container image has none.
 	Record *results.Record `json:"-"`
+	inside bool
 
 	// Answers are a machine's or an image's answers, topic by topic. Those
 	// with HarvestNow make up Answer; the others (encrypted disks, the
@@ -117,12 +122,12 @@ type Item struct {
 	Reasons []string `json:"reasons"`
 
 	// RunsOn names the machine a server or client is on, with that
-	// machine's Answer and HarvestNow; NotLinked says why it could not be
+	// machine's Answer and KeyExchange; NotLinked says why it could not be
 	// told.
-	RunsOn           string `json:"runs_on,omitempty"`
-	RunsOnAnswer     string `json:"runs_on_answer,omitempty"`
-	RunsOnHarvestNow string `json:"runs_on_harvest_now,omitempty"`
-	NotLinked        string `json:"not_linked,omitempty"`
+	RunsOn            string `json:"runs_on,omitempty"`
+	RunsOnAnswer      string `json:"runs_on_answer,omitempty"`
+	RunsOnKeyExchange string `json:"runs_on_key_exchange,omitempty"`
+	NotLinked         string `json:"not_linked,omitempty"`
 
 	// CertificateLines are one line for each of the machine's own
 	// certificates, with the service that uses it. For information only: they
@@ -144,25 +149,39 @@ type Item struct {
 // A server that redirected has two lines and one report, and a container
 // image is part of its machine's.
 func (r *Report) Reports() []Item {
+	all := slices.Concat(r.Servers, r.Machines, r.Clients)
+	// A report is named after the server that was scanned, not after one whose
+	// scan is inside it, whichever comes first.
+	main := map[*results.Record]Item{}
+	for _, item := range all {
+		if _, found := main[item.Record]; !found || !item.inside {
+			main[item.Record] = item
+		}
+	}
 	seen := map[*results.Record]bool{}
 	items := []Item{}
-	for _, item := range slices.Concat(r.Servers, r.Machines, r.Clients) {
+	for _, item := range all {
 		if item.Record != nil && !seen[item.Record] {
 			seen[item.Record] = true
-			items = append(items, item)
+			items = append(items, main[item.Record])
 		}
 	}
 	return items
 }
 
-// The words of the harvest now and overall lines, worst first, which is how
-// the reports list and count them.
+// The words of the key exchange and overall lines, worst first, which is how
+// the reports list and count them. A server or client has one of
+// KeyExchangeWords, and a machine or container image one of MachineWords;
+// AllKeyExchangeWords is the two together, for sorting and filtering.
 var (
-	HarvestWords = []string{judgement.Exposed, judgement.PartlyProtected, judgement.Unknown, judgement.Protected}
-	OverallWords = []string{judgement.NotYet, judgement.Unknown, judgement.PQCCapable, judgement.PQCSafe}
+	KeyExchangeWords    = []string{judgement.NoPQ, judgement.EncryptionOptional, judgement.ClassicalPreferred, judgement.Unknown, judgement.PQWithFallback, judgement.PQOnly}
+	MachineWords        = []string{judgement.NoPQ, judgement.PQInSome, judgement.Unknown, judgement.PQInAll}
+	AllKeyExchangeWords = []string{judgement.NoPQ, judgement.EncryptionOptional, judgement.ClassicalPreferred, judgement.PQInSome, judgement.Unknown,
+		judgement.PQWithFallback, judgement.PQInAll, judgement.PQOnly}
+	OverallWords = []string{judgement.KeyExchangeNotReady, judgement.Unknown, judgement.CertificateNotReady, judgement.Ready}
 )
 
-// CountWords counts the items with each of the words (HarvestWords or
+// CountWords counts the items with each of the words (KeyExchangeWords or
 // OverallWords), in their order. word picks the item's one.
 func CountWords(items []Item, words []string, word func(Item) string) []int {
 	counts := make([]int, len(words))
@@ -174,9 +193,9 @@ func CountWords(items []Item, words []string, word func(Item) string) []int {
 	return counts
 }
 
-// HarvestNowOf and OverallOf are CountWords' ways of picking a word.
-func HarvestNowOf(item Item) string { return item.HarvestNow() }
-func OverallOf(item Item) string    { return item.Overall() }
+// KeyExchangeOf and OverallOf are CountWords' ways of picking a word.
+func KeyExchangeOf(item Item) string { return item.KeyExchange() }
+func OverallOf(item Item) string     { return item.Overall() }
 
 // NoSoftware counts the machines with no TLS or SSH software found.
 func NoSoftware(items []Item) int {
@@ -205,6 +224,22 @@ func trustOf(servers, clients, hosts []results.Record) judgement.Trust {
 	return judgement.Trust{}
 }
 
+// policyOf is the policy that judged the records, for the same reason. A record
+// that was not judged has none.
+func policyOf(servers, clients, hosts []results.Record) *policyinfo.Info {
+	for _, record := range slices.Concat(servers, clients, hosts) {
+		switch {
+		case record.Server != nil && record.Server.Verdicts != nil:
+			return record.Server.Verdicts.Policy
+		case record.Client != nil && record.Client.Verdicts != nil:
+			return record.Client.Verdicts.Policy
+		case record.Host != nil && record.Host.Verdicts != nil:
+			return record.Host.Verdicts.Policy
+		}
+	}
+	return nil
+}
+
 // Build makes the report from the newest records (results.Latest).
 func Build(subjects subject.Set, servers, clients, hosts []results.Record, failed []string, source string) *Report {
 	report := &Report{
@@ -219,6 +254,7 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 	}
 
 	report.Trust = trustOf(servers, clients, hosts)
+	report.Policy = policyOf(servers, clients, hosts)
 	report.DoNotTrust = report.Trust.DoNotTrust()
 
 	// The machines first, so servers can be linked to them.
@@ -238,26 +274,41 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 			return
 		}
 		machine := machines[results.HostKey(*match.Host)]
-		item.RunsOn, item.RunsOnAnswer, item.RunsOnHarvestNow = machine.Name, machine.Answer, machine.HarvestNow()
+		item.RunsOn, item.RunsOnAnswer, item.RunsOnKeyExchange = machine.Name, machine.Answer, machine.KeyExchange()
 		if isServer {
 			machine.Serves = append(machine.Serves, item.Name)
 		}
 	}
 
+	alone, advertised := quicScans(servers)
 	for _, record := range servers {
 		// A server that redirected to another (--follow-redirects) has the
-		// other's scan inside its report: each gets its own line, so the
-		// readiness report shows which of them needs work. A web server's
-		// QUIC (HTTP/3) service shares its line, as it shares its summary.
-		name := results.ServerLabel(record)
+		// other's scan inside its report, and a web server that of the HTTP/3
+		// (QUIC) service it advertises. Each gets its own line, so the
+		// readiness report shows which of them needs work.
 		saved := record
-		for server := record.Server; server != nil; server = server.RedirectScan {
+		add := func(name string, server *netreport.Server) {
 			item := serverItem(subjects, server)
 			item.Name, item.Site, item.Checked, item.Record, item.RecordID = name, record.Site, record.SavedAt, &saved, record.RecordID
+			item.inside = server != record.Server
 			target := server.Target
 			local := results.IsLocal(target.Host) || results.IsLocal(target.IPAddress)
 			link(&item, record, target.IPAddress, local, true)
 			report.Servers = append(report.Servers, item)
+		}
+		if advertised[results.ServerKey(record)].After(record.SavedAt) {
+			continue // scanned again since, with the web server that advertises it
+		}
+		name := results.ServerLabel(record)
+		for server := record.Server; server != nil; server = server.RedirectScan {
+			add(name, server)
+			holder := record
+			holder.Server = server
+			if quic, found := results.HTTP3Record(holder); found {
+				if at, both := alone[results.ServerKey(quic)]; !both || record.SavedAt.After(at) {
+					add(results.ServerLabel(quic), quic.Server)
+				}
+			}
 			if next := server.RedirectScan; next != nil {
 				name = next.Target.Host + ":" + next.Target.Port.String() + " (redirected from " + results.ServerLabel(record) + ")"
 			}
@@ -288,12 +339,12 @@ func Build(subjects subject.Set, servers, clients, hosts []results.Record, faile
 	return report
 }
 
-// worstFirst sorts by harvest now, then overall (in the order of
-// HarvestWords and OverallWords), then by name.
+// worstFirst sorts by key exchange, then overall (in the order of
+// AllKeyExchangeWords and OverallWords), then by name.
 func worstFirst(items []Item) {
 	sort.SliceStable(items, func(i, j int) bool {
 		a, b := items[i], items[j]
-		if x, y := slices.Index(HarvestWords, a.HarvestNow()), slices.Index(HarvestWords, b.HarvestNow()); x != y {
+		if x, y := slices.Index(AllKeyExchangeWords, a.KeyExchange()), slices.Index(AllKeyExchangeWords, b.KeyExchange()); x != y {
 			return x < y
 		}
 		if x, y := slices.Index(OverallWords, a.Overall()), slices.Index(OverallWords, b.Overall()); x != y {
@@ -303,33 +354,36 @@ func worstFirst(items []Item) {
 	})
 }
 
-// serverItem answers for one server: what it was scanned as, and the QUIC
-// (HTTP/3) service it advertised, if that was scanned.
-func serverItem(subjects subject.Set, server *netreport.Server) Item {
-	item := Item{Service: server.Service}
-	item.Summary = subjects.ServerSummary(server)
-	item.Answer, item.Reasons = serverAnswer(subjects, server)
-	if quic := server.QUICScan; quic != nil {
-		answer, reasons := serverAnswer(subjects, quic)
-		// "QUIC on UDP port 443", naming the host only when the advert
-		// pointed to another one.
-		where := "UDP port " + quic.Target.Port.String()
-		if quic.Target.Host != server.Target.Host {
-			where = quic.Target.Host + " " + where
-		}
-		// An unanswered QUIC (a blocked UDP port, or a server that
-		// wants a host name) says nothing against what TLS answered, so it
-		// leaves Answer alone, as programs that read it expect.
-		if answer != Unknown {
-			item.Answer = combine(item.Answer, answer)
-		}
-		for i := range item.Reasons {
-			item.Reasons[i] = "TLS: " + item.Reasons[i]
-		}
-		for _, reason := range reasons {
-			item.Reasons = append(item.Reasons, "QUIC on "+where+": "+reason)
+// quicScans gives, for each QUIC service in the records (by results.ServerKey),
+// when it was last scanned: alone, and as the HTTP/3 service that a web server
+// advertises. A list made by nmap-to-list can lead to both. They are one
+// service, so the newest gets the line, or the one scanned alone if they are of
+// the same time.
+func quicScans(servers []results.Record) (alone, advertised map[string]time.Time) {
+	alone, advertised = map[string]time.Time{}, map[string]time.Time{}
+	note := func(newest map[string]time.Time, record results.Record) {
+		key := results.ServerKey(record)
+		if at, found := newest[key]; !found || record.SavedAt.After(at) {
+			newest[key] = record.SavedAt
 		}
 	}
+	for _, record := range servers {
+		if record.Server.Protocol == netreport.ProtocolQUIC {
+			note(alone, record)
+		}
+		for holder := record; holder.Server != nil; holder.Server = holder.Server.RedirectScan {
+			if quic, found := results.HTTP3Record(holder); found {
+				note(advertised, quic)
+			}
+		}
+	}
+	return alone, advertised
+}
+
+// serverItem answers for one service of a server.
+func serverItem(subjects subject.Set, server *netreport.Server) Item {
+	item := Item{Service: server.Service, Summary: subjects.ServerSummary(server)}
+	item.Answer, item.Reasons = serverAnswer(subjects, server)
 	return item
 }
 
@@ -349,20 +403,6 @@ func serverAnswer(subjects subject.Set, server *netreport.Server) (string, []str
 	return Unknown, []string{"the report has no results"}
 }
 
-// harvestWord is the harvest now word for a key exchange answer, for the
-// container images, which have no summary of their own.
-func harvestWord(answer string) string {
-	switch answer {
-	case Yes:
-		return judgement.Protected
-	case Partly:
-		return judgement.PartlyProtected
-	case No:
-		return judgement.Exposed
-	}
-	return judgement.Unknown
-}
-
 // imageItems are the container images found on one machine.
 func imageItems(record results.Record) []Item {
 	items := []Item{}
@@ -372,7 +412,7 @@ func imageItems(record results.Record) []Item {
 	for _, image := range record.Host.PQReadiness.Images {
 		answer := combine(image.Answers.Of(hostreport.AnswerTLS), image.Answers.Of(hostreport.AnswerSSH))
 		item := Item{Name: image.Name, Site: record.Site, Service: "on " + results.HostLabel(record),
-			Answers: image.Answers, Answer: answer, Summary: judgement.Summary{Harvest: judgement.Line{State: harvestWord(answer)}}, RecordID: record.RecordID,
+			Answers: image.Answers, Answer: answer, Summary: judgement.Summary{KeyExchange: judgement.Line{State: hostanswer.Word(answer)}}, RecordID: record.RecordID,
 			Reasons: []string{}, Checked: record.SavedAt}
 		for _, part := range hostreport.GroupParts(image.Parts) {
 			if item.Answer == Yes || part.PostQuantum != Yes {
@@ -398,7 +438,7 @@ func machineItem(subjects subject.Set, answers []subject.MachineAnswer, record r
 		item.TPM = chip.String()
 	}
 	readiness := record.Host.PQReadiness
-	item.Summary = hostanswer.Summarise(subjects, readiness)
+	item.Summary = hostanswer.Summarise(subjects, record.Host.Trust, readiness)
 	if readiness == nil {
 		item.Answer, item.Summary.Certificate.State = Unknown, Unknown
 		item.Reasons = []string{"scanned by an older version of clavesight: run \"clavesight host\" there again"}
@@ -486,13 +526,4 @@ func combine(answers ...string) string {
 		return Yes
 	}
 	return None
-}
-
-// alsoOnItsOwn says whether a QUIC scan made because a web server
-// advertised it is the same service as one scanned on its own: the same
-// host, port, server name sent, site and machine (results.ServerKey).
-func alsoOnItsOwn(record results.Record, quic *netreport.Server, scannedOnItsOwn map[string]bool) bool {
-	copied := record
-	copied.Server = quic
-	return scannedOnItsOwn[results.ServerKey(copied)]
 }

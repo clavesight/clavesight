@@ -79,7 +79,8 @@ A key that `HostKeyAlgorithms` cannot use is marked "not offered".
 OpenSSH's post-quantum key type, `ssh-mldsa44-ed25519`, is read in all three
 places (host keys, `HostKeyAlgorithms` and `authorized_keys`). It pairs
 ML-DSA-44 with Ed25519, and the ML-DSA half decides the answer, so the policy
-calls it "acceptable": ML-DSA-44 is the smallest of the three ML-DSA sizes. Authority
+calls it compliant, with a note that ML-DSA-44 is the smallest of the three
+ML-DSA sizes. Authority
 keys are judged like root certificates: whoever holds one can sign a
 certificate that lets someone in.
 

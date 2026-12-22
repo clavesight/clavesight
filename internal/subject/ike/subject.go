@@ -71,7 +71,9 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 
 	// The classical exchange is half of a hybrid only if one that is trusted
 	// must go with it.
-	hybrid := ike.RequiresPostQuantum() && count(report.Trust, ike.PostQuantumKeyExchange, ike.KeyExchange).Refused() == ""
+	keys := count(report.Trust, ike.PostQuantumKeyExchange, ike.KeyExchange)
+	hybrid := ike.RequiresPostQuantum() && keys.Refused() == ""
+	order := orderOf(ike, keys)
 
 	for _, list := range []struct {
 		use        string
@@ -79,7 +81,7 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 		part       string
 		algorithms []ikereport.AlgorithmReport
 	}{
-		{subject.KeyExchangeUse(hybrid), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
+		{keyExchangeUse(hybrid), "Key exchange", ikereport.PartKeyExchange, ike.KeyExchange},
 		{subject.UseKeyExchange, "Post-quantum key exchange", ikereport.PartPostQuantumKeyExchange, ike.PostQuantumKeyExchange},
 		{cipherUse(c, ike.Integrity), "Encryption", ikereport.PartEncryption, ike.Encryption},
 		{"", "PRF", ikereport.PartPRF, ike.PRF},
@@ -88,11 +90,54 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 	} {
 		for i := range list.algorithms {
 			a := &list.algorithms[i]
-			verdict := c.ClassifyAs(Name, list.use, a.Name, a.Primitives)
+			verdict := classifyAlgorithm(c, order, list.use, a)
 			f.Judge(list.part, a.Name, verdict)
 			f.Note(list.category, a.Name, verdict)
 		}
 	}
+}
+
+// classifyAlgorithm classifies an algorithm for a use. A key exchange that can be used
+// without a post-quantum one may be a fallback, which order says (see
+// subject.Fallback).
+func classifyAlgorithm(c subject.Classifier, order subject.Fallback, use string, a *ikereport.AlgorithmReport) judgement.Verdict {
+	if use == subject.UseKeyExchange {
+		return order.Classify(c, Name, use, a.Name, a.Primitives)
+	}
+	return c.ClassifyAs(Name, use, a.Name, a.Primitives)
+}
+
+// keyExchangeUse gives the use for the classical key exchange of a proposal or
+// server. If a post-quantum exchange must go with it (RFC 9370) the two
+// together are a hybrid, so the classical one is judged as the classical half
+// of a hybrid (see subject.UseHybridClassical). If the post-quantum one is
+// optional, the classical one can be used alone and is judged so.
+func keyExchangeUse(requiresPostQuantum bool) string {
+	if requiresPostQuantum {
+		return subject.UseHybridClassical
+	}
+	return subject.UseKeyExchange
+}
+
+// orderOf says whether a client that prefers ML-KEM gets it, from what the
+// server chose when it was offered both (preference.go). keys are all the key
+// exchanges it accepts.
+func orderOf(ike *ikereport.Report, keys *subject.Tally) subject.Fallback {
+	switch {
+	case !keys.Any():
+		return subject.NotFallback
+	case keys.Refused() != "":
+		// The check offered every ML-KEM size at once, so the one chosen may
+		// be the one that is not trusted.
+		return subject.FallbackUnknown
+	case ike.RequiresPostQuantum():
+		return subject.IsFallback
+	case ike.PostQuantumPreferred == nil:
+		return subject.FallbackUnknown
+	case *ike.PostQuantumPreferred:
+		return subject.IsFallback
+	}
+	return subject.NotFallback
 }
 
 // cipherUse gives the use to judge encryption algorithms under, from the
@@ -105,41 +150,34 @@ func cipherUse(c subject.Classifier, integrity []ikereport.AlgorithmReport) stri
 	return subject.CipherUse(verdicts)
 }
 
-// Summary works out the two summary lines. A server is "protected" only if
-// it requires ML-KEM: one that merely accepts it, or still allows IKEv1,
-// lets a client use a classical exchange. The scan does not look at what
-// the server authenticates with, so the second line says it was not
-// assessed.
+// Summary works out the summary lines. A server is "PQ only" only if it
+// requires ML-KEM and has IKEv1 off, as IKEv1 has none. The scan does not see
+// the server's certificate: it is sent only to a client that has started to
+// log in.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ike := report.IKE
-	keys := count(report.Trust, ike.PostQuantumKeyExchange, ike.KeyExchange)
+	return report.Trust.Summarise(keyExchangeLine(ike, count(report.Trust, ike.PostQuantumKeyExchange, ike.KeyExchange)),
+		"Certificate", judgement.Line{State: judgement.ProofNotChecked})
+}
+
+// keyExchangeLine words the first summary line.
+func keyExchangeLine(ike *ikereport.Report, keys *subject.Tally) judgement.Line {
 	accepted := keys.List()
-	// What the server authenticates with is not looked at.
-	summary := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: "Certificate", Certificate: judgement.Line{State: judgement.ProofNotChecked}}
-	}
-	state, reason := judgement.PartlyProtected, ""
 	switch {
 	case !keys.Any() && ike.IKEv2Supported:
-		return summary(judgement.Exposed, keys.Without("IKEv2 accepts no post-quantum key exchange"), judgement.NotYet)
+		return judgement.Line{State: judgement.NoPQ, Reason: keys.Without("IKEv2 accepts no post-quantum key exchange")}
 	case !keys.Any() && ike.IKEv1Detected:
-		return summary(judgement.Exposed, "IKEv1 has no post-quantum key exchange", judgement.NotYet)
+		return judgement.Line{State: judgement.NoPQ, Reason: "IKEv1 has no post-quantum key exchange"}
 	case !keys.Any():
-		return summary(judgement.Unknown, "no IKE answer", judgement.Unknown)
+		return judgement.Line{State: judgement.Unknown, Reason: "no IKE answer"}
 	case keys.Refused() != "":
-		// Whether or not one is required, a client may choose the one that
-		// is not trusted.
-		reason = accepted + "; also accepted: " + keys.Refused()
-	case ike.PostQuantumRequired == nil:
-		reason = accepted + "; not known whether it is required"
-	case !*ike.PostQuantumRequired:
-		reason = accepted + "; optional, so a classical exchange alone is still accepted"
-	case ike.IKEv1Detected:
-		reason = accepted + " required by IKEv2, but IKEv1 is still accepted"
-	default:
-		state, reason = judgement.Protected, accepted+" required"
+		return judgement.Line{State: judgement.Unknown, Reason: "accepts " + accepted + "; also accepted: " + keys.Refused()}
+	case ike.RequiresPostQuantum() && ike.IKEv1Detected:
+		return judgement.Line{State: judgement.PQWithFallback, Reason: accepted + " required by IKEv2, but IKEv1 is still accepted"}
+	case ike.RequiresPostQuantum():
+		return judgement.Line{State: judgement.PQOnly, Reason: accepted + " required"}
 	}
-	return summary(state, reason, judgement.NotAssessed)
+	return subject.KeyExchangeLine(keys, orderOf(ike, keys))
 }
 
 // count counts the key exchanges in the lists given.
@@ -193,7 +231,12 @@ func (Subject) Draw(report *netreport.Server, v *judgement.Report, _ subject.Ver
 		if ike.PostQuantumRequired != nil {
 			required = d.YesNo(*ike.PostQuantumRequired)
 		}
-		d.Table(2, [][]string{{"ML-KEM required:", required}})
+		rows := [][]string{{"ML-KEM required:", required}}
+		if chosen := ike.PostQuantumPreferred; chosen != nil {
+			rows = append(rows, []string{"ML-KEM chosen when offered first:", d.YesNo(*chosen)})
+		}
+		d.Table(2, rows)
+		d.Note("These are the settings for a caller the server does not know. It may have others for the VPN's own users.")
 	}
 	d.Subheading("Additional key exchange (post-quantum)")
 	d.NamedTable(4, layout.AlgorithmColumns(d), layout.IKEAlgorithmRows(d, ike.PostQuantumKeyExchange, v, ikereport.PartPostQuantumKeyExchange))
@@ -251,12 +294,21 @@ func (Subject) AddToCBOM(report *netreport.Server, b subject.CBOM) {
 			}
 			properties = append(properties, subject.Property{Name: "clavesight:server-choice", Value: choice})
 		}
-		if required := ike.PostQuantumRequired; required != nil {
+		for _, answer := range []struct {
+			name  string
+			value *bool
+		}{
+			{"clavesight:post-quantum-required", ike.PostQuantumRequired},
+			{"clavesight:post-quantum-chosen-when-offered-first", ike.PostQuantumPreferred},
+		} {
+			if answer.value == nil {
+				continue // not known
+			}
 			value := "no"
-			if *required {
+			if *answer.value {
 				value = "yes"
 			}
-			properties = append(properties, subject.Property{Name: "clavesight:post-quantum-required", Value: value})
+			properties = append(properties, subject.Property{Name: answer.name, Value: value})
 		}
 		for _, feature := range ike.Features {
 			properties = append(properties, subject.Property{Name: "clavesight:ike-feature", Value: feature})

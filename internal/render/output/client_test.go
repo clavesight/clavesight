@@ -46,7 +46,7 @@ func TestWriteClientTextTLS(t *testing.T) {
 		Notes:               []string{"Everything is listed in the client's order of preference."},
 		Problems:            []string{},
 	}
-	verdicts := judged([4]string{tlsreport.PartVersion, "TLS 1.3", "recommended", ""})
+	verdicts := judged([4]string{tlsreport.PartVersion, "TLS 1.3", "compliant", ""})
 	verdicts.NonCompliant = []string{"Cipher suite: TLS_RSA_WITH_RC4_128_MD5 (RC4: broken)"}
 	report.Verdicts.Subjects = map[string]*judgement.Report{"tls": verdicts}
 
@@ -67,9 +67,9 @@ func TestWriteClientTextTLS(t *testing.T) {
 		"GREASE",
 		"server_name (0), key_share (51)",
 		"client's order of preference",
-		"Harvest now, decrypt later:  protected (X25519MLKEM768)",
-		"Certificates accepted:       not post-quantum",
-		"Overall:                     not yet",
+		"Key exchange:           PQ only (X25519MLKEM768)",
+		"Certificates accepted:  Classical",
+		"Overall:                Ready",
 	} {
 		if !strings.Contains(output, want) {
 			t.Errorf("output lacks %q:\n%s", want, output)
@@ -141,7 +141,7 @@ func TestWriteClientTextIKE(t *testing.T) {
 		Problems:         []string{},
 	}
 	report.Verdicts = &judgement.Verdicts{Subjects: map[string]*judgement.Report{"ike": judged(
-		[4]string{ikereport.PartProposalEncryption, ikereport.ProposalItem(1, "AES-GCM-16 (256-bit key)"), "recommended", ""})}}
+		[4]string{ikereport.PartProposalEncryption, ikereport.ProposalItem(1, "AES-GCM-16 (256-bit key)"), "compliant", ""})}}
 	var text bytes.Buffer
 	_ = WriteClientText(list.All(), &text, report)
 	for _, want := range []string{"IKE version:", "IKEv2", "Curve25519 (32 bytes)", "PROPOSALS", "Proposal 1", "AES-GCM-16 (256-bit key)",

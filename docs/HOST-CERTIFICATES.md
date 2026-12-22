@@ -214,13 +214,13 @@ Whoever holds one of these keys could run their own software on the machine,
 and the keys last for years. They are among the first a quantum computer would
 be used against.
 
-Only the publisher can replace most of them, so the built-in policy judges
-them like root authorities:
+Both built-in policies judge them in the same way, and say in the reason that
+only the publisher can replace the key:
 
 | Key | Verdict |
 | --- | --- |
-| post-quantum | recommended |
-| RSA of 2048 bits or more, elliptic curves | acceptable |
+| post-quantum | compliant |
+| RSA of 2048 bits or more, elliptic curves | non-compliant |
 | smaller or older (RSA 1024, DSA) | non-compliant |
 
 ### Package-signing keys
@@ -304,4 +304,4 @@ The JSON names are `certificate_files`, `key_files`, `store_certificates`,
 
 - [Scan this machine](HOST.md): run the scan and read the summary.
 - [VPN and disks](HOST-VPN-DISK.md): tunnels, disk encryption and the TPM.
-- [Security policies](POLICIES.md): change what counts as acceptable.
+- [Security policies](POLICIES.md): choose or write the standard to judge by.

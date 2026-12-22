@@ -85,13 +85,34 @@ type list struct {
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	policy := report.CryptoPolicy
 	for _, l := range lists(policy) {
+		fallback := fallbackFor(l, report, c)
 		for i := range l.algorithms {
 			algorithm := &l.algorithms[i]
-			verdict := c.ClassifyAs(l.protocol, l.use, algorithm.Name, algorithm.Primitives)
+			verdict := fallback.Classify(c, l.protocol, l.use, algorithm.Name, algorithm.Primitives)
 			f.Judge(l.part, algorithm.Name, verdict)
 			f.NoteAbout("Crypto policy "+policy.Name, l.what+" "+algorithm.Name, verdict)
 		}
 	}
+}
+
+// fallbackFor says whether the classical key exchanges in a list, or the
+// older TLS versions, are only a fallback (see subject.Fallback). A list of
+// key exchanges is in order of preference, which decides everywhere but in an
+// SSH server. The TLS versions go by OpenSSL's groups, which are listed with
+// them, or by the machine's software where the policy leaves those alone.
+func fallbackFor(l list, report *hostreport.Report, c subject.Classifier) subject.Fallback {
+	groups := l.algorithms
+	switch {
+	case l.part == cryptopolicyreport.PartPolicyTLSVersion:
+		if groups = report.CryptoPolicy.TLSGroups; len(groups) == 0 {
+			return subject.MachineTLSFallback(report)
+		}
+	case l.part == cryptopolicyreport.PartPolicySSHKex:
+		return subject.FallbackIfAny(c, l.protocol, subject.SettingExchanges(groups))
+	case l.use != subject.UseKeyExchange:
+		return subject.NotFallback
+	}
+	return subject.FallbackInOrder(c, l.protocol, subject.SettingExchanges(groups))
 }
 
 // Sections says that the policy's lists are drawn with the software they

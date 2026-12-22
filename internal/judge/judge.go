@@ -12,7 +12,7 @@
 //     readiness, and each subject's Summary) follows Clavesight's own
 //     standard. A policy file can only make it stricter, by naming algorithms
 //     not to trust (judgement.Trust).
-//   - whether something is acceptable (package policy) is a decision, and
+//   - whether something follows the policy (package policy) is a decision, and
 //     the policy file is where it is made.
 package judge
 

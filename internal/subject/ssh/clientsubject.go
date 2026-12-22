@@ -54,9 +54,11 @@ func (ClientSubject) BestFirst() []string { return sshreport.BestFirst() }
 // Judge classifies everything the client offered.
 func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f subject.Findings) {
 	ssh := report.SSH
+	// The client's order decides which method is used.
+	fallback := subject.FallbackInOrder(c, Name, exchanges(ssh.KeyExchange))
 	for i := range ssh.KeyExchange {
 		a := &ssh.KeyExchange[i]
-		verdict := c.ClassifyAs(Name, subject.UseKeyExchange, a.Name, a.Primitives)
+		verdict := fallback.Classify(c, Name, subject.UseKeyExchange, a.Name, a.Primitives)
 		f.Judge(sshreport.PartKeyExchange, a.Name, verdict)
 		f.Note("Key exchange", a.Name, verdict)
 	}
@@ -69,21 +71,15 @@ func (ClientSubject) Judge(report *netreport.Client, c subject.Classifier, f sub
 	JudgeSymmetric(c, f, ssh.Encryption, ssh.MAC)
 }
 
-// Summary works out the two summary lines for an SSH client.
+// Summary works out the summary lines for an SSH client.
 func (ClientSubject) Summary(report *netreport.Client) subject.Summary {
 	ssh := report.SSH
 	keys, hostKeys := count(report.Trust, ssh.KeyExchange, ssh.HostKeyAlgorithms)
+	for _, cipher := range ssh.Encryption {
+		keys.AddProtection(cipher.Primitives)
+	}
 	const label = "Host keys accepted"
-	without := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(hostKeys)}
-	}
-	if !keys.Any() {
-		if len(ssh.KeyExchange) == 0 {
-			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
-		}
-		return without(judgement.Exposed, keys.Without("no post-quantum key exchange offered"), judgement.NotYet)
-	}
-	return subject.Decide(keys, hostKeys, label)
+	return report.Trust.Summarise(keyExchangeLine(keys, keys.InOrder(), len(ssh.KeyExchange), "no post-quantum key exchange offered"), label, subject.Proof(hostKeys))
 }
 
 // Readiness answers from the key exchange list the client offered, and

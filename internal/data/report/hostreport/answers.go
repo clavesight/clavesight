@@ -13,7 +13,7 @@ const (
 	AnswerTLS = "TLS"
 	AnswerSSH = "SSH"
 
-	// AnswerVPN: "yes" means every IPsec connection requires ML-KEM and every
+	// AnswerVPN: "yes" means every IPsec connection asks for ML-KEM first and every
 	// WireGuard tunnel has a pre-shared key on every peer.
 	AnswerVPN = "VPN"
 

@@ -5,21 +5,27 @@ browser, send to a colleague or keep with your notes. This page says what each
 one gives you and how the web page folds away so that a long report stays easy
 to read.
 
+## Contents
+
+- [Reading a report](#reading-a-report)
+- [Next](#next)
+
 ## Reading a report
 
 Both mark each verdict, and keep the word beside the mark:
 
 | Verdict | Web page | Markdown |
 | --- | --- | --- |
-| recommended or protected | green | ✅ |
-| acceptable or partly protected | amber | ⚠️ |
-| **non-compliant** or **exposed** | red | ❌ |
-| **unclassified** or **unknown** | red | ❓ |
+| compliant, *PQ only*, *PQ with fallback* or *Ready* | green | ✅ |
+| compliant with a reason, *Classical preferred*, *PQ in some software*, *Classical* or *Certificate not ready* | amber | ⚠️ |
+| **non-compliant**, *No PQ* or *Encryption optional* | red | ❌ |
+| not covered, or *Unknown* | grey | ❓ |
+
+*Key exchange not ready* is amber if some post-quantum is there, and red if not.
 
 The **report page** (`--format html`) is a single file with no links elsewhere, so it opens without a
-server or an internet connection. It has one small script, which can do
-nothing but shorten long table cells (see below), and the page tells the
-browser to run that script and no other. It also helps you talk about
+server or an internet connection. It has one small script, which only shortens long table cells (see below), and
+the page lets the browser run no other. It also helps you talk about
 and print results:
 
 - Every section has a number, and every row has a reference that starts with
@@ -39,7 +45,7 @@ and print results:
 - Every report starts the same way: its title, one line that says what it is
   of, when it was made and under which policy, and the other facts folded
   away under **Machine details**, **Scan details** or **Client details**. The
-  answers (harvest now, decrypt later; the certificate or host key; overall)
+  answers (key exchange; the certificate or host key; overall)
   are boxes side by side, in the style of the totals at the top of the
   readiness report, which is the same page with its overview in it.
 - A yellow warning at the very top says to share the report with care. Its

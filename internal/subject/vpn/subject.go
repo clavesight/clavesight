@@ -113,9 +113,17 @@ func (Subject) Stacks(report *hostreport.Report) []subject.StackPart {
 // IKE rules, and WireGuard's X25519.
 func (Subject) Judge(report *hostreport.Report, c subject.Classifier, f subject.HostFindings) {
 	for _, connection := range report.VPN.IPsec {
+		// If ML-KEM is asked for first, the classical exchanges are only for a
+		// peer without it, or, if it is required, half of a hybrid.
+		fallback, use := subject.NotFallback, subject.UseKeyExchange
+		if requiresTrusted(report.Trust, &connection) {
+			use = subject.UseHybridClassical
+		} else if connection.PostQuantum == hostreport.ReadyYes {
+			fallback = subject.IsFallback
+		}
 		for i := range connection.KeyExchange {
 			algorithm := &connection.KeyExchange[i]
-			verdict := c.ClassifyAs(subject.ProtocolIKE, subject.UseKeyExchange, algorithm.Name, algorithm.Primitives)
+			verdict := fallback.Classify(c, subject.ProtocolIKE, use, algorithm.Name, algorithm.Primitives)
 			f.Judge(vpnreport.PartVPNKex, algorithm.Name, verdict)
 			f.Note(connection.ProposalsSetIn+" allows "+connection.Software+" key exchange", algorithm.Name, verdict)
 		}

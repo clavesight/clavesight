@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-0tHGNEJQFoX3OeM1Y5Ylub+xEe2P0KmqKUbqKMBUQOE='">
 <title>Clavesight report</title>
 <style>
 body { font-family: system-ui, sans-serif; line-height: 1.4; max-width: 70rem; margin: 1.5rem auto; padding: 0 1rem; color: #1b1f24; background: #fff; }
@@ -17,29 +17,131 @@ table.details th { font-weight: 600; white-space: nowrap; }
 p.note { color: #57606a; }
 li { margin: 0.15rem 0; overflow-wrap: break-word; }
 table.list { width: 100%; }
+code, td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+.fix { display: block; margin-top: 0.4em; }
+td.path .prose, td.path .help, td.path .popup { font-family: system-ui, sans-serif; font-size: 1.087em; }
+code { background: #eff1f3; padding: 0 0.2em; border-radius: 3px; }
+td.path { background: none; }
 td.ref, th.ref { width: 1%; white-space: nowrap; color: #57606a; font-variant-numeric: tabular-nums; }
 .good { color: #1a7f37; font-weight: 600; }
 .fair { color: #9a6700; font-weight: 600; }
-.bad, .unknown { color: #cf222e; font-weight: 600; }
+.bad { color: #cf222e; font-weight: 600; }
+.unknown { color: #57606a; font-weight: 600; }
 td.mark-good, td.mark-fair, td.mark-bad { font-weight: 600; }
 td.mark-good { color: #1a7f37; }
 td.mark-fair { color: #9a6700; }
 td.mark-bad { color: #cf222e; }
+details.section { border-bottom: 1px solid #c8ccd0; }
+details.section > summary { cursor: pointer; padding: 0.55rem 0; }
+details.section > summary h2 { display: inline; margin: 0; padding: 0; border: 0; font-size: 1.15rem; }
+div.cell.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+[popover].popup div.cell { margin: 0 0 1rem; font-size: 0.9rem; }
+div.section-body { padding: 0 0 0.8rem 1.3rem; }
+div.section-body > :first-child { margin-top: 0; }
+body:has(#showall:checked) details.section::details-content { content-visibility: visible; }
+body:has(#showall:checked) div.cell.clamped { display: block; overflow: visible; }
+body:has(#showall:checked) td > button.more, body:has(#showall:checked) [popover].popup:not(.tip) > h3, body:has(#showall:checked) [popover].popup:not(.tip) > button.close, body:has(#showall:checked) [popover].fromcell { display: none; }
+body:has(#showall:checked) [popover].popup:not(.fromcell):not(.tip) { display: block; position: static; inset: auto; width: auto; max-height: none; margin: 0.3rem 0 0; padding: 0; border: 0; overflow: visible; background: none; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) ul { display: inline; margin: 0; padding: 0; columns: auto; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) li { display: inline; margin: 0; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) li + li::before { content: ", "; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) h4 { display: inline; margin: 0; font-size: inherit; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) h4::after { content: " "; }
+body:has(#showall:checked) [popover].popup:not(.fromcell) ul + h4::before { content: "; "; }
+button.more { font: inherit; font-size: 0.8rem; margin-left: 0.3rem; padding: 0 0.55rem; border: 1px solid #c8ccd0; border-radius: 1rem; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
+button.more:hover, button.close:hover { background: #eef0f2; }
+[popover].popup { width: min(60rem, 90vw); max-height: 75vh; overflow: auto; padding: 1rem 1.2rem; border: 1px solid #8c959f; border-radius: 0.5rem; color: #1b1f24; background: #fff; }
+[popover].popup::backdrop { background: rgba(0, 0, 0, 0.35); }
+[popover].popup h3 { margin: 0 0 0.5rem; }
+[popover].popup h4 { margin: 0.8rem 0 0.3rem; font-size: 0.95rem; }
+[popover].popup ul { margin: 0 0 1rem; padding-left: 1.2rem; font-size: 0.9rem; columns: 3 14rem; }
+button.help { font: inherit; font-size: 0.75rem; width: 1.3rem; height: 1.3rem; margin-left: 0.35rem; padding: 0; border: 1px solid #8c959f; border-radius: 50%; background: transparent; color: inherit; cursor: help; vertical-align: baseline; }
+button.help:hover { background: #eef0f2; }
+[popover].tip { width: min(30rem, 90vw); }
+[popover].tip p { margin: 0 0 1rem; }
+button.close { font: inherit; padding: 0.15rem 0.9rem; border: 1px solid #8c959f; border-radius: 0.3rem; background: transparent; color: inherit; cursor: pointer; }
+div.boxes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+div.box { flex: 1 1 14rem; border: 1px solid #c8ccd0; border-radius: 0.5rem; padding: 0.6rem 1rem; }
+div.box .what { font-size: 0.85rem; color: #57606a; }
+div.warning { text-align: center; margin: 0.6rem 0; padding: 0.5rem 1rem; background: #fff8c5; border: 1px solid #d4a72c; border-radius: 0.5rem; }
+div.warning .icon { font-size: 1.2em; }
+div.box .says { font-weight: 600; font-size: 1.05rem; }
+p.meta { color: #57606a; margin: 0 0 0.6rem; }
+p.not-trusted { margin: 0 0 0.8rem; padding-left: 0.7rem; border-left: 4px solid #d4a72c; }
+details.facts { margin: 0 0 0.8rem; font-size: 0.9rem; }
+details.facts > summary { cursor: pointer; color: #57606a; }
+div.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.8rem; padding: 0.6rem 0; margin: 0.6rem 0; border-top: 1px solid #c8ccd0; border-bottom: 1px solid #c8ccd0; background: #fff; position: sticky; top: 0; z-index: 2; }
+div.toolbar input[type=search], div.toolbar select { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid #8c959f; border-radius: 0.3rem; color: inherit; background: transparent; }
+div.toolbar input[type=search] { width: min(22rem, 100%); }
+div.toolbar label { font-size: 0.9rem; white-space: nowrap; }
+div.toolbar .count { margin-left: auto; color: #57606a; font-size: 0.85rem; }
+div.card { border: 1px solid #8c959f; border-left: 6px solid #57606a; border-radius: 0.6rem; padding: 0.2rem 1.2rem 0.8rem; margin: 1.6rem 0; }
+div.card.no { border-left-color: #cf222e; } div.card.partly { border-left-color: #9a6700; } div.card.yes { border-left-color: #1a7f37; }
+div.card > div.band { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #c8ccd0; margin-bottom: 0.6rem; }
+div.card > div.band h1 { margin: 0.5rem 0; font-size: 1.3rem; }
+div.card > div.band a { font-size: 0.85rem; color: inherit; white-space: nowrap; }
+/* The overview takes its type and colours from the page it is in (html.go).
+   It has no box of its own, so that its toolbar, which stays at the top of the window,
+   stays through the reports that follow it. */
+.overview { display: contents; }
+.overview { --text: #1b1f24; --muted: #57606a; --line: #e3e5e8; --head: #f3f4f6;
+            --no: #cf222e; --partly: #9a6700; --unknown: #57606a; --yes: #1a7f37; }
+@media screen and (prefers-color-scheme: dark) {
+  .overview { --text: #e6edf3; --muted: #8b949e; --line: #30363d; --head: #161b22;
+              --no: #f85149; --partly: #d29922; --unknown: #8b949e; --yes: #3fb950; }
+}
+.overview h2 { font-size: 1.15rem; margin: 1.8rem 0 0.5rem; padding: 0; border: 0; }
+.overview .muted { color: var(--muted); }
+.overview .totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.overview .total { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
+.overview .total b { display: block; margin-bottom: 4px; }
+.overview .total span { margin-right: 12px; white-space: nowrap; }
+.overview .scroll { overflow-x: auto; }
+/* A fixed layout, so that opening a list does not change the columns. */
+.overview table { border-collapse: collapse; width: 100%; min-width: 900px; table-layout: fixed; margin: 0; font-size: 0.9rem; }
+.overview td, .overview th { overflow-wrap: anywhere; }
+.overview .ref { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.overview table.inner { min-width: 0; margin-top: 6px; }
+.overview table.inner td { padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.overview table.inner tr:last-child td { border-bottom: 0; }
+.overview table.inner td.ref { width: 4.5em; }
+.overview th, .overview td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; vertical-align: top; }
+.overview th { background: var(--head); }
+.overview th button { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.overview th[aria-sort=ascending] button::after { content: " ▲"; }
+.overview th[aria-sort=descending] button::after { content: " ▼"; }
+.overview td ul { margin: 0; padding: 0; list-style: none; }
+.overview .answer { font-weight: 600; }
+.overview .no { color: var(--no); } .overview .partly { color: var(--partly); } .overview .unknown, .overview .none { color: var(--unknown); } .overview .yes { color: var(--yes); }
+.overview summary { cursor: pointer; }
+.overview .date { white-space: nowrap; }
+.overview td a { color: inherit; }
+
 nav.contents { margin: 1rem 0 1.5rem; }
 nav.contents ul { columns: 3 14rem; margin: 0.3rem 0; padding-left: 1.2rem; }
 nav.contents li { margin: 0 0 0.15rem; break-inside: avoid; }
 nav.contents a { color: inherit; }
 @media screen and (prefers-color-scheme: dark) {
   body { color: #e6edf3; background: #0d1117; }
-  h2, th, td, thead th { border-color: #30363d; }
+  h2, th, td, thead th, div.box, div.toolbar, div.card, div.card > div.band { border-color: #30363d; }
+  div.toolbar { background: #0d1117; } div.card { border-left-color: #8b949e; }
+  div.card.no { border-left-color: #f85149; } div.card.partly { border-left-color: #d29922; } div.card.yes { border-left-color: #3fb950; }
+  p.meta, details.facts > summary, div.toolbar .count { color: #8b949e; }
+  div.warning { background: #3a2f0b; border-color: #8a6d1b; }
+  div.box .what { color: #8b949e; }
   p.note { color: #8b949e; }
   .good { color: #3fb950; }
   .fair { color: #d29922; }
-  .bad, .unknown { color: #f85149; }
+  .bad { color: #f85149; }
+  .unknown { color: #8b949e; }
   td.ref, th.ref { color: #8b949e; }
+  code { background: #262c36; }
   td.mark-good { color: #3fb950; }
   td.mark-fair { color: #d29922; }
   td.mark-bad { color: #f85149; }
+  details.section, button.more, button.help, [popover].popup, button.close { border-color: #30363d; }
+  [popover].popup { color: #e6edf3; background: #161b22; }
+  button.more:hover, button.close:hover, button.help:hover { background: #21262d; }
 }
 @media print {
   @page { size: landscape; margin: 12mm; }
@@ -51,83 +153,127 @@ nav.contents a { color: inherit; }
   td { overflow-wrap: anywhere; }
   p.note { color: #333; }
   nav.contents a { text-decoration: none; }
+  p.showall,   button.more { border: 0; padding: 0; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 </style>
 </head>
 <body>
+<div class="warning" data-random="yes"><span class="icon" aria-hidden="true">⚠</span> <span class="words"><strong>Share with care.</strong> This report describes weaknesses in the systems it covers, so think before sharing or saving.</span></div>
 <h1>Clavesight report</h1>
+<p class="meta">127.0.0.1 port 14443 (IP address 127.0.0.1) · TLS · scanned 2026-12-19 19:32:06 UTC, took 0.1 seconds · policy: Clavesight standard policy, version 2026-12-22 (built-in)</p>
+<details class="facts"><summary>Scan details</summary>
 <table class="details">
-<tr><th scope="row">Target:</th><td>127.0.0.1 port 14443 (IP address 127.0.0.1)</td></tr>
-<tr><th scope="row">Service:</th><td>TLS</td></tr>
 <tr><th scope="row">Detection:</th><td>chosen by user</td></tr>
-<tr><th scope="row">Scanned:</th><td>2026-12-19 19:32:06 UTC, took 0.1 seconds</td></tr>
-<tr><th scope="row">Policy:</th><td>Clavesight built-in policy, version 2026-12-18 (built-in)</td></tr>
 </table>
 
 <table class="details">
 <tr><th scope="row">Server name sent:</th><td>server.example.com</td></tr>
 </table>
 
-<table class="details">
-<tr><th scope="row">Harvest now, decrypt later:</th><td><span class="fair">partly protected</span> (offers X25519MLKEM768; still accepts older key exchange)</td></tr>
-<tr><th scope="row">Certificate:</th><td><span class="fair">not post-quantum</span></td></tr>
-<tr><th scope="row">Overall:</th><td><span class="fair">not yet</span></td></tr>
-</table>
-<h2>1. COMPLIANT FINDINGS</h2>
-<p class="note">Everything the policy classifies as recommended or acceptable, with the reason where the policy gives one.</p>
+</details>
+<details class="facts"><summary>How to read this report</summary>
+<p class="note">&#34;Key exchange&#34; is how two computers agree their encryption keys. PQ means post-quantum: safe from a future quantum computer. Traffic protected only by classical key exchange can be recorded today and decrypted later (&#34;harvest now, decrypt later&#34;). &#34;PQ with fallback&#34; means that a client that prefers PQ gets it, and only others get classical encryption. &#34;Classical preferred&#34; means that PQ is supported, but classical is chosen first, and &#34;Encryption optional&#34; that connections with no encryption are accepted too. The certificate or host key proves who the other end is. A classical one could be forged once there is a quantum computer, but does not put traffic recorded today at risk. &#34;Overall&#34; is the two together, under the policy named above. Green means nothing more to do, amber and red that something needs changing, and grey that the scan could not tell. The search box and the Show menu find rows, and the contents list jumps to a section.</p>
+</details>
+<div class="boxes">
+<div class="box"><div class="what">Key exchange</div><div class="says"><span class="good">PQ with fallback</span> (X25519MLKEM768; also accepts classical key exchange)</div></div>
+<div class="box"><div class="what">Certificate</div><div class="says"><span class="fair">Classical</span></div></div>
+<div class="box"><div class="what">Overall</div><div class="says"><span class="good">Ready</span></div></div>
+</div>
+<div class="toolbar">
+<input id="page-search" type="search" placeholder="Search this report" aria-label="Search this report">
+<select id="page-show" aria-label="Show"><option value="">Show: everything</option><option value="attention">Show: needs attention</option><option value="ready">Show: ready</option></select>
+<label><input type="checkbox" id="showall"> Expand all sections and lists</label>
+<span class="count"></span>
+</div>
+<p class="note" id="no-match" hidden>Nothing in this report matches.</p>
+<nav class="contents">
+<p class="label"><strong>Contents</strong></p>
+<ul>
+<li><a href="#section-1">1. Compliant findings</a></li>
+<li><a href="#section-2">2. Non-compliant findings</a></li>
+<li><a href="#section-3">3. Protocol versions</a></li>
+<li><a href="#section-4">4. Key exchange</a></li>
+<li><a href="#section-5">5. Cipher suites</a></li>
+<li><a href="#section-6">6. Signature schemes</a></li>
+<li><a href="#section-7">7. Certificates</a></li>
+<li><a href="#section-8">8. Notes</a></li>
+<li><a href="#section-9">9. Problems</a></li>
+<li><a href="#section-10">10. HTTPS request</a></li>
+</ul>
+</nav>
+<details class="section" name="sections-1" open>
+<summary><h2>1. COMPLIANT FINDINGS</h2></summary>
+<div class="section-body" id="section-1">
+<p class="note">Everything that follows the policy. Where something else would be better, the reason says why.</p>
 <table class="list">
 <tbody>
-<tr><td class="ref mark-good">1.1</td><td>Protocol version: TLS 1.3 (<span class="good">recommended</span>)</td></tr>
-<tr><td class="ref mark-good">1.2</td><td>TLS 1.3 key exchange group: X25519MLKEM768 (<span class="good">recommended</span>)</td></tr>
-<tr><td class="ref mark-good">1.3</td><td>2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (<span class="good">recommended</span>)</td></tr>
-<tr><td class="ref mark-fair">1.4</td><td>TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (<span class="fair">acceptable</span>; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref mark-good">1.1</td><td>Protocol version: TLS 1.3 (<span class="good">compliant</span>)</td></tr>
+<tr><td class="ref mark-good">1.2</td><td>TLS 1.3 key exchange group: X25519MLKEM768 (<span class="good">compliant</span>)</td></tr>
+<tr><td class="ref mark-good">1.3</td><td>2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (<span class="good">compliant</span>)</td></tr>
+<tr><td class="ref mark-fair">1.4</td><td>Protocol version: TLS 1.2 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.5</td><td>7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.6</td><td>5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.7</td><td>TLS 1.2 DHE group: 2048-bit prime (<span class="fair">compliant</span>; FFDH-2048: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.8</td><td>3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>; post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref mark-fair">1.9</td><td>3 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (<span class="fair">compliant</span>; post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref mark-fair">1.10</td><td>3 TLS 1.2 signature schemes: rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (<span class="fair">compliant</span>; post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref mark-fair">1.11</td><td>TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (<span class="fair">compliant</span>; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref mark-fair">1.12</td><td>4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref mark-fair">1.13</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref mark-fair">1.14</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref mark-fair">1.15</td><td>2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (<span class="fair">compliant</span>; fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref mark-fair">1.16</td><td>Certificate key: RSA 2048 bits in certificate CN=server.example.com (<span class="fair">compliant</span>; RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
 </tbody>
 </table>
-<h2>2. NON-COMPLIANT FINDINGS</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>2. NON-COMPLIANT FINDINGS</h2></summary>
+<div class="section-body" id="section-2">
 <p class="note">Everything the policy classifies as non-compliant, with the reason.</p>
 <table class="list">
 <tbody>
-<tr><td class="ref mark-bad">2.1</td><td>Protocol version: TLS 1.2 (no post-quantum key exchange)</td></tr>
-<tr><td class="ref mark-bad">2.2</td><td>7 TLS 1.3 key exchange groups: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521), ffdhe2048, ffdhe3072 (quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.3</td><td>5 TLS 1.2 ECDHE curves: x25519, x448, secp256r1 (P-256), secp384r1 (P-384), secp521r1 (P-521) (quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.4</td><td>TLS 1.2 DHE group: 2048-bit prime (FFDH-2048: quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.5</td><td>3 TLS 1.3 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512 (quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.6</td><td>6 TLS 1.2 signature schemes: rsa_pss_rsae_sha256, rsa_pss_rsae_sha384, rsa_pss_rsae_sha512, rsa_pkcs1_sha256, rsa_pkcs1_sha384, rsa_pkcs1_sha512 (quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.7</td><td>TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
-<tr><td class="ref mark-bad">2.8</td><td>10 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, TLS_DHE_RSA_WITH_AES_256_CBC_SHA256, TLS_DHE_RSA_WITH_AES_128_CBC_SHA256 (quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.9</td><td>4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward secrecy; quantum-vulnerable)</td></tr>
-<tr><td class="ref mark-bad">2.10</td><td>4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_128_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref mark-bad">2.11</td><td>2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_CBC_SHA, TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref mark-bad">2.12</td><td>Certificate key: RSA 2048 bits in certificate CN=server.example.com (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.1</td><td>TLS 1.2 signature scheme: rsa_pkcs1_sha224 (legacy) (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
+<tr><td class="ref mark-bad">2.2</td><td>4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384, TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, TLS_RSA_WITH_AES_128_CBC_SHA256 (RSA-key-transport: no forward secrecy; quantum-vulnerable)</td></tr>
+<tr><td class="ref mark-bad">2.3</td><td>4 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_128_CBC_SHA (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref mark-bad">2.4</td><td>2 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_CBC_SHA, TLS_RSA_WITH_AES_128_CBC_SHA (RSA-key-transport: no forward secrecy; quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
 </tbody>
 </table>
-<h2>3. PROTOCOL VERSIONS</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>3. PROTOCOL VERSIONS</h2></summary>
+<div class="section-body" id="section-3">
 <p class="note">The versions of the protocol that can be used. Only TLS 1.3, DTLS 1.3 and IKEv2 can carry a post-quantum key exchange.</p>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">VERSION</th><th scope="col">OFFERED</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">3.1</td><td>TLS 1.3</td><td>yes</td><td><span class="good">recommended</span></td></tr>
-<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="bad">non-compliant</span> (no post-quantum key exchange)</td></tr>
+<tr><td class="ref">3.1</td><td>TLS 1.3</td><td>yes</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">3.2</td><td>TLS 1.2</td><td>yes</td><td><span class="fair">compliant</span> (fallback for clients without post-quantum)</td></tr>
 <tr><td class="ref">3.3</td><td>TLS 1.1</td><td>no</td><td></td></tr>
 <tr><td class="ref">3.4</td><td>TLS 1.0</td><td>no</td><td></td></tr>
 </tbody>
 </table>
-<h2>4. KEY EXCHANGE</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>4. KEY EXCHANGE</h2></summary>
+<div class="section-body" id="section-4">
 <p class="note">How the two sides agree the keys that encrypt the connection: the part that must be post-quantum to protect traffic recorded today.</p>
 <h3>TLS 1.3 groups</h3>
 <p class="note">The server enforces its own order: this is its preference.</p>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">TYPE</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">recommended</span></td></tr>
-<tr><td class="ref">4.2</td><td>x25519</td><td>elliptic curve</td><td>0x001D</td><td><span class="bad">non-compliant</span> (X25519: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.3</td><td>secp256r1 (P-256)</td><td>elliptic curve</td><td>0x0017</td><td><span class="bad">non-compliant</span> (P-256: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.4</td><td>x448</td><td>elliptic curve</td><td>0x001E</td><td><span class="bad">non-compliant</span> (X448: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.5</td><td>secp384r1 (P-384)</td><td>elliptic curve</td><td>0x0018</td><td><span class="bad">non-compliant</span> (P-384: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.6</td><td>secp521r1 (P-521)</td><td>elliptic curve</td><td>0x0019</td><td><span class="bad">non-compliant</span> (P-521: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.7</td><td>ffdhe2048</td><td>finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="bad">non-compliant</span> (FFDH-2048: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.8</td><td>ffdhe3072</td><td>finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="bad">non-compliant</span> (FFDH-3072: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.1</td><td>X25519MLKEM768</td><td>hybrid post-quantum (ML-KEM + elliptic curve)</td><td>0x11EC</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">4.2</td><td>x25519</td><td>elliptic curve</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.3</td><td>secp256r1 (P-256)</td><td>elliptic curve</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.4</td><td>x448</td><td>elliptic curve</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.5</td><td>secp384r1 (P-384)</td><td>elliptic curve</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.6</td><td>secp521r1 (P-521)</td><td>elliptic curve</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.7</td><td>ffdhe2048</td><td>finite-field Diffie-Hellman</td><td>0x0100</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.8</td><td>ffdhe3072</td><td>finite-field Diffie-Hellman</td><td>0x0101</td><td><span class="fair">compliant</span> (FFDH-3072: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: ECDHE curves</h3>
@@ -135,34 +281,38 @@ nav.contents a { color: inherit; }
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.9</td><td>x25519</td><td>0x001D</td><td><span class="bad">non-compliant</span> (X25519: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.10</td><td>x448</td><td>0x001E</td><td><span class="bad">non-compliant</span> (X448: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.11</td><td>secp256r1 (P-256)</td><td>0x0017</td><td><span class="bad">non-compliant</span> (P-256: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.12</td><td>secp384r1 (P-384)</td><td>0x0018</td><td><span class="bad">non-compliant</span> (P-384: quantum-vulnerable)</td></tr>
-<tr><td class="ref">4.13</td><td>secp521r1 (P-521)</td><td>0x0019</td><td><span class="bad">non-compliant</span> (P-521: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.9</td><td>x25519</td><td>0x001D</td><td><span class="fair">compliant</span> (X25519: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.10</td><td>x448</td><td>0x001E</td><td><span class="fair">compliant</span> (X448: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.11</td><td>secp256r1 (P-256)</td><td>0x0017</td><td><span class="fair">compliant</span> (P-256: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.12</td><td>secp384r1 (P-384)</td><td>0x0018</td><td><span class="fair">compliant</span> (P-384: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">4.13</td><td>secp521r1 (P-521)</td><td>0x0019</td><td><span class="fair">compliant</span> (P-521: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: DHE prime sizes</h3>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">SIZE</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">4.14</td><td>2048 bits</td><td><span class="bad">non-compliant</span> (FFDH-2048: quantum-vulnerable)</td></tr>
+<tr><td class="ref">4.14</td><td>2048 bits</td><td><span class="fair">compliant</span> (FFDH-2048: fallback for clients without post-quantum)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2 and older: other</h3>
 <table class="details">
 <tr><th scope="row">RSA key transport (no forward secrecy):</th><td>yes</td></tr>
 </table>
-<h2>5. CIPHER SUITES</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>5. CIPHER SUITES</h2></summary>
+<div class="section-body" id="section-5">
 <p class="note">The combinations of algorithms a connection can use. In TLS 1.2 and older they include the key exchange; in TLS 1.3 only the encryption.</p>
 <h3>TLS 1.3</h3>
 <p class="note">The server follows the client&#39;s order: Clavesight offered best to worst.</p>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">5.1</td><td>TLS_AES_256_GCM_SHA3<wbr>84</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1302</td><td><span class="good">recommended</span></td></tr>
-<tr><td class="ref">5.2</td><td>TLS_CHACHA20_POLY130<wbr>5_SHA256</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1303</td><td><span class="good">recommended</span></td></tr>
-<tr><td class="ref">5.3</td><td>TLS_AES_128_GCM_SHA2<wbr>56</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1301</td><td><span class="fair">acceptable</span> (AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref">5.1</td><td>TLS_AES_256_GCM_SHA3<wbr>84</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1302</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">5.2</td><td>TLS_CHACHA20_POLY130<wbr>5_SHA256</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1303</td><td><span class="good">compliant</span></td></tr>
+<tr><td class="ref">5.3</td><td>TLS_AES_128_GCM_SHA2<wbr>56</td><td>see TLS 1.3 groups</td><td>see TLS 1.3 signature schemes</td><td>0x1301</td><td><span class="fair">compliant</span> (AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2</h3>
@@ -170,54 +320,62 @@ nav.contents a { color: inherit; }
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">KEY EXCHANGE</th><th scope="col">AUTHENTICATION</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">5.4</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_GCM_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC030</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.5</td><td>TLS_ECDHE_RSA_WITH_C<wbr>HACHA20_POLY1305_SHA<wbr>256</td><td>ECDHE</td><td>RSA</td><td>0xCCA8</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.6</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_GCM_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC02F</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.7</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_GCM_SHA384</td><td>DHE</td><td>RSA</td><td>0x009F</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.8</td><td>TLS_DHE_RSA_WITH_CHA<wbr>CHA20_POLY1305_SHA25<wbr>6</td><td>DHE</td><td>RSA</td><td>0xCCAA</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.9</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_GCM_SHA256</td><td>DHE</td><td>RSA</td><td>0x009E</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.4</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_GCM_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC030</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.5</td><td>TLS_ECDHE_RSA_WITH_C<wbr>HACHA20_POLY1305_SHA<wbr>256</td><td>ECDHE</td><td>RSA</td><td>0xCCA8</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.6</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_GCM_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC02F</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
+<tr><td class="ref">5.7</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_GCM_SHA384</td><td>DHE</td><td>RSA</td><td>0x009F</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.8</td><td>TLS_DHE_RSA_WITH_CHA<wbr>CHA20_POLY1305_SHA25<wbr>6</td><td>DHE</td><td>RSA</td><td>0xCCAA</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum)</td></tr>
+<tr><td class="ref">5.9</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_GCM_SHA256</td><td>DHE</td><td>RSA</td><td>0x009E</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred)</td></tr>
 <tr><td class="ref">5.10</td><td>TLS_RSA_WITH_AES_256<wbr>_GCM_SHA384</td><td>RSA</td><td>RSA</td><td>0x009D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
 <tr><td class="ref">5.11</td><td>TLS_RSA_WITH_AES_128<wbr>_GCM_SHA256</td><td>RSA</td><td>RSA</td><td>0x009C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.12</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC028</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.13</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC027</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.14</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x006B</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.15</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x0067</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">5.12</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA384</td><td>ECDHE</td><td>RSA</td><td>0xC028</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref">5.13</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA256</td><td>ECDHE</td><td>RSA</td><td>0xC027</td><td><span class="fair">compliant</span> (ECDHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref">5.14</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x006B</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
+<tr><td class="ref">5.15</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA256</td><td>DHE</td><td>RSA</td><td>0x0067</td><td><span class="fair">compliant</span> (DHE: fallback for clients without post-quantum; AES-128: Grover&#39;s algorithm halves its strength, so AES-256 is preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)</td></tr>
 <tr><td class="ref">5.16</td><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003D</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
 <tr><td class="ref">5.17</td><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA256</td><td>RSA</td><td>RSA</td><td>0x003C</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">5.18</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC014</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.19</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC013</td><td><span class="bad">non-compliant</span> (ECDHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.20</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0039</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
-<tr><td class="ref">5.21</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0033</td><td><span class="bad">non-compliant</span> (DHE, RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.18</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_256_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC014</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.19</td><td>TLS_ECDHE_RSA_WITH_A<wbr>ES_128_CBC_SHA</td><td>ECDHE</td><td>RSA</td><td>0xC013</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.20</td><td>TLS_DHE_RSA_WITH_AES<wbr>_256_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0039</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
+<tr><td class="ref">5.21</td><td>TLS_DHE_RSA_WITH_AES<wbr>_128_CBC_SHA</td><td>DHE</td><td>RSA</td><td>0x0033</td><td><span class="bad">non-compliant</span> (HMAC-SHA-1: deprecated)</td></tr>
 <tr><td class="ref">5.22</td><td>TLS_RSA_WITH_AES_256<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x0035</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
 <tr><td class="ref">5.23</td><td>TLS_RSA_WITH_AES_128<wbr>_CBC_SHA</td><td>RSA</td><td>RSA</td><td>0x002F</td><td><span class="bad">non-compliant</span> (RSA-key-transport: no forward secrecy; RSA: quantum-vulnerable; HMAC-SHA-1: deprecated)</td></tr>
 </tbody>
 </table>
-<h2>6. SIGNATURE SCHEMES</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>6. SIGNATURE SCHEMES</h2></summary>
+<div class="section-body" id="section-6">
 <p class="note">The algorithms for proving a server&#39;s identity. A server can only use one that matches the key in its certificate.</p>
-<p class="note">No post-quantum certificate presented. This does not matter for harvest now, decrypt later, which only the key exchange prevents.</p>
+<p class="note">No post-quantum certificate presented. This does not put traffic recorded today at risk, which depends on the key exchange.</p>
 <h3>TLS 1.3</h3>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">6.1</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.2</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.3</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
+<tr><td class="ref">6.1</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.2</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.3</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
 </tbody>
 </table>
 <h3>TLS 1.2</h3>
 <table>
 <thead><tr><th scope="col" class="ref">Ref</th><th scope="col">NAME</th><th scope="col">ID</th><th scope="col">COMPLIANCE</th></tr></thead>
 <tbody>
-<tr><td class="ref">6.4</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.5</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.6</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.7</td><td>rsa_pkcs1_sha256</td><td>0x0401</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.8</td><td>rsa_pkcs1_sha384</td><td>0x0501</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.9</td><td>rsa_pkcs1_sha512</td><td>0x0601</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable)</td></tr>
-<tr><td class="ref">6.10</td><td>rsa_pkcs1_sha224 (legacy)</td><td>0x0301</td><td><span class="bad">non-compliant</span> (RSA: quantum-vulnerable; SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
+<tr><td class="ref">6.4</td><td>rsa_pss_rsae_sha256</td><td>0x0804</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.5</td><td>rsa_pss_rsae_sha384</td><td>0x0805</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.6</td><td>rsa_pss_rsae_sha512</td><td>0x0806</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)</td></tr>
+<tr><td class="ref">6.7</td><td>rsa_pkcs1_sha256</td><td>0x0401</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.8</td><td>rsa_pkcs1_sha384</td><td>0x0501</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.9</td><td>rsa_pkcs1_sha512</td><td>0x0601</td><td><span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available; PKCS1-v1.5: older RSA signature padding; RSA-PSS is preferred)</td></tr>
+<tr><td class="ref">6.10</td><td>rsa_pkcs1_sha224 (legacy)</td><td>0x0301</td><td><span class="bad">non-compliant</span> (SHA-224: legacy hash; not allowed in TLS 1.3)</td></tr>
 </tbody>
 </table>
-<h2>7. CERTIFICATES</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>7. CERTIFICATES</h2></summary>
+<div class="section-body" id="section-7">
 <p class="note">The certificates the server sent, and the certificate authorities above each one.</p>
 <h3>Certificate 1</h3>
 <table class="details">
@@ -225,7 +383,7 @@ nav.contents a { color: inherit; }
 <tr><th scope="row">Issuer:</th><td>CN=server.example.com</td></tr>
 <tr><th scope="row">Host names:</th><td>server.example.com</td></tr>
 <tr><th scope="row">Valid:</th><td>2026-12-19 to 2027-03-19</td></tr>
-<tr><th scope="row">Public key:</th><td>RSA 2048 bits [<span class="bad">non-compliant</span> (RSA: quantum-vulnerable)]</td></tr>
+<tr><th scope="row">Public key:</th><td>RSA 2048 bits [<span class="fair">compliant</span> (RSA: post-quantum certificates and keys are not yet widely available)]</td></tr>
 <tr><th scope="row">Signed with:</th><td>RSA with SHA-256 (self-signed: the signature is not relied on, so not classified)</td></tr>
 <tr><th scope="row">SHA-256:</th><td>5246a99a3cc3b64fbcdc231d4c55c4ead78caba914fe69574e6f390c98cca2f0</td></tr>
 <tr><th scope="row">Issuer found:</th><td>(self-signed)</td></tr>
@@ -233,7 +391,11 @@ nav.contents a { color: inherit; }
 <tr><th scope="row">Trusted:</th><td>no: it does not lead to a certificate authority this machine trusts</td></tr>
 <tr><th scope="row">Seen during:</th><td>TLS 1.2 handshake, RSA authentication; standard connection (TLS 1.3)</td></tr>
 </table>
-<h2>8. NOTES</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>8. NOTES</h2></summary>
+<div class="section-body" id="section-8">
 <p class="note">Other things the scan found, which may be worth knowing.</p>
 <table class="list">
 <tbody>
@@ -243,13 +405,348 @@ nav.contents a { color: inherit; }
 <tr><td class="ref">8.4</td><td>SSL 2.0 and SSL 3.0 are not tested.</td></tr>
 </tbody>
 </table>
-<h2>9. PROBLEMS</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>9. PROBLEMS</h2></summary>
+<div class="section-body" id="section-9">
 <p class="note">What the scan could not do, so the report may be incomplete there.</p>
 <p class="note">(none)</p>
-<h2>10. HTTPS REQUEST</h2>
+</div>
+</details>
+<details class="section" name="sections-1">
+<summary><h2>10. HTTPS REQUEST</h2></summary>
+<div class="section-body" id="section-10">
 <p class="note">Whether the web server sends visitors to another address, which may need scanning too.</p>
 <table class="details">
 <tr><th scope="row">Not made:</th><td>no web request made on port 14443, which is not a usual web port, so a redirect would not be seen: use --redirect-check on to make it</td></tr>
 </table>
+</div>
+</details>
+<script>
+(function () {
+  var LINES = 4, made = 0, timer;
+  function lineHeight(el) {
+    var lh = parseFloat(getComputedStyle(el).lineHeight);
+    return lh > 0 ? lh : 18;
+  }
+  function limit(el) { return lineHeight(el) * (LINES + 0.5); }
+  function heading(td) {
+    var table = td.closest('table'), head = table && table.tHead;
+    if (head && head.rows.length && head.rows[0].cells[td.cellIndex]) {
+      return head.rows[0].cells[td.cellIndex].textContent;
+    }
+    var row = td.parentNode.cells && td.parentNode.cells[0];
+    return row && row !== td ? row.textContent : 'Full text';
+  }
+  function button(cls, id, text) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.setAttribute('popovertarget', id);
+    b.textContent = text;
+    return b;
+  }
+  function wrap(td) {
+    var box = document.createElement('div'), id = 'cell-' + (++made);
+    box.className = 'cell';
+    while (td.firstChild) { box.appendChild(td.firstChild); }
+    var more = button('more', id, '\u2261 more'), pop = document.createElement('div'),
+        title = document.createElement('h3'), full = box.cloneNode(true), close = button('close', id, 'Close');
+    more.hidden = true;
+    pop.className = 'popup fromcell';
+    pop.id = id;
+    pop.setAttribute('popover', '');
+    title.textContent = heading(td);
+    close.setAttribute('popovertargetaction', 'hide');
+    pop.appendChild(title);
+    pop.appendChild(full);
+    pop.appendChild(close);
+    td.appendChild(box);
+    td.appendChild(more);
+    td.appendChild(pop);
+    box.more = more;
+    return box;
+  }
+  // run measures every cell, then changes the page, then measures again,
+  // and so on. Reading a size after a change makes the browser lay the
+  // whole page out again, so a read and a change for each cell in turn took
+  // seconds on a big report; in batches the browser lays out once a batch.
+  function run() {
+    var cells = document.querySelectorAll('table:not(.overview table) td:not(.ref)'), tall = [], boxes = [], i, td;
+    for (i = 0; i < cells.length; i++) {
+      td = cells[i];
+      if (td.box === undefined) {
+        if (td.querySelector('.more, [popover]')) { td.box = null; continue; }
+        var style = getComputedStyle(td), inner = td.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        if (inner > limit(td)) { tall.push(td); }
+      } else if (td.box) { boxes.push(td.box); }
+    }
+    for (i = 0; i < tall.length; i++) {
+      tall[i].box = wrap(tall[i]);
+      boxes.push(tall[i].box);
+    }
+    for (i = 0; i < boxes.length; i++) { boxes[i].classList.remove('clamped'); }
+    var clamp = [];
+    for (i = 0; i < boxes.length; i++) { clamp.push(boxes[i].offsetHeight > limit(boxes[i])); }
+    for (i = 0; i < boxes.length; i++) {
+      boxes[i].classList.toggle('clamped', clamp[i]);
+      boxes[i].more.hidden = !clamp[i];
+    }
+  }
+  function later() { clearTimeout(timer); timer = setTimeout(run, 150); }
+  function soon() { requestAnimationFrame(run); }
+  run();
+  window.addEventListener('load', run);
+  window.addEventListener('resize', later);
+  document.addEventListener('toggle', soon, true);
+  var all = document.getElementById('showall');
+  if (all) { all.addEventListener('change', soon); }
+})();
+// Filtering: hide the rows that do not match the search box and menus.
+// Only the tables of the overview have a search box, so only they are
+// filtered.
+(function () {
+  var search = document.getElementById("search");
+  if (!search) { return; }
+  // levelOf is what a row's answers say: "attention" if any is not green (the
+  // overview's yes), "ready" if all are, "" if it has none.
+  function levelOf(row) {
+    if (row.querySelector(".no, .partly, .unknown")) { return "attention"; }
+    return row.querySelector(".yes") ? "ready" : "";
+  }
+
+  function filter() {
+    var text = search.value.toLowerCase();
+    var keyExchange = document.getElementById("key-exchange").value;
+    var overall = document.getElementById("overall").value;
+    var siteMenu = document.getElementById("site");
+    var site = siteMenu ? siteMenu.value : "";
+    var shown = {};  // the reports that a row still showing links to
+    var level = document.getElementById("show").value;
+    document.querySelectorAll(".overview .scroll > table > tbody > tr").forEach(function (row) {
+      row.hidden = !row.textContent.toLowerCase().includes(text) ||
+        (level !== "" && levelOf(row) !== level) ||
+        (keyExchange !== "" && row.dataset.keyExchange !== keyExchange) ||
+        (overall !== "" && row.dataset.overall !== overall) ||
+        (site !== "" && row.dataset.site !== site);
+      var link = row.querySelector('a[href^="#part-"]');
+      if (link && !row.hidden) { shown[link.getAttribute("href").slice(6)] = true; }
+    });
+    // On a page with the reports after the overview, a report goes with its row.
+    document.querySelectorAll("div.report").forEach(function (report) {
+      report.hidden = !shown[report.dataset.part];
+    });
+  }
+  document.querySelectorAll(".overview .toolbar input, .overview .toolbar select").forEach(function (box) {
+    box.addEventListener("input", filter);
+  });
+
+  // Sorting: click a column heading; click again to reverse.
+  document.querySelectorAll(".overview th button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var heading = button.parentNode;
+      var table = heading.closest("table");
+      var column = heading.cellIndex;
+      var down = heading.getAttribute("aria-sort") === "ascending";
+      table.querySelectorAll("th").forEach(function (th) { th.removeAttribute("aria-sort"); });
+      heading.setAttribute("aria-sort", down ? "descending" : "ascending");
+      var body = table.tBodies[0];
+      // A cell that the page's other script has shortened keeps its text in
+      // a box; the rest is its button and popover.
+      var value = function (row) {
+        var cell = row.cells[column];
+        var box = cell.querySelector(":scope > div.cell");
+        return cell.dataset.sort || (box || cell).textContent.trim();
+      };
+      Array.from(body.rows)
+        .sort(function (a, b) { return value(a).localeCompare(value(b), undefined, { numeric: true }) * (down ? -1 : 1); })
+        .forEach(function (row) { body.appendChild(row); });
+    });
+  });
+})();
+// Searching and filtering one report: the search box and the Show menu in the
+// toolbar at the top of a report page hide the table rows, headings and
+// sections that do not match, and open the sections that do. It only hides
+// and shows what is already in the page; nothing typed is written back into it.
+//
+// A row matches the search if it holds the words typed. Show picks the rows by
+// their verdicts: "needs attention" is any row with a verdict that is not green
+// (amber, red or unknown), "ready" any row whose verdicts are all green. A row
+// with no verdict is shown by neither.
+//
+// A section's body is a flat run of headings, notes and tables, so it is
+// cut into blocks, each starting at a heading (<h3> or <h4>). A block is
+// shown if its own words (heading and notes) match the search, in which case
+// all its rows that suit Show are shown, or if any of its rows match. A
+// heading of a higher level stays when a block under it is shown, to say where
+// the rows are.
+(function () {
+  var box = document.getElementById("page-search");
+  if (!box) { return; }
+  var show = document.getElementById("page-show");
+  var message = document.getElementById("no-match");
+  var count = document.querySelector(".toolbar .count");
+  var sections = null;  // built on the first search: the page's sections and their blocks
+  var saved = null;     // each section's open state and name before a search
+  var total = 0;        // how many rows the report has
+
+  // wordsOf is the text of a node as a reader sees it, without the
+  // explanations behind the "?" buttons, which would match nearly everything.
+  function wordsOf(node) {
+    if (node.searchWords === undefined) {
+      var words = "";
+      node.childNodes.forEach(function (child) {
+        if (child.nodeType === 3) { words += child.nodeValue + " "; }
+        else if (child.nodeType === 1 && !child.classList.contains("tip")) { words += wordsOf(child) + " "; }
+      });
+      node.searchWords = words.toLowerCase();
+    }
+    return node.searchWords;
+  }
+
+  // levelOf is the worst verdict a row shows: "attention" if any is not green,
+  // "ready" if all are green, "" if it has none.
+  function levelOf(row) {
+    if (row.verdictLevel === undefined) {
+      if (row.querySelector(".fair, .bad, .unknown, .mark-fair, .mark-bad, .mark-unknown")) { row.verdictLevel = "attention"; }
+      else if (row.querySelector(".good, .mark-good")) { row.verdictLevel = "ready"; }
+      else { row.verdictLevel = ""; }
+    }
+    return row.verdictLevel;
+  }
+
+  function build() {
+    sections = Array.from(document.querySelectorAll("details.section")).map(function (section) {
+      var body = section.querySelector(":scope > div.section-body");
+      var blocks = [], block = null;
+      Array.from(body.children).forEach(function (item) {
+        if (item.tagName === "H3" || item.tagName === "H4" || block === null) {
+          block = { level: item.tagName === "H3" ? 3 : item.tagName === "H4" ? 4 : 2, items: [], tables: [], notes: [], rows: [] };
+          blocks.push(block);
+        }
+        block.items.push(item);
+        if (item.tagName === "TABLE") {
+          block.tables.push(item);
+          item.querySelectorAll("tr").forEach(function (row) {
+            if (!row.closest("thead")) { block.rows.push(row); total++; }
+          });
+        } else {
+          block.notes.push(item);
+        }
+      });
+      return { element: section, title: section.querySelector("summary"), body: body, blocks: blocks };
+    });
+  }
+
+  // search shows what suits the words and Show, and says how many rows.
+  function search(words, level) {
+    var rows = 0, any = false;
+    sections.forEach(function (section) {
+      var wholeSection = words !== "" && wordsOf(section.title).includes(words);
+      section.blocks.forEach(function (block) {
+        var own = wholeSection || words === "" || block.notes.some(function (note) { return wordsOf(note).includes(words); });
+        var matched = false;
+        block.rows.forEach(function (row) {
+          row.hidden = !((own || wordsOf(row).includes(words)) && (level === "" || levelOf(row) === level));
+          matched = matched || !row.hidden;
+          if (!row.hidden) { rows++; }
+        });
+        // A block with no rows is only its words, which Show has nothing to say about.
+        block.shown = block.rows.length > 0 ? matched : (level === "" && own);
+      });
+      // A heading stays when a block of a lower level under it is shown.
+      section.blocks.forEach(function (block, i) {
+        for (var j = i + 1; !block.shown && j < section.blocks.length && section.blocks[j].level > block.level; j++) {
+          block.shown = section.blocks[j].shown;
+        }
+        block.items.forEach(function (item) { item.hidden = !block.shown; });
+        block.tables.forEach(function (table) { table.hidden = !block.shown; });
+      });
+      var shown = section.blocks.some(function (block) { return block.shown; }) || (wholeSection && level === "");
+      section.element.hidden = !shown;
+      if (shown) { section.element.open = true; }
+      any = any || shown;
+    });
+    return { any: any, rows: rows };
+  }
+
+  // clear puts the page back as it was.
+  function clear() {
+    sections.forEach(function (section, i) {
+      section.blocks.forEach(function (block) {
+        block.items.forEach(function (item) { item.hidden = false; });
+        block.rows.forEach(function (row) { row.hidden = false; });
+      });
+      section.element.hidden = false;
+      if (saved) {
+        section.element.open = saved[i].open;
+        if (saved[i].name !== null) { section.element.setAttribute("name", saved[i].name); }
+      }
+    });
+    saved = null;
+  }
+
+  // The sections of a report are one group of which a browser keeps one
+  // open, so the group's name is taken off while a search has several open.
+  function remember() {
+    saved = sections.map(function (section) {
+      var name = section.element.getAttribute("name");
+      section.element.removeAttribute("name");
+      return { open: section.element.open, name: name };
+    });
+  }
+
+  function apply() {
+    var words = box.value.trim().toLowerCase();
+    var level = show ? show.value : "";
+    if (sections === null) { build(); }
+    if (words === "" && level === "") {
+      clear();
+      if (message) { message.hidden = true; }
+      if (count) { count.textContent = ""; }
+      updateContents();
+      return;
+    }
+    if (saved === null) { remember(); }
+    var found = search(words, level);
+    if (message) { message.hidden = found.any; }
+    if (count) { count.textContent = found.rows + " of " + total + " rows"; }
+    updateContents();
+  }
+  box.addEventListener("input", apply);
+  if (show) { show.addEventListener("change", apply); }
+
+  // The contents list keeps only the sections shown.
+  function updateContents() {
+    document.querySelectorAll("nav.contents li").forEach(function (item) {
+      var link = item.querySelector('a[href^="#section-"]');
+      var target = link && document.getElementById(link.getAttribute("href").slice(1));
+      var section = target && target.closest("details.section");
+      item.hidden = section ? section.hidden : false;
+    });
+  }
+})();
+// The warning at the top of a report page: when the page asks for it
+// (data-random), swap the usual words for one of the others, chosen at random.
+// The words come from the list below, which the program fills in when it
+// writes the page. Text between ** ** is bold. Elements are built with
+// createElement and textContent, so nothing here can add markup to the page.
+(function () {
+  var phrases = ["**Share with care.** This report describes weaknesses in the systems it covers, so think before sharing or saving.","**Share with care.** This report is a map of where the doors are unlocked, so choose who gets a copy.","**Mind where this goes.** Everything here is as useful to an attacker as it is to you.","**Check the recipient twice.** A list of weak spots is a gift to the wrong reader.","**Not for the shared folder.** Please keep this out of email threads, chat channels and any screenshot you would not show a stranger.","**Share on purpose.** What you do with this page matters as much as what it says.","**Handle with care.** This report is only as private as the last place you put it.","In the right hands, a fix list. In the wrong hands, a way in. **Share with care.**","**This report knows where the cracks are.** Be picky about who else does."];
+  var boxes = document.querySelectorAll("div.warning[data-random] .words");
+  for (var i = 0; i < boxes.length; i++) {
+    var pieces = phrases[Math.floor(Math.random() * phrases.length)].split("**");
+    var words = boxes[i];
+    while (words.firstChild) { words.removeChild(words.firstChild); }
+    for (var j = 0; j < pieces.length; j++) {
+      if (pieces[j] === "") { continue; }
+      var part = j % 2 === 1 ? document.createElement("strong") : document.createElement("span");
+      part.textContent = pieces[j];
+      words.appendChild(part);
+    }
+  }
+})();
+</script>
 </body>
 </html>

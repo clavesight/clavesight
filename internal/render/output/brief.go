@@ -49,5 +49,5 @@ func BriefClient(subjects subject.Set, report *netreport.Client) Brief {
 
 // BriefHost gives the summary lines of a machine's report.
 func BriefHost(subjects subject.Set, report *hostreport.Report) Brief {
-	return Brief{Protocol: "this machine", Summary: summariseHost(subjects, report.PQReadiness), NotTrusted: notTrustedText(report.Trust)}
+	return Brief{Protocol: "this machine", Summary: summariseHost(subjects, report), NotTrusted: notTrustedText(report.Trust)}
 }

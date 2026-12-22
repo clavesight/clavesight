@@ -29,9 +29,9 @@ Clavesight prints its answer and stops:
 ```text
 Listening on [::]:8443 for 1 client...
 192.0.2.10 port 49792 (TLS client)
-  Harvest now, decrypt later: partly protected (offers X25519MLKEM768; still accepts older key exchange)
-  Certificates accepted:      post-quantum and older
-  Overall:                    PQC capable
+  Key exchange:          PQ with fallback (X25519MLKEM768; also accepts classical key exchange)
+  Certificates accepted: PQ with fallback
+  Overall:               Ready
 ```
 
 **Expect the client to report a failed connection.** That is normal: Clavesight reads what the
@@ -51,7 +51,7 @@ clavesight listen :8443 --count 0   # every client, until Ctrl-C
 Here each client gets one line, so that the list stays easy to scan:
 
 ```text
-192.0.2.10 port 49792 (TLS): harvest now, decrypt later partly protected; overall PQC capable
+192.0.2.10 port 49792 (TLS): key exchange: PQ with fallback; overall: Ready
 ```
 
 To make one web page with the readiness overview (totals, search and sorting) and then each client's report:
@@ -111,39 +111,38 @@ of Materials: a standard list of the cryptography you use).
 
 ## Reading the results
 
-Each client gets the same answers as a server. The server picks from what
-the client offers, so these describe the best and worst the client will accept.
+Each client gets the same three answers as a server. "PQ" is short for
+post-quantum: safe from a future quantum computer. "Classical" is everything
+older.
 
-**Harvest now, decrypt later:** could someone record the traffic today and
-decrypt it with a future quantum computer? The key exchange, which is how the
-two sides agree their encryption keys, decides this.
+**Key exchange** is how the two sides agree their encryption keys. Someone could
+record the traffic today and decrypt it with a future quantum computer, unless
+the key exchange is post-quantum.
 
 | Answer | The client offers | What to do |
 | --- | --- | --- |
-| protected | only post-quantum key exchange | nothing |
-| partly protected | post-quantum and classical | check that your servers choose post-quantum |
-| exposed | only classical | upgrade the client, or change its settings |
-| unknown | nothing Clavesight could read | look under "Problems" in the full report |
-
-A client offering TLS 1.2 is at best "partly protected", as TLS 1.2 has no
-post-quantum key exchange.
+| PQ only | only post-quantum key exchange | nothing |
+| PQ with fallback | post-quantum first, and classical after it | nothing here. Check that your servers choose post-quantum |
+| Classical preferred | classical first, and post-quantum after it | change the order in the client's settings |
+| Encryption optional | post-quantum, but also no encryption (a `NULL` or `none` cipher) | switch that cipher off |
+| No PQ | only classical | upgrade the client, or change its settings |
+| Unknown | nothing Clavesight could read | look under "Problems" in the full report |
 
 **Certificates accepted** (for SSH, **Host keys accepted**): which kinds of
-proof will the client take from a server? *Post-quantum*, *not post-quantum*,
-*post-quantum and older*, or *not checked* for VPN (IKE) clients.
+proof will the client take from a server? *PQ*, *Classical*, *PQ with fallback*
+for both, or *Not checked* for VPN (IKE) clients.
 
-**Overall** puts the two together:
+**Overall** puts the two together, under your [security policy](POLICIES.md):
 
 | Answer | Meaning |
 | --- | --- |
-| PQC safe | it accepts only post-quantum key exchange and signatures |
-| PQC capable | it accepts post-quantum, and older ones too |
-| not yet | something needed is missing; the two lines above say what |
-| not assessed | VPN (IKE) clients: the authentication key is not checked |
-| unknown | nothing Clavesight could read |
+| Ready | there is nothing to do under this policy |
+| Certificate not ready | the key exchange is ready, but the policy asks for post-quantum certificates and the client takes only classical ones |
+| Key exchange not ready | the key exchange is *Classical preferred*, *Encryption optional* or *No PQ* |
+| Unknown | one of the two lines above is not known, and it matters |
 
-An IKE client is "protected" only if every one of its proposals requires
-post-quantum key exchange. If it is optional, the answer is "partly protected".
+An IKE client is judged by its first proposal, which is the one it prefers. It is
+*PQ only* if every proposal requires post-quantum key exchange.
 
 A key exchange marked "(pre-standard number)" comes from early ML-KEM
 software. A server that knows only the standard numbers will not choose it, so
@@ -194,6 +193,6 @@ An address of `127.0.0.1:8443` accepts only this machine.
 ## Next
 
 - [Reports and results](REPORTS.md): formats, the results file and the CBOM.
-- [Security policies](POLICIES.md): change what counts as acceptable.
+- [Security policies](POLICIES.md): choose or write the standard to judge by.
 - [Supported protocols](PROTOCOLS.md#listening-mode): what listening mode has
   been tried with.

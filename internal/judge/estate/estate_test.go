@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
 	"github.com/clavesight/clavesight/internal/data/report/judgement"
@@ -12,7 +13,6 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/sshreport"
 	"github.com/clavesight/clavesight/internal/data/report/tlsreport"
 	"github.com/clavesight/clavesight/internal/data/results"
-	"github.com/clavesight/clavesight/internal/scan/scanner"
 	"github.com/clavesight/clavesight/internal/subject/list"
 )
 
@@ -49,7 +49,7 @@ func testReport() *Report {
 		server("front.example", "192.0.2.6", netreport.Server{TLS: ready,
 			RedirectScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "back.example", Port: 443}}}),
 		server("web.example", "192.0.2.7", netreport.Server{TLS: ready,
-			QUICScan: &netreport.Server{TLS: old, Target: netreport.Target{Host: "web.example", Port: 8443, IPAddress: "192.0.2.7"}}}),
+			QUICScan: &netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: old, Target: netreport.Target{Host: "web.example", Port: 8443, IPAddress: "192.0.2.7"}}}),
 	}
 	hosts := []results.Record{{Kind: results.KindHost, MachineID: "one", Host: &hostreport.Report{
 		Machine: hostreport.Machine{HostName: "box", Addresses: []string{"192.0.2.3"}},
@@ -70,27 +70,40 @@ func TestBuild(t *testing.T) {
 	for name, want := range map[string]string{
 		"ready.example:443": Yes, "draft.example:443": No, "=old.example:443": No,
 		"sql.example:443": Partly, "ssh.example:443": Yes, "front.example:443": Yes, "back.example:443": No,
-		// A web server and the QUIC service it advertised share a line:
-		// its key exchange is ready and QUIC's is not.
-		"web.example:443": Partly,
+		"web.example:443": Yes, "web.example:8443": No, // its HTTP/3 service
 	} {
 		if got[name] != want {
 			t.Errorf("%s: %q, want %q", name, got[name], want)
 		}
 	}
 	for _, item := range report.Servers {
-		if strings.HasPrefix(item.Name, "web.example") {
-			if strings.Contains(item.Name, "QUIC") || item.HarvestNow() != "partly protected" || item.Overall() != "not yet" ||
-				!strings.Contains(strings.Join(item.Reasons, "; "), "QUIC on UDP port 8443: ") {
-				t.Errorf("the web server and its QUIC service: %+v", item)
-			}
-		}
 		if item.Record == nil {
 			t.Errorf("%s: no record to report on in full", item.Name)
 		}
 	}
+	// The web server and its HTTP/3 service, each with its own answer.
+	web := map[string]string{}
+	for _, item := range report.Servers {
+		if strings.HasPrefix(item.Name, "web.example") {
+			web[item.Name] = item.KeyExchange()
+		}
+	}
+	if len(web) != 2 || web["web.example:443"] != "PQ only" || web["web.example:8443 over QUIC"] != "No PQ" {
+		t.Errorf("the web server and its HTTP/3 service: %v", web)
+	}
+	// The HTTP/3 line comes first, as it is worse, but the full report is that
+	// of the web server, and there is one of it.
+	named := []string{}
+	for _, item := range report.Reports() {
+		if strings.HasPrefix(item.Name, "web.example") {
+			named = append(named, item.Name)
+		}
+	}
+	if len(named) != 1 || named[0] != "web.example:443" {
+		t.Errorf("full reports: %q", named)
+	}
 	if report.Servers[0].Answer != No {
-		t.Error("the exposed servers should come first")
+		t.Error("the servers without post-quantum should come first")
 	}
 	machine := report.Machines[0]
 	if machine.Answer != Partly || len(machine.Reasons) != 1 || len(machine.Serves) != 1 {
@@ -131,25 +144,38 @@ func TestCertificatesAreInformation(t *testing.T) {
 	}
 }
 
-// TestQUICScannedOnItsOwn: a list made by nmap-to-list has both "web.example
-// 443" (whose web server advertises HTTP/3, so its QUIC is scanned too) and
-// "web.example 443 protocol=quic". The web server's line answers for both, as
-// its summary does, and the QUIC scan asked for on its own has its own line,
-// as it has its own report.
-func TestQUICScannedOnItsOwn(t *testing.T) {
-	ready := tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768")
-	advertised := &netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready,
-		Target: netreport.Target{Host: "web.example", Port: 443, IPAddress: "192.0.2.7"}}
-	servers := []results.Record{
-		server("web.example", "192.0.2.7", netreport.Server{Protocol: scanner.ProtocolTLS, TLS: ready, QUICScan: advertised}),
-		server("web.example", "192.0.2.7", netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: ready}),
+// TestQUICScannedTwice: a list made by nmap-to-list has both "web.example 443"
+// (whose web server advertises HTTP/3, so its QUIC is scanned too) and
+// "web.example 443 protocol=quic". They are one service, so it has one line,
+// from the newest scan.
+func TestQUICScannedTwice(t *testing.T) {
+	ready, old := tlsReport("TLS 1.3", "X25519MLKEM768", "ML-KEM-768"), tlsReport("TLS 1.3", "x25519", "X25519")
+	quic := func(tls *tlsreport.Report) netreport.Server {
+		return netreport.Server{Protocol: netreport.ProtocolQUIC, TLS: tls}
 	}
-	names := []string{}
-	for _, item := range Build(list.All(), servers, nil, nil, nil, "results.jsonl").Servers {
-		names = append(names, item.Name)
-	}
-	if len(names) != 2 || strings.Count(strings.Join(names, "|"), "QUIC") != 1 {
-		t.Errorf("lines: %q, want the web server and one QUIC line", names)
+	early, late := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name       string
+		web, alone time.Time
+		want       string
+	}{
+		{"advertised, scanned again since", early, late, "No PQ"},
+		{"on its own, scanned again since", late, early, "PQ only"},
+		{"at the same time", early, early, "No PQ"},
+	} {
+		alone := server("web.example", "192.0.2.7", quic(old))
+		advertised := server("web.example", "192.0.2.7", quic(ready)).Server
+		web := server("web.example", "192.0.2.7", netreport.Server{Protocol: netreport.ProtocolTLS, TLS: ready, QUICScan: advertised})
+		web.SavedAt, alone.SavedAt = c.web, c.alone
+		lines := []string{}
+		for _, item := range Build(list.All(), []results.Record{web, alone}, nil, nil, nil, "r").Servers {
+			if strings.Contains(item.Name, "QUIC") {
+				lines = append(lines, item.KeyExchange())
+			}
+		}
+		if len(lines) != 1 || lines[0] != c.want {
+			t.Errorf("%s: %q, want %q", c.name, lines, c.want)
+		}
 	}
 }
 
@@ -161,7 +187,7 @@ func TestAnswersAreTheSummarys(t *testing.T) {
 	item := Build(subjects, []results.Record{server("web.example", "192.0.2.7", *report)}, nil, nil, nil, "r").Servers[0]
 	summary := subjects.ServerSummary(report)
 	for name, pair := range map[string][2]string{
-		"harvest now": {item.HarvestNow(), summary.Harvest.State},
+		"harvest now": {item.KeyExchange(), summary.KeyExchange.State},
 		"certificate": {item.Proof(), summary.Certificate.State},
 		"overall":     {item.Overall(), summary.Status.State},
 	} {

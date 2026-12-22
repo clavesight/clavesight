@@ -35,6 +35,13 @@ type Report struct {
 	// not check.
 	PostQuantumRequired *bool `json:"post_quantum_required"`
 
+	// PostQuantumPreferred says whether the server chose ML-KEM when offered
+	// it first and a classical exchange second: what a client that prefers
+	// ML-KEM gets. It is absent when ML-KEM is required or not accepted, when
+	// the check got no clear answer, and in results from releases that did
+	// not check.
+	PostQuantumPreferred *bool `json:"post_quantum_preferred,omitempty"`
+
 	// SignatureHashes are the hashes the server says it supports for
 	// signature (certificate) authentication.
 	SignatureHashes []AlgorithmReport `json:"signature_hashes"`

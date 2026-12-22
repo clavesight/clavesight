@@ -125,7 +125,7 @@ type Drawing interface {
 	Problems(problems []string)
 
 	// VerdictSuffix is the text added after a value to show its verdict
-	// ("RSA 2048 bits [acceptable]"), and VerdictCell what goes in a
+	// ("RSA 2048 bits [compliant]"), and VerdictCell what goes in a
 	// verdict column; both are empty if the item was not judged.
 	// NotAssessed is what stands in a verdict column for something the
 	// policy did not judge. RootVerdict shows a root key's verdict with the

@@ -338,7 +338,7 @@ func records(text *document, indent int, rows [][]string, headed bool, brief fun
 	}
 }
 
-// splitVerdict parts a verdict from what follows it: "recommended; also
+// splitVerdict parts a verdict from what follows it: "compliant; also
 // allows: ..." and "non-compliant (end of life)".
 func splitVerdict(cell string) (verdict, more string) {
 	at := len(cell)

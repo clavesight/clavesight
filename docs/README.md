@@ -27,7 +27,7 @@ New here? Start with [Getting started](GETTING-STARTED.md).
 | read a report as a web page or Markdown | [Web pages and Markdown reports](WEB-REPORTS.md) |
 | search and check results from a script | [JSON reports in scripts](SCRIPTS.md) |
 | make an inventory (CBOM, a Cryptography Bill of Materials) | [The CBOM](CBOM.md) |
-| change what counts as acceptable | [Security policies](POLICIES.md) |
+| judge by a stricter policy, or your own | [Security policies](POLICIES.md) |
 | see what is supported and tried | [Supported protocols](PROTOCOLS.md), [What has been tested](TESTED.md) |
 | build on the results file | [The results file and the JSON report](SCHEMA.md) |
 | understand how it works | [How Clavesight works](INTERNALS.md), which lists its own three pages |

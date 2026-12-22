@@ -21,6 +21,8 @@ var factsOnly = map[string]string{
 	"render/cbom/oids.go":                  "the CBOM holds facts",
 	"scan/host/sysconfig/opensslgroups.go": "whether a setting names one",
 	"subject/cryptopolicy/collect.go":      "reading names",
+	"subject/fallback.go":                  "beside the policy's verdict",
+	"subject/ike/preference.go":            "what to offer, and what was chosen",
 	"subject/ike/scan.go":                  "what to offer",
 	"subject/java/abilities.go":            "whether a setting names one",
 	"subject/libraries/readiness.go":       "what the part rests on (ApplyTrust)",

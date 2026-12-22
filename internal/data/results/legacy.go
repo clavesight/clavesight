@@ -64,6 +64,7 @@ func convertServer(server *netreport.Server) {
 		}
 		if quic := server.QUICScan; quic != nil {
 			convertServer(quic)
+			quic.Service = netreport.HTTP3Service
 		}
 	}
 }

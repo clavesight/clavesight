@@ -52,14 +52,14 @@ func TestClassifyTakesTheWorst(t *testing.T) {
 		want       string
 		wantReason string
 	}{
-		{[]string{"AES-256", "GCM"}, Recommended, ""},
-		{[]string{"AES-256", "CBC"}, Acceptable, "CBC: "},
+		{[]string{"AES-256", "GCM"}, Compliant, ""},
+		{[]string{"AES-256", "CBC"}, NotPreferred, "CBC: "},
 		{[]string{"ECDHE", "RSA", "3DES", "CBC", "HMAC-SHA-1"}, NonCompliant, "3DES: 64-bit block size; deprecated; HMAC-SHA-1: deprecated"},
-		// Unknown primitives make the result unclassified...
-		{[]string{"AES-256", "Mystery-Cipher"}, Unclassified, "not covered by the policy: Mystery-Cipher"},
+		// Unknown primitives make the result not covered...
+		{[]string{"AES-256", "Mystery-Cipher"}, NotCovered, "not covered by the policy: Mystery-Cipher"},
 		// ...unless something known is already non-compliant.
 		{[]string{"3DES", "Mystery-Cipher"}, NonCompliant, "3DES:"},
-		{nil, Unclassified, "not covered by the policy"},
+		{nil, NotCovered, "not covered by the policy"},
 	}
 	for _, test := range tests {
 		got := p.Classify(ProtocolTLS, "some algorithm", test.primitives)
@@ -73,10 +73,10 @@ func TestClassifyTakesTheWorst(t *testing.T) {
 func TestAlgorithmRuleWinsOverPrimitives(t *testing.T) {
 	p := Default(list.All())
 	p.Algorithms = map[string]map[string]Rule{
-		ProtocolTLS: {"TLS_RSA_WITH_3DES_EDE_CBC_SHA": {Classification: Acceptable, Reason: "temporary exception"}},
+		ProtocolTLS: {"TLS_RSA_WITH_3DES_EDE_CBC_SHA": {Classification: NotPreferred, Reason: "temporary exception"}},
 	}
 	got := p.Classify(ProtocolTLS, "TLS_RSA_WITH_3DES_EDE_CBC_SHA", []string{"3DES"})
-	if got.Classification != Acceptable || got.Reason() != "temporary exception" {
+	if got.Classification != NotPreferred || got.Reason() != "temporary exception" {
 		t.Errorf("got %+v, want the algorithm rule", got)
 	}
 	// The rule is for TLS only.
@@ -94,19 +94,19 @@ func classicalDefault() *Policy {
 	p := Default(list.All())
 	p.Uses = map[string]map[string]Rule{}
 	for name, class := range map[string]string{
-		"X25519": Recommended, "X448": Recommended, "P-256": Recommended, "P-384": Recommended,
-		"P-521": Recommended, "ECDHE": Recommended, "RSA": Recommended, "RSA-2048": Acceptable,
-		"RSA-3072": Recommended, "RSA-4096": Recommended, "ECDSA": Recommended,
-		"Ed25519": Recommended, "Ed448": Recommended, "FFDH-2048": Acceptable,
-		"FFDH-3072": Acceptable, "DHE": Acceptable, "AES-128": Recommended,
+		"X25519": Compliant, "X448": Compliant, "P-256": Compliant, "P-384": Compliant,
+		"P-521": Compliant, "ECDHE": Compliant, "RSA": Compliant, "RSA-2048": NotPreferred,
+		"RSA-3072": Compliant, "RSA-4096": Compliant, "ECDSA": Compliant,
+		"Ed25519": Compliant, "Ed448": Compliant, "FFDH-2048": NotPreferred,
+		"FFDH-3072": NotPreferred, "DHE": NotPreferred, "AES-128": Compliant,
 	} {
 		p.Primitives[name] = Rule{Classification: class}
 	}
 	return p
 }
 
-// classicalPolicy reads a policy file's text as if it had "extends_default"
-// and the default were classicalDefault.
+// classicalPolicy reads a policy file's text as if it had "extends"
+// and the standard policy were classicalDefault.
 func classicalPolicy(t *testing.T, text string) *Policy {
 	t.Helper()
 	changes, err := parse([]byte(text), list.All())
@@ -121,7 +121,7 @@ func classicalPolicy(t *testing.T, text string) *Policy {
 // noP256CAPolicy phases out P-256 for certificate authorities only.
 const noP256CAPolicy = `{
   "name": "Policy without P-256 certificate authorities",
-  "extends_default": true,
+  "extends": "standard",
   "uses": {
     "certificate-authority": {
       "P-256": { "classification": "non-compliant", "reason": "P-256 certificate authority keys are being phased out" }
@@ -130,7 +130,7 @@ const noP256CAPolicy = `{
 }`
 
 // TestNoP256CAPolicy checks the "uses" section: P-256 is non-compliant
-// only for certificate authorities, and stays acceptable for key exchange
+// only for certificate authorities, and stays compliant-not-preferred for key exchange
 // and a server's own key and signatures.
 func TestNoP256CAPolicy(t *testing.T) {
 	p := classicalPolicy(t, noP256CAPolicy)
@@ -204,9 +204,9 @@ func TestNoP256CAPolicy(t *testing.T) {
 // authority uses: a rule for one applies to that kind of CA only, a rule
 // for "certificate-authority" to both, and the more specific rule wins.
 func TestRootAndIntermediateUses(t *testing.T) {
-	content := `{"name": "split", "extends_default": true, "uses": {
+	content := `{"name": "split", "extends": "standard", "uses": {
 		"certificate-authority":              {"RSA-2048": {"classification": "non-compliant", "reason": "CA keys of 3072 bits or more"}},
-		"certificate-authority-root":         {"RSA-2048": {"classification": "acceptable", "reason": "existing roots may run out"}},
+		"certificate-authority-root":         {"RSA-2048": {"classification": "compliant-not-preferred", "reason": "existing roots may run out"}},
 		"certificate-authority-intermediate": {"P-256": {"classification": "non-compliant", "reason": "new intermediates must be P-384"}}}}`
 	p := classicalPolicy(t, content)
 
@@ -217,13 +217,13 @@ func TestRootAndIntermediateUses(t *testing.T) {
 		primitives []string
 		want       string
 	}{
-		{UseCertificateAuthorityRoot, rsa2048, Acceptable},           // its own rule wins
+		{UseCertificateAuthorityRoot, rsa2048, NotPreferred},         // its own rule wins
 		{UseCertificateAuthorityIntermediate, rsa2048, NonCompliant}, // the general CA rule
 		{UseCertificateAuthority, rsa2048, NonCompliant},             // the general CA rule
-		{UseEndEntity, rsa2048, Acceptable},                          // the built-in rule
+		{UseEndEntity, rsa2048, NotPreferred},                        // the built-in rule
 		{UseCertificateAuthorityIntermediate, p256, NonCompliant},    // its own rule
-		{UseCertificateAuthorityRoot, p256, Recommended},             // the built-in rule
-		{UseCertificateAuthority, p256, Recommended},                 // a specific rule does not apply upwards
+		{UseCertificateAuthorityRoot, p256, Compliant},               // the built-in rule
+		{UseCertificateAuthority, p256, Compliant},                   // a specific rule does not apply upwards
 	}
 	for _, test := range tests {
 		if got := p.ClassifyAs(ProtocolTLS, test.use, "x", test.primitives); got.Classification != test.want {
@@ -333,7 +333,7 @@ func TestApplyIKE(t *testing.T) {
 	}
 	verdicts := Default(list.All()).JudgeServer(&netreport.Server{IKE: report}).Of("ike")
 
-	if verdicts.Of(ikereport.PartEncryption, "AES-GCM-16 (256-bit key)").Classification != Recommended || verdicts.Of(ikereport.PartEncryption, "3DES").Classification != NonCompliant {
+	if verdicts.Of(ikereport.PartEncryption, "AES-GCM-16 (256-bit key)").Classification != Compliant || verdicts.Of(ikereport.PartEncryption, "3DES").Classification != NonCompliant {
 		t.Errorf("encryption classifications: %+v", verdicts.Items)
 	}
 	all := strings.Join(verdicts.NonCompliant, "\n")
@@ -372,8 +372,8 @@ func TestApplyTLSCertificates(t *testing.T) {
 	root := c.Chain[0]
 	rootKey := verdicts.Of(root.KeyPart(), root.SHA256Fingerprint).Classification
 	rootSignature := verdicts.Of(tlsreport.PartIntermediateSignature, root.SHA256Fingerprint).Classification
-	if rootKey != Recommended || rootSignature != "" {
-		t.Errorf("root key/signature = %q/%q, want recommended / not classified", rootKey, rootSignature)
+	if rootKey != Compliant || rootSignature != "" {
+		t.Errorf("root key/signature = %q/%q, want compliant / not classified", rootKey, rootSignature)
 	}
 	if len(verdicts.NonCompliant) != 2 {
 		t.Errorf("non-compliant = %v, want 2 entries", verdicts.NonCompliant)
@@ -400,13 +400,13 @@ func TestApplyTLSClient(t *testing.T) {
 	verdicts := judgeClient(classicalDefault(), &netreport.Client{TLS: report}, "tls")
 	class := func(part, item string) string { return verdicts.Of(part, item).Classification }
 
-	if class(tlsreport.PartVersion, "TLS 1.3") != Recommended || class(tlsreport.PartVersion, "SSL 3.0") != NonCompliant {
+	if class(tlsreport.PartVersion, "TLS 1.3") != Compliant || class(tlsreport.PartVersion, "SSL 3.0") != NonCompliant {
 		t.Errorf("versions: %+v", verdicts.Items)
 	}
-	if class(tlsreport.PartGroup, "X25519MLKEM768") != Recommended || class(tlsreport.PartGroup, "unknown (0x9999)") != Unclassified {
+	if class(tlsreport.PartGroup, "X25519MLKEM768") != Compliant || class(tlsreport.PartGroup, "unknown (0x9999)") != NotCovered {
 		t.Errorf("groups: %+v", verdicts.Items)
 	}
-	if class(tlsreport.PartSignatureScheme, "ed25519") != Recommended || class(tlsreport.PartCertificateSignatureScheme, "rsa_pkcs1_sha1 (legacy)") != NonCompliant {
+	if class(tlsreport.PartSignatureScheme, "ed25519") != Compliant || class(tlsreport.PartCertificateSignatureScheme, "rsa_pkcs1_sha1 (legacy)") != NonCompliant {
 		t.Errorf("schemes: %+v", verdicts.Items)
 	}
 	findings := strings.Join(verdicts.NonCompliant, "\n")
@@ -440,10 +440,10 @@ func TestApplySSHSymmetric(t *testing.T) {
 		return verdicts.Of(sshreport.PartEncryption, report.Encryption[i].Name).Classification
 	}
 	mac := func(i int) string { return verdicts.Of(sshreport.PartMAC, report.MAC[i].Name).Classification }
-	if cipher(0) != Recommended || cipher(1) != NonCompliant {
+	if cipher(0) != Compliant || cipher(1) != NonCompliant {
 		t.Errorf("ciphers: %+v", verdicts.Items)
 	}
-	if mac(0) != Recommended || mac(1) != Acceptable || mac(2) != NonCompliant {
+	if mac(0) != Compliant || mac(1) != NotPreferred || mac(2) != NonCompliant {
 		t.Errorf("MACs: %+v", verdicts.Items)
 	}
 	if len(verdicts.Items) != 5 || len(verdicts.NotCovered) != 0 {
@@ -462,7 +462,7 @@ func TestApplySSHClient(t *testing.T) {
 	}
 	verdicts := judgeClient(classicalDefault(), &netreport.Client{SSH: report}, "ssh")
 	if verdicts.Of(sshreport.PartKeyExchange, "diffie-hellman-group1-sha1").Classification != NonCompliant ||
-		verdicts.Of(sshreport.PartHostKeyAlgorithm, "ssh-ed25519").Classification != Recommended {
+		verdicts.Of(sshreport.PartHostKeyAlgorithm, "ssh-ed25519").Classification != Compliant {
 		t.Errorf("classifications: %+v", verdicts.Items)
 	}
 	if len(verdicts.NonCompliant) != 1 || !strings.HasPrefix(verdicts.NonCompliant[0], "Key exchange: diffie-hellman-group1-sha1") {
@@ -487,7 +487,7 @@ func TestApplyIKEClient(t *testing.T) {
 	class := func(part, name string) string {
 		return verdicts.Of(part, ikereport.ProposalItem(report.Proposals[0].Number, name)).Classification
 	}
-	if class(ikereport.PartProposalEncryption, "3DES") != NonCompliant || class(ikereport.PartProposalKeyExchange, "Curve25519") != Recommended ||
+	if class(ikereport.PartProposalEncryption, "3DES") != NonCompliant || class(ikereport.PartProposalKeyExchange, "Curve25519") != Compliant ||
 		class(ikereport.PartProposalAdditionalKeyExchange, "ML-KEM-768") == "" {
 		t.Errorf("proposal: %+v", verdicts.Items)
 	}
@@ -525,7 +525,7 @@ func TestLoadAcceptsLooseNames(t *testing.T) {
 		}
 		return path
 	}
-	p, err := Load(write(`{"name": "loose", "extends_default": true,
+	p, err := Load(write(`{"name": "loose", "extends": "standard",
 		"primitives": {"p256": {"classification": "non-compliant", "reason": "r"}},
 		"uses": {"certificate-authority": {"rsa_2048": {"classification": "non-compliant", "reason": "r"}}}}`), list.All())
 	if err != nil {
@@ -542,7 +542,7 @@ func TestLoadAcceptsLooseNames(t *testing.T) {
 	}
 
 	_, err = Load(write(`{"name": "twice", "primitives": {
-		"P-256": {"classification": "non-compliant"}, "p256": {"classification": "acceptable"}}}`), list.All())
+		"P-256": {"classification": "non-compliant"}, "p256": {"classification": "compliant-not-preferred"}}}`), list.All())
 	if err == nil || !strings.Contains(err.Error(), `"P-256" and "p256"`) {
 		t.Errorf("want an error naming both spellings, got %v", err)
 	}
@@ -553,11 +553,11 @@ func TestLoadAcceptsLooseNames(t *testing.T) {
 // correct names (including those in the example policies) give no warning.
 func TestLoadWarnsAboutUnknownPrimitives(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "policy.json")
-	content := `{"name": "typos", "extends_default": true,
+	content := `{"name": "typos", "extends": "standard",
 		"primitives": {
 			"P-257":   {"classification": "non-compliant", "reason": "typo"},
-			"SHA-256": {"classification": "acceptable", "reason": "correct"},
-			"Quantum-Magic": {"classification": "recommended", "reason": "no such thing"}},
+			"SHA-256": {"classification": "compliant-not-preferred", "reason": "correct"},
+			"Quantum-Magic": {"classification": "compliant", "reason": "no such thing"}},
 		"uses": {"certificate-authority": {"rsa_2049": {"classification": "non-compliant", "reason": "typo"}}}}`
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
@@ -633,7 +633,7 @@ func TestLoadAcceptsAliases(t *testing.T) {
 		}
 		return path
 	}
-	p, err := Load(write(`{"name": "aliases", "extends_default": true,
+	p, err := Load(write(`{"name": "aliases", "extends": "standard",
 		"primitives": {"secp256r1": {"classification": "non-compliant", "reason": "r"},
 			"FFDHE2048": {"classification": "non-compliant", "reason": "r"},
 			"TDES": {"classification": "non-compliant", "reason": "r"}}}`), list.All())
@@ -650,13 +650,13 @@ func TestLoadAcceptsAliases(t *testing.T) {
 	}
 
 	_, err = Load(write(`{"name": "twice", "primitives": {
-		"P-256": {"classification": "non-compliant"}, "prime256v1": {"classification": "acceptable"}}}`), list.All())
+		"P-256": {"classification": "non-compliant"}, "prime256v1": {"classification": "compliant-not-preferred"}}}`), list.All())
 	if err == nil || !strings.Contains(err.Error(), `"P-256" and "prime256v1"`) {
 		t.Errorf("want an error naming both names, got %v", err)
 	}
 
-	p, err = Load(write(`{"name": "kyber", "extends_default": true,
-		"primitives": {"Kyber768": {"classification": "recommended", "reason": "r"}}}`), list.All())
+	p, err = Load(write(`{"name": "kyber", "extends": "standard",
+		"primitives": {"Kyber768": {"classification": "compliant", "reason": "r"}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -664,8 +664,8 @@ func TestLoadAcceptsAliases(t *testing.T) {
 		t.Errorf("want a hint about Kyber, got %v", p.Warnings)
 	}
 
-	p, err = Load(write(`{"name": "sphincs", "extends_default": true,
-		"primitives": {"SPHINCS+-SHA2-128s": {"classification": "recommended", "reason": "r"}}}`), list.All())
+	p, err = Load(write(`{"name": "sphincs", "extends": "standard",
+		"primitives": {"SPHINCS+-SHA2-128s": {"classification": "compliant", "reason": "r"}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -676,12 +676,12 @@ func TestLoadAcceptsAliases(t *testing.T) {
 
 // TestSLHDSA: the twelve SLH-DSA parameter sets are post-quantum keys and
 // certificate signatures, graded like ML-DSA (the lowest level
-// acceptable), and never taken for classic DSA.
+// compliant-not-preferred), and never taken for classic DSA.
 func TestSLHDSA(t *testing.T) {
 	p := Default(list.All())
 	for name, want := range map[string]string{
-		"SLH-DSA-SHA2-128s": Acceptable, "SLH-DSA-SHAKE-128f": Acceptable,
-		"SLH-DSA-SHA2-192f": Recommended, "SLH-DSA-SHAKE-256s": Recommended,
+		"SLH-DSA-SHA2-128s": NotPreferred, "SLH-DSA-SHAKE-128f": NotPreferred,
+		"SLH-DSA-SHA2-192f": Compliant, "SLH-DSA-SHAKE-256s": Compliant,
 	} {
 		key := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, certinfo.KeyPrimitives(name, 0, ""))
 		signature := p.ClassifyAs(ProtocolTLS, UseEndEntity, name, certinfo.CertificateSignaturePrimitives(name))
@@ -727,13 +727,13 @@ func TestLoadChecksAlgorithmNames(t *testing.T) {
 		}
 		return path
 	}
-	p, err := Load(write(`{"name": "names", "extends_default": true, "algorithms": {
+	p, err := Load(write(`{"name": "names", "extends": "standard", "algorithms": {
 		"tls": {
 			"tls_aes_128_gcm_sha256":       {"classification": "non-compliant", "reason": "loose"},
 			"TLS_AES_128_GCM_SHA25":        {"classification": "non-compliant", "reason": "typo"},
 			"A_Suite_Nobody_Has_Heard_Of":  {"classification": "non-compliant", "reason": "deliberate"}},
-		"ssh": {"mlkem768x25519-sha256": {"classification": "recommended", "reason": "exact"}},
-		"host": {"Whatever": {"classification": "acceptable", "reason": "not checked"}}}}`), list.All())
+		"ssh": {"mlkem768x25519-sha256": {"classification": "compliant", "reason": "exact"}},
+		"host": {"Whatever": {"classification": "compliant-not-preferred", "reason": "not checked"}}}}`), list.All())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -746,7 +746,7 @@ func TestLoadChecksAlgorithmNames(t *testing.T) {
 	}
 
 	_, err = Load(write(`{"name": "twice", "algorithms": {"tls": {
-		"TLS_AES_128_GCM_SHA256": {"classification": "non-compliant"}, "tls-aes-128-gcm-sha256": {"classification": "acceptable"}}}}`), list.All())
+		"TLS_AES_128_GCM_SHA256": {"classification": "non-compliant"}, "tls-aes-128-gcm-sha256": {"classification": "compliant-not-preferred"}}}}`), list.All())
 	if err == nil || !strings.Contains(err.Error(), "same algorithm") {
 		t.Errorf("want an error for two spellings, got %v", err)
 	}
@@ -769,8 +769,7 @@ func TestApplyTLSFindingsNameDTLS(t *testing.T) {
 
 // TestDefaultPolicyIsPostQuantum checks what the built-in policy is for:
 // finding what a quantum computer will break. Classical public-key
-// cryptography is non-compliant, a hybrid with ML-KEM is not, and the key
-// of a root CA is allowed because users cannot replace it.
+// key exchange is non-compliant, and a hybrid with ML-KEM is not.
 func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 	p := Default(list.All())
 	classify := func(use string, primitives ...string) string {
@@ -785,9 +784,6 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		if got := classify(UseKeyExchange, primitives...); got != NonCompliant {
 			t.Errorf("%v as key exchange = %q, want non-compliant", primitives, got)
 		}
-		if got := classify(UseEndEntity, primitives...); got != NonCompliant {
-			t.Errorf("%v as an end-entity key = %q, want non-compliant", primitives, got)
-		}
 	}
 
 	// A hybrid passes: the classical half does not count against it.
@@ -795,7 +791,7 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		{"X25519", "ML-KEM-768"}, {"P-256", "ML-KEM-768"}, {"P-384", "ML-KEM-1024"},
 		{"X25519", "sntrup761"},
 	} {
-		if got := classify(UseKeyExchange, primitives...); got != Recommended && got != Acceptable {
+		if got := classify(UseKeyExchange, primitives...); got != Compliant && got != NotPreferred {
 			t.Errorf("hybrid %v = %q, want it to pass", primitives, got)
 		}
 	}
@@ -818,8 +814,8 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		}
 	}
 	for _, version := range []string{"TLS-1.3", "DTLS-1.3"} {
-		if got := p.Classify(ProtocolTLS, version, []string{version}); got.Classification != Recommended {
-			t.Errorf("%s = %q, want recommended", version, got.Classification)
+		if got := p.Classify(ProtocolTLS, version, []string{version}); got.Classification != Compliant {
+			t.Errorf("%s = %q, want compliant", version, got.Classification)
 		}
 	}
 
@@ -830,20 +826,16 @@ func TestDefaultPolicyIsPostQuantum(t *testing.T) {
 		}
 	}
 
-	// A root CA's key is quantum-vulnerable like any other, with a reason of
-	// its own, so that the summary lists root CA keys apart from the keys
-	// you can replace yourself.
-	if got := classify(UseCertificateAuthorityRoot, "ECDSA", "P-384"); got != NonCompliant {
-		t.Errorf("root CA key = %q, want non-compliant", got)
-	}
-	root := p.ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"ECDSA", "P-384"})
+	// The certificates' keys, and the difference between the two policies:
+	// TestClassicalCertificates.
+
+	// The strict policy gives a root CA's key a reason of its own, so that the
+	// summary lists root CA keys apart from the keys you can replace yourself.
+	root := BuiltIn(Strict, list.All()).ClassifyAs(ProtocolTLS, UseCertificateAuthorityRoot, "root", []string{"ECDSA", "P-384"})
 	if want := judgement.RootKeyReason; !strings.HasSuffix(root.Reason(), want) {
 		t.Errorf("root CA key reason = %q, want it to end %q", root.Reason(), want)
 	}
-	if got := classify(UseCertificateAuthorityIntermediate, "ECDSA", "P-384"); got != NonCompliant {
-		t.Errorf("intermediate CA key = %q, want non-compliant", got)
-	}
-	// ... unless it is too small to be trusted at all.
+	// A key that is too small fails under both.
 	if got := classify(UseCertificateAuthorityRoot, "RSA", "RSA-1024"); got != NonCompliant {
 		t.Errorf("1024-bit root CA key = %q, want non-compliant", got)
 	}
@@ -877,8 +869,8 @@ func TestFindingsWithOneReasonAreGrouped(t *testing.T) {
 }
 
 // TestCompliantFindingsAreGrouped: the good findings are summarised like
-// the non-compliant ones, the recommended ones first, each line saying
-// which verdict it is and, for the acceptable ones, why.
+// the non-compliant ones, the compliant ones first, each line saying
+// which verdict it is and, for the compliant-not-preferred ones, why.
 func TestCompliantFindingsAreGrouped(t *testing.T) {
 	suite := func(name string, primitives ...string) tlsreport.CipherSuiteReport {
 		return tlsreport.CipherSuiteReport{Name: name, Primitives: primitives}
@@ -891,8 +883,8 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 	verdicts := judgeTLS(Default(list.All()), report)
 
 	want := []string{
-		"2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (recommended)",
-		"TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (acceptable; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)",
+		"2 TLS 1.3 cipher suites: TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 (compliant)",
+		"TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256 (compliant-not-preferred; AES-128: Grover's algorithm halves its strength, so AES-256 is preferred)",
 	}
 	if !slices.Equal(verdicts.Compliant, want) {
 		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(verdicts.Compliant, "\n"), strings.Join(want, "\n"))
@@ -907,10 +899,12 @@ func TestCompliantFindingsAreGrouped(t *testing.T) {
 // per category, while a finding with another reason (a small key) and a lone
 // finding stay on their own, and each group in the report keeps its verdict.
 func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
+	// The server puts a classical group first, so none is only a fallback.
 	report := &tlsreport.Report{KeyExchange: tlsreport.KeyExchangeReport{
+		TLS13GroupsPreference: tlsreport.PreferenceServer,
 		TLS13Groups: []tlsreport.GroupReport{
-			{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}},
 			{Name: "x25519", Primitives: []string{"X25519"}},
+			{Name: "X25519MLKEM768", Primitives: []string{"X25519", "ML-KEM-768"}},
 			{Name: "secp256r1 (P-256)", Primitives: []string{"P-256"}},
 			{Name: "ffdhe1024", Primitives: []string{"FFDH-1024"}},
 		},
@@ -921,7 +915,7 @@ func TestQuantumOnlyFindingsAreGrouped(t *testing.T) {
 	class := func(i int) string {
 		return verdicts.Of(tlsreport.PartTLS13Group, report.KeyExchange.TLS13Groups[i].Name).Classification
 	}
-	if class(0) == NonCompliant || class(1) != NonCompliant || class(2) != NonCompliant {
+	if class(1) == NonCompliant || class(0) != NonCompliant || class(2) != NonCompliant {
 		t.Errorf("each group keeps its own verdict: %+v", verdicts.Items)
 	}
 	all := strings.Join(verdicts.NonCompliant, "\n")
@@ -1057,11 +1051,11 @@ func TestClientFindingsAreBestFirst(t *testing.T) {
 	verdicts := judgeClient(Default(list.All()), &netreport.Client{IKE: report}, "ike")
 
 	want := []string{
-		"Encryption: AES-CCM-16 (256-bit key) (acceptable)",
-		"Encryption: AES-CCM-12 (256-bit key) (acceptable; CCM-12: shorter integrity check than standard CCM)",
-		"Encryption: AES-CCM-8 (256-bit key) (acceptable; CCM-8: short integrity check)",
-		"Encryption: AES-CBC (256-bit key) (acceptable; CBC: the mode does not check integrity itself; AEAD modes are preferred)",
-		"PRF: AES128-XCBC (acceptable)",
+		"Encryption: AES-CCM-16 (256-bit key) (compliant-not-preferred; CCM: sound, but slower and less widely used than GCM)",
+		"Encryption: AES-CCM-12 (256-bit key) (compliant-not-preferred; CCM-12: shorter integrity check than standard CCM)",
+		"Encryption: AES-CCM-8 (256-bit key) (compliant-not-preferred; CCM-8: short integrity check)",
+		"Encryption: AES-CBC (256-bit key) (compliant-not-preferred; CBC: the mode does not check integrity itself; AEAD modes are preferred)",
+		"PRF: AES128-XCBC (compliant-not-preferred; AES-XCBC: sound, but rarely used: HMAC-SHA-2 or an AEAD cipher is preferred)",
 	}
 	if !slices.Equal(verdicts.Compliant, want) {
 		t.Errorf("findings:\n%s\nwant:\n%s", strings.Join(verdicts.Compliant, "\n"), strings.Join(want, "\n"))
@@ -1087,9 +1081,9 @@ func TestSoftwareSigning(t *testing.T) {
 		{"ECDSA", 256, "P-256", NonCompliant},
 		{"ECDSA", 256, "brainpoolP256r1", NonCompliant},
 		{"Ed25519", 256, "", NonCompliant},
-		{"ML-DSA-65+Ed25519", 0, "", Recommended},
-		{"ML-DSA-87+Ed448", 0, "", Recommended},
-		{"SLH-DSA-SHAKE-256s", 0, "", Recommended},
+		{"ML-DSA-65+Ed25519", 0, "", Compliant},
+		{"ML-DSA-87+Ed448", 0, "", Compliant},
+		{"SLH-DSA-SHAKE-256s", 0, "", Compliant},
 	}
 	for _, c := range cases {
 		got := p.ClassifyAs(ProtocolTLS, UseSoftwareSigning, "key", certinfo.KeyPrimitives(c.algorithm, c.bits, c.curve))
@@ -1097,8 +1091,9 @@ func TestSoftwareSigning(t *testing.T) {
 			t.Errorf("%s %d %s: got %s (%s), want %s", c.algorithm, c.bits, c.curve, got.Classification, got.Reason(), c.want)
 		}
 	}
-	// Elsewhere an RSA key is still non-compliant.
-	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", certinfo.KeyPrimitives("RSA", 4096, "")); got.Classification != NonCompliant {
+	// It is stricter than for a certificate, as a key that signs software is
+	// trusted for many years.
+	if got := p.ClassifyAs(ProtocolTLS, UseEndEntity, "key", certinfo.KeyPrimitives("RSA", 4096, "")); got.Classification != NotPreferred {
 		t.Errorf("an RSA server key: %s", got.Classification)
 	}
 }
@@ -1131,5 +1126,44 @@ func TestPolicyFormat(t *testing.T) {
 	}
 	if got := Default(list.All()).Format; got != CurrentFormat {
 		t.Errorf("the built-in policy has format %d", got)
+	}
+}
+
+// TestNotPreferredRulesHaveReasons: the reports write "compliant" for a rule
+// that is compliant but not preferred, so only its reason tells a reader of
+// plain text that something else would be better. Every such rule of the
+// built-in policies must have one.
+func TestNotPreferredRulesHaveReasons(t *testing.T) {
+	for _, name := range BuiltInNames {
+		notPreferredHaveReasons(t, BuiltIn(name, list.All()))
+	}
+}
+
+func notPreferredHaveReasons(t *testing.T, p *Policy) {
+	t.Helper()
+	check := func(section string, rules map[string]Rule) {
+		for name, rule := range rules {
+			if rule.Classification == NotPreferred && rule.Reason == "" {
+				t.Errorf("%s: %s is %s with no reason", section, name, NotPreferred)
+			}
+		}
+	}
+	check("primitives", p.Primitives)
+	for use, rules := range p.Uses {
+		check("use "+use, rules)
+	}
+	for protocol, rules := range p.Algorithms {
+		check("algorithms of "+protocol, rules)
+	}
+}
+
+// TestFormerWordsAreRefused: a policy file with the words used up to version
+// 0.7 is refused, and the message gives the word to write now.
+func TestFormerWordsAreRefused(t *testing.T) {
+	for former, now := range map[string]string{"recommended": Compliant, "acceptable": NotPreferred} {
+		_, err := parse([]byte(`{"name": "old", "primitives": {"P-256": {"classification": "`+former+`"}}}`), list.All())
+		if err == nil || !strings.Contains(err.Error(), `"`+former+`" is now written "`+now+`"`) {
+			t.Errorf("%s: got %v", former, err)
+		}
 	}
 }

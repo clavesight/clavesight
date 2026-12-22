@@ -6,26 +6,43 @@ import (
 	"github.com/clavesight/clavesight/internal/data/report/policyinfo"
 )
 
-// Classifications: what a verdict says.
+// Classifications: what a verdict says, as policy files, the JSON report and
+// the CBOM write it. A verdict says whether the policy is followed, and its
+// reason says why it is not, or what would be better. The readable reports
+// write Compliant and NotPreferred both as "compliant", told apart by their
+// colour and the reason (package output, classText).
 const (
-	Recommended  = "recommended"
-	Acceptable   = "acceptable"
+	// Compliant follows the policy.
+	Compliant = "compliant"
+	// NotPreferred follows the policy too, but the policy would rather see
+	// something else, and its reason says what.
+	NotPreferred = "compliant-not-preferred"
+	// NonCompliant does not follow the policy.
 	NonCompliant = "non-compliant"
-	Unclassified = "unclassified"
+	// NotCovered has no rule in the policy.
+	NotCovered = "not-covered"
+	// NotJudged could not be judged: the verdict turns on something that the
+	// scan could not find out, which the reason names.
+	NotJudged = "not-judged"
 )
 
-// RootKeyReason is how the built-in policy ends the reason for the key of a
+// RootKeyReason is how the strict policy ends the reason for the key of a
 // root CA that is quantum-vulnerable and nothing else. It is its own reason,
 // so that a report can count these keys apart from the ones you can replace
 // yourself.
 const RootKeyReason = "quantum-vulnerable, and only the CA can replace the key"
+
+// ClassicalCertificateReason is the reason the standard policy gives for a
+// sound classical certificate, host key or signature: compliant, but not
+// preferred.
+const ClassicalCertificateReason = "post-quantum certificates and keys are not yet widely available"
 
 // PublisherKeyReason is RootKeyReason for a key that signs software (a
 // package, Secure Boot or the kernel): only its publisher can replace it.
 const PublisherKeyReason = "quantum-vulnerable, and only the publisher can replace the key"
 
 // Verdict is the policy's opinion of one item: its classification
-// (recommended, acceptable, non-compliant ...) and why. An empty Verdict
+// (Compliant, NotPreferred, NonCompliant ...) and why. An empty Verdict
 // means the item was not judged.
 type Verdict struct {
 	Classification string
@@ -89,10 +106,12 @@ type Report struct {
 	Items []Item `json:"items"`
 
 	// Compliant and NonCompliant sum up the verdicts, one line per kind of
-	// item, best first; NotCovered lists what the policy has no rule for.
+	// item, best first; NotCovered lists what the policy has no rule for,
+	// and NotJudged what could not be judged (see NotJudged above).
 	Compliant    []string `json:"compliant"`
 	NonCompliant []string `json:"non_compliant"`
 	NotCovered   []string `json:"not_covered"`
+	NotJudged    []string `json:"not_judged"`
 
 	// Notes are the policy's own notes (what "quantum-vulnerable" means),
 	// shown after the notes the scanner made.

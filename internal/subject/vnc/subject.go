@@ -88,22 +88,22 @@ func usesScannedTLS(t vncreport.TypeReport) bool {
 	return (!t.Subtype && t.ID == 19) || (t.Subtype && t.ID >= 260 && t.ID <= 262)
 }
 
-// Summary works out the two summary lines. Only the security types that
+// Summary works out the summary lines. Only the security types that
 // use TLS with a certificate (VeNCrypt's X509 types) go through the TLS the
-// scan examined; every other type (no encryption, a password, RSA-AES,
-// anonymous TLS) is a classical way in. A server with no TLS at all is
-// exposed.
+// scan examined. Every other type is another way in: a classical one (RSA-AES,
+// anonymous TLS), or one with no encryption (none, or a password only). A server with no TLS at all is
+// "No PQ".
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if len(report.VNC.SecurityTypes) == 0 {
 		return judgement.UnknownSummary("no security types were read")
 	}
 	if report.TLS == nil {
-		return subject.Summary{Harvest: judgement.Line{State: judgement.Exposed, Reason: "no post-quantum key exchange"}, Status: judgement.Line{State: judgement.NotYet}}
+		return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "no post-quantum key exchange"}, "", judgement.Line{})
 	}
-	otherWays := false
+	otherWays := [][]string{}
 	for _, t := range report.VNC.SecurityTypes {
 		if !usesScannedTLS(t) && !(t.ID == 116 || t.ID == 117) {
-			otherWays = true
+			otherWays = append(otherWays, t.Primitives)
 		}
 	}
 	return tlsanswer.SummariseWith(report.Trust, report.TLS, otherWays)
@@ -148,13 +148,14 @@ func (s Subject) Draw(report *netreport.Server, v *judgement.Report, all subject
 
 	// The VNC and TLS findings, notes and problems together. The notes of
 	// each part come with the policy's own for it.
-	merged := &judgement.Report{Compliant: v.Compliant, NonCompliant: v.NonCompliant, NotCovered: v.NotCovered}
+	merged := &judgement.Report{Compliant: v.Compliant, NonCompliant: v.NonCompliant, NotCovered: v.NotCovered, NotJudged: v.NotJudged}
 	notes := append(append([]string{}, vnc.Notes...), v.Notes...)
 	problems := vnc.Problems
 	if tlsReport != nil {
 		merged.Compliant = append(append([]string{}, v.Compliant...), tlsVerdicts.Compliant...)
 		merged.NonCompliant = append(append([]string{}, v.NonCompliant...), tlsVerdicts.NonCompliant...)
 		merged.NotCovered = append(append([]string{}, v.NotCovered...), tlsVerdicts.NotCovered...)
+		merged.NotJudged = append(append([]string{}, v.NotJudged...), tlsVerdicts.NotJudged...)
 		notes = append(append(notes, tlsReport.Notes...), tlsVerdicts.Notes...)
 		problems = append(append([]string{}, problems...), tlsReport.Problems...)
 	}

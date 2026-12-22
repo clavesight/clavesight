@@ -37,7 +37,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
-	"github.com/clavesight/clavesight/internal/judge/policy"
 	"github.com/clavesight/clavesight/internal/subject"
 	"github.com/clavesight/clavesight/internal/util/wording"
 )
@@ -56,12 +55,12 @@ const noEffect = "no effect seen"
 // sorts with noEffect, after the rows that have an answer of their own.
 const sharesAnswer = "shares another row's answer"
 
-// policyOrder sorts a COMPLIANCE cell best first: recommended, acceptable,
-// non-compliant, unclassified, then not assessed.
+// policyOrder sorts a COMPLIANCE cell best first: compliant, compliant but
+// not preferred, non-compliant, not covered, then not assessed. It goes by the
+// level of the verdict the cell starts with, as the first two read alike.
 func policyOrder(cell string) int {
-	cell = plainVerdicts(cell)
-	for i, word := range []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.Unclassified} {
-		if cell == word || strings.HasPrefix(cell, word+" ") || strings.HasPrefix(cell, word+";") {
+	for i, level := range []string{levelGood, levelFair, levelBad, levelUnknown} {
+		if strings.HasPrefix(cell, verdictStart+level+verdictSplit) {
 			return i
 		}
 	}
@@ -439,7 +438,7 @@ func writeOtherLibraries(text *document, others [][]string) {
 		return
 	}
 	heading(text, "OTHER CRYPTOGRAPHY LIBRARIES")
-	explain(text, "Not used for TLS or SSH, therefore not part of the \"Harvest now, decrypt later\" reporting.")
+	explain(text, "Not used for TLS or SSH, therefore not part of the \"Key exchange\" answer.")
 	sort.SliceStable(others, func(i, j int) bool { return policyOrder(others[i][2]) < policyOrder(others[j][2]) })
 	headedTable(text, 2, append([][]string{{"NAME", "WHAT IT IS", verdictColumn, "PATH"}}, others...))
 	if slices.ContainsFunc(others, func(cells []string) bool { return strings.HasSuffix(cells[3], notFromPackageMark) }) {

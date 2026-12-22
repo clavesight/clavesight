@@ -40,6 +40,10 @@ type serverPolicy struct {
 	// requireAdditional refuses offers without a post-quantum exchange.
 	requireAdditional bool
 
+	// preferClassical chooses a proposal without a post-quantum exchange if
+	// there is one, whatever the client's order.
+	preferClassical bool
+
 	// loseClassical gives no answer to an offer without a post-quantum
 	// exchange, as if every such message or reply were lost.
 	loseClassical bool
@@ -171,6 +175,17 @@ func (p serverPolicy) answer(request []byte) []byte {
 
 	// Accept the first proposal where every type of transform offered
 	// has at least one supported choice.
+	if p.preferClassical {
+		slices.SortStableFunc(proposals, func(a, b proposal) int {
+			extra := func(p proposal) int {
+				if hasPostQuantum([]proposal{p}) {
+					return 1
+				}
+				return 0
+			}
+			return extra(a) - extra(b)
+		})
+	}
 	for _, offered := range proposals {
 		chosen := map[byte]transform{}
 		ok := true
@@ -215,7 +230,7 @@ func (p serverPolicy) answer(request []byte) []byte {
 
 		// A full, successful reply.
 		picked := proposal{}
-		for _, transformType := range []byte{transformEncryption, transformPRF, transformIntegrity, transformKeyExchange} {
+		for _, transformType := range []byte{transformEncryption, transformPRF, transformIntegrity, transformKeyExchange, transformAdditional1} {
 			if t, found := chosen[transformType]; found {
 				picked.Transforms = append(picked.Transforms, t)
 			}
@@ -422,9 +437,9 @@ func TestMLKEMAsFirstExchange(t *testing.T) {
 		if len(report.Problems) != 0 || report.ServerChoice == nil {
 			t.Errorf("%s: problems = %v, server choice = %+v", c.name, report.Problems, report.ServerChoice)
 		}
-		harvest := Subject{}.Summary(&netreport.Server{IKE: report}).Harvest.String()
-		if strings.HasPrefix(harvest, "protected") != c.required {
-			t.Errorf("%s: harvest = %q", c.name, harvest)
+		line := Subject{}.Summary(&netreport.Server{IKE: report}).KeyExchange.String()
+		if strings.HasPrefix(line, "PQ only") != c.required {
+			t.Errorf("%s: key exchange = %q", c.name, line)
 		}
 	}
 }

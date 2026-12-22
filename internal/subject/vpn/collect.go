@@ -9,10 +9,10 @@ package vpn
 // nothing to it, yet its traffic is as exposed. Reading the settings
 // covers both ends.
 //
-//   - IPsec (strongSwan, Libreswan): a connection is ready only if every
-//     proposal it allows requires ML-KEM. ML-KEM that is offered but
-//     optional is not enough: a peer without it is still accepted, the
-//     same rule as for an IKE client in listening mode. A connection
+//   - IPsec (strongSwan, Libreswan): a connection is ready if its first
+//     proposal asks for ML-KEM first, so that a peer that prefers it gets
+//     it. It may still accept a peer without ML-KEM, the same rule as for
+//     an IKE server scanned over the network. A connection
 //     without proposals uses the program's default ones, which have no
 //     ML-KEM (strongSwan 6.0.6 seen on the wire, Libreswan 5.4.2 with
 //     "ipsec algparse"; Red Hat's crypto policy adds none for Libreswan
@@ -112,8 +112,8 @@ func describeIPsec(c vpnconfig.IKEConnection) vpnreport.IPsecConnection {
 
 // answerIPsec fills in an entry's answer, from what the entry
 // records: its proposals are parsed again as they were when it was read.
-// trust is what counts as post-quantum: a connection that requires ML-KEM is
-// not ready if a peer can agree one that is not trusted.
+// trust is what counts as post-quantum: a connection is not ready if the one it
+// asks for first is not trusted.
 func answerIPsec(trust judgement.Trust, entry *vpnreport.IPsecConnection, fips bool, libreswan string) {
 	c := vpnconfig.IKEConnection{Software: entry.Software, IKEVersion: entry.IKEVersion,
 		Proposals: entry.Proposals, AddsDefault: entry.AddsDefault,
@@ -123,7 +123,7 @@ func answerIPsec(trust judgement.Trust, entry *vpnreport.IPsecConnection, fips b
 		return
 	}
 	trusted := func(id int) bool { return trust.HasKEM(ikereport.DescribeKeyExchange(id).Primitives) }
-	if slices.ContainsFunc(c.Parsed, func(p vpnconfig.Proposal) bool { return !p.Requires(trusted) }) {
+	if !c.Parsed[0].Prefers(trusted) {
 		keys := subject.CountKeyExchanges(trust)
 		for _, a := range entry.KeyExchange {
 			keys.Add(a.Name, a.Primitives)
@@ -132,17 +132,26 @@ func answerIPsec(trust judgement.Trust, entry *vpnreport.IPsecConnection, fips b
 	}
 }
 
-// ipsecAnswer works out whether a connection's key exchange always
-// includes ML-KEM. libreswan is the installed Libreswan's version, "" if
+// requiresTrusted says whether every exchange a connection allows has a
+// post-quantum part that counts, so that its classical ones are never used
+// alone.
+func requiresTrusted(trust judgement.Trust, entry *vpnreport.IPsecConnection) bool {
+	trusted := func(id int) bool { return trust.HasKEM(ikereport.DescribeKeyExchange(id).Primitives) }
+	proposals := vpnconfig.ParseProposals(entry.Software, entry.Proposals)
+	return entry.PostQuantum == hostreport.ReadyYes && !entry.AddsDefault && entry.IKEVersion == "IKEv2" &&
+		!slices.ContainsFunc(proposals, func(p vpnconfig.Proposal) bool { return !p.Requires(trusted) })
+}
+
+// ipsecAnswer works out whether a peer that prefers ML-KEM gets it from a
+// connection. libreswan is the installed Libreswan's version, "" if
 // not known.
 func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer, why string) {
-	requires, offers, everyOffers := len(c.Parsed) > 0, false, len(c.Parsed) > 0
+	requires, offers := len(c.Parsed) > 0, false
 	needsAdditional := false // some proposal relies on an additional round
 	mlkem := []string{}
 	for _, p := range c.Parsed {
 		requires = requires && p.RequiresMLKEM()
 		offers = offers || p.OffersMLKEM()
-		everyOffers = everyOffers && p.OffersMLKEM()
 		needsAdditional = needsAdditional || !p.RequiresMLKEMFirst()
 	}
 	isLibreswan := c.Software == "Libreswan" && libreswan != ""
@@ -160,20 +169,23 @@ func ipsecAnswer(c vpnconfig.IKEConnection, fips bool, libreswan string) (answer
 		return hostreport.ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but in FIPS mode Libreswan refuses ML-KEM and does not load the connection"
 	case isLibreswan && offers && !hasMLKEM(c.Software, libreswan):
 		return hostreport.ReadyNo, "names " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " has no ML-KEM (it came in " + catalogue.Since(c.Software, catalogue.MLKEM) + "), so it does not load the connection"
-	case isLibreswan && requires && needsAdditional && vercmp.Before(libreswan, 5, 4, 2):
-		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + ", but Libreswan " + libreswan + " lets a peer skip the additional key exchange (CVE-2026-115846, fixed in 5.4.2)"
+	case !offers:
+		return hostreport.ReadyNo, "no ML-KEM in its proposals"
+	case !c.Parsed[0].Prefers(vpnconfig.IsMLKEM):
+		return hostreport.ReadyNo, "offers " + strings.Join(mlkem, ", ") + ", but puts classical key exchange first"
+	case isLibreswan && needsAdditional && vercmp.Before(libreswan, 5, 4, 2):
+		// The software is not ready for the same reason (software.go).
+		return hostreport.ReadyNo, "asks for " + strings.Join(mlkem, ", ") + " first, but Libreswan " + libreswan + " lets a peer skip the additional key exchange (CVE-2026-115846, fixed in 5.4.2)"
+	// From here on a peer that prefers ML-KEM gets it. The reason says which
+	// others are let in without it.
 	case requires && c.AddsDefault:
-		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " in its own proposals, but strongSwan adds its default ones (without ML-KEM) because the `ike=` list does not end with \"!\""
+		return hostreport.ReadyYes, "asks for " + strings.Join(mlkem, ", ") + " first; strongSwan also adds its default proposals (without ML-KEM) because the `ike=` list does not end with \"!\""
 	case requires && c.IKEVersion == "IKEv1 or IKEv2":
-		return hostreport.ReadyNo, "requires " + strings.Join(mlkem, ", ") + " with IKEv2, but also accepts IKEv1, which has none"
+		return hostreport.ReadyYes, "requires " + strings.Join(mlkem, ", ") + " with IKEv2, but also accepts IKEv1, which has none"
 	case requires:
 		return hostreport.ReadyYes, "requires " + strings.Join(mlkem, ", ")
-	case everyOffers:
-		return hostreport.ReadyNo, "offers " + strings.Join(mlkem, ", ") + " only as an option, so a peer without it is still accepted"
-	case offers:
-		return hostreport.ReadyNo, "offers " + strings.Join(mlkem, ", ") + " in some proposals only, so a peer can agree one without it"
 	}
-	return hostreport.ReadyNo, "no ML-KEM in its proposals"
+	return hostreport.ReadyYes, "asks for " + strings.Join(mlkem, ", ") + " first, and accepts a peer without it"
 }
 
 // describeWireGuard turns a tunnel into its report entry (its answer comes

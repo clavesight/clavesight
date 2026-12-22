@@ -27,12 +27,28 @@ import (
 // Trust needs to change.
 
 // Trust says which algorithms count as post-quantum. The zero value is
-// Clavesight's own standard, with nothing taken away.
+// Clavesight's own standard, with nothing taken away, and classical
+// certificates allowed, as in the standard policy.
 type Trust struct {
 	// not holds what is not trusted, the narrowest names first, so that the
 	// reason given for "ML-KEM-768" wins over the one for "lattice".
 	not []policyinfo.Untrusted
+	// refusesClassical is set if a classical certificate or host key holds
+	// back the overall answer (AllowsClassicalCertificates).
+	refusesClassical bool
 }
+
+// WithCertificates is t, with whether the policy allows a classical
+// certificate or host key.
+func (t Trust) WithCertificates(allowed bool) Trust {
+	t.refusesClassical = !allowed
+	return t
+}
+
+// AllowsClassicalCertificates says whether something whose key exchange is
+// post-quantum is ready although its certificate or host key is classical. The
+// policy decides (its "classical_certificates" setting).
+func (t Trust) AllowsClassicalCertificates() bool { return !t.refusesClassical }
 
 // NewTrust is Clavesight's own standard without the algorithms named.
 func NewTrust(doNotTrust []policyinfo.Untrusted) Trust {

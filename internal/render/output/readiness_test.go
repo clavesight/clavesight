@@ -22,14 +22,14 @@ func readinessReport() *estate.Report {
 		Made:   time.Date(2026, 12, 12, 8, 30, 0, 0, time.UTC),
 		Servers: []estate.Item{
 			{Name: "old.example:443", Service: "HTTPS", Answer: estate.No, Reasons: []string{"no TLS 1.3 (newest accepted is TLS 1.2)"},
-				Summary: judgement.Summary{Harvest: judgement.Line{State: "exposed", Reason: "no post-quantum key exchange"}, Certificate: judgement.Line{State: "not post-quantum"}, Status: judgement.Line{State: "not yet"}},
-				RunsOn:  "box", RunsOnAnswer: estate.Partly, RunsOnHarvestNow: "partly protected"},
+				Summary: judgement.Summary{KeyExchange: judgement.Line{State: "No PQ", Reason: "no post-quantum key exchange"}, Certificate: judgement.Line{State: "Classical"}, Status: judgement.Line{State: "Key exchange not ready"}},
+				RunsOn:  "box", RunsOnAnswer: estate.Partly, RunsOnKeyExchange: "PQ in some software"},
 			{Name: "ready.example:443", Service: "HTTPS", Answer: estate.Yes, Reasons: []string{"accepts X25519MLKEM768"},
-				Summary: judgement.Summary{Harvest: judgement.Line{State: "protected"}, Certificate: judgement.Line{State: "post-quantum"}, Status: judgement.Line{State: "PQC safe"}}},
+				Summary: judgement.Summary{KeyExchange: judgement.Line{State: "PQ only"}, Certificate: judgement.Line{State: "PQ"}, Status: judgement.Line{State: "Ready"}}},
 		},
 		Machines: []estate.Item{{Name: "box", Service: "Debian 13", Answer: estate.Partly,
 			Answers: hostreport.NewAnswers(hostreport.AnswerTLS, estate.No, hostreport.AnswerSSH, estate.Yes, hostreport.AnswerCertificate, estate.No),
-			Summary: judgement.Summary{Harvest: judgement.Line{State: "partly protected"}, Certificate: judgement.Line{State: "not post-quantum"}, Status: judgement.Line{State: "not yet"}},
+			Summary: judgement.Summary{KeyExchange: judgement.Line{State: "PQ in some software"}, Certificate: judgement.Line{State: "Classical"}, Status: judgement.Line{State: "Key exchange not ready"}},
 			Reasons: []string{"TLS: OpenSSL 1.1.1 too old"}, Serves: []string{"old.example:443"},
 			CertificateLines: []string{"web.example: RSA 2048 [used by nginx, running]"}}},
 		NotScanned: []string{"gone.example port 443: refused"},
@@ -46,20 +46,21 @@ func TestReadinessText(t *testing.T) {
 		"CLAVESIGHT READINESS REPORT\n===========================",
 		"Results file:  results.jsonl",
 		"Made:          2026-12-12 08:30:00 UTC",
-		"HARVEST NOW  EXPOSED  PARTLY PROTECTED  UNKNOWN  PROTECTED  TOTAL",
-		"OVERALL   NOT YET  UNKNOWN  PQC CAPABLE  PQC SAFE  TOTAL",
+		"KEY EXCHANGE  NO PQ  ENCRYPTION OPTIONAL  CLASSICAL PREFERRED  UNKNOWN  PQ WITH FALLBACK  PQ ONLY  TOTAL",
+		"KEY EXCHANGE  NO PQ  PQ IN SOME SOFTWARE  UNKNOWN  PQ IN ALL SOFTWARE  TOTAL",
+		"OVERALL   KEY EXCHANGE NOT READY  UNKNOWN  CERTIFICATE NOT READY  READY  TOTAL",
 		"SERVERS\n-------",
-		"SERVER             SERVICE  HARVEST NOW  CERTIFICATE OR HOST KEY  OVERALL",
-		"old.example:443    HTTPS    exposed      not post-quantum         not yet",
-		"not yet   no post-quantum key exchange  box (partly protected)",
+		"SERVER             SERVICE  KEY EXCHANGE  CERTIFICATE OR HOST KEY  OVERALL",
+		"old.example:443    HTTPS    No PQ         Classical                Key exchange not ready",
+		"Key exchange not ready  no post-quantum key exchange  box (PQ in some software)",
 		// With no reason from the summary, the key exchange's own.
-		"PQC safe  accepts X25519MLKEM768",
+		"Ready                   accepts X25519MLKEM768",
 		"  box (Debian 13)",
-		"Harvest now, decrypt later:  partly protected",
-		"Certificates:                not post-quantum",
-		"Overall:                     not yet",
-		"TLS:                         not ready",
-		"Serves:                      old.example:443",
+		"Key exchange:  PQ in some software",
+		"Certificates:  Classical",
+		"Overall:       Key exchange not ready",
+		"TLS:           not ready",
+		"Serves:        old.example:443",
 		"    Certificates found:",
 		"      * TLS: OpenSSL 1.1.1 too old",
 		"      * web.example: RSA 2048 [used by nginx, running]",
@@ -71,7 +72,7 @@ func TestReadinessText(t *testing.T) {
 		}
 	}
 	if strings.Index(text, "old.example:443    HTTPS") > strings.Index(text, "ready.example") {
-		t.Error("the exposed servers should come first")
+		t.Error("the servers without post-quantum should come first")
 	}
 	// No clients or images: no section for them.
 	if strings.Contains(text, "CLIENTS") || strings.Contains(text, "CONTAINER IMAGES") {
@@ -100,8 +101,8 @@ func TestReadinessMarkdown(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"# Clavesight readiness report", "## Servers", "## Machines", "### box (Debian 13)", "## Not scanned",
-		"| old.example:443 | HTTPS | ❌ **exposed** |", "| ready.example:443 | HTTPS | ✅ protected |",
-		"- **Harvest now, decrypt later:** ⚠️ partly protected",
+		"| old.example:443 | HTTPS | ❌ **No PQ** |", "| ready.example:443 | HTTPS | ✅ PQ only |",
+		"- **Key exchange:** ⚠️ PQ in some software",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the Markdown lacks %q:\n%s", want, text)
@@ -116,7 +117,7 @@ func TestReadinessMarkdown(t *testing.T) {
 func TestReadinessHostileNames(t *testing.T) {
 	hostile := "evil\n# Heading\n[click](javascript:alert(1)) ![pic](http://e.example/x.png) <script>alert(1)</script> `code | cell \x1b[2J \r \u009b *bold* _it_ ~~gone~~ &amp; \\"
 	item := estate.Item{Name: hostile, Service: hostile, Answer: estate.No, Reasons: []string{hostile}, RunsOn: hostile, Serves: []string{hostile},
-		Summary: judgement.Summary{Harvest: judgement.Line{Reason: hostile}},
+		Summary: judgement.Summary{KeyExchange: judgement.Line{Reason: hostile}},
 		TPM:     hostile, Answers: hostreport.NewAnswers(hostreport.AnswerCertificate, estate.No), CertificateLines: []string{hostile}}
 	report := &estate.Report{Source: hostile, Servers: []estate.Item{item}, Machines: []estate.Item{item},
 		Clients: []estate.Item{item}, Images: []estate.Item{item}, NotScanned: []string{hostile}}
@@ -168,7 +169,7 @@ func TestFullPageHasTheReadinessOverview(t *testing.T) {
 
 	page := full.String()
 	for _, want := range []string{
-		`class="overview"`, `class="total"`, `id="search"`, `id="show"`, `id="harvest"`, `id="overall"`,
+		`class="overview"`, `class="total"`, `id="search"`, `id="show"`, `id="key-exchange"`, `id="overall"`,
 		`<a href="#overview-S">Servers (2)</a>`, `<details class="facts"><summary>How to read this report</summary>`,
 		`<button type="button">Ref</button>`, `<button type="button">Server</button>`, "old.example:443",
 	} {

@@ -16,20 +16,21 @@ func TestSummary(t *testing.T) {
 	classical := sshreport.AlgorithmReport{Name: "curve25519-sha256", Primitives: []string{"X25519"}}
 	hostKey := sshreport.AlgorithmReport{Name: "ssh-ed25519", Primitives: []string{"Ed25519"}}
 	cases := []struct {
-		name            string
-		kex             []sshreport.AlgorithmReport
-		harvest, status string
+		name                string
+		kex                 []sshreport.AlgorithmReport
+		keyExchange, status string
 	}{
-		{"classical only", []sshreport.AlgorithmReport{classical}, "exposed", "not yet"},
-		{"hybrid and classical", []sshreport.AlgorithmReport{hybrid, classical}, "partly protected", "not yet"},
-		{"hybrid only", []sshreport.AlgorithmReport{hybrid}, "protected", "not yet"},
-		{"nothing read", nil, "unknown", "unknown"},
+		{"classical only", []sshreport.AlgorithmReport{classical}, "No PQ", "Key exchange not ready"},
+		{"hybrid and classical", []sshreport.AlgorithmReport{hybrid, classical}, "PQ with fallback", "Ready"},
+		{"classical listed first", []sshreport.AlgorithmReport{classical, hybrid}, "PQ with fallback", "Ready"}, // the client's order decides
+		{"hybrid only", []sshreport.AlgorithmReport{hybrid}, "PQ only", "Ready"},
+		{"nothing read", nil, "Unknown", "Unknown"},
 	}
 	for _, c := range cases {
 		report := &netreport.Server{SSH: &sshreport.Report{KeyExchange: c.kex, HostKeyAlgorithms: []sshreport.AlgorithmReport{hostKey}}}
 		summary := Subject{}.Summary(report)
-		if !strings.HasPrefix(summary.Harvest.String(), c.harvest) || !strings.HasPrefix(summary.Status.String(), c.status) {
-			t.Errorf("%s: got %q / %q, want %q / %q", c.name, summary.Harvest.String(), summary.Status.String(), c.harvest, c.status)
+		if !strings.HasPrefix(summary.KeyExchange.String(), c.keyExchange) || !strings.HasPrefix(summary.Status.String(), c.status) {
+			t.Errorf("%s: got %q / %q, want %q / %q", c.name, summary.KeyExchange.String(), summary.Status.String(), c.keyExchange, c.status)
 		}
 	}
 }

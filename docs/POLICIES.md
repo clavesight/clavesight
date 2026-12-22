@@ -1,13 +1,13 @@
 # Security policies
 
-A security policy decides which cryptography counts as acceptable. This page
-explains the built-in one, and helps you write your own to match your
-organisation's standard.
+A security policy decides which cryptography follows your organisation's
+standard. This page explains the two that are built in, and helps you write your
+own.
 
 ## Contents
 
 - [Quick start](#quick-start)
-- [What the built-in policy says](#what-the-built-in-policy-says)
+- [The two built-in policies](#the-two-built-in-policies)
 - [Reading the results](#reading-the-results)
 - [Write your own policy](#write-your-own-policy)
 - [Stop trusting an algorithm](#stop-trusting-an-algorithm)
@@ -18,49 +18,62 @@ organisation's standard.
 ## Quick start
 
 ```sh
-clavesight policy write > my-policy.json                           # copy the built-in policy
-clavesight example.com 443 --policy my-policy.json --full   # scan with yours
+clavesight example.com 443 --full                             # the standard policy
+clavesight example.com 443 --full --policy strict             # the strict one
+clavesight policy write > my-policy.json                      # copy the standard policy
+clavesight example.com 443 --full --policy my-policy.json     # scan with yours
 ```
 
-Policies change the verdicts, never the facts. They can also make the
-[readiness answers](INTERNALS.md#facts-policy-and-readiness) stricter, if you
-[stop trusting an algorithm](#stop-trusting-an-algorithm). You can judge saved
-results again, such as `clavesight report --policy my-policy.json --name web01`.
+A policy changes the verdicts, never the facts. You can judge saved results
+again without another scan, such as
+`clavesight report --policy strict --name web01`.
 
-## What the built-in policy says
+## The two built-in policies
 
-It is a **post-quantum policy**: it asks "will this survive a quantum
-computer?" as well as "is this still considered sound?".
+Each one answers a different question:
 
-| What | Verdict |
+| Policy | The question it answers |
 | --- | --- |
-| Classical public-key cryptography: RSA, ECDSA, Ed25519, Ed448, Diffie-Hellman of every kind (X25519, P-256, ECDHE, DHE) | **non-compliant** |
-| Hybrid key exchange, such as X25519MLKEM768 | passes |
-| ML-KEM, ML-DSA, SLH-DSA | recommended; ML-DSA-44 and 128-bit SLH-DSA are acceptable |
-| TLS 1.2 and DTLS 1.2 | **non-compliant**: no post-quantum key exchange |
-| Software with no ML-KEM (host scan) | **non-compliant** |
-| Root certificate keys (RSA, ECDSA, Ed25519): quantum-vulnerable like any other, with the reason "only the CA can replace the key" | **non-compliant** |
-| AES-128 | acceptable; AES-256 is preferred |
-| Deprecated or weak: SHA-1, 3DES, TLS 1.0, RSA key transport, RSA 1024 bits | **non-compliant** |
+| `standard` (the default) | Is this as good as a well-run public system can be today? |
+| `strict` | Is this ready for the next step, which not everyone can take yet? |
 
-Almost every server today has non-compliant findings, so do not be alarmed by a long list. They are the places that will need to change, and the report gives the reason for each.
+Today the difference is **certificates and host keys**. Post-quantum ones are not
+yet widely available, so `standard` accepts classical ones and `strict` does not.
+When everyone can get them, that rule will move into `standard`.
+
+*Classical* means the public-key cryptography used until now: RSA, ECDSA,
+Ed25519 and Diffie-Hellman of every kind (X25519, P-256, ECDHE, DHE). A large
+quantum computer could break all of it, and a bigger key does not help.
+
+| What | `standard` | `strict` |
+| --- | --- | --- |
+| Post-quantum key exchange: ML-KEM, or a hybrid such as X25519MLKEM768 | compliant | compliant |
+| Classical key exchange, and TLS 1.2, as a **fallback** | compliant | compliant |
+| The same where no post-quantum is offered, or classical is chosen first | **non-compliant** | **non-compliant** |
+| Classical certificates, certificate authorities and SSH host keys | compliant | **non-compliant** |
+| Post-quantum certificates and keys (ML-DSA, SLH-DSA) | compliant | compliant |
+| Classical keys that sign software (packages, Secure Boot) | **non-compliant** | **non-compliant** |
+| Software with no ML-KEM (host scan) | **non-compliant** | **non-compliant** |
+| AES-128 | compliant; AES-256 is preferred | the same |
+| Deprecated or weak: SHA-1, 3DES, TLS 1.0, RSA key transport, RSA 1024 bits | **non-compliant** | **non-compliant** |
 
 The reasons behind these:
 
-- **Quantum-vulnerable** means a quantum computer could break it (Shor's
-  algorithm), and a bigger key does not help. Replace key exchange with ML-KEM,
-  and signatures with ML-DSA or SLH-DSA.
-- **A hybrid** pairs a classical exchange with ML-KEM (or sntrup761, a post-quantum key exchange that SSH uses), and stays
-  safe if either half holds. A weak classical half (such as P-224) still fails.
-  For IKE, accepting a post-quantum exchange counts as hybrid.
-- **Root keys** are excused because there are no public post-quantum roots yet,
-  and replacing one is the authority's job, not yours. Server and intermediate
-  certificates are not excused.
-- **TLS 1.2** fails even on a server that also offers 1.3, because clients and
-  attackers can choose it.
+- **Key exchange comes first** because traffic recorded today can be decrypted
+  once there is a quantum computer ("harvest now, decrypt later"). A classical
+  certificate puts no recorded traffic at risk: it could be forged only once
+  there is such a computer.
+- **A fallback** is what a server keeps for clients that have no post-quantum
+  key exchange. A client that prefers post-quantum gets it, so the server has
+  done its part. Only classical encryption counts as a fallback: a server that
+  also accepts connections with no encryption is not ready. If the server chooses
+  classical first, even that client gets
+  classical, and it is no longer a fallback.
+- **A hybrid** pairs a classical exchange with ML-KEM (or sntrup761, a
+  post-quantum key exchange that SSH uses), and stays safe if either half holds.
+  A weak classical half (such as P-224) still fails.
 - **AES-128** is rated lower because Grover's algorithm halves the strength of a
-  symmetric key. TLS 1.3 requires AES-128 suites, so they are not worse than
-  acceptable.
+  symmetric key. TLS 1.3 requires AES-128 suites, so they are compliant.
 
 ### Symmetric ciphers and MACs
 
@@ -71,14 +84,14 @@ separately from the cipher, so CBC and CTR ciphers depend on it:
 | --- | --- |
 | all sound | the mode does not count against the cipher |
 | a weak one (such as `hmac-sha1`) could be chosen | **non-compliant** |
-| not known, or disk encryption | acceptable |
+| not known, or disk encryption | compliant; a mode with its own check is preferred |
 
 In an OpenSSH settings file, a missing `MACs` line, or one starting with `+` or
-`^`, leaves `hmac-sha1` on. UMAC-64 and UMAC-128 are acceptable. HMAC-SHA-1,
+`^`, leaves `hmac-sha1` on. UMAC-64 and UMAC-128 are compliant. HMAC-SHA-1,
 HMAC-MD5 and HMAC-RIPEMD-160 are not. SSH compression is not rated.
 
-The policy follows current RFCs, NIST's post-quantum standards and common
-guidance. Check it against your own standard.
+The policies follow current RFCs, NIST's post-quantum standards and common
+guidance. Check them against your own standard.
 
 ## Reading the results
 
@@ -88,28 +101,44 @@ Every algorithm is broken into its building blocks ("primitives"). For example,
 
 | Verdict | Meaning |
 | --- | --- |
-| recommended | use it |
-| acceptable | allowed, but there is better |
-| **non-compliant** | change it |
-| **unclassified** | your policy says nothing about it |
+| compliant | it follows the policy |
+| compliant, with a reason after it | it follows the policy, but something else would be better |
+| **non-compliant** | it does not follow the policy: change it |
+| **not covered** | the policy says nothing about it |
 
-The summary at the top of a report puts findings that fail for the same reason
-on one line, so that one good hybrid group does not sit beside a wall of red:
+In a policy file and in JSON, the second is `compliant-not-preferred`. In JSON,
+the last is `not-covered`. A web page shows the first green and the second
+amber.
+
+The lists at the top of a full report put findings with the same reason on one
+line:
 
 ```text
-2 TLS 1.2 cipher suites: TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, TLS_DHE_RSA_WITH_AES_256_CBC_SHA (quantum-vulnerable; HMAC-SHA-1: deprecated)
+2 TLS 1.2 cipher suites: TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA, TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA (HMAC-SHA-1: deprecated)
 ```
 
 A finding with a second reason (a small key, SHA-1, no forward secrecy) is
 grouped separately, as it needs a different fix. The full report, JSON and CBOM
 keep a verdict for every item.
 
-Compliant findings are grouped the same way, recommended first. Both lists have
-a fixed order, so you can compare two reports line by line. The detail sections
+In the compliant list, what needs nothing better comes first. In the
+non-compliant list, what is weak today comes before what only a quantum computer
+could break. Both have a fixed order, so you can compare two reports line by line. The detail sections
 keep the order the server or client sent.
 
-A verdict is not the readiness answer. For that, see the
-[readiness report](REPORTS.md#post-quantum-readiness-report).
+### The policy and the summary
+
+The three lines at the top of a report are worked out from the facts, not from
+these verdicts. A policy changes them in two ways only, both in its `readiness`
+section:
+
+| Setting | Values |
+| --- | --- |
+| `classical_certificates` | `allowed` (standard) or `refused` (strict): whether a system with a classical certificate can be **Ready** overall |
+| `do_not_trust` | algorithms that [stop counting](#stop-trusting-an-algorithm) as post-quantum |
+
+No policy can make classical key exchange count as ready. Every report names the
+policy that it was made with.
 
 ### ECDSA names in TLS 1.2
 
@@ -125,24 +154,32 @@ For a listening-mode client without TLS 1.3 it says "on any curve". An
 
 ## Write your own policy
 
-You do not have to repeat the built-in policy. With `"extends_default": true`, a
-file lists only your changes. This one allows elliptic-curve key exchange while
-you have not started migrating; certificates stay non-compliant:
+You do not have to repeat a built-in policy. With `"extends": "standard"` or
+`"extends": "strict"`, a file lists only your changes. This one allows
+elliptic-curve key exchange everywhere while you have not started migrating:
 
 ```json
 {
   "format": 1,
-  "name": "Built-in policy, allowing elliptic-curve key exchange for now",
+  "name": "Standard policy, allowing elliptic-curve key exchange for now",
   "version": "2026-12-11",
-  "extends_default": true,
+  "extends": "standard",
   "primitives": {
-    "X25519": { "classification": "acceptable", "reason": "allowed until our migration" },
-    "P-256":  { "classification": "acceptable", "reason": "allowed until our migration" },
-    "P-384":  { "classification": "acceptable", "reason": "allowed until our migration" },
-    "ECDHE":  { "classification": "acceptable", "reason": "allowed until our migration" }
+    "X25519": { "classification": "compliant-not-preferred", "reason": "allowed until our migration" },
+    "P-256":  { "classification": "compliant-not-preferred", "reason": "allowed until our migration" },
+    "P-384":  { "classification": "compliant-not-preferred", "reason": "allowed until our migration" },
+    "ECDHE":  { "classification": "compliant-not-preferred", "reason": "allowed until our migration" }
   }
 }
 ```
+
+Its findings are then compliant, but the summary still says **No PQ**, because
+that is a fact about the system.
+
+A classification is `compliant`, `compliant-not-preferred` (say what would be
+better in `reason`) or `non-compliant`. If a file uses the earlier words
+`recommended` and `acceptable`, Clavesight refuses it and gives the new word for
+each.
 
 `format` is the version of the policy file's layout. You may leave it out, which
 means 1. A Clavesight too old for a file's format refuses the file and says so.
@@ -156,7 +193,7 @@ report. The protocols are `tls`, `ssh`, `ike`, `oracle`, `pptp`, `vnc` and
 ```json
   "algorithms": {
     "tls": {
-      "SecP256r1MLKEM768": { "classification": "acceptable", "reason": "hybrid, allowed during migration" }
+      "SecP256r1MLKEM768": { "classification": "compliant-not-preferred", "reason": "hybrid, allowed during migration" }
     }
   }
 ```
@@ -172,6 +209,7 @@ A `uses` section judges a primitive differently for one way of using it:
 | `certificate-authority` | all authorities, and the schemes a client accepts in certificates |
 | `certificate-authority-root` | keys in root certificates, and OpenSSH authority keys |
 | `certificate-authority-intermediate` | keys and signatures of intermediate certificates, including cross-signed roots a server sends |
+| `classical-fallback` | classical key exchange and TLS 1.2, where a client that prefers post-quantum gets it |
 | `hybrid-classical` | the classical half of a hybrid with ML-KEM or sntrup761 |
 | `strong-mac` | SSH and IKE ciphers when every possible MAC passes |
 | `weak-mac` | SSH and IKE ciphers when a non-compliant MAC could be chosen |
@@ -181,25 +219,25 @@ The most specific rule wins: a root rule, then a `certificate-authority` rule,
 then the general one. Cipher suites, protocol versions and libraries have no
 use, so only general rules apply to them.
 
-The built-in policy marks every classical root key as non-compliant, as any
-other key would be, but says only the CA can replace it. This rule accepts P-384
-roots instead, so that a root you cannot change does not count as a finding:
+The strict policy marks every classical root key as non-compliant, with the
+reason that only the CA can replace it. This file accepts P-384 roots, so that a
+root you cannot change does not count as a finding:
 
 ```json
 {
-  "name": "Built-in policy, accepting P-384 roots",
-  "extends_default": true,
+  "name": "Strict policy, accepting P-384 roots",
+  "extends": "strict",
   "uses": {
     "certificate-authority-root": {
-      "ECDSA": { "classification": "acceptable", "reason": "the CA must move to a post-quantum key, not you" },
-      "P-384": { "classification": "acceptable", "reason": "the CA must move to a post-quantum key, not you" }
+      "ECDSA": { "classification": "compliant-not-preferred", "reason": "the CA must move to a post-quantum key, not you" },
+      "P-384": { "classification": "compliant-not-preferred", "reason": "the CA must move to a post-quantum key, not you" }
     }
   }
 }
 ```
 
-The built-in policy treats `software-signing` keys the same way: classical keys
-are non-compliant, with the reason that only the publisher can replace the key.
+Both built-in policies treat classical `software-signing` keys in that way, with
+the reason that only the publisher can replace the key.
 A rule for `software-signing` can accept the ones you choose.
 
 ### Names
@@ -233,8 +271,8 @@ Clavesight. Name the algorithm in your policy file, and say why:
 
 ```json
 {
-  "name": "Built-in policy, without lattice cryptography",
-  "extends_default": true,
+  "name": "Standard policy, without lattice cryptography",
+  "extends": "standard",
   "readiness": {
     "do_not_trust": {
       "lattice": "weakened by the attack published in January"
@@ -250,7 +288,7 @@ answers and the verdicts. Each report gives your reason near its top:
 Not trusted:  lattice (ML-KEM, ML-DSA, sntrup761), by the policy file: weakened by the attack
               published in January
 
-Harvest now, decrypt later:  exposed (X25519MLKEM768 is not trusted by the policy file)
+Key exchange:  No PQ (X25519MLKEM768 is not trusted by the policy file)
 ```
 
 You do not need to scan again. Judge the results you have already saved:

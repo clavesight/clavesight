@@ -316,7 +316,7 @@ func (Subject) Draw(report *hostreport.Report, v *judgement.Report, _ *hostrepor
 	}
 	weak := collect(func(root trustreport.Root) (bool, string) {
 		c := v.Of(trustreport.PartTrustedRoot, root.SHA256Fingerprint).Classification
-		return (c == "non-compliant" || c == "unclassified") && !publicQuantum(root), ""
+		return (c == judgement.NonCompliant || c == judgement.NotCovered) && !publicQuantum(root), ""
 	})
 	countedNote := ""
 	if counted := collect(func(root trustreport.Root) (bool, string) { return publicQuantum(root), "" }); len(counted) > 0 {

@@ -660,6 +660,18 @@ func ServerLabel(record Record) string {
 	return label + where(report.Target.Host, record)
 }
 
+// HTTP3Record is the HTTP/3 (QUIC) service that a web server's record holds, as
+// a record of its own: it is named and matched as if it had been scanned alone.
+// ok is false if there is none.
+func HTTP3Record(record Record) (quic Record, ok bool) {
+	if record.Server == nil || record.Server.QUICScan == nil {
+		return Record{}, false
+	}
+	quic = record
+	quic.Server = record.Server.QUICScan
+	return quic, true
+}
+
 // ClientLabel names a client for people to read, for example
 // "client 192.0.2.9 of laptop1".
 func ClientLabel(record Record) string {

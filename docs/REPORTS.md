@@ -27,9 +27,9 @@ Clavesight prints a short summary and saves the full result:
 
 ```text
 example.com port 443 (TLS)
-  Harvest now, decrypt later: exposed (no post-quantum key exchange)
-  Certificate:                not post-quantum
-  Overall:                    not yet
+  Key exchange:          No PQ (no post-quantum key exchange)
+  Certificate:           Classical
+  Overall:               Key exchange not ready
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight report --name example.com:443
@@ -96,14 +96,14 @@ The JSON report has two layers. The report itself (`server_report`,
     "tls": { "key_exchange": { "tls13_groups": [ { "name": "X25519MLKEM768" } ] } }
   },
   "judged": {
-    "policy": { "name": "Clavesight built-in policy", "source": "built-in" },
-    "summary": { "harvest_now": { "state": "protected", "reason": "offers X25519MLKEM768" } },
+    "policy": { "name": "Clavesight standard policy", "source": "built-in" },
+    "summary": { "key_exchange": { "state": "PQ only", "reason": "X25519MLKEM768" } },
     "verdicts": {
       "tls": {
         "items": [
-          { "part": "tls13_group", "item": "X25519MLKEM768", "classification": "recommended" }
+          { "part": "tls13_group", "item": "X25519MLKEM768", "classification": "compliant" }
         ],
-        "compliant": ["TLS 1.3 key exchange group: X25519MLKEM768 (recommended)"],
+        "compliant": ["TLS 1.3 key exchange group: X25519MLKEM768 (compliant)"],
         "non_compliant": []
       }
     }
@@ -335,15 +335,17 @@ ASCII correctly. A program that reads the file may need to skip it.
 The report starts by counting the answers:
 
 ```text
-HARVEST NOW  EXPOSED  PARTLY PROTECTED  UNKNOWN  PROTECTED  TOTAL
-Servers      1        1                 0        0          2
-Machines     0        0                 0        0          0
-Clients      0        0                 0        0          0
+KEY EXCHANGE  NO PQ  ENCRYPTION OPTIONAL  CLASSICAL PREFERRED  UNKNOWN  PQ WITH FALLBACK  PQ ONLY  TOTAL
+Servers       1      0                    0                    0        1                 0        2
+Clients       0      0                    0                    0        0                 0        0
 
-OVERALL   NOT YET  UNKNOWN  PQC CAPABLE  PQC SAFE  TOTAL
-Servers   2        0        0            0         2
-Machines  0        0        0            0         0
-Clients   0        0        0            0         0
+KEY EXCHANGE  NO PQ  PQ IN SOME SOFTWARE  UNKNOWN  PQ IN ALL SOFTWARE  TOTAL
+Machines      0      0                    0        0                   0
+
+OVERALL   KEY EXCHANGE NOT READY  UNKNOWN  CERTIFICATE NOT READY  READY  TOTAL
+Servers   1                       0        0                      1      2
+Machines  0                       0        0                      0      0
+Clients   0                       0        0                      0      0
 ```
 
 It then lists each server, machine and client, from its newest result, with
@@ -359,20 +361,22 @@ them.
 
 | Answer | It is about |
 | --- | --- |
-| Harvest now, decrypt later | **key exchange**, how two computers agree their encryption keys: whether traffic recorded today could be decrypted later |
+| Key exchange | how two computers agree their encryption keys, which decides whether traffic recorded today could be decrypted later |
 | Certificate or host key | what proves who a system is |
-| Overall | the two together |
+| Overall | the two together, under your policy |
 
-Your security policy's verdicts play no part, but an algorithm it
-[does not trust](POLICIES.md#stop-trusting-an-algorithm) does not count. For key
-exchange, a post-quantum one means ML-KEM, or for SSH also sntrup761:
+The report names the [security policy](POLICIES.md) it was made with. The policy
+decides whether a system with a classical certificate can be *Ready*, and an
+algorithm it [does not trust](POLICIES.md#stop-trusting-an-algorithm) does not
+count. For key exchange, a post-quantum one means ML-KEM, or for SSH also
+sntrup761:
 
 | What | How it is judged |
 | --- | --- |
-| Server | by what it accepts. A web server's answers cover its QUIC (HTTP/3) service too. Oracle Net without TLS and PPTP are always exposed |
+| Server | by what it accepts, and what it chooses first. A web server and its HTTP/3 service have a line each. Oracle Net without TLS and PPTP are always *No PQ* |
 | Machine | by its TLS and SSH software and its VPN settings. Each part that cannot use a post-quantum key exchange is named: what is in use first, then what programs on the disk need |
-| Container image | by its software; it has a harvest now answer only |
-| Client | by what it offers |
+| Container image | by its software; it has a key exchange answer only |
+| Client | by what it offers, and what it puts first |
 
 A machine also lists the certificates found on it, and which service uses each.
 
@@ -415,5 +419,5 @@ you sort.
 ## Next
 
 - [The CBOM](CBOM.md): a standard inventory of everything found.
-- [Security policies](POLICIES.md): change what counts as acceptable.
-- [Scan this machine](HOST.md): find out why a server is exposed.
+- [Security policies](POLICIES.md): choose or write the standard to judge by.
+- [Scan this machine](HOST.md): find out why a server is not ready.

@@ -5,6 +5,7 @@ package policy
 // policy's algorithms ("tls", "ssh"), so they are judged exactly alike.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/clavesight/clavesight/internal/data/report/hostreport"
@@ -25,6 +26,7 @@ type hostFindings struct {
 
 	nonCompliant itemList
 	notCovered   itemList
+	notJudged    itemList
 	trust        judgement.Trust
 	quantum      bool // a verdict gave QuantumReason
 }
@@ -68,8 +70,10 @@ func (f *hostFindings) noteAbout(item, problem string, verdict Verdict) {
 	switch verdict.Classification {
 	case NonCompliant:
 		f.nonCompliant.add(item, problem, verdict)
-	case Unclassified:
+	case NotCovered:
 		f.notCovered.add(item, problem, verdict)
+	case NotJudged:
+		f.notJudged.add(item, problem, verdict)
 	}
 }
 
@@ -96,7 +100,7 @@ func (list *itemList) add(item, problem string, verdict Verdict) {
 // problem starts with the same word ("allows"), it is written once.
 func (list *itemList) lines() []string {
 	out := []string{}
-	for _, entry := range list.items {
+	for _, entry := range list.weakFirst() {
 		line := entry.name
 		if entry.reason != "" {
 			line += " (" + entry.reason + ")"
@@ -126,6 +130,21 @@ func (list *itemList) lines() []string {
 		out = append(out, line)
 	}
 	return out
+}
+
+// weakFirst gives the items in the order found, except that those with
+// something weak today come before those that fail only because of a future
+// quantum computer (see nonCompliantLines).
+func (list *itemList) weakFirst() []*findingItem {
+	weak, future := []*findingItem{}, []*findingItem{}
+	for _, entry := range list.items {
+		if len(entry.problems) > 0 && !slices.ContainsFunc(entry.problems, func(p findingProblem) bool { return !futureOnly(p.verdict) }) {
+			future = append(future, entry)
+		} else {
+			weak = append(weak, entry)
+		}
+	}
+	return append(weak, future...)
 }
 
 // quantumOnly says whether a reason is only "quantum-vulnerable", for one
@@ -179,6 +198,7 @@ func (p *Policy) JudgeHost(report *hostreport.Report) *judgement.Report {
 // finish fills in the judgement's summary lists and notes, and returns it.
 func (f *hostFindings) finish() *judgement.Report {
 	f.judged.NonCompliant, f.judged.NotCovered = f.nonCompliant.lines(), f.notCovered.lines()
+	f.judged.NotJudged = f.notJudged.lines()
 	if f.quantum {
 		f.judged.Notes = []string{quantumNote(f.trust)}
 	}
@@ -190,7 +210,7 @@ func (f *hostFindings) finish() *judgement.Report {
 func (f *hostFindings) subject(name string, judge func(subject.HostFindings)) {
 	own := &hostFindings{trust: f.trust, judged: &judgement.Report{}}
 	judge(hostSubjectFindings{f, own})
-	if len(own.judged.Items) > 0 || len(own.nonCompliant.items) > 0 || len(own.notCovered.items) > 0 {
+	if len(own.judged.Items) > 0 || len(own.nonCompliant.items) > 0 || len(own.notCovered.items) > 0 || len(own.notJudged.items) > 0 {
 		f.judged.Subjects[name] = own.finish()
 	}
 }

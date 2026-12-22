@@ -66,10 +66,7 @@ func (Subject) Summary(report *netreport.Server) subject.Summary {
 	if !report.Oracle.ListenerDetected {
 		return judgement.UnknownSummary("no Oracle Net server answered")
 	}
-	return subject.Summary{
-		Harvest: judgement.Line{State: judgement.Exposed, Reason: "Oracle Net has no post-quantum key exchange"},
-		Status:  judgement.Line{State: judgement.NotYet},
-	}
+	return report.Trust.Summarise(judgement.Line{State: judgement.NoPQ, Reason: "Oracle Net has no post-quantum key exchange"}, "", judgement.Line{})
 }
 
 // Readiness: Oracle Net without TLS has no post-quantum key exchange.

@@ -1,8 +1,8 @@
 package output
 
 // This file decides how a verdict reads: the policy's classification of
-// something (recommended, acceptable, non-compliant, unclassified) and the
-// first word of the two summary lines (protected, exposed, PQC safe, ...).
+// something (compliant, non-compliant, not covered) and the
+// first words of the summary lines (PQ only, Classical, Ready, ...).
 //
 // A verdict is written into the report's text with an invisible mark
 // around it (markVerdict). Each format then draws the marked word its own
@@ -43,12 +43,12 @@ const (
 )
 
 // The four levels a verdict can have. Each format draws a level, not a
-// word, so "non-compliant" and "exposed" look the same.
+// word, so "non-compliant" and "No PQ" look the same.
 const (
-	levelGood    = "good"    // recommended, protected, PQC safe
-	levelFair    = "fair"    // acceptable, partly protected
-	levelBad     = "bad"     // non-compliant, exposed
-	levelUnknown = "unknown" // unclassified, unknown
+	levelGood    = "good"    // compliant, PQ only, Ready
+	levelFair    = "fair"    // compliant but not preferred, Classical preferred
+	levelBad     = "bad"     // non-compliant, No PQ
+	levelUnknown = "unknown" // not covered, Unknown
 )
 
 // markVerdict puts the mark around a verdict word.
@@ -60,16 +60,37 @@ func markVerdict(level, word string) string {
 // one (such as "not assessed", which is shown without a mark).
 func classLevel(classification string) string {
 	switch classification {
-	case policy.Recommended:
+	case policy.Compliant:
 		return levelGood
-	case policy.Acceptable:
+	case policy.NotPreferred:
 		return levelFair
 	case policy.NonCompliant:
 		return levelBad
-	case policy.Unclassified:
+	case policy.NotCovered, policy.NotJudged:
 		return levelUnknown
 	}
 	return ""
+}
+
+// notPreferredReason is the reason shown for something that is compliant but
+// not preferred when the policy gives none: without it, plain text would not
+// tell the two kinds of compliant apart. Every such rule of the built-in
+// policy has a reason; one in a user's own file may not.
+const notPreferredReason = "not preferred"
+
+// readableClass is a classification as the readable reports write it. Both
+// kinds of compliant are "compliant": the policy is followed either way, and
+// the colour and the reason say that one of them could be better.
+func readableClass(classification string) string {
+	switch classification {
+	case policy.NotPreferred:
+		return "compliant"
+	case policy.NotCovered:
+		return "not covered"
+	case policy.NotJudged:
+		return "not judged"
+	}
+	return classification
 }
 
 // classWord is a classification, marked as a verdict.
@@ -78,13 +99,20 @@ func classWord(classification string) string {
 	if level == "" {
 		return classification
 	}
-	return markVerdict(level, classification)
+	return markVerdict(level, readableClass(classification))
 }
 
 // classText shows a classification with its reason, for example
 // "non-compliant (SHA-1: SHA-1 is deprecated)", for a table column. Blank
 // if not classified.
 func classText(classification string, reason string) string {
+	switch {
+	case classification == policy.NotPreferred && reason == "":
+		reason = notPreferredReason
+	case classification == policy.NotCovered:
+		// "not covered (not covered by the policy: X)" would say it twice.
+		reason = strings.TrimPrefix(strings.TrimPrefix(reason, policy.NotCoveredReason), ": ")
+	}
 	if reason == "" {
 		return classWord(classification)
 	}
@@ -92,7 +120,7 @@ func classText(classification string, reason string) string {
 }
 
 // withClass is classText for adding to the end of a value, for example
-// "RSA 2048 bits [acceptable]". Blank if not classified.
+// "RSA 2048 bits [compliant]". Blank if not classified.
 func withClass(classification string, reason string) string {
 	if classification == "" {
 		return ""
@@ -140,7 +168,7 @@ func clientVerdicts(report *netreport.Client) *judgement.Verdicts {
 // with the report's problems.
 func writeVerdictFindings(text *document, v *judgement.Report, problems []string) {
 	v = orNotJudged(v)
-	writeFindings(text, v.Compliant, v.NonCompliant, v.NotCovered, problems)
+	writeFindings(text, v, problems)
 }
 
 // notesWith gives a report's notes: the scanner's, then the policy's own.
@@ -164,8 +192,8 @@ func notAssessed(reason string) string {
 // post-quantum roots exist yet), which would only repeat.
 func rootVerdict(v judgement.Verdict) string {
 	classification := v.Classification
-	if classification == policy.Acceptable || classification == policy.Recommended {
-		return classWord(classification)
+	if classification == policy.Compliant || classification == policy.NotPreferred {
+		return classText(classification, "") // "compliant", or "compliant (not preferred)"
 	}
 	return classText(classification, extraReasons(v))
 }
@@ -223,15 +251,18 @@ func answerText(answer string) string {
 // The summary lines
 // ---------------------------------------------------------------------------
 
-// summaryLevel is the level of a summary line's first words. "not
-// assessed" and "not checked" have none.
+// summaryLevel is the level of a summary line's first words. "Not checked" and
+// "None found" have none: there is nothing to draw attention to. PQ with
+// fallback is as good as PQ only: the server has done its part, and whether
+// the fallback is used is up to its clients.
 func summaryLevel(word string) string {
 	switch word {
-	case judgement.Protected, judgement.PQCSafe, judgement.PQCCapable, judgement.ProofPostQuantum, judgement.ProofBoth:
+	case judgement.PQOnly, judgement.PQWithFallback, judgement.PQInAll, judgement.ProofPostQuantum, judgement.Ready:
+		// PQWithFallback is ProofBoth too: the words are the same.
 		return levelGood
-	case judgement.PartlyProtected, judgement.ProofClassical:
+	case judgement.ClassicalPreferred, judgement.PQInSome, judgement.ProofClassical, judgement.ProofSome, judgement.CertificateNotReady:
 		return levelFair
-	case judgement.Exposed:
+	case judgement.NoPQ, judgement.EncryptionOptional:
 		return levelBad
 	case judgement.Unknown:
 		return levelUnknown
@@ -254,28 +285,34 @@ func summaryValue(line judgement.Line) string {
 	return marked(summaryLevel(line.State), line.String())
 }
 
-// statusValue is summaryValue for the overall line, where "not yet" is bad
-// when there is no post-quantum key exchange at all, and only fair when the
-// key exchange is fine and the certificate or host key holds it back.
-func statusValue(sum subject.Summary) string {
-	switch {
-	case sum.Status.State != judgement.NotYet:
-		return summaryValue(sum.Status)
-	case sum.Harvest.State == judgement.Exposed:
-		return marked(levelBad, sum.Status.String())
+// statusLevel is summaryLevel for the overall line. "Key exchange not ready" is
+// as bad as the key exchange is: red without post-quantum, and amber where it
+// is there but not always used.
+func statusLevel(sum subject.Summary) string {
+	if sum.Status.State == judgement.KeyExchangeNotReady {
+		return summaryLevel(sum.KeyExchange.State)
 	}
-	return marked(levelFair, sum.Status.String())
+	return summaryLevel(sum.Status.State)
+}
+
+// statusValue is summaryValue for the overall line.
+func statusValue(sum subject.Summary) string {
+	return marked(statusLevel(sum), sum.Status.String())
 }
 
 // summaryLines writes the summary lines at the top of a report, as a table
 // with no heading.
 func summaryLines(text *document, sum subject.Summary) {
 	fmt.Fprintln(text)
-	rows := [][]string{{"Harvest now, decrypt later:", summaryValue(sum.Harvest)}}
+	rows := [][]string{{"Key exchange:", summaryValue(sum.KeyExchange)}}
 	if sum.Certificate.State != "" {
 		rows = append(rows, []string{sum.CertificateLabel + ":", summaryValue(sum.Certificate)})
 	}
 	rows = append(rows, []string{"Overall:", statusValue(sum)})
+	if text.http3 != nil {
+		other := serverSummary(text.subjects, text.http3)
+		rows = append(rows, []string{"HTTP/3:", marked(statusLevel(other), other.Status.State) + " (a service of its own: see the QUIC report below)"})
+	}
 	if text.html {
 		summaryBoxes(text, rows)
 		return

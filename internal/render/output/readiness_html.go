@@ -69,7 +69,7 @@ func midSentence(label string) string {
 type readinessSection struct {
 	Title, NameHeading, ServiceHeading, Empty string
 	Items                                     []estate.Item
-	Harvest, Overall                          []tally // Overall is empty for images
+	KeyExchange, Overall                      []tally // Overall is empty for images
 	NoSoftware                                int
 	Prefix                                    string
 }
@@ -82,6 +82,10 @@ type tally struct {
 
 // pageSection makes a section of the page, counting its items' answers.
 func pageSection(title, name, service, empty, prefix string, items []estate.Item) readinessSection {
+	keyExchangeWords := estate.KeyExchangeWords
+	if prefix == "M" || prefix == "I" { // machines and images have their own
+		keyExchangeWords = estate.MachineWords
+	}
 	count := func(words []string, word func(estate.Item) string) []tally {
 		tallies := []tally{}
 		for i, n := range estate.CountWords(items, words, word) {
@@ -90,20 +94,27 @@ func pageSection(title, name, service, empty, prefix string, items []estate.Item
 		return tallies
 	}
 	made := readinessSection{Title: title, NameHeading: name, ServiceHeading: service, Empty: empty, Items: items,
-		Harvest: count(estate.HarvestWords, estate.HarvestNowOf), NoSoftware: estate.NoSoftware(items), Prefix: prefix}
+		KeyExchange: count(keyExchangeWords, estate.KeyExchangeOf), NoSoftware: estate.NoSoftware(items), Prefix: prefix}
 	if prefix != "I" { // a container image has no overall answer
 		made.Overall = count(estate.OverallWords, estate.OverallOf)
+		// "Key exchange not ready" is counted once, in the colour of the
+		// worst of them (see overallClass).
+		notReady := &made.Overall[slices.Index(estate.OverallWords, judgement.KeyExchangeNotReady)]
+		notReady.Class = levelClass(levelFair)
+		if slices.ContainsFunc(items, func(item estate.Item) bool { return item.KeyExchange() == judgement.NoPQ }) {
+			notReady.Class = levelClass(levelBad)
+		}
 	}
 	return made
 }
 
 // pageClass is the page's colour for an answer's word: the same level as in
 // the other reports, under this page's names for them.
-func pageClass(word string) string {
-	if word == judgement.NotYet {
-		return "no" // see overallClass for one item's
-	}
-	switch summaryLevel(word) {
+func pageClass(word string) string { return levelClass(summaryLevel(word)) }
+
+// levelClass is the page's name for a level.
+func levelClass(level string) string {
+	switch level {
 	case levelGood:
 		return "yes"
 	case levelFair:
@@ -114,14 +125,8 @@ func pageClass(word string) string {
 	return "unknown"
 }
 
-// overallClass is pageClass for an item's overall answer, where "not yet" is
-// only fair when its key exchange is fine (see statusValue).
-func overallClass(item estate.Item) string {
-	if item.Overall() == judgement.NotYet && item.HarvestNow() != judgement.Exposed {
-		return "partly"
-	}
-	return pageClass(item.Overall())
-}
+// overallClass is pageClass for an item's overall answer (see statusLevel).
+func overallClass(item estate.Item) string { return levelClass(statusLevel(item.Summary)) }
 
 // refLine is one entry of a list in a row, with the reference people can
 // use to talk about it: the row's own reference, a dot and its number
@@ -156,17 +161,17 @@ func overviewData(report *estate.Report, parts map[string][]int) map[string]any 
 	sort.Strings(sites)
 
 	return map[string]any{
-		"Report":  report,
-		"Made":    report.Made.Format("2006-01-02 15:04 UTC"),
-		"Sites":   sites,
-		"Harvest": estate.HarvestWords,
-		"Overall": estate.OverallWords,
-		"Parts":   parts,
+		"Report":      report,
+		"Made":        report.Made.Format("2006-01-02 15:04 UTC"),
+		"Sites":       sites,
+		"KeyExchange": estate.AllKeyExchangeWords,
+		"Overall":     estate.OverallWords,
+		"Parts":       parts,
 		// ReportCount is how many reports follow the overview, if any do.
 		"ReportCount": reportCount(parts),
 		"Sections": []readinessSection{
 			pageSection("Servers", "Server", "Service", "No server scans in the results file.", "S", report.Servers),
-			pageSection("Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not protected.", "M", report.Machines),
+			pageSection("Machines", "Machine", "Operating system", "No host scans in the results file: run \"clavesight host\" on each machine to see why servers are not ready.", "M", report.Machines),
 			pageSection("Container images", "Image", "Machine", "No container images found by the host scans.", "I", report.Images),
 			pageSection("Clients", "Client", "Protocol", "No clients in the results file (clavesight listen records them).", "C", report.Clients),
 		},
@@ -193,13 +198,13 @@ func overviewTemplate(report *estate.Report, page string) (*template.Template, e
 		"class": func(answer string) string { return strings.Fields(answer + " x")[0] },
 		"ref":   func(prefix string, i int) string { return prefix + strconv.Itoa(i+1) },
 
-		"mark":        pageClass,
-		"overall":     overallClass,
-		"harvestRank": func(word string) int { return slices.Index(estate.HarvestWords, word) },
-		"overallRank": func(word string) int { return slices.Index(estate.OverallWords, word) },
-		"reason":      harvestReason,
-		"lines":       refLines,
-		"own":         func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
+		"mark":            pageClass,
+		"overall":         overallClass,
+		"keyExchangeRank": func(word string) int { return slices.Index(estate.AllKeyExchangeWords, word) },
+		"overallRank":     func(word string) int { return slices.Index(estate.OverallWords, word) },
+		"reason":          keyExchangeReason,
+		"lines":           refLines,
+		"own":             func(item estate.Item) []ownAnswer { return ownAnswers(report.Answers, item) },
 	}).Funcs(template.FuncMap{
 		// part is the number of the report that row i of a section links
 		// to, or 0 if it has none.

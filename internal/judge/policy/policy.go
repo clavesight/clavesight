@@ -5,25 +5,25 @@
 //
 // Every algorithm the scanners report comes with a list of the building
 // blocks ("primitives") it is made of, recorded in each report's
-// registry.go. A policy classifies each primitive as recommended,
-// acceptable or non-compliant, and an algorithm gets the WORST of them. A
-// policy can instead name an algorithm, which then ignores its primitives,
-// and can classify a primitive differently for one use (policyUses; see
-// useParent for the two forms of certificate authority). A primitive the
-// policy does not mention makes the algorithm "unclassified", so gaps are
-// always visible. docs/POLICIES.md gives the full rules, with examples.
+// registry.go. A policy classifies each primitive as "compliant",
+// "compliant-not-preferred" or "non-compliant", and an algorithm gets the
+// WORST of them. A policy can instead name an algorithm, which then ignores
+// its primitives, and can classify a primitive differently for one use
+// (policyUses; see useParent for the two forms of certificate authority). A
+// primitive the policy does not mention makes the algorithm "not-covered", so
+// gaps are always visible. docs/POLICIES.md gives the full rules, with examples.
 //
 // # POLICY FILES
 //
-// Policies are JSON files. The built-in default is default-policy.json in
+// Policies are JSON files. The two built-in ones (builtin.go) are in
 // this folder; "clavesight policy write" prints it as a starting point. A
-// policy file with "extends_default": true only needs to list its changes.
+// policy file with "extends": "standard" only needs to list its changes.
 package policy
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -38,10 +38,11 @@ import (
 
 // Classifications (see package judgement, whose verdicts hold them).
 const (
-	Recommended  = judgement.Recommended
-	Acceptable   = judgement.Acceptable
+	Compliant    = judgement.Compliant
+	NotPreferred = judgement.NotPreferred
 	NonCompliant = judgement.NonCompliant
-	Unclassified = judgement.Unclassified
+	NotCovered   = judgement.NotCovered
+	NotJudged    = judgement.NotJudged
 )
 
 // Protocol names used in the "algorithms" part of a policy file. The
@@ -92,6 +93,14 @@ const (
 	// KEM (see catalogue.IsKEM); the general rules for such a primitive
 	// are in force everywhere else, so a plain X25519 still fails.
 	UseHybridClassical = subject.UseHybridClassical
+	// UseClassicalFallback: classical key exchange (a group, or a cipher
+	// suite's ECDHE or DHE), and TLS 1.2, of a server or client that also has
+	// post-quantum key exchange, where whoever prefers that gets it. Only
+	// those without it are given the classical one. The same things are
+	// judged by the general rules when that is not so (see package subject,
+	// Fallback, which decides). A policy file refuses fallback by making
+	// these rules non-compliant.
+	UseClassicalFallback = subject.UseClassicalFallback
 	// UseSoftwareSigning: a key the machine trusts to sign the software
 	// it installs or starts: package-signing keys (apt, rpm) and Secure
 	// Boot's keys. Like a root's key, only its publisher (the
@@ -118,14 +127,24 @@ const (
 // file.
 var policyUses = []string{UseKeyExchange, UseEndEntity, UseCertificateAuthority,
 	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate, UseHybridClassical, UseSoftwareSigning,
-	UseStrongMAC, UseWeakMAC}
+	UseStrongMAC, UseWeakMAC, UseClassicalFallback}
 
 // useParent gives the more general use whose rules apply when a specific
 // use has no rule for a primitive.
 var useParent = map[string]string{
 	UseCertificateAuthorityRoot:         UseCertificateAuthority,
 	UseCertificateAuthorityIntermediate: UseCertificateAuthority,
+	UseClassicalFallback:                UseKeyExchange,
 }
+
+// yieldingUses are the uses whose built-in rules give way to a more general
+// rule in a file that extends the built-in policy: a file that says "P-256"
+// is non-compliant means everywhere, and must not be undone by a built-in rule
+// that accepts P-256 as a fallback. The other uses are about how two parts
+// work together (a hybrid, a cipher and its MAC), which a rule about one part
+// says nothing of.
+var yieldingUses = []string{UseClassicalFallback, UseEndEntity, UseCertificateAuthority,
+	UseCertificateAuthorityRoot, UseCertificateAuthorityIntermediate}
 
 // policyProtocols lists the protocol names allowed in the "algorithms"
 // part of a policy file.
@@ -138,11 +157,6 @@ func policyProtocols(subjects subject.Set) []string {
 	}
 	return append(names, ProtocolHost)
 }
-
-// defaultPolicyJSON is the built-in policy, compiled into the program.
-//
-//go:embed default-policy.json
-var defaultPolicyJSON []byte
 
 // Rule is the classification of one primitive or algorithm.
 type Rule struct {
@@ -174,9 +188,9 @@ type Policy struct {
 	Version     string `json:"version,omitempty"`
 	Description string `json:"description,omitempty"`
 
-	// ExtendsDefault means: start from the built-in policy and apply this
+	// Extends names a built-in policy to start from (builtin.go), with this
 	// file's entries on top. The file then only needs its changes.
-	ExtendsDefault bool `json:"extends_default,omitempty"`
+	Extends string `json:"extends,omitempty"`
 
 	// Primitives classifies building blocks, such as "P-256" or "SHA-1".
 	Primitives map[string]Rule `json:"primitives"`
@@ -217,24 +231,6 @@ type Policy struct {
 // judgement, where it is defined, so the reports can hold it).
 type Verdict = judgement.Verdict
 
-// DefaultJSON returns the built-in policy file's text.
-func DefaultJSON() []byte {
-	return defaultPolicyJSON
-}
-
-// Default returns the built-in policy, judging with the given subjects
-// (package list has them all).
-func Default(subjects subject.Set) *Policy {
-	p, err := parse(defaultPolicyJSON, subjects)
-	if err != nil {
-		// The built-in policy is checked by the tests, so this means
-		// the program itself was built wrongly.
-		panic("built-in policy is invalid: " + err.Error())
-	}
-	p.Source = "built-in"
-	return p
-}
-
 // Load reads a policy file, to judge with the given subjects.
 func Load(path string, subjects subject.Set) (*Policy, error) {
 	data, err := textfile.ReadFile(path) // PowerShell may have saved it
@@ -264,9 +260,10 @@ func Load(path string, subjects subject.Set) (*Policy, error) {
 	}
 
 	fileRules := ruleKeys(p)
-	if p.ExtendsDefault {
-		p = Default(subjects).with(p)
-		p.Source = path + ", extending the built-in policy"
+	if p.Extends != "" {
+		base := BuiltIn(p.Extends, subjects)
+		p = base.with(p)
+		p.Source = path + ", extending the built-in " + p.Extends + " policy"
 	}
 	p.Warnings = warnings
 	p.usage = &usage{fromFile: fileRules}
@@ -386,10 +383,15 @@ func parse(data []byte, subjects subject.Set) (*Policy, error) {
 	// The format comes first: a file of a later one can have fields this
 	// version does not know, and "unknown field" would not say why.
 	var layout struct {
-		Format *int `json:"format"`
+		Format         *int  `json:"format"`
+		ExtendsDefault *bool `json:"extends_default"` // up to version 0.7
 	}
 	if json.Unmarshal(data, &layout) == nil && layout.Format != nil && (*layout.Format < 1 || *layout.Format > CurrentFormat) {
 		return nil, fmt.Errorf("its \"format\" is %d, and this version of Clavesight reads format %d: use a newer Clavesight, or correct the number", *layout.Format, CurrentFormat)
+	}
+
+	if layout.ExtendsDefault != nil {
+		return nil, errors.New(`"extends_default" is now "extends": write "extends": "standard" to start from the standard policy, or "extends": "strict" for the strict one`)
 	}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -401,6 +403,12 @@ func parse(data []byte, subjects subject.Set) (*Policy, error) {
 
 	if p.Name == "" {
 		return nil, fmt.Errorf(`the policy needs a "name"`)
+	}
+	if p.Extends != "" && !IsBuiltIn(p.Extends) {
+		return nil, fmt.Errorf("\"extends\" is %q: it can be %s", p.Extends, strings.Join(BuiltInNames, " or "))
+	}
+	if err := p.checkClassicalCertificates(); err != nil {
+		return nil, err
 	}
 	for primitive, rule := range p.Primitives {
 		if err := checkRule(rule); err != nil {
@@ -451,13 +459,25 @@ func isPolicyProtocol(protocol string, subjects subject.Set) bool {
 	return false
 }
 
+// formerWords are the classifications that policy files used up to version
+// 0.7, with the word for each now. They are refused, not accepted quietly, so
+// that every policy file in use says the same thing in the same words.
+var formerWords = map[string]string{
+	"recommended": Compliant,
+	"acceptable":  NotPreferred,
+}
+
 // checkRule checks a rule's classification is one we know.
 func checkRule(rule Rule) error {
+	if now, former := formerWords[rule.Classification]; former {
+		return fmt.Errorf("classification %q is now written %q: change it throughout the file (%q is now %q, and %q is now %q)",
+			rule.Classification, now, "recommended", Compliant, "acceptable", NotPreferred)
+	}
 	switch rule.Classification {
-	case Recommended, Acceptable, NonCompliant:
+	case Compliant, NotPreferred, NonCompliant:
 		return nil
 	}
-	return fmt.Errorf("classification %q is not one of %s, %s, %s", rule.Classification, Recommended, Acceptable, NonCompliant)
+	return fmt.Errorf("classification %q is not one of %s, %s, %s", rule.Classification, Compliant, NotPreferred, NonCompliant)
 }
 
 // with returns a copy of p with the entries from changes applied on top.
@@ -472,10 +492,15 @@ func (p *Policy) with(changes *Policy) *Policy {
 		Primitives:  map[string]Rule{},
 		Algorithms:  map[string]map[string]Rule{},
 		Uses:        map[string]map[string]Rule{},
-		// The built-in policy distrusts nothing, so there is nothing to merge.
+		Extends:     changes.Extends,
+		// The built-in policies distrust nothing, so there is nothing to merge
+		// but what the file leaves out.
 		Readiness: changes.Readiness,
-		trust:     changes.trust,
 	}
+	if result.Readiness.ClassicalCertificates == "" {
+		result.Readiness.ClassicalCertificates = p.Readiness.ClassicalCertificates
+	}
+	result.trust = changes.trust.WithCertificates(result.Readiness.allowsClassicalCertificates())
 	for name, rule := range p.Primitives {
 		result.Primitives[name] = rule
 	}
@@ -498,11 +523,30 @@ func (p *Policy) with(changes *Policy) *Policy {
 				result.Uses[use] = map[string]Rule{}
 			}
 			for name, rule := range primitives {
+				if source == p && changes.overrules(use, name) {
+					continue
+				}
 				result.Uses[use][name] = rule
 			}
 		}
 	}
 	return result
+}
+
+// overrules says whether a file that extends the built-in policy has a more
+// general rule for a primitive, which replaces the built-in rule for one use
+// (yieldingUses).
+func (changes *Policy) overrules(use, primitive string) bool {
+	if !slices.Contains(yieldingUses, use) {
+		return false
+	}
+	for parent := useParent[use]; parent != ""; parent = useParent[parent] {
+		if _, found := changes.Uses[parent][primitive]; found {
+			return true
+		}
+	}
+	_, found := changes.Primitives[primitive]
+	return found
 }
 
 // Classify classifies one algorithm, given the protocol, the algorithm's
@@ -524,7 +568,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 		return judgement.Because(rule.Classification, rule.Reason)
 	}
 	if len(primitives) == 0 {
-		return judgement.Because(Unclassified, NotCoveredReason)
+		return judgement.Because(NotCovered, NotCoveredReason)
 	}
 
 	// Otherwise: the worst of the primitives. Unknown primitives are
@@ -532,7 +576,7 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 	// In a hybrid key exchange, the classical primitives are judged as the
 	// classical half of a hybrid (see UseHybridClassical).
 	hybrid := false
-	if use == UseKeyExchange {
+	if use == UseKeyExchange || use == UseClassicalFallback {
 		for _, primitive := range primitives {
 			if catalogue.IsKEM(primitive) && !p.distrusts(primitive) {
 				hybrid = true
@@ -563,10 +607,10 @@ func (p *Policy) ClassifyAs(protocol string, use string, name string, primitives
 		}
 	}
 
-	// An unknown primitive makes the result "unclassified", unless a
+	// An unknown primitive makes the result "not-covered", unless a
 	// known one already makes it non-compliant.
 	if len(unknown) > 0 && worst != NonCompliant {
-		return judgement.Because(Unclassified, NotCoveredReason+": "+strings.Join(unknown, ", "))
+		return judgement.Because(NotCovered, NotCoveredReason+": "+strings.Join(unknown, ", "))
 	}
 	return Verdict{Classification: worst, Reasons: reasons}
 }
@@ -609,11 +653,11 @@ func (p *Policy) ruleFor(use string, primitive string) (Rule, bool) {
 // severity orders classifications from best to worst.
 func severity(classification string) int {
 	switch classification {
-	case Recommended:
+	case Compliant:
 		return 1
-	case Acceptable:
+	case NotPreferred:
 		return 2
-	case Unclassified:
+	case NotCovered:
 		return 3
 	case NonCompliant:
 		return 4
@@ -631,7 +675,7 @@ func (p *Policy) PrimitiveNames() []string {
 	return names
 }
 
-// NotCoveredReason is the reason for a verdict of unclassified, followed by
+// NotCoveredReason is the reason for a verdict of NotCovered, followed by
 // the unknown primitives if only some are.
 const NotCoveredReason = "not covered by the policy"
 

@@ -59,12 +59,13 @@ var sameScansAsV010 = releaseAnswers{
 // facts only (format 2), so the answers are worked out when they are read.
 // The machine differs from the earlier files: it has VPN settings by now,
 // only some of them ready. The Windows server's HTTP/3 was scanned too; it
-// refuses a connection by IP address with no host name, and shares the line
-// of the web server that advertised it, so it has no answer of its own.
+// refuses a connection by IP address with no host name, so the line it has of
+// its own says Unknown.
 var scansOfV050 = releaseAnswers{
 	servers: map[string]string{
-		"172.28.135.60:443 on localhost.localdomain": estate.Yes,
-		"172.28.135.80:22 on localhost.localdomain":  estate.Yes,
+		"172.28.135.60:443 on localhost.localdomain":           estate.Yes,
+		"172.28.135.60:443 over QUIC on localhost.localdomain": estate.Unknown,
+		"172.28.135.80:22 on localhost.localdomain":            estate.Yes,
 	},
 	machines: map[string]string{"localhost.localdomain": estate.Partly},
 	clients:  sameScansAsV010.clients,
@@ -167,6 +168,11 @@ func checkOldFile(t *testing.T, path string, want releaseAnswers) {
 			}
 		}
 		for _, name := range names {
+			// A CBOM names an HTTP/3 service in its own way, inside the entry
+			// of the web server, and has nothing of one that did not answer.
+			if format == formatCBOM && strings.Contains(name, " over QUIC") {
+				continue
+			}
 			// The text report wraps a long name, so look for its words.
 			want := []string{name}
 			if format == formatText {

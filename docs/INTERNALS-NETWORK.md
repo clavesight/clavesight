@@ -89,7 +89,12 @@ not. No real keys are made and the server keeps no state. ML-KEM is
 tested the same way, as the first exchange and as an additional one. If it is accepted, one more
 offer of the groups without it shows whether it is required: only an
 explicit refusal counts, so a lost reply never makes a server look
-protected.
+better than it is.
+
+If ML-KEM is accepted but not required, Clavesight also makes an offer with two
+proposals: one with ML-KEM, then one without it. The answer says which the server
+chose, and that is what a client that prefers ML-KEM would get. strongSwan goes by
+its own order, and FortiOS by the client's.
 
 ---
 

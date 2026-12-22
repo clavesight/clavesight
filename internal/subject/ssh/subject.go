@@ -68,9 +68,13 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 		return verdict
 	}
 
+	// The client's list decides which method is used (RFC 4253, section 7.1),
+	// so a server that has a post-quantum one has done its part.
+	fallback := subject.FallbackIfAny(c, Name, exchanges(ssh.KeyExchange))
 	for i := range ssh.KeyExchange {
 		a := &ssh.KeyExchange[i]
-		verdict := classify(subject.UseKeyExchange, "Key exchange", a.Name, a.Primitives)
+		verdict := fallback.Classify(c, Name, subject.UseKeyExchange, a.Name, a.Primitives)
+		f.Note("Key exchange", a.Name, verdict)
 		f.Judge(sshreport.PartKeyExchange, a.Name, verdict)
 	}
 	for i := range ssh.HostKeyAlgorithms {
@@ -93,6 +97,16 @@ func (Subject) Judge(report *netreport.Server, c subject.Classifier, f subject.S
 			f.Judge(sshreport.PartHostCAKey, cert.SigningKeySHA256, verdict)
 		}
 	}
+}
+
+// exchanges is a list of key exchange methods as subject.Fallback's functions
+// take it.
+func exchanges(methods []sshreport.AlgorithmReport) []subject.Exchange {
+	list := make([]subject.Exchange, 0, len(methods))
+	for _, method := range methods {
+		list = append(list, subject.Exchange{Name: method.Name, Primitives: method.Primitives})
+	}
+	return list
 }
 
 // JudgeSymmetric classifies the ciphers and MACs of an SSH server or
@@ -123,22 +137,30 @@ func JudgeSymmetric(c subject.Classifier, f subject.Findings, encryption, macs [
 	}
 }
 
-// Summary works out the two summary lines. SSH has no post-quantum host
+// Summary works out the summary lines. SSH has no post-quantum host
 // keys yet, but they are looked for all the same.
 func (Subject) Summary(report *netreport.Server) subject.Summary {
 	ssh := report.SSH
 	keys, hostKeys := count(report.Trust, ssh.KeyExchange, ssh.HostKeyAlgorithms)
+	for _, cipher := range ssh.Encryption {
+		keys.AddProtection(cipher.Primitives)
+	}
 	const label = "Host key"
-	without := func(state, reason, status string) subject.Summary {
-		return subject.Summary{Harvest: judgement.Line{State: state, Reason: reason}, Status: judgement.Line{State: status}, CertificateLabel: label, Certificate: subject.Proof(hostKeys)}
+	// The client's order decides (RFC 4253, section 7.1), so whatever place
+	// the server gives post-quantum key exchange, who prefers it gets it.
+	return report.Trust.Summarise(keyExchangeLine(keys, keys.IfAny(), len(ssh.KeyExchange), "no post-quantum key exchange"), label, subject.Proof(hostKeys))
+}
+
+// keyExchangeLine words the key exchange line for a server or a client that
+// sent a list of so many methods, with none for one without post-quantum.
+func keyExchangeLine(keys *subject.Tally, order subject.Fallback, listed int, none string) judgement.Line {
+	switch {
+	case keys.Any():
+		return subject.KeyExchangeLine(keys, order)
+	case listed == 0:
+		return judgement.Line{State: judgement.Unknown, Reason: "no key exchange list was read"}
 	}
-	if !keys.Any() {
-		if len(ssh.KeyExchange) == 0 {
-			return without(judgement.Unknown, "no key exchange list was read", judgement.Unknown)
-		}
-		return without(judgement.Exposed, keys.Without("no post-quantum key exchange"), judgement.NotYet)
-	}
-	return subject.Decide(keys, hostKeys, label)
+	return judgement.Line{State: judgement.NoPQ, Reason: keys.Without(none)}
 }
 
 // Readiness answers for the key exchange list.

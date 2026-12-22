@@ -18,7 +18,13 @@ import (
 // at once, in every readiness answer, summary and verdict, without waiting for
 // a new release of Clavesight. It works on saved results too.
 //
-// It cannot make the standard looser, so that a report with good answers means
+// It also says whether a classical certificate, or host key, holds back the
+// overall answer. The standard policy allows one, as post-quantum certificates
+// are not yet widely available, and the strict policy does not. The key
+// exchange has no such setting: classical key exchange is never ready.
+//
+// It cannot count an algorithm that Clavesight does not, so that a report with
+// good answers means
 // the same whoever made it, or better. This file is the only place that says
 // so: judgement.Trust, which the answers ask, would take additions as easily
 // (see the comment there). A file that tried it would need a section of its
@@ -26,10 +32,38 @@ import (
 
 // Readiness is the "readiness" section of a policy file.
 type Readiness struct {
+	// ClassicalCertificates says whether something whose key exchange is
+	// post-quantum is ready with a classical certificate or host key:
+	// CertificatesAllowed or CertificatesRefused. A file that extends a
+	// built-in policy and leaves it out has that policy's; any other file
+	// that leaves it out refuses them.
+	ClassicalCertificates string `json:"classical_certificates,omitempty"`
+
 	// DoNotTrust names post-quantum algorithms that are not to count, each
 	// with the reason, which the reports give: a family ("lattice"), an
 	// algorithm ("ML-KEM") or one size of it ("ML-KEM-768").
 	DoNotTrust map[string]string `json:"do_not_trust"`
+}
+
+// The values of ClassicalCertificates.
+const (
+	CertificatesAllowed = "allowed"
+	CertificatesRefused = "refused"
+)
+
+// allowsClassicalCertificates is ClassicalCertificates as a yes or no.
+func (r Readiness) allowsClassicalCertificates() bool {
+	return r.ClassicalCertificates == CertificatesAllowed
+}
+
+// checkClassicalCertificates checks the setting's value.
+func (p *Policy) checkClassicalCertificates() error {
+	switch value := p.Readiness.ClassicalCertificates; value {
+	case "", CertificatesAllowed, CertificatesRefused:
+		return nil
+	default:
+		return fmt.Errorf(`"readiness", "classical_certificates" is %q: it can be %q or %q`, value, CertificatesAllowed, CertificatesRefused)
+	}
 }
 
 // settleReadiness checks the "readiness" section, puts its names in
@@ -75,7 +109,7 @@ func (p *Policy) settleReadiness() error {
 		entries = append(entries, policyinfo.Untrusted{Name: proper, Reason: reason})
 	}
 	p.Readiness.DoNotTrust = settled
-	p.trust = judgement.NewTrust(entries)
+	p.trust = judgement.NewTrust(entries).WithCertificates(p.Readiness.allowsClassicalCertificates())
 	return nil
 }
 

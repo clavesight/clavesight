@@ -14,10 +14,10 @@ import (
 // not.
 func TestUnusedRules(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "p.json")
-	text := `{"name": "t", "extends_default": true,
-	  "primitives": {"P-256": {"classification": "non-compliant"}, "P-257": {"classification": "acceptable"}},
-	  "uses": {"certificate-authority": {"P-256": {"classification": "acceptable"}}},
-	  "algorithms": {"tls": {"NoSuchGroup": {"classification": "acceptable"}, "Other": {"classification": "acceptable"}}}}`
+	text := `{"name": "t", "extends": "standard",
+	  "primitives": {"P-256": {"classification": "non-compliant"}, "P-257": {"classification": "compliant-not-preferred"}},
+	  "uses": {"certificate-authority": {"P-256": {"classification": "compliant-not-preferred"}}},
+	  "algorithms": {"tls": {"NoSuchGroup": {"classification": "compliant-not-preferred"}, "Other": {"classification": "compliant-not-preferred"}}}}`
 	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

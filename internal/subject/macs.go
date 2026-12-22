@@ -19,7 +19,7 @@ func CipherUse(macs []judgement.Verdict) string {
 		switch mac.Classification {
 		case judgement.NonCompliant:
 			return UseWeakMAC
-		case judgement.Recommended, judgement.Acceptable:
+		case judgement.Compliant, judgement.NotPreferred:
 		default:
 			use = ""
 		}

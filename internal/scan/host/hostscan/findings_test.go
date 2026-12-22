@@ -33,8 +33,8 @@ func TestClassifyOpenSSH(t *testing.T) {
 	}
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
-	if got := class(report, opensshreport.PartOpenSSHServer, report.SSHServers[0].Path); got != policy.Recommended {
-		t.Errorf("OpenSSH server 10.0: got %q, want %q", got, policy.Recommended)
+	if got := class(report, opensshreport.PartOpenSSHServer, report.SSHServers[0].Path); got != policy.Compliant {
+		t.Errorf("OpenSSH server 10.0: got %q, want %q", got, policy.Compliant)
 	}
 	if got := class(report, opensshreport.PartOpenSSHServer, report.SSHServers[1].Path); got != "" {
 		t.Errorf("OpenSSH server with no answer: got %q, want nothing", got)
@@ -62,7 +62,7 @@ func TestClassifyBouncyCastle(t *testing.T) {
 	report.PQReadiness = readiness.Assess(list.All(), report)
 	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
 
-	want := []string{policy.Recommended, policy.NonCompliant, ""}
+	want := []string{policy.Compliant, policy.NonCompliant, ""}
 	for i, l := range report.JavaLibraries {
 		got := class(report, javareport.PartJavaLibrary, javareport.LibraryItem(l))
 		if got != want[i] {
@@ -107,7 +107,7 @@ func TestBouncyCastleTLSPart(t *testing.T) {
 	if report.PQReadiness.Answer(hostreport.AnswerTLS) != hostreport.ReadyPartly {
 		t.Errorf("TLS answer %q, want partly", report.PQReadiness.Answer(hostreport.AnswerTLS))
 	}
-	verdicts := []string{policy.Recommended, policy.Acceptable, policy.NonCompliant, policy.NonCompliant, policy.Recommended}
+	verdicts := []string{policy.Compliant, policy.NotPreferred, policy.NonCompliant, policy.NonCompliant, policy.Compliant}
 	for i, l := range report.JavaLibraries {
 		got := class(report, javareport.PartJavaLibrary, javareport.LibraryItem(l))
 		if got != verdicts[i] {

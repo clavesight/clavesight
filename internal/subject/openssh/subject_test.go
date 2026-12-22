@@ -103,7 +103,7 @@ func TestServerJudge(t *testing.T) {
 			Algorithm: settingreport.Algorithm{Name: "ssh-rsa", Primitives: []string{"RSA-2048"}}}},
 	}}}
 	report.PQReadiness = readiness.Assess(list.All(), report)
-	verdicts := policy.Default(list.All()).JudgeHost(report)
+	verdicts := policy.BuiltIn(policy.Strict, list.All()).JudgeHost(report)
 
 	for part, item := range map[string]string{
 		opensshreport.PartSSHDKex: "ecdh-sha2-nistp256", opensshreport.PartSSHDHostAlgo: "ssh-rsa", opensshreport.PartSSHDCipher: "aes256-ctr",

@@ -21,8 +21,11 @@ type Tally struct {
 	// algorithms that are not trusted.
 	Classical bool
 
+	order    Fallback // what InOrder answers
+	decided  bool     // whether an algorithm has settled it
 	refused  []string // the ones that would count but are not trusted
 	older    bool     // something that is not post-quantum at all is offered
+	open     bool     // so is a connection with no encryption
 	trust    judgement.Trust
 	counts   func([]string) bool // whether an algorithm of these primitives counts
 	standard func([]string) bool // whether it would, if everything were trusted
@@ -41,6 +44,15 @@ func CountSignatures(trust judgement.Trust) *Tally {
 
 // Add counts one algorithm. The same name twice is listed once.
 func (t *Tally) Add(name string, primitives []string) {
+	// The first algorithm decides the order, unless it is a post-quantum one
+	// that does not count (a draft, or one not trusted): then the next does.
+	switch {
+	case t.decided:
+	case t.counts(primitives):
+		t.order, t.decided = IsFallback, true
+	case !slices.ContainsFunc(primitives, catalogue.IsKEMOrDraft):
+		t.decided = true
+	}
 	if t.counts(primitives) {
 		if !slices.Contains(t.Names, name) {
 			t.Names = append(t.Names, name)
@@ -61,8 +73,29 @@ func (t *Tally) Add(name string, primitives []string) {
 // as TLS 1.2.
 func (t *Tally) AddOlder() { t.Classical, t.older = true, true }
 
+// AddProtection records what the connection itself can be protected with, from
+// the primitives of a cipher, a cipher suite or another way in: one that
+// encrypts nothing is no fallback, whatever the key exchange.
+func (t *Tally) AddProtection(primitives []string) {
+	if slices.Contains(primitives, "NULL-cipher") || slices.Contains(primitives, "VNC-no-encryption") {
+		t.open = true
+	}
+}
+
 // Any says whether anything offered counts as post-quantum.
 func (t *Tally) Any() bool { return len(t.Names) > 0 }
+
+// InOrder and IfAny are FallbackInOrder and FallbackIfAny for the key
+// exchanges counted. The policy's Trust says what counts here, as in the rest
+// of the summary, and its rules do there.
+func (t *Tally) InOrder() Fallback { return t.order }
+
+func (t *Tally) IfAny() Fallback {
+	if t.Any() {
+		return IsFallback
+	}
+	return NotFallback
+}
 
 // List is the names that count, as a sentence has them.
 func (t *Tally) List() string { return strings.Join(t.Names, ", ") }
@@ -85,36 +118,37 @@ func (t *Tally) Without(plain string) string {
 	return plain
 }
 
-// Decide turns what a scan found into the summary lines, for the protocols
-// that offer post-quantum key exchanges: keys are the key exchanges offered,
-// of which at least one counts as post-quantum, signatures are the kinds of
-// signature or host key, and label names the line about them ("Host key").
+// KeyExchangeLine words the line about key exchange, for the protocols that offer
+// post-quantum ones: keys are those offered, of which at least one counts, and
+// order says whether a client that prefers it gets it.
 //
-// It is here so that every subject that has such key exchanges (TLS, SSH)
+// A fallback is to classical encryption. An end that also accepts connections
+// with no encryption at all gets a word of its own, whatever else it does: what
+// they carry can be read today, without a quantum computer.
+//
+// It is here so that every subject that has such key exchanges (TLS, SSH, IKE)
 // words its summary the same way.
-func Decide(keys, signatures *Tally, label string) Summary {
-	result := Summary{CertificateLabel: label, Certificate: Proof(signatures)}
-	if keys.Classical {
-		also := []string{}
-		if keys.older {
-			also = append(also, "older key exchange")
-		}
-		if len(keys.refused) > 0 {
-			also = append(also, strings.Join(keys.refused, ", ")+" ("+judgement.NotTrustedReason+")")
-		}
-		result.Harvest = judgement.Line{State: judgement.PartlyProtected, Reason: "offers " + keys.List() + "; still accepts " + strings.Join(also, " and ")}
-	} else {
-		result.Harvest = judgement.Line{State: judgement.Protected, Reason: keys.List()}
+func KeyExchangeLine(keys *Tally, order Fallback) judgement.Line {
+	if keys.open {
+		return judgement.Line{State: judgement.EncryptionOptional, Reason: "accepts " + keys.List() + ", but also connections with no encryption"}
 	}
-	switch {
-	case signatures.Any() && !signatures.Classical && !keys.Classical:
-		result.Status.State = judgement.PQCSafe
-	case signatures.Any():
-		result.Status.State = judgement.PQCCapable
-	default:
-		result.Status.State = judgement.NotYet
+	if !keys.Classical {
+		return judgement.Line{State: judgement.PQOnly, Reason: keys.List()}
 	}
-	return result
+	switch order {
+	case NotFallback:
+		return judgement.Line{State: judgement.ClassicalPreferred, Reason: "accepts " + keys.List() + ", but puts classical key exchange first"}
+	case FallbackUnknown:
+		return judgement.Line{State: judgement.Unknown, Reason: "accepts " + keys.List() + ", but the order of preference could not be determined"}
+	}
+	also := []string{}
+	if keys.older {
+		also = append(also, "classical key exchange")
+	}
+	if len(keys.refused) > 0 {
+		also = append(also, strings.Join(keys.refused, ", ")+" ("+judgement.NotTrustedReason+")")
+	}
+	return judgement.Line{State: judgement.PQWithFallback, Reason: keys.List() + "; also accepts " + strings.Join(also, " and ")}
 }
 
 // Proof words the line about certificates or host keys, from the kinds of

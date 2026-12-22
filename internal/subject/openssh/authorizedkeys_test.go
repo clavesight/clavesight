@@ -68,7 +68,7 @@ func TestAuthorizedKeys(t *testing.T) {
 
 	a := openssh.ReadAuthorizedKeys(root, ".ssh/authorized_keys /etc/ssh/keys/%u", "", true)
 	report := &hostreport.Report{SSHServers: []opensshreport.Server{{Path: "/etc/ssh/sshd_config", AuthorizedKeys: a}}}
-	report.Verdicts = policy.Default(list.All()).JudgeHost(report)
+	report.Verdicts = policy.BuiltIn(policy.Strict, list.All()).JudgeHost(report)
 
 	if a.Users != 3 || a.Keys != 6 {
 		t.Errorf("users %d, keys %d", a.Users, a.Keys)

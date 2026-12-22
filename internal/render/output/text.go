@@ -112,6 +112,11 @@ type document struct {
 	// may grow there. 0 means shortColumn and firstColumn (wrap.go).
 	widestShort, widestFirst int
 
+	// http3 is set while the report of a web server is drawn that has a scan of
+	// its HTTP/3 service inside it: the summary lines then point to that one's
+	// own (summaryLines), so that they are not taken to cover both.
+	http3 *netreport.Server
+
 	// subjects are what draws each protocol's and each section's part of
 	// the report (see subject.Set).
 	subjects subject.Set
@@ -149,10 +154,12 @@ func writeOut(w io.Writer, text *document) error {
 func writeReport(text *document, report *netreport.Server) {
 	writeSummary(text, report)
 	v := serverVerdicts(report)
+	text.http3 = report.QUICScan
 	// The protocols that are subjects draw themselves.
 	for _, s := range text.subjects.Standalone(report) {
 		s.Draw(report, v.Of(s.Name()), v, drawing{text})
 	}
+	text.http3 = nil
 	if report.HTTPS != nil {
 		writeHTTPS(text, report.HTTPS)
 	} else if report.HTTPSNote != "" {
@@ -257,30 +264,31 @@ func notTrustedText(trust judgement.Trust) string {
 //
 // If the scan had problems, "none" may only mean "none found so far", so
 // the reader is pointed at the problems.
-func writeFindings(text *document, compliant []string, nonCompliant []string, notCovered []string, problems []string) {
+func writeFindings(text *document, v *judgement.Report, problems []string) {
 	section(text, "COMPLIANT FINDINGS")
 	switch {
-	case len(compliant) == 0 && len(problems) > 0:
+	case len(v.Compliant) == 0 && len(problems) > 0:
 		note(text, "(none found, but the scan had problems: see PROBLEMS below)")
-	case len(compliant) == 0:
+	case len(v.Compliant) == 0:
 		note(text, "(none)")
 	}
-	for _, finding := range compliant {
+	for _, finding := range v.Compliant {
 		findingBullet(text, compliantLevel(finding), finding)
 	}
 
 	section(text, "NON-COMPLIANT FINDINGS")
 	switch {
-	case len(nonCompliant) == 0 && len(problems) > 0:
+	case len(v.NonCompliant) == 0 && len(problems) > 0:
 		note(text, "(none found, but the scan had problems: see PROBLEMS below)")
-	case len(nonCompliant) == 0:
+	case len(v.NonCompliant) == 0:
 		note(text, "(none)")
 	}
-	for _, finding := range nonCompliant {
+	for _, finding := range v.NonCompliant {
 		findingBullet(text, levelBad, finding)
 	}
-	// Gaps in the policy are only worth a section when there are some.
-	writeList(text, "NOT COVERED BY POLICY", "", notCovered)
+	// What the scan could not find out, and gaps in the policy, are only worth a section when there are some.
+	writeList(text, "COULD NOT BE JUDGED", "", v.NotJudged)
+	writeList(text, "NOT COVERED BY POLICY", "", v.NotCovered)
 }
 
 // readableNotes gives the notes a readable report shows: all of them but
@@ -568,11 +576,12 @@ func bulletAt(text *document, indent int, line string) {
 //   - Markdown: the level's symbol at the start of the line, so the list
 //     can be read at a glance ("✅ Key exchange: ...");
 //   - a web page: the bullet point in the level's colour, and in a
-//     compliant line the word "recommended" or "acceptable" too.
+//     compliant line the word "compliant" too.
 //
 // The colour is never the only sign: the section's heading says which
 // list it is, and a compliant line ends with its verdict in words.
 func findingBullet(text *document, level, line string) {
+	line = readableFinding(level, line)
 	switch {
 	case text.html:
 		htmlFindingBullet(text, level, markFindingVerdict(level, line))
@@ -584,13 +593,28 @@ func findingBullet(text *document, level, line string) {
 }
 
 // compliantLevel is the level of a line of the compliant findings, which
-// ends with its verdict in brackets: "(recommended)", or "(acceptable;
-// reason)" (see policy's compliantLines).
+// ends with its verdict in brackets: "(compliant)", or
+// "(compliant-not-preferred; reason)" (see policy's compliantLines).
 func compliantLevel(line string) string {
-	if verdictAt(line, policy.Acceptable) >= 0 {
+	if verdictAt(line, policy.NotPreferred) >= 0 {
 		return levelFair
 	}
 	return levelGood
+}
+
+// readableFinding is a line of the compliant findings with its verdict in the
+// words of the readable reports (readableClass): "(compliant-not-preferred;
+// reason)" becomes "(compliant; reason)". Any other line is left as it is.
+func readableFinding(level, line string) string {
+	at := verdictAt(line, policy.NotPreferred)
+	if level != levelFair || at < 0 {
+		return line
+	}
+	word, rest := readableClass(policy.NotPreferred), line[at+len(policy.NotPreferred):]
+	if rest == ")" { // the policy gives no reason
+		rest = "; " + notPreferredReason + ")"
+	}
+	return line[:at] + word + rest
 }
 
 // verdictAt is where a findings line's verdict word starts, or -1 if the
@@ -611,9 +635,8 @@ func verdictAt(line, word string) int {
 // line has no verdict word (its reason follows the names), so it is left
 // as it is.
 func markFindingVerdict(level, line string) string {
-	word := map[string]string{levelGood: policy.Recommended, levelFair: policy.Acceptable}[level]
-	at := -1
-	if word != "" {
+	word, at := readableClass(policy.Compliant), -1
+	if level == levelGood || level == levelFair {
 		at = verdictAt(line, word)
 	}
 	if at < 0 {

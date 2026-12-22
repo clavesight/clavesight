@@ -76,7 +76,7 @@ func TestEveryReportSharesTheLayout(t *testing.T) {
 		"host":       host(),
 	}
 	for name, text := range reports {
-		if strings.Count(text, "Harvest now, decrypt later:") != 1 || strings.Count(text, "Overall:") != 1 {
+		if strings.Count(text, "Key exchange:") != 1 || strings.Count(text, "Overall:") != 1 {
 			t.Errorf("%s: the summary lines should be there once:\n%s", name, text)
 		}
 		found := headings(text)

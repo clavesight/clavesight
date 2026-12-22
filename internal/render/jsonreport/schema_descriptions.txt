@@ -63,13 +63,13 @@ redirect_scan: The same for the redirect scan inside the report.
 quic_scan: The same for the QUIC scan inside the report.
 
 == judgement.Summary: The three lines at the top of a readable report.
-harvest_now: "Harvest now, decrypt later": whether traffic recorded today is safe from a later quantum computer. {protected|partly protected|exposed|unknown}
+key_exchange: Whether a client that prefers post-quantum key exchange gets it. If not, traffic recorded today can be decrypted once there is a quantum computer. A machine has words of its own, about its software. {No PQ|Classical preferred|PQ with fallback|PQ only|PQ in some software|PQ in all software|Unknown}
 certificate: Whether the certificate or host key is post-quantum. Its state is empty for a protocol with neither.
 certificate_label: What the readable report calls that line.
-overall: The two together.
+overall: The two together, under the policy, which says whether a classical certificate is allowed. {Key exchange not ready|Certificate not ready|Ready|Unknown}
 
 == judgement.Line: One summary line.
-state: The answer. {protected|partly protected|exposed|post-quantum|post-quantum and older|not post-quantum|not checked|none found|PQC safe|PQC capable|not yet|not assessed|unknown}
+state: The answer. {No PQ|Classical preferred|PQ with fallback|PQ only|PQ in some software|PQ in all software|PQ|PQ in some|Classical|Not checked|None found|Key exchange not ready|Certificate not ready|Ready|Unknown}
 reason: Why, in words for you to read.
 
 == judgement.Report: The policy's verdicts on one protocol or topic.
@@ -77,11 +77,12 @@ items: One verdict for each thing judged. This is the data; the lists below say 
 compliant: What the policy accepts, best first. Always empty for a machine.
 non_compliant: What the policy rejects.
 not_covered: What the policy has no rule for.
+not_judged: What could not be judged, because the scan could not find out something that the verdict depends on.
 
 == judgement.Item: The verdict on one thing in the report.
 part: The part of the report it is in.
 item: Which one, by its name, path or fingerprint in the report.
-classification: The verdict. {recommended|acceptable|non-compliant|unclassified}
+classification: The verdict. {compliant|compliant-not-preferred|non-compliant|not-covered|not-judged}
 reasons: Why, one entry for each different reason.
 
 == judgement.Reason: One reason for a verdict.
@@ -143,6 +144,7 @@ clients: The clients, in the same order.
 images: The container images found on the machines, in the same order.
 not_scanned: A sentence for each target whose latest scan failed.
 do_not_trust: The post-quantum algorithms the policy says not to trust, so that they do not count in these answers. Empty if it trusts them all.
+policy: The policy the answers follow.
 
 == estate.Item: One line of the overview.
 name: The server, machine, client or image.
@@ -155,7 +157,7 @@ answers: A machine's or image's answer on each topic.
 reasons: Why the answer is what it is, in sentences for you to read.
 runs_on: The scanned machine that a server or client runs on.
 runs_on_answer: That machine's answer. {yes|partly|no|unknown|none}
-runs_on_harvest_now: The state of that machine's harvest_now line. {protected|partly protected|exposed|unknown}
+runs_on_key_exchange: The state of that machine's key_exchange line. {No PQ|PQ in some software|PQ in all software|Unknown}
 not_linked: Why Clavesight could not tell which machine it runs on.
 certificate_lines: A sentence for each of a machine's own certificates.
 tpm: The machine's security chip, in words for you to read.
@@ -410,6 +412,7 @@ encryption: The encryption algorithms accepted.
 prf: The pseudo-random functions accepted.
 integrity: The integrity algorithms accepted.
 post_quantum_required: Whether the server refuses an exchange without ML-KEM; null if not tested.
+post_quantum_preferred: Whether the server chose ML-KEM when it was offered first, with a classical exchange second. Absent if ML-KEM is required or not accepted, or there was no clear answer.
 signature_hashes: The hashes supported for certificate authentication.
 certificate_requested: Whether the server asked for a certificate.
 certificate_authorities_requested: How many certificate authorities the server named.

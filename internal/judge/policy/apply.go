@@ -27,10 +27,11 @@ type findings struct {
 	// judged is the judgement being made: each verdict, by part and item.
 	judged *judgement.Report
 
-	recommended  []finding
-	acceptable   []finding
+	compliant    []finding
+	notPreferred []finding
 	nonCompliant []finding
 	notCovered   []string
+	notJudged    []finding
 	trust        judgement.Trust
 	quantum      bool // a verdict gave QuantumReason, so the report needs QuantumNote
 
@@ -83,6 +84,8 @@ type finding struct {
 	reason   string // the reason in full
 	group    string // the reason as a group shares it (see groupReason)
 	rank     int    // its place in the scanner's best-first list (see rankOf)
+
+	quantumOnly bool // it fails only because of a future quantum computer
 }
 
 // QuantumReason is the reason the built-in policy gives each primitive that
@@ -97,6 +100,11 @@ const QuantumReason = "quantum-vulnerable"
 // none). One short wording, as for QuantumReason; the host report's
 // CRYPTOGRAPHY FOUND table gives each one's detail in its WHY column.
 const NoPostQuantumReason = "no post-quantum key exchange"
+
+// FallbackReason is the reason the built-in policy gives for classical key
+// exchange that is only a fallback (UseClassicalFallback), and the reason
+// given for a group of findings with it. A test checks that the two agree.
+const FallbackReason = "fallback for clients without post-quantum"
 
 // QuantumNote explains QuantumReason, in the notes of a report that has it.
 // QuantumMeaning is the part of it that never changes (see quantumNote).
@@ -139,16 +147,18 @@ func (f *findings) note(category string, name string, verdict Verdict) {
 	}
 	f.quantum = f.quantum || saysQuantum(verdict)
 	f.noteKind(category)
-	item := finding{category, name, line, verdict.Reason(), groupReason(verdict), f.rankOf(name)}
+	item := finding{category, name, line, verdict.Reason(), groupReason(verdict), f.rankOf(name), futureOnly(verdict)}
 	switch verdict.Classification {
-	case Recommended:
-		f.recommended = addFinding(f.recommended, item)
-	case Acceptable:
-		f.acceptable = addFinding(f.acceptable, item)
+	case Compliant:
+		f.compliant = addFinding(f.compliant, item)
+	case NotPreferred:
+		f.notPreferred = addFinding(f.notPreferred, item)
 	case NonCompliant:
 		f.nonCompliant = addFinding(f.nonCompliant, item)
-	case Unclassified:
+	case NotCovered:
 		f.notCovered = appendOnce(f.notCovered, line)
+	case NotJudged:
+		f.notJudged = addFinding(f.notJudged, item)
 	}
 }
 
@@ -172,18 +182,19 @@ func addFinding(list []finding, new finding) []finding {
 	return append(list, new)
 }
 
-// compliantLines makes the summary of the good findings: the recommended
-// ones first, then the acceptable ones, grouped as nonCompliantLines groups
+// compliantLines makes the summary of the good findings: those the
+// policy prefers first, then the others, grouped as nonCompliantLines groups
 // its findings. Each line says which of the two it is, with the reason if
-// the policy gives one: "Key exchange: mlkem768x25519-sha256 (recommended)",
-// "2 key exchanges: sntrup761x25519-sha512, ... (acceptable; sntrup761:
-// post-quantum, but not NIST-standardised)".
+// the policy gives one: "Key exchange: mlkem768x25519-sha256 (compliant)",
+// "2 key exchanges: sntrup761x25519-sha512, ... (compliant-not-preferred;
+// sntrup761: post-quantum, but not NIST-standardised)". The readable reports
+// write the second verdict as "compliant" too (output's findingBullet).
 func (f *findings) compliantLines() []string {
 	lines := []string{}
 	for _, list := range []struct {
 		word     string
 		findings []finding
-	}{{Recommended, f.recommended}, {Acceptable, f.acceptable}} {
+	}{{Compliant, f.compliant}, {NotPreferred, f.notPreferred}} {
 		// The verdict goes in front of the reason, so that the line reads
 		// alike alone or in a group.
 		labelled := []finding{}
@@ -192,7 +203,7 @@ func (f *findings) compliantLines() []string {
 			if item.reason != "" {
 				reason, group = reason+"; "+item.reason, group+"; "+item.group
 			}
-			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason, group, item.rank})
+			labelled = append(labelled, finding{item.category, item.name, item.category + ": " + item.name + " (" + reason + ")", reason, group, item.rank, item.quantumOnly})
 		}
 		lines = append(lines, groupedLines(f.bestFirst(labelled))...)
 	}
@@ -205,8 +216,19 @@ func (f *findings) compliantLines() []string {
 // different fix: "4 TLS 1.2 cipher suites: TLS_RSA_WITH_AES_256_GCM_SHA384,
 // ... (RSA-key-transport: no forward secrecy; quantum-vulnerable)". The
 // full list stays in the report itself, where each item has its own verdict.
+//
+// What is weak today (RC4, SHA-1, RSA-1024) comes before what fails only
+// because of a future quantum computer, which is most of a long list.
 func (f *findings) nonCompliantLines() []string {
-	return groupedLines(f.bestFirst(f.nonCompliant))
+	weak, quantum := []finding{}, []finding{}
+	for _, item := range f.nonCompliant {
+		if item.quantumOnly {
+			quantum = append(quantum, item)
+		} else {
+			weak = append(weak, item)
+		}
+	}
+	return append(groupedLines(f.bestFirst(weak)), groupedLines(f.bestFirst(quantum))...)
 }
 
 // bestFirst puts findings in the order the summary lists them: each kind
@@ -304,13 +326,22 @@ func pluralCategory(category string) string {
 func groupReason(verdict Verdict) string {
 	parts := []string{}
 	for _, reason := range verdict.Reasons {
-		if reason.Text == QuantumReason || strings.HasPrefix(reason.Text, judgement.NotTrustedReason) {
+		if reason.Text == QuantumReason || reason.Text == FallbackReason ||
+			reason.Text == judgement.ClassicalCertificateReason || strings.HasPrefix(reason.Text, judgement.NotTrustedReason) {
 			parts = append(parts, reason.Text) // true of every member, whatever its primitives
 		} else {
 			parts = append(parts, reason.String())
 		}
 	}
 	return strings.Join(parts, "; ")
+}
+
+// futureOnly says whether everything wrong with something is that a quantum
+// computer will break it: it is sound today.
+func futureOnly(verdict Verdict) bool {
+	return len(verdict.Reasons) > 0 && !slices.ContainsFunc(verdict.Reasons, func(reason judgement.Reason) bool {
+		return reason.Text != QuantumReason && reason.Text != NoPostQuantumReason
+	})
 }
 
 // saysQuantum says whether any of a verdict's reasons uses the words that
@@ -333,6 +364,7 @@ func (f *findings) finish() *judgement.Report {
 	f.judged.Compliant = orEmpty(f.compliantLines())
 	f.judged.NonCompliant = orEmpty(f.nonCompliantLines())
 	f.judged.NotCovered = orEmpty(f.notCovered)
+	f.judged.NotJudged = orEmpty(groupedLines(f.bestFirst(f.notJudged)))
 	if f.quantum {
 		f.judged.Notes = []string{quantumNote(f.trust)}
 	}

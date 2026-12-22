@@ -26,7 +26,7 @@ func rootFile(name string) certreport.CertificateFile {
 func TestRootFilesAreCounted(t *testing.T) {
 	judge := func(files ...certreport.CertificateFile) *hostreport.Report {
 		report := &hostreport.Report{CertificateFiles: files}
-		report.Verdicts = policy.Default(list.All()).JudgeHost(report)
+		report.Verdicts = policy.BuiltIn(policy.Strict, list.All()).JudgeHost(report)
 		return report
 	}
 	many := judge(rootFile("a"), rootFile("b"), rootFile("c"))

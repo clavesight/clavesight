@@ -48,9 +48,9 @@ It searches the disks, which can take a few minutes, and prints a summary:
 
 ```text
 web01 (this machine)
-  Harvest now, decrypt later: partly protected (TLS partly, SSH partly, VPN none found)
-  Certificates:               not post-quantum
-  Overall:                    not yet
+  Key exchange:          PQ in some software (TLS partly, SSH partly, VPN none found)
+  Certificates:          Classical
+  Overall:               Key exchange not ready
 
 Saved to clavesight.jsonl. To read the full report:
   clavesight report --name web01
@@ -177,29 +177,32 @@ inside it.
 
 The report starts with three short answers, then explains each one.
 
-**Harvest now, decrypt later:** could someone record this machine's traffic
-today and decrypt it with a future quantum computer?
+"PQ" is short for post-quantum: safe from a future quantum computer. "Classical"
+is everything older.
+
+**Key exchange** is how two computers agree their encryption keys. Without
+post-quantum, someone could record this machine's traffic today and decrypt it
+with a future quantum computer. A machine has many programs, so the answer
+counts them:
 
 | Answer | Meaning |
 | --- | --- |
-| protected | all the TLS (web and similar) and SSH software can use post-quantum key exchange, and every VPN connection requires it |
-| partly protected | some can |
-| exposed | none can |
+| PQ in all software | all the TLS (web and similar) and SSH software can use post-quantum key exchange, and every VPN connection asks for it first |
+| PQ in some software | some can |
+| No PQ | none can |
 
-Key exchange is how two computers agree their encryption keys. The brackets
-show the answer for TLS, SSH and VPN, or "none found".
+The brackets show the answer for TLS, SSH and VPN, or "none found".
 
 **Certificates** says what kind the machine's own certificates are, which prove
-who it is: *post-quantum*, *not post-quantum*, *post-quantum and older*, *none
-found* or *unknown*.
+who it is: *PQ*, *PQ in some*, *Classical*, *None found* or *Unknown*.
 
-**Overall** puts the two together:
+**Overall** puts the two together, under your [security policy](POLICIES.md):
 
 | Answer | Meaning |
 | --- | --- |
-| PQC safe | protected, and every certificate is post-quantum, or none was found |
-| PQC capable | some certificates are post-quantum, and older ones are still in use |
-| not yet | something is missing; the two lines above say what |
+| Ready | all the software is ready, and the policy accepts the certificates |
+| Certificate not ready | the software is ready, but the policy asks for post-quantum certificates, as `--policy strict` does |
+| Key exchange not ready | some software is not ready. The full report names it |
 
 ### The full report
 
@@ -341,4 +344,4 @@ private keys.
 
 - [Reports and results](REPORTS.md): formats and the readiness report.
 - [Services](HOST-SERVICES.md): check what your servers really accept.
-- [Security policies](POLICIES.md): change what counts as acceptable.
+- [Security policies](POLICIES.md): choose or write the standard to judge by.
