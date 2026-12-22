@@ -155,10 +155,10 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 	maps.Close()
 	process.Program = strings.TrimSuffix(program, deleted)
 	process.Ports, process.Addresses, process.UDPPorts = portsOf(folder+"/fd", listening, receiving)
-	process.GODEBUG, process.GODEBUGUnread = readGODEBUG(folder) // godebug_linux.go: only of a Go program
+	var command []string // a Java program's only
 	if strings.HasPrefix(filepath.Base(process.Program), "java") {
 		// A Java program is told apart, and named, by its command line.
-		command := readCommand(folder + "/cmdline")
+		command = readCommand(folder + "/cmdline")
 		if process.Application, process.Home = javaApplication(command); process.Application == "" {
 			// "java -jar app.jar": the jar's manifest says what it is.
 			process.Application, process.Home = applicationOfClasses(jarClasses(folder, command))
@@ -187,6 +187,8 @@ func readProcess(folder string, listening, receiving map[string]socket, result *
 		}
 		process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
 	}
+	// Settings it was started with that override files (runtime.go).
+	describeRuntime(&process, folder+"/exe", command, linuxEnvironment(folder), false, startFolder(folder))
 	result.Processes = append(result.Processes, process)
 }
 

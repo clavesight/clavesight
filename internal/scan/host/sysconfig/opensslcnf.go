@@ -12,6 +12,9 @@ import (
 // OpenSSLConfig is what matters in OpenSSL's configuration file
 // (openssl.cnf) for cryptography.
 type OpenSSLConfig struct {
+	// Defaults are the settings for every TLS connection (systemDefaults).
+	Defaults map[string]string
+
 	// Path is the file read, for example /etc/pki/tls/openssl.cnf.
 	Path string
 
@@ -55,7 +58,16 @@ var tlsSettingNames = map[string]bool{
 // Only the file itself is read, not the files it includes: the crypto
 // policy's settings are read separately (ReadCryptoPolicy).
 func ReadOpenSSLConfig(root, openSSLDir string) (*OpenSSLConfig, error) {
-	path := filepath.Join(openSSLDir, "openssl.cnf")
+	return readOpenSSLFile(root, filepath.Join(openSSLDir, "openssl.cnf"))
+}
+
+// ReadNamedOpenSSLConfig is ReadOpenSSLConfig for a file named in full, as
+// OPENSSL_CONF does.
+func ReadNamedOpenSSLConfig(path string) (*OpenSSLConfig, error) {
+	return readOpenSSLFile("", path)
+}
+
+func readOpenSSLFile(root, path string) (*OpenSSLConfig, error) {
 	data, err := regularfile.Read(filepath.Join(root, path))
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -121,5 +133,27 @@ func ReadOpenSSLConfig(root, openSSLDir string) (*OpenSSLConfig, error) {
 		}
 	}
 	sort.Strings(config.Providers)
+	config.Defaults = systemDefaults(sectionValues)
 	return config, nil
+}
+
+// systemDefaults gives the settings OpenSSL applies to every TLS connection
+// of a program that reads the file. They are found by a chain of names: the
+// line "openssl_conf = A" before any section (Node.js reads "nodejs_conf"),
+// then "ssl_conf = B" in [A], "system_default = C" in [B], and the settings
+// in [C]. A setting in a section nothing leads to does nothing. Included
+// files are not followed.
+func systemDefaults(sections map[string]map[string]string) map[string]string {
+	defaults := map[string]string{}
+	for _, application := range []string{"openssl_conf", "nodejs_conf"} {
+		top := sections[""][application]
+		if top == "" {
+			top = sections["default"][application]
+		}
+		section := sections[sections[sections[top]["ssl_conf"]]["system_default"]]
+		for name, value := range section {
+			defaults[name] = value
+		}
+	}
+	return defaults
 }

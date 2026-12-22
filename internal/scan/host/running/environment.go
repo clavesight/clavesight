@@ -1,16 +1,18 @@
 package running
 
-// The GODEBUG setting of a program written in Go, read from the environment
-// of a running copy. A Go program's TLS depends on its GODEBUG settings (a
+// The environment of a running program, where it can change what the program
+// does with cryptography (runtime.go says which variables). First among them
+// is the GODEBUG setting of a program written in Go. A Go program's TLS depends on its GODEBUG settings (a
 // program built with "tlsmlkem=0" offers no ML-KEM, unless it is run with
 // GODEBUG=tlsmlkem=1), and the defaults built into the program (package
 // goprog) are not what it does when it runs with the variable set.
 //
 // An environment can hold passwords and keys, so this is deliberately narrow:
 //
-//   - only the environment of a program that is a Go program (it has Go's
-//     build information) is read;
-//   - every entry but GODEBUG is dropped as soon as it has been looked at;
+//   - only the environment of a program that has such a variable to read (a
+//     Go program, a Java one, one that uses OpenSSL) is opened;
+//   - every other entry is dropped as soon as it has been looked at;
+//   - of Java's options only the properties named in runtime.go are kept;
 //   - what is kept of GODEBUG is only its well-formed "name=value" settings,
 //     in a short string, so that nothing else can be carried into a report
 //     by being written there.
@@ -48,23 +50,35 @@ func isGoFile(path string) bool {
 	return err == nil
 }
 
-// godebugOf reads an environment (entries ended by a zero byte) and gives the
-// settings of its first GODEBUG entry, as the Go program itself takes the
-// first. Every other entry is read past and forgotten, and none of it is kept.
-// anyCase matches the name in any case, as Go does on Windows.
-func godebugOf(environment io.Reader, anyCase bool) string {
+// environmentValues reads an environment (entries ended by a zero byte) and
+// gives the values of the wanted variables, each from its first entry, as
+// programs themselves take the first. Every other entry is read past and
+// forgotten, and none of it is kept. anyCase matches names in any case, as
+// Windows does.
+func environmentValues(environment io.Reader, anyCase bool, wanted []string) map[string]string {
+	values := map[string]string{}
 	entries := bufio.NewScanner(environment)
 	// The system allows 128 KiB for one entry. A longer one is not an
 	// environment of a normal program: nothing is taken from it.
 	entries.Buffer(make([]byte, 0, 4096), maxEntry)
 	entries.Split(splitAtZero)
-	for entries.Scan() {
+	for len(values) < len(wanted) && entries.Scan() {
 		name, value, ok := strings.Cut(entries.Text(), "=")
-		if ok && (name == "GODEBUG" || anyCase && strings.EqualFold(name, "GODEBUG")) {
-			return cleanGODEBUG(value)
+		if !ok {
+			continue
+		}
+		for _, want := range wanted {
+			if _, have := values[want]; !have && (name == want || anyCase && strings.EqualFold(name, want)) {
+				values[want] = value
+			}
 		}
 	}
-	return ""
+	return values
+}
+
+// godebugOf gives the settings of an environment's GODEBUG.
+func godebugOf(environment io.Reader, anyCase bool) string {
+	return cleanGODEBUG(environmentValues(environment, anyCase, []string{"GODEBUG"})["GODEBUG"])
 }
 
 // maxEntry is the longest entry of an environment that is looked at.

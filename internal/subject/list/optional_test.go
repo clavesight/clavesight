@@ -122,6 +122,7 @@ var offered = map[string]map[string][]string{
 		"winhttp":              {"Stacked"},
 		"services":             {"Showing", "Probing", "Concluding"},
 		"service-settings":     {"Showing", "Stacked", "Referring"},
+		"openssl-settings":     {"Described", "Showing", "Stacked"},
 		"windows-crypto":       {},
 		"machine-certificates": {"Placed", "AfterRunning", "Pathed", "Showing", "Answering"},
 		"certificate-files":    {"Placed", "Showing", "Searcher"},

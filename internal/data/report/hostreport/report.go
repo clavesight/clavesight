@@ -86,6 +86,10 @@ type Report struct {
 	// (usually just one).
 	OpenSSLConfigs []OpenSSLConfig `json:"openssl_configs"`
 
+	// RunningOpenSSLConfigs are the configuration files running programs
+	// were started with (OPENSSL_CONF), in place of openssl.cnf.
+	RunningOpenSSLConfigs []RunningOpenSSLConfig `json:"running_openssl_configs"`
+
 	// SChannel is what Windows' own TLS allows, and WindowsCrypto
 	// describes Windows' cryptography files and the algorithms CNG
 	// offers. Both are absent on other systems.
@@ -685,6 +689,23 @@ type Algorithm struct {
 	Primitives []string `json:"primitives"`
 }
 
+// RunningOpenSSLConfig is a configuration file named by the OPENSSL_CONF of
+// running programs.
+type RunningOpenSSLConfig struct {
+	Path     string   `json:"path"`
+	Programs []string `json:"programs"`
+
+	// Read is false if the file could not be read, when nothing below says
+	// anything.
+	Read             bool     `json:"read"`
+	UsesCryptoPolicy bool     `json:"uses_crypto_policy"`
+	Settings         []string `json:"settings"`
+
+	// Restriction says why TLS in these programs can use no post-quantum
+	// key exchange, "" if the file does not rule it out.
+	Restriction string `json:"restriction,omitempty"`
+}
+
 // OpenSSLConfig is what matters in one openssl.cnf file.
 type OpenSSLConfig struct {
 	// Path is the file, for example "/etc/pki/tls/openssl.cnf", and
@@ -710,6 +731,10 @@ type OpenSSLConfig struct {
 	// Settings are TLS settings made in the file itself ("MinProtocol =
 	// TLSv1.3"), which add to or change the crypto policy's.
 	Settings []string `json:"settings"`
+
+	// Restriction says why the settings applied to every connection leave
+	// no post-quantum key exchange, "" if they do not.
+	Restriction string `json:"restriction,omitempty"`
 }
 
 // The capabilities of Java and its libraries that the reports look for.
@@ -780,6 +805,10 @@ type Java struct {
 	// Checks says, for each known weakness, whether those settings refuse
 	// it. What is not refused is classified by the policy.
 	Checks []JavaCheck `json:"checks"`
+
+	// RunningSettings says which running programs on this Java were started
+	// with settings that switch ML-KEM off or allow what its files refuse.
+	RunningSettings []string `json:"running_settings,omitempty"`
 }
 
 // JavaCheck is one known weakness, and whether Java's settings refuse it.

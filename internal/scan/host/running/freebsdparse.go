@@ -27,9 +27,9 @@ func parseFreeBSD(programs, mappings, after, sockets, datagrams string, self int
 // parseFreeBSDWithArguments is parseFreeBSD that also tells Java web servers
 // apart. arguments is "procstat -ac" (PID COMM ARGS, the arguments joined by
 // spaces), read only for a Java program that listens. readJar gives the
-// classes a jar's manifest starts from, and godebug a Go program's setting
-// (readGODEBUG); either may be nil.
-func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments string, readJar func(file string) []string, godebug func(pid int, program string) (string, bool), self int) Result {
+// classes a jar's manifest starts from, and describe fills in the
+// run-time settings (describeFreeBSD); either may be nil.
+func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, arguments string, readJar func(file string) []string, describe func(pid int, process *Process, arguments []string), self int) Result {
 	stillThere := map[string]bool{} // process numbers
 	for _, line := range strings.Split(after, "\n") {
 		if fields := strings.Fields(line); len(fields) > 0 {
@@ -78,8 +78,8 @@ func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, ar
 			name := nameJavaProgram(argumentsOf[pid], process.Application, process.Home, sameFile)
 			process.JavaName, process.JavaNameFrom, process.JavaPath = name.name, name.source, name.path
 		}
-		if godebug != nil {
-			process.GODEBUG, process.GODEBUGUnread = godebug(pid, process.Program)
+		if describe != nil {
+			describe(pid, &process, append([]string{process.Program}, tail(argumentsOf[pid])...))
 		}
 		result.Processes = append(result.Processes, process)
 		delete(commands, pid) // its ports are listed
@@ -91,6 +91,14 @@ func parseFreeBSDWithArguments(programs, mappings, after, sockets, datagrams, ar
 		result.Unread = append(result.Unread, Process{Program: commands[pid], Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]})
 	}
 	return result
+}
+
+// tail gives a command line without the program.
+func tail(arguments []string) []string {
+	if len(arguments) == 0 {
+		return nil
+	}
+	return arguments[1:]
 }
 
 // freebsdEphemeral is where FreeBSD's default settings begin the ports it

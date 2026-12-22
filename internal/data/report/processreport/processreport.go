@@ -41,9 +41,21 @@ type Process struct {
 	// "name=value" settings (see the running package).
 	GODEBUG string
 
-	// GODEBUGUnread means this is a Go program whose environment could not
-	// be opened, so GODEBUG is "" without saying that it has none.
-	GODEBUGUnread bool
+	// OpenSSLConf is the OPENSSL_CONF of a program that uses OpenSSL, ""
+	// if it has none.
+	OpenSSLConf string
+
+	// JavaNamedGroups and JavaSecurityFile are a Java program's
+	// -Djdk.tls.namedGroups and -Djava.security.properties, and
+	// JavaSecurityReplaces says the file replaces java.security ("==").
+	JavaNamedGroups      string
+	JavaSecurityFile     string
+	JavaSecurityReplaces bool
+
+	// EnvironmentUnread means the program has settings to look for and its
+	// environment could not be opened, so that their being empty says
+	// nothing.
+	EnvironmentUnread bool
 
 	// Ports are the TCP ports it listens on for other machines (not those
 	// listening only on 127.0.0.1 or ::1).

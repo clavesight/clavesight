@@ -151,6 +151,9 @@ func recordUse(report *hostreport.Report, files []watchedFile, result running.Re
 	}
 
 	markGoSettings(report, result.Processes, same)
+	markJavaSettings(report, result.Processes, same) // runtime.go
+	readRunningConfigs(report, result.Processes)
+	noteSettingsUnread(report, &result)
 
 	paths := []string{}
 	for path := range replaced {
@@ -223,7 +226,7 @@ func markGoUnchecked(report *hostreport.Report, result *running.Result, goos str
 	unread := map[string]bool{}
 	if result != nil {
 		for _, process := range result.Processes {
-			if process.GODEBUGUnread {
+			if process.EnvironmentUnread {
 				unread[samePath(process.Program)] = true
 			}
 		}

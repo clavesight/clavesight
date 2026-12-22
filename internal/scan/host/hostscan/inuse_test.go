@@ -207,7 +207,7 @@ func TestRunningGODEBUG(t *testing.T) {
 // GODEBUG may have been missed, and says nothing when every copy was seen.
 func TestGoUnchecked(t *testing.T) {
 	all := &running.Result{}
-	unreadable := &running.Result{Processes: []running.Process{{Program: "/usr/bin/tool", GODEBUGUnread: true}}}
+	unreadable := &running.Result{Processes: []running.Process{{Program: "/usr/bin/tool", EnvironmentUnread: true}}}
 	cases := []struct {
 		name   string
 		result *running.Result

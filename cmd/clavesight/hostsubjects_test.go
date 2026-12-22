@@ -37,7 +37,8 @@ type hostSample struct {
 }
 
 // unjudgedSubjects are the subjects whose facts the policy has no rule for.
-var unjudgedSubjects = map[string]bool{"dotnet-framework": true, "winhttp": true, "windows-crypto": true, "packages": true}
+var unjudgedSubjects = map[string]bool{"dotnet-framework": true,
+	"openssl-settings": true, "winhttp": true, "windows-crypto": true, "packages": true}
 
 // noReadiness are the subjects that give no readiness part: they hold facts only.
 var noReadiness = map[string]bool{"windows-crypto": true, "crypto-policy": true, "packages": true, "signing-keys": true, "trust-stores": true, "certificate-files": true}
@@ -104,6 +105,14 @@ var hostSamples = []hostSample{
 	{"service-settings", "sample.conf", func(r *hostreport.Report) {
 		r.ServiceSettings = []hostreport.ServiceSetting{{Service: "nginx", Programs: []string{"nginx"},
 			File: "/etc/nginx/sample.conf", Line: 3, Name: "ssl_protocols", Value: "TLSv1.1 TLSv1.2"}}
+	}},
+	{"openssl-settings", "sample-run.cnf", func(r *hostreport.Report) {
+		r.RunningOpenSSLConfigs = []hostreport.RunningOpenSSLConfig{{Path: "/srv/sample-run.cnf", Programs: []string{"sample-app"},
+			Read: true, Settings: []string{"Groups = X25519"}, Restriction: "`Groups = X25519` allows no ML-KEM group"}}
+	}},
+	{"openssl-settings", "sample-main.cnf", func(r *hostreport.Report) {
+		r.OpenSSLConfigs = []hostreport.OpenSSLConfig{{Path: "/srv/sample-main.cnf", Libraries: []string{},
+			Restriction: "`Groups = X25519` allows no ML-KEM group"}}
 	}},
 	{"services", "sample-web", func(r *hostreport.Report) {
 		r.ServiceCheck = &hostreport.ServiceCheck{Services: []hostreport.Service{{

@@ -19,6 +19,7 @@ you ask for them with [`--probe-services`](HOST-SERVICES.md).
 - [Reading the results](#reading-the-results)
 - [What is in use](#what-is-in-use)
 - [Limits](#limits)
+- [Settings given to running programs](#settings-given-to-running-programs)
 - [See what is running on Windows](#see-what-is-running-on-windows)
 - [Reference](#reference)
 - [Next](#next)
@@ -291,6 +292,25 @@ clavesight host --debug-privilege
 You need to run as administrator. Starting Clavesight from PowerShell has the
 same effect, as it inherits the privilege. Security software may take note of a program
 that switches this privilege on, which is why Clavesight waits for you to ask.
+
+## Settings given to running programs
+
+A program can be started with settings that override the files on disk.
+Clavesight reads these from running programs:
+
+| Software | Setting |
+| --- | --- |
+| Go programs | `GODEBUG` |
+| Java | `-Djdk.tls.namedGroups` and `-Djava.security.properties` |
+| Programs that use OpenSSL | `OPENSSL_CONF` |
+
+It keeps nothing else from a program's environment or command line. Run as
+root or administrator to read the programs of other users. A program that is
+not running is not covered.
+
+An OpenSSL configuration file (`openssl.cnf`, or one named by `OPENSSL_CONF`)
+that leaves every connection without ML-KEM or TLS 1.3 counts against the TLS
+answer. A program can still set its own.
 
 ## Reference
 

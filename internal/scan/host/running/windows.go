@@ -66,8 +66,10 @@ func Read() (Result, error) {
 		}
 		// The first module is the program itself.
 		process := Process{Program: files[0], Files: files, Ports: ports[pid], Addresses: addresses[pid], UDPPorts: udpPorts[pid]}
-		process.GODEBUG, process.GODEBUGUnread = readGODEBUG(pid, files[0]) // godebug_windows.go
 		process.Application, process.Home, process.JavaName, process.JavaNameFrom, process.JavaPath = javaProgram(pid, files[0])
+		// Settings it was started with that override files (runtime.go). The
+		// folder it was started in is not read.
+		describeRuntime(&process, files[0], javaArguments(pid, process), windowsEnvironment(pid), true, "")
 		result.Processes = append(result.Processes, process)
 	}
 	return result, nil
@@ -263,10 +265,33 @@ func commandLine(pid uint32) []string {
 	return nil
 }
 
+// javaArguments gives the options a Java program was started with: its
+// command line, or for Tomcat's service wrapper the Java options the service
+// keeps in the registry (with a made-up program name before them, as a
+// command line has). Nil for any other program.
+func javaArguments(pid uint32, process Process) []string {
+	name := strings.ToLower(filepath.Base(process.Program))
+	switch {
+	case isTomcatProgram(name):
+		if service := tomcatService(commandLine(pid)); service != "" {
+			return append([]string{"java"}, procrunOptions(service)...)
+		}
+	case name == "java.exe" || name == "javaw.exe":
+		return commandLine(pid)
+	}
+	return nil
+}
+
 // procrunHome gives the catalina.base or catalina.home that Tomcat's
 // service wrapper (Apache procrun) was installed with, from the Java options
 // stored in the registry for the service, or "".
 func procrunHome(service string) string {
+	return propertyValue(procrunOptions(service), []string{"catalina.base", "catalina.home"})
+}
+
+// procrunOptions gives the Java options stored in the registry for a Tomcat
+// service.
+func procrunOptions(service string) []string {
 	// The wrapper is usually 32-bit or 64-bit to match the Tomcat download.
 	for _, view := range []uint32{registry.WOW64_64KEY, registry.WOW64_32KEY} {
 		key, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Apache Software Foundation\Procrun 2.0\`+service+`\Parameters\Java`, registry.QUERY_VALUE|view)
@@ -276,10 +301,8 @@ func procrunHome(service string) string {
 		options, _, err := key.GetStringsValue("Options")
 		key.Close()
 		if err == nil {
-			if home := propertyValue(options, []string{"catalina.base", "catalina.home"}); home != "" {
-				return home
-			}
+			return options
 		}
 	}
-	return ""
+	return nil
 }
